@@ -90,7 +90,6 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection {
 
     private static final int MARKER_LIMIT = 8;
     private static final int LANDING_ERROR_STRING = 863;
-    private static final int NO_BUILDER_OWNER = 0xFF;
     private static final int DEFAULT_VIEW_WIDTH = 640;
     private static final int DEFAULT_VIEW_HEIGHT = 480;
 
@@ -882,7 +881,8 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection {
     }
 
     private void updatePlacement(int mapX, int mapY) {
-        int type = this.console.getMode().getPlacementType();
+        InterfaceMode mode = this.console.getMode();
+        int type = mode.getPlacementType();
 
         if (type < 0) {
             this.placement.clear();
@@ -890,12 +890,10 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection {
             return;
         }
 
-        Unit builder = this.console.getSelection().getActiveUnit();
-        int owner = builder != null ? builder.getOwnerIndex() : NO_BUILDER_OWNER;
-
+        // The current active unit places, with the owner kept when the placement started.
         this.placement.update(this.console.getView(),
-                              builder,
-                              owner,
+                              this.console.getSelection().getActiveUnit(),
+                              mode.getPlacementOwner(),
                               type,
                               mapX - this.cameraX, mapY - this.cameraY,
                               this.cameraX, this.cameraY,
