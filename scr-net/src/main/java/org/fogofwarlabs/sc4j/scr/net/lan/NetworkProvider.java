@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.engine.net.beaconlink.BeaconLinkSession;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.FoundRoom;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.ParticipantChannel;
 import org.fogofwarlabs.sc4j.engine.net.lobby.JoinRefusal;
+import org.fogofwarlabs.sc4j.scr.game.session.WaitingLink;
 import org.fogofwarlabs.sc4j.scr.net.discovery.LanDiscovery;
 import org.fogofwarlabs.sc4j.scr.net.discovery.LanRecord;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderSession;
@@ -169,6 +170,17 @@ public interface NetworkProvider extends AutoCloseable {
      */
     default boolean isLocalOffline() {
         return false;
+    }
+
+    /**
+     * Tells the state of the connection to a participant of the started game, which the waiting-for-players dialog may show for an awaited
+     * player.
+     *
+     * @param address the participant's address, as the provider session knows its peers
+     * @return the state, {@link WaitingLink#CONNECTED} for a network that cannot tell
+     */
+    default @NotNull WaitingLink getWaitingLink(@NotNull InetSocketAddress address) {
+        return WaitingLink.CONNECTED;
     }
 
     /**

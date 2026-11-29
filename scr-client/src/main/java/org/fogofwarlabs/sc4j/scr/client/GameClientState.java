@@ -1421,9 +1421,9 @@ final class GameClientState implements InputListener {
                 NetworkWaitDialog waiting = this.main.networkWaitDialog;
 
                 if (waiting != null && waiting.getOpenDialog() != null && layer.getDialog() == waiting.getOpenDialog()) {
-                    // Drops waiting players through the active session.
-                    if (control == NetworkWaitDialog.DROP && this.main.session != null) {
-                        this.main.requireSession().dropWaitingPlayers();
+                    // Drop Players drops the waiting players through the active session; the other controls go to the game's plugins.
+                    if (this.main.session != null) {
+                        waiting.press(control, this.main.requireSession().getGame().getPlugins(), this.main.getNetworkRequester());
                     }
 
                     return true;

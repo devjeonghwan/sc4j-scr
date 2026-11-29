@@ -4,7 +4,9 @@ import org.fogofwarlabs.sc4j.engine.lockstep.*;
 import org.fogofwarlabs.sc4j.engine.net.lobby.MapFolders;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandIds;
 import org.fogofwarlabs.sc4j.scr.game.session.LiveGame;
+import org.fogofwarlabs.sc4j.scr.game.session.NativeWaitRule;
 import org.fogofwarlabs.sc4j.scr.game.session.NetworkPeerUtils;
+import org.fogofwarlabs.sc4j.scr.game.session.WaitingLink;
 import org.fogofwarlabs.sc4j.scr.net.discovery.LanDiscovery;
 import org.fogofwarlabs.sc4j.scr.net.discovery.LanRecord;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderPacket;
@@ -26,7 +28,8 @@ import java.util.*;
  * once its departure turn is reached the game continues with the peer's Leave Game command ahead of the turn's commands. The waiting players
  * are the awaited participants of the engine waiting state, and the drop is an engine departure. The started turn stream shortens the
  * keep-alive interval from the lobby's {@code 5} seconds to {@code 2} seconds. A press while fewer players respond than stall, or while the
- * local network is offline, leaves instead: the local participant's departure ends the game.
+ * local network is offline, leaves instead: the local participant's departure ends the game. A wait rule may hold the countdown from the
+ * network's connection states of the awaited players; the native rule never does.
  */
 final class LanTurnTransportTest {
     private static final @NotNull InetSocketAddress HOST = new InetSocketAddress("192.168.0.88", GameProxySocket.GAME_PORT);
@@ -69,6 +72,12 @@ final class LanTurnTransportTest {
      */
     private static final int KEEP_ALIVE_PERIODS = 3;
 
+    /**
+     * The seconds the test wait rule holds the countdown, and the wait after which it holds no longer.
+     */
+    private static final int HELD_SECONDS = 10;
+    private static final int HOLD_CAP_MILLISECONDS = 90_000;
+
     private static final int NO_COUNTDOWN = -1;
     private static final int FLAG_DEPARTED = 8;
 
@@ -93,10 +102,16 @@ final class LanTurnTransportTest {
     }
 
     /**
-     * A network whose local machine is offline or not, without games or sockets.
+     * A network whose local machine is offline or not and whose connections to the participants are in one state, without games or sockets.
      */
     private static final class OfflineNetwork implements NetworkProvider {
         private boolean offline;
+        private @NotNull WaitingLink link;
+
+        private OfflineNetwork() {
+            this.offline = false;
+            this.link    = WaitingLink.CONNECTED;
+        }
 
         @Override
         public @NotNull List<LanDiscovery.Game> getGames() {
@@ -126,6 +141,11 @@ final class LanTurnTransportTest {
         @Override
         public boolean isLocalOffline() {
             return this.offline;
+        }
+
+        @Override
+        public @NotNull WaitingLink getWaitingLink(@NotNull InetSocketAddress address) {
+            return this.link;
         }
 
         @Override
@@ -414,6 +434,76 @@ final class LanTurnTransportTest {
             Assertions.assertEquals(DepartureKind.LEFT, departure.getKind());
             Assertions.assertEquals(LanLobby.DROP_REASON, departure.getReason());
             Assertions.assertEquals(0, this.host.getPeers().getFirst().getFlags() & FLAG_DEPARTED, "the other player is not dropped");
+        }
+    }
+
+    @Test
+    void native_wait_rule_counts_down_while_an_awaited_player_connects() {
+        this.joinClients();
+
+        OfflineNetwork network = new OfflineNetwork();
+
+        try (LanClient client = LanClient.open("host", network, MapFolders.of(List.of(), LanMapTransfer.DOWNLOAD_FOLDER))) {
+            LanTurnTransport transport = new LanTurnTransport(this.host, this::deliver, client, client);
+
+            network.link = WaitingLink.CONNECTING;
+            transport.setWaitRule(new NativeWaitRule());
+
+            this.waitForSilentJoiners(transport, List.of(this.joiner));
+
+            Assertions.assertEquals(WaitingLink.CONNECTING, transport.getWaitingLink(NetworkPeerUtils.getPeer(JOINER_PLAYER)));
+        }
+    }
+
+    @Test
+    void wait_rule_holds_the_countdown_while_an_awaited_player_connects_up_to_its_cap() {
+        this.joinClients();
+
+        OfflineNetwork network = new OfflineNetwork();
+
+        try (LanClient client = LanClient.open("host", network, MapFolders.of(List.of(), LanMapTransfer.DOWNLOAD_FOLDER))) {
+            LanTurnTransport transport = new LanTurnTransport(this.host, this::deliver, client, client);
+            WaitingPeers waiting = transport.getWaitingPeers();
+
+            network.link = WaitingLink.CONNECTING;
+            transport.setWaitRule((links, waitedMillis) -> links.contains(WaitingLink.CONNECTING) && waitedMillis < HOLD_CAP_MILLISECONDS);
+
+            this.host.sendTurn(new byte[]{ReplayCommandIds.KEEP_ALIVE});
+            this.joiner.sendTurn(new byte[]{ReplayCommandIds.KEEP_ALIVE});
+            this.deliver();
+
+            Assertions.assertNotNull(transport.receiveTurns());
+
+            this.silent.add(JOINER);
+            this.host.sendTurn(new byte[]{ReplayCommandIds.KEEP_ALIVE});
+
+            this.now += WAIT_DELAY_MILLISECONDS;
+
+            Assertions.assertNull(transport.receiveTurns());
+            Assertions.assertEquals(WAIT_COUNTDOWN_SECONDS, waiting.getCountdownSeconds(), "the dialog opens with its full count");
+
+            for (int second = 0; second < HELD_SECONDS; second++) {
+                this.now += COUNTDOWN_STEP_MILLISECONDS;
+
+                Assertions.assertNull(transport.receiveTurns());
+            }
+
+            Assertions.assertEquals(WAIT_COUNTDOWN_SECONDS, waiting.getCountdownSeconds(), "the count holds while the player connects");
+
+            // Without a reopen in progress the count goes on.
+            network.link = WaitingLink.NO_CONNECTION;
+            this.now += COUNTDOWN_STEP_MILLISECONDS;
+
+            Assertions.assertNull(transport.receiveTurns());
+            Assertions.assertEquals(WAIT_COUNTDOWN_SECONDS - 1, waiting.getCountdownSeconds());
+
+            // Past the rule's cap the count goes on although the player connects again.
+            network.link = WaitingLink.CONNECTING;
+            this.now += HOLD_CAP_MILLISECONDS;
+
+            Assertions.assertNull(transport.receiveTurns());
+            Assertions.assertEquals(WAIT_COUNTDOWN_SECONDS - 2, waiting.getCountdownSeconds());
+            Assertions.assertEquals(List.of(), transport.takeDepartures(), "a hold drops nobody");
         }
     }
 

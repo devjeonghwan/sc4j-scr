@@ -149,7 +149,7 @@ public final class GameMenu {
         boolean isSaveGameShown();
 
         /**
-         * @return {@code true} if the local player may pause (a human with pauses left), {@code false} otherwise
+         * @return {@code true} if the game's pause rule lets the local player pause, {@code false} otherwise
          */
         boolean canLocalPlayerPause();
     }

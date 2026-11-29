@@ -21,6 +21,7 @@ import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplaySession;
 import org.fogofwarlabs.sc4j.scr.game.session.LiveGame;
 import org.fogofwarlabs.sc4j.scr.game.session.SyncChecksumUtils;
+import org.fogofwarlabs.sc4j.scr.game.session.WaitingLink;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
@@ -98,6 +99,10 @@ final class BeaconLinkProviderTest {
      * The clock steps of three of the overlay's reopen intervals (2 seconds each): a kept participant would get a new channel in them.
      */
     private static final int REOPEN_WAIT_STEPS = 300;
+    /**
+     * An address of no participant of the game.
+     */
+    private static final @NotNull InetSocketAddress UNKNOWN_ADDRESS = new InetSocketAddress("192.0.2.1", GameProxySocket.GAME_PORT);
 
     /**
      * The most units of one selection.
@@ -464,6 +469,8 @@ final class BeaconLinkProviderTest {
 
             runProviders(link, providers, () -> isOpen(hostOverlay, joinerParticipant), "the host's channel to the joiner opens");
             Assertions.assertEquals(joinerParticipant, host.findParticipant(joinerAddress));
+            Assertions.assertEquals(WaitingLink.CONNECTED, host.getWaitingLink(joinerAddress));
+            Assertions.assertEquals(WaitingLink.CONNECTED, host.getWaitingLink(UNKNOWN_ADDRESS), "an address of no participant");
 
             host.onGameStarted();
             joiner.onGameStarted();
@@ -474,11 +481,13 @@ final class BeaconLinkProviderTest {
 
             Assertions.assertNotNull(lost);
             lost.close();
+            Assertions.assertEquals(WaitingLink.NO_CONNECTION, host.getWaitingLink(joinerAddress), "a closed channel is no connection");
             runProviders(link, providers, () -> hostOverlay.getChannel(joinerParticipant) != lost && isOpen(hostOverlay, joinerParticipant) &&
                                                 joinerOverlay.getChannel(hostParticipant) != joinerLost && isOpen(joinerOverlay, hostParticipant),
                          "both sides open new channels to the kept participant");
             Assertions.assertNull(host.pollDeparture(), "a closed channel of a running game is no departure");
             Assertions.assertEquals(joinerParticipant, host.findParticipant(joinerAddress));
+            Assertions.assertEquals(WaitingLink.CONNECTED, host.getWaitingLink(joinerAddress));
             Assertions.assertTrue(hostOverlay.getParticipants().contains(joinerParticipant));
 
             // The game reports the joiner's departure: the host no longer opens a new channel once the joiner is gone.
@@ -490,6 +499,7 @@ final class BeaconLinkProviderTest {
             joiner.close();
             providers.remove(joiner);
             runProviders(link, providers, () -> released.getState() == ChannelState.CLOSED, "the departed joiner's channel closes");
+            Assertions.assertEquals(WaitingLink.NO_CONNECTION, host.getWaitingLink(joinerAddress));
             runProviders(link, providers, () -> ++steps[0] > REOPEN_WAIT_STEPS, "the reopen intervals pass");
             Assertions.assertSame(released, hostOverlay.getChannel(joinerParticipant), "a departed member gets no new channel");
         }

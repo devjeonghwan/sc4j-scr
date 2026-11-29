@@ -38,12 +38,14 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Function;
 
 /**
- * Checks how a live network game finds a player's slot from its player id (the waiting-for-players list and the issuer of the player's commands, in
- * melee games with fixed start positions), the name bytes of the Save Game commands a live game queues and executes, the turns a single-player game
- * keeps in transit, the turns a full outgoing turn sends early, the end of a single-player game by its Restart Game command, the player table of the
- * game's start, and the replay a live game writes: its name section, a write while commands are recorded and a submitted mod command.
+ * Checks how a live network game finds a player's slot from its player id (the waiting-for-players list with the connection states, and the
+ * issuer of the player's commands, in melee games with fixed start positions), the name bytes of the Save Game commands a live game queues and
+ * executes, the turns a single-player game keeps in transit, the turns a full outgoing turn sends early, the end of a single-player game by its
+ * Restart Game command, the player table of the game's start, and the replay a live game writes: its name section, a write while commands are
+ * recorded and a submitted mod command.
  * <p>
  * The Save Game command layout (type, time DWORD, name and terminator), the player records (36 bytes, the name at {@code +0xb}) and the replay's name
  * section (twelve 96-byte records) are native formats, so the tests compare their bytes.
@@ -305,6 +307,48 @@ final class LiveGameTest {
     }
 
     /**
+     * A transport that tells the connection states of its awaited players, over a transport's waiting state.
+     */
+    private static final class LinkedTransport implements LockstepTransport, WaitingTransport {
+        private final @NotNull LockstepTransport waiting;
+        private final @NotNull Function<@NotNull LockstepPeer, @NotNull WaitingLink> links;
+
+        private LinkedTransport(@NotNull LockstepTransport waiting, @NotNull Function<@NotNull LockstepPeer, @NotNull WaitingLink> links) {
+            this.waiting = waiting;
+            this.links   = links;
+        }
+
+        @Override
+        public int getTurnsInTransit() {
+            return this.waiting.getTurnsInTransit();
+        }
+
+        @Override
+        public @Nullable WaitingPeers getWaitingPeers() {
+            return this.waiting.getWaitingPeers();
+        }
+
+        @Override
+        public @NotNull WaitingLink getWaitingLink(@NotNull LockstepPeer peer) {
+            return this.links.apply(peer);
+        }
+
+        @Override
+        public void setWaitRule(@NotNull WaitRule rule) {
+        }
+
+        @Override
+        public void sendTurn(byte @NotNull [] turn) {
+            this.waiting.sendTurn(turn);
+        }
+
+        @Override
+        public @Nullable List<@NotNull PeerTurn> receiveTurns() {
+            return this.waiting.receiveTurns();
+        }
+    }
+
+    /**
      * Creates a {@link LockstepTransport} instance whose players' turns are overdue.
      *
      * @param waitingPlayers the overdue players by their network ids
@@ -464,6 +508,33 @@ final class LiveGameTest {
 
         Assertions.assertArrayEquals(readTurn(raw), readTurn(typed));
         Assertions.assertThrows(IllegalArgumentException.class, () -> submitDecoded(sink, new Player(HOST_PLAYER), stop, STOP_PAYLOAD));
+    }
+
+    @Test
+    void waiting_list_takes_the_connection_states_of_a_transport_that_tells_them() throws IOException {
+        LiveGame game = new LiveGame(createRepeatedJoinSetup(), SEED, HOST_PLAYER);
+        LockstepTransport waiting = createWaitingTransport(List.of(JOINER_PLAYER), WAIT_COUNTDOWN);
+        List<LockstepPeer> asked = new ArrayList<>();
+
+        game.attachNetwork(new LinkedTransport(waiting, peer -> {
+            asked.add(peer);
+
+            return WaitingLink.CONNECTING;
+        }), TURNS_IN_TRANSIT, false);
+
+        List<WaitingPlayer> players = game.getWaitingPlayers(new RuntimeRandom(GAME_GENERATOR_STATE));
+
+        Assertions.assertEquals(1, players.size());
+        Assertions.assertEquals(JOINER_NAME, players.getFirst().getName());
+        Assertions.assertEquals(WaitingLink.CONNECTING, players.getFirst().getLink());
+        Assertions.assertEquals(List.of(NetworkPeerUtils.getPeer(JOINER_PLAYER)), asked);
+
+        LiveGame plain = new LiveGame(createRepeatedJoinSetup(), SEED, HOST_PLAYER);
+
+        plain.attachNetwork(createWaitingTransport(List.of(JOINER_PLAYER), WAIT_COUNTDOWN), TURNS_IN_TRANSIT, false);
+
+        Assertions.assertEquals(WaitingLink.CONNECTED, plain.getWaitingPlayers(new RuntimeRandom(GAME_GENERATOR_STATE)).getFirst().getLink(),
+                                "a transport that does not tell has its players connected");
     }
 
     @Test
