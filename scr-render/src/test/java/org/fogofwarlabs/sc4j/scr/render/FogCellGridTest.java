@@ -163,7 +163,7 @@ final class FogCellGridTest {
 
                 Arrays.fill(flags, FLAG_MASK);
             } else if (random.nextInt(SETTING_CHANGE_STEP) == 0) {
-                visionMask   = random.nextInt(PLAYER_MASK + 1);
+                visionMask    = random.nextInt(PLAYER_MASK + 1);
                 visibleLevel  = random.nextBoolean() ? DEFAULT_VISIBLE_LEVEL : random.nextInt(VISIBLE_LEVEL_COUNT);
                 exploredLevel = random.nextBoolean() ? OverlayPass.getNativeExploredLevel(visibleLevel) : random.nextInt(VISIBLE_LEVEL_COUNT);
                 observer      = random.nextBoolean();
