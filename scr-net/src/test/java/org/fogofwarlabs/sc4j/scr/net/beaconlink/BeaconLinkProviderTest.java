@@ -5,10 +5,7 @@ import org.fogofwarlabs.sc4j.beaconlink.peer.PeerSocket;
 import org.fogofwarlabs.sc4j.beaconlink.test.client.ClientScenario;
 import org.fogofwarlabs.sc4j.beaconlink.test.nat.NatType;
 import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.FoundRoom;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkParticipant;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkPlayer;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.RoomSettings;
+import org.fogofwarlabs.sc4j.engine.net.beaconlink.*;
 import org.fogofwarlabs.sc4j.engine.net.lobby.JoinRefusal;
 import org.fogofwarlabs.sc4j.engine.net.lobby.MapFolders;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
@@ -62,7 +59,8 @@ import java.util.function.BooleanSupplier;
  * it in its game list and joins it, the lobbies reach the game start, every client plays the same commands to a fixed frame with equal unit
  * hashes at every frame, and the host's recorded replay plays back to the same hashes; every participant has one address of the games, the
  * joiners follow the host's member list when a member leaves, the host starts only when every member pair is connected, a private
- * room's host lets in only a joiner with its password, and a joiner that joins again from the lobby leaves the host's lobby at once.
+ * room's host lets in only a joiner with its password, and a joiner that joins again from the lobby leaves the host's lobby at once. A
+ * started game keeps a member whose channel closed and opens a new channel to it, until the game reports the member's departure.
  */
 final class BeaconLinkProviderTest {
     private static final @NotNull String GAME_NAME = "s4jbeacongame";
@@ -96,6 +94,10 @@ final class BeaconLinkProviderTest {
     private static final long POLL_PAUSE_MILLISECONDS = 1L;
     private static final long CLOCK_STEP_MILLISECONDS = 20L;
     private static final int UNREPORTED_STEPS = 150;
+    /**
+     * The clock steps of three of the overlay's reopen intervals (2 seconds each): a kept participant would get a new channel in them.
+     */
+    private static final int REOPEN_WAIT_STEPS = 300;
 
     /**
      * The most units of one selection.
@@ -256,6 +258,12 @@ final class BeaconLinkProviderTest {
                 Thread.sleep(POLL_PAUSE_MILLISECONDS);
             }
         }
+    }
+
+    private static boolean isOpen(@NotNull LinkOverlay overlay, @NotNull LinkParticipant participant) {
+        ParticipantChannel channel = overlay.getChannel(participant);
+
+        return channel != null && channel.getState() == ChannelState.OPEN;
     }
 
     /**
@@ -434,6 +442,56 @@ final class BeaconLinkProviderTest {
             providers.remove(second);
             runProviders(link, providers, () -> first.getSession().getOverlay().getParticipants().equals(List.of(hostParticipant)),
                          "the first joiner removes the member the host no longer lists");
+        }
+    }
+
+    @Test
+    void started_game_keeps_a_member_whose_channel_closed_until_the_game_reports_its_departure() throws Exception {
+        try (ClientScenario link = new ClientScenario()) {
+            ModIdentity identity = ClientScenario.createIdentity("1.0.0");
+            PeerSocket node = link.openNode(ClientScenario.createNodeConfiguration());
+            List<BeaconLinkProvider> providers = new ArrayList<>();
+            BeaconLinkProvider host = openProvider(link, node, identity, providers);
+
+            host.setGame(createRecord(GAME_NAME), host.openGameSocket(GameProxySocket.GAME_PORT).getLocalPort());
+
+            BeaconLinkProvider joiner = joinProvider(link, node, identity, providers);
+            LinkParticipant hostParticipant = host.getSession().getParticipant();
+            LinkParticipant joinerParticipant = joiner.getSession().getParticipant();
+            InetSocketAddress joinerAddress = BeaconLinkProvider.getAddress(joinerParticipant);
+            LinkOverlay hostOverlay = host.getSession().getOverlay();
+            LinkOverlay joinerOverlay = joiner.getSession().getOverlay();
+
+            runProviders(link, providers, () -> isOpen(hostOverlay, joinerParticipant), "the host's channel to the joiner opens");
+            Assertions.assertEquals(joinerParticipant, host.findParticipant(joinerAddress));
+
+            host.onGameStarted();
+            joiner.onGameStarted();
+
+            // The channel closes in the running game: both sides keep each other and open new channels, and nobody leaves.
+            ParticipantChannel lost = hostOverlay.getChannel(joinerParticipant);
+            ParticipantChannel joinerLost = joinerOverlay.getChannel(hostParticipant);
+
+            Assertions.assertNotNull(lost);
+            lost.close();
+            runProviders(link, providers, () -> hostOverlay.getChannel(joinerParticipant) != lost && isOpen(hostOverlay, joinerParticipant) &&
+                                                joinerOverlay.getChannel(hostParticipant) != joinerLost && isOpen(joinerOverlay, hostParticipant),
+                         "both sides open new channels to the kept participant");
+            Assertions.assertNull(host.pollDeparture(), "a closed channel of a running game is no departure");
+            Assertions.assertEquals(joinerParticipant, host.findParticipant(joinerAddress));
+            Assertions.assertTrue(hostOverlay.getParticipants().contains(joinerParticipant));
+
+            // The game reports the joiner's departure: the host no longer opens a new channel once the joiner is gone.
+            ParticipantChannel released = hostOverlay.getChannel(joinerParticipant);
+            int[] steps = {0};
+
+            Assertions.assertNotNull(released);
+            host.onPlayerDeparted(joinerAddress);
+            joiner.close();
+            providers.remove(joiner);
+            runProviders(link, providers, () -> released.getState() == ChannelState.CLOSED, "the departed joiner's channel closes");
+            runProviders(link, providers, () -> ++steps[0] > REOPEN_WAIT_STEPS, "the reopen intervals pass");
+            Assertions.assertSame(released, hostOverlay.getChannel(joinerParticipant), "a departed member gets no new channel");
         }
     }
 

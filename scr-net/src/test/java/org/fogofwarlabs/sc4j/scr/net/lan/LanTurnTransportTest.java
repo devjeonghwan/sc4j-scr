@@ -1,37 +1,42 @@
 package org.fogofwarlabs.sc4j.scr.net.lan;
 
 import org.fogofwarlabs.sc4j.engine.lockstep.*;
+import org.fogofwarlabs.sc4j.engine.net.lobby.MapFolders;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandIds;
 import org.fogofwarlabs.sc4j.scr.game.session.LiveGame;
 import org.fogofwarlabs.sc4j.scr.game.session.NetworkPeerUtils;
+import org.fogofwarlabs.sc4j.scr.net.discovery.LanDiscovery;
+import org.fogofwarlabs.sc4j.scr.net.discovery.LanRecord;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderPacket;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderPeer;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderSession;
 import org.fogofwarlabs.sc4j.scr.net.proxy.GameProxySocket;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
 import java.net.InetSocketAddress;
-import java.util.ArrayDeque;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.*;
 
 /**
  * Verifies the in-game turn stream over two {@link ProviderSession}s connected in memory: a peer that stops sending turns
  * opens the waiting dialog after {@code 2500} milliseconds with a {@code 45} second countdown; at zero its button drops the stalled peer, and
  * once its departure turn is reached the game continues with the peer's Leave Game command ahead of the turn's commands. The waiting players
  * are the awaited participants of the engine waiting state, and the drop is an engine departure. The started turn stream shortens the
- * keep-alive interval from the lobby's {@code 5} seconds to {@code 2} seconds.
+ * keep-alive interval from the lobby's {@code 5} seconds to {@code 2} seconds. A press while fewer players respond than stall, or while the
+ * local network is offline, leaves instead: the local participant's departure ends the game.
  */
 final class LanTurnTransportTest {
     private static final @NotNull InetSocketAddress HOST = new InetSocketAddress("192.168.0.88", GameProxySocket.GAME_PORT);
     private static final @NotNull InetSocketAddress JOINER = new InetSocketAddress("192.168.0.2", GameProxySocket.GAME_PORT);
+    private static final @NotNull InetSocketAddress SECOND_JOINER = new InetSocketAddress("192.168.0.3", GameProxySocket.GAME_PORT);
 
     private static final int CLOCK_BASE = 10_000_000;
     private static final int HOST_PLAYER = 0;
     private static final int JOINER_PLAYER = 1;
-    private static final int MAXIMUM_PLAYERS = 2;
+    private static final int MAXIMUM_PLAYERS = 3;
     private static final int JOIN_STEPS = 20;
 
     /**
@@ -87,6 +92,72 @@ final class LanTurnTransportTest {
         }
     }
 
+    /**
+     * A network whose local machine is offline or not, without games or sockets.
+     */
+    private static final class OfflineNetwork implements NetworkProvider {
+        private boolean offline;
+
+        @Override
+        public @NotNull List<LanDiscovery.Game> getGames() {
+            return List.of();
+        }
+
+        @Override
+        public LanDiscovery.@Nullable Game getConnectedGame() {
+            return null;
+        }
+
+        @Override
+        public ProviderSession.@Nullable JoinState getConnectionFailure() {
+            return null;
+        }
+
+        @Override
+        public boolean isReadyToStart() {
+            return true;
+        }
+
+        @Override
+        public @Nullable String getFailureText() {
+            return null;
+        }
+
+        @Override
+        public boolean isLocalOffline() {
+            return this.offline;
+        }
+
+        @Override
+        public void setPresence(@NotNull LanRecord record) {
+        }
+
+        @Override
+        public void setGame(@NotNull LanRecord record, int port) {
+        }
+
+        @Override
+        public void withdraw(@NotNull String name) {
+        }
+
+        @Override
+        public @NotNull GameProxySocket openGameSocket(int port) throws IOException {
+            throw new IOException("The test network has no game socket.");
+        }
+
+        @Override
+        public void connect(LanDiscovery.@NotNull Game game) {
+        }
+
+        @Override
+        public void update() {
+        }
+
+        @Override
+        public void close() {
+        }
+    }
+
     private static void assertPingIntervals(@NotNull List<@NotNull Integer> pings, int interval) {
         Assertions.assertTrue(pings.size() > 1, "pings: " + pings);
 
@@ -97,36 +168,45 @@ final class LanTurnTransportTest {
 
     private int now;
 
-    private final @NotNull ArrayDeque<Datagram> toHost;
-    private final @NotNull ArrayDeque<Datagram> toJoiner;
-
-    private boolean joinerSilent;
+    /**
+     * The datagrams waiting at each machine's address.
+     */
+    private final @NotNull Map<@NotNull InetSocketAddress, @NotNull ArrayDeque<Datagram>> inboxes;
+    /**
+     * The machines whose datagrams are lost.
+     */
+    private final @NotNull Set<@NotNull InetSocketAddress> silent;
 
     private final @NotNull List<@NotNull Integer> hostPings;
     private final @NotNull List<@NotNull Integer> joinerPings;
 
     private final @NotNull ProviderSession host;
     private final @NotNull ProviderSession joiner;
+    private final @NotNull ProviderSession secondJoiner;
 
     LanTurnTransportTest() {
         this.now = CLOCK_BASE;
 
-        this.toHost   = new ArrayDeque<>();
-        this.toJoiner = new ArrayDeque<>();
-
-        this.joinerSilent = false;
+        this.inboxes = new HashMap<>();
+        this.silent  = new HashSet<>();
 
         this.hostPings   = new ArrayList<>();
         this.joinerPings = new ArrayList<>();
 
-        this.host   = new ProviderSession((address, packet) -> {
-            this.recordPing(this.hostPings, packet);
-            this.toJoiner.add(new Datagram(HOST, packet));
-        }, () -> this.now);
-        this.joiner = new ProviderSession((address, packet) -> {
-            if (!this.joinerSilent) {
-                this.recordPing(this.joinerPings, packet);
-                this.toHost.add(new Datagram(JOINER, packet));
+        this.host         = this.createSession(HOST, this.hostPings);
+        this.joiner       = this.createSession(JOINER, this.joinerPings);
+        this.secondJoiner = this.createSession(SECOND_JOINER, new ArrayList<>());
+    }
+
+    private @NotNull ProviderSession createSession(@NotNull InetSocketAddress source, @NotNull List<@NotNull Integer> pings) {
+        this.inboxes.put(source, new ArrayDeque<>());
+
+        return new ProviderSession((address, packet) -> {
+            ArrayDeque<Datagram> inbox = this.inboxes.get(address);
+
+            if (!this.silent.contains(source) && inbox != null) {
+                this.recordPing(pings, packet);
+                inbox.add(new Datagram(source, packet));
             }
         }, () -> this.now);
     }
@@ -138,29 +218,77 @@ final class LanTurnTransportTest {
     }
 
     private void deliver() {
-        while (!this.toHost.isEmpty() || !this.toJoiner.isEmpty()) {
-            for (Datagram datagram = this.toHost.poll(); datagram != null; datagram = this.toHost.poll()) {
-                this.host.receive(datagram.source, datagram.packet.getEncodedBytes());
-            }
+        Map<InetSocketAddress, ProviderSession> sessions = Map.of(HOST, this.host, JOINER, this.joiner, SECOND_JOINER, this.secondJoiner);
 
-            for (Datagram datagram = this.toJoiner.poll(); datagram != null; datagram = this.toJoiner.poll()) {
-                this.joiner.receive(datagram.source, datagram.packet.getEncodedBytes());
+        while (this.inboxes.values().stream().anyMatch(inbox -> !inbox.isEmpty())) {
+            for (Map.Entry<InetSocketAddress, ProviderSession> session : sessions.entrySet()) {
+                ArrayDeque<Datagram> inbox = this.inboxes.get(session.getKey());
+
+                for (Datagram datagram = inbox.poll(); datagram != null; datagram = inbox.poll()) {
+                    session.getValue().receive(datagram.source, datagram.packet.getEncodedBytes());
+                }
             }
         }
 
         this.host.update();
         this.joiner.update();
         this.joiner.pollJoin();
+        this.secondJoiner.update();
+        this.secondJoiner.pollJoin();
     }
 
     private void joinClients() {
         this.host.createGame("game", "statistics", "", MAXIMUM_PLAYERS, 0, 0, 0, new byte[]{1}, "host", "");
         this.joiner.beginJoin(HOST, "joiner", "", "");
 
+        this.runJoinSteps();
+    }
+
+    private void joinSecondClient() {
+        this.secondJoiner.beginJoin(HOST, "second", "", "");
+
+        this.runJoinSteps();
+    }
+
+    private void runJoinSteps() {
         for (int step = 0; step < JOIN_STEPS; step++) {
             this.now++;
             this.deliver();
         }
+    }
+
+    /**
+     * Lets the joiners go silent after one complete turn and runs the host's waiting dialog down to zero.
+     *
+     * @param transport the host's transport
+     * @param joiners   the joining sessions, each of which sends one turn before it goes silent
+     */
+    private void waitForSilentJoiners(@NotNull LanTurnTransport transport, @NotNull List<@NotNull ProviderSession> joiners) {
+        this.host.sendTurn(new byte[]{ReplayCommandIds.KEEP_ALIVE});
+
+        for (ProviderSession session : joiners) {
+            session.sendTurn(new byte[]{ReplayCommandIds.KEEP_ALIVE});
+        }
+
+        this.deliver();
+
+        Assertions.assertNotNull(transport.receiveTurns());
+
+        this.silent.add(JOINER);
+        this.silent.add(SECOND_JOINER);
+        this.host.sendTurn(new byte[]{ReplayCommandIds.KEEP_ALIVE});
+
+        this.now += WAIT_DELAY_MILLISECONDS;
+
+        Assertions.assertNull(transport.receiveTurns());
+
+        for (int second = WAIT_COUNTDOWN_SECONDS - 1; second >= 0; second--) {
+            this.now += COUNTDOWN_STEP_MILLISECONDS;
+
+            Assertions.assertNull(transport.receiveTurns());
+        }
+
+        Assertions.assertEquals(0, transport.getWaitingPeers().getCountdownSeconds());
     }
 
     @Test
@@ -188,7 +316,7 @@ final class LanTurnTransportTest {
         Assertions.assertEquals(ProviderSession.DEFAULT_TURNS_IN_TRANSIT, transport.getTurnRate().getNetworkTurnsInTransit());
 
         // The joiner goes silent: no dialog before 2500 milliseconds, then 45 seconds counting down once a second.
-        this.joinerSilent = true;
+        this.silent.add(JOINER);
 
         this.host.sendTurn(new byte[]{ReplayCommandIds.KEEP_ALIVE});
 
@@ -232,6 +360,61 @@ final class LanTurnTransportTest {
         Assertions.assertEquals(HOST_PLAYER, turns.get(1).getPeer().getNumber());
         Assertions.assertEquals(NO_COUNTDOWN, transport.getWaitingPeers().getCountdownSeconds());
         Assertions.assertFalse(transport.hasLeft());
+        Assertions.assertNull(transport.getLocalDeparture(), "a press of the responding majority keeps the local player in the game");
+    }
+
+    @Test
+    void drop_press_of_a_responding_minority_leaves_the_game() {
+        this.joinClients();
+        this.joinSecondClient();
+
+        Assertions.assertEquals(ProviderSession.JoinState.JOINED, this.secondJoiner.getJoinState());
+
+        LanTurnTransport transport = new LanTurnTransport(this.host, this::deliver);
+
+        this.waitForSilentJoiners(transport, List.of(this.joiner, this.secondJoiner));
+
+        Assertions.assertNull(transport.getLocalDeparture());
+
+        // One of three players responds: the press leaves instead of dropping the two others.
+        transport.dropWaitingPeers();
+
+        PeerDeparture departure = transport.getLocalDeparture();
+
+        Assertions.assertNotNull(departure);
+        Assertions.assertEquals(DepartureKind.LEFT, departure.getKind());
+        Assertions.assertEquals(LanLobby.DROP_REASON, departure.getReason());
+        Assertions.assertSame(NetworkPeerUtils.getPeer(HOST_PLAYER), departure.getPeer());
+        Assertions.assertTrue(transport.hasLeft());
+
+        for (ProviderPeer peer : this.host.getPeers()) {
+            Assertions.assertEquals(0, peer.getFlags() & FLAG_DEPARTED, "the others are not dropped");
+        }
+    }
+
+    @Test
+    void drop_press_while_the_local_network_is_offline_leaves_the_game() {
+        this.joinClients();
+
+        OfflineNetwork network = new OfflineNetwork();
+
+        try (LanClient client = LanClient.open("host", network, MapFolders.of(List.of(), LanMapTransfer.DOWNLOAD_FOLDER))) {
+            LanTurnTransport transport = new LanTurnTransport(this.host, this::deliver, client, client);
+
+            this.waitForSilentJoiners(transport, List.of(this.joiner));
+
+            // Offline, the responding half of a two-player game leaves instead of dropping the other player.
+            network.offline = true;
+
+            transport.dropWaitingPeers();
+
+            PeerDeparture departure = transport.getLocalDeparture();
+
+            Assertions.assertNotNull(departure);
+            Assertions.assertEquals(DepartureKind.LEFT, departure.getKind());
+            Assertions.assertEquals(LanLobby.DROP_REASON, departure.getReason());
+            Assertions.assertEquals(0, this.host.getPeers().getFirst().getFlags() & FLAG_DEPARTED, "the other player is not dropped");
+        }
     }
 
     /**
@@ -257,6 +440,13 @@ final class LanTurnTransportTest {
         joinerTransport.leave(LiveGame.LEAVE_REASON);
 
         Assertions.assertTrue(joinerTransport.hasLeft());
+
+        PeerDeparture departure = joinerTransport.getLocalDeparture();
+
+        Assertions.assertNotNull(departure);
+        Assertions.assertEquals(DepartureKind.LEFT, departure.getKind());
+        Assertions.assertEquals(LiveGame.LEAVE_REASON, departure.getReason());
+        Assertions.assertSame(NetworkPeerUtils.getPeer(JOINER_PLAYER), departure.getPeer());
 
         boolean left = false;
 
@@ -294,7 +484,7 @@ final class LanTurnTransportTest {
         Assertions.assertFalse(waiting.isWaiting());
 
         // The silent joiner is awaited from the last complete receive and overdue after 2500 milliseconds.
-        this.joinerSilent = true;
+        this.silent.add(JOINER);
 
         this.host.sendTurn(new byte[]{ReplayCommandIds.KEEP_ALIVE});
 

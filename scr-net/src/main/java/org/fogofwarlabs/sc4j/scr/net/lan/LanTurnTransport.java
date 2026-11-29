@@ -41,10 +41,13 @@ import java.util.List;
  * transport advances the waiting dialog's {@link WaitCountdown} (the state's {@link WaitingPeers#getCountdownSeconds()}):
  * {@value #WAIT_COUNTDOWN_SECONDS} seconds (two less than the last countdown when the dialog closed less than two minutes ago), one less each
  * second; at zero the dialog enables its Drop Players button, and only the button's press ({@link #dropWaitingPeers()}) drops the stalled
- * players, or leaves when fewer players respond than stall (as the lobby timeout). The waiting state never drops a participant by itself.
+ * players, or leaves when fewer players respond than stall (as the lobby timeout) or the local network is offline
+ * ({@link NetworkProvider#isLocalOffline()}). The waiting state never drops a participant by itself. After a leave the local participant's
+ * departure ({@link #getLocalDeparture()}) ends the game.
  * <p>
  * A departed participant is an engine departure ({@link #takeDepartures()}), reported at the receive that completes without it; a departed
  * player also gets its Leave Game command ({@code 0x57}, the reason's low byte) in that receive as its own turn, ahead of the turn's commands.
+ * The network learns of each departure as the session reports it ({@link NetworkProvider#onPlayerDeparted}).
  * <p>
  * The started game pings the peers every {@value #KEEP_ALIVE_INTERVAL_MILLISECONDS} milliseconds instead of the lobby's
  * {@value ProviderSession#DEFAULT_KEEP_ALIVE_INTERVAL} milliseconds: the game's first turn sent sets the session's keep-alive interval, once the
@@ -96,6 +99,10 @@ public final class LanTurnTransport implements LockstepTransport {
     private final @NotNull Runnable pump;
     private final @NotNull Object lock;
     private final @Nullable LanClient client;
+    /**
+     * The local participant's network id at the game start, which its own departure names.
+     */
+    private final int localIdentifier;
 
     /**
      * Whether the game sent a turn: the first one sets the session's keep-alive interval.
@@ -132,6 +139,10 @@ public final class LanTurnTransport implements LockstepTransport {
 
     private boolean left;
     /**
+     * The local participant's departure once it left the session ({@link #getLocalDeparture()}), or {@code null} while it takes part.
+     */
+    private @Nullable PeerDeparture localDeparture;
+    /**
      * The departures of the session's events, reported at the next receive that takes every turn.
      */
     private final @NotNull List<@NotNull PeerDeparture> pendingDepartures;
@@ -165,6 +176,8 @@ public final class LanTurnTransport implements LockstepTransport {
         this.lock    = lock;
         this.client  = client;
 
+        this.localIdentifier = session.getLocalIdentifier();
+
         this.turnSent = false;
 
         this.sentInSecond     = 0;
@@ -186,6 +199,7 @@ public final class LanTurnTransport implements LockstepTransport {
         this.waitStatuses = new int[LanLobby.RECORDS];
 
         this.left               = false;
+        this.localDeparture     = null;
         this.pendingDepartures  = new ArrayList<>();
         this.reportedDepartures = new ArrayList<>();
         this.silent             = new boolean[LanLobby.PLAYER_IDENTIFIER_COUNT];
@@ -244,6 +258,18 @@ public final class LanTurnTransport implements LockstepTransport {
      */
     public boolean hasLeft() {
         return this.left;
+    }
+
+    /**
+     * @return the local participant's departure once the session ended for it ({@link DepartureKind#LEFT} after its own leave, {@link DepartureKind#DROPPED} once the others dropped it), or {@code null} while it takes part
+     * @implSpec {@link DepartureKind#LEFT} with the leave's reason after {@link #leave}, and with {@link LanLobby#DROP_REASON} after the waiting
+     *         dialog's drop left because fewer players respond than stall or the local network is offline ({@link #dropWaitingPeers()}).
+     */
+    @Override
+    public @Nullable PeerDeparture getLocalDeparture() {
+        synchronized (this.lock) {
+            return this.localDeparture;
+        }
     }
 
     /**
@@ -416,7 +442,7 @@ public final class LanTurnTransport implements LockstepTransport {
                                           this.session.getSelf().getChannel(ProviderPacket.TURN).getNextOutgoingSequence()));
                 this.session.leave(reason);
 
-                this.left = true;
+                this.markLeft(reason);
             }
         }
 
@@ -446,12 +472,23 @@ public final class LanTurnTransport implements LockstepTransport {
     /**
      * Drops the overdue participants on a person's request, the waiting dialog's drop button. A transport without waiting state ignores it.
      *
-     * @implSpec Drops the stalled players or leaves through {@link #dropStalledPlayers} at once, only while the countdown is at zero.
+     * @implSpec Only while the countdown is at zero: leaves with {@link LanLobby#DROP_REASON} while the local network is offline
+     *         ({@link NetworkProvider#isLocalOffline()}), otherwise drops the stalled players or leaves through {@link #dropStalledPlayers} at once.
      */
     @Override
     public void dropWaitingPeers() {
         synchronized (this.lock) {
             if (!this.countdown.isExpired() || this.left) {
+                return;
+            }
+
+            LanClient owner = this.client;
+
+            if (owner != null && owner.getNetwork().isLocalOffline()) {
+                LOGGER.info("LAN GAME LEAVE: the local network is offline");
+                this.session.leave(LanLobby.DROP_REASON);
+                this.markLeft(LanLobby.DROP_REASON);
+
                 return;
             }
 
@@ -510,8 +547,7 @@ public final class LanTurnTransport implements LockstepTransport {
         if (present - stalled < stalled) {
             LOGGER.info(String.format("LAN GAME LEAVE: %d of %d players stalled", stalled, present));
             this.session.leave(LanLobby.DROP_REASON);
-
-            this.left = true;
+            this.markLeft(LanLobby.DROP_REASON);
 
             return;
         }
@@ -526,6 +562,16 @@ public final class LanTurnTransport implements LockstepTransport {
                 LOGGER.info(String.format("LAN GAME DROP PLAYER: player %d, %s", player, dropped ? "dropped" : "not dropped"));
             }
         }
+    }
+
+    /**
+     * Records the local participant's own leave: the game ends at its next receive ({@link #getLocalDeparture()}).
+     *
+     * @param reason the departure reason, the session's own code
+     */
+    private void markLeft(int reason) {
+        this.left           = true;
+        this.localDeparture = new PeerDeparture(NetworkPeerUtils.getPeer(this.localIdentifier), DepartureKind.LEFT, reason);
     }
 
     /**
@@ -598,6 +644,13 @@ public final class LanTurnTransport implements LockstepTransport {
                 DepartureKind kind = reason == LanLobby.DROP_REASON ? DepartureKind.DROPPED : DepartureKind.LEFT;
 
                 this.pendingDepartures.add(new PeerDeparture(NetworkPeerUtils.getPeer(event.getPlayerIdentifier()), kind, reason));
+
+                LanClient owner = this.client;
+                InetSocketAddress address = event.getAddress();
+
+                if (owner != null && address != null) {
+                    owner.getNetwork().onPlayerDeparted(address);
+                }
             } else {
                 LOGGER.info("LAN GAME EVENT: type " + event.getType() + ", player " + event.getPlayerIdentifier());
             }
