@@ -31,6 +31,7 @@ import org.fogofwarlabs.sc4j.scr.client.configuration.*;
 import org.fogofwarlabs.sc4j.scr.client.cursor.GameCursor;
 import org.fogofwarlabs.sc4j.scr.client.cursor.PointerSpeed;
 import org.fogofwarlabs.sc4j.scr.client.debug.*;
+import org.fogofwarlabs.sc4j.scr.client.extension.ScrChatSurface;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrTextPresenter;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueCanvas;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueGameRequest;
@@ -144,6 +145,7 @@ import java.nio.file.StandardOpenOption;
 import java.util.*;
 import java.util.List;
 import java.util.function.IntBinaryOperator;
+import java.util.function.IntPredicate;
 
 /**
  * Runs the development client, its menus, rendering resources, game sessions and replay controls.
@@ -4534,20 +4536,31 @@ public final class Main {
         }
 
         Locale textTarget = GameLocaleUtils.toLocale(this.requireSession().getLocale());
+        boolean livePlay = this.requireSession().isLive();
+        IntPredicate humanSenders = sender -> {
+            Player player = state.getPlayerTable().getPlayer(sender);
+
+            return player != null && player.getType() == PlayerTypes.HUMAN;
+        };
 
         state.setTextPresenter(this.textPresenter, textTarget);
 
-        if (this.consoleView != null) {
-            // The message area presents the chat texts of the other human players and the whispers from outside the game.
-            this.consoleView.installMessageLines(this.consoleModel.getPresentation(), this.textPresenter, textTarget,
-                                                 sender -> {
-                                                     Player player = state.getPlayerTable().getPlayer(sender);
-
-                                                     return player != null && player.getType() == PlayerTypes.HUMAN;
-                                                 });
+        if (livePlay) {
+            this.chatHistory = new ChatHistory();
         }
 
-        if (this.requireSession().isLive()) {
+        // The chat of the other human players and the whispers they and players outside the game send show as the presenter chooses, in
+        // the chat history and the message area alike.
+        GameChatTexts chatTexts = new GameChatTexts(this.textPresenter, textTarget, livePlay ? ScrChatSurface.GAME : ScrChatSurface.REPLAY,
+                                                    humanSenders, livePlay ? this.chatHistory : null);
+
+        this.consoleModel.getPresentation().getInterfaceLink().getMessageLines().setChatListener(chatTexts);
+
+        if (this.consoleView != null) {
+            this.consoleView.installMessageLines(this.consoleModel.getPresentation(), this.textPresenter, textTarget, humanSenders);
+        }
+
+        if (livePlay) {
             // Live play: commands go into the session's turn buffer and execute on the next frame.
             ClientSession live = this.requireSession();
 
@@ -4563,14 +4576,6 @@ public final class Main {
             this.installUnitSpeech(live);
             this.worldInterface.getCommandInput().setErrorOutput((statTextIdentifier, soundName, race) ->
                                                                          this.showCommandError(live, statTextIdentifier, soundName, race));
-
-            this.chatHistory = new ChatHistory();
-
-            ChatHistory history = this.chatHistory;
-
-            live.getPresentation().getInterfaceLink().getMessageLines().setChatListener(
-                    (line, style, color) -> history.add(new String(line, StandardCharsets.UTF_8), style, color)
-            );
 
             try {
                 this.gameMenu          = new GameMenu(live.getStorage(), live.isNetworkGame() ? GameMenu.Mode.MULTIPLAYER : GameMenu.Mode.SINGLE_PLAYER,
@@ -7227,6 +7232,8 @@ public final class Main {
             this.chatHistory.close();
             this.consoleView.closePopupList();
         }
+
+        this.chatHistory.update();
 
         if (this.keystrokeHelpList != null && (menu == null || menu.getPage() != GameMenu.Page.KEYSTROKE_HELP)) {
             this.keystrokeHelpList = null;
