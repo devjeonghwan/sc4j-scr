@@ -1,10 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.text;
 
-import org.fogofwarlabs.sc4j.scr.client.extension.RecordingTextPresenter;
-import org.fogofwarlabs.sc4j.scr.client.extension.ScrChatKind;
-import org.fogofwarlabs.sc4j.scr.client.extension.ScrChatSurface;
-import org.fogofwarlabs.sc4j.scr.client.extension.ScrChatText;
-import org.fogofwarlabs.sc4j.scr.client.extension.ScrTextPresenter;
+import org.fogofwarlabs.sc4j.scr.client.extension.*;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
