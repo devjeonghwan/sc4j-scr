@@ -608,6 +608,18 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection {
     }
 
     /**
+     * Closes an open selection box without a selection or a command; a later left release is ignored.
+     */
+    public void cancelDragSelection() {
+        if (!this.dragging) {
+            return;
+        }
+
+        this.dragging = false;
+        this.cursor   = this.computeCursor();
+    }
+
+    /**
      * @return the drag box left edge in map pixels
      */
     @Override
