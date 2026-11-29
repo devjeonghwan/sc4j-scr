@@ -79,6 +79,7 @@ import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrConsolePlacement;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrDrawList;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrGamePlugin;
+import org.fogofwarlabs.sc4j.scr.game.extension.ScrNetworkRequester;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrScreenOverlay;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.map.MapStringSection;
@@ -946,6 +947,10 @@ public final class Main {
      * The network waiting dialog, created with the game menu.
      */
     @Nullable NetworkWaitDialog networkWaitDialog;
+    /**
+     * The network actions of the local player of a live network game, which its game's interface link offers to the plugins.
+     */
+    private final @NotNull ScrNetworkRequester networkRequester;
 
     int endPhase;
     private boolean outcomeVictory;
@@ -1345,6 +1350,7 @@ public final class Main {
         this.gameMenu = null;
 
         this.networkWaitDialog = null;
+        this.networkRequester  = new GameNetworkRequester(this::applyNetworkMenuResult, this::dropWaitingPlayers);
 
         this.endPhase       = 0;
         this.outcomeVictory = false;
@@ -4592,6 +4598,7 @@ public final class Main {
             }, true);
             this.worldInterface.setViewJumps(this.viewJumps);
             live.getPresentation().getInterfaceLink().setLocalSelection(this.worldInterface);
+            live.getGame().getInterfaceLink().setNetworkRequester(live.isNetworkGame() ? this.networkRequester : null);
             this.consoleModel.setOwnLocalSelection(live.getLocalPlayer());
             this.worldInterface.setAltKey(() -> this.isWindowKeyDown(Key.LEFT_ALT) || this.isWindowKeyDown(Key.RIGHT_ALT));
             this.installUnitSpeech(live);
@@ -6507,7 +6514,7 @@ public final class Main {
             }
 
             /**
-             * @return {@code true} if the local player may pause (a human with pauses left), {@code false} otherwise
+             * @return {@code true} if the game's pause rule lets the local player pause, {@code false} otherwise
              */
             @Override
             public boolean canLocalPlayerPause() {
@@ -6520,6 +6527,33 @@ public final class Main {
                 return Main.this.session == null ? null : Main.this.requireSession().getLiveGame();
             }
         };
+    }
+
+    /**
+     * @return the network actions of the local player of a live network game, which the waiting dialog's controls run
+     */
+    @NotNull ScrNetworkRequester getNetworkRequester() {
+        return this.networkRequester;
+    }
+
+    /**
+     * Applies a game menu result of the network requester ({@link ScrNetworkRequester#leaveGame()}) to a running live network game.
+     *
+     * @param result the game menu result
+     */
+    private void applyNetworkMenuResult(GameMenu.@NotNull Result result) {
+        if (this.session != null && this.requireSession().isLive() && this.requireSession().isNetworkGame()) {
+            this.applyMenuResult(result);
+        }
+    }
+
+    /**
+     * Presses the waiting dialog's Drop Players for the running game ({@link ClientSession#dropWaitingPlayers()}).
+     */
+    private void dropWaitingPlayers() {
+        if (this.session != null) {
+            this.requireSession().dropWaitingPlayers();
+        }
     }
 
     /**
@@ -6561,11 +6595,35 @@ public final class Main {
             }
 
             String name = notice.getSlot() < 0 ? "" : this.getPlayerName(notice.getSlot());
-            String text = notice.isPaused() ? String.format(Locale.ROOT, this.consoleView.getNetworkText(PAUSED_TEXT), name, notice.getPausesLeft())
-                                            : String.format(Locale.ROOT, this.consoleView.getNetworkText(RESUMED_TEXT), name);
+            String text = this.findPauseNoticeText(notice, name);
+
+            if (text == null) {
+                text = notice.isPaused() ? String.format(Locale.ROOT, this.consoleView.getNetworkText(PAUSED_TEXT), name, notice.getPausesLeft())
+                                         : String.format(Locale.ROOT, this.consoleView.getNetworkText(RESUMED_TEXT), name);
+            }
 
             this.requireSession().getPresentation().getInterfaceLink().getMessageLines().writeGameMessage(text.getBytes(StandardCharsets.UTF_8), 0);
         }
+    }
+
+    /**
+     * Finds the game message of an executed pause or resume that the game's plugins show instead of the native one
+     * ({@link ScrGamePlugin#findPauseNoticeText}).
+     *
+     * @param notice the executed pause or resume
+     * @param name   the name of the player whose command executed, empty for none
+     * @return the first plugin's message in extension order, or {@code null} for the native one
+     */
+    private @Nullable String findPauseNoticeText(@NotNull PauseNotice notice, @NotNull String name) {
+        for (ScrGamePlugin plugin : this.requireSession().getGame().getPlugins()) {
+            String text = plugin.findPauseNoticeText(notice, name);
+
+            if (text != null) {
+                return text;
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -7320,7 +7378,10 @@ public final class Main {
         NetworkWaitDialog wait = this.networkWaitDialog;
 
         if (wait != null) {
-            wait.update(this.requireSession().getNetworkWaitCountdown(), this.requireSession().getNetworkWaitingPlayers(),
+            List<String> waitingLines = NetworkWaitDialog.describePlayers(this.requireSession().getNetworkWaitingPlayers(),
+                                                                          this.requireSession().getGame().getPlugins());
+
+            wait.update(this.requireSession().getNetworkWaitCountdown(), waitingLines,
                         this.requireSession().getPresentation().getInterfaceLink().getLocalInterface(),
                         (int) UiClockUtils.getHostTimeMilliseconds());
 

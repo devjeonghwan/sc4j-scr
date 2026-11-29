@@ -10,10 +10,13 @@ import org.fogofwarlabs.sc4j.engine.lockstep.*;
 import org.fogofwarlabs.sc4j.scr.core.FileNameUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqArchive;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.*;
+import org.fogofwarlabs.sc4j.scr.game.extension.ScrGamePlugin;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrModCommandSubmitter;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrPauseRequester;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrSimulationPlugin;
+import org.fogofwarlabs.sc4j.scr.game.extension.ScrSimulationPlugins;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
+import org.fogofwarlabs.sc4j.scr.game.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerColorRows;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
@@ -300,6 +303,47 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
         return command;
     }
 
+    /**
+     * Finds the pause rule of a game's session: the first rule of its simulation plugins in extension order
+     * ({@link ScrSimulationPlugin#findPauseRule()}), otherwise the native rule over the game context's pause counts.
+     *
+     * @param game the game's state
+     * @return the rule
+     */
+    private static @NotNull PauseRule findPauseRule(@NotNull Game game) {
+        ScrSimulationPlugins plugins = game.getSimulationPlugins();
+
+        if (plugins != null) {
+            for (ScrSimulationPlugin plugin : plugins.getPlugins()) {
+                PauseRule rule = plugin.findPauseRule();
+
+                if (rule != null) {
+                    return rule;
+                }
+            }
+        }
+
+        return new NativePauseRule(game.getGameContext().getContextPauses());
+    }
+
+    /**
+     * Finds the wait rule of a game's session: the first rule of its plugins in extension order ({@link ScrGamePlugin#findWaitRule()}).
+     *
+     * @param game the game's state
+     * @return the rule, or {@code null} for the transport's native rule
+     */
+    private static @Nullable WaitRule findWaitRule(@NotNull Game game) {
+        for (ScrGamePlugin plugin : game.getPlugins()) {
+            WaitRule rule = plugin.findWaitRule();
+
+            if (rule != null) {
+                return rule;
+            }
+        }
+
+        return null;
+    }
+
     private final @NotNull MeleeGameSetup setup;
     private final int seed;
     private final int @NotNull [] colors;
@@ -338,7 +382,15 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      * The game's speed configuration, whose turn-wait budget tells whether a frame exchanges a turn.
      */
     private @Nullable GameSpeed timing;
-    private byte @NotNull [] pausesLeft;
+    /**
+     * The rule of the Pause and Resume commands: a native rule until the session start takes the game's rule ({@link #startSession}).
+     */
+    private @NotNull PauseRule pauseRule;
+    private final @NotNull LivePauseState pauseState;
+    /**
+     * Whether a Pause command's pause is in effect, which the rule may end at a turn step ({@link PauseRule#shouldResume}).
+     */
+    private boolean commandPaused;
     private final @NotNull List<PauseNotice> pauseNotices;
     private final @NotNull List<int[]> latencyNotices;
     private @Nullable SavedGameHandler savedGameHandler;
@@ -348,6 +400,10 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      * The turn exchange of a network game over its transport ({@link #attachNetwork}), or {@code null} outside one.
      */
     private @Nullable TurnExchange turnExchange;
+    /**
+     * The waiting side of the attached transport, when it offers one ({@link WaitingTransport}), otherwise {@code null}.
+     */
+    private @Nullable WaitingTransport waitingTransport;
     /**
      * The local participant's departure from the network session ({@link LockstepTransport#getLocalDeparture()}), kept once a receive found
      * it; {@code null} while it takes part.
@@ -494,13 +550,16 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
 
         this.game             = null;
         this.timing           = null;
-        this.pausesLeft       = new byte[PlayerTable.PLAYABLE_PLAYER_SLOTS];
+        this.pauseRule        = new NativePauseRule(new byte[PlayerTable.PLAYABLE_PLAYER_SLOTS]);
+        this.pauseState       = new LivePauseState();
+        this.commandPaused    = false;
         this.pauseNotices     = new ArrayList<>();
         this.latencyNotices   = new ArrayList<>();
         this.savedGameHandler = null;
 
         this.transport               = null;
         this.turnExchange            = null;
+        this.waitingTransport        = null;
         this.localDeparture          = null;
         this.turnsInTransit          = 0;
         this.baseTurnsInTransit      = 0;
@@ -520,7 +579,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
         this.desyncBuild             = "";
         this.localCheatsAllowed      = false;
 
-        Arrays.fill(this.pausesLeft, (byte) INITIAL_PAUSES);
+        this.updatePauseState();
     }
 
     /**
@@ -692,29 +751,29 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     }
 
     /**
-     * Tests whether a player may pause: always in single player, or a human network player with pauses left.
+     * Tests whether a player's Pause command would pause the game, as the game's pause rule decides ({@link PauseRule#mayPause}); with the native
+     * rule always in single player, or a human network player with pauses left. The test changes nothing.
      *
      * @param slot the player slot
      * @return {@code true} if the player may pause, {@code false} otherwise
      */
     public boolean canPause(int slot) {
-        if (!this.isNetworkGame()) {
-            return true;
-        }
-
-        if (slot < 0 || slot >= PlayerTable.PLAYABLE_PLAYER_SLOTS) {
-            return false;
-        }
-
-        return this.records[slot].getType() == MeleeGameSetup.TYPE_HUMAN && this.pausesLeft[slot] != 0;
+        return this.pauseRule.mayPause(this.pauseState, slot);
     }
 
     /**
      * @param slot the player slot
-     * @return the player's remaining pause count
+     * @return the player's remaining pause count, or {@link PauseNotice#UNCOUNTED} for a pause rule without a count
      */
     public int getPausesLeft(int slot) {
-        return Byte.toUnsignedInt(this.pausesLeft[slot]);
+        return this.pauseRule.getPausesLeft(slot);
+    }
+
+    /**
+     * @return the rule of the Pause and Resume commands: the rule of the game's simulation plugins ({@link ScrSimulationPlugin#findPauseRule()}) from the session start, otherwise the native rule
+     */
+    public @NotNull PauseRule getPauseRule() {
+        return this.pauseRule;
     }
 
     /**
@@ -756,35 +815,55 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     }
 
     /**
-     * Lists the players the waiting-for-players dialog shows. The dialog is shown only while the countdown runs
-     * ({@link #getWaitCountdown()} is not negative); only then is the list built, and its shuffle reseeds and advances the
-     * game's C runtime generator. The list holds the names of the player records ({@link PlayerSlots#isPlayerRecord}) with a player id
-     * {@code 0..7} whose turns the transport awaits ({@link WaitingPeers#getAwaitedPeers()}), at most {@value #WAITING_LIST_LIMIT}, in the order
-     * the game seed shuffles them ({@link ShuffleUtils#shuffle}).
+     * Lists the names of the players the waiting-for-players dialog shows ({@link #getWaitingPlayers}); the shuffle reseeds and advances the
+     * game's C runtime generator while the dialog is shown.
      *
      * @param runtimeRandom the game's C runtime generator
      * @return the names of the awaited players, empty while the dialog is not shown
      */
     public @NotNull List<String> getWaitingPlayerNames(@NotNull RuntimeRandom runtimeRandom) {
+        List<WaitingPlayer> players = this.getWaitingPlayers(runtimeRandom);
+        List<String> names = new ArrayList<>(players.size());
+
+        for (WaitingPlayer player : players) {
+            names.add(player.getName());
+        }
+
+        return names;
+    }
+
+    /**
+     * Lists the players the waiting-for-players dialog shows. The dialog is shown only while the countdown runs
+     * ({@link #getWaitCountdown()} is not negative); only then is the list built, and its shuffle reseeds and advances the
+     * game's C runtime generator. The list holds the player records ({@link PlayerSlots#isPlayerRecord}) with a player id {@code 0..7} whose
+     * turns the transport awaits ({@link WaitingPeers#getAwaitedPeers()}), at most {@value #WAITING_LIST_LIMIT}, in the order the game seed
+     * shuffles them ({@link ShuffleUtils#shuffle}), each with its name and the state of the connection to it
+     * ({@link WaitingTransport#getWaitingLink}; {@link WaitingLink#CONNECTED} for a transport that does not tell).
+     *
+     * @param runtimeRandom the game's C runtime generator
+     * @return the awaited players, empty while the dialog is not shown
+     */
+    public @NotNull List<@NotNull WaitingPlayer> getWaitingPlayers(@NotNull RuntimeRandom runtimeRandom) {
         if (this.getWaitCountdown() < 0) {
             return List.of();
         }
 
         LockstepTransport network = this.transport;
+        WaitingTransport links = this.waitingTransport;
         WaitingPeers waiting = network == null ? null : network.getWaitingPeers();
         List<LockstepPeer> awaited = waiting == null ? List.of() : waiting.getAwaitedPeers();
-        List<String> names = new ArrayList<>();
+        List<WaitingPlayer> players = new ArrayList<>();
 
         for (MeleeGameSetup.PlayerRecord record : this.records) {
             int playerId = record.getPlayerId();
+            LockstepPeer peer = playerId >= 0 && playerId < PlayerTable.PLAYABLE_PLAYER_SLOTS ? NetworkPeerUtils.getPeer(playerId) : null;
 
-            if (names.size() < WAITING_LIST_LIMIT && PlayerSlots.isPlayerRecord(record) && playerId >= 0 &&
-                playerId < PlayerTable.PLAYABLE_PLAYER_SLOTS && awaited.contains(NetworkPeerUtils.getPeer(playerId))) {
-                names.add(record.getName());
+            if (players.size() < WAITING_LIST_LIMIT && PlayerSlots.isPlayerRecord(record) && peer != null && awaited.contains(peer)) {
+                players.add(new WaitingPlayer(record.getName(), links == null ? WaitingLink.CONNECTED : links.getWaitingLink(peer)));
             }
         }
 
-        return ShuffleUtils.shuffle(names, this.seed, runtimeRandom);
+        return ShuffleUtils.shuffle(players, this.seed, runtimeRandom);
     }
 
     /**
@@ -942,7 +1021,10 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     /**
      * Supplies the game's player slots that resolve the issuers of its commands, outgoing turn buffer, provider turn limits,
      * timing, lobby state and initial pause counts, this game as the game's mod command submitter unless the local player observes, and this
-     * game as the game's pause requester; a single-player game also starts its Sync records from this game.
+     * game as the game's pause requester; a single-player game also starts its Sync records from this game. The game takes its pause rule
+     * here: the first one of its simulation plugins ({@link ScrSimulationPlugin#findPauseRule()}), otherwise the native rule over the game
+     * context's pause counts ({@link NativePauseRule}). A network game's transport that offers its waiting side ({@link WaitingTransport}) takes
+     * the first wait rule of the game's plugins ({@link ScrGamePlugin#findWaitRule()}), if one has one.
      *
      * @param game   the game's state
      * @param timing the game's speed configuration, whose turn-wait budget schedules the turn exchanges
@@ -982,9 +1064,9 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
             game.getGameContext().setLobby(Math.max(this.setup.getLobbySlot(this.localPlayerId), 0), types, races);
         }
 
-        this.game       = game;
-        this.timing     = timing;
-        this.pausesLeft = game.getGameContext().getContextPauses();
+        this.game      = game;
+        this.timing    = timing;
+        this.pauseRule = findPauseRule(game);
 
         // A single-player game makes its Sync records from the game state without drawing values.
         if (network == null) {
@@ -992,7 +1074,14 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
             this.syncGame = game;
         }
 
-        Arrays.fill(this.pausesLeft, (byte) INITIAL_PAUSES);
+        this.updatePauseState();
+
+        WaitingTransport waiting = this.waitingTransport;
+        WaitRule waitRule = findWaitRule(game);
+
+        if (waiting != null && waitRule != null) {
+            waiting.setWaitRule(waitRule);
+        }
 
         timing.startSession(network == null ? 0 : 1, turnRate.getTurnsPerSecond(), turnRate.getNetworkTurnsPerSecond());
 
@@ -1234,7 +1323,10 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     }
 
     /**
-     * Executes an unrecorded Pause or Resume command and retains its message notice; network pauses consume a count.
+     * Executes an unrecorded Pause or Resume command as the game's pause rule decides and retains its message notice: a Pause command pauses a
+     * running game when the rule lets its sender pause ({@link PauseRule#mayPause}) and tells the rule ({@link PauseRule#onPaused}); a Resume
+     * command resumes a paused game when the rule lets its sender resume ({@link PauseRule#mayResume}) and tells the rule
+     * ({@link PauseRule#onResumed}).
      *
      * @param typeId the command type byte
      * @param slot   the command slot of the sender
@@ -1247,25 +1339,103 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
             return;
         }
 
+        this.updatePauseState();
+
         if (typeId == ReplayCommandIds.PAUSE) {
-            if (this.isPaused() || !this.canPause(slot) || !triggers.pauseGame()) {
+            if (this.isPaused() || !this.pauseRule.mayPause(this.pauseState, slot) || !triggers.pauseGame()) {
                 return;
             }
 
-            if (this.isNetworkGame() && this.pausesLeft[slot] != 0) {
-                this.pausesLeft[slot]--;
+            this.commandPaused = true;
+            this.pauseState.setPausingSlot(slot);
+            this.pauseRule.onPaused(this.pauseState, slot);
+            this.pauseNotices.add(new PauseNotice(slot, true, this.findPausesLeft(slot)));
+
+            return;
+        }
+
+        if (!this.pauseRule.mayResume(this.pauseState, slot) || !triggers.resumeGame()) {
+            return;
+        }
+
+        this.onResumed(slot, false);
+    }
+
+    /**
+     * Tells the pause rule of the resumed game, ends the command pause and retains the resume's notice.
+     *
+     * @param slot      the command slot of the player whose Resume command resumed the game, {@code -1} for an observer or a resume by the rule
+     * @param automatic whether the rule resumed the game
+     */
+    private void onResumed(int slot, boolean automatic) {
+        this.pauseRule.onResumed(this.pauseState, slot);
+
+        this.commandPaused = false;
+        this.pauseState.setPausingSlot(PauseState.NO_SLOT);
+        this.pauseNotices.add(new PauseNotice(slot, false, automatic, this.findPausesLeft(slot)));
+    }
+
+    /**
+     * Counts an executed turn step for the pause rule and, while a Pause command's pause is in effect, asks the rule whether the game resumes
+     * now ({@link PauseRule#shouldResume}), after the step's commands.
+     */
+    private void onTurnStepExecuted() {
+        this.pauseState.countTurnStep();
+
+        if (!this.commandPaused) {
+            return;
+        }
+
+        Game game = this.game;
+        TriggerContext triggers = game == null ? null : game.getTriggerContext();
+
+        // A pause that ended otherwise (the Unpause Game trigger action) is no longer the command's.
+        if (triggers == null || !this.isPaused()) {
+            this.commandPaused = false;
+            this.pauseState.setPausingSlot(PauseState.NO_SLOT);
+
+            return;
+        }
+
+        this.updatePauseState();
+
+        if (this.pauseRule.shouldResume(this.pauseState) && triggers.resumeGame()) {
+            this.onResumed(-1, true);
+        }
+    }
+
+    /**
+     * @param slot the command slot of a player, {@code -1} for an observer or a resume by the rule
+     * @return the pauses the player has left ({@link PauseRule#getPausesLeft}), or {@link PauseNotice#UNCOUNTED} without a player slot
+     */
+    private int findPausesLeft(int slot) {
+        return slot < 0 ? PauseNotice.UNCOUNTED : this.pauseRule.getPausesLeft(slot);
+    }
+
+    /**
+     * Updates the pause rule's view from the game: the network state, the human records, the humans still in the game (the human records before
+     * the session start), the current frame and the turn rate.
+     */
+    private void updatePauseState() {
+        Game running = this.game;
+        int humanSlots = 0;
+        int presentHumanSlots = 0;
+
+        for (int slot = 0; slot < PlayerTable.PLAYABLE_PLAYER_SLOTS; slot++) {
+            boolean human = this.records[slot].getType() == MeleeGameSetup.TYPE_HUMAN;
+            Player player = running == null ? null : running.getPlayerTable().getPlayer(slot);
+
+            if (human) {
+                humanSlots |= 1 << slot;
             }
 
-            this.pauseNotices.add(new PauseNotice(slot, true, this.getPausesLeft(slot)));
-
-            return;
+            if (player == null ? human : player.getType() == PlayerTypes.HUMAN) {
+                presentHumanSlots |= 1 << slot;
+            }
         }
 
-        if (!triggers.resumeGame()) {
-            return;
-        }
-
-        this.pauseNotices.add(new PauseNotice(slot, false, slot < 0 ? 0 : this.getPausesLeft(slot)));
+        this.pauseState.setGame(this.isNetworkGame(), humanSlots);
+        this.pauseState.update(presentHumanSlots, running == null ? 0 : running.getCurrentFrame(), this.getTurnRate());
     }
 
     /**
@@ -1325,6 +1495,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     public void attachNetwork(@NotNull LockstepTransport transport, int turnsInTransit, boolean keepAlive) {
         this.transport          = transport;
         this.turnExchange       = new TurnExchange(transport, this.outgoingTurn::send);
+        this.waitingTransport   = transport instanceof WaitingTransport waiting ? waiting : null;
         this.baseTurnsInTransit = turnsInTransit;
         this.turnsInTransit     = turnsInTransit + this.latency;
         this.turnRate           = transport.getTurnRate().getTurnsPerSecond();
@@ -1449,6 +1620,8 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
             this.record(turn.getTurn(), turn.getPeer().getNumber(), currentFrame);
         }
 
+        this.onTurnStepExecuted();
+
         return true;
     }
 
@@ -1488,6 +1661,8 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
             this.syncMonitor.check(turn, (int) currentFrame);
             this.record(turn.getTurn(), turn.getPeer().getNumber(), currentFrame);
         }
+
+        this.onTurnStepExecuted();
 
         if (ring != null && ring.getUpdates() == 1) {
             this.updateSync();
@@ -1729,6 +1904,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
         }
 
         this.record(received, HUMAN_PLAYER_ID, currentFrame);
+        this.onTurnStepExecuted();
 
         return true;
     }

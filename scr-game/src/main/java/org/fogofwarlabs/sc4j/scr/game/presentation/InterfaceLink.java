@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.scr.game.presentation;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.scr.game.ability.TransportCargo;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrModCommandSubmitter;
+import org.fogofwarlabs.sc4j.scr.game.extension.ScrNetworkRequester;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrPauseRequester;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplaySession;
 import org.fogofwarlabs.sc4j.scr.game.session.OutgoingTurnBuffer;
@@ -16,7 +17,8 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Connects one game to the local interface: the presentation events the simulation raises for the client (sounds, under-attack alerts, command
  * errors, notifications, message lines) and the local inputs it reads (key states, interface state, view, the local selection, the outgoing turn
- * buffer and turn limits of the session), and the mod command submitter and the pause requester of a live session's local player.
+ * buffer and turn limits of the session), the mod command submitter and the pause requester of a live session's local player, and the network
+ * requester of a live network game's local player.
  * <p>
  * None of this is simulation state; the state hash does not cover it.
  */
@@ -64,6 +66,10 @@ public final class InterfaceLink {
      * The pause requester of the live session's local player, or {@code null} when no session supplies it.
      */
     private @Nullable ScrPauseRequester pauseRequester;
+    /**
+     * The network requester of the live network game's local player, or {@code null} when no client supplies it.
+     */
+    private @Nullable ScrNetworkRequester networkRequester;
 
     /**
      * Creates an {@link InterfaceLink} instance without a local interface or session.
@@ -89,6 +95,7 @@ public final class InterfaceLink {
 
         this.modCommandSubmitter = null;
         this.pauseRequester      = null;
+        this.networkRequester    = null;
     }
 
     /**
@@ -235,6 +242,15 @@ public final class InterfaceLink {
     }
 
     /**
+     * Returns the requester of the waiting dialog's network actions of the local player, which the client supplies when a network game starts.
+     *
+     * @return the requester, or {@code null} in a single-player game, in a replay and before the game starts
+     */
+    public @Nullable ScrNetworkRequester getNetworkRequester() {
+        return this.networkRequester;
+    }
+
+    /**
      * Sets the local interface's selection that the simulation reports to (live play only; a replay records the resulting commands).
      *
      * @param localSelection the local selection, or {@code null} for a new {@link HeadlessLocalSelection}
@@ -279,6 +295,15 @@ public final class InterfaceLink {
      */
     public void setPauseRequester(@Nullable ScrPauseRequester pauseRequester) {
         this.pauseRequester = pauseRequester;
+    }
+
+    /**
+     * Sets the requester of the waiting dialog's network actions of the local player, which the client owns.
+     *
+     * @param networkRequester the requester, or {@code null} outside a live network game
+     */
+    public void setNetworkRequester(@Nullable ScrNetworkRequester networkRequester) {
+        this.networkRequester = networkRequester;
     }
 
 

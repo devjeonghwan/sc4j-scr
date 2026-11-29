@@ -52,6 +52,7 @@ import org.fogofwarlabs.sc4j.scr.game.save.*;
 import org.fogofwarlabs.sc4j.scr.game.session.LiveGame;
 import org.fogofwarlabs.sc4j.scr.game.session.LocalCommandSink;
 import org.fogofwarlabs.sc4j.scr.game.session.PauseNotice;
+import org.fogofwarlabs.sc4j.scr.game.session.WaitingPlayer;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.CampaignMissions;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.GameTemplate;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
@@ -1814,10 +1815,10 @@ public final class ClientSession implements AutoCloseable {
     /**
      * Lists the players the waiting-for-players dialog shows; the shuffle reseeds and advances the game's C runtime generator.
      *
-     * @return the names of the players whose turns are overdue ({@link LiveGame#getWaitingPlayerNames})
+     * @return the players whose turns are overdue, with their connection states ({@link LiveGame#getWaitingPlayers})
      */
-    public @NotNull List<String> getNetworkWaitingPlayers() {
-        return this.liveGame == null ? List.of() : this.liveGame.getWaitingPlayerNames(this.state.getRuntimeRandom());
+    public @NotNull List<@NotNull WaitingPlayer> getNetworkWaitingPlayers() {
+        return this.liveGame == null ? List.of() : this.liveGame.getWaitingPlayers(this.state.getRuntimeRandom());
     }
 
 
