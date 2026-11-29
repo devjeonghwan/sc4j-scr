@@ -21,10 +21,12 @@ import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.*;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
+import org.fogofwarlabs.sc4j.scr.game.order.UnitOrderEligibility;
 import org.fogofwarlabs.sc4j.scr.game.order.UnitSelection;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerRelations;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.presentation.CommandErrorEvents;
+import org.fogofwarlabs.sc4j.scr.game.presentation.LocalInterfaceMode;
 import org.fogofwarlabs.sc4j.scr.game.presentation.LocalSelection;
 import org.fogofwarlabs.sc4j.scr.game.production.PlacementResult;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
@@ -54,7 +56,7 @@ import java.util.function.BooleanSupplier;
  * and placement clicks ({@link InterfaceMode.TargetHandler}), a right press cancels it, and without a mode a right press issues the native
  * right click as the translator's default action. A left press without a mode starts the selection box.
  */
-public final class WorldInterface implements WorldOverlayState, LocalSelection {
+public final class WorldInterface implements WorldOverlayState, LocalSelection, LocalInterfaceMode {
     /**
      * The rectangle size in map pixels up to which a drag is a click, in both directions.
      */
@@ -1618,6 +1620,46 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection {
     @Override
     public void removeUnit(@NotNull Unit unit) {
         this.console.removeUnit(unit);
+    }
+
+    /**
+     * Leaves building placement when the active unit of the local selection can no longer take the placement's construction order for its
+     * building type ({@link UnitOrderEligibility#canPlace} for the local player), also when there is no active unit. Nothing happens outside
+     * placement.
+     */
+    @Override
+    public void recheckPlacement() {
+        InterfaceMode mode = this.console.getMode();
+        int type = mode.getPlacementType();
+
+        if (type < 0) {
+            return;
+        }
+
+        Unit active = this.console.getSelection().getActiveUnit();
+        UnitOrderEligibility eligibility = this.console.getView().getUnitOrderEligibility();
+
+        if (active == null || !eligibility.canPlace(active, mode.getPlacementOrder(), type, this.console.getPlayer())) {
+            this.cancelMode();
+        }
+    }
+
+    /**
+     * Leaves building placement. Nothing happens outside placement.
+     */
+    @Override
+    public void leavePlacement() {
+        if (this.console.getMode().getPlacementType() >= 0) {
+            this.cancelMode();
+        }
+    }
+
+    /**
+     * Leaves building placement and targeting.
+     */
+    @Override
+    public void leaveModes() {
+        this.cancelMode();
     }
 
     /**

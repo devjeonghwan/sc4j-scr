@@ -16,10 +16,12 @@ import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Checks that the interface mode waits in the engine targeting mode: the engine translator issues a targeting or placement mode at a left
- * press through the target handler, a refused target keeps the mode, a right press cancels it, and an invalid mode stays normal.
+ * press through the target handler, a refused target keeps the mode, a right press cancels it, and an invalid mode stays normal; a placement
+ * carries the construction order of its action.
  */
 final class InterfaceModeTest {
     private static final int UNIT_ORDER = 10;
@@ -28,6 +30,16 @@ final class InterfaceModeTest {
     private static final int BUILDING_TYPE = 109;
     private static final int PRESS_X = 40;
     private static final int PRESS_Y = 30;
+    /**
+     * The construction orders of the placement actions.
+     */
+    private static final int DRONE_START_BUILD_ORDER = 25;
+    private static final int PLACE_BUILDING_ORDER = 30;
+    private static final int PLACE_PROTOSS_BUILDING_ORDER = 31;
+    private static final int PLACE_ADDON_ORDER = 36;
+    private static final int BUILD_NYDUS_EXIT_ORDER = 46;
+    private static final int BUILDING_LAND_ORDER = 71;
+    private static final int CTFCOP2_ORDER = 155;
 
     /**
      * Records the handled clicks and refuses the first targeting click.
@@ -116,5 +128,31 @@ final class InterfaceModeTest {
         Assertions.assertEquals(List.of("target " + UNIT_ORDER + " at " + PRESS_X + "," + PRESS_Y,
                                         "target " + UNIT_ORDER + " at " + PRESS_X + "," + PRESS_Y,
                                         "place " + BUILDING_TYPE), handler.clicks);
+    }
+
+    @Test
+    void get_placement_order_should_follow_the_placing_action() {
+        InterfaceMode mode = new InterfaceMode();
+
+        Assertions.assertEquals(-1, mode.getPlacementOrder(), "the normal mode has no placement order");
+
+        Map<ButtonAction, Integer> orders = Map.of(ButtonAction.ZERG_BUILD, DRONE_START_BUILD_ORDER,
+                                                   ButtonAction.TERRAN_BUILD, PLACE_BUILDING_ORDER,
+                                                   ButtonAction.PROTOSS_BUILD, PLACE_PROTOSS_BUILDING_ORDER,
+                                                   ButtonAction.BUILD_ADDON, PLACE_ADDON_ORDER,
+                                                   ButtonAction.PLACE_NYDUS_EXIT, BUILD_NYDUS_EXIT_ORDER,
+                                                   ButtonAction.LAND, BUILDING_LAND_ORDER,
+                                                   ButtonAction.PLACE_BEACON, CTFCOP2_ORDER);
+
+        for (Map.Entry<ButtonAction, Integer> entry : orders.entrySet()) {
+            mode.startPlacement(entry.getKey(), BUILDING_TYPE, null);
+
+            Assertions.assertEquals(entry.getValue(), mode.getPlacementOrder(), entry.getKey().name());
+        }
+
+        mode.clear();
+
+        Assertions.assertEquals(-1, mode.getPlacementOrder(), "a left placement has no order");
+        Assertions.assertEquals(-1, ButtonAction.ATTACK.getPlacementOrder());
     }
 }
