@@ -5230,7 +5230,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
 
         // The tooltip is laid out in interface pixels: one CSS pixel is pageScale screen pixels.
         float css = pageScale / console.getScale();
-        int slot = WebPanelStyleUtils.getFontSlot(TrueTypeText.WEB_REGULAR_FAMILY, ReplaySideBar.TOOLTIP_FONT * css, 0);
+        int slot = WebTooltip.getFontSlot(css);
         float contentWidth = ReplaySideBar.TOOLTIP_WIDTH * css;
         float headerGap = ReplaySideBar.TOOLTIP_HEADER_GAP * css;
 
@@ -5241,7 +5241,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
                                                                             contentWidth,
                                                                             headerGap);
         float lineHeight = this.painter.getLineHeight(slot);
-        float inset = (ReplaySideBar.TOOLTIP_PADDING + ReplaySideBar.TOOLTIP_BORDER) * css;
+        float inset = WebTooltip.getInset(css);
         float boxWidth = contentWidth + 2 * inset;
         float boxHeight = lines.size() * lineHeight + 2 * inset;
         float boxLeft = console.toInterfaceX(bar[SIDEBAR_LEFT_INDEX] + ReplaySideBar.WIDTH * pageScale) - ReplaySideBar.TOOLTIP_RIGHT * css -
@@ -5251,12 +5251,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
                                 (ReplaySideBar.getButtonTop(hovered) + ReplaySideBar.TOOLTIP_TOP) * css,
                                 ConsoleLayout.INTERFACE_HEIGHT - boxHeight);
 
-        WebPanelStyleUtils.drawBox(this.painter,
-                                   boxLeft, boxTop, boxWidth, boxHeight,
-                                   ReplaySideBar.TOOLTIP_RADIUS * css,
-                                   WebPanelStyleUtils.BORDER, WebPanelStyleUtils.BACKGROUND,
-                                   true, true,
-                                   true, true);
+        WebTooltip.drawBox(this.painter, boxLeft, boxTop, boxWidth, boxHeight, css);
 
         for (int line = 0; line < lines.size(); line++) {
             float x = boxLeft + inset + (contentWidth - lines.get(line).getWidth()) / 2;
