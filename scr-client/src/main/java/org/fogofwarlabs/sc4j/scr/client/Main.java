@@ -1146,6 +1146,11 @@ public final class Main {
      * The pointer clip last set on the window ({@link #updatePointerClip}), or {@code null} for none.
      */
     private @Nullable PointerClip pointerClip;
+    /**
+     * Whether the window had the focus at the last placed game cursor ({@link #placeGameCursor}); always {@code false} in hidden and input-script
+     * runs.
+     */
+    private boolean windowFocused;
 
     private final @NotNull List<PlayingSound> triggerSounds;
     /**
@@ -1445,8 +1450,9 @@ public final class Main {
         this.scrollRate   = new SteppedScrollRate(scrollSteps);
         this.cameraScroll = new CameraScroll(SCROLL_EDGE_WIDTH, this.scrollRate);
 
-        this.pointerMode = PointerMode.NORMAL;
-        this.pointerClip = null;
+        this.pointerMode   = PointerMode.NORMAL;
+        this.pointerClip   = null;
+        this.windowFocused = false;
 
         this.triggerSounds      = new ArrayList<>();
         this.appliedEffectsGain = -1;
@@ -4974,6 +4980,14 @@ public final class Main {
      * arrow. The present draws the placed cursor ({@link #composeFrame}).
      */
     private void placeGameCursor() {
+        // The window's focus loss ends the running drag; hidden and input-script runs have no window focus.
+        boolean focused = !this.options.isHidden() && this.inputScript == null && this.isWindowFocused();
+
+        if (this.windowFocused && !focused) {
+            this.gameClientState.cancelPointerCapture();
+        }
+
+        this.windowFocused = focused;
         this.gameClientState.moveInterfacePointer();
 
         boolean inView = (this.pointerFixed || this.inputScript != null || this.requireHostWindow().isPointerInside()) &&
@@ -7804,7 +7818,7 @@ public final class Main {
         ConsoleLayout layout = this.consoleView == null ? null : this.consoleView.getLayout();
 
         if (layout == null || this.requireSession().isLive() && this.isGamePopupOpen() || this.centerViewScroll.isActive() ||
-            this.worldInterface != null && this.worldInterface.isDragSelecting() || this.gameClientState.isMinimapDragging()) {
+            this.gameClientState.isPointerConfined()) {
             this.cameraScroll.clearEdge();
 
             return;
