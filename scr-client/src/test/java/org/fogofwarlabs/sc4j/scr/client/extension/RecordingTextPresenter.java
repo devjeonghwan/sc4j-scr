@@ -13,37 +13,47 @@ public final class RecordingTextPresenter implements ScrTextPresenter {
      * A recorded chat text, whose shown text a test sets.
      */
     public static final class Chat implements ScrShownText {
-        private final @NotNull String text;
-        private final int protectedLength;
-        private final @NotNull Locale target;
+        private final @NotNull ScrChatText chat;
         private @Nullable String shownText;
 
-        private Chat(@NotNull String text, int protectedLength, @NotNull Locale target) {
-            this.text            = text;
-            this.protectedLength = protectedLength;
-            this.target          = target;
-            this.shownText       = null;
+        private Chat(@NotNull ScrChatText chat) {
+            this.chat      = chat;
+            this.shownText = null;
         }
 
         /**
          * @return the chat text
          */
         public @NotNull String getText() {
-            return this.text;
+            return this.chat.getText();
         }
 
         /**
          * @return the length of the start of the text that stays as it is
          */
         public int getProtectedLength() {
-            return this.protectedLength;
+            return this.chat.getProtectedLength();
+        }
+
+        /**
+         * @return the kind of the text
+         */
+        public @NotNull ScrChatKind getKind() {
+            return this.chat.getKind();
+        }
+
+        /**
+         * @return the place that shows the text
+         */
+        public @NotNull ScrChatSurface getSurface() {
+            return this.chat.getSurface();
         }
 
         /**
          * @return the text language the text was given with
          */
         public @NotNull Locale getTarget() {
-            return this.target;
+            return this.chat.getTarget();
         }
 
         /**
@@ -122,17 +132,15 @@ public final class RecordingTextPresenter implements ScrTextPresenter {
     /**
      * Records the chat text.
      *
-     * @param text            the text
-     * @param protectedLength the length of the start of the text that stays as it is
-     * @param target          the text language of the client
+     * @param chat the chat text
      * @return the recorded chat text
      */
     @Override
-    public @NotNull ScrShownText presentChat(@NotNull String text, int protectedLength, @NotNull Locale target) {
-        Chat chat = new Chat(text, protectedLength, target);
+    public @NotNull ScrShownText presentChat(@NotNull ScrChatText chat) {
+        Chat recorded = new Chat(chat);
 
-        this.chats.add(chat);
+        this.chats.add(recorded);
 
-        return chat;
+        return recorded;
     }
 }

@@ -39,14 +39,15 @@ public interface ScrTextPresenter {
     }
 
     /**
-     * Returns how a chat text of another player in a chat log is shown.
+     * Returns how a chat text of another player is shown, on every chat surface: the lines, emotes and whispers of other players in a
+     * Beacon.Link channel, the chat of other human players in a game lobby, in a game and in a replay's playback, and the whispers other
+     * players send. The client asks once per written line and shares the answer between every view of the line; it never asks for its own
+     * lines and notices.
      *
-     * @param text            the text
-     * @param protectedLength the length of the start of the text that stays as it is, such as the name an emote starts with, or {@code 0}
-     * @param target          the text language of the client
+     * @param chat the chat text
      * @return the shown text, or {@code null} when the text is shown as it is
      */
-    default @Nullable ScrShownText presentChat(@NotNull String text, int protectedLength, @NotNull Locale target) {
+    default @Nullable ScrShownText presentChat(@NotNull ScrChatText chat) {
         return null;
     }
 
