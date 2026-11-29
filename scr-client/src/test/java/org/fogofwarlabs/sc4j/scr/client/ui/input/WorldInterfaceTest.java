@@ -267,6 +267,41 @@ final class WorldInterfaceTest {
     }
 
     @Test
+    void a_cancelled_selection_box_closes_without_a_selection() throws IOException {
+        try (ClientSession session = startAtInteractionFrame()) {
+            Game game = session.getGame();
+            ConsoleModel console = new ConsoleModel(new ScrGameView(game), new ScrPresentation(game));
+
+            console.update(0, CommandCard.Perspective.PLAYER, true, GAME_SPEED_SETTING, REPLAY_SPEED);
+
+            RecordingCommandSink sink = new RecordingCommandSink();
+            List<RecordingCommandSink.Command> submitted = sink.getCommands();
+            WorldInterface world = new WorldInterface(console, sink, true);
+            Unit enemy = ClientReplayScenario.findCompletedUnits(game, 1, COMMAND_CENTER).getFirst();
+            Unit commandCenter = ClientReplayScenario.findCompletedUnits(game, 0, COMMAND_CENTER).getFirst();
+
+            world.handleLeftPress(enemy.getPositionX(), enemy.getPositionY(), false);
+            world.handleLeftRelease(enemy.getPositionX(), enemy.getPositionY(), false, false, false, false, 0, 0, 1, 1);
+            Assertions.assertSame(enemy, world.getSelectedUnit(0));
+
+            int commands = submitted.size();
+
+            world.handleLeftPress(commandCenter.getPositionX(), commandCenter.getPositionY(), false);
+            Assertions.assertTrue(world.isDragSelecting());
+
+            world.cancelDragSelection();
+            Assertions.assertFalse(world.isDragSelecting(), "the cancel closes the box");
+            Assertions.assertNotEquals(WorldInterface.Cursor.DRAG, world.getCursor());
+            Assertions.assertEquals(CommandInput.Result.IGNORED,
+                                    world.handleLeftRelease(commandCenter.getPositionX(), commandCenter.getPositionY(), false, false, false, false,
+                                                            0, 0, SELECTION_VIEW_EXTENT, SELECTION_VIEW_EXTENT),
+                                    "the release after the cancel is ignored");
+            Assertions.assertEquals(commands, submitted.size(), "a cancelled box sends no command");
+            Assertions.assertSame(enemy, world.getSelectedUnit(0), "a cancelled box keeps the selection");
+        }
+    }
+
+    @Test
     void orders_record_markers_and_placements_send_build_commands() throws IOException {
         try (ClientSession session = startAtInteractionFrame()) {
             Game game = session.getGame();
