@@ -29,7 +29,7 @@ import java.util.*;
  * are the awaited participants of the engine waiting state, and the drop is an engine departure. The started turn stream shortens the
  * keep-alive interval from the lobby's {@code 5} seconds to {@code 2} seconds. A press while fewer players respond than stall, or while the
  * local network is offline, leaves instead: the local participant's departure ends the game. A wait rule may hold the countdown from the
- * network's connection states of the awaited players; the native rule never does.
+ * network's connection states of the awaited players, and the next second after the hold takes a full second; the native rule never holds.
  */
 final class LanTurnTransportTest {
     private static final @NotNull InetSocketAddress HOST = new InetSocketAddress("192.168.0.88", GameProxySocket.GAME_PORT);
@@ -490,9 +490,14 @@ final class LanTurnTransportTest {
 
             Assertions.assertEquals(WAIT_COUNTDOWN_SECONDS, waiting.getCountdownSeconds(), "the count holds while the player connects");
 
-            // Without a reopen in progress the count goes on.
+            // Without a reopen in progress the count goes on, its next second a full second after the last held receive.
             network.link = WaitingLink.NO_CONNECTION;
-            this.now += COUNTDOWN_STEP_MILLISECONDS;
+            this.now += 1;
+
+            Assertions.assertNull(transport.receiveTurns());
+            Assertions.assertEquals(WAIT_COUNTDOWN_SECONDS, waiting.getCountdownSeconds(), "the released count does not drop at once");
+
+            this.now += COUNTDOWN_STEP_MILLISECONDS - 1;
 
             Assertions.assertNull(transport.receiveTurns());
             Assertions.assertEquals(WAIT_COUNTDOWN_SECONDS - 1, waiting.getCountdownSeconds());

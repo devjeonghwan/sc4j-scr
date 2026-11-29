@@ -14,7 +14,8 @@ import java.util.List;
 public interface WaitRule {
     /**
      * Tells whether the countdown holds at its count, asked at every receive that waits for overdue players while the dialog shows. A held count
-     * does not reach zero, so the dialog does not offer the drop of the awaited players.
+     * does not reach zero, so the dialog does not offer the drop of the awaited players; after a hold the next second counts down a full second
+     * after the last held receive.
      *
      * @param links        the connection states of the awaited players and observers
      * @param waitedMillis the time since the last receive that took every turn, in milliseconds
