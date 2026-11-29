@@ -14,6 +14,7 @@ import org.fogofwarlabs.sc4j.scr.client.extension.ScrTextPresenter;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueCanvas;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueContext;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueScreen;
+import org.fogofwarlabs.sc4j.scr.client.glue.GlueTooltip;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ControlPainterUtils;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.EditControl;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.WebPanelStyleUtils;
@@ -42,8 +43,8 @@ import java.util.function.Consumer;
  * <p>
  * The lines and emotes other players say in a channel, the whispers they send and the room chat of other players show their text until the
  * text presenter's shown text for it comes ({@link ScrTextPresenter#presentChat}, {@link ShownChatText}), then that text in its place,
- * without a mark; the selection and the copy take the text as it shows. The logs of one channel chat share the shown text of each entry
- * ({@link ChannelChatTexts}).
+ * without a mark; the selection and the copy take the text as it shows, and the screen's tooltip shows the original text while the pointer
+ * rests on the line. The logs of one channel chat share the shown text of each entry ({@link ChannelChatTexts}).
  */
 final class LobbyChatLog {
     /**
@@ -457,6 +458,10 @@ final class LobbyChatLog {
      * The log's text area at the last draw, or {@code null} before the first draw.
      */
     private @Nullable Bounds textArea;
+    /**
+     * Whether the left button is held on the log ({@link #press} took it and {@link #release} has not come yet).
+     */
+    private boolean pressed;
 
     /**
      * Creates a {@link LobbyChatLog} instance without lines and without a scroll bar, for a page whose log has no padding over a one-line
@@ -485,6 +490,7 @@ final class LobbyChatLog {
         this.selection = new LogSelectionModel();
         this.rows      = new ArrayList<>();
         this.textArea  = null;
+        this.pressed   = false;
     }
 
     /**
@@ -600,16 +606,21 @@ final class LobbyChatLog {
     /**
      * Draws wrapped sender/message paragraphs with a shared baseline, clip rectangle, the selection and the scroll bar in the log of a chat
      * page, and keeps the drawn rows for the pointer ({@link #press}, {@link #drag}).
+     * <p>
+     * While the pointer rests on a line that shows a presented text ({@link ShownChatText#isPresented}) and the left button is not held on
+     * the log, the screen's tooltip shows the line's original text in the log's font, wrapped at the log's text width, at the line's drawn
+     * rows.
      *
-     * @param canvas the glue canvas
-     * @param left   the page's left edge in interface pixels
-     * @param top    the page's top edge in interface pixels
-     * @param width  the page's width
-     * @param height the page's height
+     * @param canvas  the glue canvas
+     * @param left    the page's left edge in interface pixels
+     * @param top     the page's top edge in interface pixels
+     * @param width   the page's width
+     * @param height  the page's height
+     * @param tooltip the screen's tooltip
      * @throws IOException           if the scroll bar image cannot be read
      * @throws IllegalStateException if the log has no scroll bar yet
      */
-    void draw(@NotNull GlueCanvas canvas, float left, float top, float width, float height) throws IOException {
+    void draw(@NotNull GlueCanvas canvas, float left, float top, float width, float height, @NotNull GlueTooltip tooltip) throws IOException {
         Page kind = this.page;
         Bounds bounds = kind == null ? getBounds(left, top, width, height, canvas.getLineHeight(TEXT, LINE_SAMPLE))
                                      : getBounds(kind, left, top, width, height);
@@ -699,6 +710,15 @@ final class LobbyChatLog {
                                                 GlueCanvas.FORMAT_LEFT | GlueCanvas.FORMAT_TOP,
                                                 line.textColor);
                 }
+
+                // The paragraph's gap belongs to the paragraph above it, as for the rows.
+                float shownTop = Math.max(y, logTop);
+                float shownBottom = Math.min(y + paragraph, logBottom);
+                float hoverBottom = Math.min(y + paragraph + PARAGRAPH_GAP, logBottom);
+
+                if (!this.pressed && line.text.isPresented() && tooltip.isPointerIn(logLeft, shownTop, textWidth, hoverBottom - shownTop)) {
+                    tooltip.show(line.text.getOriginalText(), TEXT, logLeft, shownTop, shownBottom, textWidth);
+                }
             }
 
             y += paragraph + PARAGRAPH_GAP;
@@ -754,6 +774,8 @@ final class LobbyChatLog {
      */
     boolean press(@NotNull GlueCanvas canvas, float x, float y, boolean extend, boolean doublePress) {
         if (this.requireScrollBar().press(x, y)) {
+            this.pressed = true;
+
             return true;
         }
 
@@ -764,6 +786,8 @@ final class LobbyChatLog {
 
             return false;
         }
+
+        this.pressed = true;
 
         Row row = this.findRow(y);
 
@@ -829,6 +853,8 @@ final class LobbyChatLog {
     void release() {
         this.requireScrollBar().release();
         this.selection.release();
+
+        this.pressed = false;
     }
 
     /**

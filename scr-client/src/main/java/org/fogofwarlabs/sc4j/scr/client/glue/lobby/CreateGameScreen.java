@@ -1495,7 +1495,7 @@ public final class CreateGameScreen extends FileBrowserScreen {
             }
             case CHAT_PAGE -> {
                 if (this.chat != null) {
-                    this.chatLog.draw(canvas, left, top, control.getWidth(), control.getHeight());
+                    this.chatLog.draw(canvas, left, top, control.getWidth(), control.getHeight(), this.getTooltip());
                 }
             }
             case FOLDER_BUTTON -> {
