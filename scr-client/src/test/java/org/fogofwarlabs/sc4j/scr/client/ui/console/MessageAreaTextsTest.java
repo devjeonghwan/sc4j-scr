@@ -17,7 +17,8 @@ import java.util.function.IntPredicate;
 
 /**
  * Checks that the message area draws the shown texts of other players' chat and of map texts in place of their lines while the lines keep
- * their bytes, styles and deadlines, and which texts are presented.
+ * their bytes, styles and deadlines, which texts are presented, and that every line shows its bytes while the presenter shows the original
+ * texts.
  */
 final class MessageAreaTextsTest {
     /**
@@ -509,5 +510,42 @@ final class MessageAreaTextsTest {
 
             Assertions.assertEquals(expected, findRowText(texts, lines, row));
         }
+    }
+
+    @Test
+    void every_line_shows_its_bytes_while_the_presenter_shows_the_original_texts() {
+        MessageLines lines = createLines(SINGLE_LINE);
+        RecordingTextPresenter presenter = new RecordingTextPresenter();
+        MessageAreaTexts texts = install(lines, SINGLE_LINE, presenter, EVERY_SENDER);
+
+        lines.writeChat(FIRST_PLAYER, "gg".getBytes(StandardCharsets.UTF_8));
+        lines.writeTriggerText("Défendez la base".getBytes(StandardCharsets.UTF_8), true, 0);
+        writeMemory(lines, MEMORY_LINE, "Tenez bon");
+        Assertions.assertNull(findText(texts, lines, MEMORY_LINE, HOST_CLOCK));
+        Assertions.assertNull(findText(texts, lines, MEMORY_LINE, SETTLED));
+        presenter.getChats().getFirst().show("good game");
+        presenter.getLineMapTexts().get(0).show("Defend the base");
+        presenter.getLineMapTexts().get(1).show("Hold on");
+
+        int chatLine = FIRST_LINE;
+        int triggerLine = SECOND_LINE;
+
+        Assertions.assertEquals("Alpha:\u0002 good game", findText(texts, lines, chatLine, SETTLED));
+        Assertions.assertEquals("Defend the base", findText(texts, lines, triggerLine, SETTLED));
+        Assertions.assertEquals("Hold on", findText(texts, lines, MEMORY_LINE, SETTLED));
+
+        presenter.setOriginalTextsShown(true);
+
+        Assertions.assertNull(findText(texts, lines, chatLine, SETTLED));
+        Assertions.assertNull(findText(texts, lines, triggerLine, SETTLED));
+        Assertions.assertNull(findText(texts, lines, MEMORY_LINE, SETTLED));
+
+        presenter.setOriginalTextsShown(false);
+
+        Assertions.assertEquals("Alpha:\u0002 good game", findText(texts, lines, chatLine, SETTLED));
+        Assertions.assertEquals("Defend the base", findText(texts, lines, triggerLine, SETTLED));
+        Assertions.assertEquals("Hold on", findText(texts, lines, MEMORY_LINE, SETTLED));
+        Assertions.assertEquals(1, presenter.getChats().size());
+        Assertions.assertEquals(2, presenter.getLineMapTexts().size(), "Showing the originals asks for nothing again.");
     }
 }

@@ -35,6 +35,7 @@ import org.fogofwarlabs.sc4j.scr.client.ui.portrait.PortraitPlayer;
 import org.fogofwarlabs.sc4j.scr.client.ui.portrait.PortraitStatic;
 import org.fogofwarlabs.sc4j.scr.client.ui.status.*;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.GluText;
+import org.fogofwarlabs.sc4j.scr.client.ui.text.ShownTextUtils;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.StatText;
 import org.fogofwarlabs.sc4j.scr.client.world.ClientCamera;
 import org.fogofwarlabs.sc4j.scr.client.world.GameViewport;
@@ -2659,7 +2660,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         }
 
         if (this.leaderboard.isMapLabel()) {
-            label = this.textPresenter.presentMapText(label, this.textTarget);
+            label = ShownTextUtils.presentMapText(this.textPresenter, label, this.textTarget);
         }
 
         DialogLayout.Control value = dialog.getControl(Leaderboard.FIRST_VALUE);

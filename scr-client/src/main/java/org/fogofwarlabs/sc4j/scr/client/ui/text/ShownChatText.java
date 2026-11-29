@@ -8,8 +8,9 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * One chat text as the chat surfaces show it: its original text until the text presenter's shown text for it comes
- * ({@link ScrTextPresenter#presentChat}), then the shown text in its place, without a mark. Every view of one line shares one instance, so
- * the presenter is asked once per line and every view shows the same text.
+ * ({@link ScrTextPresenter#presentChat}), then the shown text in its place, without a mark, except while the presenter shows the original
+ * texts ({@link ScrTextPresenter#showsOriginalTexts}). Every view of one line shares one instance, so the presenter is asked once per line
+ * and every view shows the same text.
  * <p>
  * Every method runs on the client's user interface thread.
  */
@@ -22,7 +23,7 @@ public final class ShownChatText {
      * @return the created {@link ShownChatText} instance
      */
     public static @NotNull ShownChatText present(@NotNull ScrTextPresenter presenter, @NotNull ScrChatText chat) {
-        return new ShownChatText(chat.getText(), presenter.presentChat(chat));
+        return new ShownChatText(chat.getText(), presenter, presenter.presentChat(chat));
     }
 
     /**
@@ -33,16 +34,18 @@ public final class ShownChatText {
      * @return the created {@link ShownChatText} instance
      */
     public static @NotNull ShownChatText of(@NotNull String text) {
-        return new ShownChatText(text, null);
+        return new ShownChatText(text, ScrTextPresenter.UNCHANGED, null);
     }
 
     private final @NotNull String originalText;
+    private final @NotNull ScrTextPresenter presenter;
 
     private @Nullable ScrShownText pending;
     private @Nullable String shownText;
 
-    private ShownChatText(@NotNull String originalText, @Nullable ScrShownText pending) {
+    private ShownChatText(@NotNull String originalText, @NotNull ScrTextPresenter presenter, @Nullable ScrShownText pending) {
         this.originalText = originalText;
+        this.presenter    = presenter;
 
         this.pending   = pending;
         this.shownText = null;
@@ -56,12 +59,13 @@ public final class ShownChatText {
     }
 
     /**
-     * @return the text as it shows: the presenter's shown text once it came ({@link #update}), the original text before
+     * @return the text as it shows: the presenter's shown text once it came ({@link #update}), the original text before and while the
+     *         presenter shows the original texts
      */
     public @NotNull String getText() {
         String shown = this.shownText;
 
-        return shown == null ? this.originalText : shown;
+        return shown == null || this.presenter.showsOriginalTexts() ? this.originalText : shown;
     }
 
     /**

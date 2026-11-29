@@ -120,6 +120,7 @@ public final class RecordingTextPresenter implements ScrTextPresenter {
     private final @NotNull Map<@NotNull String, @NotNull String> shownMapTexts;
     private final @NotNull List<@NotNull Chat> chats;
     private final @NotNull List<@NotNull LineMapText> lineMapTexts;
+    private boolean originalTextsShown;
 
     /**
      * Creates a {@link RecordingTextPresenter} instance that has recorded nothing.
@@ -129,6 +130,8 @@ public final class RecordingTextPresenter implements ScrTextPresenter {
         this.shownMapTexts = new HashMap<>();
         this.chats         = new ArrayList<>();
         this.lineMapTexts  = new ArrayList<>();
+
+        this.originalTextsShown = false;
     }
 
     /**
@@ -158,6 +161,23 @@ public final class RecordingTextPresenter implements ScrTextPresenter {
      */
     public void showMapText(@NotNull String text, @NotNull String shownText) {
         this.shownMapTexts.put(text, shownText);
+    }
+
+    /**
+     * Sets whether every surface shows the original texts from now on ({@link #showsOriginalTexts}).
+     *
+     * @param originalTextsShown whether the surfaces show the original texts
+     */
+    public void setOriginalTextsShown(boolean originalTextsShown) {
+        this.originalTextsShown = originalTextsShown;
+    }
+
+    /**
+     * @return the state set by {@link #setOriginalTextsShown}, {@code false} at first
+     */
+    @Override
+    public boolean showsOriginalTexts() {
+        return this.originalTextsShown;
     }
 
     /**

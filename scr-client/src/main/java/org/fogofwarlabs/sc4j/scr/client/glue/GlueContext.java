@@ -17,6 +17,7 @@ import org.fogofwarlabs.sc4j.scr.client.glue.lobby.RoomFilter;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrDialogLayer;
 import org.fogofwarlabs.sc4j.scr.client.ui.portrait.PortraitTables;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.GluText;
+import org.fogofwarlabs.sc4j.scr.client.ui.text.ShownTextUtils;
 import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.GameLocaleUtils;
 import org.fogofwarlabs.sc4j.scr.game.presentation.InterfaceTimers;
@@ -387,13 +388,13 @@ public final class GlueContext {
     }
 
     /**
-     * Returns the text a map text shows ({@link ScrTextPresenter#presentMapText}).
+     * Returns the text a map text shows ({@link ShownTextUtils#presentMapText}).
      *
      * @param text the map text
      * @return the shown text
      */
     public @NotNull String presentMapText(@NotNull String text) {
-        return this.getTextPresenter().presentMapText(text, this.getTextLocale());
+        return ShownTextUtils.presentMapText(this.getTextPresenter(), text, this.getTextLocale());
     }
 
     /**

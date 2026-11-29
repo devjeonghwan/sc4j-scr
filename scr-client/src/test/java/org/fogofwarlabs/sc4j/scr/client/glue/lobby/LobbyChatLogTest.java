@@ -209,4 +209,39 @@ final class LobbyChatLogTest {
         Assertions.assertSame(shown, texts.find(entry, self.getPlayer()));
         Assertions.assertEquals("praise adun", texts.find(entry, self.getPlayer()).getText(), "The replayed entry shows its known shown text.");
     }
+
+    @Test
+    void listen_should_show_the_original_texts_while_the_presenter_shows_them() {
+        PlayerPresence self = createPresence(SELF_KEY, "Raynor");
+        PlayerPresence zeratul = createPresence(ZERATUL_KEY, "Zeratul");
+        RecordingCommunitySession community = new RecordingCommunitySession(self);
+        ChannelChat chat = new ChannelChat(community, Locale.ENGLISH, ChannelChat.SHARED_CHANNEL);
+        RecordingTextPresenter presenter = new RecordingTextPresenter();
+        ChannelChatTexts texts = new ChannelChatTexts(presenter, Locale.KOREAN);
+        LobbyChatLog log = LobbyChatLog.createChatPageLog(LobbyChatLog.Page.CHANNEL);
+        List<ChatEntry> entries = new ArrayList<>();
+
+        community.setChannelSetup(channel -> channel.addMember(zeratul));
+        chat.open();
+        chat.addLog(entries::add, true);
+        log.listen(chat, texts, self.getPlayer());
+
+        RecordingCommunitySession.Channel channel = community.findChannel(ChannelChat.findDefaultChannel(ChannelChat.SHARED_CHANNEL, List.of()));
+
+        Assertions.assertNotNull(channel);
+
+        channel.receiveLine(zeratul, ChatLineKind.SAY, "en taro adun");
+
+        ShownChatText shown = texts.find(entries.getLast(), self.getPlayer());
+
+        presenter.getChats().getFirst().show("praise adun");
+        shown.update();
+        presenter.setOriginalTextsShown(true);
+
+        Assertions.assertEquals("en taro adun", shown.getText());
+
+        presenter.setOriginalTextsShown(false);
+
+        Assertions.assertEquals("praise adun", shown.getText());
+    }
 }

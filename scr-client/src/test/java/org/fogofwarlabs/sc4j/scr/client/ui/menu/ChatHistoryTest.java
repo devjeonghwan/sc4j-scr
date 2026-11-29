@@ -275,4 +275,28 @@ final class ChatHistoryTest {
 
         Assertions.assertEquals(3, list.getCount());
     }
+
+    @Test
+    void update_should_rewrap_the_original_texts_while_the_presenter_shows_them() {
+        RecordingTextPresenter presenter = new RecordingTextPresenter();
+        ChatHistory history = new ChatHistory();
+        ListBox list = new ListBox(createListControl(), "dlg");
+
+        history.add(PREFIX, present(presenter, "hi"), CODE, SENDER);
+        history.open(list, MEASURE, SHOWN_ROWS);
+        presenter.getChats().getFirst().show(THREE_ROW_TEXT);
+        history.update();
+
+        Assertions.assertEquals(3, list.getCount());
+
+        presenter.setOriginalTextsShown(true);
+        history.update();
+
+        Assertions.assertEquals(1, list.getCount(), "The record shows its original text.");
+
+        presenter.setOriginalTextsShown(false);
+        history.update();
+
+        Assertions.assertEquals(3, list.getCount(), "The record shows its shown text again.");
+    }
 }

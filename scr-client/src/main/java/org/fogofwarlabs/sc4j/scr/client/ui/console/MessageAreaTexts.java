@@ -34,6 +34,9 @@ import java.util.Locale;
  * in each frame shows the shown text of its bytes. A rotating line or the system line that already shows a text when this instance is
  * created, such as a text a map wrote in the first frames before the console existed, is watched the same way.
  * <p>
+ * While the presenter shows the original texts ({@link ScrTextPresenter#showsOriginalTexts}), every line shows its bytes, and the shown texts
+ * show again after.
+ * <p>
  * The substitution is for drawing only: the message lines keep their bytes, styles and deadlines. A rotating line whose bytes or deadline
  * differ from the ones written with the message, such as after a later message or a map's write to the line, shows its bytes from then on.
  * <p>
@@ -200,6 +203,7 @@ final class MessageAreaTexts implements MessageLines.TextListener {
     /**
      * Finds the text a rotating line or the system line shows in place of its bytes. A line whose bytes or deadline changed since its message
      * was written shows its bytes from then on; a line changed by a memory write shows its shown text only while its bytes stay the same.
+     * Every line shows its bytes while the presenter shows the original texts.
      *
      * @param line     the rotating line or {@link MessageLines#SYSTEM_LINE}
      * @param bytes    the line's bytes up to the first zero ({@link MessageLines#getLine}), not empty
@@ -207,6 +211,10 @@ final class MessageAreaTexts implements MessageLines.TextListener {
      * @return the substitute, or {@code null} when the line shows its bytes
      */
     @Nullable MessageSubstitute findSubstitute(int line, byte @NotNull [] bytes, int hostTime) {
+        if (this.presenter.showsOriginalTexts()) {
+            return null;
+        }
+
         Line entry = this.shownLines[line];
 
         if (entry != null) {

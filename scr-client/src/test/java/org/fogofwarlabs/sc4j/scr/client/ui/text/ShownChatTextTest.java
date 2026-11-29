@@ -12,7 +12,8 @@ import org.junit.jupiter.api.Test;
 import java.util.Locale;
 
 /**
- * Checks that a chat text shows its original text until the presenter's shown text comes and the shown text from then on.
+ * Checks that a chat text shows its original text until the presenter's shown text comes and the shown text from then on, except while the
+ * presenter shows the original texts.
  */
 final class ShownChatTextTest {
     private static final @NotNull Locale TARGET = Locale.ENGLISH;
@@ -57,5 +58,22 @@ final class ShownChatTextTest {
         Assertions.assertFalse(text.isPending());
         Assertions.assertFalse(text.update());
         Assertions.assertEquals("Raynor joined.", text.getText());
+    }
+
+    @Test
+    void get_text_should_show_the_original_while_the_presenter_shows_the_original_texts() {
+        RecordingTextPresenter presenter = new RecordingTextPresenter();
+        ShownChatText text = ShownChatText.present(presenter, createChat("안녕"));
+
+        presenter.getChats().getFirst().show("hello");
+        text.update();
+        presenter.setOriginalTextsShown(true);
+
+        Assertions.assertEquals("안녕", text.getText());
+        Assertions.assertEquals("hello", text.findShownText(), "The shown text stays known.");
+
+        presenter.setOriginalTextsShown(false);
+
+        Assertions.assertEquals("hello", text.getText());
     }
 }

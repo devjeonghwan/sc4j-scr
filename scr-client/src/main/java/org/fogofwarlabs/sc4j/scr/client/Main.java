@@ -57,6 +57,7 @@ import org.fogofwarlabs.sc4j.scr.client.ui.overlay.StatusOverlay;
 import org.fogofwarlabs.sc4j.scr.client.ui.portrait.PortraitPlayer;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.ForceNamesUtils;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.GluText;
+import org.fogofwarlabs.sc4j.scr.client.ui.text.ShownTextUtils;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.StatText;
 import org.fogofwarlabs.sc4j.scr.client.world.*;
 import org.fogofwarlabs.sc4j.scr.content.ScrAddedGraphics;
@@ -7248,8 +7249,8 @@ public final class Main {
             ScrControl objectives = menu.getDialog().findControl(OBJECTIVES_TEXT_CONTROL);
 
             if (objectives != null) {
-                String text = this.textPresenter.presentMapText(this.requireSession().getMapString(index),
-                                                                GameLocaleUtils.toLocale(this.requireSession().getLocale()));
+                String text = ShownTextUtils.presentMapText(this.textPresenter, this.requireSession().getMapString(index),
+                                                            GameLocaleUtils.toLocale(this.requireSession().getLocale()));
 
                 objectives.setReplacedText(StatText.stripColors(text));
             }
