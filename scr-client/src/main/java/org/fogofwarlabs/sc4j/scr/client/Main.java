@@ -4557,7 +4557,7 @@ public final class Main {
         this.consoleModel.getPresentation().getInterfaceLink().getMessageLines().setChatListener(chatTexts);
 
         if (this.consoleView != null) {
-            this.consoleView.installMessageLines(this.consoleModel.getPresentation(), this.textPresenter, textTarget, humanSenders);
+            this.consoleView.installMessageLines(this.consoleModel.getPresentation(), this.textPresenter, textTarget, chatTexts);
         }
 
         if (livePlay) {

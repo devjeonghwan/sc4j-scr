@@ -65,6 +65,13 @@ public final class ShownChatText {
     }
 
     /**
+     * @return the presenter's shown text once it came ({@link #update}), or {@code null} before and for a text the presenter does not present
+     */
+    public @Nullable String findShownText() {
+        return this.shownText;
+    }
+
+    /**
      * @return {@code true} if the presenter's shown text has not come yet, {@code false} if it came or the text shows as it is
      */
     public boolean isPending() {

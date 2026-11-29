@@ -72,9 +72,54 @@ public final class RecordingTextPresenter implements ScrTextPresenter {
         }
     }
 
+    /**
+     * A recorded map text of a message line, whose shown text a test sets.
+     */
+    public static final class LineMapText implements ScrShownText {
+        private final @NotNull String text;
+        private final @NotNull Locale target;
+        private @Nullable String shownText;
+
+        private LineMapText(@NotNull String text, @NotNull Locale target) {
+            this.text      = text;
+            this.target    = target;
+            this.shownText = null;
+        }
+
+        /**
+         * @return the map text
+         */
+        public @NotNull String getText() {
+            return this.text;
+        }
+
+        /**
+         * @return the text language the text was given with
+         */
+        public @NotNull Locale getTarget() {
+            return this.target;
+        }
+
+        /**
+         * @param shownText the text shown in place of the map text from now on
+         */
+        public void show(@NotNull String shownText) {
+            this.shownText = shownText;
+        }
+
+        /**
+         * @return the text set by {@link #show}, or {@code null} before
+         */
+        @Override
+        public @Nullable String findShownText() {
+            return this.shownText;
+        }
+    }
+
     private final @NotNull List<@NotNull String> mapTexts;
     private final @NotNull Map<@NotNull String, @NotNull String> shownMapTexts;
     private final @NotNull List<@NotNull Chat> chats;
+    private final @NotNull List<@NotNull LineMapText> lineMapTexts;
 
     /**
      * Creates a {@link RecordingTextPresenter} instance that has recorded nothing.
@@ -83,6 +128,7 @@ public final class RecordingTextPresenter implements ScrTextPresenter {
         this.mapTexts      = new ArrayList<>();
         this.shownMapTexts = new HashMap<>();
         this.chats         = new ArrayList<>();
+        this.lineMapTexts  = new ArrayList<>();
     }
 
     /**
@@ -97,6 +143,13 @@ public final class RecordingTextPresenter implements ScrTextPresenter {
      */
     public @NotNull List<@NotNull Chat> getChats() {
         return this.chats;
+    }
+
+    /**
+     * @return the map texts of message lines given so far, in order
+     */
+    public @NotNull List<@NotNull LineMapText> getLineMapTexts() {
+        return this.lineMapTexts;
     }
 
     /**
@@ -142,5 +195,39 @@ public final class RecordingTextPresenter implements ScrTextPresenter {
         this.chats.add(recorded);
 
         return recorded;
+    }
+
+    /**
+     * Records the map text of a message line.
+     *
+     * @param text   the map text
+     * @param target the text language of the client
+     * @return the recorded map text
+     */
+    @Override
+    public @NotNull ScrShownText presentLineMapText(@NotNull String text, @NotNull Locale target) {
+        LineMapText recorded = new LineMapText(text, target);
+
+        this.lineMapTexts.add(recorded);
+
+        return recorded;
+    }
+
+    /**
+     * Returns the shown text of a recorded map text of a message line with the same text, once a test set it.
+     *
+     * @param text   the map text
+     * @param target the text language of the client
+     * @return the shown text, or {@code null} when no recorded map text with the text was shown
+     */
+    @Override
+    public @Nullable String findPresentedMapText(@NotNull String text, @NotNull Locale target) {
+        for (LineMapText recorded : this.lineMapTexts) {
+            if (recorded.text.equals(text) && recorded.shownText != null) {
+                return recorded.shownText;
+            }
+        }
+
+        return null;
     }
 }
