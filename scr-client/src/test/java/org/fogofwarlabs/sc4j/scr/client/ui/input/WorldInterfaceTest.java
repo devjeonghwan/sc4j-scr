@@ -327,7 +327,7 @@ final class WorldInterfaceTest {
             Unit worker = ClientReplayScenario.findCompletedUnits(game, 1, TERRAN_WORKER).getFirst();
 
             console.getSelection().set(1, worker);
-            console.getMode().startPlacement(ButtonAction.TERRAN_BUILD, SUPPLY_DEPOT_TYPE);
+            console.getMode().startPlacement(ButtonAction.TERRAN_BUILD, SUPPLY_DEPOT_TYPE, worker);
             Assertions.assertEquals(SUPPLY_DEPOT_TYPE, world.getPlacementType());
             // The hovered tile is the footprint's top-left tile: (viewX >> 5) + (cameraX >> 5).
             int validX = -1;
@@ -377,6 +377,62 @@ final class WorldInterfaceTest {
                                                     SUPPLY_DEPOT_TYPE, 0},
                                          build.getPayload());
             Assertions.assertEquals(-1, world.getPlacementType());
+        }
+    }
+
+    @Test
+    void placement_should_keep_its_owner_after_the_builder_leaves_the_selection() throws IOException {
+        try (ClientSession session = startAtInteractionFrame()) {
+            Game game = session.getGame();
+            ConsoleModel console = new ConsoleModel(new ScrGameView(game), new ScrPresentation(game));
+            RecordingCommandSink sink = new RecordingCommandSink();
+            WorldInterface world = new WorldInterface(console, sink, true);
+            Unit worker = ClientReplayScenario.findCompletedUnits(game, 1, TERRAN_WORKER).getFirst();
+
+            console.getSelection().set(1, worker);
+            console.getMode().startPlacement(ButtonAction.TERRAN_BUILD, SUPPLY_DEPOT_TYPE, worker);
+            console.getSelection().set(1);
+
+            Assertions.assertNull(console.getSelection().getActiveUnit());
+            Assertions.assertEquals(SUPPLY_DEPOT_TYPE, world.getPlacementType(), "an empty selection keeps placement mode");
+            Assertions.assertEquals(1, console.getMode().getPlacementOwner(), "the owner of the builder at the press is kept");
+
+            int blockedX = -1;
+            int blockedY = -1;
+            int workerTileX = worker.getPositionX() / TerrainTileset.TILE_SIZE;
+            int workerTileY = worker.getPositionY() / TerrainTileset.TILE_SIZE;
+            int searchBottom = workerTileY + PLACEMENT_SEARCH_RADIUS;
+
+            for (int tileY = Math.max(0, workerTileY - PLACEMENT_SEARCH_RADIUS); tileY < searchBottom && blockedX < 0; tileY++) {
+                for (int tileX = Math.max(0, workerTileX - PLACEMENT_SEARCH_RADIUS); tileX < workerTileX + PLACEMENT_SEARCH_RADIUS; tileX++) {
+                    if (!game.getUnitPlacement().canPlaceBuilding(null, 1, SUPPLY_DEPOT_TYPE,
+                                                                  tileX * TerrainTileset.TILE_SIZE + DEPOT_CENTER_OFFSET_X,
+                                                                  tileY * TerrainTileset.TILE_SIZE + TerrainTileset.TILE_SIZE,
+                                                                  false, false)) {
+                        blockedX = tileX;
+                        blockedY = tileY;
+
+                        break;
+                    }
+                }
+            }
+
+            Assertions.assertTrue(blockedX >= 0, "a blocked Supply Depot site near the worker");
+            world.setView(0, 0, PLACEMENT_VIEW_EXTENT, PLACEMENT_VIEW_EXTENT);
+
+            int pressX = blockedX * TerrainTileset.TILE_SIZE + CLICK_TILE_OFFSET;
+            int pressY = blockedY * TerrainTileset.TILE_SIZE + CLICK_TILE_OFFSET;
+
+            world.handlePointerMove(pressX, pressY, 0, -1);
+            Assertions.assertTrue(world.getPlacementPreview().isVisible(), "the preview is evaluated without a builder");
+            Assertions.assertEquals(CommandInput.Result.INTERFACE,
+                                    world.handleLeftPress(pressX, pressY, false),
+                                    "an invalid site keeps placement mode");
+            Assertions.assertEquals(SUPPLY_DEPOT_TYPE, world.getPlacementType());
+            Assertions.assertEquals(BUILDING_ERROR_TEXT,
+                                    world.getMessageId(UiClockUtils.getHostTimeMilliseconds(), MESSAGE_DURATION_MILLISECONDS),
+                                    "You can't build there.");
+            Assertions.assertTrue(sink.getCommands().isEmpty());
         }
     }
 
