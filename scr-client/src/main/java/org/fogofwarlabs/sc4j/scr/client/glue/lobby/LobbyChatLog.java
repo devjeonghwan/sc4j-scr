@@ -10,7 +10,6 @@ import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.chat.ChannelChat;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.chat.ChatEntry;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.chat.ChatEntryKind;
 import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl;
-import org.fogofwarlabs.sc4j.scr.client.extension.ScrShownText;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrTextPresenter;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueCanvas;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueContext;
@@ -19,6 +18,7 @@ import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ControlPainterUtils;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.EditControl;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.WebPanelStyleUtils;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.WebScrollBar;
+import org.fogofwarlabs.sc4j.scr.client.ui.text.ShownChatText;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlType;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogControlUtils;
 import org.fogofwarlabs.sc4j.scr.render.ui.TrueTypeText;
@@ -28,7 +28,6 @@ import org.jetbrains.annotations.Nullable;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Set;
 import java.util.function.Consumer;
 
@@ -41,9 +40,10 @@ import java.util.function.Consumer;
  * extends the selection, a double press selects a word, a press elsewhere ends it, and a copy ({@link #copy}) takes the selected text, one
  * message (sender and text) per line. The pointer maps to the rows as they were last drawn.
  * <p>
- * The lines and emotes other players say in a channel and the whispers they send show their text until the text presenter's shown text for
- * it comes ({@link ScrTextPresenter#presentChat}), then that text in its place, without a mark; the selection and the copy take the text as
- * it shows.
+ * The lines and emotes other players say in a channel, the whispers they send and the room chat of other players show their text until the
+ * text presenter's shown text for it comes ({@link ScrTextPresenter#presentChat}, {@link ShownChatText}), then that text in its place,
+ * without a mark; the selection and the copy take the text as it shows. The logs of one channel chat share the shown text of each entry
+ * ({@link ChannelChatTexts}).
  */
 final class LobbyChatLog {
     /**
@@ -161,42 +161,33 @@ final class LobbyChatLog {
     }
 
     /**
-     * One paragraph of the log: the sender's prefix (empty for a line without a sender), the text as it shows, their colors and the text
-     * presenter's shown text until it is taken.
+     * One paragraph of the log: the sender's prefix (empty for a line without a sender), the shown text and their colors.
      */
     private static final class Line {
         private final @NotNull String prefix;
-        private @NotNull String text;
+        private final @NotNull ShownChatText text;
         private final int prefixColor;
         private final int textColor;
-        private @Nullable ScrShownText shown;
 
-        private Line(@NotNull String prefix, @NotNull String text, int prefixColor, int textColor, @Nullable ScrShownText shown) {
+        private Line(@NotNull String prefix, @NotNull ShownChatText text, int prefixColor, int textColor) {
             this.prefix      = prefix;
             this.text        = text;
             this.prefixColor = prefixColor;
             this.textColor   = textColor;
-            this.shown       = shown;
         }
 
         /**
-         * Takes the shown text once it came: it shows in place of the text from now on.
+         * @return the text as it shows
          */
-        private void takeShownText() {
-            ScrShownText pending = this.shown;
-            String text = pending == null ? null : pending.findShownText();
-
-            if (text != null) {
-                this.text  = text;
-                this.shown = null;
-            }
+        private @NotNull String getText() {
+            return this.text.getText();
         }
 
         /**
          * @return the line as copied: the prefix and the text as it shows
          */
         private @NotNull String getCopiedText() {
-            return this.prefix + this.text;
+            return this.prefix + this.getText();
         }
     }
 
@@ -432,24 +423,6 @@ final class LobbyChatLog {
     }
 
     /**
-     * Tests whether an entry shows the text of another player: a line or an emote another player said in a channel, or a whisper another
-     * player sent.
-     *
-     * @param entry the entry
-     * @param self  the run's player, or {@code null} for a run without one
-     * @return {@code true} if the entry shows another player's text, {@code false} otherwise
-     */
-    private static boolean isOtherPlayerText(@NotNull ChatEntry entry, @Nullable LinkPlayer self) {
-        LinkPlayer author = entry.getPlayer();
-
-        return switch (entry.getKind()) {
-            case SAY, EMOTE -> entry.getChannel() != null && author != null && !author.equals(self);
-            case WHISPER -> !entry.isSent();
-            case INFO, ERROR -> false;
-        };
-    }
-
-    /**
      * Returns a paragraph's height: its wrapped lines at the line box of its text.
      *
      * @param canvas the glue canvas
@@ -459,9 +432,10 @@ final class LobbyChatLog {
      */
     private static float getParagraphHeight(@NotNull GlueCanvas canvas, @NotNull Line line, float width) {
         float prefixWidth = line.prefix.isEmpty() ? 0 : canvas.measure(TEXT, line.prefix);
-        int count = wrapAfter(canvas, line.text, width - prefixWidth, width).size();
+        String text = line.getText();
+        int count = wrapAfter(canvas, text, width - prefixWidth, width).size();
 
-        return count * canvas.getLineHeight(TEXT, line.prefix + line.text);
+        return count * canvas.getLineHeight(TEXT, line.prefix + text);
     }
 
     private final int history;
@@ -537,19 +511,29 @@ final class LobbyChatLog {
      * @param text   the text
      */
     void add(@NotNull String prefix, @NotNull String text) {
+        this.add(prefix, ShownChatText.of(text));
+    }
+
+    /**
+     * Adds a line in the page's sender and message colors whose text shows as its shown text does.
+     *
+     * @param prefix the sender's prefix, empty for a line without a sender
+     * @param text   the shown text
+     */
+    void add(@NotNull String prefix, @NotNull ShownChatText text) {
         this.add(prefix, text, NAME_COLOR, MESSAGE_COLOR);
     }
 
     /**
-     * Adds a line; the oldest line goes once the log is full.
+     * Adds a line whose text shows as its shown text does; the oldest line goes once the log is full.
      *
      * @param prefix      the sender's prefix, empty for a line without a sender
-     * @param text        the text
+     * @param text        the shown text
      * @param prefixColor the packed {@code 0xRRGGBBAA} color of the prefix
      * @param textColor   the packed {@code 0xRRGGBBAA} color of the text
      */
-    void add(@NotNull String prefix, @NotNull String text, int prefixColor, int textColor) {
-        this.add(new Line(prefix, text, prefixColor, textColor, null));
+    void add(@NotNull String prefix, @NotNull ShownChatText text, int prefixColor, int textColor) {
+        this.add(new Line(prefix, text, prefixColor, textColor));
     }
 
     private void add(@NotNull Line line) {
@@ -569,8 +553,8 @@ final class LobbyChatLog {
     }
 
     /**
-     * Adds this log to the chat's logs with the text presenter, the text language and the account's player of the glue context
-     * ({@link #listen(ChannelChat, ScrTextPresenter, Locale, LinkPlayer)}).
+     * Adds this log to the chat's logs with the shown texts of the chat and the account's player of the glue context
+     * ({@link #listen(ChannelChat, ChannelChatTexts, LinkPlayer)}).
      *
      * @param chat    the chat
      * @param context the glue context
@@ -578,31 +562,22 @@ final class LobbyChatLog {
     void listen(@NotNull ChannelChat chat, @NotNull GlueContext context) {
         LinkAccount account = context.getBeaconLink().getAccount();
 
-        this.listen(chat, context.getTextPresenter(), context.getTextLocale(), account == null ? null : account.getPlayer());
+        this.listen(chat, context.getChannelChatTexts(), account == null ? null : account.getPlayer());
     }
 
     /**
-     * Adds this log to the chat's logs: the chat's recent entries and then each new entry are added in their kind's colors. The text of
-     * another player's entry ({@link #isOtherPlayerText}) is shown as the presenter chooses, an emote's text with the name it starts with
-     * kept.
+     * Adds this log to the chat's logs: the chat's recent entries and then each new entry are added in their kind's colors, each with its
+     * shown text ({@link ChannelChatTexts#find}), which every log of the chat shares.
      *
-     * @param chat      the chat
-     * @param presenter how the client shows the texts of other players
-     * @param target    the text language of the client
-     * @param self      the run's player, or {@code null} for a run without one
+     * @param chat  the chat
+     * @param texts the shown texts of the chat's entries
+     * @param self  the run's player, or {@code null} for a run without one
      */
-    void listen(@NotNull ChannelChat chat, @NotNull ScrTextPresenter presenter, @NotNull Locale target, @Nullable LinkPlayer self) {
-        Consumer<ChatEntry> log = entry -> {
-            String name = entry.getPlayerName();
-            int nameLength = entry.getKind() == ChatEntryKind.EMOTE && name != null && entry.getText().startsWith(name) ? name.length() : 0;
-            ScrShownText shown = isOtherPlayerText(entry, self) ? presenter.presentChat(entry.getText(), nameLength, target) : null;
-
-            this.add(new Line(entry.getPrefix(),
-                              entry.getText(),
-                              ChannelChatScreen.getEntryColor(entry.getKind(), true),
-                              ChannelChatScreen.getEntryColor(entry.getKind(), false),
-                              shown));
-        };
+    void listen(@NotNull ChannelChat chat, @NotNull ChannelChatTexts texts, @Nullable LinkPlayer self) {
+        Consumer<ChatEntry> log = entry -> this.add(entry.getPrefix(),
+                                                    texts.find(entry, self),
+                                                    ChannelChatScreen.getEntryColor(entry.getKind(), true),
+                                                    ChannelChatScreen.getEntryColor(entry.getKind(), false));
 
         this.listener = log;
         chat.addLog(log, true);
@@ -645,7 +620,7 @@ final class LobbyChatLog {
         float logHeight = logBottom - logTop;
 
         for (Line line : this.lines) {
-            line.takeShownText();
+            line.text.update();
         }
 
         // The paragraphs' heights at the full width, then with the scroll bar when they do not fit.
@@ -669,7 +644,8 @@ final class LobbyChatLog {
 
         for (int index = 0; index < this.lines.size(); index++) {
             Line line = this.lines.get(index);
-            float lineHeight = canvas.getLineHeight(TEXT, line.prefix + line.text);
+            String text = line.getText();
+            float lineHeight = canvas.getLineHeight(TEXT, line.prefix + text);
             float paragraph = getParagraphHeight(canvas, line, textWidth);
 
             if (y + paragraph > logTop && y < logBottom) {
@@ -677,12 +653,12 @@ final class LobbyChatLog {
 
                 // The text continues after the prefix on the first line and wraps below it (an inline span); the two spans
                 // share the first line's baseline (one line box for both).
-                List<Span> spans = wrapAfter(canvas, line.text, textWidth - prefixWidth, textWidth);
+                List<Span> spans = wrapAfter(canvas, text, textWidth - prefixWidth, textWidth);
                 StringBuilder following = new StringBuilder();
 
                 for (int row = 0; row < spans.size(); row++) {
                     Span span = spans.get(row);
-                    String part = line.text.substring(span.start, span.end);
+                    String part = text.substring(span.start, span.end);
 
                     if (row == 0) {
                         this.rows.add(new Row(index, 0, line.prefix + part, logLeft, y));
@@ -693,7 +669,7 @@ final class LobbyChatLog {
                 }
 
                 Span firstSpan = spans.getFirst();
-                String first = line.text.substring(firstSpan.start, firstSpan.end);
+                String first = text.substring(firstSpan.start, firstSpan.end);
                 float baseline = canvas.getBaseline(TEXT, line.prefix + first);
 
                 if (!line.prefix.isEmpty()) {
@@ -731,8 +707,7 @@ final class LobbyChatLog {
         // The selection is marked over the text as a text input's is (ControlPainterUtils.fillTextRange).
         for (Row row : this.rows) {
             if (this.selection.isSelected(row.line)) {
-                Line line = this.lines.get(row.line);
-                int length = line.prefix.length() + line.text.length();
+                int length = this.lines.get(row.line).getCopiedText().length();
 
                 ControlPainterUtils.fillTextRange(canvas,
                                                   TEXT,

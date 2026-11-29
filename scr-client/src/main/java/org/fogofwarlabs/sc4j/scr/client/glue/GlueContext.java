@@ -12,10 +12,12 @@ import org.fogofwarlabs.sc4j.scr.client.ReleaseStatus;
 import org.fogofwarlabs.sc4j.scr.client.configuration.InstallLayout;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrTextPresenter;
 import org.fogofwarlabs.sc4j.scr.client.glue.campaign.CampaignMissionNames;
+import org.fogofwarlabs.sc4j.scr.client.glue.lobby.ChannelChatTexts;
 import org.fogofwarlabs.sc4j.scr.client.glue.lobby.RoomFilter;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrDialogLayer;
 import org.fogofwarlabs.sc4j.scr.client.ui.portrait.PortraitTables;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.GluText;
+import org.fogofwarlabs.sc4j.scr.client.ui.text.ShownTextUtils;
 import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.GameLocaleUtils;
 import org.fogofwarlabs.sc4j.scr.game.presentation.InterfaceTimers;
@@ -56,6 +58,7 @@ public final class GlueContext {
     private boolean beaconLinkSelected;
     private @Nullable LanClient lanClient;
     private @Nullable ChannelChat channelChat;
+    private @NotNull ChannelChatTexts channelChatTexts;
     private @NotNull RoomFilter roomFilter;
 
     /**
@@ -107,6 +110,7 @@ public final class GlueContext {
         this.beaconLinkSelected = false;
         this.lanClient          = null;
         this.channelChat        = null;
+        this.channelChatTexts   = new ChannelChatTexts(this.getTextPresenter(), this.getTextLocale());
         this.roomFilter         = new RoomFilter();
     }
 
@@ -384,13 +388,13 @@ public final class GlueContext {
     }
 
     /**
-     * Returns the text a map text shows ({@link ScrTextPresenter#presentMapText}).
+     * Returns the text a map text shows ({@link ShownTextUtils#presentMapText}).
      *
      * @param text the map text
      * @return the shown text
      */
     public @NotNull String presentMapText(@NotNull String text) {
-        return this.getTextPresenter().presentMapText(text, this.getTextLocale());
+        return ShownTextUtils.presentMapText(this.getTextPresenter(), text, this.getTextLocale());
     }
 
     /**
@@ -435,7 +439,8 @@ public final class GlueContext {
 
         if (chat != null && previous != lanClient) {
             chat.close();
-            this.channelChat = null;
+            this.channelChat      = null;
+            this.channelChatTexts = new ChannelChatTexts(this.getTextPresenter(), this.getTextLocale());
         }
 
         if (previous != lanClient) {
@@ -460,12 +465,21 @@ public final class GlueContext {
     }
 
     /**
-     * Sets the Beacon.Link channel chat of the LAN client's network; {@link #setLanClient} ends it with the client.
+     * Sets the Beacon.Link channel chat of the LAN client's network, with new shown texts for its entries; {@link #setLanClient} ends it
+     * with the client.
      *
      * @param channelChat the chat
      */
     public void setChannelChat(@NotNull ChannelChat channelChat) {
-        this.channelChat = channelChat;
+        this.channelChat      = channelChat;
+        this.channelChatTexts = new ChannelChatTexts(this.getTextPresenter(), this.getTextLocale());
+    }
+
+    /**
+     * @return the shown texts of the entries of the Beacon.Link channel chat, which every log of the chat shares
+     */
+    public @NotNull ChannelChatTexts getChannelChatTexts() {
+        return this.channelChatTexts;
     }
 
     /**

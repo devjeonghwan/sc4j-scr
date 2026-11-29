@@ -9,10 +9,15 @@ import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.chat.ChannelChat;
 import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl;
 import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogDefinition;
 import org.fogofwarlabs.sc4j.scr.client.GameCommunityChat;
+import org.fogofwarlabs.sc4j.scr.client.extension.ScrChatKind;
+import org.fogofwarlabs.sc4j.scr.client.extension.ScrChatSurface;
+import org.fogofwarlabs.sc4j.scr.client.extension.ScrChatText;
+import org.fogofwarlabs.sc4j.scr.client.extension.ScrTextPresenter;
 import org.fogofwarlabs.sc4j.scr.client.glue.*;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.*;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.ForceNamesUtils;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.GluText;
+import org.fogofwarlabs.sc4j.scr.client.ui.text.ShownChatText;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlType;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogControlUtils;
@@ -280,6 +285,20 @@ public final class GameLobbyScreen extends GlueScreen {
         }
 
         return true;
+    }
+
+    /**
+     * Creates the shown text of a room chat line: the line of another player is shown as the presenter chooses, the local player's own line
+     * as it is.
+     *
+     * @param text      the text of the line
+     * @param local     whether the local player said the line
+     * @param presenter how the client shows the texts of other players
+     * @param target    the text language of the client
+     * @return the created {@link ShownChatText} instance
+     */
+    static @NotNull ShownChatText presentChat(@NotNull String text, boolean local, @NotNull ScrTextPresenter presenter, @NotNull Locale target) {
+        return local ? ShownChatText.of(text) : ShownChatText.present(presenter, new ScrChatText(text, 0, ScrChatKind.SAY, ScrChatSurface.ROOM, target));
     }
 
     /**
@@ -713,8 +732,10 @@ public final class GameLobbyScreen extends GlueScreen {
         for (LanLobby.Chat chat = lobby.pollChat(); chat != null; chat = lobby.pollChat()) {
             int playerSlot = lobby.getPlayerSlot(chat.getPlayer());
             String playerName = playerSlot < 0 ? "" : lobby.getRecord(playerSlot).getName();
+            GlueContext glueContext = this.getContext();
 
-            this.chatLog.add(playerName + ": ", chat.getText());
+            this.chatLog.add(playerName + ": ",
+                             presentChat(chat.getText(), lobby.isLocalPlayer(chat.getPlayer()), glueContext.getTextPresenter(), glueContext.getTextLocale()));
         }
 
         for (LanLobby.Notice notice = lobby.pollNotice(); notice != null; notice = lobby.pollNotice()) {

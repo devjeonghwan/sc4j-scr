@@ -12,6 +12,7 @@ import org.fogofwarlabs.sc4j.engine.resource.graphics.Picture;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
 import org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrTextPresenter;
+import org.fogofwarlabs.sc4j.scr.client.ui.text.ShownTextUtils;
 import org.fogofwarlabs.sc4j.scr.content.ScrResources;
 import org.fogofwarlabs.sc4j.scr.core.GameSettings;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkUnit;
@@ -423,13 +424,13 @@ public final class ScrGameView implements GameView {
     }
 
     /**
-     * Returns the text a map text shows ({@link ScrTextPresenter#presentMapText}).
+     * Returns the text a map text shows ({@link ShownTextUtils#presentMapText}).
      *
      * @param text the map text
      * @return the shown text
      */
     public @NotNull String presentMapText(@NotNull String text) {
-        return this.textPresenter.presentMapText(text, this.textTarget);
+        return ShownTextUtils.presentMapText(this.textPresenter, text, this.textTarget);
     }
 
     /**
