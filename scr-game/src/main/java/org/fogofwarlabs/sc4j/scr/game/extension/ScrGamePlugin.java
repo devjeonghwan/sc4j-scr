@@ -9,6 +9,7 @@ import org.fogofwarlabs.sc4j.scr.data.resource.ScrImageSheet;
 import org.fogofwarlabs.sc4j.scr.game.presentation.InterfaceLink;
 import org.fogofwarlabs.sc4j.scr.game.presentation.SoundEvents;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteImage;
+import org.fogofwarlabs.sc4j.scr.game.state.GameContext;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicMemoryView;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalView;
 import org.jetbrains.annotations.NotNull;
@@ -183,6 +184,18 @@ public interface ScrGamePlugin {
      */
     default @Nullable Picture findTerrainTilePicture(int megatile) {
         return null;
+    }
+
+    /**
+     * Finds the fog level the world view draws explored tiles that are not visible at, in place of the native level, half of the visible level
+     * ({@link GameContext#getVisibleFogLevel()}): {@code 0} draws them black as unexplored tiles, and the visible level draws them as visible
+     * tiles. Only the world view changes: the tile flags, the vision, the minimap and the game state stay the same. The client reads the level
+     * each drawn frame.
+     *
+     * @return the level, {@code 0} to {@code 255}, or {@code -1} for the native level
+     */
+    default int findExploredFogLevel() {
+        return -1;
     }
 
     /**

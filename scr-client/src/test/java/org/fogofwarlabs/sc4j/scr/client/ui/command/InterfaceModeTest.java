@@ -98,19 +98,19 @@ final class InterfaceModeTest {
         Assertions.assertEquals(-1, mode.getUnitTargetOrder(), "a sent order ends the mode");
         Assertions.assertEquals(-1, mode.getGroundTargetOrder());
 
-        mode.startPlacement(ButtonAction.TERRAN_BUILD, BUILDING_TYPE);
+        mode.startPlacement(ButtonAction.TERRAN_BUILD, BUILDING_TYPE, null);
 
         Assertions.assertEquals(BUILDING_TYPE, mode.getPlacementType());
         Assertions.assertTrue(translator.handleInput(createPress(PointerButton.RIGHT)), "a right press cancels");
         Assertions.assertEquals(-1, mode.getPlacementType());
         Assertions.assertSame(ButtonAction.TERRAN_BUILD, mode.getPlacementAction(), "the placing action is kept");
 
-        mode.startPlacement(ButtonAction.PROTOSS_BUILD, BUILDING_TYPE);
+        mode.startPlacement(ButtonAction.PROTOSS_BUILD, BUILDING_TYPE, null);
 
         Assertions.assertTrue(translator.handleInput(createPress(PointerButton.LEFT)));
         Assertions.assertFalse(mode.getTargeting().isActive(), "an issued placement ends the mode");
 
-        mode.startPlacement(ButtonAction.TERRAN_BUILD, -1);
+        mode.startPlacement(ButtonAction.TERRAN_BUILD, -1, null);
 
         Assertions.assertFalse(mode.getTargeting().isActive(), "no building type stays normal");
         Assertions.assertEquals(List.of("target " + UNIT_ORDER + " at " + PRESS_X + "," + PRESS_Y,

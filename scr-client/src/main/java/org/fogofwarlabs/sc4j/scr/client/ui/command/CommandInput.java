@@ -596,7 +596,7 @@ public final class CommandInput {
                 yield Result.INTERFACE;
             }
             case PLACEMENT -> {
-                mode.startPlacement(action, value);
+                mode.startPlacement(action, value, this.console.getSelection().getActiveUnit());
 
                 yield Result.INTERFACE;
             }
