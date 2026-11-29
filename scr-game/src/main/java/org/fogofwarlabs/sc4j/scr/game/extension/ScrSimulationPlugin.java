@@ -126,8 +126,9 @@ public interface ScrSimulationPlugin {
 
     /**
      * Finds the rule that decides the Pause and Resume commands of the game instead of the native rule ({@link NativePauseRule}). A live game
-     * asks once, when its session starts; the rule of the first plugin in extension order that returns one decides. Its decisions take part in
-     * the simulation as the plugin's own ({@link PauseRule}).
+     * asks once, when its session starts; the rule of the first plugin in extension order that returns one decides, before the rules the
+     * extensions create without a plugin ({@link ScrSimulationExtension#createPauseRule}). Its decisions take part in the simulation as the
+     * plugin's own ({@link PauseRule}).
      *
      * @return the rule, or {@code null} for the native rule
      */

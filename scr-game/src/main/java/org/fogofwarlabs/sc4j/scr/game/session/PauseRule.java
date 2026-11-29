@@ -1,12 +1,13 @@
 package org.fogofwarlabs.sc4j.scr.game.session;
 
+import org.fogofwarlabs.sc4j.scr.game.extension.ScrSimulationExtension;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrSimulationPlugin;
 import org.jetbrains.annotations.NotNull;
 
 /**
  * Decides the Pause and Resume commands of a live game: who may pause and resume, what a pause takes, and when the game resumes by itself. A live
- * game takes its rule once at its session start, from its simulation plugins ({@link ScrSimulationPlugin#findPauseRule()}) or the native rule
- * ({@link NativePauseRule}).
+ * game takes its rule once at its session start, from its simulation plugins ({@link ScrSimulationPlugin#findPauseRule()}), else from the
+ * simulation extensions ({@link ScrSimulationExtension#createPauseRule}), else the native rule ({@link NativePauseRule}).
  * <p>
  * The game asks the queries ({@link #mayPause}, {@link #mayResume}, {@link #getPausesLeft}) also from its menu at any time, so they do not change
  * the rule's state. The state changes only in {@link #onPaused}, {@link #onResumed} and {@link #shouldResume}, which run when a turn step executes,

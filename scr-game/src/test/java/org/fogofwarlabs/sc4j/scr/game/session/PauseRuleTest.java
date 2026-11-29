@@ -18,8 +18,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Checks that a live game takes the pause rule of its simulation plugins: the rule decides the Pause and Resume commands, and its resume by
- * itself after a count of turn steps comes at the same turn step and frame in two games fed the same turns.
+ * Checks that a live game takes the pause rule of its simulation plugins, or the rule its simulation extensions create without a plugin: the
+ * rule decides the Pause and Resume commands, its resume by itself after a count of turn steps comes at the same turn step and frame in two
+ * games fed the same turns, and the game asks it about a Pause command with the current frame.
  */
 @RequiresInstallation
 final class PauseRuleTest {
@@ -82,6 +83,47 @@ final class PauseRuleTest {
         }
     }
 
+    /**
+     * A rule without a count under which every player pauses and resumes, which keeps the frame of its last Pause query.
+     */
+    private static final class FrameReadingPauseRule implements PauseRule {
+        private int queriedFrame;
+
+        private FrameReadingPauseRule() {
+            this.queriedFrame = -1;
+        }
+
+        @Override
+        public boolean mayPause(@NotNull PauseState state, int slot) {
+            this.queriedFrame = state.getFrame();
+
+            return true;
+        }
+
+        @Override
+        public boolean mayResume(@NotNull PauseState state, int slot) {
+            return true;
+        }
+
+        @Override
+        public void onPaused(@NotNull PauseState state, int slot) {
+        }
+
+        @Override
+        public void onResumed(@NotNull PauseState state, int slot) {
+        }
+
+        @Override
+        public boolean shouldResume(@NotNull PauseState state) {
+            return false;
+        }
+
+        @Override
+        public int getPausesLeft(int slot) {
+            return PauseNotice.UNCOUNTED;
+        }
+    }
+
     @Test
     void pause_rule_of_the_plugins_resumes_by_itself_at_the_same_turn_step_in_two_games() throws Throwable {
         byte[] mapData = LiveSessionScenario.readBottleneckScenario();
@@ -99,6 +141,57 @@ final class PauseRuleTest {
         }
 
         Assertions.assertEquals(outcomes.getFirst(), outcomes.getLast());
+    }
+
+    @Test
+    void pause_rule_the_extension_creates_decides_without_a_simulation_plugin() throws Throwable {
+        byte[] mapData = LiveSessionScenario.readBottleneckScenario();
+        RecordingSimulationPluginSource.Recording recording = new RecordingSimulationPluginSource.Recording();
+        List<String> outcomes = new ArrayList<>();
+
+        recording.setPluginCreated(false);
+        recording.setCreatedPauseRules(TimedPauseRule::new);
+
+        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+            RecordingSimulationPluginSource.record(recording, () -> outcomes.add(this.playTimedPause(mapData, gameData)));
+        }
+
+        Assertions.assertEquals(1, outcomes.size());
+        Assertions.assertTrue(recording.getScenarios().isEmpty(), "no simulation plugin was created");
+    }
+
+    @Test
+    void can_pause_asks_the_rule_with_the_current_frame() throws Throwable {
+        byte[] mapData = LiveSessionScenario.readBottleneckScenario();
+        RecordingSimulationPluginSource.Recording recording = new RecordingSimulationPluginSource.Recording();
+        FrameReadingPauseRule rule = new FrameReadingPauseRule();
+
+        recording.setPauseRules(() -> rule);
+
+        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+            RecordingSimulationPluginSource.record(recording, () -> {
+                LiveGame game = new LiveGame(MeleeGameSetup.createUseMapSettings(mapData, PLAYER_NAME, ScrRaceIds.TERRAN, 0,
+                                                                                 MATCHED_PROFILE_SPEED),
+                                             GAME_SEED);
+
+                game.attachNetwork(new LiveSessionScenario.Loopback(), TURNS_IN_TRANSIT, true);
+
+                ReplayRuntime live = ReplayRuntime.createLiveGame(game.getReplay(), ChkFile.parseTolerant(mapData), gameData,
+                                                                  game.getLocalPlayer(),
+                                                                  RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
+                                                                  RunningGameScenario.INSTRUCTION_LIMIT);
+
+                live.start(0, 0);
+                game.startSession(live.getGame(), live.getFrameTiming());
+                LiveSessionScenario.runIterations(game, live, 0, RUNNING_ITERATIONS);
+
+                int frame = live.getGame().getCurrentFrame();
+
+                Assertions.assertTrue(frame > 0, "frames ran");
+                Assertions.assertTrue(game.canPause(game.getLocalPlayer()));
+                Assertions.assertEquals(frame, rule.queriedFrame);
+            });
+        }
     }
 
     /**
