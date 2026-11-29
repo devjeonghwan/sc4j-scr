@@ -19,6 +19,8 @@ import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalView;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.Locale;
+
 /**
  * The per-game state of a {@link ScrGameExtension}. A plugin reads the game and keeps presentation state of its own; it changes no simulation
  * state, so the state hash, saves, replays and network games are the same with or without it. Its methods run on the thread that runs and draws
@@ -297,9 +299,10 @@ public interface ScrGamePlugin {
      *
      * @param notice     the executed pause or resume
      * @param playerName the name of the player whose command executed, empty for an observer and a resume by the rule
+     * @param target     the text language of the client
      * @return the message, or {@code null} for the native one
      */
-    default @Nullable String findPauseNoticeText(@NotNull PauseNotice notice, @NotNull String playerName) {
+    default @Nullable String findPauseNoticeText(@NotNull PauseNotice notice, @NotNull String playerName, @NotNull Locale target) {
         return null;
     }
 
@@ -318,11 +321,12 @@ public interface ScrGamePlugin {
      * Finds the line the waiting-for-players dialog shows for an awaited player instead of the native line, the player's name. The client asks
      * for every shown line while the dialog is open; the plugins are asked in extension order until one returns a text.
      *
-     * @param name the player's name
-     * @param link the state of the connection to the player
+     * @param name   the player's name
+     * @param link   the state of the connection to the player
+     * @param target the text language of the client
      * @return the line, or {@code null} for the player's name
      */
-    default @Nullable String findWaitingPlayerText(@NotNull String name, @NotNull WaitingLink link) {
+    default @Nullable String findWaitingPlayerText(@NotNull String name, @NotNull WaitingLink link, @NotNull Locale target) {
         return null;
     }
 

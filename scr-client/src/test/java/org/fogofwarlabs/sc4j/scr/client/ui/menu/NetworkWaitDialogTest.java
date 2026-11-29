@@ -18,6 +18,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 /**
@@ -179,15 +180,34 @@ final class NetworkWaitDialogTest {
     void describe_players_should_take_the_first_plugin_line_or_the_name() {
         ScrGamePlugin states = new ScrGamePlugin() {
             @Override
-            public @Nullable String findWaitingPlayerText(@NotNull String name, @NotNull WaitingLink link) {
+            public @Nullable String findWaitingPlayerText(@NotNull String name, @NotNull WaitingLink link, @NotNull Locale target) {
                 return link == WaitingLink.CONNECTED ? null : name + " (" + link + ")";
             }
         };
         List<WaitingPlayer> players = List.of(new WaitingPlayer("Player B", WaitingLink.CONNECTING),
                                               new WaitingPlayer("Player C", WaitingLink.CONNECTED));
 
-        Assertions.assertEquals(List.of("Player B", "Player C"), NetworkWaitDialog.describePlayers(players, new ScrGamePlugin[0]),
+        Assertions.assertEquals(List.of("Player B", "Player C"), NetworkWaitDialog.describePlayers(players, new ScrGamePlugin[0], Locale.US),
                                 "the native lines are the names");
-        Assertions.assertEquals(List.of("Player B (CONNECTING)", "Player C"), NetworkWaitDialog.describePlayers(players, new ScrGamePlugin[]{states}));
+        Assertions.assertEquals(List.of("Player B (CONNECTING)", "Player C"),
+                                NetworkWaitDialog.describePlayers(players, new ScrGamePlugin[]{states}, Locale.US));
+    }
+
+    @Test
+    void describe_players_should_give_the_plugins_the_text_language_of_the_client() {
+        List<Locale> targets = new ArrayList<>();
+        ScrGamePlugin recording = new ScrGamePlugin() {
+            @Override
+            public @Nullable String findWaitingPlayerText(@NotNull String name, @NotNull WaitingLink link, @NotNull Locale target) {
+                targets.add(target);
+
+                return null;
+            }
+        };
+        List<WaitingPlayer> players = List.of(new WaitingPlayer("Player B", WaitingLink.NO_CONNECTION));
+
+        NetworkWaitDialog.describePlayers(players, new ScrGamePlugin[]{recording}, Locale.KOREA);
+
+        Assertions.assertEquals(List.of(Locale.KOREA), targets);
     }
 }

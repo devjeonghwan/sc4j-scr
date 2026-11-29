@@ -16,11 +16,13 @@ import org.jetbrains.annotations.Nullable;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Updates the waiting-for-players dialog from the transport countdown and overdue player names.
  * While open it publishes the countdown to local interface state. Closing after a wait records the supplied host clock.
- * Drop Players is enabled at zero; a press of it, or of another control a mod adds to the dialog, goes through {@link #press}.
+ * Drop Players is enabled at zero; a press of it, or of another control a mod adds to the dialog through its overlay of the dialog file
+ * ({@link ScrDialogImportUtils}), goes through {@link #press}.
  */
 public final class NetworkWaitDialog {
     /**
@@ -41,17 +43,18 @@ public final class NetworkWaitDialog {
      *
      * @param players the awaited players
      * @param plugins the game's plugins
+     * @param target  the text language of the client
      * @return the lines in the players' order
      */
     public static @NotNull List<@NotNull String> describePlayers(@NotNull List<@NotNull WaitingPlayer> players,
-                                                                 @NotNull ScrGamePlugin @NotNull [] plugins) {
+                                                                 @NotNull ScrGamePlugin @NotNull [] plugins, @NotNull Locale target) {
         List<String> lines = new ArrayList<>(players.size());
 
         for (WaitingPlayer player : players) {
             String line = null;
 
             for (int index = 0; index < plugins.length && line == null; index++) {
-                line = plugins[index].findWaitingPlayerText(player.getName(), player.getLink());
+                line = plugins[index].findWaitingPlayerText(player.getName(), player.getLink(), target);
             }
 
             lines.add(line == null ? player.getName() : line);

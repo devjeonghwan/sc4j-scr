@@ -862,6 +862,29 @@ public final class Main {
     }
 
     /**
+     * Finds the game message of an executed pause or resume that a game's plugins show instead of the native one
+     * ({@link ScrGamePlugin#findPauseNoticeText}).
+     *
+     * @param plugins the game's plugins
+     * @param notice  the executed pause or resume
+     * @param name    the name of the player whose command executed, empty for none
+     * @param target  the text language of the client
+     * @return the first plugin's message in extension order, or {@code null} for the native one
+     */
+    static @Nullable String findPauseNoticeText(@NotNull ScrGamePlugin @NotNull [] plugins, @NotNull PauseNotice notice, @NotNull String name,
+                                                @NotNull Locale target) {
+        for (ScrGamePlugin plugin : plugins) {
+            String text = plugin.findPauseNoticeText(notice, name, target);
+
+            if (text != null) {
+                return text;
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * The host of the run ({@link ClientHost}), or {@code null} before the run starts.
      */
     private @Nullable ClientHost clientHost;
@@ -6591,7 +6614,8 @@ public final class Main {
             }
 
             String name = notice.getSlot() < 0 ? "" : this.getPlayerName(notice.getSlot());
-            String text = this.findPauseNoticeText(notice, name);
+            String text = findPauseNoticeText(this.requireSession().getGame().getPlugins(), notice, name,
+                                              GameLocaleUtils.toLocale(this.requireSession().getLocale()));
 
             if (text == null) {
                 text = notice.isPaused() ? String.format(Locale.ROOT, this.consoleView.getNetworkText(PAUSED_TEXT), name, notice.getPausesLeft())
@@ -6600,26 +6624,6 @@ public final class Main {
 
             this.requireSession().getPresentation().getInterfaceLink().getMessageLines().writeGameMessage(text.getBytes(StandardCharsets.UTF_8), 0);
         }
-    }
-
-    /**
-     * Finds the game message of an executed pause or resume that the game's plugins show instead of the native one
-     * ({@link ScrGamePlugin#findPauseNoticeText}).
-     *
-     * @param notice the executed pause or resume
-     * @param name   the name of the player whose command executed, empty for none
-     * @return the first plugin's message in extension order, or {@code null} for the native one
-     */
-    private @Nullable String findPauseNoticeText(@NotNull PauseNotice notice, @NotNull String name) {
-        for (ScrGamePlugin plugin : this.requireSession().getGame().getPlugins()) {
-            String text = plugin.findPauseNoticeText(notice, name);
-
-            if (text != null) {
-                return text;
-            }
-        }
-
-        return null;
     }
 
     /**
@@ -7375,7 +7379,8 @@ public final class Main {
 
         if (wait != null) {
             List<String> waitingLines = NetworkWaitDialog.describePlayers(this.requireSession().getNetworkWaitingPlayers(),
-                                                                          this.requireSession().getGame().getPlugins());
+                                                                          this.requireSession().getGame().getPlugins(),
+                                                                          GameLocaleUtils.toLocale(this.requireSession().getLocale()));
 
             wait.update(this.requireSession().getNetworkWaitCountdown(), waitingLines,
                         this.requireSession().getPresentation().getInterfaceLink().getLocalInterface(),
