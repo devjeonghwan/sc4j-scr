@@ -663,6 +663,24 @@ public final class ScrGameView implements GameView {
     }
 
     /**
+     * Finds the fog level of explored tiles that are not visible: the first level a plugin of the game gives
+     * ({@link ScrGamePlugin#findExploredFogLevel}).
+     *
+     * @return the level, {@code 0} to {@code 255}, or {@code -1} for the native level
+     */
+    public int findExploredFogLevel() {
+        for (ScrGamePlugin plugin : this.game.getPlugins()) {
+            int level = plugin.findExploredFogLevel();
+
+            if (level >= 0) {
+                return level;
+            }
+        }
+
+        return -1;
+    }
+
+    /**
      * Finds the picture drawn over the game screen and its console: the first overlay a plugin of the game gives
      * ({@link ScrGamePlugin#findScreenOverlay}).
      *
