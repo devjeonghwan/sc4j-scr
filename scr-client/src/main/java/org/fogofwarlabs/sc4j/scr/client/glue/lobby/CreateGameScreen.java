@@ -371,7 +371,8 @@ public final class CreateGameScreen extends FileBrowserScreen {
     private static @NotNull DialogControl moveControl(@NotNull DialogControl control, int id, int top) {
         return ScrDialogControlUtils.createControl(ScrDialogControlUtils.getType(control), id, control.getX(), top, control.getWidth(),
                                                    control.getHeight(), ScrDialogControlUtils.getFlags(control),
-                                                   ScrDialogControlUtils.getContent(control), control.getChildren());
+                                                   ScrDialogControlUtils.getContent(control), ScrDialogControlUtils.getModTextKey(control),
+                                                   control.getChildren());
     }
 
     /**

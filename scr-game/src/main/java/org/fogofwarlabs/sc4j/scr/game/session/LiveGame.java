@@ -301,7 +301,8 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
 
     /**
      * Finds the pause rule of a game's session: the first rule of its simulation plugins in extension order
-     * ({@link ScrSimulationPlugin#findPauseRule()}), otherwise the native rule over the game context's pause counts.
+     * ({@link ScrSimulationPlugin#findPauseRule()}), otherwise the first rule the simulation extensions create for the game's setup
+     * ({@link ScrSimulationExtension#createPauseRule}), otherwise the native rule over the game context's pause counts.
      *
      * @param game the game's state
      * @return the rule
@@ -319,7 +320,9 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
             }
         }
 
-        return new NativePauseRule(game.getGameContext().getContextPauses());
+        PauseRule created = ScrSimulationExtensionUtils.createPauseRule(game.getSetup());
+
+        return created != null ? created : new NativePauseRule(game.getGameContext().getContextPauses());
     }
 
     /**
@@ -747,26 +750,36 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     }
 
     /**
-     * Tests whether a player's Pause command would pause the game, as the game's pause rule decides ({@link PauseRule#mayPause}); with the native
-     * rule always in single player, or a human network player with pauses left. The test changes nothing.
+     * Tests whether a player's Pause command would pause the game, as the game's pause rule decides ({@link PauseRule#mayPause}) on the rule's
+     * view updated from the game first; with the native rule always in single player, or a human network player with pauses left. The test
+     * changes nothing but the view.
      *
      * @param slot the player slot
      * @return {@code true} if the player may pause, {@code false} otherwise
      */
     public boolean canPause(int slot) {
+        this.updatePauseState();
+
         return this.pauseRule.mayPause(this.pauseState, slot);
     }
 
     /**
+     * Returns a player's remaining pause count, as the game's pause rule tells it ({@link PauseRule#getPausesLeft}) after the rule's view was
+     * updated from the game.
+     *
      * @param slot the player slot
      * @return the player's remaining pause count, or {@link PauseNotice#UNCOUNTED} for a pause rule without a count
      */
     public int getPausesLeft(int slot) {
+        this.updatePauseState();
+
         return this.pauseRule.getPausesLeft(slot);
     }
 
     /**
-     * @return the rule of the Pause and Resume commands: the rule of the game's simulation plugins ({@link ScrSimulationPlugin#findPauseRule()}) from the session start, otherwise the native rule
+     * @return the rule of the Pause and Resume commands from the session start: the rule of the game's simulation plugins
+     *         ({@link ScrSimulationPlugin#findPauseRule()}), otherwise the rule of its simulation extensions
+     *         ({@link ScrSimulationExtension#createPauseRule}), otherwise the native rule
      */
     public @NotNull PauseRule getPauseRule() {
         return this.pauseRule;
@@ -1018,8 +1031,9 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      * Supplies the game's player slots that resolve the issuers of its commands, outgoing turn buffer, provider turn limits,
      * timing, lobby state and initial pause counts, this game as the game's mod command submitter unless the local player observes, and this
      * game as the game's pause requester; a single-player game also starts its Sync records from this game. The game takes its pause rule
-     * here: the first one of its simulation plugins ({@link ScrSimulationPlugin#findPauseRule()}), otherwise the native rule over the game
-     * context's pause counts ({@link NativePauseRule}). A network game's transport that offers its waiting side ({@link WaitingTransport}) takes
+     * here: the first one of its simulation plugins ({@link ScrSimulationPlugin#findPauseRule()}), otherwise the first one its simulation
+     * extensions create ({@link ScrSimulationExtension#createPauseRule}), otherwise the native rule over the game context's pause counts
+     * ({@link NativePauseRule}). A network game's transport that offers its waiting side ({@link WaitingTransport}) takes
      * the first wait rule of the game's plugins ({@link ScrGamePlugin#findWaitRule()}), if one has one.
      *
      * @param game   the game's state
