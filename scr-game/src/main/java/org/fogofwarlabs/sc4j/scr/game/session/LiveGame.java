@@ -348,6 +348,11 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      * The turn exchange of a network game over its transport ({@link #attachNetwork}), or {@code null} outside one.
      */
     private @Nullable TurnExchange turnExchange;
+    /**
+     * The local participant's departure from the network session ({@link LockstepTransport#getLocalDeparture()}), kept once a receive found
+     * it; {@code null} while it takes part.
+     */
+    private @Nullable PeerDeparture localDeparture;
     private int turnsInTransit;
     private int baseTurnsInTransit;
     private int latency;
@@ -496,6 +501,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
 
         this.transport               = null;
         this.turnExchange            = null;
+        this.localDeparture          = null;
         this.turnsInTransit          = 0;
         this.baseTurnsInTransit      = 0;
         this.latency                 = 0;
@@ -740,11 +746,11 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     }
 
     /**
-     * @return the waiting-for-players countdown in seconds ({@link WaitingPeers#getCountdownSeconds()}), or {@code -1} if no turns are overdue
+     * @return the waiting-for-players countdown in seconds ({@link WaitingPeers#getCountdownSeconds()}), or {@code -1} if no turns are overdue or the local participant left the network session
      */
     public int getWaitCountdown() {
         LockstepTransport network = this.transport;
-        WaitingPeers waiting = network == null ? null : network.getWaitingPeers();
+        WaitingPeers waiting = network == null || this.localDeparture != null ? null : network.getWaitingPeers();
 
         return waiting == null ? WaitCountdown.CLOSED : waiting.getCountdownSeconds();
     }
@@ -786,6 +792,13 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      */
     public boolean isNetworkGame() {
         return this.transport != null;
+    }
+
+    /**
+     * @return the local participant's departure from the network session, which ended the game ({@link GameEnd#LEFT_NETWORK}), or {@code null} while it takes part or outside a network game
+     */
+    public @Nullable PeerDeparture getLocalDeparture() {
+        return this.localDeparture;
     }
 
     /**
@@ -1413,6 +1426,10 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
         SyncRing ring = this.syncRing;
         List<PeerTurn> turns = exchange.exchange(this.turnsInTransit);
 
+        if (this.takeLocalDeparture(exchange)) {
+            return false;
+        }
+
         if (turns == null) {
             this.onTurnMissing();
 
@@ -1455,6 +1472,10 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
 
         List<PeerTurn> turns = exchange.exchange(this.turnsInTransit);
 
+        if (this.takeLocalDeparture(exchange)) {
+            return false;
+        }
+
         if (turns == null) {
             this.onTurnMissing();
 
@@ -1474,6 +1495,34 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
 
         this.networkStarted          = true;
         this.startupTurnCommandCount = this.history.size() - firstCommand;
+
+        return true;
+    }
+
+    /**
+     * Ends the game once the transport reports the local participant's departure ({@link GameEnd#LEFT_NETWORK}) and keeps the departure.
+     *
+     * @param exchange the turn exchange of the receive just made
+     * @return {@code true} if the local participant left the network session, {@code false} while it takes part
+     */
+    private boolean takeLocalDeparture(@NotNull TurnExchange exchange) {
+        PeerDeparture departure = exchange.getTransport().getLocalDeparture();
+
+        if (departure == null) {
+            return false;
+        }
+
+        if (this.localDeparture == null) {
+            LOGGER.info("LAN GAME LEFT NETWORK: {0}", departure);
+        }
+
+        this.localDeparture = departure;
+
+        Game state = this.game;
+
+        if (state != null) {
+            state.end(GameEnd.LEFT_NETWORK);
+        }
 
         return true;
     }
@@ -1637,13 +1686,19 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      * (record 1, whose Sync command it queues, and the startup turn step's record 2).
      *
      * @param currentFrame the frame about to execute
-     * @return {@code true} if the frame may run, {@code false} otherwise (in a network game while a player's turn is missing)
+     * @return {@code true} if the frame may run, {@code false} otherwise (in a network game while a player's turn is missing, or once the local
+     *         participant left the network session, which ends the game with {@link GameEnd#LEFT_NETWORK})
      * @throws UnsupportedOperationException if a received turn holds a command this session executes outside the command stream
      */
     public boolean exchangeTurn(long currentFrame) {
         GameSpeed timing = this.timing;
 
         this.updateSyncDrawing();
+
+        // A game the local participant left runs no further frame.
+        if (this.localDeparture != null) {
+            return false;
+        }
 
         if (timing != null && !timing.isTurnStepDue()) {
             return true;

@@ -148,6 +148,30 @@ public interface NetworkProvider extends AutoCloseable {
     }
 
     /**
+     * Tells the network that the game of the lobby started: from then on until the game socket closes, an ended connection of one of the
+     * game's players is not a departure ({@link #pollDeparture()}); the network keeps the player reachable until the game reports the
+     * player's departure ({@link #onPlayerDeparted}). A network whose connections never end ignores it.
+     */
+    default void onGameStarted() {
+    }
+
+    /**
+     * Tells the network that the started game reported a player's departure: the network may forget the player. A network whose
+     * connections never end ignores it.
+     *
+     * @param address the player's address in the game
+     */
+    default void onPlayerDeparted(@NotNull InetSocketAddress address) {
+    }
+
+    /**
+     * @return {@code true} if the local machine has lost the network (no other machine of the network answers it), {@code false} while it reaches one or for a network that cannot tell
+     */
+    default boolean isLocalOffline() {
+        return false;
+    }
+
+    /**
      * Closes the network: it withdraws what it published and closes its sockets.
      */
     @Override

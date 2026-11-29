@@ -14,6 +14,7 @@ import org.fogofwarlabs.sc4j.engine.client.host.FrameTiming;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.controller.PlayerController;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepTransport;
+import org.fogofwarlabs.sc4j.engine.lockstep.PeerDeparture;
 import org.fogofwarlabs.sc4j.scr.client.audio.ClientAudio;
 import org.fogofwarlabs.sc4j.scr.client.audio.ClientSoundPlayback;
 import org.fogofwarlabs.sc4j.scr.client.glue.lobby.FileBrowserScreen;
@@ -1421,6 +1422,13 @@ public final class ClientSession implements AutoCloseable {
      */
     public @Nullable GameEnd getEnd() {
         return this.runtime == null || this.runtime.getSession() == null ? null : this.runtime.getSession().getEnd();
+    }
+
+    /**
+     * @return the local participant's departure from the network session, which ended the game ({@link GameEnd#LEFT_NETWORK}), or {@code null} while it takes part or outside a network game
+     */
+    public @Nullable PeerDeparture getLocalDeparture() {
+        return this.liveGame == null ? null : this.liveGame.getLocalDeparture();
     }
 
     /**

@@ -378,6 +378,11 @@ public final class Main {
      * The auto-close timer identifier used by a defeat box.
      */
     private static final int OUTCOME_CLOSE_TIMER = 0;
+    /**
+     * Whether a network game the local player left ({@link GameEnd#LEFT_NETWORK}) shows the victory box instead of the defeat box; either
+     * shows the disconnected text, and its default button goes on to the score screen.
+     */
+    private static final boolean DISCONNECTED_BOX_VICTORY = false;
 
     /**
      * The default presentation limit while a game screen runs.
@@ -3073,6 +3078,15 @@ public final class Main {
             // scenario load error.
             this.returnToGlue(GlueResume.createAfterFatalNotice(this.sessionGlueRequest));
             this.glueState.showReplayLoadError();
+
+            return;
+        }
+
+        if (this.requireSession().getEnd() == GameEnd.LEFT_NETWORK) {
+            // The local player is no longer in the network session (the waiting dialog's drop left it): the game runs no further frame, and
+            // the disconnected box leads to the score screen.
+            this.openDisconnectedBox();
+            this.playback.resetClock();
 
             return;
         }
@@ -6997,14 +7011,41 @@ public final class Main {
         }
 
         int outcome = current.getLiveOutcome();
+        boolean draw = outcome == TriggerPlayerResults.DRAW;
 
-        this.outcomeVictory = outcome == TriggerPlayerResults.VICTORY || outcome == TriggerPlayerResults.DRAW;
+        this.openOutcomeBox(current, outcome == TriggerPlayerResults.VICTORY || draw, draw, false);
+    }
+
+    /**
+     * Opens the outcome box of a network game the local player left ({@link GameEnd#LEFT_NETWORK}) once, with the disconnected text, unless an
+     * outcome box is open already.
+     */
+    private void openDisconnectedBox() {
+        ClientSession current = this.session;
+
+        if (current == null || !current.isLive() || this.endPhase != END_NONE) {
+            return;
+        }
+
+        LOGGER.info("LIVE LEFT NETWORK: " + current.getLocalDeparture());
+        this.openOutcomeBox(current, DISCONNECTED_BOX_VICTORY, false, true);
+    }
+
+    /**
+     * Opens the victory or defeat box of a live game and arms the defeat-box close timer.
+     *
+     * @param current      the live session
+     * @param victory      whether to open the victory box instead of the defeat box
+     * @param draw         whether the local result is a draw
+     * @param disconnected whether the game ended because the local player is no longer in the network session
+     */
+    private void openOutcomeBox(@NotNull ClientSession current, boolean victory, boolean draw, boolean disconnected) {
+        this.outcomeVictory = victory;
 
         try {
-            // The unrepresented game-end marker uses its default value.
             this.outcomeBox = OutcomeBox.open(current.getStorage(),
-                                              this.outcomeVictory, outcome == TriggerPlayerResults.DRAW,
-                                              current.isNetworkGame(), false,
+                                              victory, draw,
+                                              current.isNetworkGame(), disconnected,
                                               this.consoleView == null ? key -> "" : this.consoleView::getControlString);
         } catch (IOException exception) {
             this.setAssetWarning("Outcome box: " + exception.getMessage());
