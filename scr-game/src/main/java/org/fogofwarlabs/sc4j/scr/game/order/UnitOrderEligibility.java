@@ -77,7 +77,8 @@ public final class UnitOrderEligibility {
                  ScrOrderIds.CREATE_PROTOSS_BUILDING,
                  ScrOrderIds.PLACE_ADDON -> this.game.getRequirements().checkBuild(builder, unitType, owner) == 0 &&
                                             this.canReceiveOrder(builder, orderId, owner);
-            case ScrOrderIds.BUILD_NYDUS_EXIT, ScrOrderIds.BUILDING_LAND -> builder.getUnitId() == unitType && this.canReceiveOrder(builder, orderId, owner);
+            case ScrOrderIds.BUILD_NYDUS_EXIT,
+                 ScrOrderIds.BUILDING_LAND -> builder.getUnitId() == unitType && this.canReceiveOrder(builder, orderId, owner);
             case ScrOrderIds.CTFCOP2 -> {
                 TriggerContext triggers = this.game.getTriggerContext();
                 int seconds = triggers == null ? 0 : triggers.getElapsedClockTicks();
