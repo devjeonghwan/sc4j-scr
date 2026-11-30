@@ -1582,7 +1582,7 @@ public final class GameLobbyScreen extends GlueScreen {
         int identifier = control.getId();
 
         if (identifier == CHAT_PANEL) {
-            this.chatLog.draw(canvas, left, top, control.getWidth(), control.getHeight());
+            this.chatLog.draw(canvas, left, top, control.getWidth(), control.getHeight(), this.getTooltip());
 
             return;
         }
@@ -1723,16 +1723,18 @@ public final class GameLobbyScreen extends GlueScreen {
                                       glueContext.getGluText().get("chatSECONDS"));
         }
 
-        String mapName = glueContext.presentMapText(information.getName());
+        String originalMapName = information.getName();
+        String mapName = glueContext.presentMapText(originalMapName);
 
         MapInformationPanel.drawLobby(canvas,
                                       glueContext.getGluText(),
                                       this.preview,
-                                      game.getName(), mapName, GameTemplates.getTypeName(glueContext.getGluText(), game.getGameType()),
+                                      game.getName(), mapName, originalMapName, GameTemplates.getTypeName(glueContext.getGluText(), game.getGameType()),
                                       rows,
                                       countdown,
                                       left, top,
-                                      control.getWidth());
+                                      control.getWidth(),
+                                      this.getTooltip());
     }
 
     /**

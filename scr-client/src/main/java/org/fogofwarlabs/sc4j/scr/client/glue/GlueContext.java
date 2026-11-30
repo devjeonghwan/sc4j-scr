@@ -49,6 +49,8 @@ public final class GlueContext {
     private final @NotNull GlueFolders folders;
     private final @NotNull GlueSettings settings;
 
+    private boolean pointerInside;
+
     private boolean expansion;
     private @Nullable Path lastMap;
     private boolean mapCompatibility;
@@ -100,6 +102,8 @@ public final class GlueContext {
         this.flicLayout   = flicLayout;
         this.folders      = folders;
         this.settings     = settings;
+
+        this.pointerInside = true;
 
         this.expansion        = false;
         this.lastMap          = null;
@@ -262,6 +266,22 @@ public final class GlueContext {
      */
     public @NotNull GlueSettings getSettings() {
         return this.settings;
+    }
+
+    /**
+     * @return {@code true} if the pointer is over the client window, as the glue last drew it, {@code false} otherwise
+     */
+    public boolean isPointerInside() {
+        return this.pointerInside;
+    }
+
+    /**
+     * Sets whether the pointer is over the client window.
+     *
+     * @param pointerInside whether the pointer is over the window
+     */
+    public void setPointerInside(boolean pointerInside) {
+        this.pointerInside = pointerInside;
     }
 
     /**
