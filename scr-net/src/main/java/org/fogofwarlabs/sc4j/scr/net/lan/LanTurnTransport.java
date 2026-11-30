@@ -44,7 +44,8 @@ import java.util.List;
  * ({@link NetworkProvider#isLocalOffline()}). The waiting state never drops a participant by itself. After a leave the local participant's
  * departure ({@link #getLocalDeparture()}) ends the game. The transport's wait rule ({@link #setWaitRule}; the native rule never holds) may hold
  * the countdown at its count while the dialog shows, from the network's connection states of the awaited participants
- * ({@link NetworkProvider#getWaitingLink}); the hold changes only the local countdown, nothing in the turns.
+ * ({@link NetworkProvider#getWaitingLink}); the next second after a hold counts down a full second after the last held receive. The hold
+ * changes only the local countdown, nothing in the turns.
  * <p>
  * A departed participant is an engine departure ({@link #takeDepartures()}), reported at the receive that completes without it; a departed
  * player also gets its Leave Game command ({@code 0x57}, the reason's low byte) in that receive as its own turn, ahead of the turn's commands.
@@ -544,7 +545,8 @@ public final class LanTurnTransport implements LockstepTransport, WaitingTranspo
 
     /**
      * Runs one pass of the waiting dialog's loop: advances its countdown, which opens the dialog and counts down once a second unless the wait
-     * rule holds it ({@link WaitRule#holdsCountdown}); at zero the dialog enables its Drop Players button, nothing more.
+     * rule holds it ({@link WaitRule#holdsCountdown}); a held countdown keeps its count and restarts its second ({@link WaitCountdown#hold}).
+     * At zero the dialog enables its Drop Players button, nothing more.
      */
     private void waitForPlayers(ProviderSession.@NotNull TurnBatch batch, int now, long elapsed, long waited) {
         boolean held = false;
@@ -565,7 +567,9 @@ public final class LanTurnTransport implements LockstepTransport, WaitingTranspo
             this.countdownHeld = held;
         }
 
-        if (!held && this.countdown.advance(elapsed)) {
+        if (held) {
+            this.countdown.hold(elapsed);
+        } else if (this.countdown.advance(elapsed)) {
             LOGGER.info(String.format("LAN GAME WAITING FOR PLAYERS: no turn for %d ms, missing 0x%X, countdown %d s",
                                       Integer.toUnsignedLong(now - this.lastCompleted),
                                       this.getWaitingSlots(),
