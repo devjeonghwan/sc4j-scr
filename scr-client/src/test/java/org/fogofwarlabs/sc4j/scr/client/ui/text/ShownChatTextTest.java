@@ -57,6 +57,28 @@ final class ShownChatTextTest {
     }
 
     @Test
+    void is_presented_should_hold_only_while_another_text_shows_in_place_of_the_original() {
+        RecordingTextPresenter presenter = new RecordingTextPresenter();
+        ShownChatText text = ShownChatText.present(presenter, createChat("안녕"));
+        ShownChatText same = ShownChatText.present(presenter, createChat("gg"));
+
+        Assertions.assertFalse(text.isPresented(), "The shown text has not come.");
+
+        presenter.getChats().getFirst().show("hello");
+        presenter.getChats().getLast().show("gg");
+        text.update();
+        same.update();
+
+        Assertions.assertTrue(text.isPresented());
+        Assertions.assertFalse(same.isPresented(), "A shown text equal to the original presents nothing.");
+        Assertions.assertFalse(ShownChatText.of("Raynor joined.").isPresented());
+
+        presenter.setOriginalTextsShown(true);
+
+        Assertions.assertFalse(text.isPresented(), "The original shows while the presenter shows the original texts.");
+    }
+
+    @Test
     void get_text_should_show_the_original_while_the_presenter_shows_the_original_texts() {
         RecordingTextPresenter presenter = new RecordingTextPresenter();
         ShownChatText text = ShownChatText.present(presenter, createChat("안녕"));

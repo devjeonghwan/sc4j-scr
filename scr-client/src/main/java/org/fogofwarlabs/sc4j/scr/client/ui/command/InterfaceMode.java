@@ -191,6 +191,13 @@ public final class InterfaceMode {
         return this.placementAction;
     }
 
+    /**
+     * @return the construction order of the placement ({@link ButtonAction#getPlacementOrder}), or {@code -1} outside placement
+     */
+    public int getPlacementOrder() {
+        return this.getPlacementType() >= 0 ? this.placementAction.getPlacementOrder() : NONE;
+    }
+
     private boolean isWaiting() {
         return this.targeting.getAction() == this.action;
     }

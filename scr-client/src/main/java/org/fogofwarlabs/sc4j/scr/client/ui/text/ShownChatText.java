@@ -76,6 +76,16 @@ public final class ShownChatText {
     }
 
     /**
+     * @return {@code true} if the text shows the presenter's shown text in place of an original text that differs from it, {@code false}
+     *         before the shown text came, for a text that shows as it is and while the presenter shows the original texts
+     */
+    public boolean isPresented() {
+        String shown = this.shownText;
+
+        return shown != null && !shown.equals(this.originalText) && !this.presenter.showsOriginalTexts();
+    }
+
+    /**
      * @return {@code true} if the presenter's shown text has not come yet, {@code false} if it came or the text shows as it is
      */
     public boolean isPending() {
