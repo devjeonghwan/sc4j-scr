@@ -25,6 +25,7 @@ import org.fogofwarlabs.sc4j.scr.game.combat.ScrShieldLayer;
 import org.fogofwarlabs.sc4j.scr.game.combat.UnitTargeting;
 import org.fogofwarlabs.sc4j.scr.game.extension.*;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameFrame;
+import org.fogofwarlabs.sc4j.scr.game.order.UnitOrderEligibility;
 import org.fogofwarlabs.sc4j.scr.game.order.UnitSelection;
 import org.fogofwarlabs.sc4j.scr.game.path.PathPool;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
@@ -360,6 +361,13 @@ public final class ScrGameView implements GameView {
      */
     public @NotNull ScrRequirementSystem getRequirements() {
         return this.game.getRequirements();
+    }
+
+    /**
+     * @return the order eligibility tests of the game
+     */
+    public @NotNull UnitOrderEligibility getUnitOrderEligibility() {
+        return this.game.getUnitOrderEligibility();
     }
 
     /**

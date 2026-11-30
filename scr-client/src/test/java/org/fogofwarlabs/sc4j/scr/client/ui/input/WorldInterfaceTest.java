@@ -11,10 +11,12 @@ import org.fogofwarlabs.sc4j.scr.client.ui.console.UiClockUtils;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.StatText;
 import org.fogofwarlabs.sc4j.scr.client.world.ScrGameView;
 import org.fogofwarlabs.sc4j.scr.client.world.ScrPresentation;
+import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.DatTable;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
+import org.fogofwarlabs.sc4j.scr.game.frame.GameExecutionScope;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameFrame;
 import org.fogofwarlabs.sc4j.scr.game.presentation.LocalSelection;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
@@ -23,6 +25,7 @@ import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteEffectPool;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteImage;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
+import org.fogofwarlabs.sc4j.scr.game.test.RunningGameScenario;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.jetbrains.annotations.NotNull;
@@ -37,7 +40,7 @@ import java.util.Map;
 
 /**
  * Tests the map interaction against real replay states: picking, selection and control-group commands, right clicks,
- * markers, cursors, building placement, Select Larva and hatched units joining the selection.
+ * markers, cursors, building placement and its end when the game changes, Select Larva and hatched units joining the selection.
  */
 @RequiresInstallation
 final class WorldInterfaceTest {
@@ -107,6 +110,16 @@ final class WorldInterfaceTest {
 
     private static @NotNull ClientSession startAtInteractionFrame() throws IOException {
         return ClientReplayScenario.start(GameTestResources.REPLAY_TVT_BAEKDUDAEGAN, INTERACTION_FRAME);
+    }
+
+    private static @NotNull Unit findIdleWorker(@NotNull Game game) {
+        for (Unit worker : ClientReplayScenario.findCompletedUnits(game, 1, TERRAN_WORKER)) {
+            if (worker.getPrimaryOrder() != ScrOrderIds.CONSTRUCTING_BUILDING) {
+                return worker;
+            }
+        }
+
+        return Assertions.fail("The player has no worker outside a construction.");
     }
 
     private static int readHandle(byte @NotNull [] payload, int offset) {
@@ -468,6 +481,70 @@ final class WorldInterfaceTest {
                                     world.getMessageId(UiClockUtils.getHostTimeMilliseconds(), MESSAGE_DURATION_MILLISECONDS),
                                     "You can't build there.");
             Assertions.assertTrue(sink.getCommands().isEmpty());
+        }
+    }
+
+    @Test
+    void placement_should_end_when_the_active_unit_can_no_longer_place_its_building() throws IOException {
+        try (ClientSession session = startAtInteractionFrame()) {
+            Game game = session.getGame();
+            ConsoleModel console = new ConsoleModel(new ScrGameView(game), new ScrPresentation(game));
+            WorldInterface world = new WorldInterface(console, new RecordingCommandSink(), true);
+            Unit worker = findIdleWorker(game);
+            Unit commandCenter = ClientReplayScenario.findCompletedUnits(game, 1, COMMAND_CENTER).getFirst();
+
+            console.update(1, CommandCard.Perspective.PLAYER, true, GAME_SPEED_SETTING, REPLAY_SPEED);
+            console.getSelection().set(1, worker);
+            console.getMode().startPlacement(ButtonAction.TERRAN_BUILD, SUPPLY_DEPOT_TYPE, worker);
+            world.recheckPlacement();
+
+            Assertions.assertEquals(SUPPLY_DEPOT_TYPE, world.getPlacementType(), "an SCV that can build keeps the placement");
+
+            console.getSelection().set(1, commandCenter);
+            world.recheckPlacement();
+
+            Assertions.assertEquals(-1, world.getPlacementType(), "a Command Center cannot place a Supply Depot");
+
+            console.getSelection().set(1, worker);
+            console.getMode().startPlacement(ButtonAction.TERRAN_BUILD, SUPPLY_DEPOT_TYPE, worker);
+            console.getSelection().set(1);
+            world.recheckPlacement();
+
+            Assertions.assertEquals(-1, world.getPlacementType(), "a placement without an active unit ends");
+        }
+    }
+
+    @Test
+    void modes_should_end_when_the_game_retires_the_last_selected_unit() throws IOException {
+        try (ClientSession session = startAtInteractionFrame()) {
+            Game game = session.getGame();
+            ConsoleModel console = new ConsoleModel(new ScrGameView(game), new ScrPresentation(game));
+            WorldInterface world = new WorldInterface(console, new RecordingCommandSink(), true);
+            List<Unit> workers = ClientReplayScenario.findCompletedUnits(game, 1, TERRAN_WORKER);
+            GameExecutionScope scope = game.getExecutionScope();
+
+            Assertions.assertNotNull(scope);
+            Assertions.assertTrue(workers.size() >= SELECTED_PAIR, "two workers of the player");
+
+            game.getInterfaceLink().setLocalSelection(world);
+            game.getInterfaceLink().setLocalInterfaceMode(world);
+            console.update(1, CommandCard.Perspective.PLAYER, true, GAME_SPEED_SETTING, REPLAY_SPEED);
+            console.getSelection().set(1, workers.get(0), workers.get(1));
+            console.getMode().startPlacement(ButtonAction.TERRAN_BUILD, SUPPLY_DEPOT_TYPE, workers.get(0));
+            scope.beginCommandDispatch();
+
+            try {
+                game.getUnitLifecycle().die(workers.get(0), RunningGameScenario.INSTRUCTION_LIMIT);
+
+                Assertions.assertEquals(SUPPLY_DEPOT_TYPE, world.getPlacementType(), "a selection with a unit left keeps the placement");
+
+                game.getUnitLifecycle().die(workers.get(1), RunningGameScenario.INSTRUCTION_LIMIT);
+            } finally {
+                scope.endCommandDispatch();
+            }
+
+            Assertions.assertEquals(-1, world.getPlacementType(), "an emptied selection ends the placement");
+            Assertions.assertFalse(world.getPlacementPreview().isVisible());
         }
     }
 

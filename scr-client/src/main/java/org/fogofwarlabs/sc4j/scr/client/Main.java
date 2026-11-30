@@ -4617,6 +4617,7 @@ public final class Main {
             }, true);
             this.worldInterface.setViewJumps(this.viewJumps);
             live.getPresentation().getInterfaceLink().setLocalSelection(this.worldInterface);
+            live.getPresentation().getInterfaceLink().setLocalInterfaceMode(this.worldInterface);
             live.getGame().getInterfaceLink().setNetworkRequester(live.isNetworkGame() ? this.networkRequester : null);
             this.consoleModel.setOwnLocalSelection(live.getLocalPlayer());
             this.worldInterface.setAltKey(() -> this.isWindowKeyDown(Key.LEFT_ALT) || this.isWindowKeyDown(Key.RIGHT_ALT));
@@ -4655,6 +4656,7 @@ public final class Main {
         this.worldInterface.setViewJumps(this.viewJumps);
         // The replay viewer's selection is the local array EUD reads see; hatching adds nothing (no commands).
         this.requireSession().getPresentation().getInterfaceLink().setLocalSelection(this.worldInterface);
+        this.requireSession().getPresentation().getInterfaceLink().setLocalInterfaceMode(this.worldInterface);
         this.worldInterface.getCommandInput().setReplayControls(new CommandInput.ReplayControls() {
             /**
              * Toggles replay playback.
