@@ -16,8 +16,8 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Connects one game to the local interface: the presentation events the simulation raises for the client (sounds, under-attack alerts, command
- * errors, notifications, message lines) and the local inputs it reads (key states, interface state, view, the local selection, the outgoing turn
- * buffer and turn limits of the session), the mod command submitter and the pause requester of a live session's local player, and the network
+ * errors, notifications, message lines) and the local inputs it reads (key states, interface state, view, the local selection and cursor modes,
+ * the outgoing turn buffer and turn limits of the session), the mod command submitter and the pause requester of a live session's local player, and the network
  * requester of a live network game's local player.
  * <p>
  * None of this is simulation state; the state hash does not cover it.
@@ -45,6 +45,7 @@ public final class InterfaceLink {
     private final @NotNull LocalView localView;
     private final @NotNull LocalDisplay localDisplay;
     private @NotNull LocalSelection localSelection;
+    private @NotNull LocalInterfaceMode localInterfaceMode;
 
     /**
      * The local outgoing command buffer, or {@code null} when no session supplies it.
@@ -83,11 +84,12 @@ public final class InterfaceLink {
         this.statTextOverrides  = new StatTextOverrides();
         this.buttonStates       = new ScrButtonStates();
 
-        this.localKeyStates = new LocalKeyStates();
-        this.localInterface = new LocalInterfaceState();
-        this.localView      = new LocalView();
-        this.localDisplay   = new LocalDisplay();
-        this.localSelection = new HeadlessLocalSelection();
+        this.localKeyStates     = new LocalKeyStates();
+        this.localInterface     = new LocalInterfaceState();
+        this.localView          = new LocalView();
+        this.localDisplay       = new LocalDisplay();
+        this.localSelection     = new HeadlessLocalSelection();
+        this.localInterfaceMode = LocalInterfaceMode.NONE;
 
         this.outgoingTurn     = null;
         this.latencyTurns     = UNSUPPLIED;
@@ -186,6 +188,13 @@ public final class InterfaceLink {
     }
 
     /**
+     * @return the local interface's cursor modes the simulation ends; without a local interface {@link LocalInterfaceMode#NONE}
+     */
+    public @NotNull LocalInterfaceMode getLocalInterfaceMode() {
+        return this.localInterfaceMode;
+    }
+
+    /**
      * @return the local outgoing turn buffer
      * @throws UnsupportedOperationException if neither a live session nor replay playback supplied it
      */
@@ -260,6 +269,15 @@ public final class InterfaceLink {
     }
 
     /**
+     * Sets the local interface's cursor modes that the simulation ends (live play and replay viewing).
+     *
+     * @param localInterfaceMode the cursor modes, or {@code null} for {@link LocalInterfaceMode#NONE}
+     */
+    public void setLocalInterfaceMode(@Nullable LocalInterfaceMode localInterfaceMode) {
+        this.localInterfaceMode = localInterfaceMode != null ? localInterfaceMode : LocalInterfaceMode.NONE;
+    }
+
+    /**
      * Sets the local outgoing turn buffer, which the live session or replay playback owns.
      *
      * @param outgoingTurn the buffer, or {@code null} when not available
@@ -306,6 +324,24 @@ public final class InterfaceLink {
         this.networkRequester = networkRequester;
     }
 
+
+    /**
+     * Removes a unit the lifecycle retires, hides or gives away from the local selection ({@link LocalSelection#removeUnit}); when that leaves the
+     * local selection without a unit, the cursor modes end ({@link LocalInterfaceMode#leaveModes}). Nothing is sent.
+     *
+     * @param unit the unit
+     */
+    public void deselectUnit(@NotNull Unit unit) {
+        if (this.localSelection.getSelectedPoolIndex(0) == LocalSelection.EMPTY_SLOT) {
+            return;
+        }
+
+        this.localSelection.removeUnit(unit);
+
+        if (this.localSelection.getSelectedPoolIndex(0) == LocalSelection.EMPTY_SLOT) {
+            this.localInterfaceMode.leaveModes();
+        }
+    }
 
     /**
      * Publishes the raw hit points of every cargo slot to the status panel cache, using {@code 0} for a slot without a live unit.

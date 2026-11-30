@@ -7,6 +7,7 @@ import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.*;
 import org.fogofwarlabs.sc4j.scr.game.order.UnitSelection;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
+import org.fogofwarlabs.sc4j.scr.game.presentation.LocalInterfaceMode;
 import org.fogofwarlabs.sc4j.scr.game.session.LiveGame;
 import org.fogofwarlabs.sc4j.scr.game.session.PauseNotice;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
@@ -466,8 +467,8 @@ public final class ReplayCommandExecutor implements ReplayCommandHandler {
     }
 
     /**
-     * Applies Pause or Resume outside multiplayer, retaining the playback state across the pair. Each command adds a notice
-     * without decrementing the initial pause count.
+     * Applies Pause or Resume outside multiplayer, retaining the playback state across the pair. Each command that pauses or resumes adds a notice
+     * without decrementing the initial pause count and ends the local interface's cursor modes ({@link LocalInterfaceMode#leaveModes}).
      *
      * @param game  the simulation state
      * @param slot  the issuing player slot
@@ -500,6 +501,7 @@ public final class ReplayCommandExecutor implements ReplayCommandHandler {
             }
 
             this.pauseNotices.add(new PauseNotice(slot, true, LiveGame.INITIAL_PAUSES));
+            game.getInterfaceLink().getLocalInterfaceMode().leaveModes();
 
             return;
         }
@@ -513,5 +515,6 @@ public final class ReplayCommandExecutor implements ReplayCommandHandler {
         }
 
         this.pauseNotices.add(new PauseNotice(slot, false, LiveGame.INITIAL_PAUSES));
+        game.getInterfaceLink().getLocalInterfaceMode().leaveModes();
     }
 }
