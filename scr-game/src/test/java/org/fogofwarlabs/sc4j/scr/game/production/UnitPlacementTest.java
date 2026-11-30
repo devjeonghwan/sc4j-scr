@@ -184,7 +184,7 @@ final class UnitPlacementTest {
     }
 
     private static @NotNull Game createState(int @NotNull [] tileFlags) {
-        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT], tileFlags), new LcgRandom(0));
+        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT], tileFlags), 0);
 
         game.getUnitSystem().initializeUnitPool(UNIT_CAPACITY);
         game.initializeUnitSpatialIndex();
@@ -603,7 +603,7 @@ final class UnitPlacementTest {
 
         Arrays.fill(flags, MapTileFlags.WALKABLE);
 
-        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT], flags), new LcgRandom(0));
+        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT], flags), 0);
 
         game.getUnitSystem().initializeUnitPool(BUILDER_AND_BLOCKER_CAPACITY);
         game.initializeUnitSpatialIndex();

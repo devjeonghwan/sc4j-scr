@@ -244,7 +244,7 @@ final class UnitOrdersTest {
     @Test
     void get_target_acquisition_range_should_apply_upgrades_expansion_heroes_and_cloaked_ghosts() {
         for (boolean expansionEnabled : new boolean[]{false, true}) {
-            Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), new LcgRandom(0));
+            Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), 0);
             PlayerUpgrades upgrades = PlayerProgressTestUtils.createPlayerUpgrades(expansionEnabled);
 
             game.getPlayerTable().setPlayerUpgrades(upgrades);
@@ -332,7 +332,7 @@ final class UnitOrdersTest {
 
     @Test
     void update_primary_should_keep_zero_acquisition_guard_without_enemy_search_or_random() {
-        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), new LcgRandom(0));
+        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), 0);
 
         game.getUnitSystem().initializeUnitPool(SINGLE_UNIT_CAPACITY);
 
@@ -364,7 +364,7 @@ final class UnitOrdersTest {
     void worker_guard_acquisition_checks_attack_angle_visibility_and_sprite_owner() {
         for (int workerType : new int[]{ScrUnitIds.TERRAN_SCV, ScrUnitIds.ZERG_DRONE, ScrUnitIds.PROTOSS_PROBE}) {
             Game game = Game.create(gameData, new GameMap(WORKER_MAP_DIMENSION, WORKER_MAP_DIMENSION, 0, new int[WORKER_MAP_TILE_COUNT]),
-                                    new LcgRandom(0));
+                                    0);
 
             game.getUnitSystem().initializeUnitPool(WORKER_TEST_UNIT_CAPACITY);
             game.initializeUnitSpatialIndex();
@@ -491,8 +491,8 @@ final class UnitOrdersTest {
 
     @Test
     void matches_native_primary_order_update_cases() throws Exception {
-        LcgRandom random = new LcgRandom(0);
-        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), random);
+        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), 0);
+        LcgRandom random = game.getRandom();
         byte[] capture = GameTestResources.readNativeCapture(GameTestResources.CAPTURE_PRIMARY_ORDERS, PRIMARY_ORDERS_CAPTURE_HASH);
         ByteBuffer expected = ByteBuffer.wrap(capture).order(ByteOrder.LITTLE_ENDIAN);
         byte[] expectedUnit = new byte[UNIT_RECORD_SIZE];
@@ -537,7 +537,7 @@ final class UnitOrdersTest {
 
     @Test
     void update_primary_should_activate_hatchery_idle_and_secondary_order_after_the_initial_frame() {
-        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), new LcgRandom(0));
+        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), 0);
 
         game.initializeOrderPool(HATCHERY_ORDER_CAPACITY);
         game.setCurrentFrame(AFTER_INITIAL_FRAME);
@@ -584,8 +584,8 @@ final class UnitOrdersTest {
 
     @Test
     void matches_native_unit_order_update_cases() throws Exception {
-        LcgRandom random = new LcgRandom(0);
-        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), random);
+        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), 0);
+        LcgRandom random = game.getRandom();
         byte[] capture = GameTestResources.readNativeCapture(GameTestResources.CAPTURE_UNIT_ORDER_WRAPPER, UNIT_ORDER_WRAPPER_CAPTURE_HASH);
         ByteBuffer expected = ByteBuffer.wrap(capture).order(ByteOrder.LITTLE_ENDIAN);
         byte[] expectedUnit = new byte[UNIT_RECORD_SIZE];

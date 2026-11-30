@@ -3,7 +3,6 @@ package org.fogofwarlabs.sc4j.scr.game.ability;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.game.ai.UnitStrengthTable;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerRelations;
@@ -153,7 +152,7 @@ public final class TwoUnitGameScenario {
 
         GameMapScenario.setOverlays(map, new int[TILE_COUNT]);
 
-        Game game = Game.create(gameData, map, new LcgRandom(1));
+        Game game = Game.create(gameData, map, 1);
 
         try {
             game.getPathSystem().setTerrainContours(TerrainContours.create(map, gameData.getTerrainTileset(TILESET)));

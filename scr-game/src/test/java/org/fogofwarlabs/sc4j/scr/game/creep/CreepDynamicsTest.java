@@ -96,7 +96,7 @@ final class CreepDynamicsTest {
 
         GameMapScenario.setOverlays(map, new int[TILE_COUNT]);
 
-        Game game = Game.create(data, map, new LcgRandom(RANDOM_SEED));
+        Game game = Game.create(data, map, RANDOM_SEED);
 
         game.getLocalVision().setComparisonMask(1);
         game.getRuntimeRandom().seed(CREEP_SEED);

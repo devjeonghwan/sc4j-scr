@@ -2,7 +2,6 @@ package org.fogofwarlabs.sc4j.scr.game.movement;
 
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.SelectionRequest;
@@ -65,7 +64,7 @@ final class UnitGroupMovementTest {
 
     private static @NotNull Game createState(int secondX, boolean collisionEnabled) throws IOException {
         GameMap map = WalkableTerrainScenario.createWalkableMap(MAP_DIMENSION);
-        Game game = Game.create(gameData, map, new LcgRandom(1));
+        Game game = Game.create(gameData, map, 1);
 
         game.getUnitSystem().initializeUnitPool(UNIT_COUNT);
         game.getPathSystem().setTerrainContours(WalkableTerrainScenario.createWalkableContours(map));

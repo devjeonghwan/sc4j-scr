@@ -1,6 +1,5 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger;
 
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.TriggerUnitGroups;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.map.MapStringSection;
@@ -420,7 +419,7 @@ final class LiveTriggerPresentationTest {
                                                0);
         byte[] longName = "x".repeat(LONG_SOUND_FILE_LENGTH).getBytes(StandardCharsets.US_ASCII);
         MapStringSection strings = new MapStringSection(createStringSection(SOUND_FILE.getBytes(StandardCharsets.US_ASCII), longName), false);
-        Game world = Game.create(null, new GameMap(1, 1, 0, new int[1]), new LcgRandom(0));
+        Game world = Game.create(null, new GameMap(1, 1, 0, new int[1]), 0);
 
         world.getInterfaceLink().getMessageLines().setMapStringSection(strings);
         // An EUD write to the string before the action runs changes the requested file; a write after it does not.

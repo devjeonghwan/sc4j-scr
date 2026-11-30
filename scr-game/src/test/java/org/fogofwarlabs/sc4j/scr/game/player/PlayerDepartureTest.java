@@ -1,7 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.player;
 
 import org.fogofwarlabs.sc4j.scr.core.GameSettings;
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
@@ -215,7 +214,7 @@ final class PlayerDepartureTest {
      * @return the created {@link Game} instance
      */
     private static @NotNull Game createRelationsGame(boolean replayPlayback, int alliesOption, int tournamentOption, int partnerType) {
-        Game game = Game.create(null, new GameMap(MAP_SIZE, MAP_SIZE, TILESET, new int[MAP_SIZE * MAP_SIZE]), new LcgRandom(RANDOM_SEED));
+        Game game = Game.create(null, new GameMap(MAP_SIZE, MAP_SIZE, TILESET, new int[MAP_SIZE * MAP_SIZE]), RANDOM_SEED);
         int[] playerTypes = new int[PlayerTable.PLAYER_SLOTS];
 
         playerTypes[ISSUER]  = PlayerTypes.HUMAN;
@@ -312,7 +311,7 @@ final class PlayerDepartureTest {
                     VictoryCondition.CAPTURE_THE_FLAG.getValue(),
                     VictoryCondition.SUDDEN_DEATH.getValue()
             }) {
-                Game game = Game.create(data, new GameMap(MAP_SIZE, MAP_SIZE, TILESET, new int[MAP_SIZE * MAP_SIZE]), new LcgRandom(RANDOM_SEED));
+                Game game = Game.create(data, new GameMap(MAP_SIZE, MAP_SIZE, TILESET, new int[MAP_SIZE * MAP_SIZE]), RANDOM_SEED);
 
                 game.getUnitSystem().initializeUnitPool(UNIT_CAPACITY);
                 game.setGameSettings(new GameSettings(victoryCondition, 0, STARTING_MINERALS, 0, new boolean[PlayerTable.PLAYABLE_PLAYER_SLOTS], 0));
@@ -340,7 +339,7 @@ final class PlayerDepartureTest {
 
     @Test
     void remove_player_should_take_the_player_out_of_the_replay_vision() {
-        Game game = Game.create(null, new GameMap(MAP_SIZE, MAP_SIZE, TILESET, new int[MAP_SIZE * MAP_SIZE]), new LcgRandom(RANDOM_SEED));
+        Game game = Game.create(null, new GameMap(MAP_SIZE, MAP_SIZE, TILESET, new int[MAP_SIZE * MAP_SIZE]), RANDOM_SEED);
         LocalVision vision = game.getLocalVision();
 
         game.getUnitSystem().initializeUnitPool(UNIT_CAPACITY);
@@ -360,7 +359,7 @@ final class PlayerDepartureTest {
 
     @Test
     void remove_player_should_keep_the_vision_of_a_game() {
-        Game game = Game.create(null, new GameMap(MAP_SIZE, MAP_SIZE, TILESET, new int[MAP_SIZE * MAP_SIZE]), new LcgRandom(RANDOM_SEED));
+        Game game = Game.create(null, new GameMap(MAP_SIZE, MAP_SIZE, TILESET, new int[MAP_SIZE * MAP_SIZE]), RANDOM_SEED);
         LocalVision vision = game.getLocalVision();
 
         game.getUnitSystem().initializeUnitPool(UNIT_CAPACITY);

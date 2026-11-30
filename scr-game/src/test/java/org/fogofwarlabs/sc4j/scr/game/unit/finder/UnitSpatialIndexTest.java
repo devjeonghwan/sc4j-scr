@@ -725,7 +725,7 @@ final class UnitSpatialIndexTest {
         Assertions.assertNotNull(installation);
 
         try (GameData data = GameData.loadFrom(installation)) {
-            Game game = Game.create(data, new GameMap(NEARBY_MAP_WIDTH, NEARBY_MAP_HEIGHT, 0, new int[NEARBY_MAP_TILE_COUNT]), new LcgRandom(0));
+            Game game = Game.create(data, new GameMap(NEARBY_MAP_WIDTH, NEARBY_MAP_HEIGHT, 0, new int[NEARBY_MAP_TILE_COUNT]), 0);
 
             game.getUnitSystem().initializeUnitPool(NEARBY_UNIT_COUNT);
             game.initializeUnitSpatialIndex();
@@ -867,7 +867,7 @@ final class UnitSpatialIndexTest {
         try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
             Game game = Game.create(gameData,
                                     new GameMap(SEPARATION_MAP_DIMENSION, SEPARATION_MAP_DIMENSION, 0, new int[SEPARATION_MAP_TILE_COUNT]),
-                                    new LcgRandom(0));
+                                    0);
 
             game.getUnitSystem().initializeUnitPool(SEPARATION_UNIT_CAPACITY);
             game.initializeUnitSpatialIndex();

@@ -1,7 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.movement;
 
 import org.fogofwarlabs.sc4j.engine.movement.MovementFlags;
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrFlingyTypeView;
@@ -55,7 +54,7 @@ final class UnitSlidingTest {
     }
 
     private static @NotNull Game createState() {
-        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), new LcgRandom(0));
+        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), 0);
 
         game.getUnitSystem().initializeUnitPool(1);
         game.getPathSystem().setPathPool(new PathPool());

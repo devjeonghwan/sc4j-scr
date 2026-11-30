@@ -4,7 +4,6 @@ import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrTechIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUpgradeIds;
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.SelectionRequest;
@@ -132,7 +131,7 @@ final class UnitProductionTest {
     }
 
     private static @NotNull Game createState(int workerType) {
-        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), new LcgRandom(0));
+        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), 0);
 
         game.getUnitSystem().initializeUnitPool(UNIT_CAPACITY);
 
@@ -559,7 +558,7 @@ final class UnitProductionTest {
 
     @Test
     void can_build_should_follow_drone_prerequisites_with_burrowed_extractor_exception() {
-        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), new LcgRandom(0));
+        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), 0);
         UnitAccounting accounting = PlayerProgressTestUtils.createUnitAccounting();
 
         accounting.initializeForGame(null);
@@ -591,7 +590,7 @@ final class UnitProductionTest {
 
     @Test
     void can_build_should_reject_busy_hatchery_morphs_and_tank_production_without_machine_shop() {
-        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), new LcgRandom(0));
+        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), 0);
         UnitAccounting accounting = PlayerProgressTestUtils.createUnitAccounting();
 
         accounting.initializeForGame(null);

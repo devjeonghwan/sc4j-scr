@@ -1,7 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.map;
 
 import org.fogofwarlabs.sc4j.scr.core.GameSettings;
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
@@ -173,7 +172,7 @@ final class MapSpriteEffectLoaderTest {
                                             mapFile.getTileset(),
                                             new int[mapFile.getWidth() * mapFile.getHeight()],
                                             new int[mapFile.getWidth() * mapFile.getHeight()]),
-                                new LcgRandom(RANDOM_SEED));
+                                RANDOM_SEED);
 
         game.getSpriteSystem().initializeSpriteEffectPool(replay.getLimits().getThingyCapacity());
         game.getSpriteSystem().initializeSpritePool(capacities[SPRITE_LIMIT_INDEX]);
@@ -323,7 +322,7 @@ final class MapSpriteEffectLoaderTest {
 
         ChkFile mapFile = ChkFile.parseTolerant(source.array());
         GameSettings settings = new GameSettings(NON_MAP_SETTINGS_VICTORY, 0, 0, 0, new boolean[PlayerTable.PLAYABLE_PLAYER_SLOTS], 0);
-        Game game = Game.create(gameData, new GameMap(1, 1, 0, new int[1]), new LcgRandom(0));
+        Game game = Game.create(gameData, new GameMap(1, 1, 0, new int[1]), 0);
 
         game.getSpriteSystem().initializeSpriteEffectPool(SYNTHETIC_THINGY_CAPACITY);
         game.getSpriteSystem().initializeSpritePool(SYNTHETIC_SPRITE_CAPACITY);
@@ -389,7 +388,7 @@ final class MapSpriteEffectLoaderTest {
             }
 
             Assertions.assertDoesNotThrow(() -> {
-                Game game = Game.create(null, new GameMap(1, 1, 0, new int[1]), new LcgRandom(0));
+                Game game = Game.create(null, new GameMap(1, 1, 0, new int[1]), 0);
 
                 MapSpriteEffectLoader.applyPostCreationEffect(game, unit, SYNTHETIC_INSTRUCTION_LIMIT);
             });

@@ -2,7 +2,6 @@ package org.fogofwarlabs.sc4j.scr.game.visibility;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.SelectionRequest;
 import org.fogofwarlabs.sc4j.scr.game.ai.UnitStrengthTable;
 import org.fogofwarlabs.sc4j.scr.game.order.UnitSelection;
@@ -130,7 +129,7 @@ public final class SelectedUnitScenario {
 
         GameMapScenario.setOverlays(map, new int[TILE_COUNT]);
 
-        Game game = Game.create(gameData, map, new LcgRandom(RANDOM_SEED));
+        Game game = Game.create(gameData, map, RANDOM_SEED);
 
         try {
             game.getPathSystem().setTerrainContours(TerrainContours.create(map, gameData.getTerrainTileset(TILESET_INDEX)));

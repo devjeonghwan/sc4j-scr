@@ -1,6 +1,5 @@
 package org.fogofwarlabs.sc4j.scr.game.ai;
 
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
@@ -323,7 +322,7 @@ final class ComputerPlayerPhaseTest {
      */
     private void createPhase() throws IOException {
         GameData installed = getGameData();
-        Game game = Game.create(installed, new GameMap(1, 1, 0, new int[1]), new LcgRandom(0));
+        Game game = Game.create(installed, new GameMap(1, 1, 0, new int[1]), 0);
 
         game.getUnitSystem().initializeUnitPool(1);
         game.getSpriteSystem().initializeSpritePool(1);
@@ -372,7 +371,7 @@ final class ComputerPlayerPhaseTest {
 
             for (int regionCount : SCHEDULER_REGION_COUNTS) {
                 for (int caseIndex = 0; caseIndex < SCHEDULER_CASE_COUNT; caseIndex++) {
-                    Game game = Game.create(gameData, map, new LcgRandom(0));
+                    Game game = Game.create(gameData, map, 0);
 
                     game.getUnitSystem().initializeUnitPool(SCHEDULER_UNIT_CAPACITY);
                     game.getPathSystem().setTerrainContours(collision);
@@ -449,7 +448,7 @@ final class ComputerPlayerPhaseTest {
     @Test
     void scheduler_state_does_not_share_constructor_or_snapshot_arrays() {
         int[] counters = {60, 15, 6, 0, 1, 2499, 3, 4};
-        ComputerPlayerPhase schedulerPhase = new ComputerPlayerPhase(Game.create(null, new GameMap(1, 1, 0, new int[1]), new LcgRandom(0)),
+        ComputerPlayerPhase schedulerPhase = new ComputerPlayerPhase(Game.create(null, new GameMap(1, 1, 0, new int[1]), 0),
                                                                      1,
                                                                      counters,
                                                                      new int[PlayerTable.PLAYABLE_PLAYER_SLOTS]);

@@ -3,7 +3,6 @@ package org.fogofwarlabs.sc4j.scr.game.trigger;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitTraits;
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.UnitsDat;
@@ -131,7 +130,7 @@ final class TriggerUnitActionsTest {
 
             GameMapScenario.setOverlays(map, new int[1]);
 
-            Game game = Game.create(gameData, map, new LcgRandom(0));
+            Game game = Game.create(gameData, map, 0);
             Unit unit = UnitTestUtils.createUnit(1);
 
             unit.setUnitId(ScrUnitIds.NONE);

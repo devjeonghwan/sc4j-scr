@@ -2,7 +2,6 @@ package org.fogofwarlabs.sc4j.scr.game.frame;
 
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
@@ -204,7 +203,7 @@ final class UnitPhaseTest {
      * @return the created {@link Game} instance
      */
     private static @NotNull Game createGame(int unitCapacity) {
-        Game game = Game.create(gameData, new GameMap(MAP_SIDE_TILES, MAP_SIDE_TILES, 0, new int[MAP_SIDE_TILES * MAP_SIDE_TILES]), new LcgRandom(0));
+        Game game = Game.create(gameData, new GameMap(MAP_SIDE_TILES, MAP_SIDE_TILES, 0, new int[MAP_SIDE_TILES * MAP_SIDE_TILES]), 0);
 
         game.getUnitSystem().initializeUnitPool(unitCapacity);
 
@@ -460,7 +459,7 @@ final class UnitPhaseTest {
     @Test
     void clear_restriction_flags_should_resolve_loaded_handles_by_capacity_and_generation() {
         for (int capacity : new int[]{CLASSIC_CAPACITY, EXTENDED_CAPACITY}) {
-            Game game = Game.create(gameData, new GameMap(1, 1, 0, new int[1]), new LcgRandom(0));
+            Game game = Game.create(gameData, new GameMap(1, 1, 0, new int[1]), 0);
 
             game.getUnitSystem().initializeUnitPool(capacity);
 

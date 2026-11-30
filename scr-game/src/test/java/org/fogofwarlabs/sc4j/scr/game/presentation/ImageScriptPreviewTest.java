@@ -1,6 +1,5 @@
 package org.fogofwarlabs.sc4j.scr.game.presentation;
 
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkUnit;
@@ -49,7 +48,7 @@ final class ImageScriptPreviewTest {
      * @return the created {@link Game} instance
      */
     private static @NotNull Game createGame(@NotNull GameData gameData) {
-        return Game.create(gameData, new GameMap(MAP_WIDTH, MAP_HEIGHT, TILESET, new int[MAP_WIDTH * MAP_HEIGHT]), new LcgRandom(RANDOM_SEED));
+        return Game.create(gameData, new GameMap(MAP_WIDTH, MAP_HEIGHT, TILESET, new int[MAP_WIDTH * MAP_HEIGHT]), RANDOM_SEED);
     }
 
     /**

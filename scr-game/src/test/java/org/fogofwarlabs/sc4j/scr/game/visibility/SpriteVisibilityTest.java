@@ -1,7 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.visibility;
 
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
@@ -394,7 +393,7 @@ final class SpriteVisibilityTest {
     void matches_native_fog_rectangle_query_cases() throws NoSuchAlgorithmException {
         MessageDigest digest = MessageDigest.getInstance(DIGEST_ALGORITHM);
         ByteBuffer output = ByteBuffer.allocate(Integer.BYTES).order(ByteOrder.LITTLE_ENDIAN);
-        Game game = Game.create(null, new GameMap(1, 1, 0, new int[1]), new LcgRandom(0));
+        Game game = Game.create(null, new GameMap(1, 1, 0, new int[1]), 0);
         LocalVision vision = game.getLocalVision();
 
         for (int caseIndex = 0; caseIndex < RECTANGLE_CASE_COUNT; caseIndex++) {

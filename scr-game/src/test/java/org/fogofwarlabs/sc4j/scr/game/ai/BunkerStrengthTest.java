@@ -2,7 +2,6 @@ package org.fogofwarlabs.sc4j.scr.game.ai;
 
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.DatTable;
@@ -65,7 +64,7 @@ final class BunkerStrengthTest {
             UnitStrengthTable strengths = new UnitStrengthTable(UnitsDat.createTypeTable(units), data.getWeaponTypes());
 
             for (int capacity : UNIT_CAPACITIES) {
-                Game game = Game.create(data, new GameMap(1, 1, 0, new int[1]), new LcgRandom(0));
+                Game game = Game.create(data, new GameMap(1, 1, 0, new int[1]), 0);
 
                 game.getUnitSystem().initializeUnitPool(capacity);
 

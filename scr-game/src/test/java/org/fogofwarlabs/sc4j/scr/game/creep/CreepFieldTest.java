@@ -131,8 +131,8 @@ final class CreepFieldTest {
 
                 GameMapScenario.setOverlays(map, new int[FIXTURE_TILE_COUNT]);
 
-                LcgRandom random = new LcgRandom(randomSeed);
-                Game game = Game.create(data, map, random);
+                Game game = Game.create(data, map, randomSeed);
+                LcgRandom random = game.getRandom();
                 RuntimeRandom runtimeRandom = game.getRuntimeRandom();
                 CreepField creep = new CreepField(map, data.getTerrainTileset(0), cache);
 

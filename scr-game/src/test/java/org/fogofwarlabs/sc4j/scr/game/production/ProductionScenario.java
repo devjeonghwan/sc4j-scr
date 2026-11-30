@@ -5,7 +5,6 @@ import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrTechIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUpgradeIds;
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.SelectionRequest;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTypeFlags;
 import org.fogofwarlabs.sc4j.scr.game.ai.UnitStrengthTable;
@@ -113,7 +112,7 @@ public final class ProductionScenario {
 
         GameMapScenario.setOverlays(map, new int[MAP_TILE_COUNT]);
 
-        Game game = Game.create(gameData, map, new LcgRandom(1));
+        Game game = Game.create(gameData, map, 1);
 
         try {
             game.getPathSystem().setTerrainContours(TerrainContours.create(map, gameData.getTerrainTileset(TILESET)));

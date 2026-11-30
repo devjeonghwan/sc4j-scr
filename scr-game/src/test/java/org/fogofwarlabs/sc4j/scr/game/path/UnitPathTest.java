@@ -1,7 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.path;
 
 import org.fogofwarlabs.sc4j.engine.movement.MovementFlags;
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.DatSchema;
@@ -225,7 +224,7 @@ final class UnitPathTest {
         ByteBuffer expected = ByteBuffer.wrap(fixture).order(ByteOrder.LITTLE_ENDIAN);
 
         try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
-            Game game = Game.create(data, new GameMap(1, 1, 0, new int[1]), new LcgRandom(0));
+            Game game = Game.create(data, new GameMap(1, 1, 0, new int[1]), 0);
 
             for (int caseIndex = 0; caseIndex < MOVEMENT_GUARD_CASE_COUNT; caseIndex++) {
                 Unit unit = UnitTestUtils.createUnit(1);

@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.net.discovery;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.base.text.AsciiCaseUtils;
+import org.fogofwarlabs.sc4j.scr.core.AsciiCaseUtils;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.ByteArrayOutputStream;

@@ -1,7 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.unit;
 
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.UnitsDat;
@@ -137,7 +136,7 @@ final class UnitInitializerTest {
 
     @Test
     void initialize_should_set_up_a_marine_without_committing_its_pool_slot() {
-        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), new LcgRandom(0));
+        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), 0);
 
         game.getUnitSystem().initializeUnitPool(1);
         game.getSpriteSystem().initializeSpritePool(1);
@@ -184,7 +183,7 @@ final class UnitInitializerTest {
 
     @Test
     void initialize_should_reset_the_role_state_and_keep_the_resource_and_link_state() {
-        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), new LcgRandom(0));
+        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), 0);
 
         game.getUnitSystem().initializeUnitPool(1);
         game.getSpriteSystem().initializeSpritePool(1);
@@ -239,7 +238,7 @@ final class UnitInitializerTest {
                 ScrUnitIds.HERO_ARTANIS
         }) {
             for (int modifierIndex = 0; modifierIndex < SPEED_MODIFIERS.length; modifierIndex++) {
-                Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), new LcgRandom(0));
+                Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), 0);
 
                 game.getSpriteSystem().initializeSpritePool(1);
                 game.getSpriteSystem().initializeImagePool(IMAGE_CAPACITY);
@@ -336,7 +335,7 @@ final class UnitInitializerTest {
         ByteBuffer value = ByteBuffer.allocate(Integer.BYTES).order(ByteOrder.LITTLE_ENDIAN);
 
         for (int level : UPGRADE_LEVELS) {
-            Game game = Game.create(gameData, new GameMap(1, 1, 0, new int[1]), new LcgRandom(0));
+            Game game = Game.create(gameData, new GameMap(1, 1, 0, new int[1]), 0);
             PlayerUpgrades upgrades = PlayerProgressTestUtils.createPlayerUpgrades(true);
 
             game.getPlayerTable().setPlayerUpgrades(upgrades);
@@ -385,7 +384,7 @@ final class UnitInitializerTest {
     @Test
     void initialize_should_create_worker_sprite_at_requested_position_and_owner() {
         for (int unitType : new int[]{ScrUnitIds.TERRAN_SCV, ScrUnitIds.ZERG_DRONE, ScrUnitIds.PROTOSS_PROBE}) {
-            Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), new LcgRandom(0));
+            Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), 0);
 
             game.getUnitSystem().initializeUnitPool(1);
             game.getSpriteSystem().initializeSpritePool(1);

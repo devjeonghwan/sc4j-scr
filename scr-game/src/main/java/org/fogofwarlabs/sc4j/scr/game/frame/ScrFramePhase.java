@@ -8,7 +8,7 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * The world frame phases of the SC:R systems: the computer players, map visibility, units, bullets, flingies and sprite effects. The game
- * places them in its {@link FramePhaseList} together with the phases of its rules; the world step of the engine frame runs that list.
+ * places them in its {@link FramePhaseList} together with the phases of its rules; the world step of the engine tick runs that list.
  */
 public enum ScrFramePhase implements FramePhase {
     /**

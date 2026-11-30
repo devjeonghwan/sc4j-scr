@@ -1,15 +1,15 @@
 package org.fogofwarlabs.sc4j.scr.client.glue.menu;
 
 import org.fogofwarlabs.sc4j.base.log.Logger;
-import org.fogofwarlabs.sc4j.base.text.AsciiCaseUtils;
-import org.fogofwarlabs.sc4j.base.text.TerminatedStringUtils;
 import org.fogofwarlabs.sc4j.scr.client.ClientPlayer;
 import org.fogofwarlabs.sc4j.scr.client.glue.*;
 import org.fogofwarlabs.sc4j.scr.client.glue.popup.GlueEditPopup;
 import org.fogofwarlabs.sc4j.scr.client.glue.popup.GlueSavePopup;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ListBox;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrControl;
+import org.fogofwarlabs.sc4j.scr.core.AsciiCaseUtils;
 import org.fogofwarlabs.sc4j.scr.core.FileNameUtils;
+import org.fogofwarlabs.sc4j.scr.core.TerminatedStringUtils;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 

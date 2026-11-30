@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.game.replay;
 
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayHeader;
@@ -611,9 +612,12 @@ public final class ReplayRuntime {
 
             frame.prepare(elapsedHostTicks, this.viewport, this.instructionLimit);
 
+            // The startup phases are setup ticks of the game, before the session's inputs exist: a simulation without inputs runs them.
+            Simulation startupSimulation = new Simulation(game.getEngineGame());
+
             for (int phaseIndex = 0; phaseIndex < STARTUP_PHASE_COUNT; phaseIndex++) {
                 this.phase = "startup game phase " + phaseIndex;
-                game.getEngineGame().getFrameRunner().runSetupFrame();
+                startupSimulation.setupTick();
                 this.phase = "startup display phase " + phaseIndex;
                 this.display.update(currentHostTick, false, this.colorCycling, 0, 0);
             }

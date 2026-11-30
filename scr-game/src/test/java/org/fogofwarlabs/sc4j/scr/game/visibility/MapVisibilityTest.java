@@ -1,6 +1,5 @@
 package org.fogofwarlabs.sc4j.scr.game.visibility;
 
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
@@ -387,7 +386,7 @@ final class MapVisibilityTest {
 
                 GameMapScenario.setOverlays(map, overlay);
 
-                Game game = Game.create(gameData, map, new LcgRandom(RANDOM_SEED));
+                Game game = Game.create(gameData, map, RANDOM_SEED);
                 CreepField creep = new CreepField(map, terrain, cache);
 
                 game.getRuntimeRandom().seed(RUNTIME_RANDOM_STATE);

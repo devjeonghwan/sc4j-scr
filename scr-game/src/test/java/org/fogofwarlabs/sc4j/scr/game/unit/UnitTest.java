@@ -3,7 +3,6 @@ package org.fogofwarlabs.sc4j.scr.game.unit;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnits;
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMotionUtils;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
@@ -297,7 +296,7 @@ final class UnitTest {
         UnitStorageConstructor.clearBeforeInnerInitialization(unit);
 
         byte[] beforeFailure = UnitMemoryScenario.of(unit).exportMemoryBytes();
-        Game game = Game.create(null, new GameMap(1, 1, 0, new int[1]), new LcgRandom(0));
+        Game game = Game.create(null, new GameMap(1, 1, 0, new int[1]), 0);
         UnitInitializer initializer = game.getUnitInitializer();
 
         Assertions.assertThrows(UnsupportedOperationException.class, () -> initializer.initialize(unit, 0xFFFF, 0, 0, 0, 1));

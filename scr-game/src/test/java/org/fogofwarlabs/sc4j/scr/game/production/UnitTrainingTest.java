@@ -3,7 +3,6 @@ package org.fogofwarlabs.sc4j.scr.game.production;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitGroupFlags;
@@ -216,7 +215,7 @@ final class UnitTrainingTest {
     void update_should_wait_for_supply_without_allocating_or_consuming_random() {
         Game game = Game.create(gameData,
                                 new GameMap(SMALL_MAP_DIMENSION, SMALL_MAP_DIMENSION, TILESET, new int[SMALL_MAP_TILE_COUNT]),
-                                new LcgRandom(0));
+                                0);
         Unit producer = createProducer();
         UnitAccounting accounting = PlayerProgressTestUtils.createUnitAccounting();
 
@@ -236,7 +235,7 @@ final class UnitTrainingTest {
     void update_should_finish_empty_queue_and_reset_missing_construction_relation() {
         Game game = Game.create(gameData,
                                 new GameMap(SMALL_MAP_DIMENSION, SMALL_MAP_DIMENSION, TILESET, new int[SMALL_MAP_TILE_COUNT]),
-                                new LcgRandom(0));
+                                0);
         Unit producer = createProducer();
 
         producer.setFirstBuildQueueType(ScrUnitIds.NONE);
@@ -259,7 +258,7 @@ final class UnitTrainingTest {
     void update_should_decrement_build_time_before_completion_and_cap_hit_points() {
         Game game = Game.create(gameData,
                                 new GameMap(SMALL_MAP_DIMENSION, SMALL_MAP_DIMENSION, TILESET, new int[SMALL_MAP_TILE_COUNT]),
-                                new LcgRandom(0));
+                                0);
         Unit producer = createProducer();
         Unit worker = UnitTestUtils.createUnit(WORKER_POOL_INDEX);
 
@@ -296,7 +295,7 @@ final class UnitTrainingTest {
     void update_should_refuse_completed_target_before_hit_point_side_effects() {
         Game game = Game.create(gameData,
                                 new GameMap(SMALL_MAP_DIMENSION, SMALL_MAP_DIMENSION, TILESET, new int[SMALL_MAP_TILE_COUNT]),
-                                new LcgRandom(0));
+                                0);
         Unit producer = createProducer();
         Unit worker = UnitTestUtils.createUnit(WORKER_POOL_INDEX);
 
@@ -324,7 +323,7 @@ final class UnitTrainingTest {
     void update_should_complete_worker_and_consume_circular_queue_before_applying_point_rally() {
         Game game = Game.create(gameData,
                                 new GameMap(SMALL_MAP_DIMENSION, SMALL_MAP_DIMENSION, TILESET, new int[SMALL_MAP_TILE_COUNT]),
-                                new LcgRandom(0));
+                                0);
 
         game.initializeExecutionScope();
         game.getPlayerTable().setProductionStatistics(new ProductionStatistics(true,

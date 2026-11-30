@@ -1,7 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.map;
 
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkUnit;
@@ -113,7 +112,7 @@ final class PreplacedUnitLoaderUtilsTest {
 
     @Test
     void matches_native_preplaced_property_cases() throws IOException, NoSuchAlgorithmException {
-        Game game = Game.create(gameData, new GameMap(MAP_SIZE, MAP_SIZE, 0, new int[MAP_SIZE * MAP_SIZE]), new LcgRandom(0));
+        Game game = Game.create(gameData, new GameMap(MAP_SIZE, MAP_SIZE, 0, new int[MAP_SIZE * MAP_SIZE]), 0);
 
         Assertions.assertNotNull(gameData);
 
@@ -186,7 +185,7 @@ final class PreplacedUnitLoaderUtilsTest {
             for (int resources : new int[]{196, 318, 593, 1500, 5000}) {
                 Game game = Game.create(gameData,
                                         new GameMap(MAP_SIZE, MAP_SIZE, 0, new int[MAP_SIZE * MAP_SIZE], new int[MAP_SIZE * MAP_SIZE]),
-                                        new LcgRandom(0));
+                                        0);
 
                 Assertions.assertNotNull(gameData);
 

@@ -2,7 +2,6 @@ package org.fogofwarlabs.sc4j.scr.game.order;
 
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrOrderTypeView;
@@ -744,7 +743,7 @@ final class OrderExhaustionTest {
 
         Assertions.assertNotNull(installedData);
 
-        Game game = Game.create(installedData, new GameMap(1, 1, 0, new int[1]), new LcgRandom(0));
+        Game game = Game.create(installedData, new GameMap(1, 1, 0, new int[1]), 0);
         Unit unit = UnitTestUtils.createUnit(1);
 
         Assertions.assertNull(game.getOrderPool());

@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.frame;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.game.TickRate;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -80,6 +81,10 @@ public final class GameSpeed {
      */
     private static final int @NotNull [] BASE_DURATIONS = {SLOWEST_DURATION, SLOWER_DURATION, SLOW_DURATION, NORMAL_DURATION,
                                                            FAST_DURATION, FASTER_DURATION, FASTEST_DURATION};
+    /**
+     * The tick rates of the static frame durations of the speed settings {@code 0..6}.
+     */
+    private static final @NotNull TickRate @NotNull [] BASE_TICK_RATES = createBaseTickRates();
     /**
      * The frame durations of the override selectors {@code 0..5}; selector {@code 0} uses the configured table.
      */
@@ -210,6 +215,16 @@ public final class GameSpeed {
     }
 
     /**
+     * Returns the tick rate of a speed setting: one tick of its static frame duration ({@link #getBaseDuration}).
+     *
+     * @param speedIndex the speed setting {@code 0} through {@code 6}
+     * @return the tick rate
+     */
+    public static @NotNull TickRate getTickRate(int speedIndex) {
+        return BASE_TICK_RATES[speedIndex];
+    }
+
+    /**
      * Returns how far a live game's frame schedule may fall behind the host clock before it restarts at the host clock: three static frame
      * durations of the speed setting, whatever the override, so a game with a short override duration still catches up after a slow drawn frame.
      *
@@ -218,6 +233,16 @@ public final class GameSpeed {
      */
     public static int getLagLimit(int speedIndex) {
         return LAG_LIMIT_FRAMES * BASE_DURATIONS[speedIndex];
+    }
+
+    private static @NotNull TickRate @NotNull [] createBaseTickRates() {
+        TickRate[] tickRates = new TickRate[BASE_DURATIONS.length];
+
+        for (int speedIndex = 0; speedIndex < tickRates.length; speedIndex++) {
+            tickRates[speedIndex] = TickRate.ofMilliseconds(BASE_DURATIONS[speedIndex]);
+        }
+
+        return tickRates;
     }
 
     private final int overrideIndex;
@@ -330,6 +355,13 @@ public final class GameSpeed {
      */
     public int getFrameDuration() {
         return this.getDuration(this.speedIndex);
+    }
+
+    /**
+     * @return the tick rate of the selected duration ({@link #getFrameDuration()}), at least {@link TickRate#MINIMUM_MILLISECONDS}
+     */
+    public @NotNull TickRate getTickRate() {
+        return TickRate.ofMilliseconds(Math.max(this.getFrameDuration(), TickRate.MINIMUM_MILLISECONDS));
     }
 
     /**

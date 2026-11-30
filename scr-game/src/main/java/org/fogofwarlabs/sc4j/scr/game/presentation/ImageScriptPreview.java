@@ -1,6 +1,5 @@
 package org.fogofwarlabs.sc4j.scr.game.presentation;
 
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkUnit;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteImage;
@@ -69,7 +68,7 @@ public final class ImageScriptPreview {
                                 new GameMap(sourceState.getMap().getWidth(), sourceState.getMap().getHeight(),
                                             sourceState.getMap().getTileset(),
                                             new int[sourceState.getMap().getWidth() * sourceState.getMap().getHeight()]),
-                                new LcgRandom(sourceState.getRandom().getState()));
+                                sourceState.getRandom().getState());
 
         this.game.getSpriteSystem().initializeSpritePool(SPRITE_CAPACITY);
         this.game.getSpriteSystem().initializeImagePool(IMAGE_CAPACITY);

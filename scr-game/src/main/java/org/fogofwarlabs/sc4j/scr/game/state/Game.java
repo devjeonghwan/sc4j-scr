@@ -13,7 +13,6 @@ import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
 import org.fogofwarlabs.sc4j.engine.entity.EntityKind;
 import org.fogofwarlabs.sc4j.engine.game.EngineLimits;
 import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
-import org.fogofwarlabs.sc4j.engine.game.frame.FrameClock;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
 import org.fogofwarlabs.sc4j.engine.map.MapModel;
@@ -53,6 +52,7 @@ import org.fogofwarlabs.sc4j.scr.game.presentation.StatTextOverrides;
 import org.fogofwarlabs.sc4j.scr.game.presentation.UnitSounds;
 import org.fogofwarlabs.sc4j.scr.game.production.*;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayFrameRunner;
+import org.fogofwarlabs.sc4j.scr.game.replay.WorldStart;
 import org.fogofwarlabs.sc4j.scr.game.resource.ResourceAreas;
 import org.fogofwarlabs.sc4j.scr.game.resource.UnitHarvesting;
 import org.fogofwarlabs.sc4j.scr.game.resource.UnitResourceSearch;
@@ -88,9 +88,10 @@ import java.util.Map;
  * their inputs have been established. The state hash covers the represented game fields. It is a diagnostic hash, not
  * the original multiplayer checksum.
  * <p>
- * The engine game is the composition root: it holds the random generator (this setup's {@link LcgRandom}) and the frame
- * clock that holds the frame counter. The SC:R mod pools its units, sprites and images itself, so the engine pools of
- * those kinds stay empty. The engine state hash covers this game through {@link #contributeStateHash}.
+ * The engine game is the composition root: it holds the random generator (the {@link LcgRandom} of the setup's random seed) and
+ * the tick clock. The native frame counter is this game's own state ({@link #getCurrentFrame()}): EUD writes store it and only a tick that
+ * runs a frame advances it. The SC:R mod pools its units, sprites and images itself, so the engine pools of those kinds stay empty. The engine
+ * state hash covers this game through {@link #contributeStateHash}.
  */
 public final class Game implements GameSystem, StateHashContributor {
     /**
@@ -132,13 +133,14 @@ public final class Game implements GameSystem, StateHashContributor {
 
     /**
      * Registers the SC:R simulation on a game definition: the SC:R stats after the engine stats ({@link ScrStats}), the SC:R random generator
-     * ({@link LcgRandom#FACTORY}), the SC:R pools of units, sprites and images, the SC:R game system, which a setup's
+     * ({@link LcgRandom#FACTORY}), the tick rate of the fastest game speed ({@link GameSpeed#getTickRate(int)}), the SC:R pools of units, sprites and images, the SC:R game system, which a setup's
      * {@link GameSetup#OPTION} creates, the SC:R order system ({@link ScrOrderSystem}, the game's {@link OrderSystem}), the SC:R requirement
      * system ({@link ScrRequirementSystem}, the game's {@link RequirementSystem}), the views of the SC:R systems under the engine system keys
      * (economy, spatial index, visibility, collision, path finding, movement, combat and production, which hold no state), the SC:R trigger
      * system ({@link ScrTriggerSystem}, the game's {@link TriggerSystem}), the SC:R computer player system ({@link ScrComputerPlayerSystem},
-     * the game's {@link ComputerPlayerSystem}), the SC:R hooks ({@link ScrHooks#register}) and the frame phases in native order: the steps of
-     * its {@link FrameSequence} with the trigger system's phase between the foliage and the display clock steps.
+     * the game's {@link ComputerPlayerSystem}), the SC:R hooks ({@link ScrHooks#register}), the tick phases in native order: the steps of
+     * its {@link FrameSequence} with the trigger system's phase between the foliage and the display clock steps, and the world start of a setup
+     * that has one ({@link WorldStart#INITIALIZER}).
      *
      * @param definition the open definition builder
      * @return the definition builder
@@ -150,6 +152,7 @@ public final class Game implements GameSystem, StateHashContributor {
         }
 
         return ScrHooks.register(definition).setRandomFactory(LcgRandom.FACTORY)
+                       .setTickRate(GameSpeed.getTickRate(GameSpeed.FASTEST))
                        .useModPool(EntityKind.UNIT)
                        .useModPool(EntityKind.SPRITE)
                        .useModPool(EntityKind.IMAGE)
@@ -168,25 +171,26 @@ public final class Game implements GameSystem, StateHashContributor {
                        .useSystem(ProductionSystem.KEY, context -> new ScrProductionSystem())
                        .useSystem(TriggerSystem.KEY, context -> new ScrTriggerSystem())
                        .useSystem(ComputerPlayerSystem.KEY, context -> new ScrComputerPlayerSystem())
-                       .addFramePhase(SYSTEM_KEY, game -> game.frameSequence.getPhase(FrameSequence.Step.FRAME_START))
-                       .addFramePhase(SYSTEM_KEY, game -> game.frameSequence.getPhase(FrameSequence.Step.PRODUCTION_STATISTICS))
-                       .addFramePhase(SYSTEM_KEY, game -> game.frameSequence.getPhase(FrameSequence.Step.WORLD))
-                       .addFramePhase(SYSTEM_KEY, game -> game.frameSequence.getPhase(FrameSequence.Step.FOLIAGE))
-                       .addFramePhase(TriggerSystem.KEY)
-                       .addFramePhase(SYSTEM_KEY, game -> game.frameSequence.getPhase(FrameSequence.Step.DISPLAY_CLOCK));
+                       .addTickPhase(SYSTEM_KEY, game -> game.frameSequence.getPhase(FrameSequence.Step.FRAME_START))
+                       .addTickPhase(SYSTEM_KEY, game -> game.frameSequence.getPhase(FrameSequence.Step.PRODUCTION_STATISTICS))
+                       .addTickPhase(SYSTEM_KEY, game -> game.frameSequence.getPhase(FrameSequence.Step.WORLD))
+                       .addTickPhase(SYSTEM_KEY, game -> game.frameSequence.getPhase(FrameSequence.Step.FOLIAGE))
+                       .addTickPhase(TriggerSystem.KEY)
+                       .addTickPhase(SYSTEM_KEY, game -> game.frameSequence.getPhase(FrameSequence.Step.DISPLAY_CLOCK))
+                       .addInitializer(WorldStart.INITIALIZER);
     }
 
     /**
-     * Creates a {@link Game} instance from a minimal setup with only the data, the map and the random generator
+     * Creates a {@link Game} instance from a minimal setup with only the data, the map and the random seed
      * ({@link GameSetup#of}), as tests and previews do.
      *
-     * @param gameData the game data tables, or {@code null} for a world built without game data
-     * @param map      the map
-     * @param random   the random generator
+     * @param gameData   the game data tables, or {@code null} for a world built without game data
+     * @param map        the map
+     * @param randomSeed the initial state of the random generator
      * @return the created {@link Game} instance
      */
-    public static @NotNull Game create(@Nullable GameData gameData, @NotNull GameMap map, @NotNull LcgRandom random) {
-        return create(GameSetup.of(gameData, map, random));
+    public static @NotNull Game create(@Nullable GameData gameData, @NotNull GameMap map, int randomSeed) {
+        return create(GameSetup.of(gameData, map, randomSeed));
     }
 
     /**
@@ -261,7 +265,7 @@ public final class Game implements GameSystem, StateHashContributor {
     private final @NotNull GameMap map;
     private final @NotNull ScrTerrainGrid terrain;
     private @Nullable MapModel mapModel;
-    private final @NotNull LcgRandom random;
+    private @Nullable LcgRandom random;
     private final @NotNull RuntimeRandom runtimeRandom;
     private @NotNull GameRulesVersion rulesVersion;
     private @Nullable GameSettings gameSettings;
@@ -269,11 +273,10 @@ public final class Game implements GameSystem, StateHashContributor {
     private boolean replayPlayback;
     private @Nullable PlayerSlots playerSlots;
 
-    /* The engine game, attached after creation, its frame clock, which holds the frame counter, the hook points the SC:R systems call,
+    /* The engine game, attached after creation, the hook points the SC:R systems call,
        the SC:R modifier of each stat, the plugins and memory sources of the mod's game extensions, the plugins of its simulation
        extensions and the mod sections of the replay written of this game. */
     private org.fogofwarlabs.sc4j.engine.game.@Nullable Game engineGame;
-    private @Nullable FrameClock clock;
     private @Nullable ScrHooks hooks;
     private @Nullable ScrStatModifier @NotNull [] statModifiers;
     private @NotNull ScrGamePlugin @NotNull [] plugins;
@@ -282,6 +285,7 @@ public final class Game implements GameSystem, StateHashContributor {
     private final @NotNull Map<String, byte @NotNull []> replaySections;
 
     /* Frame counters and world lifecycle. */
+    private int currentFrame;
     private int turnCount;
     private int commandDispatchMarkerCount;
     private int requestedGameSpeed;
@@ -464,7 +468,7 @@ public final class Game implements GameSystem, StateHashContributor {
         this.map            = map;
         this.terrain        = new ScrTerrainGrid(this);
         this.mapModel       = null;
-        this.random         = setup.getRandom();
+        this.random         = null;
         this.runtimeRandom  = setup.getRuntimeRandom();
         this.rulesVersion   = setup.getRulesVersion();
         this.gameSettings   = null;
@@ -473,7 +477,6 @@ public final class Game implements GameSystem, StateHashContributor {
         this.playerSlots    = null;
 
         this.engineGame        = null;
-        this.clock             = null;
         this.hooks             = null;
         this.statModifiers     = new ScrStatModifier[0];
         this.plugins           = new ScrGamePlugin[0];
@@ -481,6 +484,7 @@ public final class Game implements GameSystem, StateHashContributor {
         this.simulationPlugins = null;
         this.replaySections    = new LinkedHashMap<>();
 
+        this.currentFrame               = 0;
         this.turnCount                  = 0;
         this.commandDispatchMarkerCount = 0;
         this.requestedGameSpeed         = -1;
@@ -679,7 +683,7 @@ public final class Game implements GameSystem, StateHashContributor {
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
-     * Binds the engine game, its frame clock, which holds the frame counter of this game, its order and requirement systems, hands the engine players
+     * Binds the engine game, its random generator, its order and requirement systems, hands the engine players
      * to the unit system (the engine owners of the native owner BYTEs, {@link UnitSystem#setPlayers}), adds the SC:R upgrade effects
      * to the game's stat modifiers (package {@code org.fogofwarlabs.sc4j.scr.game.modifier}) and the shield damage layer
      * ({@link UnitDamage#getShieldLayer}) to every unit type, and replaces the setup's game
@@ -689,13 +693,18 @@ public final class Game implements GameSystem, StateHashContributor {
      * its simulation extensions ({@link ScrSimulationExtensionUtils}).
      *
      * @param game the game
+     * @throws IllegalStateException if the engine game's random generator is not the SC:R generator ({@link LcgRandom#FACTORY})
      */
     @Override
     public void attach(org.fogofwarlabs.sc4j.engine.game.@NotNull Game game) {
         GameData setupData = this.gameData;
 
+        if (!(game.getRandom() instanceof LcgRandom lcgRandom)) {
+            throw Exceptions.newIllegalStateException("The SC:R game system needs the SC:R random generator, not {0}.", game.getRandom());
+        }
+
         this.engineGame      = game;
-        this.clock           = game.getClock();
+        this.random          = lcgRandom;
         this.hooks           = new ScrHooks(game);
         this.requirements    = ScrRequirementSystem.of(game);
         this.orders          = ScrOrderSystem.of(game);
@@ -844,10 +853,17 @@ public final class Game implements GameSystem, StateHashContributor {
     }
 
     /**
-     * @return the random generator
+     * @return the random generator of the engine game
+     * @throws IllegalStateException if the game system is not attached yet
      */
     public @NotNull LcgRandom getRandom() {
-        return this.random;
+        LcgRandom attached = this.random;
+
+        if (attached == null) {
+            throw Exceptions.newIllegalStateException("The SC:R game system is not attached to its engine game yet.");
+        }
+
+        return attached;
     }
 
     /**
@@ -952,10 +968,10 @@ public final class Game implements GameSystem, StateHashContributor {
     }
 
     /**
-     * @return the current frame, the counter of the engine frame clock
+     * @return the current frame: the native frame counter DWORD, which a tick that runs a frame advances ({@link #advanceFrame()})
      */
     public int getCurrentFrame() {
-        return this.requireClock().getFrame();
+        return this.currentFrame;
     }
 
     /**
@@ -967,9 +983,7 @@ public final class Game implements GameSystem, StateHashContributor {
     public void setCurrentFrame(int currentFrame) {
         // Sound events are not cleared here: the commands of a frame play their sounds at once, and only
         // the client drains sound events, so a consumer draining after the step sees both.
-        FrameClock frameClock = this.requireClock();
-
-        if (frameClock.getFrame() != currentFrame) {
+        if (this.currentFrame != currentFrame) {
             this.interfaceLink.getAttackAlertEvents().clear();
         }
 
@@ -977,7 +991,7 @@ public final class Game implements GameSystem, StateHashContributor {
             this.finishOwnerInitialization();
         }
 
-        frameClock.setFrame(currentFrame);
+        this.currentFrame = currentFrame;
     }
 
     /**
@@ -988,30 +1002,21 @@ public final class Game implements GameSystem, StateHashContributor {
      * @param currentFrame the new frame counter
      */
     public void storeCurrentFrame(int currentFrame) {
-        this.requireClock().setFrame(currentFrame);
+        this.currentFrame = currentFrame;
     }
 
     /**
-     * Finishes the advance of the frame counter by the engine frame at the start of a frame, as {@link #setCurrentFrame} does for a changed
-     * frame: clears the attack alert events and, after frame {@code 0}, finishes the initialization of the execution scope, the unit
-     * registry, the foliage and the creep.
+     * Advances the frame counter at the start of a frame, as {@link #setCurrentFrame} does for a changed frame: the counter rises by one
+     * (DWORD overflow), the attack alert events are cleared and, after frame {@code 0}, the initialization of the execution scope, the unit
+     * registry, the foliage and the creep is finished.
      */
-    public void finishFrameAdvance() {
+    public void advanceFrame() {
+        this.currentFrame++;
         this.interfaceLink.getAttackAlertEvents().clear();
 
-        if (this.getCurrentFrame() != 0) {
+        if (this.currentFrame != 0) {
             this.finishOwnerInitialization();
         }
-    }
-
-    private @NotNull FrameClock requireClock() {
-        FrameClock frameClock = this.clock;
-
-        if (frameClock == null) {
-            throw Exceptions.newIllegalStateException("The SC:R game system is not attached to its engine game yet.");
-        }
-
-        return frameClock;
     }
 
     /**
@@ -2721,14 +2726,17 @@ public final class Game implements GameSystem, StateHashContributor {
         }
 
         hash = mix(hash, this.commandDispatchMarkerCount);
-        hash = mix(hash, this.random.getState());
-        hash = mix(hash, this.random.getEnabled());
-        hash = mix(hash, this.random.getTotalRandomCounts());
+        LcgRandom generator = this.getRandom();
+
+        hash = mix(hash, generator.getState());
+        hash = mix(hash, generator.getEnabled());
+        hash = mix(hash, generator.getTotalRandomCounts());
         hash = mix(hash, this.updateTilesCountdown);
 
         for (int sourceIndex = 0; sourceIndex < LcgRandom.SOURCE_COUNT; sourceIndex++) {
-            hash = mix(hash, this.random.getCallCount(sourceIndex));
+            hash = mix(hash, generator.getCallCount(sourceIndex));
         }
+
 
         for (int playerIndex = 0; playerIndex < PlayerTable.PLAYER_SLOTS; playerIndex++) {
             Player player = this.playerTable.getPlayer(playerIndex);

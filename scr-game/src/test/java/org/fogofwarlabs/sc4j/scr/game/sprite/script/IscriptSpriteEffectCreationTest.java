@@ -1,6 +1,5 @@
 package org.fogofwarlabs.sc4j.scr.game.sprite.script;
 
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameExecutionScope;
@@ -347,7 +346,7 @@ final class IscriptSpriteEffectCreationTest {
     void update_sprite_effects_should_update_primary_before_guard_and_require_visibility_context() {
         Game game = Game.create(gameData,
                                 new GameMap(SMALL_MAP_DIMENSION, SMALL_MAP_DIMENSION, TILESET, new int[SMALL_MAP_TILE_COUNT]),
-                                new LcgRandom(RANDOM_SEED));
+                                RANDOM_SEED);
 
         game.getSpriteSystem().initializeSpriteEffectPool(UPDATE_POOL_CAPACITY);
         game.getSpriteSystem().initializeSpritePool(UPDATE_POOL_CAPACITY);
@@ -432,7 +431,7 @@ final class IscriptSpriteEffectCreationTest {
 
                 Game game = Game.create(gameData,
                                         new GameMap(TRAVERSAL_MAP_DIMENSION, TRAVERSAL_MAP_DIMENSION, TILESET, new int[TRAVERSAL_MAP_TILE_COUNT], tiles),
-                                        new LcgRandom(RANDOM_SEED));
+                                        RANDOM_SEED);
 
                 game.getSpriteSystem().initializeSpriteEffectPool(TRAVERSAL_POOL_CAPACITY);
                 game.getSpriteSystem().initializeSpritePool(TRAVERSAL_POOL_CAPACITY);
@@ -524,7 +523,7 @@ final class IscriptSpriteEffectCreationTest {
     void startup_and_forty_decoration_effects_match_expected_image_digests() throws NoSuchAlgorithmException {
         Game game = Game.create(gameData,
                                 new GameMap(DECORATION_MAP_DIMENSION, DECORATION_MAP_DIMENSION, TILESET, new int[DECORATION_MAP_TILE_COUNT]),
-                                new LcgRandom(DECORATION_RANDOM_SEED));
+                                DECORATION_RANDOM_SEED);
 
         game.getSpriteSystem().initializeSpriteEffectPool(DECORATION_POOL_CAPACITY);
         game.getSpriteSystem().initializeSpritePool(DECORATION_POOL_CAPACITY);
@@ -617,7 +616,7 @@ final class IscriptSpriteEffectCreationTest {
     void sprite_effect_creation_failure_keeps_pool_order_and_startup_rejects_missing_sprite() {
         Game game = Game.create(gameData,
                                 new GameMap(SMALL_MAP_DIMENSION, SMALL_MAP_DIMENSION, TILESET, new int[SMALL_MAP_TILE_COUNT]),
-                                new LcgRandom(RANDOM_SEED));
+                                RANDOM_SEED);
 
         game.getSpriteSystem().initializeSpriteEffectPool(FAILED_POOL_CAPACITY);
         game.getSpriteSystem().initializeSpritePool(FAILED_POOL_CAPACITY);

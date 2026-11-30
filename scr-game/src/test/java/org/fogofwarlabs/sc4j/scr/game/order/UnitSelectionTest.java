@@ -3,7 +3,6 @@ package org.fogofwarlabs.sc4j.scr.game.order;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitTraits;
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.DatTable;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.UnitsDat;
@@ -116,7 +115,7 @@ final class UnitSelectionTest {
      */
     private static @NotNull Game createGame(@NotNull GameData gameData, int @NotNull ... unitTypes) {
         Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, MAP_TILESET, new int[MAP_TILE_COUNT]),
-                                new LcgRandom(RANDOM_SEED));
+                                RANDOM_SEED);
 
         game.getUnitSystem().initializeUnitPool(UNIT_CAPACITY);
 

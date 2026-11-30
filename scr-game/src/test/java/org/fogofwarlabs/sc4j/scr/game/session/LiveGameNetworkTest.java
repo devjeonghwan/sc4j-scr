@@ -96,7 +96,7 @@ final class LiveGameNetworkTest {
     /**
      * A network of one player at {@link #LOW_TURN_RATE} turns per second whose sent turns come back as its own.
      */
-    private static final class SlowLoopback implements LockstepTransport {
+    private static final class SlowLoopback implements LockstepTransport, TurnRateTransport {
         private final @NotNull List<byte[]> sent;
 
         private int received;

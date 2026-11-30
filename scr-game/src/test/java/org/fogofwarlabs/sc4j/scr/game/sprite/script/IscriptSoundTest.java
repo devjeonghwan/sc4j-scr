@@ -1,6 +1,5 @@
 package org.fogofwarlabs.sc4j.scr.game.sprite.script;
 
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.iscript.IscriptInstruction;
@@ -123,7 +122,7 @@ final class IscriptSoundTest {
 
     @Test
     void execute_sprite_should_emit_script_sound_with_position_and_load_its_original_wave() throws IOException {
-        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), new LcgRandom(RANDOM_SEED));
+        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), RANDOM_SEED);
 
         game.getSpriteSystem().initializeImagePool(IMAGE_POOL_CAPACITY);
 

@@ -1,7 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.movement;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
@@ -60,7 +59,7 @@ final class MovementCollisionTest {
         Assertions.assertEquals(UNIT_MOTION_CAPTURE_HASH, MovementCheck.formatDigest(capture));
 
         try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
-            Game game = Game.create(data, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), new LcgRandom(0));
+            Game game = Game.create(data, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), 0);
 
             game.getUnitSystem().initializeUnitPool(CAPTURED_UNIT_COUNT);
             game.initializeUnitSpatialIndex();

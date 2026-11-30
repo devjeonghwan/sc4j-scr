@@ -1,7 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.order;
 
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.junit.jupiter.api.Assertions;
@@ -18,7 +17,7 @@ final class ScrOrderBehaviorsTest {
 
     @Test
     void get_step_should_reject_ids_outside_order_types_like_order_type() {
-        ScrOrderBehaviors behaviors = Game.create(null, new GameMap(1, 1, TILESET, new int[1]), new LcgRandom(0)).getOrderBehaviors();
+        ScrOrderBehaviors behaviors = Game.create(null, new GameMap(1, 1, TILESET, new int[1]), 0).getOrderBehaviors();
         int outside = ScrOrderIds.NONE + 1;
 
         IllegalArgumentException behaviorFailure = Assertions.assertThrows(IllegalArgumentException.class,

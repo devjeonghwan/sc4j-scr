@@ -1,8 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.ai;
 
 import org.fogofwarlabs.sc4j.engine.computer.ComputerController;
-import org.fogofwarlabs.sc4j.engine.controller.ControllerSource;
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.game.frame.ScrFramePhase;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
@@ -29,7 +27,7 @@ final class ScrComputerPlayerSystemTest {
 
     @Test
     void computer_player_system_controls_the_computer_slots_of_the_computer_player_phase() {
-        Game game = Game.create(null, new GameMap(1, 1, 0, new int[1]), new LcgRandom(0));
+        Game game = Game.create(null, new GameMap(1, 1, 0, new int[1]), 0);
         ScrComputerPlayerSystem system = game.getComputerPlayers();
         org.fogofwarlabs.sc4j.engine.game.Game engineGame = game.getEngineGame();
 
@@ -48,7 +46,6 @@ final class ScrComputerPlayerSystemTest {
         Assertions.assertTrue(system.isReady());
         Assertions.assertNotNull(controller);
         Assertions.assertSame(engineGame.getPlayer(COMPUTER_SLOT), controller.getPlayer());
-        Assertions.assertEquals(ControllerSource.COMPUTER, controller.getSource());
         Assertions.assertNull(system.getController(engineGame.getPlayer(HUMAN_SLOT)));
         Assertions.assertNull(system.getController(engineGame.getPlayer(PlayerTable.PLAYABLE_PLAYER_SLOTS)));
     }

@@ -2,7 +2,6 @@ package org.fogofwarlabs.sc4j.scr.game.replay;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayHeader;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplaySettings;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
@@ -25,8 +24,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Retains initialization inputs for a fresh replay or live session.
- * The caller supplies any random-state effects from resource loading before initialization.
+ * Retains initialization inputs for a fresh replay or live session. The game's random generator starts from the header seed
+ * ({@link #getRandomSeed()}); the engine creates it with the game.
  */
 public final class ReplayInitialization {
     /**
@@ -68,7 +67,7 @@ public final class ReplayInitialization {
      */
     public static @NotNull ReplayInitialization createFreshReplay(@NotNull ReplayHeader header, int speedOverrideIndex,
                                                                   @NotNull MusicRotation musicRotation) {
-        return new ReplayInitialization(header, new LcgRandom((int) header.getRandomSeed()), -1, 0, speedOverrideIndex, musicRotation);
+        return new ReplayInitialization(header, -1, 0, speedOverrideIndex, musicRotation);
     }
 
     /**
@@ -116,8 +115,7 @@ public final class ReplayInitialization {
                                                          localPlayer);
         }
 
-        return new ReplayInitialization(header, new LcgRandom((int) header.getRandomSeed()), localPlayer, networkGame ? 1 : 0,
-                                        speedOverrideIndex, musicRotation);
+        return new ReplayInitialization(header, localPlayer, networkGame ? 1 : 0, speedOverrideIndex, musicRotation);
     }
 
     /**
@@ -162,7 +160,6 @@ public final class ReplayInitialization {
 
 
     private final @NotNull ReplayHeader header;
-    private final @NotNull LcgRandom random;
 
     private final boolean live;
     private final int localPlayer;
@@ -182,16 +179,14 @@ public final class ReplayInitialization {
     /**
      * Creates a {@link ReplayInitialization} instance for a fresh replay lifecycle.
      * <p>
-     * The caller supplies the established first-constructor game random state. The start is the first game of a process.
-     * Replay speed uses the fresh missing-profile setting.
+     * The start is the first game of a process. Replay speed uses the fresh missing-profile setting.
      *
      * @param header the accepted expansion normal-game replay header
-     * @param random the established enabled game random state at the first constructor
      * @throws UnsupportedOperationException if the replay setup is outside the represented scope
-     * @throws IllegalArgumentException      if the game random scope is disabled or the header has fewer than eight player records
+     * @throws IllegalArgumentException      if the header has fewer than eight player records
      */
-    public ReplayInitialization(@NotNull ReplayHeader header, @NotNull LcgRandom random) {
-        this(header, random, -1, 0, 0, new MusicRotation());
+    public ReplayInitialization(@NotNull ReplayHeader header) {
+        this(header, -1, 0, 0, new MusicRotation());
     }
 
     /**
@@ -203,28 +198,22 @@ public final class ReplayInitialization {
      * only at the process's first such start.
      *
      * @param header             the accepted expansion normal-game header
-     * @param random             the established enabled game random state at the first constructor
      * @param liveLocalPlayer    the human's player index or the observer slot of a live game, {@code -1} for a replay
      * @param multiplayerSession {@code 1} for a network game, else {@code 0}
      * @param speedOverrideIndex the speed override selector of the frame timing, {@code 0} for none
      * @param musicRotation      the music rotation of the client process
      * @throws UnsupportedOperationException if the replay setup is outside the represented scope
-     * @throws IllegalArgumentException      if the game random scope is disabled, the header has fewer than eight player records or the speed override selector lies outside the override table
+     * @throws IllegalArgumentException      if the header has fewer than eight player records or the speed override selector lies outside the override table
      */
-    private ReplayInitialization(@NotNull ReplayHeader header, @NotNull LcgRandom random, int liveLocalPlayer, int multiplayerSession,
-                                 int speedOverrideIndex, @NotNull MusicRotation musicRotation) {
+    private ReplayInitialization(@NotNull ReplayHeader header, int liveLocalPlayer, int multiplayerSession, int speedOverrideIndex,
+                                 @NotNull MusicRotation musicRotation) {
         if (!isSupportedGameMode(header)) {
             throw Exceptions.newUnsupportedOperationException("Game start fails for victory {0} with subtype value {1}.",
                                                               header.getSettings().getVictoryCondition(),
                                                               header.getSettings().getSubtypeValue());
         }
 
-        if (random.getEnabled() == 0) {
-            throw Exceptions.newIllegalArgumentException("The first constructor requires an enabled native random scope.");
-        }
-
         this.header = header;
-        this.random = random;
 
         // The shift keeps the low five bits of an observer slot: bit 0, until the observer's vision starts with every player.
         this.live               = liveLocalPlayer >= 0;
@@ -271,11 +260,12 @@ public final class ReplayInitialization {
     }
 
     /**
-     * @return the supplied first-constructor game random state
+     * @return the initial state of the game's random generator: the header seed
      */
-    public @NotNull LcgRandom getRandom() {
-        return this.random;
+    public int getRandomSeed() {
+        return (int) this.header.getRandomSeed();
     }
+
 
     /**
      * @return {@code true} if the game is live rather than replay playback, {@code false} otherwise

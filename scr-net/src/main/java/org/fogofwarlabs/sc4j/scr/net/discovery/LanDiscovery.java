@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.net.discovery;
 
 import org.fogofwarlabs.sc4j.base.log.Logger;
-import org.fogofwarlabs.sc4j.base.text.AsciiCaseUtils;
+import org.fogofwarlabs.sc4j.scr.core.AsciiCaseUtils;
 import org.fogofwarlabs.sc4j.scr.net.proxy.GameProxySocket;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;

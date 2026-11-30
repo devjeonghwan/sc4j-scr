@@ -2,7 +2,6 @@ package org.fogofwarlabs.sc4j.scr.game.session;
 
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
@@ -120,7 +119,7 @@ final class LocalInterfaceEffectsTest {
 
         ScrUnitTypeView unitTypes = UnitsDat.createTypeTable(schema.parse(contents.array()));
         GameMap map = new GameMap(WORLD_TILE_DIMENSION, WORLD_TILE_DIMENSION, 0, new int[WORLD_TILE_COUNT], new int[WORLD_TILE_COUNT]);
-        Game game = Game.create(null, map, new LcgRandom(1));
+        Game game = Game.create(null, map, 1);
 
         game.getUnitSystem().initializeUnitPool(positions.length);
         game.getUnitSystem().initializeUnitSpatialIndex(unitTypes);
@@ -146,7 +145,7 @@ final class LocalInterfaceEffectsTest {
     @Test
     void decrement_attack_alert_marks_should_touch_only_nonzero_active_list_bytes() {
         GameMap map = new GameMap(MAP_TILE_DIMENSION, MAP_TILE_DIMENSION, 0, new int[MAP_TILE_COUNT], new int[MAP_TILE_COUNT]);
-        Game game = Game.create(null, map, new LcgRandom(1));
+        Game game = Game.create(null, map, 1);
 
         game.getUnitSystem().initializeUnitPool(UNIT_POOL_CAPACITY);
 
@@ -190,7 +189,7 @@ final class LocalInterfaceEffectsTest {
     @Test
     void attack_alert_effects_accept_an_uninitialized_world() {
         GameMap map = new GameMap(MAP_TILE_DIMENSION, MAP_TILE_DIMENSION, 0, new int[MAP_TILE_COUNT], new int[MAP_TILE_COUNT]);
-        Game game = Game.create(null, map, new LcgRandom(1));
+        Game game = Game.create(null, map, 1);
 
         Assertions.assertDoesNotThrow(() -> game.getLocalInterfaceEffects().decrementAttackAlertMarks());
         Assertions.assertDoesNotThrow(() -> game.getLocalInterfaceEffects().markAttackAlertArea(0, 0));
@@ -335,7 +334,7 @@ final class LocalInterfaceEffectsTest {
     @Test
     void mark_attack_alert_area_should_require_unit_finder_once_unit_pool_exists() {
         GameMap map = new GameMap(MAP_TILE_DIMENSION, MAP_TILE_DIMENSION, 0, new int[MAP_TILE_COUNT], new int[MAP_TILE_COUNT]);
-        Game game = Game.create(null, map, new LcgRandom(1));
+        Game game = Game.create(null, map, 1);
 
         game.getUnitSystem().initializeUnitPool(1);
 

@@ -1,7 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.visibility;
 
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.game.order.UnitSelection;
@@ -113,7 +112,7 @@ final class LocalVisionTest {
     private static final int SELECTION_CIRCLE_FLAG = 0x01;
 
     private static @NotNull Game createGame(boolean replay) {
-        Game game = Game.create(null, new GameMap(1, 1, 0, new int[1]), new LcgRandom(0));
+        Game game = Game.create(null, new GameMap(1, 1, 0, new int[1]), 0);
 
         game.setReplayPlayback(replay);
 

@@ -2,7 +2,7 @@ package org.fogofwarlabs.sc4j.scr.game.unit.finder;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.movement.MotionStep;
-import org.fogofwarlabs.sc4j.engine.random.DeterministicRandom;
+import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMotionUtils;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.jetbrains.annotations.NotNull;
@@ -171,7 +171,7 @@ final class FlyerRepulsion {
      * @param random the game random generator
      * @throws IllegalStateException if the grid is not allocated or the unit's cell lies outside it
      */
-    void register(@NotNull Unit unit, @NotNull DeterministicRandom random) {
+    void register(@NotNull Unit unit, @NotNull LcgRandom random) {
         if (!this.rules.isRepulsionFlyer(unit)) {
             return;
         }
@@ -312,7 +312,7 @@ final class FlyerRepulsion {
      * @param positionY the next vertical sixteen-bit coordinate
      * @throws IllegalStateException if the grid is not allocated or the unit's previous or new cell lies outside it
      */
-    void updateCell(@NotNull Unit unit, @NotNull DeterministicRandom random, boolean displaced, int positionX, int positionY) {
+    void updateCell(@NotNull Unit unit, @NotNull LcgRandom random, boolean displaced, int positionX, int positionY) {
         if (!this.rules.isRepulsionFlyer(unit)) {
             return;
         }

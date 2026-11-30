@@ -1,6 +1,5 @@
 package org.fogofwarlabs.sc4j.scr.game.map;
 
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.game.ai.UnitStrengthTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
@@ -106,7 +105,7 @@ public final class StartingUnitScenario {
 
         GameMapScenario.setOverlays(map, new int[MAP_SIZE * MAP_SIZE]);
 
-        Game game = Game.create(gameData, map, new LcgRandom(RANDOM_SEED));
+        Game game = Game.create(gameData, map, RANDOM_SEED);
 
         game.getUnitSystem().initializeUnitPool(capacity);
         game.getSpriteSystem().initializeSpritePool(capacity);

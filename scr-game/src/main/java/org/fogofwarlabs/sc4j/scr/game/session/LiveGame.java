@@ -4,10 +4,10 @@ import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.io.AtomicFileUtils;
 import org.fogofwarlabs.sc4j.base.log.Logger;
-import org.fogofwarlabs.sc4j.base.text.TerminatedStringUtils;
-import org.fogofwarlabs.sc4j.engine.controller.ControllerSource;
 import org.fogofwarlabs.sc4j.engine.lockstep.*;
+import org.fogofwarlabs.sc4j.engine.net.WaitCountdown;
 import org.fogofwarlabs.sc4j.scr.core.FileNameUtils;
+import org.fogofwarlabs.sc4j.scr.core.TerminatedStringUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqArchive;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.*;
 import org.fogofwarlabs.sc4j.scr.game.extension.*;
@@ -138,6 +138,11 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      * The most players the waiting-for-players dialog lists.
      */
     private static final int WAITING_LIST_LIMIT = 8;
+
+    /**
+     * The milliseconds of one second of the waiting-for-players countdown.
+     */
+    private static final int MILLISECONDS_PER_SECOND = 1000;
 
     /**
      * The desync dump file name: date and time, then the map and the local player.
@@ -572,7 +577,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
         this.syncRing                = null;
         this.syncGame                = null;
         this.cameraRow               = null;
-        this.syncMonitor             = new DesyncMonitor(this::checkSyncTurn, this::logSyncMismatch);
+        this.syncMonitor             = new DesyncMonitor(this::checkSyncTurn, null);
         this.desyncFolder            = null;
         this.desyncMapName           = "";
         this.desyncBuild             = "";
@@ -814,13 +819,28 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     }
 
     /**
-     * @return the waiting-for-players countdown in seconds ({@link WaitingPeers#getCountdownSeconds()}), or {@code -1} if no turns are overdue or the local participant left the network session
+     * Returns the waiting-for-players countdown in seconds: the count of the transport's own countdown rule
+     * ({@link WaitingTransport#getWaitCountdown()}), otherwise the time until the first overdue participant is dropped
+     * ({@link WaitingPeers#getCountdownMillis()}) in whole seconds, rounded up.
+     *
+     * @return the countdown in seconds, or {@link WaitCountdown#CLOSED} if no turns are overdue or the local participant left the network session
      */
     public int getWaitCountdown() {
         LockstepTransport network = this.transport;
         WaitingPeers waiting = network == null || this.localDeparture != null ? null : network.getWaitingPeers();
+        WaitingTransport waitingSide = this.waitingTransport;
 
-        return waiting == null ? WaitCountdown.CLOSED : waiting.getCountdownSeconds();
+        if (waiting == null) {
+            return WaitCountdown.CLOSED;
+        }
+
+        if (waitingSide != null) {
+            return waitingSide.getWaitCountdown();
+        }
+
+        long countdownMillis = waiting.getCountdownMillis();
+
+        return countdownMillis < 0L ? WaitCountdown.CLOSED : (int) Math.ceilDiv(countdownMillis, MILLISECONDS_PER_SECOND);
     }
 
     /**
@@ -1041,7 +1061,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      */
     public void startSession(@NotNull Game game, @NotNull GameSpeed timing) {
         LockstepTransport network = this.transport;
-        TurnRate turnRate = network == null ? TurnRate.UNSPECIFIED : network.getTurnRate();
+        TurnRate turnRate = network instanceof TurnRateTransport rated ? rated.getTurnRate() : TurnRate.UNSPECIFIED;
 
         int latencyTurns = LATENCY_TURNS;
 
@@ -1508,7 +1528,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
         this.waitingTransport   = transport instanceof WaitingTransport waiting ? waiting : null;
         this.baseTurnsInTransit = turnsInTransit;
         this.turnsInTransit     = turnsInTransit + this.latency;
-        this.turnRate           = transport.getTurnRate().getTurnsPerSecond();
+        this.turnRate           = transport instanceof TurnRateTransport rated ? rated.getTurnRate().getTurnsPerSecond() : 0;
 
         this.outgoingTurn.setTurnSender(new TransportTurnSender(transport), turnsInTransit);
 
@@ -1568,15 +1588,13 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     /**
      * Attaches the session that runs this game's recorded commands: it makes the Sync record after the commands of each
      * step ({@link #onCommandsExecuted()}) and runs the startup turn's commands ({@link #getStartupTurnCommandCount()}) as the
-     * startup turn step. Its recorded stream's controller source is the network game's turns or the local person
-     * ({@link ReplaySession#setControllerSource}); the network is attached before.
+     * startup turn step; the network is attached before.
      *
      * @param session the session of this game's runtime
      */
     public void attachReplaySession(@NotNull ReplaySession session) {
         session.setCommandsExecutedListener(this::onCommandsExecuted);
         session.setStartupTurnCommandCount(this::getStartupTurnCommandCount);
-        session.setControllerSource(this.isNetworkGame() ? ControllerSource.NETWORK : ControllerSource.HUMAN);
     }
 
     /**
@@ -1626,7 +1644,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
         }
 
         for (PeerTurn turn : turns) {
-            this.syncMonitor.check(turn, (int) currentFrame);
+            this.checkSync(turn, (int) currentFrame);
             this.record(turn.getTurn(), turn.getPeer().getNumber(), currentFrame);
         }
 
@@ -1668,7 +1686,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
         this.onTurnsReceived(turns);
 
         for (PeerTurn turn : turns) {
-            this.syncMonitor.check(turn, (int) currentFrame);
+            this.checkSync(turn, (int) currentFrame);
             this.record(turn.getTurn(), turn.getPeer().getNumber(), currentFrame);
         }
 
@@ -1772,6 +1790,22 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
         }
 
         return ring.check(turn, this.commandSlots[recordSlot]);
+    }
+
+    /**
+     * Checks a received turn's Sync command ({@link #checkSyncTurn}) and reports a mismatch to the desync monitor, which counts it, and to the
+     * log ({@link #logSyncMismatch}).
+     *
+     * @param received the player's received turn, the peer its network id
+     * @param frame    the frame about to execute
+     */
+    private void checkSync(@NotNull PeerTurn received, int frame) {
+        String failure = this.checkSyncTurn(received);
+
+        if (failure != null) {
+            this.syncMonitor.report(received.getPeer(), frame, failure);
+            this.logSyncMismatch(received, frame, failure, this.syncMonitor.getMismatchCount());
+        }
     }
 
     /**

@@ -2,7 +2,6 @@ package org.fogofwarlabs.sc4j.scr.game.save.pool;
 
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitTraits;
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.UnitsDat;
 import org.fogofwarlabs.sc4j.scr.data.type.ArrayDatColumn;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
@@ -46,7 +45,7 @@ final class UnitSaveRecordUtilsTest {
         int[] flags = new int[UnitsDat.UNIT_COUNT];
         ScrUnitTypeView units = new ScrUnitTypeView(column -> new ArrayDatColumn(flags), ScrUnitTraits.createColumns(), UnitsDat.REQUIREMENT_INDEX,
                                                     (column, index) -> flag | UnitTypeFlags.WORKER | UnitTypeFlags.BUILDING);
-        Game game = Game.create(null, new GameMap(1, 1, 0, new int[1]), new LcgRandom(0));
+        Game game = Game.create(null, new GameMap(1, 1, 0, new int[1]), 0);
 
         game.getUnitSystem().initializeUnitPool(UNIT_POOL_CAPACITY);
         game.getSpriteSystem().initializeSpritePool(1);

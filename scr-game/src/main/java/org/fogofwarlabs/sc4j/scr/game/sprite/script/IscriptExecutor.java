@@ -185,10 +185,6 @@ public final class IscriptExecutor {
      */
     private static final int INITIAL_EXECUTION_DEPTH = 8;
     /**
-     * The random source the animation runners are created with; the iscript instructions draw with their own native sources.
-     */
-    private static final int RUNNER_RANDOM_SOURCE = 3;
-    /**
      * The mask retaining an unsigned byte from interpreter operands and image state.
      */
     private static final int BYTE_MASK = 0xFF;
@@ -571,8 +567,7 @@ public final class IscriptExecutor {
         AnimationRunner runner = pool.getAnimationRunner();
 
         if (runner == null) {
-            runner = new AnimationRunner(pool.getAnimationState(), this.target, this.target,
-                                         this.game.getRandom(), RUNNER_RANDOM_SOURCE, Integer.MAX_VALUE);
+            runner = new AnimationRunner(pool.getAnimationState(), this.target, this.target, this.game.getRandom(), Integer.MAX_VALUE);
             pool.setAnimationRunner(runner);
         }
 

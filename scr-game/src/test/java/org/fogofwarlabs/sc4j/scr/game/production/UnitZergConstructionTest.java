@@ -3,7 +3,6 @@ package org.fogofwarlabs.sc4j.scr.game.production;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.DatTable;
@@ -248,7 +247,7 @@ final class UnitZergConstructionTest {
 
         GameMapScenario.setOverlays(map, new int[MAP_TILE_COUNT]);
 
-        Game game = Game.create(gameData, map, new LcgRandom(0));
+        Game game = Game.create(gameData, map, 0);
 
         game.getUnitSystem().initializeUnitPool(UNIT_CAPACITY);
         game.getSpriteSystem().initializeSpritePool(SPRITE_POOL_CAPACITY);

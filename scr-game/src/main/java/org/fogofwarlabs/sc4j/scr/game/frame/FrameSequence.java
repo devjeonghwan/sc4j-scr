@@ -1,19 +1,20 @@
 package org.fogofwarlabs.sc4j.scr.game.frame;
 
-import org.fogofwarlabs.sc4j.engine.game.frame.PhaseSchedule;
+import org.fogofwarlabs.sc4j.engine.game.tick.PhaseSchedule;
+import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayFrameRunner;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerSystem;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Holds the engine frame phases of one SC:R game in the native frame order ({@link Step}), which {@link Game#register}
+ * Holds the engine tick phases of one SC:R game in the native frame order ({@link Step}), which {@link Game#register}
  * registers as the mod's phase list together with the phase of the trigger system ({@link ScrTriggerSystem}), which runs
  * between {@link Step#FOLIAGE} and {@link Step#DISPLAY_CLOCK}.
  * <p>
- * The SC:R random gate follows the native scopes inside the engine's active range: the frame start restores it, the world
+ * The SC:R random gate (the generator's enable flag) follows the native scopes, independent of the engine's active range: the world
  * step opens and closes it around its phases ({@link GameFrame}), and the trigger system opens and closes it around the
- * trigger evaluation ({@link ReplayFrameRunner#updateTriggers()}). Setup frames run only the world step, as the native startup
+ * trigger evaluation ({@link ReplayFrameRunner#updateTriggers()}). Setup ticks run only the world step, as the native startup
  * frames do. The steps after the world step need the established frame caller ({@link Game#requireReplayFrameRunner()}).
  */
 public final class FrameSequence {
@@ -22,8 +23,7 @@ public final class FrameSequence {
      */
     public enum Step {
         /**
-         * Restores the random gate the frame started with and finishes the advance of the frame counter
-         * ({@link ReplayFrameRunner#startFrame()}).
+         * Advances the frame counter ({@link ReplayFrameRunner#startFrame()}).
          */
         FRAME_START(PhaseSchedule.RUNNING),
         /**
@@ -52,7 +52,7 @@ public final class FrameSequence {
         }
 
         /**
-         * @return when the engine frame runs the step
+         * @return when the engine tick runs the step
          */
         public @NotNull PhaseSchedule getSchedule() {
             return this.schedule;
@@ -62,7 +62,7 @@ public final class FrameSequence {
     /**
      * Runs one step of the frame sequence of a game.
      */
-    private static final class StepPhase implements org.fogofwarlabs.sc4j.engine.game.frame.FramePhase {
+    private static final class StepPhase implements TickPhase {
         private final @NotNull Game game;
         private final @NotNull Step step;
 
@@ -72,7 +72,7 @@ public final class FrameSequence {
         }
 
         /**
-         * @return the frames this phase runs in: the schedule of its step
+         * @return the ticks this phase runs in: the schedule of its step
          */
         @Override
         public @NotNull PhaseSchedule getSchedule() {
@@ -80,7 +80,7 @@ public final class FrameSequence {
         }
 
         /**
-         * Runs this phase of the current frame.
+         * Runs this phase of the current tick.
          *
          * @param game the game
          */
@@ -119,7 +119,8 @@ public final class FrameSequence {
      * @param step the step
      * @return the phase that runs the step
      */
-    public org.fogofwarlabs.sc4j.engine.game.frame.@NotNull FramePhase getPhase(@NotNull Step step) {
+    public @NotNull TickPhase getPhase(@NotNull Step step) {
+
         return this.phases[step.ordinal()];
     }
 }

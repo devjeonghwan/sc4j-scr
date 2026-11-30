@@ -1,6 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.replay;
 
-import org.fogofwarlabs.sc4j.engine.replay.ReplaySummary;
+import org.fogofwarlabs.sc4j.engine.file.GameFileSummary;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayHeader;
 import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
@@ -29,12 +29,12 @@ final class ScrReplayFormatTest {
     void read_summary_should_return_the_map_length_and_named_players_of_the_header() throws IOException {
         byte[] contents = GameTestResources.readAllBytes(GameTestResources.REPLAY_PVZ_JUDGEMENT_DAY);
         ReplayHeader header = ReplayFile.parse(contents).getHeader();
-        ReplaySummary summary = this.format.readSummary(contents);
+        GameFileSummary summary = this.format.readSummary(contents);
 
-        Assertions.assertTrue(this.format.isReplay(contents));
+        Assertions.assertTrue(this.format.matches(contents));
         Assertions.assertEquals("rep", this.format.getFileExtension());
         Assertions.assertEquals(header.getMap(), summary.getMapName());
-        Assertions.assertEquals(header.getFrames(), summary.getFrameCount());
+        Assertions.assertEquals(header.getFrames(), summary.getTick());
         Assertions.assertEquals(2, summary.getPlayerCount());
     }
 
@@ -42,9 +42,9 @@ final class ScrReplayFormatTest {
     void is_replay_should_refuse_content_of_another_kind() throws IOException {
         byte[] contents = GameTestResources.readAllBytes(GameTestResources.REPLAY_PVZ_JUDGEMENT_DAY);
 
-        Assertions.assertFalse(this.format.isReplay("SC4R engine replay".getBytes(StandardCharsets.US_ASCII)));
-        Assertions.assertFalse(this.format.isReplay(new byte[0]));
-        Assertions.assertFalse(this.format.isReplay(Arrays.copyOf(contents, TRUNCATED_LENGTH)));
+        Assertions.assertFalse(this.format.matches("SC4R engine replay".getBytes(StandardCharsets.US_ASCII)));
+        Assertions.assertFalse(this.format.matches(new byte[0]));
+        Assertions.assertFalse(this.format.matches(Arrays.copyOf(contents, TRUNCATED_LENGTH)));
         Assertions.assertThrows(IOException.class, () -> this.format.readSummary("not a replay".getBytes(StandardCharsets.US_ASCII)));
     }
 }

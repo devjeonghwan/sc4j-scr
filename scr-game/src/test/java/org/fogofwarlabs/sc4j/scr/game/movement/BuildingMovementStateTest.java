@@ -1,7 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.movement;
 
 import org.fogofwarlabs.sc4j.engine.movement.MovementFlags;
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.game.path.PathPool;
@@ -73,7 +72,7 @@ final class BuildingMovementStateTest {
 
     @Test
     void update_should_turn_building_turret_toward_waypoint_and_keep_vision_refresh() {
-        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), new LcgRandom(0));
+        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), 0);
 
         game.getPathSystem().setPathPool(new PathPool());
 
@@ -96,7 +95,7 @@ final class BuildingMovementStateTest {
 
     @Test
     void update_should_turn_bunker_without_vision_refresh() {
-        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), new LcgRandom(0));
+        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), 0);
 
         game.getPathSystem().setPathPool(new PathPool());
 
@@ -114,7 +113,7 @@ final class BuildingMovementStateTest {
 
     @Test
     void update_should_pin_turret_move_target_and_skip_heading_for_fixed_turret() {
-        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), new LcgRandom(0));
+        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), 0);
 
         game.getPathSystem().setPathPool(new PathPool());
 

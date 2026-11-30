@@ -1,7 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.unit.finder;
 
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.OrdersDat;
@@ -214,7 +213,7 @@ final class UnitPositioningTest {
         Arrays.fill(flags, WALKABLE_TILE);
 
         GameMap map = new GameMap(PLACEMENT_MAP_DIMENSION, PLACEMENT_MAP_DIMENSION, TILESET, new int[PLACEMENT_MAP_TILE_COUNT], flags);
-        Game game = Game.create(gameData, map, new LcgRandom(0));
+        Game game = Game.create(gameData, map, 0);
 
         game.getUnitSystem().initializeUnitPool(PLACEMENT_UNIT_CAPACITY);
         game.initializeUnitSpatialIndex();
@@ -423,7 +422,7 @@ final class UnitPositioningTest {
 
     @Test
     void set_movement_destination_should_apply_first_order_liftability_to_movement_flags() {
-        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), new LcgRandom(0));
+        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), 0);
         byte[] expected = HexFormat.of().parseHex(
                 "c1e1e1e1c1c1e1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1e1e1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1e1e1c1c1c1e1c1c1c1c1c1c1c1" +
                 "c1c1c1c1e1e1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1" +
@@ -550,7 +549,7 @@ final class UnitPositioningTest {
 
         Assertions.assertEquals(inputs.length * UNIT_RECORD_SIZE, captured.length);
 
-        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), new LcgRandom(0));
+        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), 0);
 
         for (int caseIndex = 0; caseIndex < inputs.length; caseIndex++) {
             int[] input = inputs[caseIndex];
@@ -579,7 +578,7 @@ final class UnitPositioningTest {
 
     @Test
     void move_should_relocate_constructed_hidden_marine_before_spatial_registration() {
-        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), new LcgRandom(0));
+        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), 0);
 
         game.getUnitSystem().initializeUnitPool(MOVE_UNIT_CAPACITY);
         game.getSpriteSystem().initializeSpritePool(MOVE_SPRITE_CAPACITY);
@@ -633,7 +632,7 @@ final class UnitPositioningTest {
     @Test
     void is_terrain_point_walkable_should_keep_tile_flag_precedence_and_signed_division() {
         int[] flags = new int[MAP_TILE_COUNT];
-        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT], flags), new LcgRandom(0));
+        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT], flags), 0);
 
         GameMapScenario.setFlags(game.getMap(), 0, CREEP_TILE);
 

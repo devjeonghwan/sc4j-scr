@@ -1,11 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.game.replay;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.command.CommandRecorder;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
-import org.fogofwarlabs.sc4j.engine.controller.ControllerCommandSource;
-import org.fogofwarlabs.sc4j.engine.controller.ControllerSource;
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
+import org.fogofwarlabs.sc4j.engine.simulation.TickRecorder;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
@@ -47,6 +44,7 @@ import java.nio.ByteOrder;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
+import java.util.function.LongSupplier;
 import java.util.stream.Collectors;
 
 /**
@@ -245,7 +243,7 @@ final class ReplaySessionTest {
      */
     private static @NotNull Game createGame(boolean ready) {
         // The map keeps expanded terrain flags, which the Sync records of replay playback hash.
-        Game state = Game.create(null, new GameMap(1, 1, 0, new int[1], new int[1]), new LcgRandom(FIXTURE_SEED));
+        Game state = Game.create(null, new GameMap(1, 1, 0, new int[1], new int[1]), FIXTURE_SEED);
 
         state.getRandom().setEnabled(0);
 
@@ -474,7 +472,7 @@ final class ReplaySessionTest {
     }
 
     @Test
-    void step_should_keep_successful_commands_and_retry_only_the_failing_command() throws IOException {
+    void step_should_keep_successful_commands_and_fail_the_tick_at_the_failing_command() throws IOException {
         ReplayFile replay = createReplay(REPLAY_FRAMES);
         Game state = createGame(true);
         List<ReplayCommand> attempts = new ArrayList<>();
@@ -493,20 +491,23 @@ final class ReplaySessionTest {
                                                   },
                                                   createFrameRunner(state));
 
-        for (int attempt = 0; attempt < 2; attempt++) {
-            Assertions.assertSame(failure, Assertions.assertThrows(IllegalStateException.class, () -> session.step(GameSpeed.FASTEST_DURATION)));
-            Assertions.assertEquals(1, session.getNextCommandIndex());
-            Assertions.assertEquals(0, state.getCurrentFrame());
-            Assertions.assertEquals(0, state.getRandom().getEnabled());
-            Assertions.assertEquals(2 + attempt, state.getRandom().getTotalRandomCounts());
+        Assertions.assertSame(failure, Assertions.assertThrows(IllegalStateException.class, () -> session.step(GameSpeed.FASTEST_DURATION)));
+        Assertions.assertEquals(1, session.getNextCommandIndex());
+        Assertions.assertEquals(0, state.getCurrentFrame());
+        Assertions.assertEquals(0, state.getRandom().getEnabled());
+        Assertions.assertEquals(2, state.getRandom().getTotalRandomCounts());
+        Assertions.assertTrue(session.getSimulation().isFailed(), "a failed command fails the tick");
 
-            ProductionStatistics statisticsAfterCommandFailure = state.getPlayerTable().getProductionStatistics();
+        ProductionStatistics statisticsAfterCommandFailure = state.getPlayerTable().getProductionStatistics();
 
-            Assertions.assertNotNull(statisticsAfterCommandFailure);
-            Assertions.assertEquals(1, statisticsAfterCommandFailure.getSampleCount());
-        }
+        Assertions.assertNotNull(statisticsAfterCommandFailure);
+        Assertions.assertEquals(1, statisticsAfterCommandFailure.getSampleCount());
 
-        Assertions.assertEquals(List.of(replay.getCommands().get(0), replay.getCommands().get(1), replay.getCommands().get(1)), attempts);
+        long failedHash = state.computeStateHash();
+
+        Assertions.assertThrows(IllegalStateException.class, () -> session.step(GameSpeed.FASTEST_DURATION));
+        Assertions.assertEquals(failedHash, state.computeStateHash());
+        Assertions.assertEquals(List.of(replay.getCommands().get(0), replay.getCommands().get(1)), attempts);
     }
 
     @Test
@@ -922,43 +923,24 @@ final class ReplaySessionTest {
     }
 
     @Test
-    void get_controller_should_name_the_source_of_the_recorded_stream() throws IOException {
-        ReplayFile replay = createReplay(REPLAY_FRAMES);
-        Game live = createGame(true);
-        Game playback = createGame(true);
-
-        playback.setReplayPlayback(true);
-
-        ReplaySession liveSession = new ReplaySession(live, replay, (currentState, command) -> {
-        }, createFrameRunner(live));
-        ReplaySession playbackSession = new ReplaySession(playback, replay, (currentState, command) -> {
-        }, createFrameRunner(playback));
-
-        Assertions.assertEquals(ControllerSource.HUMAN, liveSession.getController().getSource());
-        Assertions.assertEquals(ControllerSource.REPLAY, playbackSession.getController().getSource());
-
-        liveSession.setControllerSource(ControllerSource.NETWORK);
-
-        Assertions.assertEquals(ControllerSource.NETWORK, liveSession.getController().getSource());
-    }
-
-    @Test
-    void set_command_source_should_hand_every_record_over_once_through_the_given_source() throws IOException {
+    void step_should_hand_every_record_once_to_the_recorder_of_the_simulation() throws IOException {
         ReplayFile replay = createReplay(REPLAY_FRAMES);
         Game state = createGame(true);
         List<ReplayCommand> delivered = new ArrayList<>();
         List<Object> recorded = new ArrayList<>();
+        List<Integer> recordedTicks = new ArrayList<>();
         ReplaySession session = new ReplaySession(state, replay, (currentState, command) -> delivered.add(command), createFrameRunner(state));
-        ControllerCommandSource source = new ControllerCommandSource(List.of(session.getController()));
 
-        source.setRecorder(new CommandRecorder() {
+        session.getSimulation().setRecorder(new TickRecorder() {
             /**
-             * Called at the command point of a game loop, before the loop's commands.
+             * Records the tick that runs: called at its command point, before its commands.
              *
-             * @param game the game, in its state after the previous loop
+             * @param tick     the tick
+             * @param tickHash supplies the state hash of the tick, computed only when called
              */
             @Override
-            public void startLoop(org.fogofwarlabs.sc4j.engine.game.@NotNull Game game) {
+            public void recordTick(int tick, @NotNull LongSupplier tickHash) {
+                recordedTicks.add(tick);
             }
 
             /**
@@ -975,14 +957,10 @@ final class ReplaySessionTest {
             }
         });
 
-        Assertions.assertThrows(IllegalArgumentException.class, () -> session.setCommandSource(new ControllerCommandSource(List.of())));
-
-        session.setCommandSource(source);
-
-        Assertions.assertSame(source, session.getCommandSource());
-        Assertions.assertNull(state.getEngineGame().getFrameRunner().getCommandSource(), "the engine frame asks no command source");
+        Assertions.assertSame(session, session.getSimulation().getInputs());
         Assertions.assertThrows(UnsupportedOperationException.class, () -> session.step(GameSpeed.FASTEST_DURATION));
         Assertions.assertEquals(replay.getCommands(), delivered);
-        Assertions.assertEquals(replay.getCommands(), recorded, "every record went through the given source once");
+        Assertions.assertEquals(replay.getCommands(), recorded, "every record went to the recorder once, at the command point");
+        Assertions.assertEquals(List.of(0), recordedTicks);
     }
 }

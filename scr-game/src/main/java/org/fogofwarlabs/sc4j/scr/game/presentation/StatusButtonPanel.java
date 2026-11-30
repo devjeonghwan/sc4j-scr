@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.presentation;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.base.io.AuditedResourceUtils;
+import org.fogofwarlabs.sc4j.base.io.DigestUtils;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.jetbrains.annotations.NotNull;
@@ -458,7 +458,7 @@ public final class StatusButtonPanel {
                              long @NotNull [] buttonData,
                              int @NotNull [] references,
                              long @NotNull [] tooltipValues) {
-        this.rootIdentity = switch (AuditedResourceUtils.computeSha256(definition)) {
+        this.rootIdentity = switch (DigestUtils.sha256Hex(definition)) {
             case DEFAULT_DEFINITION_DIGEST -> DEFAULT_ROOT_IDENTITY;
             case REPLAY_DEFINITION_DIGEST -> REPLAY_ROOT_IDENTITY;
             default -> throw Exceptions.newUnsupportedOperationException("Native status panel requires an audited installed asset.");

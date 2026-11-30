@@ -156,7 +156,7 @@ final class LarvaSpawnerTest {
     @Test
     void update_primary_should_invalidate_retained_path_without_recycling_when_returning() throws IOException {
         try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
-            Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), new LcgRandom(0));
+            Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), 0);
             PathPool paths = new PathPool();
 
             game.getPathSystem().setPathPool(paths);
@@ -205,7 +205,7 @@ final class LarvaSpawnerTest {
     @Test
     void update_primary_should_reject_missing_path_storage_before_changing_larva_target() throws IOException {
         try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
-            Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), new LcgRandom(0));
+            Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), 0);
             Unit parent = UnitTestUtils.createUnit(PARENT_POOL_INDEX);
 
             parent.setUnitId(ScrUnitIds.ZERG_HATCHERY);
@@ -262,7 +262,7 @@ final class LarvaSpawnerTest {
                     flags[tileIndex] = caseIndex % CREEP_CASE_INTERVAL == 0 ? WALKABLE_CREEP_TILE : TILE_PALETTE[random >>> TILE_PALETTE_SHIFT];
                 }
 
-                Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT], flags), new LcgRandom(0));
+                Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT], flags), 0);
                 int[] result = {UNCHANGED_RESULT_X, UNCHANGED_RESULT_Y};
 
                 Assertions.assertEquals(expected, game.getLarvaSpawner().findPosition(parent, result), "case=" + caseIndex);
@@ -284,8 +284,8 @@ final class LarvaSpawnerTest {
 
             Arrays.fill(flags, WALKABLE_CREEP_TILE);
 
-            LcgRandom random = new LcgRandom(0);
-            Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT], flags), random);
+            Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT], flags), 0);
+            LcgRandom random = game.getRandom();
 
             for (int caseIndex = 0; caseIndex < caseCount; caseIndex++) {
                 int parentType = input.getInt();

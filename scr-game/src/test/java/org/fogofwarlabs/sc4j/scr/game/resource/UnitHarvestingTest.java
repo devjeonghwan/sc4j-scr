@@ -2,7 +2,6 @@ package org.fogofwarlabs.sc4j.scr.game.resource;
 
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameFrameScenario;
@@ -195,7 +194,7 @@ final class UnitHarvestingTest {
 
     @Test
     void gas_entry_keeps_claim_and_hidden_death_releases_it_before_final_recycling() throws IOException {
-        Game game = Game.create(gameData, new GameMap(SMALL_MAP_DIMENSION, SMALL_MAP_DIMENSION, 0, new int[SMALL_MAP_TILE_COUNT]), new LcgRandom(0));
+        Game game = Game.create(gameData, new GameMap(SMALL_MAP_DIMENSION, SMALL_MAP_DIMENSION, 0, new int[SMALL_MAP_TILE_COUNT]), 0);
 
         game.getUnitSystem().initializeUnitPool(GAS_ENTRY_UNIT_CAPACITY);
         game.initializeOrderPool(SMALL_ORDER_CAPACITY);
@@ -308,7 +307,7 @@ final class UnitHarvestingTest {
 
     @Test
     void update_primary_should_run_interruption_before_countdown_and_share_hidden_gas_countdown() {
-        Game game = Game.create(gameData, new GameMap(SMALL_MAP_DIMENSION, SMALL_MAP_DIMENSION, 0, new int[SMALL_MAP_TILE_COUNT]), new LcgRandom(0));
+        Game game = Game.create(gameData, new GameMap(SMALL_MAP_DIMENSION, SMALL_MAP_DIMENSION, 0, new int[SMALL_MAP_TILE_COUNT]), 0);
 
         game.initializeOrderPool(SMALL_ORDER_CAPACITY);
 
@@ -356,7 +355,7 @@ final class UnitHarvestingTest {
     void gather_resources_should_carry_remaining_minerals_and_request_death_of_exhausted_field() {
         for (int available : MINERAL_AMOUNTS) {
             Game game = Game.create(gameData, new GameMap(SMALL_MAP_DIMENSION, SMALL_MAP_DIMENSION, 0, new int[SMALL_MAP_TILE_COUNT]),
-                                    new LcgRandom(1));
+                                    1);
 
             game.getSpriteSystem().initializeImagePool(LARGE_IMAGE_CAPACITY);
             game.initializeOrderPool(ORDER_CAPACITY);
@@ -404,7 +403,7 @@ final class UnitHarvestingTest {
 
     @Test
     void remove_target_references_should_clear_targets_and_queued_orders_but_keep_saved_position() {
-        Game game = Game.create(gameData, new GameMap(SMALL_MAP_DIMENSION, SMALL_MAP_DIMENSION, 0, new int[SMALL_MAP_TILE_COUNT]), new LcgRandom(0));
+        Game game = Game.create(gameData, new GameMap(SMALL_MAP_DIMENSION, SMALL_MAP_DIMENSION, 0, new int[SMALL_MAP_TILE_COUNT]), 0);
 
         game.initializeOrderPool(ORDER_CAPACITY);
 
@@ -455,7 +454,7 @@ final class UnitHarvestingTest {
         for (int refineryType : new int[]{ScrUnitIds.TERRAN_REFINERY, ScrUnitIds.ZERG_EXTRACTOR, ScrUnitIds.PROTOSS_ASSIMILATOR}) {
             for (int available : GAS_AMOUNTS) {
                 Game game = Game.create(gameData, new GameMap(SMALL_MAP_DIMENSION, SMALL_MAP_DIMENSION, 0, new int[SMALL_MAP_TILE_COUNT]),
-                                        new LcgRandom(1));
+                                        1);
 
                 game.getSpriteSystem().initializeImagePool(IMAGE_CAPACITY);
 
@@ -502,7 +501,7 @@ final class UnitHarvestingTest {
 
     @Test
     void gas_claim_uses_harvest_order_and_wait_cancellation_unlinks_both_ends() {
-        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), new LcgRandom(0));
+        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), 0);
 
         game.initializeOrderPool(ORDER_CAPACITY);
 
@@ -568,7 +567,7 @@ final class UnitHarvestingTest {
 
     @Test
     void is_active_depot_should_accept_incomplete_hatchery_only_during_building_morph() {
-        Game game = Game.create(gameData, new GameMap(SMALL_MAP_DIMENSION, SMALL_MAP_DIMENSION, 0, new int[SMALL_MAP_TILE_COUNT]), new LcgRandom(0));
+        Game game = Game.create(gameData, new GameMap(SMALL_MAP_DIMENSION, SMALL_MAP_DIMENSION, 0, new int[SMALL_MAP_TILE_COUNT]), 0);
         Unit hatchery = UnitTestUtils.createUnit(1);
 
         hatchery.setUnitId(ScrUnitIds.ZERG_HATCHERY);
@@ -665,7 +664,7 @@ final class UnitHarvestingTest {
 
     @Test
     void return_minerals_should_deposit_and_resume_saved_target_with_hatchery_side_updates() {
-        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), new LcgRandom(0));
+        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), 0);
 
         game.initializeOrderPool(ORDER_CAPACITY);
         game.getSpriteSystem().initializeImagePool(SMALL_IMAGE_CAPACITY);
@@ -729,7 +728,7 @@ final class UnitHarvestingTest {
 
     @Test
     void reset_harvest_collision_should_move_behind_new_harvest_order_without_clearing_gathering() {
-        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), new LcgRandom(0));
+        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), 0);
 
         game.initializeOrderPool(ORDER_CAPACITY);
 
@@ -770,7 +769,7 @@ final class UnitHarvestingTest {
 
     @Test
     void target_movement_uses_bounding_box_range_and_keeps_existing_border_destination() {
-        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), new LcgRandom(0));
+        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), 0);
         Unit worker = UnitTestUtils.createUnit(1);
 
         worker.setUnitId(ScrUnitIds.PROTOSS_PROBE);
@@ -809,7 +808,7 @@ final class UnitHarvestingTest {
 
     @Test
     void mineral_wait_claims_unoccupied_field_and_activates_mining_before_interruption_orders() {
-        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), new LcgRandom(0));
+        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), 0);
 
         game.initializeOrderPool(ORDER_CAPACITY);
 
@@ -899,7 +898,7 @@ final class UnitHarvestingTest {
 
     @Test
     void move_to_minerals_should_retain_mineral_target_and_queue_collision_reset_once() {
-        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), new LcgRandom(0));
+        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), 0);
 
         game.initializeOrderPool(ORDER_CAPACITY);
         game.getPathSystem().setPathPool(new PathPool());

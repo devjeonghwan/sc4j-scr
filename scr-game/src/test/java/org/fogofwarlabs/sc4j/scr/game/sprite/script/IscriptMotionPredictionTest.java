@@ -1,6 +1,5 @@
 package org.fogofwarlabs.sc4j.scr.game.sprite.script;
 
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.game.movement.MovementCheck;
@@ -72,7 +71,7 @@ final class IscriptMotionPredictionTest {
         Assertions.assertEquals(PREDICTION_CAPTURE_HASH, MovementCheck.formatDigest(capture));
 
         ByteBuffer records = ByteBuffer.wrap(capture).order(ByteOrder.LITTLE_ENDIAN);
-        Game game = Game.create(gameData, new GameMap(LARGE_MAP_DIMENSION, LARGE_MAP_DIMENSION, 0, new int[LARGE_MAP_TILE_COUNT]), new LcgRandom(0));
+        Game game = Game.create(gameData, new GameMap(LARGE_MAP_DIMENSION, LARGE_MAP_DIMENSION, 0, new int[LARGE_MAP_TILE_COUNT]), 0);
         IscriptMotionPrediction prediction = new IscriptMotionPrediction();
 
         for (int caseIndex = 0; caseIndex < PREDICTION_CASE_COUNT; caseIndex++) {

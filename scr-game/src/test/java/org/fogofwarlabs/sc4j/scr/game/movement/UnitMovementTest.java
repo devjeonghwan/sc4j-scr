@@ -3,7 +3,6 @@ package org.fogofwarlabs.sc4j.scr.game.movement;
 import org.fogofwarlabs.sc4j.engine.movement.MovementFlags;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.DatSchema;
@@ -181,7 +180,7 @@ final class UnitMovementTest {
     @Test
     void update_should_start_iscript_path_after_user_order_delay() {
         Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]),
-                                new LcgRandom(START_PATH_RANDOM_SEED));
+                                START_PATH_RANDOM_SEED);
 
         game.getPathSystem().setPathPool(new PathPool());
         game.getPathSystem().setUnitPath(new UnitPath());
@@ -222,7 +221,7 @@ final class UnitMovementTest {
 
     @Test
     void update_should_cancel_changed_path_when_new_destination_is_already_reached() {
-        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), new LcgRandom(0));
+        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), 0);
 
         game.getPathSystem().setPathPool(new PathPool());
         game.getPathSystem().setUnitPath(new UnitPath());
@@ -259,7 +258,7 @@ final class UnitMovementTest {
     @Test
     void update_should_keep_collision_while_order_or_animation_prevents_unstacking() {
         for (int protectedStatus : new int[]{UnitStatusFlags.ORDER_NOT_INTERRUPTIBLE, UnitStatusFlags.ISCRIPT_NO_BREAK, 0}) {
-            Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), new LcgRandom(0));
+            Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), 0);
 
             game.getUnitSystem().initializeUnitPool(COLLISION_UNIT_COUNT);
             game.initializeUnitSpatialIndex();
@@ -317,7 +316,7 @@ final class UnitMovementTest {
         Assertions.assertEquals(STATIONARY_STATE_CAPTURE_HASH, MovementCheck.formatDigest(capture));
 
         ByteBuffer records = ByteBuffer.wrap(capture).order(ByteOrder.LITTLE_ENDIAN);
-        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), new LcgRandom(0));
+        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), 0);
 
         game.getUnitSystem().initializeUnitPool(1);
         game.initializeUnitSpatialIndex();
@@ -382,7 +381,7 @@ final class UnitMovementTest {
         Assertions.assertEquals(ARRIVAL_STATE_CAPTURE_HASH, MovementCheck.formatDigest(capture));
 
         ByteBuffer records = ByteBuffer.wrap(capture).order(ByteOrder.LITTLE_ENDIAN);
-        Game game = Game.create(gameData, new GameMap(1, 1, 0, new int[1]), new LcgRandom(0));
+        Game game = Game.create(gameData, new GameMap(1, 1, 0, new int[1]), 0);
 
         for (int caseIndex = 0; caseIndex < ARRIVAL_CASE_COUNT; caseIndex++) {
             Unit unit = UnitTestUtils.createUnit(1);
@@ -428,7 +427,7 @@ final class UnitMovementTest {
         Assertions.assertEquals(MOTION_COMMIT_CAPTURE_HASH, MovementCheck.formatDigest(capture));
 
         ByteBuffer records = ByteBuffer.wrap(capture).order(ByteOrder.LITTLE_ENDIAN);
-        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), new LcgRandom(0));
+        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), 0);
 
         game.getUnitSystem().initializeUnitPool(1);
         game.initializeUnitSpatialIndex();
@@ -484,7 +483,7 @@ final class UnitMovementTest {
 
     @Test
     void matches_native_initial_movement_state_cases() throws NoSuchAlgorithmException {
-        Game game = Game.create(gameData, new GameMap(1, 1, 0, new int[1]), new LcgRandom(0));
+        Game game = Game.create(gameData, new GameMap(1, 1, 0, new int[1]), 0);
         MessageDigest digest = MessageDigest.getInstance(MovementCheck.DIGEST_ALGORITHM);
         byte[] contents = new byte[MovementCheck.UNIT_CAPTURE_SIZE];
         int count = 0;
@@ -560,7 +559,7 @@ final class UnitMovementTest {
 
     @Test
     void update_should_dispatch_new_worker_then_throw_at_unsupported_unstacking() {
-        Game game = Game.create(gameData, new GameMap(1, 1, 0, new int[1]), new LcgRandom(0));
+        Game game = Game.create(gameData, new GameMap(1, 1, 0, new int[1]), 0);
         Unit unit = UnitTestUtils.createUnit(1);
 
         unit.setSprite(SpriteScenario.createSprite(WORKER_SPRITE_TYPE, WORKER_POSITION, WORKER_POSITION, WORKER_ELEVATION));
@@ -597,7 +596,7 @@ final class UnitMovementTest {
 
     @Test
     void update_should_keep_inert_states_and_return_zero_only_for_hidden_or_zero_source() {
-        Game game = Game.create(gameData, new GameMap(1, 1, 0, new int[1]), new LcgRandom(0));
+        Game game = Game.create(gameData, new GameMap(1, 1, 0, new int[1]), 0);
         Unit unit = UnitTestUtils.createUnit(1);
 
         for (int movementState : new int[]{MovementStates.LUMP, MovementStates.HIDDEN, MovementStates.FAKE_FLYER, 36, 255}) {
@@ -710,7 +709,7 @@ final class UnitMovementTest {
     @Test
     void matches_native_clear_state_twelve_cases() throws Exception {
         GameMap map = WalkableTerrainScenario.createWalkableMap(WALKABLE_MAP_DIMENSION);
-        Game game = Game.create(gameData, map, new LcgRandom(0));
+        Game game = Game.create(gameData, map, 0);
 
         game.getUnitSystem().initializeUnitPool(1);
         game.initializeUnitSpatialIndex();
@@ -800,7 +799,7 @@ final class UnitMovementTest {
 
         Assertions.assertEquals(135, count);
 
-        Game game = Game.create(gameData, new GameMap(LARGE_MAP_DIMENSION, LARGE_MAP_DIMENSION, 0, new int[LARGE_MAP_TILE_COUNT]), new LcgRandom(0));
+        Game game = Game.create(gameData, new GameMap(LARGE_MAP_DIMENSION, LARGE_MAP_DIMENSION, 0, new int[LARGE_MAP_TILE_COUNT]), 0);
 
         game.getUnitSystem().initializeUnitPool(UnitPool.CLASSIC_UNIT_CAPACITY);
         game.initializeUnitSpatialIndex();

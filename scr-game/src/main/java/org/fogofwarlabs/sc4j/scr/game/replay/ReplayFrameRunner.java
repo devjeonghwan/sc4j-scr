@@ -1,8 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.game.replay;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.game.frame.FrameRunner;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrSimulationPlugins;
+import org.fogofwarlabs.sc4j.scr.game.frame.FrameSequence;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameExecutionScope;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameFrame;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
@@ -13,9 +13,11 @@ import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerContext;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Executes the established regular replay caller after its recorded-command scope: one engine frame
- * ({@link FrameRunner#runFrame()}) whose phases are the game's frame sequence; the caller supplies the controls of the
- * steps after the world step. Startup phases and host scheduling are supplied by the caller.
+ * Holds the controls of the native frame of an engine tick and runs the steps of the game's frame sequence ({@link FrameSequence}) after the
+ * world step. The tick's inputs ({@link ReplaySession}) decide at the tick's command point, after the commands, whether the tick runs a frame
+ * ({@link #prepareFrame}) or none ({@link #skipFrame}): a frame runs while the trigger phase gate is open and pauses the engine tick while it
+ * is set, and a game loop without a frame pauses the engine tick and skips the steps that run while paused. Startup phases and host
+ * scheduling are supplied by the caller.
  */
 public final class ReplayFrameRunner {
     private static final int VIEWPORT_VALUE_COUNT = 4;
@@ -42,7 +44,7 @@ public final class ReplayFrameRunner {
     private boolean replayFlag;
     private int gameSpeedOption;
 
-    private int randomGateBeforeFrame;
+    private boolean frameRuns;
     private int phaseGate;
     private int enabledWhileGated;
     private int displaySeconds;
@@ -97,10 +99,10 @@ public final class ReplayFrameRunner {
         this.replayFlag      = true;
         this.gameSpeedOption = -1;
 
-        this.randomGateBeforeFrame = 0;
-        this.phaseGate             = 0;
-        this.enabledWhileGated     = 0;
-        this.displaySeconds        = initialDisplaySeconds;
+        this.frameRuns         = false;
+        this.phaseGate         = 0;
+        this.enabledWhileGated = 0;
+        this.displaySeconds    = initialDisplaySeconds;
 
         game.setTriggerContext(triggerContext);
         game.setReplayFrameRunner(this);
@@ -126,6 +128,14 @@ public final class ReplayFrameRunner {
      */
     public boolean isPaused() {
         return this.triggerContext.getPhaseGate() != 0;
+    }
+
+    /**
+     * @return {@code true} if the current tick runs a frame, paused or not ({@link #prepareFrame}), {@code false} if it runs none
+     *         ({@link #skipFrame})
+     */
+    public boolean isFrameRunning() {
+        return this.frameRuns;
     }
 
     /**
@@ -159,7 +169,7 @@ public final class ReplayFrameRunner {
      * @throws UnsupportedOperationException if the world, selection, execution scope, production statistics or foliage state is not established
      */
     public void prepareCommands() {
-        if (this.game.getEngineGame().getFrameRunner().isFailed()) {
+        if (this.game.getEngineGame().getTickRunner().isFailed()) {
             throw Exceptions.newIllegalStateException("The native replay caller stopped during a partially applied frame.");
         }
 
@@ -172,32 +182,40 @@ public final class ReplayFrameRunner {
     }
 
     /**
-     * Advances the represented frame and trigger phases in their established order: one engine frame, paused while the trigger phase gate
-     * is set, whose steps ({@link org.fogofwarlabs.sc4j.scr.game.frame.FrameSequence}) use this caller's controls. A failed partial frame
-     * fails the engine frame runner and cannot be retried as though it had completed.
+     * Prepares the frame of the current tick at its command point, after the commands: the frame runs in the established order of its
+     * steps, the engine tick paused while the trigger phase gate is set, with this caller's controls. A failed partial frame fails the engine
+     * tick runner and cannot be retried as though it had completed.
      *
      * @param elapsedHostTicks the measured DWORD difference supplied to the unit phase
+     * @throws IllegalStateException         if an earlier frame stopped part way
      * @throws UnsupportedOperationException if the production statistics, the foliage or the execution scope is not initialized
      */
-    public void advance(int elapsedHostTicks) {
+    public void prepareFrame(int elapsedHostTicks) {
         this.prepareCommands();
 
-        this.randomGateBeforeFrame = this.game.getRandom().getEnabled();
-        this.phaseGate             = this.triggerContext.getPhaseGate() | this.triggerPhaseGate;
-        this.enabledWhileGated     = this.triggerContext.getTriggersEnabledWhileGated() | this.triggersEnabledWhileGated;
+        this.frameRuns         = true;
+        this.phaseGate         = this.triggerContext.getPhaseGate() | this.triggerPhaseGate;
+        this.enabledWhileGated = this.triggerContext.getTriggersEnabledWhileGated() | this.triggersEnabledWhileGated;
 
         this.game.getEngineGame().getClock().setPaused(this.triggerContext.getPhaseGate() != 0);
         this.frame.prepare(elapsedHostTicks, this.viewport, this.instructionLimit);
-        this.game.getEngineGame().getFrameRunner().runFrame();
     }
 
     /**
-     * Runs the frame start step: restores the random gate the frame started with, which the engine frame opened, and finishes the advance of
-     * the frame counter ({@link Game#finishFrameAdvance()}).
+     * Makes the current tick run no frame, at its command point: a game loop that ended the game or that the paused replay viewer runs. The
+     * engine tick is paused and the steps that run while paused (the trigger and display clock steps) do nothing.
+     */
+    public void skipFrame() {
+        this.frameRuns = false;
+
+        this.game.getEngineGame().getClock().setPaused(true);
+    }
+
+    /**
+     * Runs the frame start step: advances the frame counter ({@link Game#advanceFrame()}).
      */
     public void startFrame() {
-        this.game.getRandom().setEnabled(this.randomGateBeforeFrame);
-        this.game.finishFrameAdvance();
+        this.game.advanceFrame();
     }
 
     /**
@@ -219,9 +237,14 @@ public final class ReplayFrameRunner {
     /**
      * Runs the trigger step, also while paused, for the game's trigger system ({@link ScrTriggerSystem#run}): the trigger evaluation with the
      * phase gate of this frame in the frame phase of the execution scope, with the random generator enabled, which it leaves disabled. The
-     * simulation plugins start the frame first, in the same scope ({@link ScrSimulationPlugins#startFrame()}).
+     * simulation plugins start the frame first, in the same scope ({@link ScrSimulationPlugins#startFrame()}). A tick without a frame
+     * ({@link #skipFrame}) runs no trigger step.
      */
     public void updateTriggers() {
+        if (!this.frameRuns) {
+            return;
+        }
+
         this.game.getRandom().setEnabled(1);
 
         GameExecutionScope scope = this.game.requireExecutionScope();
@@ -252,9 +275,14 @@ public final class ReplayFrameRunner {
     }
 
     /**
-     * Runs the display clock step, also while paused: refreshes the display state when the second of the display clock changes.
+     * Runs the display clock step, also while paused: refreshes the display state when the second of the display clock changes. A tick without
+     * a frame ({@link #skipFrame}) runs no display clock step.
      */
     public void updateDisplayClock() {
+        if (!this.frameRuns) {
+            return;
+        }
+
         int seconds = Integer.divideUnsigned(this.game.getCurrentFrame() * this.recordedFrameDuration, MILLISECONDS_PER_SECOND);
 
         if (seconds != this.displaySeconds) {
@@ -272,7 +300,8 @@ public final class ReplayFrameRunner {
     public int computeStateHash(int hash) {
         hash = HASH_MULTIPLIER * hash + this.recordedFrameDuration;
         hash = HASH_MULTIPLIER * hash + this.displaySeconds;
-        hash = HASH_MULTIPLIER * hash + (this.game.getEngineGame().getFrameRunner().isFailed() ? 1 : 0);
+        hash = HASH_MULTIPLIER * hash + (this.game.getEngineGame().getTickRunner().isFailed() ? 1 : 0);
+
         hash = HASH_MULTIPLIER * hash + (this.foliageEnabled ? 1 : 0);
         hash = HASH_MULTIPLIER * hash + this.instructionLimit;
         hash = HASH_MULTIPLIER * hash + this.triggerPhaseGate;

@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.game.state;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.io.AuditedResourceUtils;
+import org.fogofwarlabs.sc4j.base.io.DigestUtils;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationLibrary;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationProgram;
 import org.fogofwarlabs.sc4j.engine.content.table.GameContent;
@@ -1443,7 +1444,7 @@ public final class GameData implements AutoCloseable {
             for (int resourceIndex = 0; resourceIndex < resourceNames.length; resourceIndex++) {
                 String path = "SD/game/consoles/" + consoleRaces[raceIndex] + "/" + resourceNames[resourceIndex] + ".DDS";
                 byte[] contents = this.storage.readFile(path);
-                String actualDigest = AuditedResourceUtils.computeSha256(contents);
+                String actualDigest = DigestUtils.sha256Hex(contents);
 
                 if (!actualDigest.equals(resourceDigests[resourceIndex])) {
                     throw Exceptions.newUnsupportedOperationException("Unaudited replay progress texture: {0}, {1}", path, actualDigest);
@@ -1493,8 +1494,8 @@ public final class GameData implements AutoCloseable {
     public byte @NotNull [] @NotNull [] loadReplayLabelsLocalization() throws IOException {
         byte[] indexedContents = this.storage.readFile("locales/enUS/Assets/rez/stat_txt.json");
         byte[] namedContents = this.storage.readFile("locales/enUS/Assets/rez/gluAll.json");
-        String indexedDigest = AuditedResourceUtils.computeSha256(indexedContents);
-        String namedDigest = AuditedResourceUtils.computeSha256(namedContents);
+        String indexedDigest = DigestUtils.sha256Hex(indexedContents);
+        String namedDigest = DigestUtils.sha256Hex(namedContents);
 
         if (!indexedDigest.equals("94dd1c99158b2c11cb20758e7c09fa925a1ab936165b9517acdc8ff8d6e41713") ||
             !namedDigest.equals("c7360bd51ec77fd297e2cc31d6434f731963ad6940adac70ed859323ce226d1f")) {

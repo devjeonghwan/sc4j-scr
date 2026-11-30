@@ -4,7 +4,6 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.scr.content.ScrNativeIds;
 import org.fogofwarlabs.sc4j.scr.core.GameSettings;
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqArchive;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
@@ -12,6 +11,7 @@ import org.fogofwarlabs.sc4j.scr.game.path.PathPool;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
+import org.fogofwarlabs.sc4j.scr.game.replay.WorldStart;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -20,18 +20,19 @@ import java.io.IOException;
 
 /**
  * Holds the explicit inputs a game is created from: the game data, the map, the scenario the map was built from, the archive of the map file,
- * the replay the game runs, the random generator in its initial state, the C runtime generator in its initial state, the setup seed, the game
- * options, the rules version, the cheat option, the pool limits and the players.
+ * the replay the game runs, the random seed (the initial state of the game's random generator), the C runtime generator in its initial state,
+ * the setup seed, the game options, the rules version, the cheat option, the pool limits, the players and the inputs of the world start.
  * <p>
- * {@link Game#create(GameSetup)} creates the engine game of the setup ({@link #createEngineSetup()}), whose SC:R game
- * system applies the rules version, the cheat option, the limits (creating the object pools) and the players. The setup
- * seed and the game options are inputs of the ordered world initialization ({@link GameLoader}), which establishes them
- * in sequence; a setup alone does not run that initialization.
+ * {@link Game#create(GameSetup)} creates the engine game of the setup ({@link #createEngineSetup()}), whose random generator the engine creates
+ * from the random seed and whose SC:R game system applies the rules version, the cheat option, the limits (creating the object pools) and the
+ * players. A setup with a world start ({@link #getWorldStart()}) also runs the ordered world initialization inside the game's creation
+ * ({@link WorldStart#INITIALIZER}): the setup seed and the game options are its inputs ({@link GameLoader}), and its random draws come from
+ * the game's generator.
  * <p>
- * A setup is consumed by the one game created from it, not a value snapshot: the game uses the given game data, map,
- * random generators and players themselves and changes them as it runs, so after the game starts their state is the
- * game's, not the creation inputs. Only the limits and the slot assignment of the players are copied when the setup is
- * built. The game options are recorded for the world initialization; the game constructor does not read them.
+ * A setup is consumed by the one game created from it, not a value snapshot: the game uses the given game data, map, C runtime generator
+ * and players themselves and changes them as it runs, so after the game starts their state is the game's, not the creation inputs. Only the
+ * limits and the slot assignment of the players are copied when the setup is built. The game options are recorded for the world
+ * initialization; the game constructor does not read them.
  */
 public final class GameSetup {
     /**
@@ -87,9 +88,10 @@ public final class GameSetup {
         private @Nullable ChkFile scenario;
         private @Nullable MpqArchive mapArchive;
         private @Nullable ReplayFile replay;
-        private final @NotNull LcgRandom random;
+        private final int randomSeed;
         private @NotNull RuntimeRandom runtimeRandom;
         private int seed;
+        private @Nullable WorldStart worldStart;
 
         private @Nullable GameSettings settings;
         private @NotNull GameRulesVersion rulesVersion;
@@ -102,19 +104,20 @@ public final class GameSetup {
          * Creates a {@link Builder} instance with the given inputs, no scenario, map archive or replay and a C runtime generator that
          * nothing has seeded ({@link RuntimeRandom#DEFAULT_SEED}).
          *
-         * @param gameData the game data tables, or {@code null} for a world built without game data
-         * @param map      the map
-         * @param random   the random generator in its initial state
+         * @param gameData   the game data tables, or {@code null} for a world built without game data
+         * @param map        the map
+         * @param randomSeed the initial state of the game's random generator
          */
-        public Builder(@Nullable GameData gameData, @NotNull GameMap map, @NotNull LcgRandom random) {
+        public Builder(@Nullable GameData gameData, @NotNull GameMap map, int randomSeed) {
             this.gameData      = gameData;
             this.map           = map;
             this.scenario      = null;
             this.mapArchive    = null;
             this.replay        = null;
-            this.random        = random;
+            this.randomSeed    = randomSeed;
             this.runtimeRandom = new RuntimeRandom(RuntimeRandom.DEFAULT_SEED);
             this.seed          = 0;
+            this.worldStart    = null;
 
             this.settings      = null;
             this.rulesVersion  = GameRulesVersion.newGame();
@@ -180,6 +183,18 @@ public final class GameSetup {
          */
         public @NotNull Builder setSeed(int seed) {
             this.seed = seed;
+
+            return this;
+        }
+
+        /**
+         * Sets the inputs of the world start that the game's creation runs ({@link WorldStart#INITIALIZER}).
+         *
+         * @param worldStart the inputs of the world start, or {@code null} for a game created without one
+         * @return this instance for chaining
+         */
+        public @NotNull Builder setWorldStart(@Nullable WorldStart worldStart) {
+            this.worldStart = worldStart;
 
             return this;
         }
@@ -262,16 +277,16 @@ public final class GameSetup {
     }
 
     /**
-     * Creates a {@link GameSetup} instance with only the data, the map and the random generator: no scenario, map archive or replay, an
-     * unseeded C runtime generator, no options, a new game's rules version, cheats disabled, no pools and no players.
+     * Creates a {@link GameSetup} instance with only the data, the map and the random seed: no scenario, map archive or replay, an
+     * unseeded C runtime generator, no options, a new game's rules version, cheats disabled, no pools, no players and no world start.
      *
-     * @param gameData the game data tables, or {@code null} for a world built without game data
-     * @param map      the map
-     * @param random   the random generator in its initial state
+     * @param gameData   the game data tables, or {@code null} for a world built without game data
+     * @param map        the map
+     * @param randomSeed the initial state of the game's random generator
      * @return the created {@link GameSetup} instance
      */
-    public static @NotNull GameSetup of(@Nullable GameData gameData, @NotNull GameMap map, @NotNull LcgRandom random) {
-        return new Builder(gameData, map, random).build();
+    public static @NotNull GameSetup of(@Nullable GameData gameData, @NotNull GameMap map, int randomSeed) {
+        return new Builder(gameData, map, randomSeed).build();
     }
 
     /**
@@ -305,9 +320,10 @@ public final class GameSetup {
     private final @Nullable ChkFile scenario;
     private final @Nullable MpqArchive mapArchive;
     private final @Nullable ReplayFile replay;
-    private final @NotNull LcgRandom random;
+    private final int randomSeed;
     private final @NotNull RuntimeRandom runtimeRandom;
     private final int seed;
+    private final @Nullable WorldStart worldStart;
 
     private final @Nullable GameSettings settings;
     private final @NotNull GameRulesVersion rulesVersion;
@@ -327,9 +343,10 @@ public final class GameSetup {
         this.scenario      = builder.scenario;
         this.mapArchive    = builder.mapArchive;
         this.replay        = builder.replay;
-        this.random        = builder.random;
+        this.randomSeed    = builder.randomSeed;
         this.runtimeRandom = builder.runtimeRandom;
         this.seed          = builder.seed;
+        this.worldStart    = builder.worldStart;
 
         this.settings      = builder.settings;
         this.rulesVersion  = builder.rulesVersion;
@@ -395,10 +412,10 @@ public final class GameSetup {
     }
 
     /**
-     * @return the random generator in the state the caller established (state, enabled scope and call counts); the game continues from it and advances this same instance
+     * @return the initial state of the game's random generator, the seed of its engine setup
      */
-    public @NotNull LcgRandom getRandom() {
-        return this.random;
+    public int getRandomSeed() {
+        return this.randomSeed;
     }
 
     /**
@@ -413,6 +430,13 @@ public final class GameSetup {
      */
     public int getSeed() {
         return this.seed;
+    }
+
+    /**
+     * @return the inputs of the world start that the game's creation runs, or {@code null} for a game created without one
+     */
+    public @Nullable WorldStart getWorldStart() {
+        return this.worldStart;
     }
 
     /**
@@ -455,7 +479,7 @@ public final class GameSetup {
     /**
      * Creates an engine {@link org.fogofwarlabs.sc4j.engine.game.GameSetup} instance for the game created from this setup: a map
      * reference without name or digest (the SC:R map is this setup's {@link GameMap}), a player slot for every player record whose type
-     * is neither none nor closed, the setup seed, this setup's random generator, which the game adopts, the pool sizes of the limits
+     * is neither none nor closed, the random seed as its seed, the pool sizes of the limits
      * ({@code null} when the game creates no pools) and this setup as the value of {@link #OPTION}.
      *
      * @return the created engine {@link org.fogofwarlabs.sc4j.engine.game.GameSetup} instance
@@ -473,9 +497,9 @@ public final class GameSetup {
             }
         }
 
-        return setup.setSeed(this.seed)
-                    .setRandom(this.random)
-                    .setLimits(this.limits == null ? null : createEngineLimits(this.limits))
+        return setup.setSeed(this.randomSeed)
+                    .setLimits(
+this.limits == null ? null : createEngineLimits(this.limits))
                     .setOptions(new GameOptions.Builder().set(OPTION, this).build())
                     .build();
     }

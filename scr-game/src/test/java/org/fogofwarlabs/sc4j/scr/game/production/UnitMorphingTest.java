@@ -3,7 +3,6 @@ package org.fogofwarlabs.sc4j.scr.game.production;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.DatTable;
@@ -219,7 +218,7 @@ final class UnitMorphingTest {
 
     private static @NotNull Game createMorphGame(int unitCapacity) {
         GameMap map = new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT], new int[MAP_TILE_COUNT]);
-        Game game = Game.create(gameData, map, new LcgRandom(0));
+        Game game = Game.create(gameData, map, 0);
 
         game.getMap().initializeOverlayTiles();
 
@@ -267,7 +266,7 @@ final class UnitMorphingTest {
 
     @Test
     void update_primary_should_not_dispatch_building_morph_as_larva_morph() {
-        Game game = Game.create(gameData, new GameMap(SMALL_MAP_DIMENSION, SMALL_MAP_DIMENSION, 0, new int[SMALL_MAP_TILE_COUNT]), new LcgRandom(0));
+        Game game = Game.create(gameData, new GameMap(SMALL_MAP_DIMENSION, SMALL_MAP_DIMENSION, 0, new int[SMALL_MAP_TILE_COUNT]), 0);
         Unit building = UnitTestUtils.createUnit(1);
 
         game.initializeOrderPool(ORDER_POOL_CAPACITY);
@@ -295,7 +294,7 @@ final class UnitMorphingTest {
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
     void update_should_refund_wrapped_queue_and_keep_larva_when_supply_is_lost(boolean activeChild) {
-        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), new LcgRandom(0));
+        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), 0);
 
         game.getUnitSystem().initializeUnitPool(REFUND_UNIT_CAPACITY);
         game.getSpriteSystem().initializeSpritePool(REFUND_SPRITE_CAPACITY);
@@ -742,7 +741,7 @@ final class UnitMorphingTest {
 
     @Test
     void update_should_advance_countdown_before_reading_queue_or_checking_unit_type() {
-        Game game = Game.create(gameData, new GameMap(SMALL_MAP_DIMENSION, SMALL_MAP_DIMENSION, 0, new int[SMALL_MAP_TILE_COUNT]), new LcgRandom(0));
+        Game game = Game.create(gameData, new GameMap(SMALL_MAP_DIMENSION, SMALL_MAP_DIMENSION, 0, new int[SMALL_MAP_TILE_COUNT]), 0);
         Unit unit = UnitTestUtils.createUnit(1);
 
         unit.setUnitId(ScrUnitIds.HERO_DEVOURING_ONE);
@@ -760,7 +759,7 @@ final class UnitMorphingTest {
     @ParameterizedTest
     @ValueSource(ints = {START_STATE, HATCHING_STATE, UNKNOWN_STATE, MAXIMUM_BYTE})
     void update_should_ignore_unsupported_source_in_unstarted_unsignaled_and_other_phases(int phase) {
-        Game game = Game.create(gameData, new GameMap(SMALL_MAP_DIMENSION, SMALL_MAP_DIMENSION, 0, new int[SMALL_MAP_TILE_COUNT]), new LcgRandom(0));
+        Game game = Game.create(gameData, new GameMap(SMALL_MAP_DIMENSION, SMALL_MAP_DIMENSION, 0, new int[SMALL_MAP_TILE_COUNT]), 0);
         Unit unit = UnitTestUtils.createUnit(1);
 
         unit.setUnitId(ScrUnitIds.HERO_DEVOURING_ONE);
@@ -776,7 +775,7 @@ final class UnitMorphingTest {
 
     @Test
     void update_should_ignore_unknown_source_type_before_reading_queue() {
-        Game game = Game.create(gameData, new GameMap(SMALL_MAP_DIMENSION, SMALL_MAP_DIMENSION, 0, new int[SMALL_MAP_TILE_COUNT]), new LcgRandom(0));
+        Game game = Game.create(gameData, new GameMap(SMALL_MAP_DIMENSION, SMALL_MAP_DIMENSION, 0, new int[SMALL_MAP_TILE_COUNT]), 0);
         Unit unit = UnitTestUtils.createUnit(1);
 
         unit.setUnitId(UNKNOWN_UNIT_TYPE);

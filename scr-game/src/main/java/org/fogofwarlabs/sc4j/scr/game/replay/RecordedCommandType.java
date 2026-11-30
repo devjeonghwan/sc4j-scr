@@ -11,8 +11,8 @@ import org.jetbrains.annotations.NotNull;
 import java.io.IOException;
 
 /**
- * Runs a whole recorded command as an engine command: the command type of the SC:R recorded command stream ({@link ReplaySession#getController}).
- * A recorded command names its issuer itself (the network id the native dispatcher resolves when the command runs, which may resolve to no
+ * Runs a whole recorded command as an engine command: the command type of the recorded commands a {@link ReplaySession} submits at the
+ * command point of its simulation's ticks. A recorded command names its issuer itself (the network id the native dispatcher resolves when the command runs, which may resolve to no
  * record) and may be a type byte without a native case or a malformed payload that the dispatcher keeps as a barrier; so the stream hands over
  * the whole record, and executing it runs the session's command handler on the record exactly as the native dispatcher runs a recorded
  * command ({@link ReplayCommandHandler#execute}). The submitting player is not read: the handler resolves the issuer from the record.

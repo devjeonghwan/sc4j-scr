@@ -1,6 +1,5 @@
 package org.fogofwarlabs.sc4j.scr.game.presentation;
 
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
@@ -75,7 +74,7 @@ final class SoundEventsTest {
     void sound_events_keep_order_until_cleared() {
         Game game = Game.create(gameData,
                                 new GameMap(SOUND_EVENT_MAP_DIMENSION, SOUND_EVENT_MAP_DIMENSION, TILESET, new int[SOUND_EVENT_MAP_TILE_COUNT]),
-                                new LcgRandom(RANDOM_SEED));
+                                RANDOM_SEED);
         SoundEvents events = game.getInterfaceLink().getSoundEvents();
 
         for (int index = 0; index < EVENT_COUNT; index++) {

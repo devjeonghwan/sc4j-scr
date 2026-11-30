@@ -2,7 +2,6 @@ package org.fogofwarlabs.sc4j.scr.game.map;
 
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.GameSettings;
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
@@ -339,7 +338,7 @@ final class MapUnitLoaderTest {
                                     new GameMap(UNIT_SECTION_MAP_SIZE, UNIT_SECTION_MAP_SIZE, 0,
                                                 new int[UNIT_SECTION_MAP_SIZE * UNIT_SECTION_MAP_SIZE],
                                                 new int[UNIT_SECTION_MAP_SIZE * UNIT_SECTION_MAP_SIZE]),
-                                    new LcgRandom(0));
+                                    0);
 
             for (int playerIndex = 0; playerIndex < PlayerTable.PLAYER_SLOTS; playerIndex++) {
                 game.getPlayerTable().setPlayer(playerIndex, new Player(playerIndex, playerIndex, playerType, 0, 0));
@@ -418,13 +417,12 @@ final class MapUnitLoaderTest {
         }
 
         GameData resources = gameData;
-        LcgRandom random = new LcgRandom(0);
         UnitCreationContext creationContext = new UnitCreationContext(false, true, true, true, 0);
 
         Game game = ReplayLoaderUtils.createInitializedReplayWorld(creationContext,
                                                                    replay, mapFile,
                                                                    resources,
-                                                                   random,
+                                                                   0,
                                                                    new RuntimeRandom(RUNTIME_RANDOM_SEED),
                                                                    sharing,
                                                                    LOCAL_PLAYER_MASK,

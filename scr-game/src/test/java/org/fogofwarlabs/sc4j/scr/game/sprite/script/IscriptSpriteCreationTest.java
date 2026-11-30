@@ -1,7 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.sprite.script;
 
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
@@ -434,7 +433,7 @@ final class IscriptSpriteCreationTest {
 
     @Test
     void copy_fog_sprite_should_copy_mineral_images_without_executing_their_scripts() {
-        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), new LcgRandom(RANDOM_SEED));
+        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), RANDOM_SEED);
 
         game.getSpriteSystem().initializeSpritePool(FOG_SPRITE_POOL_CAPACITY);
         game.getSpriteSystem().initializeImagePool(FOG_IMAGE_POOL_CAPACITY);
@@ -507,7 +506,7 @@ final class IscriptSpriteCreationTest {
 
     @Test
     void marine_sprite_creation_uses_unit_context_then_runs_the_immediate_update() {
-        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), new LcgRandom(RANDOM_SEED));
+        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), RANDOM_SEED);
 
         game.getSpriteSystem().initializeSpritePool(MARINE_SPRITE_POOL_CAPACITY);
         game.getSpriteSystem().initializeImagePool(MARINE_IMAGE_POOL_CAPACITY);
@@ -569,7 +568,7 @@ final class IscriptSpriteCreationTest {
             for (int constructionMode : new int[]{SPRITE_IMAGE_MODE, CONSTRUCTION_IMAGE_MODE}) {
                 Game game = Game.create(gameData,
                                         new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]),
-                                        new LcgRandom(RANDOM_SEED));
+                                        RANDOM_SEED);
 
                 game.getSpriteSystem().initializeSpritePool(SINGLE_SPRITE_POOL_CAPACITY);
                 game.getSpriteSystem().initializeImagePool(CONSTRUCTION_IMAGE_POOL_CAPACITY);
@@ -647,7 +646,7 @@ final class IscriptSpriteCreationTest {
         };
 
         for (int[] flags : cases) {
-            Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), new LcgRandom(RANDOM_SEED));
+            Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), RANDOM_SEED);
 
             game.getSpriteSystem().initializeSpritePool(SINGLE_SPRITE_POOL_CAPACITY);
             game.getSpriteSystem().initializeImagePool(CONSTRUCTION_IMAGE_POOL_CAPACITY);
@@ -678,7 +677,7 @@ final class IscriptSpriteCreationTest {
     @Test
     void geyser_sprite_uses_tileset_frames_through_construction_and_completion_animations() {
         for (int tileset = 0; tileset < TILESET_COUNT; tileset++) {
-            Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, tileset, new int[MAP_TILE_COUNT]), new LcgRandom(RANDOM_SEED));
+            Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, tileset, new int[MAP_TILE_COUNT]), RANDOM_SEED);
 
             game.getSpriteSystem().initializeSpritePool(SINGLE_SPRITE_POOL_CAPACITY);
             game.getSpriteSystem().initializeImagePool(CONSTRUCTION_IMAGE_POOL_CAPACITY);
@@ -740,7 +739,7 @@ final class IscriptSpriteCreationTest {
             for (int force : new int[]{UNFORCED, FORCED}) {
                 Game game = Game.create(gameData,
                                         new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]),
-                                        new LcgRandom(RANDOM_SEED));
+                                        RANDOM_SEED);
 
                 game.getSpriteSystem().initializeSpritePool(SINGLE_SPRITE_POOL_CAPACITY);
                 game.getSpriteSystem().initializeImagePool(CONSTRUCTION_IMAGE_POOL_CAPACITY);
@@ -810,7 +809,7 @@ final class IscriptSpriteCreationTest {
     void create_sprite_should_return_failed_storage_after_free_head_without_running_init() {
         Game game = Game.create(gameData,
                                 new GameMap(SMALL_MAP_DIMENSION, SMALL_MAP_DIMENSION, TILESET, new int[SMALL_MAP_TILE_COUNT]),
-                                new LcgRandom(RANDOM_SEED));
+                                RANDOM_SEED);
 
         game.getSpriteSystem().initializeSpritePool(FAILED_SPRITE_POOL_CAPACITY);
         game.getSpriteSystem().initializeImagePool(SINGLE_IMAGE_POOL_CAPACITY);
@@ -854,7 +853,7 @@ final class IscriptSpriteCreationTest {
     void execute_sprite_should_cache_next_image_before_end_and_keep_main_storage() throws IOException {
         Game game = Game.create(gameData,
                                 new GameMap(SMALL_MAP_DIMENSION, SMALL_MAP_DIMENSION, TILESET, new int[SMALL_MAP_TILE_COUNT]),
-                                new LcgRandom(RANDOM_SEED));
+                                RANDOM_SEED);
 
         game.getSpriteSystem().initializeSpritePool(SINGLE_SPRITE_POOL_CAPACITY);
         game.getSpriteSystem().initializeImagePool(SHADOW_IMAGE_POOL_CAPACITY);

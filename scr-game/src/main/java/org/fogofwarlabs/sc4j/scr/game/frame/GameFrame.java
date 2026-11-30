@@ -200,7 +200,7 @@ public final class GameFrame {
     }
 
     /**
-     * Sets the caller controls and host elapsed ticks of the next frames that {@link #run} runs, as the world step of the engine frame
+     * Sets the caller controls and host elapsed ticks of the next frames that {@link #run} runs, as the world step of the engine tick
      * ({@link FrameSequence.Step#WORLD}) does.
      *
      * @param elapsedHostTicks the measured DWORD difference used by the unit phase

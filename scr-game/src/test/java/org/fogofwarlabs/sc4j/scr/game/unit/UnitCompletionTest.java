@@ -1,7 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.unit;
 
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.UnitsDat;
@@ -174,7 +173,7 @@ final class UnitCompletionTest {
 
     @Test
     void initialize_before_placement_should_write_the_empty_button_set_of_a_disabled_unit() {
-        Game game = Game.create(gameData, new GameMap(1, 1, 0, new int[1]), new LcgRandom(0));
+        Game game = Game.create(gameData, new GameMap(1, 1, 0, new int[1]), 0);
         Unit unit = UnitTestUtils.createUnit(1);
 
         unit.setUnitId(ScrUnitIds.NONE);
@@ -206,7 +205,7 @@ final class UnitCompletionTest {
 
             for (int status : FIRST_PHASE_STATUSES) {
                 for (int remainingTime : REMAINING_TIMES) {
-                    Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), new LcgRandom(RANDOM_SEED));
+                    Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), RANDOM_SEED);
                     Unit unit = UnitTestUtils.createUnit(1);
 
                     for (int offset = 0; offset < UnitMemoryCheck.SIZE; offset += Integer.BYTES) {
@@ -247,7 +246,7 @@ final class UnitCompletionTest {
     @Test
     void initialize_before_placement_should_restore_worker_vitals_without_completing() {
         for (int unitType : new int[]{ScrUnitIds.TERRAN_SCV, ScrUnitIds.ZERG_DRONE, ScrUnitIds.PROTOSS_PROBE}) {
-            Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), new LcgRandom(0));
+            Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), 0);
 
             game.getUnitSystem().initializeUnitPool(1);
             game.getSpriteSystem().initializeSpritePool(1);
@@ -359,7 +358,7 @@ final class UnitCompletionTest {
             }) {
                 for (int playerType : PLAYER_TYPES) {
                     for (int status : FINAL_STATUSES) {
-                        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), new LcgRandom(0));
+                        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), 0);
 
                         game.initializeOrderPool(FINAL_ORDER_CAPACITY);
 
@@ -439,7 +438,7 @@ final class UnitCompletionTest {
                 ScrUnitIds.RESOURCE_VESPENE_GEYSER
         }) {
             Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT], new int[MAP_TILE_COUNT]),
-                                    new LcgRandom(0));
+                                    0);
 
             game.getUnitSystem().initializeUnitPool(1);
             game.getSpriteSystem().initializeSpritePool(1);
@@ -519,7 +518,7 @@ final class UnitCompletionTest {
                 ScrUnitIds.RESOURCE_MINERAL_FIELD_TYPE_3
         }) {
             Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT], new int[MAP_TILE_COUNT]),
-                                    new LcgRandom(0));
+                                    0);
 
             game.getUnitSystem().initializeUnitPool(1);
             game.getSpriteSystem().initializeSpritePool(1);
@@ -606,7 +605,7 @@ final class UnitCompletionTest {
 
             GameMapScenario.setOverlays(map, new int[MAP_TILE_COUNT]);
 
-            Game game = Game.create(gameData, map, new LcgRandom(0));
+            Game game = Game.create(gameData, map, 0);
 
             game.getUnitSystem().initializeUnitPool(1);
             game.getSpriteSystem().initializeSpritePool(1);

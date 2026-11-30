@@ -2,7 +2,6 @@ package org.fogofwarlabs.sc4j.scr.game.resource;
 
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
@@ -113,7 +112,7 @@ final class ResourceAreasTest {
         GameMap map = new GameMap(MineralSearchScenario.MAP_SIZE, MineralSearchScenario.MAP_SIZE, 0,
                                   new int[MineralSearchScenario.MAP_SIZE * MineralSearchScenario.MAP_SIZE],
                                   MineralSearchScenario.createWalkableFlags());
-        Game game = Game.create(gameData, map, new LcgRandom(0));
+        Game game = Game.create(gameData, map, 0);
 
         game.getUnitSystem().initializeUnitPool(UNIT_CAPACITY);
         game.getPathSystem().setTerrainContours(TerrainContours.create(map, terrain));
@@ -209,13 +208,12 @@ final class ResourceAreasTest {
 
             Assertions.assertNotNull(gameData);
 
-            LcgRandom random = new LcgRandom(0);
             UnitCreationContext creationContext = new UnitCreationContext(false, true, true, true, 0);
 
             Game game = ReplayLoaderUtils.createInitializedReplayWorld(creationContext,
                                                                        replay, mapFile,
                                                                        gameData,
-                                                                       random,
+                                                                       0,
                                                                        new RuntimeRandom(RUNTIME_RANDOM_SEED),
                                                                        sharing,
                                                                        LOCAL_PLAYER_MASK,

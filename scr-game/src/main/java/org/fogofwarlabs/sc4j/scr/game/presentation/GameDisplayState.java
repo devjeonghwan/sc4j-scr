@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.presentation;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.base.io.AuditedResourceUtils;
+import org.fogofwarlabs.sc4j.base.io.DigestUtils;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.ButtonSetIds;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -574,7 +574,7 @@ public final class GameDisplayState {
                                             byte @NotNull [] statisticsDefinition,
                                             int @NotNull [] controls,
                                             int pointerX, int pointerY) {
-        if (!AuditedResourceUtils.computeSha256(statisticsDefinition).equals(STATISTICS_DEFINITION_DIGEST)) {
+        if (!DigestUtils.sha256Hex(statisticsDefinition).equals(STATISTICS_DEFINITION_DIGEST)) {
             throw Exceptions.newUnsupportedOperationException("Statistics startup requires the audited statistics definition.");
         }
 

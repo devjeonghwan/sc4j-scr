@@ -1,7 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.test;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
@@ -37,7 +36,7 @@ public final class UnitTestUtils {
      * @return the created {@link UnitCollisionRules} instance
      */
     public static @NotNull UnitCollisionRules createCollisionRules() {
-        return Game.create(null, new GameMap(1, 1, 0, new int[1]), new LcgRandom(0)).getHooks().getCollisionRules();
+        return Game.create(null, new GameMap(1, 1, 0, new int[1]), 0).getHooks().getCollisionRules();
     }
 
 

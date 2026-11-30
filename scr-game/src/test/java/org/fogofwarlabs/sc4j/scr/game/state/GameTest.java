@@ -1,13 +1,13 @@
 package org.fogofwarlabs.sc4j.scr.game.state;
 
 import org.fogofwarlabs.sc4j.engine.game.EngineLimits;
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqArchive;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayHeaderBuilder;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayWriter;
 import org.fogofwarlabs.sc4j.scr.game.combat.ScrCombatSystem;
+import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.movement.ScrCollisionSystem;
 import org.fogofwarlabs.sc4j.scr.game.movement.ScrMovementSystem;
 import org.fogofwarlabs.sc4j.scr.game.path.ScrPathfindingSystem;
@@ -26,12 +26,13 @@ import java.io.IOException;
 import java.util.Map;
 
 /**
- * Tests the SC:R game as the game system of an engine game: the adopted random generator, the frame clock, the frame
+ * Tests the SC:R game as the game system of an engine game: the random generator of the setup seed, the frame counter, the tick rate, the frame
  * sequence, the pool sizes, the scenario, map archive and replay sections of the setup, the replay sections and save gate of the game, the views
  * of the SC:R systems under the engine system keys and the state hash.
  */
 final class GameTest {
     private static final int FRAME = 5;
+    private static final int RANDOM_SEED = 1;
     private static final int FRAME_STEP_COUNT = 6;
 
     private static final int IMAGES = 5000;
@@ -65,17 +66,19 @@ final class GameTest {
 
 
     @Test
-    void create_should_attach_the_game_system_to_an_engine_game_with_the_setup_random_generator() {
-        LcgRandom random = new LcgRandom(1);
-        Game game = Game.create(null, createMap(), random);
+    void create_should_attach_the_game_system_to_an_engine_game_with_the_random_generator_of_the_setup_seed() {
+        Game game = Game.create(null, createMap(), RANDOM_SEED);
         org.fogofwarlabs.sc4j.engine.game.Game engineGame = game.getEngineGame();
 
         game.setCurrentFrame(FRAME);
 
         Assertions.assertSame(game, engineGame.getModSystem(Game.SYSTEM_KEY));
-        Assertions.assertSame(random, engineGame.getRandom());
-        Assertions.assertEquals(FRAME, engineGame.getClock().getFrame());
-        Assertions.assertEquals(FRAME_STEP_COUNT, engineGame.getFrameRunner().getPhases().getCount());
+        Assertions.assertSame(game.getRandom(), engineGame.getRandom());
+        Assertions.assertEquals(RANDOM_SEED, game.getRandom().getState());
+        Assertions.assertEquals(FRAME, game.getCurrentFrame());
+        Assertions.assertEquals(0, engineGame.getClock().getTick());
+        Assertions.assertEquals(GameSpeed.FASTEST_DURATION, engineGame.getDefinition().getTickRate().getMilliseconds());
+        Assertions.assertEquals(FRAME_STEP_COUNT, engineGame.getTickRunner().getPhases().getCount());
         Assertions.assertEquals(0, engineGame.getUnits().getCapacity());
         Assertions.assertNull(game.getUnitSystem().getUnitPool());
     }
@@ -83,7 +86,7 @@ final class GameTest {
     @Test
     void create_should_size_the_pools_by_the_engine_limits_of_the_native_limits() {
         int[] limits = {IMAGES, SPRITES, SPRITE_EFFECTS, UNITS, BULLETS, ORDERS, SPRITE_EFFECTS};
-        Game game = Game.create(new GameSetup.Builder(null, createMap(), new LcgRandom(1)).setLimits(limits).build());
+        Game game = Game.create(new GameSetup.Builder(null, createMap(), 1).setLimits(limits).build());
         EngineLimits engineLimits = game.getEngineGame().getLimits();
 
         Assertions.assertEquals(UNITS, engineLimits.getUnits());
@@ -102,8 +105,8 @@ final class GameTest {
         Game[] games = new Game[2];
 
         RecordingSimulationPluginSource.record(recording, () -> {
-            games[0] = Game.create(new GameSetup.Builder(null, createMap(), new LcgRandom(1)).setScenario(scenario).build());
-            games[1] = Game.create(null, createMap(), new LcgRandom(1));
+            games[0] = Game.create(new GameSetup.Builder(null, createMap(), 1).setScenario(scenario).build());
+            games[1] = Game.create(null, createMap(), 1);
         });
 
         Assertions.assertSame(scenario, games[0].getSetup().getScenario());
@@ -115,7 +118,7 @@ final class GameTest {
 
     @Test
     void create_should_serve_the_engine_systems_with_views_of_the_scr_systems() {
-        org.fogofwarlabs.sc4j.engine.game.Game engineGame = Game.create(null, createMap(), new LcgRandom(1)).getEngineGame();
+        org.fogofwarlabs.sc4j.engine.game.Game engineGame = Game.create(null, createMap(), 1).getEngineGame();
 
         Assertions.assertInstanceOf(ScrEconomySystem.class, engineGame.getEconomy());
         Assertions.assertInstanceOf(ScrSpatialIndex.class, engineGame.getSpatialIndex());
@@ -129,7 +132,7 @@ final class GameTest {
 
     @Test
     void engine_state_hash_should_change_with_the_game_state_hash() {
-        Game game = Game.create(null, createMap(), new LcgRandom(1));
+        Game game = Game.create(null, createMap(), 1);
         long engineHash = game.getEngineGame().computeStateHash();
         long gameHash = game.computeStateHash();
 
@@ -149,9 +152,9 @@ final class GameTest {
         recording.setReplaySection(REPLAY_SECTION_TAG, null);
 
         RecordingSimulationPluginSource.record(recording, () -> {
-            games[0] = Game.create(new GameSetup.Builder(null, createMap(), new LcgRandom(1)).setMapArchive(archive).build());
-            games[1] = Game.create(new GameSetup.Builder(null, createMap(), new LcgRandom(1)).setReplay(replay).build());
-            games[2] = Game.create(new GameSetup.Builder(null, createMap(), new LcgRandom(1)).setReplay(createReplay(Map.of())).build());
+            games[0] = Game.create(new GameSetup.Builder(null, createMap(), 1).setMapArchive(archive).build());
+            games[1] = Game.create(new GameSetup.Builder(null, createMap(), 1).setReplay(replay).build());
+            games[2] = Game.create(new GameSetup.Builder(null, createMap(), 1).setReplay(createReplay(Map.of())).build());
         });
 
         Assertions.assertSame(archive, games[0].getSetup().getMapArchive());
@@ -165,7 +168,7 @@ final class GameTest {
 
     @Test
     void set_replay_section_should_keep_the_sections_by_tag_and_reject_other_tags() {
-        Game game = Game.create(null, createMap(), new LcgRandom(1));
+        Game game = Game.create(null, createMap(), 1);
         byte[] replaced = {9};
 
         game.setReplaySection(REPLAY_SECTION_TAG, REPLAY_SECTION_DATA);
@@ -188,9 +191,9 @@ final class GameTest {
 
         recording.setSaveAllowed(false);
 
-        RecordingSimulationPluginSource.record(recording, () -> games[0] = Game.create(null, createMap(), new LcgRandom(1)));
+        RecordingSimulationPluginSource.record(recording, () -> games[0] = Game.create(null, createMap(), 1));
 
         Assertions.assertFalse(games[0].isSaveAllowed());
-        Assertions.assertTrue(Game.create(null, createMap(), new LcgRandom(1)).isSaveAllowed(), "a game without plugins can be saved");
+        Assertions.assertTrue(Game.create(null, createMap(), 1).isSaveAllowed(), "a game without plugins can be saved");
     }
 }
