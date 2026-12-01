@@ -1,7 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.state;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.base.io.AuditedResourceUtils;
 import org.fogofwarlabs.sc4j.base.io.DigestUtils;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationLibrary;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationProgram;
@@ -12,6 +11,7 @@ import org.fogofwarlabs.sc4j.scr.content.*;
 import org.fogofwarlabs.sc4j.scr.content.load.ScrContentImporter;
 import org.fogofwarlabs.sc4j.scr.content.table.ScrDatBindingUtils;
 import org.fogofwarlabs.sc4j.scr.content.table.ScrDatKind;
+import org.fogofwarlabs.sc4j.scr.core.AuditedResourceUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.SoundPathResolver;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.*;
@@ -846,7 +846,7 @@ public final class GameData implements AutoCloseable {
      * @return the created {@link GameData} instance
      */
     public @NotNull GameData createGameCopy() {
-        return new GameData(this, GameContent.create(this.getGameDefinition().getContent(), ScrContentImporter.PLAYER_COUNT));
+        return new GameData(this, GameContent.create(this.getGameDefinition().getContentDefinition(), ScrContentImporter.PLAYER_COUNT));
     }
 
     /**
@@ -860,7 +860,7 @@ public final class GameData implements AutoCloseable {
      * @throws IllegalArgumentException if the content was created from another definition
      */
     public @NotNull GameData createGameCopy(@NotNull GameContent content) {
-        if (content.getDefinition() != this.getGameDefinition().getContent()) {
+        if (content.getDefinition() != this.getGameDefinition().getContentDefinition()) {
             throw Exceptions.newIllegalArgumentException("The content was not created from the definition of this game data.");
         }
 

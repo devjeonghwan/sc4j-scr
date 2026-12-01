@@ -1,7 +1,9 @@
 package org.fogofwarlabs.sc4j.scr.game.state;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.*;
+import org.fogofwarlabs.sc4j.engine.pool.PoolCapacities;
 import org.fogofwarlabs.sc4j.scr.content.ScrNativeIds;
 import org.fogofwarlabs.sc4j.scr.core.GameSettings;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
@@ -461,7 +463,8 @@ public final class GameSetup {
      * Creates an engine {@link org.fogofwarlabs.sc4j.engine.game.GameSetup} instance for the game created from this setup: a map
      * reference without name or digest (the SC:R map is this setup's {@link GameMap}), a player slot for every player record whose type
      * is neither none nor closed, the random seed as its seed, the
-     * {@link PlayerTable#PLAYER_SLOTS} player slots of the SC:R rules and this setup as the value of {@link #OPTION}.
+     * {@link PlayerTable#PLAYER_SLOTS} player slots of the SC:R rules, the unit limit as the capacity of the engine unit pool of a setup with
+     * limits and this setup as the value of {@link #OPTION}.
      *
      * @return the created engine {@link org.fogofwarlabs.sc4j.engine.game.GameSetup} instance
      */
@@ -476,6 +479,10 @@ public final class GameSetup {
                 setup.addPlayer(new PlayerSlot(slotIdentifier, getControllerKind(player.getType()), player.getTeam() & BYTE_MASK,
                                                player.getColor() & BYTE_MASK, ScrNativeIds.raceOf(player.getRace() & BYTE_MASK)));
             }
+        }
+
+        if (this.limits != null) {
+            setup.setPoolCapacities(new PoolCapacities.Builder().set(Unit.KIND.getPoolCapacityKey(), this.limits[UNIT_LIMIT]).build());
         }
 
         return setup.setSeed(this.randomSeed)

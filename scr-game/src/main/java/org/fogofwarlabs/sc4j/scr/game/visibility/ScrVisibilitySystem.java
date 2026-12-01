@@ -44,17 +44,6 @@ public final class ScrVisibilitySystem implements VisibilitySystem {
     }
 
     /**
-     * Runs this phase of the current tick.
-     *
-     * @param game the game
-     * @throws UnsupportedOperationException always: the SC:R visibility updates in the visibility phase of the SC:R frame sequence, so this system is not registered as a tick phase
-     */
-    @Override
-    public void run(org.fogofwarlabs.sc4j.engine.game.@NotNull Game game) {
-        throw Exceptions.newUnsupportedOperationException("The SC:R visibility updates in the visibility phase of the SC:R frame sequence.");
-    }
-
-    /**
      * Checks whether a player currently sees a point.
      *
      * @param player the player

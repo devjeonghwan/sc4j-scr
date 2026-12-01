@@ -31,7 +31,7 @@ public enum ScrDatKind {
                  UnitsDat.TARGET_ACQUISITION_RANGE, UnitsDat.SIGHT_RANGE, UnitsDat.ARMOR,
                  UnitsDat.DIMENSION_LEFT, UnitsDat.DIMENSION_UP, UnitsDat.DIMENSION_RIGHT, UnitsDat.DIMENSION_DOWN,
                  UnitsDat.MINERAL_COST, UnitsDat.GAS_COST, UnitsDat.BUILD_TIME,
-                 UnitsDat.SUPPLY_PROVIDED, UnitsDat.SUPPLY_REQUIRED, UnitsDat.SPACE_REQUIRED, UnitsDat.SPACE_PROVIDED),
+                 UnitsDat.SUPPLY_PROVIDED, UnitsDat.SUPPLY_REQUIRED),
           Map.of(UnitsDat.INFESTED_TYPE, ScrUnitTypeView.FIRST_INFESTATION_TYPE,
                  UnitsDat.ADDON_HORIZONTAL_OFFSET, ScrUnitTypeView.FIRST_INFESTATION_TYPE,
                  UnitsDat.ADDON_VERTICAL_OFFSET, ScrUnitTypeView.FIRST_INFESTATION_TYPE),
@@ -92,7 +92,7 @@ public enum ScrDatKind {
      * {@code sfxdata.dat}, the sound types.
      */
     SOUNDS(SoundType.KIND, SfxdataDat.createSchema(), SfxdataDat.SOUND_COUNT,
-           Set.of(SfxdataDat.VOLUME),
+           Set.of(),
            Map.of(),
            Map.of());
 

@@ -11,11 +11,15 @@ import org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition;
 import org.fogofwarlabs.sc4j.engine.content.table.GameContent;
 import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
 import org.fogofwarlabs.sc4j.engine.content.type.*;
+import org.fogofwarlabs.sc4j.engine.content.value.LevelCost;
+import org.fogofwarlabs.sc4j.engine.content.value.LevelCurve;
+import org.fogofwarlabs.sc4j.engine.rules.combat.SplashProfile;
 import org.fogofwarlabs.sc4j.scr.content.*;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.*;
 import org.fogofwarlabs.sc4j.scr.data.type.DatColumn;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.function.Function;
 
@@ -29,8 +33,9 @@ import java.util.function.Function;
  * and writes one value of the rows of its engine property, and a field that an engine value derives from keeps its native value in its SC:R
  * property and writes the derived value with it: the special ability flags the unit tags and the movement layer, the group flags the unit
  * faction, the placement size the footprint, the race byte the upgrade and tech faction, the order flags the interruptible and queueable
- * values ({@link ScrDerivedValueUtils}). Engine values that are constant per content (the weapon mounts of a unit, the targets and splash
- * of a weapon, the level costs of an upgrade) are set from the installed values at registration and do not follow later writes. The DAT
+ * values, the ground and air weapons the weapon mounts, the target flags the weapon targets, the splash radii the splash profile, the upgrade
+ * base values and factors the level costs and times ({@link ScrDerivedValueUtils}). The weapon mounts, targets, splash profiles and upgrade
+ * level costs and times are per-game value properties, so a write of one game leaves every other game's values as they are. The DAT
  * table narrows every write to the field's width and sign before the column stores it, as for the installed tables.
  */
 public final class ScrDatBindingUtils {
@@ -153,12 +158,11 @@ public final class ScrDatBindingUtils {
             case UNITS -> createUnitColumn(content, field, length);
             case WEAPONS -> createWeaponColumn(content, field, length);
             case FLINGY -> createFlingyColumn(content, field, length);
-            case SPRITES -> createPropertyColumn(kind, content, field, length);
             case IMAGES -> createImageColumn(content, field, length);
             case UPGRADES -> createUpgradeColumn(content, field, length);
             case TECHDATA -> createTechColumn(content, field, length);
             case ORDERS -> createOrderColumn(content, field, length);
-            case SOUNDS -> createSoundColumn(content, field, length);
+            case SPRITES, SOUNDS -> createPropertyColumn(kind, content, field, length);
         };
     }
 
@@ -222,8 +226,6 @@ public final class ScrDatBindingUtils {
             case UnitsDat.SIGHT_RANGE -> new ScrPropertyColumn(units.getColumn(UnitProperties.SIGHT_RANGE), 0, length);
             case UnitsDat.ARMOR -> new ScrPropertyColumn(units.getColumn(UnitProperties.ARMOR), 0, length);
             case UnitsDat.BUILD_TIME -> new ScrPropertyColumn(units.getColumn(UnitProperties.BUILD_TIME), 0, length);
-            case UnitsDat.SPACE_REQUIRED -> new ScrPropertyColumn(units.getColumn(UnitProperties.SPACE_REQUIRED), 0, length);
-            case UnitsDat.SPACE_PROVIDED -> new ScrPropertyColumn(units.getColumn(UnitProperties.SPACE_PROVIDED), 0, length);
             case UnitsDat.HUMAN_IDLE_ORDER -> {
                 IntColumn idleOrders = units.getColumn(UnitProperties.IDLE_ORDER);
 
@@ -260,6 +262,7 @@ public final class ScrDatBindingUtils {
             }
             case UnitsDat.PLACEMENT_WIDTH -> createFootprintColumn(content, field, FootprintProperty.WIDTH_OFFSET, length);
             case UnitsDat.PLACEMENT_HEIGHT -> createFootprintColumn(content, field, FootprintProperty.HEIGHT_OFFSET, length);
+            case UnitsDat.GROUND_WEAPON, UnitsDat.AIR_WEAPON -> createMountColumn(content, field, length);
             default -> createPropertyColumn(ScrDatKind.UNITS, content, field, length);
         };
     }
@@ -325,6 +328,43 @@ public final class ScrDatBindingUtils {
         });
     }
 
+    /**
+     * Creates the column of a ground or air weapon field: the native weapon in its SC:R property, the weapon mounts of the unit type derived
+     * from both weapons. A weapon value that names no weapon of the content adds no mount.
+     *
+     * @param content the engine content of the game
+     * @param field   the ground or air weapon field
+     * @param length  the number of elements of the field
+     * @return the created column
+     */
+    private static @NotNull DatColumn createMountColumn(@NotNull GameContent content, @NotNull String field, int length) {
+        TypeRegistry<UnitType> unitTypes = content.getDefinition().getTypes(UnitType.KIND);
+        TypeRegistry<WeaponType> weaponTypes = content.getDefinition().getTypes(WeaponType.KIND);
+        TypeTable<UnitType> units = content.getTable(UnitType.KIND);
+        IntColumn groundWeapons = getNativeColumn(ScrDatKind.UNITS, content, UnitsDat.GROUND_WEAPON);
+        IntColumn airWeapons = getNativeColumn(ScrDatKind.UNITS, content, UnitsDat.AIR_WEAPON);
+
+        return createDerivedColumn(ScrDatKind.UNITS, content, field, length, (type, value) -> {
+            WeaponType groundWeapon = findWeapon(weaponTypes, groundWeapons.get(type));
+            WeaponType airWeapon = findWeapon(weaponTypes, airWeapons.get(type));
+
+            units.set(UnitProperties.WEAPONS, unitTypes.get(type), ScrDerivedValueUtils.getWeaponMounts(groundWeapon, airWeapon));
+        });
+    }
+
+    /**
+     * Returns the weapon a {@code units.dat} weapon value names ({@link ScrDerivedValueUtils#getWeaponIndex(int)}).
+     *
+     * @param weaponTypes the weapon types of the content
+     * @param value       the weapon value
+     * @return the weapon, or {@code null} for none or a value that names no weapon of the content
+     */
+    private static @Nullable WeaponType findWeapon(@NotNull TypeRegistry<WeaponType> weaponTypes, int value) {
+        int index = ScrDerivedValueUtils.getWeaponIndex(value);
+
+        return index >= 0 && index < weaponTypes.getCount() ? weaponTypes.get(index) : null;
+    }
+
     private static @NotNull DatColumn createWeaponColumn(@NotNull GameContent content, @NotNull String field, int length) {
         TypeTable<WeaponType> weapons = content.getTable(WeaponType.KIND);
 
@@ -336,8 +376,51 @@ public final class ScrDatBindingUtils {
             case WeaponsDat.DAMAGE_AMOUNT -> new ScrPropertyColumn(weapons.getColumn(WeaponProperties.DAMAGE), 0, length);
             case WeaponsDat.COOLDOWN -> new ScrPropertyColumn(weapons.getColumn(WeaponProperties.COOLDOWN), 0, length);
             case WeaponsDat.DAMAGE_FACTOR -> new ScrPropertyColumn(weapons.getColumn(WeaponProperties.DAMAGE_FACTOR), 0, length);
+            case WeaponsDat.TARGET_FLAGS -> createTargetColumn(content, field, length);
+            case WeaponsDat.INNER_SPLASH_RADIUS, WeaponsDat.MEDIUM_SPLASH_RADIUS, WeaponsDat.OUTER_SPLASH_RADIUS ->
+                    createSplashColumn(content, field, length);
             default -> createPropertyColumn(ScrDatKind.WEAPONS, content, field, length);
         };
+    }
+
+    /**
+     * Creates the column of the target flags: the native flags in their SC:R property, the target filter of the weapon derived from them.
+     *
+     * @param content the engine content of the game
+     * @param field   the target flags field
+     * @param length  the number of elements of the field
+     * @return the created column
+     */
+    private static @NotNull DatColumn createTargetColumn(@NotNull GameContent content, @NotNull String field, int length) {
+        TypeRegistry<WeaponType> weaponTypes = content.getDefinition().getTypes(WeaponType.KIND);
+        TypeTable<WeaponType> weapons = content.getTable(WeaponType.KIND);
+
+        return createDerivedColumn(ScrDatKind.WEAPONS, content, field, length, (type, value) -> {
+            weapons.set(WeaponProperties.TARGETS, weaponTypes.get(type), ScrDerivedValueUtils.getWeaponTargets(value));
+        });
+    }
+
+    /**
+     * Creates the column of a splash radius field: the native radius in its SC:R property, the splash profile of the weapon derived from the
+     * three radii.
+     *
+     * @param content the engine content of the game
+     * @param field   the inner, medium or outer splash radius field
+     * @param length  the number of elements of the field
+     * @return the created column
+     */
+    private static @NotNull DatColumn createSplashColumn(@NotNull GameContent content, @NotNull String field, int length) {
+        TypeRegistry<WeaponType> weaponTypes = content.getDefinition().getTypes(WeaponType.KIND);
+        TypeTable<WeaponType> weapons = content.getTable(WeaponType.KIND);
+        IntColumn innerRadii = getNativeColumn(ScrDatKind.WEAPONS, content, WeaponsDat.INNER_SPLASH_RADIUS);
+        IntColumn mediumRadii = getNativeColumn(ScrDatKind.WEAPONS, content, WeaponsDat.MEDIUM_SPLASH_RADIUS);
+        IntColumn outerRadii = getNativeColumn(ScrDatKind.WEAPONS, content, WeaponsDat.OUTER_SPLASH_RADIUS);
+
+        return createDerivedColumn(ScrDatKind.WEAPONS, content, field, length, (type, value) -> {
+            SplashProfile splash = ScrDerivedValueUtils.getSplash(innerRadii.get(type), mediumRadii.get(type), outerRadii.get(type));
+
+            weapons.set(WeaponProperties.SPLASH, weaponTypes.get(type), splash);
+        });
     }
 
     private static @NotNull DatColumn createFlingyColumn(@NotNull GameContent content, @NotNull String field, int length) {
@@ -366,8 +449,58 @@ public final class ScrDatBindingUtils {
         return switch (field) {
             case UpgradesDat.MAXIMUM_LEVEL -> new ScrPropertyColumn(upgrades.getColumn(UpgradeProperties.MAXIMUM_LEVEL), 0, length);
             case UpgradesDat.RACE -> createRaceColumn(ScrDatKind.UPGRADES, content, field, length, upgrades.getColumn(UpgradeProperties.FACTION));
+            case UpgradesDat.MINERAL_COST, UpgradesDat.MINERAL_COST_FACTOR, UpgradesDat.GAS_COST, UpgradesDat.GAS_COST_FACTOR ->
+                    createUpgradeCostColumn(content, field, length);
+            case UpgradesDat.RESEARCH_TIME, UpgradesDat.RESEARCH_TIME_FACTOR -> createUpgradeTimeColumn(content, field, length);
             default -> createPropertyColumn(ScrDatKind.UPGRADES, content, field, length);
         };
+    }
+
+    /**
+     * Creates the column of an upgrade cost field: the native value in its SC:R property, the level costs of the upgrade derived from its
+     * mineral and gas costs and factors.
+     *
+     * @param content the engine content of the game
+     * @param field   the mineral or gas cost or cost factor field
+     * @param length  the number of elements of the field
+     * @return the created column
+     */
+    private static @NotNull DatColumn createUpgradeCostColumn(@NotNull GameContent content, @NotNull String field, int length) {
+        TypeRegistry<UpgradeType> upgradeTypes = content.getDefinition().getTypes(UpgradeType.KIND);
+        TypeTable<UpgradeType> upgrades = content.getTable(UpgradeType.KIND);
+        IntColumn mineralCosts = getNativeColumn(ScrDatKind.UPGRADES, content, UpgradesDat.MINERAL_COST);
+        IntColumn mineralCostFactors = getNativeColumn(ScrDatKind.UPGRADES, content, UpgradesDat.MINERAL_COST_FACTOR);
+        IntColumn gasCosts = getNativeColumn(ScrDatKind.UPGRADES, content, UpgradesDat.GAS_COST);
+        IntColumn gasCostFactors = getNativeColumn(ScrDatKind.UPGRADES, content, UpgradesDat.GAS_COST_FACTOR);
+
+        return createDerivedColumn(ScrDatKind.UPGRADES, content, field, length, (type, value) -> {
+            LevelCost cost = ScrDerivedValueUtils.getUpgradeCost(mineralCosts.get(type), mineralCostFactors.get(type), gasCosts.get(type),
+                                                                 gasCostFactors.get(type));
+
+            upgrades.set(UpgradeProperties.COST, upgradeTypes.get(type), cost);
+        });
+    }
+
+    /**
+     * Creates the column of an upgrade research time field: the native value in its SC:R property, the research time per level of the upgrade
+     * derived from its time and time factor.
+     *
+     * @param content the engine content of the game
+     * @param field   the research time or research time factor field
+     * @param length  the number of elements of the field
+     * @return the created column
+     */
+    private static @NotNull DatColumn createUpgradeTimeColumn(@NotNull GameContent content, @NotNull String field, int length) {
+        TypeRegistry<UpgradeType> upgradeTypes = content.getDefinition().getTypes(UpgradeType.KIND);
+        TypeTable<UpgradeType> upgrades = content.getTable(UpgradeType.KIND);
+        IntColumn researchTimes = getNativeColumn(ScrDatKind.UPGRADES, content, UpgradesDat.RESEARCH_TIME);
+        IntColumn researchTimeFactors = getNativeColumn(ScrDatKind.UPGRADES, content, UpgradesDat.RESEARCH_TIME_FACTOR);
+
+        return createDerivedColumn(ScrDatKind.UPGRADES, content, field, length, (type, value) -> {
+            LevelCurve time = ScrDerivedValueUtils.getUpgradeTime(researchTimes.get(type), researchTimeFactors.get(type));
+
+            upgrades.set(UpgradeProperties.TIME, upgradeTypes.get(type), time);
+        });
     }
 
     private static @NotNull DatColumn createTechColumn(@NotNull GameContent content, @NotNull String field, int length) {
@@ -420,14 +553,6 @@ public final class ScrDatBindingUtils {
             }
             default -> createPropertyColumn(ScrDatKind.ORDERS, content, field, length);
         };
-    }
-
-    private static @NotNull DatColumn createSoundColumn(@NotNull GameContent content, @NotNull String field, int length) {
-        if (field.equals(SfxdataDat.VOLUME)) {
-            return new ScrPropertyColumn(content.getTable(SoundType.KIND).getColumn(SoundProperties.VOLUME), 0, length);
-        }
-
-        return createPropertyColumn(ScrDatKind.SOUNDS, content, field, length);
     }
 
     /**

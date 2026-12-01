@@ -24,6 +24,7 @@ import org.fogofwarlabs.sc4j.scr.game.production.ScrProductionSystem;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
 import org.fogofwarlabs.sc4j.scr.game.test.RecordingSimulationPluginSource;
+import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.fogofwarlabs.sc4j.scr.game.unit.finder.ScrSpatialIndex;
 import org.fogofwarlabs.sc4j.scr.game.visibility.ScrVisibilitySystem;
 import org.jetbrains.annotations.NotNull;
@@ -87,7 +88,7 @@ final class GameTest {
         Assertions.assertEquals(0, engineGame.getClock().getTick());
         Assertions.assertEquals(GameSpeed.FASTEST_DURATION, engineGame.getDefinition().getTickRate().getMilliseconds());
         Assertions.assertEquals(FRAME_STEP_COUNT, engineGame.getTickRunner().getPhases().getCount());
-        Assertions.assertEquals(0, engineGame.getPool(org.fogofwarlabs.sc4j.engine.entity.Unit.KIND).getCapacity());
+        Assertions.assertEquals(UnitPool.MAXIMUM_CAPACITY, engineGame.getPool(org.fogofwarlabs.sc4j.engine.entity.Unit.KIND).getCapacity());
         Assertions.assertNull(game.getUnitSystem().getUnitPool());
     }
 
@@ -97,7 +98,9 @@ final class GameTest {
         Game game = Game.create(new GameSetup.Builder(null, createMap(), 1).setLimits(limits).build());
 
         Assertions.assertEquals(UNITS, game.getUnitSystem().requireUnitPool().getCapacity());
-        Assertions.assertEquals(0, game.getEngineGame().getPool(org.fogofwarlabs.sc4j.engine.entity.Unit.KIND).getCapacity());
+        Assertions.assertEquals(UNITS, game.getEngineGame().getPool(org.fogofwarlabs.sc4j.engine.entity.Unit.KIND).getCapacity());
+        Assertions.assertSame(game.getUnitSystem().requireUnitPool().getUnit(1),
+                              game.getEngineGame().getPool(org.fogofwarlabs.sc4j.engine.entity.Unit.KIND).get(1));
         Assertions.assertEquals(0, game.getEngineGame().getPool(Projectile.KIND).getCapacity());
     }
 

@@ -12,11 +12,16 @@ import org.jetbrains.annotations.Nullable;
  * Owns the unit storage of one game: the unit pool, the unit finder (spatial index) with the host's search counter, the
  * unit registry and the creation inputs of the current phase.
  * <p>
- * The pool and the finder are created by world initialization with the established capacity and stay {@code null}
- * until then.
+ * The pool of a game is its engine unit pool ({@link UnitPoolLayout}); it is returned once its native capacity is established: by the setup's
+ * unit limit, or by world initialization ({@link #initializeUnitPool}). The finder is created by world initialization and stays
+ * {@code null} until then.
  */
 public final class UnitSystem {
     private @Nullable UnitPool unitPool;
+    /**
+     * The unit pool over the engine unit pool of the game, before its native capacity may be established; {@code null} outside an engine game.
+     */
+    private @Nullable UnitPool slotPool;
     private @Nullable UnitSpatialIndex unitSpatialIndex;
     /**
      * The unit finder search counter of the host process ({@link SearchCounter}): the one of the installed data the
@@ -38,6 +43,7 @@ public final class UnitSystem {
      */
     public UnitSystem(@NotNull SearchCounter unitFinderSearchCounter) {
         this.unitPool                = null;
+        this.slotPool                = null;
         this.unitSpatialIndex        = null;
         this.unitFinderSearchCounter = unitFinderSearchCounter;
 
@@ -196,19 +202,71 @@ public final class UnitSystem {
     }
 
     /**
-     * Initializes persistent native unit storage with an established capacity and the players of the game.
+     * Initializes persistent native unit storage with an established capacity and the players of the game: in an engine game the native
+     * capacity of the unit pool over its engine unit pool ({@link UnitPool#establishCapacity}), at most the slots of that pool; outside one a
+     * unit pool of its own.
      *
      * @param capacity the established runtime unit capacity
-     * @throws IllegalStateException if unit storage is already initialized
+     * @throws IllegalStateException    if unit storage is already initialized
+     * @throws IllegalArgumentException if the capacity exceeds the slots of the engine unit pool
      */
     public void initializeUnitPool(int capacity) {
         if (this.unitPool != null) {
             throw Exceptions.newIllegalStateException("Native unit storage is already initialized.");
         }
 
-        this.unitPool = new UnitPool(capacity);
+        UnitPool pool = this.slotPool;
 
-        this.unitPool.setPlayers(this.players);
+        if (pool != null) {
+            pool.establishCapacity(capacity);
+        } else {
+            pool = new UnitPool(capacity);
+        }
+
+        this.unitPool = pool;
+
+        pool.setPlayers(this.players);
+    }
+
+    /**
+     * Creates the unit pool over the engine unit pool of the game before that pool exists ({@link UnitPoolLayout}).
+     *
+     * @param slotCapacity the capacity of the engine unit pool
+     * @param established  whether the slot capacity is the native capacity, which a setup's unit limit establishes; otherwise world
+     *                     initialization establishes it ({@link #initializeUnitPool})
+     * @return the created pool, not bound to its slots yet
+     * @throws IllegalStateException if the unit pool of the game already exists
+     */
+    @NotNull UnitPool createSlotPool(int slotCapacity, boolean established) {
+        if (this.slotPool != null || this.unitPool != null) {
+            throw Exceptions.newIllegalStateException("Native unit storage is already initialized.");
+        }
+
+        UnitPool pool = new UnitPool(slotCapacity, slotCapacity);
+
+        this.slotPool = pool;
+
+        if (established) {
+            this.unitPool = pool;
+        }
+
+        return pool;
+    }
+
+    /**
+     * Returns the unit pool over the engine unit pool of the game.
+     *
+     * @return the unit pool, whose native capacity may not be established yet
+     * @throws IllegalStateException if the engine unit pool of the game is not laid out yet
+     */
+    @NotNull UnitPool requireSlotPool() {
+        UnitPool pool = this.slotPool;
+
+        if (pool == null) {
+            throw Exceptions.newIllegalStateException("The engine unit pool is not laid out yet.");
+        }
+
+        return pool;
     }
 
     /**

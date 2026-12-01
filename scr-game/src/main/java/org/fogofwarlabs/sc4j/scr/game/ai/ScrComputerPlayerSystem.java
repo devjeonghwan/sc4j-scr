@@ -97,19 +97,6 @@ public final class ScrComputerPlayerSystem implements ComputerPlayerSystem {
     }
 
     /**
-     * Runs the computer players of the current frame.
-     * <p>
-     * Runs the computer step ({@link #update}) with the game's current frame.
-     *
-     * @param game the game
-     * @throws UnsupportedOperationException if the world is initialized without a trigger context or the computer-player phase is not initialized
-     */
-    @Override
-    public void run(org.fogofwarlabs.sc4j.engine.game.@NotNull Game game) {
-        this.update(this.requireGame().requireFrame());
-    }
-
-    /**
      * Runs the computer step of a frame: the scheduler of the computer-player phase with the frame's player types, the elapsed trigger clock
      * and the frame's instruction limit. A game with an initialized world must have its trigger clock; before that, the elapsed clock is
      * zero.

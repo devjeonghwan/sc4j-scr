@@ -45,17 +45,6 @@ public final class ScrCollisionSystem implements CollisionSystem {
     }
 
     /**
-     * Runs this phase of the current tick.
-     *
-     * @param game the game
-     * @throws UnsupportedOperationException always: the SC:R units resolve their collisions in the unit phase of the SC:R frame sequence, so this system is not registered as a tick phase
-     */
-    @Override
-    public void run(org.fogofwarlabs.sc4j.engine.game.@NotNull Game game) {
-        throw Exceptions.newUnsupportedOperationException("The SC:R units resolve their collisions in the unit phase of the SC:R frame sequence.");
-    }
-
-    /**
      * Checks whether one unit blocks the movement of another.
      * <p>
      * The SC:R test is {@link UnitCollisionRules#isBlockingMovement} with the other unit as the candidate and the moving unit as the incoming one.

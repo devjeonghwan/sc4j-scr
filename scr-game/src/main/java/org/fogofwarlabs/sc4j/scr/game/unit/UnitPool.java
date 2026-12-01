@@ -5,8 +5,11 @@ import org.fogofwarlabs.sc4j.engine.column.Column;
 import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
 import org.fogofwarlabs.sc4j.engine.column.ColumnTable;
 import org.fogofwarlabs.sc4j.engine.column.IntColumn;
+import org.fogofwarlabs.sc4j.engine.entity.EntityFactory;
+import org.fogofwarlabs.sc4j.engine.entity.pool.EntityAllocator;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.entity.pool.SlotList;
+import org.fogofwarlabs.sc4j.engine.entity.pool.SlotPolicy;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.ability.UnitBuildingFlight;
 import org.fogofwarlabs.sc4j.scr.game.ability.UnitHangar;
@@ -31,19 +34,25 @@ import java.util.stream.Stream;
  * Callers provide capacity and coordinate storage initialization, sprite and selection effects, death timing and final
  * recycling. Pool storage is independent of {@link GameLoader}'s provisional unit list.
  * <p>
- * The slots, their allocation flags, generations and the free list are an engine {@link EntityPool} with the native slot
- * policy ({@link UnitSlotPolicy}); this pool adds the native owner, creation, dead and map-revealer lists and the creation
- * metadata, and keeps the native checks of every operation. The scalar unit fields of the native union are columns of the
- * entity pool, registered by their SC:R systems ({@link LarvaSpawner#COLUMNS}, {@link UnitHarvesting#RESOURCE_COLUMNS},
- * {@link UnitResearch#RESEARCH_COLUMNS}, {@link UnitAddons#ADDON_COLUMNS}, {@link UnitBuildingFlight#LANDING_COLUMNS},
- * {@link UnitHarvesting#WORKER_COLUMNS}, {@link UnitTerranConstruction#REPAIR_COLUMNS}, {@link UnitHangar#HANGAR_COLUMNS}
- * and {@link UnitNuclear#SILO_COLUMNS}); {@link Unit} reads and writes them through its accessors.
+ * The slots, their allocation flags, generations and the free list are the engine unit pool of the game
+ * ({@link org.fogofwarlabs.sc4j.engine.entity.Unit#KIND}, laid out by {@link UnitPoolLayout}), or outside a game an {@link EntityPool} of its own,
+ * with the native slot policy ({@link UnitSlotPolicy}); this pool adds the native owner, creation, dead and map-revealer lists and the creation
+ * metadata, and keeps the native checks of every operation. The scalar unit fields of the native union are columns of the entity pool, registered by
+ * their SC:R systems ({@link LarvaSpawner#COLUMNS}, {@link UnitHarvesting#RESOURCE_COLUMNS}, {@link UnitResearch#RESEARCH_COLUMNS},
+ * {@link UnitAddons#ADDON_COLUMNS}, {@link UnitBuildingFlight#LANDING_COLUMNS}, {@link UnitHarvesting#WORKER_COLUMNS},
+ * {@link UnitTerranConstruction#REPAIR_COLUMNS}, {@link UnitHangar#HANGAR_COLUMNS} and {@link UnitNuclear#SILO_COLUMNS}); {@link Unit} reads and
+ * writes them through its accessors.
  */
 public final class UnitPool {
     /**
      * The unit capacity of the classic resource limits; a larger capacity is the extended unit limit, whose unit handles use the wider index field.
      */
     public static final int CLASSIC_UNIT_CAPACITY = 1700;
+    /**
+     * The largest supported capacity, which keeps the pool indices inside the thirteen-bit handle index field; the capacity of the engine unit
+     * pool of a game whose setup has no pool limits.
+     */
+    public static final int MAXIMUM_CAPACITY = 8191;
 
     /**
      * The number of live creation lists: the active list and the hidden list.
@@ -59,10 +68,6 @@ public final class UnitPool {
      */
     private static final int GENERATION_BYTE_MASK = 0xFF;
 
-    /**
-     * The largest supported capacity, which keeps the pool indices inside the thirteen-bit handle index field.
-     */
-    private static final int MAXIMUM_CAPACITY = 8191;
     /**
      * The unit pool columns of the native union, in registration order.
      */
@@ -117,55 +122,125 @@ public final class UnitPool {
         LAST_FREE
     }
 
-    private final int capacity;
+    /**
+     * The slots of a pool on its engine allocator: the allocator, the read view and free list of its pool and the columns of the native union.
+     */
+    private static final class Slots {
+        private final @NotNull EntityAllocator<org.fogofwarlabs.sc4j.engine.entity.Unit> allocator;
+        private final @NotNull EntityPool<org.fogofwarlabs.sc4j.engine.entity.Unit> pool;
+        private final @NotNull SlotList freeSlots;
+
+        private final @NotNull IntColumn larvaSpawnCountdowns;
+        private final @NotNull IntColumn secondLarvaSideCounts;
+        private final @NotNull IntColumn thirdLarvaSideCounts;
+        private final @NotNull IntColumn fourthLarvaSideCounts;
+        private final @NotNull IntColumn creepTimers;
+
+        private final @NotNull IntColumn resourceAmounts;
+        private final @NotNull IntColumn resourceAreaIndices;
+        private final @NotNull IntColumn resourceClaimBytes;
+        private final @NotNull IntColumn resourceBeingGatheredBytes;
+
+        private final @NotNull IntColumn researchTypes;
+        private final @NotNull IntColumn upgradeTypes;
+        private final @NotNull IntColumn upgradeResearchTimes;
+        private final @NotNull IntColumn upgradeLevels;
+        private final @NotNull IntColumn addonBuildTypes;
+        private final @NotNull IntColumn landingBytes;
+
+        private final @NotNull IntColumn targetResourceXs;
+        private final @NotNull IntColumn targetResourceYs;
+        private final @NotNull IntColumn gatheringResourceBytes;
+        private final @NotNull IntColumn carriedResourceAmounts;
+        private final @NotNull IntColumn repairTimers;
+
+        private final @NotNull IntColumn spiderMineCounts;
+        private final @NotNull IntColumn insideHangarCounts;
+        private final @NotNull IntColumn outsideHangarCounts;
+        private final @NotNull IntColumn hangarOutsideBytes;
+        private final @NotNull IntColumn hangarSpareBytes;
+
+        private final @NotNull IntColumn siloReadyDwords;
+
+        /**
+         * Creates a {@link Slots} instance over an allocator whose pool holds the union columns ({@link #getUnionColumns()}).
+         *
+         * @param allocator the allocator of the pool
+         * @param freeSlots the free list of the pool, kept by the pool's slot policy
+         * @throws IllegalArgumentException if the pool lacks a union column
+         */
+        private Slots(@NotNull EntityAllocator<org.fogofwarlabs.sc4j.engine.entity.Unit> allocator, @NotNull SlotList freeSlots) {
+            this.allocator = allocator;
+            this.pool      = allocator.getPool();
+            this.freeSlots = freeSlots;
+
+            this.larvaSpawnCountdowns  = this.pool.getColumn(LarvaSpawner.SPAWN_COUNTDOWN_COLUMN);
+            this.secondLarvaSideCounts = this.pool.getColumn(LarvaSpawner.SECOND_SIDE_COUNT_COLUMN);
+            this.thirdLarvaSideCounts  = this.pool.getColumn(LarvaSpawner.THIRD_SIDE_COUNT_COLUMN);
+            this.fourthLarvaSideCounts = this.pool.getColumn(LarvaSpawner.FOURTH_SIDE_COUNT_COLUMN);
+            this.creepTimers           = this.pool.getColumn(LarvaSpawner.CREEP_TIMER_COLUMN);
+
+            this.resourceAmounts            = this.pool.getColumn(UnitHarvesting.RESOURCE_AMOUNT_COLUMN);
+            this.resourceAreaIndices        = this.pool.getColumn(UnitHarvesting.RESOURCE_AREA_COLUMN);
+            this.resourceClaimBytes         = this.pool.getColumn(UnitHarvesting.RESOURCE_CLAIM_COLUMN);
+            this.resourceBeingGatheredBytes = this.pool.getColumn(UnitHarvesting.RESOURCE_BEING_GATHERED_COLUMN);
+
+            this.researchTypes        = this.pool.getColumn(UnitResearch.RESEARCH_TYPE_COLUMN);
+            this.upgradeTypes         = this.pool.getColumn(UnitResearch.UPGRADE_TYPE_COLUMN);
+            this.upgradeResearchTimes = this.pool.getColumn(UnitResearch.RESEARCH_TIME_COLUMN);
+            this.upgradeLevels        = this.pool.getColumn(UnitResearch.UPGRADE_LEVEL_COLUMN);
+            this.addonBuildTypes      = this.pool.getColumn(UnitAddons.ADDON_BUILD_TYPE_COLUMN);
+            this.landingBytes         = this.pool.getColumn(UnitBuildingFlight.LANDING_COLUMN);
+
+            this.targetResourceXs       = this.pool.getColumn(UnitHarvesting.TARGET_RESOURCE_X_COLUMN);
+            this.targetResourceYs       = this.pool.getColumn(UnitHarvesting.TARGET_RESOURCE_Y_COLUMN);
+            this.gatheringResourceBytes = this.pool.getColumn(UnitHarvesting.GATHERING_COLUMN);
+            this.carriedResourceAmounts = this.pool.getColumn(UnitHarvesting.CARRIED_AMOUNT_COLUMN);
+            this.repairTimers           = this.pool.getColumn(UnitTerranConstruction.REPAIR_TIMER_COLUMN);
+
+            this.spiderMineCounts    = this.pool.getColumn(UnitHangar.SPIDER_MINE_COUNT_COLUMN);
+            this.insideHangarCounts  = this.pool.getColumn(UnitHangar.INSIDE_COUNT_COLUMN);
+            this.outsideHangarCounts = this.pool.getColumn(UnitHangar.OUTSIDE_COUNT_COLUMN);
+            this.hangarOutsideBytes  = this.pool.getColumn(UnitHangar.OUTSIDE_COLUMN);
+            this.hangarSpareBytes    = this.pool.getColumn(UnitHangar.SPARE_BYTE_COLUMN);
+
+            this.siloReadyDwords = this.pool.getColumn(UnitNuclear.SILO_READY_COLUMN);
+        }
+    }
+
+    /**
+     * Returns the unit pool columns of the native union, in registration order: the columns a game declares for its engine unit pool.
+     *
+     * @return the column keys
+     */
+    public static @NotNull List<@NotNull ColumnKey<?>> getUnionColumns() {
+        return UNION_COLUMNS;
+    }
+
+    /**
+     * The slots of the engine pool ({@link #bind}); a native capacity below it leaves the slots above the native capacity outside the free list.
+     */
+    private final int slotCapacity;
+    /**
+     * The native capacity, at most the slot capacity ({@link #establishCapacity}).
+     */
+    private int capacity;
     /**
      * The players of the game by slot index, the engine owners of the native owner BYTEs ({@link #getPlayer(int)}); empty until the game
      * attaches.
      */
     private @NotNull Player @NotNull [] players;
+
     /**
-     * The slots with their allocation flags, generations and the doubly linked free list.
+     * The slots with their allocation flags, generations and the doubly linked free list, once the pool is bound to its allocator.
      */
     private final @NotNull UnitSlotPolicy slotPolicy;
-    private final @NotNull EntityPool<Unit> slots;
-    private final @NotNull SlotList freeSlots;
+    private @Nullable Slots slots;
     private final int @NotNull [] creationTags;
     /**
      * The unit outside the slots that stands in for a unit of a type that does not exist yet ({@link #getStandInUnit()}).
      */
-    private final @NotNull Unit standInUnit;
-
-    private final @NotNull IntColumn larvaSpawnCountdowns;
-    private final @NotNull IntColumn secondLarvaSideCounts;
-    private final @NotNull IntColumn thirdLarvaSideCounts;
-    private final @NotNull IntColumn fourthLarvaSideCounts;
-    private final @NotNull IntColumn creepTimers;
-
-    private final @NotNull IntColumn resourceAmounts;
-    private final @NotNull IntColumn resourceAreaIndices;
-    private final @NotNull IntColumn resourceClaimBytes;
-    private final @NotNull IntColumn resourceBeingGatheredBytes;
-
-    private final @NotNull IntColumn researchTypes;
-    private final @NotNull IntColumn upgradeTypes;
-    private final @NotNull IntColumn upgradeResearchTimes;
-    private final @NotNull IntColumn upgradeLevels;
-    private final @NotNull IntColumn addonBuildTypes;
-    private final @NotNull IntColumn landingBytes;
-
-    private final @NotNull IntColumn targetResourceXs;
-    private final @NotNull IntColumn targetResourceYs;
-    private final @NotNull IntColumn gatheringResourceBytes;
-    private final @NotNull IntColumn carriedResourceAmounts;
-    private final @NotNull IntColumn repairTimers;
-
-    private final @NotNull IntColumn spiderMineCounts;
-    private final @NotNull IntColumn insideHangarCounts;
-    private final @NotNull IntColumn outsideHangarCounts;
-    private final @NotNull IntColumn hangarOutsideBytes;
-    private final @NotNull IntColumn hangarSpareBytes;
-
-    private final @NotNull IntColumn siloReadyDwords;
+    private @NotNull Unit standInUnit;
 
     private final int @NotNull [] firstOwnerIndices;
     private final int @NotNull [] previousOwnerIndices;
@@ -185,7 +260,7 @@ public final class UnitPool {
     private int lastRevealerIndex;
 
     /**
-     * Creates a {@link UnitPool} instance with zeroed generations.
+     * Creates a {@link UnitPool} instance outside an engine game, on an allocator of its own, with zeroed generations.
      * <p>
      * The initial free traversal is {@code 1, capacity, capacity - 1, ..., 2}; slot {@code 2} is the tail when it exists.
      * The supported capacity keeps indices within the thirteen-bit handle field.
@@ -194,56 +269,40 @@ public final class UnitPool {
      * @throws IllegalArgumentException if capacity is outside the supported {@code 0..8191} range
      */
     public UnitPool(int capacity) {
-        if (capacity < 0 || capacity > MAXIMUM_CAPACITY) {
-            throw Exceptions.newIllegalArgumentException("Unsupported native unit pool capacity: {0}", capacity);
+        this(capacity, capacity);
+
+        this.bind(new EntityAllocator<>(capacity, this.createFactory(), this.slotPolicy, UNION_COLUMNS));
+    }
+
+    /**
+     * Creates a {@link UnitPool} instance for an engine unit pool that does not exist yet: the pool's factory ({@link #createFactory()}) and
+     * slot policy ({@link #getSlotPolicy()}) create its slots, then the pool is bound to its allocator ({@link #bind}).
+     *
+     * @param slotCapacity the capacity of the engine unit pool
+     * @param capacity     the native capacity, at most the slot capacity
+     * @throws IllegalArgumentException if a capacity is outside the supported {@code 0..8191} range or the native capacity exceeds the slot
+     *                                  capacity
+     */
+    UnitPool(int slotCapacity, int capacity) {
+        if (slotCapacity < 0 || slotCapacity > MAXIMUM_CAPACITY || capacity < 0 || capacity > slotCapacity) {
+            throw Exceptions.newIllegalArgumentException("Unsupported native unit pool capacity: {0} of {1} slots", capacity, slotCapacity);
         }
 
+        this.slotCapacity = slotCapacity;
         this.capacity     = capacity;
         this.players      = new Player[0];
+
         this.slotPolicy   = new UnitSlotPolicy();
-        this.slots        = new EntityPool<>(capacity, index -> new Unit(this, index), this.slotPolicy, UNION_COLUMNS);
-        this.freeSlots    = this.slotPolicy.getFreeSlots();
-        this.creationTags = new int[capacity + 1];
+        this.slots        = null;
+        this.creationTags = new int[slotCapacity + 1];
         this.standInUnit  = new Unit(this, capacity + 1);
 
-        this.larvaSpawnCountdowns  = this.slots.getColumn(LarvaSpawner.SPAWN_COUNTDOWN_COLUMN);
-        this.secondLarvaSideCounts = this.slots.getColumn(LarvaSpawner.SECOND_SIDE_COUNT_COLUMN);
-        this.thirdLarvaSideCounts  = this.slots.getColumn(LarvaSpawner.THIRD_SIDE_COUNT_COLUMN);
-        this.fourthLarvaSideCounts = this.slots.getColumn(LarvaSpawner.FOURTH_SIDE_COUNT_COLUMN);
-        this.creepTimers           = this.slots.getColumn(LarvaSpawner.CREEP_TIMER_COLUMN);
-
-        this.resourceAmounts            = this.slots.getColumn(UnitHarvesting.RESOURCE_AMOUNT_COLUMN);
-        this.resourceAreaIndices        = this.slots.getColumn(UnitHarvesting.RESOURCE_AREA_COLUMN);
-        this.resourceClaimBytes         = this.slots.getColumn(UnitHarvesting.RESOURCE_CLAIM_COLUMN);
-        this.resourceBeingGatheredBytes = this.slots.getColumn(UnitHarvesting.RESOURCE_BEING_GATHERED_COLUMN);
-
-        this.researchTypes        = this.slots.getColumn(UnitResearch.RESEARCH_TYPE_COLUMN);
-        this.upgradeTypes         = this.slots.getColumn(UnitResearch.UPGRADE_TYPE_COLUMN);
-        this.upgradeResearchTimes = this.slots.getColumn(UnitResearch.RESEARCH_TIME_COLUMN);
-        this.upgradeLevels        = this.slots.getColumn(UnitResearch.UPGRADE_LEVEL_COLUMN);
-        this.addonBuildTypes      = this.slots.getColumn(UnitAddons.ADDON_BUILD_TYPE_COLUMN);
-        this.landingBytes         = this.slots.getColumn(UnitBuildingFlight.LANDING_COLUMN);
-
-        this.targetResourceXs       = this.slots.getColumn(UnitHarvesting.TARGET_RESOURCE_X_COLUMN);
-        this.targetResourceYs       = this.slots.getColumn(UnitHarvesting.TARGET_RESOURCE_Y_COLUMN);
-        this.gatheringResourceBytes = this.slots.getColumn(UnitHarvesting.GATHERING_COLUMN);
-        this.carriedResourceAmounts = this.slots.getColumn(UnitHarvesting.CARRIED_AMOUNT_COLUMN);
-        this.repairTimers           = this.slots.getColumn(UnitTerranConstruction.REPAIR_TIMER_COLUMN);
-
-        this.spiderMineCounts    = this.slots.getColumn(UnitHangar.SPIDER_MINE_COUNT_COLUMN);
-        this.insideHangarCounts  = this.slots.getColumn(UnitHangar.INSIDE_COUNT_COLUMN);
-        this.outsideHangarCounts = this.slots.getColumn(UnitHangar.OUTSIDE_COUNT_COLUMN);
-        this.hangarOutsideBytes  = this.slots.getColumn(UnitHangar.OUTSIDE_COLUMN);
-        this.hangarSpareBytes    = this.slots.getColumn(UnitHangar.SPARE_BYTE_COLUMN);
-
-        this.siloReadyDwords = this.slots.getColumn(UnitNuclear.SILO_READY_COLUMN);
-
         this.firstOwnerIndices    = new int[PlayerTable.PLAYER_SLOTS];
-        this.previousOwnerIndices = new int[capacity + 1];
-        this.nextOwnerIndices     = new int[capacity + 1];
+        this.previousOwnerIndices = new int[slotCapacity + 1];
+        this.nextOwnerIndices     = new int[slotCapacity + 1];
 
-        this.nextCreatedIndices     = new int[capacity + 1];
-        this.previousCreatedIndices = new int[capacity + 1];
+        this.nextCreatedIndices     = new int[slotCapacity + 1];
+        this.previousCreatedIndices = new int[slotCapacity + 1];
         this.firstGroundedIndex     = 0;
         this.lastGroundedIndex      = 0;
         this.firstHiddenIndex       = 0;
@@ -251,9 +310,86 @@ public final class UnitPool {
         this.firstDeadIndex         = 0;
         this.lastDeadIndex          = 0;
 
-        this.revealers          = new boolean[capacity + 1];
+        this.revealers          = new boolean[slotCapacity + 1];
         this.firstRevealerIndex = 0;
         this.lastRevealerIndex  = 0;
+    }
+
+    /**
+     * @return the factory of the units of the pool's slots, each a unit of this pool
+     */
+    @NotNull EntityFactory<Unit> createFactory() {
+        return index -> new Unit(this, index);
+    }
+
+    /**
+     * @return the native slot policy of this pool, which keeps the free list of the pool it initializes
+     */
+    @NotNull SlotPolicy getSlotPolicy() {
+        return this.slotPolicy;
+    }
+
+    /**
+     * Binds this pool to the allocator of its slots, created with this pool's factory and slot policy. A native capacity below the slot
+     * capacity starts its free list over ({@link #establishCapacity}).
+     *
+     * @param allocator the allocator, whose pool holds the union columns ({@link #getUnionColumns()})
+     * @throws IllegalStateException    if the pool is already bound
+     * @throws IllegalArgumentException if the allocator has another capacity than the slot capacity or lacks a union column
+     */
+    void bind(@NotNull EntityAllocator<org.fogofwarlabs.sc4j.engine.entity.Unit> allocator) {
+        if (this.slots != null) {
+            throw Exceptions.newIllegalStateException("The unit pool is already bound to its slots.");
+        }
+
+        if (allocator.getPool().getCapacity() != this.slotCapacity) {
+            throw Exceptions.newIllegalArgumentException("The unit slots hold {0} units, not {1}.", allocator.getPool().getCapacity(),
+                                                         this.slotCapacity);
+        }
+
+        Slots bound = new Slots(allocator, this.slotPolicy.getFreeSlots());
+
+        this.slots = bound;
+
+        if (this.capacity != this.slotCapacity) {
+            this.relinkFreeSlots(bound);
+        }
+    }
+
+    /**
+     * Establishes the native capacity of a pool before any of its slots is used: the free list starts over as
+     * {@code 1, capacity, capacity - 1, ..., 2}, the slots above the capacity stay outside it and the stand-in unit follows the last slot.
+     *
+     * @param capacity the native capacity, at most the slot capacity
+     * @throws IllegalArgumentException if the capacity is negative or exceeds the slot capacity
+     * @throws IllegalStateException    if a slot is allocated
+     */
+    void establishCapacity(int capacity) {
+        if (capacity < 0 || capacity > this.slotCapacity) {
+            throw Exceptions.newIllegalArgumentException("Unsupported native unit pool capacity: {0} of {1} slots", capacity, this.slotCapacity);
+        }
+
+        Slots bound = this.slots;
+
+        if (bound != null && bound.pool.getAllocatedCount() != 0) {
+            throw Exceptions.newIllegalStateException("The native unit capacity is established before any unit is allocated.");
+        }
+
+        this.capacity    = capacity;
+        this.standInUnit = new Unit(this, capacity + 1);
+
+        if (bound != null) {
+            this.relinkFreeSlots(bound);
+        }
+    }
+
+    private void relinkFreeSlots(@NotNull Slots bound) {
+        for (int poolIndex = 1; poolIndex <= this.slotCapacity; poolIndex++) {
+            bound.freeSlots.setNext(poolIndex, SlotList.NONE);
+            bound.freeSlots.setPrevious(poolIndex, SlotList.NONE);
+        }
+
+        this.slotPolicy.initialize(bound.freeSlots, this.capacity);
     }
 
     /**
@@ -282,7 +418,7 @@ public final class UnitPool {
         this.players = players;
 
         for (int poolIndex = 1; poolIndex <= this.capacity; poolIndex++) {
-            Unit unit = this.slots.get(poolIndex);
+            Unit unit = this.getSlot(poolIndex);
 
             unit.setOwnerIndex(unit.getOwnerIndex());
         }
@@ -292,14 +428,14 @@ public final class UnitPool {
      * @return the number of slots not yet returned by finalized recycling
      */
     public int getAllocatedCount() {
-        return this.slots.getAllocatedCount();
+        return this.requireSlots().pool.getAllocatedCount();
     }
 
     /**
      * @return the next one-based allocation index, or {@code 0} when the pool is exhausted
      */
     public int getFirstFreeIndex() {
-        return this.freeSlots.getFirst();
+        return this.requireSlots().freeSlots.getFirst();
     }
 
     /**
@@ -322,14 +458,14 @@ public final class UnitPool {
     public @NotNull Unit getUnit(int poolIndex) {
         this.checkPoolIndex(poolIndex);
 
-        return this.slots.get(poolIndex);
+        return this.getSlot(poolIndex);
     }
 
     /**
      * @return the last free slot, or {@code 0} when the pool is exhausted
      */
     public int getLastFreeIndex() {
-        return this.freeSlots.getLast();
+        return this.requireSlots().freeSlots.getLast();
     }
 
     /**
@@ -340,7 +476,7 @@ public final class UnitPool {
     public int getNextFreeIndex(int poolIndex) {
         this.checkPoolIndex(poolIndex);
 
-        return this.freeSlots.getNext(poolIndex);
+        return this.requireSlots().freeSlots.getNext(poolIndex);
     }
 
     /**
@@ -351,7 +487,7 @@ public final class UnitPool {
     public int getPreviousFreeIndex(int poolIndex) {
         this.checkPoolIndex(poolIndex);
 
-        return this.freeSlots.getPrevious(poolIndex);
+        return this.requireSlots().freeSlots.getPrevious(poolIndex);
     }
 
     /**
@@ -437,8 +573,8 @@ public final class UnitPool {
             case LAST_DEAD -> this.lastDeadIndex = poolIndex;
             case FIRST_ACTIVE -> this.firstGroundedIndex = poolIndex;
             case FIRST_REVEALER -> this.firstRevealerIndex = poolIndex;
-            case FIRST_FREE -> this.freeSlots.setFirst(poolIndex);
-            case LAST_FREE -> this.freeSlots.setLast(poolIndex);
+            case FIRST_FREE -> this.requireSlots().freeSlots.setFirst(poolIndex);
+            case LAST_FREE -> this.requireSlots().freeSlots.setLast(poolIndex);
         }
     }
 
@@ -474,7 +610,7 @@ public final class UnitPool {
      * @see #setPreviousCreatedIndexRaw(int, int)
      */
     public void setPreviousFreeIndexRaw(int poolIndex, int value) {
-        this.freeSlots.setPrevious(poolIndex, value);
+        this.requireSlots().freeSlots.setPrevious(poolIndex, value);
     }
 
     /**
@@ -486,7 +622,7 @@ public final class UnitPool {
      * @see #setPreviousCreatedIndexRaw(int, int)
      */
     public void setNextFreeIndexRaw(int poolIndex, int value) {
-        this.freeSlots.setNext(poolIndex, value);
+        this.requireSlots().freeSlots.setNext(poolIndex, value);
     }
 
     /**
@@ -517,182 +653,182 @@ public final class UnitPool {
      * @return the Larva spawn countdown BYTE of every slot ({@link Unit#getLarvaSpawnCountdown()})
      */
     @NotNull IntColumn getLarvaSpawnCountdowns() {
-        return this.larvaSpawnCountdowns;
+        return this.requireSlots().larvaSpawnCountdowns;
     }
 
     /**
      * @return the upper Larva side count WORD of every slot ({@link Unit#getSecondLarvaSideCount()})
      */
     @NotNull IntColumn getSecondLarvaSideCounts() {
-        return this.secondLarvaSideCounts;
+        return this.requireSlots().secondLarvaSideCounts;
     }
 
     /**
      * @return the right Larva side count WORD of every slot ({@link Unit#getThirdLarvaSideCount()})
      */
     @NotNull IntColumn getThirdLarvaSideCounts() {
-        return this.thirdLarvaSideCounts;
+        return this.requireSlots().thirdLarvaSideCounts;
     }
 
     /**
      * @return the lower Larva side count WORD of every slot ({@link Unit#getFourthLarvaSideCount()})
      */
     @NotNull IntColumn getFourthLarvaSideCounts() {
-        return this.fourthLarvaSideCounts;
+        return this.requireSlots().fourthLarvaSideCounts;
     }
 
     /**
      * @return the creep timer BYTE of every slot ({@link Unit#getCreepTimer()})
      */
     @NotNull IntColumn getCreepTimers() {
-        return this.creepTimers;
+        return this.requireSlots().creepTimers;
     }
 
     /**
      * @return the resource amount WORD of every slot ({@link Unit#getResources()})
      */
     @NotNull IntColumn getResourceAmounts() {
-        return this.resourceAmounts;
+        return this.requireSlots().resourceAmounts;
     }
 
     /**
      * @return the resource area BYTE of every slot ({@link Unit#getResourceAreaIndex()})
      */
     @NotNull IntColumn getResourceAreaIndices() {
-        return this.resourceAreaIndices;
+        return this.requireSlots().resourceAreaIndices;
     }
 
     /**
      * @return the computer claim BYTE of every slot ({@link Unit#getResourceClaimByte()})
      */
     @NotNull IntColumn getResourceClaimBytes() {
-        return this.resourceClaimBytes;
+        return this.requireSlots().resourceClaimBytes;
     }
 
     /**
      * @return the being-gathered BYTE of every slot ({@link Unit#getResourceBeingGatheredByte()})
      */
     @NotNull IntColumn getResourceBeingGatheredBytes() {
-        return this.resourceBeingGatheredBytes;
+        return this.requireSlots().resourceBeingGatheredBytes;
     }
 
     /**
      * @return the research type BYTE of every slot ({@link Unit#getResearchType()})
      */
     @NotNull IntColumn getResearchTypes() {
-        return this.researchTypes;
+        return this.requireSlots().researchTypes;
     }
 
     /**
      * @return the upgrade type BYTE of every slot ({@link Unit#getUpgradeType()})
      */
     @NotNull IntColumn getUpgradeTypes() {
-        return this.upgradeTypes;
+        return this.requireSlots().upgradeTypes;
     }
 
     /**
      * @return the research or upgrade time WORD of every slot ({@link Unit#getUpgradeResearchTime()})
      */
     @NotNull IntColumn getUpgradeResearchTimes() {
-        return this.upgradeResearchTimes;
+        return this.requireSlots().upgradeResearchTimes;
     }
 
     /**
      * @return the upgrade level BYTE of every slot ({@link Unit#getUpgradeLevel()})
      */
     @NotNull IntColumn getUpgradeLevels() {
-        return this.upgradeLevels;
+        return this.requireSlots().upgradeLevels;
     }
 
     /**
      * @return the add-on build type of every slot ({@link Unit#getAddonBuildType()})
      */
     @NotNull IntColumn getAddonBuildTypes() {
-        return this.addonBuildTypes;
+        return this.requireSlots().addonBuildTypes;
     }
 
     /**
      * @return the landing BYTE of every slot ({@link Unit#getLandingByte()})
      */
     @NotNull IntColumn getLandingBytes() {
-        return this.landingBytes;
+        return this.requireSlots().landingBytes;
     }
 
     /**
      * @return the horizontal target resource position of every slot ({@link Unit#getTargetResourceX()})
      */
     @NotNull IntColumn getTargetResourceXs() {
-        return this.targetResourceXs;
+        return this.requireSlots().targetResourceXs;
     }
 
     /**
      * @return the vertical target resource position of every slot ({@link Unit#getTargetResourceY()})
      */
     @NotNull IntColumn getTargetResourceYs() {
-        return this.targetResourceYs;
+        return this.requireSlots().targetResourceYs;
     }
 
     /**
      * @return the gathering BYTE of every slot ({@link Unit#getGatheringResourceByte()})
      */
     @NotNull IntColumn getGatheringResourceBytes() {
-        return this.gatheringResourceBytes;
+        return this.requireSlots().gatheringResourceBytes;
     }
 
     /**
      * @return the carried resource amount of every slot ({@link Unit#getCarriedResourceAmount()})
      */
     @NotNull IntColumn getCarriedResourceAmounts() {
-        return this.carriedResourceAmounts;
+        return this.requireSlots().carriedResourceAmounts;
     }
 
     /**
      * @return the repair timer WORD of every slot ({@link Unit#getRepairTimer()})
      */
     @NotNull IntColumn getRepairTimers() {
-        return this.repairTimers;
+        return this.requireSlots().repairTimers;
     }
 
     /**
      * @return the Spider Mine count BYTE of every slot ({@link Unit#getSpiderMineCount()})
      */
     @NotNull IntColumn getSpiderMineCounts() {
-        return this.spiderMineCounts;
+        return this.requireSlots().spiderMineCounts;
     }
 
     /**
      * @return the inside hangar count BYTE of every slot ({@link Unit#getHangarCount(boolean)})
      */
     @NotNull IntColumn getInsideHangarCounts() {
-        return this.insideHangarCounts;
+        return this.requireSlots().insideHangarCounts;
     }
 
     /**
      * @return the outside hangar count BYTE of every slot ({@link Unit#getHangarCount(boolean)})
      */
     @NotNull IntColumn getOutsideHangarCounts() {
-        return this.outsideHangarCounts;
+        return this.requireSlots().outsideHangarCounts;
     }
 
     /**
      * @return the outside BYTE of every slot ({@link Unit#getHangarOutsideByte()})
      */
     @NotNull IntColumn getHangarOutsideBytes() {
-        return this.hangarOutsideBytes;
+        return this.requireSlots().hangarOutsideBytes;
     }
 
     /**
      * @return the stored hangar BYTE of every slot ({@link Unit#getHangarSpareByte()})
      */
     @NotNull IntColumn getHangarSpareBytes() {
-        return this.hangarSpareBytes;
+        return this.requireSlots().hangarSpareBytes;
     }
 
     /**
      * @return the Nuclear Silo ready DWORD of every slot ({@link Unit#getSiloReadyDword()})
      */
     @NotNull IntColumn getSiloReadyDwords() {
-        return this.siloReadyDwords;
+        return this.requireSlots().siloReadyDwords;
     }
 
     /**
@@ -730,7 +866,7 @@ public final class UnitPool {
     public int getGeneration(int poolIndex) {
         this.checkPoolIndex(poolIndex);
 
-        return this.slots.getGeneration(poolIndex);
+        return this.requireSlots().pool.getGeneration(poolIndex);
     }
 
     /**
@@ -743,7 +879,7 @@ public final class UnitPool {
     public void setGeneration(int poolIndex, int value) {
         this.checkPoolIndex(poolIndex);
 
-        this.slots.setGeneration(poolIndex, value & GENERATION_BYTE_MASK);
+        this.requireSlots().allocator.setGeneration(poolIndex, value & GENERATION_BYTE_MASK);
     }
 
     /**
@@ -756,7 +892,7 @@ public final class UnitPool {
     public boolean isAllocated(int poolIndex) {
         this.checkPoolIndex(poolIndex);
 
-        return this.slots.isAllocated(poolIndex);
+        return this.requireSlots().pool.isAllocated(poolIndex);
     }
 
     /**
@@ -825,7 +961,7 @@ public final class UnitPool {
             return null;
         }
 
-        Unit unit = this.slots.get(poolIndex);
+        Unit unit = this.getSlot(poolIndex);
 
         if (unit.getSpriteOrNull() == null ||
             unit.isDestroyed() ||
@@ -845,13 +981,14 @@ public final class UnitPool {
      */
     public void advanceGeneration(@NotNull Unit unit) {
         int poolIndex = unit.getIndex();
+        Slots bound = this.requireSlots();
 
-        if (poolIndex < 1 || poolIndex > this.capacity || this.slots.get(poolIndex) != unit ||
-            poolIndex != this.freeSlots.getFirst() || this.slots.isAllocated(poolIndex)) {
+        if (poolIndex < 1 || poolIndex > this.capacity || this.getSlot(poolIndex) != unit ||
+            poolIndex != bound.freeSlots.getFirst() || bound.pool.isAllocated(poolIndex)) {
             throw Exceptions.newIllegalStateException("Generation advancement requires the available unit pool head.");
         }
 
-        this.slots.advanceGeneration(unit);
+        bound.allocator.advanceGeneration(unit);
     }
 
     /**
@@ -864,13 +1001,14 @@ public final class UnitPool {
      */
     public void commitInitializedUnit(@NotNull Unit unit) {
         int poolIndex = unit.getIndex();
+        Slots bound = this.requireSlots();
 
-        if (poolIndex < 1 || poolIndex > this.capacity || this.slots.get(poolIndex) != unit ||
-            poolIndex != this.freeSlots.getFirst() || this.slots.isAllocated(poolIndex) || this.slots.getAllocatedCount() == this.capacity) {
+        if (poolIndex < 1 || poolIndex > this.capacity || this.getSlot(poolIndex) != unit ||
+            poolIndex != bound.freeSlots.getFirst() || bound.pool.isAllocated(poolIndex) || bound.pool.getAllocatedCount() == this.capacity) {
             throw Exceptions.newIllegalStateException("The initialized unit is not the available native free head.");
         }
 
-        this.slots.commit(unit);
+        bound.allocator.commit(unit);
     }
 
     /**
@@ -885,7 +1023,7 @@ public final class UnitPool {
     public void prependToOwnerList(@NotNull Unit unit, int owner) {
         int poolIndex = unit.getIndex();
 
-        if (owner < 0 || owner >= PlayerTable.PLAYER_SLOTS || poolIndex < 1 || poolIndex > this.capacity || this.slots.get(poolIndex) != unit) {
+        if (owner < 0 || owner >= PlayerTable.PLAYER_SLOTS || poolIndex < 1 || poolIndex > this.capacity || this.getSlot(poolIndex) != unit) {
             throw Exceptions.newIllegalArgumentException("The native owner registration is outside this pool.");
         }
 
@@ -917,7 +1055,7 @@ public final class UnitPool {
     public void moveToOwnerList(@NotNull Unit unit, int owner) {
         int poolIndex = unit.getIndex();
 
-        if (owner < 0 || owner >= PlayerTable.PLAYER_SLOTS || poolIndex < 1 || poolIndex > this.capacity || this.slots.get(poolIndex) != unit) {
+        if (owner < 0 || owner >= PlayerTable.PLAYER_SLOTS || poolIndex < 1 || poolIndex > this.capacity || this.getSlot(poolIndex) != unit) {
             throw Exceptions.newIllegalArgumentException("The native owner transfer is outside this pool.");
         }
 
@@ -961,7 +1099,7 @@ public final class UnitPool {
     public void insertCreatedUnit(@NotNull Unit unit) {
         int poolIndex = unit.getIndex();
 
-        if (poolIndex < 1 || poolIndex > this.capacity || this.slots.get(poolIndex) != unit || !this.slots.isAllocated(poolIndex)) {
+        if (poolIndex < 1 || poolIndex > this.capacity || this.getSlot(poolIndex) != unit || !this.requireSlots().pool.isAllocated(poolIndex)) {
             throw Exceptions.newIllegalStateException("Creation-list insertion requires allocated storage.");
         }
 
@@ -1005,7 +1143,7 @@ public final class UnitPool {
     public void transferCreatedUnitToActive(@NotNull Unit unit) {
         int poolIndex = unit.getIndex();
 
-        if (poolIndex < 1 || poolIndex > this.capacity || this.slots.get(poolIndex) != unit || !this.slots.isAllocated(poolIndex)) {
+        if (poolIndex < 1 || poolIndex > this.capacity || this.getSlot(poolIndex) != unit || !this.requireSlots().pool.isAllocated(poolIndex)) {
             throw Exceptions.newIllegalStateException("Reveal requires allocated unit storage.");
         }
 
@@ -1059,7 +1197,7 @@ public final class UnitPool {
     void transferHiddenUnitToRevealers(@NotNull Unit unit) {
         int poolIndex = unit.getIndex();
 
-        if (poolIndex < 1 || poolIndex > this.capacity || this.slots.get(poolIndex) != unit || !this.slots.isAllocated(poolIndex)) {
+        if (poolIndex < 1 || poolIndex > this.capacity || this.getSlot(poolIndex) != unit || !this.requireSlots().pool.isAllocated(poolIndex)) {
             throw Exceptions.newIllegalStateException("Map revealer completion requires allocated unit storage.");
         }
 
@@ -1115,7 +1253,7 @@ public final class UnitPool {
     void transferCreatedUnitToHidden(@NotNull Unit unit) {
         int poolIndex = unit.getIndex();
 
-        if (poolIndex < 1 || poolIndex > this.capacity || this.slots.get(poolIndex) != unit || !this.slots.isAllocated(poolIndex)) {
+        if (poolIndex < 1 || poolIndex > this.capacity || this.getSlot(poolIndex) != unit || !this.requireSlots().pool.isAllocated(poolIndex)) {
             throw Exceptions.newIllegalStateException("Unit hiding requires allocated unit storage.");
         }
 
@@ -1170,7 +1308,7 @@ public final class UnitPool {
     void transferUnitToDead(@NotNull Unit unit, boolean hidden) {
         int index = unit.getIndex();
 
-        if (!this.isAllocated(index) || this.slots.get(index) != unit) {
+        if (!this.isAllocated(index) || this.getSlot(index) != unit) {
             throw Exceptions.newIllegalStateException("Unit death requires allocated storage.");
         }
 
@@ -1260,7 +1398,7 @@ public final class UnitPool {
     public void transferDetachedUnitToDead(@NotNull Unit unit) {
         int index = unit.getIndex();
 
-        if (!this.isAllocated(index) || this.slots.get(index) != unit) {
+        if (!this.isAllocated(index) || this.getSlot(index) != unit) {
             throw Exceptions.newIllegalStateException("Turret death requires allocated storage.");
         }
 
@@ -1306,10 +1444,10 @@ public final class UnitPool {
      */
     public void clear() {
         for (int poolIndex = 1; poolIndex <= this.capacity; poolIndex++) {
-            this.slots.get(poolIndex).clearStorage();
+            this.getSlot(poolIndex).clearStorage();
         }
 
-        ColumnTable columns = this.slots.getColumns();
+        ColumnTable columns = this.requireSlots().pool.getColumns();
 
         for (int columnIndex = 0; columnIndex < columns.getCount(); columnIndex++) {
             Column column = columns.get(columns.getKey(columnIndex));
@@ -1340,7 +1478,7 @@ public final class UnitPool {
 
         Arrays.fill(this.creationTags, 0);
 
-        this.slots.clear();
+        this.requireSlots().allocator.clear();
     }
 
     /**
@@ -1355,12 +1493,12 @@ public final class UnitPool {
      * @throws IllegalStateException if the slot is already loaded
      */
     public void markLoaded(int poolIndex, int generation, int previousIndex, int nextIndex, int previousOwnerIndex, int nextOwnerIndex) {
-        if (this.slots.isAllocated(poolIndex)) {
+        if (this.requireSlots().pool.isAllocated(poolIndex)) {
             throw Exceptions.newIllegalStateException("The saved unit slot {0} is loaded twice.", poolIndex);
         }
 
-        this.slots.restoreAllocated(poolIndex);
-        this.slots.setGeneration(poolIndex, generation & GENERATION_BYTE_MASK);
+        this.requireSlots().allocator.restoreAllocated(poolIndex);
+        this.requireSlots().allocator.setGeneration(poolIndex, generation & GENERATION_BYTE_MASK);
 
         this.previousCreatedIndices[poolIndex] = previousIndex;
         this.nextCreatedIndices[poolIndex]     = nextIndex;
@@ -1394,11 +1532,11 @@ public final class UnitPool {
      */
     public void rebuildFreeList() {
         for (int poolIndex = 1; poolIndex <= this.capacity; poolIndex++) {
-            if (this.slots.isAllocated(poolIndex)) {
+            if (this.requireSlots().pool.isAllocated(poolIndex)) {
                 continue;
             }
 
-            this.slotPolicy.release(this.freeSlots, poolIndex);
+            this.slotPolicy.release(this.requireSlots().freeSlots, poolIndex);
         }
     }
 
@@ -1417,16 +1555,31 @@ public final class UnitPool {
     public void recycleFinalized(int poolIndex) {
         this.checkPoolIndex(poolIndex);
 
-        if (!this.slots.isAllocated(poolIndex)) {
+        if (!this.requireSlots().pool.isAllocated(poolIndex)) {
             throw Exceptions.newIllegalStateException("Pool slot is already free: {0}", poolIndex);
         }
 
-        this.slots.free(this.slots.get(poolIndex));
+        this.requireSlots().allocator.free(this.getSlot(poolIndex));
     }
 
     private void checkPoolIndex(int poolIndex) {
         if (poolIndex < 1 || poolIndex > this.capacity) {
             throw Exceptions.newIndexOutOfBoundsException("Pool index: {0}", poolIndex);
         }
+    }
+
+    private @NotNull Slots requireSlots() {
+        Slots bound = this.slots;
+
+        if (bound == null) {
+            throw Exceptions.newIllegalStateException("The unit pool is not bound to its slots yet.");
+        }
+
+        return bound;
+    }
+
+    private @NotNull Unit getSlot(int poolIndex) {
+        // The pool's factory creates only units of this pool.
+        return (Unit) this.requireSlots().pool.get(poolIndex);
     }
 }

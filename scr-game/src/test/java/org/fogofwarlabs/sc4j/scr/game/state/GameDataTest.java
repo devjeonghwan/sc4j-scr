@@ -296,7 +296,7 @@ final class GameDataTest {
     @Test
     void game_copy_writes_reach_the_game_content_and_its_views() throws IOException {
         try (GameData installed = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
-            GameContent content = GameContent.create(installed.getGameDefinition().getContent(), ScrContentImporter.PLAYER_COUNT);
+            GameContent content = GameContent.create(installed.getGameDefinition().getContentDefinition(), ScrContentImporter.PLAYER_COUNT);
             GameData copy = installed.createGameCopy(content);
             TypeTable<UnitType> units = content.getTable(UnitType.KIND);
             IntProperty groundWeapon = (IntProperty) ScrDatKind.UNITS.getProperty(UnitsDat.GROUND_WEAPON);
@@ -325,7 +325,7 @@ final class GameDataTest {
     @Test
     void game_definition_content_starts_with_the_installed_dat_values() throws IOException {
         try (GameData installed = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
-            GameContent content = GameContent.create(installed.getGameDefinition().getContent(), ScrContentImporter.PLAYER_COUNT);
+            GameContent content = GameContent.create(installed.getGameDefinition().getContentDefinition(), ScrContentImporter.PLAYER_COUNT);
             DatTable units = installed.getUnits();
             TypeTable<UnitType> unitTable = content.getTable(UnitType.KIND);
 

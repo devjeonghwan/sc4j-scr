@@ -18,8 +18,8 @@ import org.jetbrains.annotations.Nullable;
  * no state hash contributor.
  * <p>
  * The motion step of a frame is {@link UnitMovement#update}, which the SC:R unit phase runs with its movement context; this system is no tick
- * phase of its own ({@link #run}). The motion of the SC:R units is their native flingy state ({@link FlingyEntity}), not the engine motion
- * state columns ({@link #getMotionState}). Directions have {@link FlingyMotionUtils#DIRECTION_FULL_TURN} steps.
+ * phase of its own. The motion of the SC:R units is their native flingy state ({@link FlingyEntity}), not the engine motion state columns
+ * ({@link #getMotionState} is {@code null}). Directions have {@link FlingyMotionUtils#DIRECTION_FULL_TURN} steps.
  */
 public final class ScrMovementSystem implements MovementSystem {
     /**
@@ -49,27 +49,35 @@ public final class ScrMovementSystem implements MovementSystem {
     }
 
     /**
-     * @return the motion state of the units, with the direction resolution of this system
-     * @throws UnsupportedOperationException always: the SC:R units keep their native flingy state ({@link FlingyEntity}) instead of motion
-     *                                       state columns
+     * @return {@code null}: the SC:R units keep their native flingy state ({@link FlingyEntity}) instead of motion state columns
      */
     @Override
-    public @NotNull MotionState getMotionState() {
-        throw Exceptions.newUnsupportedOperationException("The SC:R units keep their native flingy state, not engine motion state columns.");
+    public @Nullable MotionState getMotionState() {
+        return null;
     }
 
 
     /**
-     * Runs the motion step of a tick.
+     * Puts a unit at a position at once, without a motion step: its position, its place in the spatial index and its exact position in the
+     * motion state change together. Every system that sets the position of a unit in the game uses it, such as a collision push or an
+     * animation step. The destination, the speed and the heading stay.
+     * <p>
+     * The SC:R placement is {@link UnitPositioning#move}: the position is clamped to the map, the fixed and pixel positions, the sprite and the
+     * finder edges follow, and the movement destination of a unit that is not dying becomes the position.
      *
-     * @param game the game
-     * @throws UnsupportedOperationException always: the SC:R units move in the unit phase of the SC:R frame sequence ({@link UnitMovement#update}),
-     *                                       so this system is not registered as a tick phase
+     * @param unit the unit in the game
+     * @param x    the x coordinate in world units
+     * @param y    the y coordinate in world units
+     * @throws IllegalArgumentException      if the unit is not an SC:R unit
+     * @throws UnsupportedOperationException if the unit has no sprite storage
+     * @throws IllegalStateException         if the system is not attached
+     * @throws NullPointerException          if the world was built without game data
      */
     @Override
-    public void run(org.fogofwarlabs.sc4j.engine.game.@NotNull Game game) {
-        throw Exceptions.newUnsupportedOperationException("The SC:R units move in the unit phase of the SC:R frame sequence.");
+    public void place(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit, int x, int y) {
+        this.requireGame().getUnitPositioning().move(Unit.of(unit), x, y);
     }
+
 
     /**
      * Sets the point a unit moves to; the motion starts in its next update.

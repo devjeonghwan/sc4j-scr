@@ -1,6 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.game.tick.PhaseSchedule;
+import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.trigger.TriggerSystem;
 import org.fogofwarlabs.sc4j.scr.core.GameSettings;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
@@ -25,7 +27,7 @@ import org.jetbrains.annotations.Nullable;
  * {@link #update} through the frame caller ({@link ReplayFrameRunner#updateTriggers()}); the conditions and actions are
  * the SC:R conditions and actions in the engine registries of the {@link TriggerContext}.
  */
-public final class ScrTriggerSystem implements TriggerSystem {
+public final class ScrTriggerSystem implements TriggerSystem, TickPhase {
     private static final int BYTE_MASK = 0xFF;
     private static final int WORD_MASK = 0xFFFF;
 
@@ -599,6 +601,14 @@ public final class ScrTriggerSystem implements TriggerSystem {
     @Override
     public void attach(org.fogofwarlabs.sc4j.engine.game.@NotNull Game game) {
         this.game = game.getSystem(Game.SYSTEM_KEY);
+    }
+
+    /**
+     * @return the ticks the triggers run in: {@link PhaseSchedule#RUNNING_AND_PAUSED}, so that a trigger can end a pause
+     */
+    @Override
+    public @NotNull PhaseSchedule getSchedule() {
+        return PhaseSchedule.RUNNING_AND_PAUSED;
     }
 
     /**

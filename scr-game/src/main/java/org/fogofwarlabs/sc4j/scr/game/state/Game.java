@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.game.state;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.collision.CollisionSystem;
+import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
 import org.fogofwarlabs.sc4j.engine.combat.CombatSystem;
 import org.fogofwarlabs.sc4j.engine.computer.ComputerPlayerSystem;
 import org.fogofwarlabs.sc4j.engine.content.table.GameContent;
@@ -11,6 +12,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
 import org.fogofwarlabs.sc4j.engine.entity.Projectile;
 import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
+import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
 import org.fogofwarlabs.sc4j.engine.map.MapModel;
@@ -93,7 +95,8 @@ import java.util.Map;
  * <p>
  * The engine game is the composition root: it holds the random generator (the {@link LcgRandom} of the setup's random seed) and
  * the tick clock. The native frame counter is this game's own state ({@link #getCurrentFrame()}): EUD writes store it and only a tick that
- * runs a frame advances it. The SC:R mod pools its units, sprites and images itself, so the engine pools of those kinds stay empty. The engine
+ * runs a frame advances it. The SC:R units are the engine units of the game ({@link UnitPoolLayout}); the SC:R mod pools its sprites, images and bullets itself, so
+ * the engine projectile pool stays empty. The engine
  * state hash covers this game through {@link #contributeStateHash}.
  */
 public final class Game implements GameSystem, StateHashContributor {
@@ -135,16 +138,18 @@ public final class Game implements GameSystem, StateHashContributor {
     private static final @NotNull GameDefinition DEFINITION = createDefinition();
 
     /**
-     * Registers the SC:R simulation on a game definition: the SC:R stats after the engine stats ({@link ScrStats}), the SC:R random generator
-     * ({@link LcgRandom#FACTORY}), the tick rate of the fastest game speed ({@link GameSpeed#getTickRate(int)}), no engine unit and
-     * projectile pools (the SC:R game system keeps its own unit, sprite, image and bullet stores), the SC:R unit bounds
-     * ({@link ScrGameUnitBounds#FACTORY}), the SC:R game system, which a setup's {@link GameSetup#OPTION} creates, the SC:R order system
-     * ({@link ScrOrderSystem}, the game's {@link OrderSystem}), the SC:R requirement system ({@link ScrRequirementSystem}, the game's
-     * {@link RequirementSystem}), the views of the SC:R systems under the engine system keys (economy, spatial index, visibility, collision,
-     * path finding, movement, combat, production and research, which hold no state), the SC:R trigger system ({@link ScrTriggerSystem}, the game's
-     * {@link TriggerSystem}), the SC:R computer player system ({@link ScrComputerPlayerSystem}, the game's {@link ComputerPlayerSystem}), the
-     * SC:R hooks ({@link ScrHooks#register}), the tick phases in native order: the steps of its {@link FrameSequence} with the trigger system's
-     * phase between the foliage and the display clock steps, and the world start of a setup that has one ({@link WorldStart#INITIALIZER}).
+     * Registers the SC:R simulation on a game definition: the SC:R stats after the engine stats ({@link ScrStats}), the SC:R upgrade effects as
+     * engine stat modifiers ({@link ScrStatModifierUtils}), the SC:R random generator ({@link LcgRandom#FACTORY}), the tick rate of the fastest game
+     * speed ({@link GameSpeed#getTickRate(int)}), the SC:R unit pool as the engine unit pool ({@link UnitPoolLayout},
+     * {@link UnitPool#MAXIMUM_CAPACITY} slots unless the setup's unit limit sets them), no engine projectile pool (the SC:R game system keeps its own
+     * sprite, image and bullet stores), the SC:R unit bounds ({@link ScrGameUnitBounds#FACTORY}), the SC:R game system, which a setup's
+     * {@link GameSetup#OPTION} creates, the SC:R order system ({@link ScrOrderSystem}, the game's {@link OrderSystem}), the SC:R requirement system
+     * ({@link ScrRequirementSystem}, the game's {@link RequirementSystem}), the views of the SC:R systems under the engine system keys (economy,
+     * spatial index, visibility, collision, path finding, movement, combat, production and research, which hold no state), the SC:R trigger system
+     * ({@link ScrTriggerSystem}, the game's {@link TriggerSystem}), the SC:R computer player system ({@link ScrComputerPlayerSystem}, the game's
+     * {@link ComputerPlayerSystem}), the SC:R hooks ({@link ScrHooks#register}), the tick phases in native order: the steps of its
+     * {@link FrameSequence} with the trigger system's phase between the foliage and the display clock steps, and the world start of a setup that has
+     * one ({@link WorldStart#INITIALIZER}).
      *
      * @param definition the open definition builder
      * @return the definition builder
@@ -155,9 +160,12 @@ public final class Game implements GameSystem, StateHashContributor {
             definition.getContent().register(stat);
         }
 
+        ScrStatModifierUtils.register(definition.getContent());
+
         return ScrHooks.register(definition).setRandomFactory(LcgRandom.FACTORY)
                        .setTickRate(GameSpeed.getTickRate(GameSpeed.FASTEST))
-                       .setPoolCapacity(org.fogofwarlabs.sc4j.engine.entity.Unit.KIND, 0)
+                       .setPoolCapacity(org.fogofwarlabs.sc4j.engine.entity.Unit.KIND, UnitPool.MAXIMUM_CAPACITY)
+                       .setPoolLayout(org.fogofwarlabs.sc4j.engine.entity.Unit.KIND, UnitPoolLayout.INSTANCE)
                        .setPoolCapacity(Projectile.KIND, 0)
                        .setUnitBounds(ScrGameUnitBounds.FACTORY)
                        .useSystem(SYSTEM_KEY, context -> new Game(context.getSetup().getOptions().get(GameSetup.OPTION)))
@@ -641,7 +649,6 @@ public final class Game implements GameSystem, StateHashContributor {
 
         if (limits != null) {
             this.gameContext.setLimits(limits);
-            this.unitSystem.initializeUnitPool(limits[GameSetup.UNIT_LIMIT]);
             this.spriteSystem.initializeSpritePool(limits[GameSetup.SPRITE_LIMIT]);
             this.spriteSystem.initializeImagePool(limits[GameSetup.IMAGE_LIMIT]);
             this.initializeOrderPool(limits[GameSetup.ORDER_LIMIT]);
@@ -678,6 +685,21 @@ public final class Game implements GameSystem, StateHashContributor {
         }
 
         return attached;
+    }
+
+    /**
+     * Declares the columns this system keeps per entity, such as its per-unit state; the game creates them in its pools after the columns of
+     * the game definition, in system registration order. Called once per game, after every system is created and before the pools exist.
+     * <p>
+     * Declares the unit pool columns of the native union ({@link UnitPool#getUnionColumns()}) on the engine unit pool.
+     *
+     * @param registrar receives the columns
+     */
+    @Override
+    public void declareColumns(@NotNull ColumnRegistrar registrar) {
+        for (ColumnKey<?> key : UnitPool.getUnionColumns()) {
+            registrar.addColumn(org.fogofwarlabs.sc4j.engine.entity.Unit.KIND, key);
+        }
     }
 
     /**

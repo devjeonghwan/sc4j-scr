@@ -12,7 +12,10 @@ import org.fogofwarlabs.sc4j.engine.content.registry.ContentRegistry;
 import org.fogofwarlabs.sc4j.engine.content.table.GameContent;
 import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
 import org.fogofwarlabs.sc4j.engine.content.type.*;
+import org.fogofwarlabs.sc4j.engine.content.value.LevelCost;
+import org.fogofwarlabs.sc4j.engine.rules.combat.SplashProfile;
 import org.fogofwarlabs.sc4j.engine.rules.combat.TargetFilter;
+import org.fogofwarlabs.sc4j.engine.rules.combat.TargetRelation;
 import org.fogofwarlabs.sc4j.engine.rules.combat.WeaponMount;
 import org.fogofwarlabs.sc4j.scr.content.*;
 import org.fogofwarlabs.sc4j.scr.content.table.ScrContentProperties;
@@ -62,6 +65,10 @@ final class ScrContentImporterTest {
     private static final int ADDED_SPLASH_RADIUS = 40;
     private static final int OVERLAY_X = -7;
     private static final int OVERLAY_Y = 53;
+    private static final int INNER_SPLASH_RADIUS = 20;
+    private static final int UPGRADE_MINERALS = 100;
+    private static final int UPGRADE_MINERAL_FACTOR = 75;
+    private static final int UPGRADE_TIME = 4000;
     /**
      * The animation library of the empty DAT tables: one set without animations, which every image entry {@code 0} names.
      */
@@ -200,6 +207,49 @@ final class ScrContentImporterTest {
         Assertions.assertSame(MovementLayer.AIR, unitTable.get(UnitProperties.MOVEMENT_LAYER, marine));
         Assertions.assertSame(ScrRaces.PROTOSS, unitTable.get(UnitProperties.FACTION, marine));
         Assertions.assertEquals(MARINE_HIT_POINTS, unitTable.get(UnitProperties.HIT_POINTS, marine));
+    }
+
+    @Test
+    void a_bound_dat_table_should_write_mounts_targets_splash_and_upgrade_costs_of_its_game_only() throws IOException {
+        DatTable units = createTable(UnitsDat.createSchema());
+        DatTable weapons = createTable(WeaponsDat.createSchema());
+        DatTable upgrades = createTable(UpgradesDat.createSchema());
+
+        units.set(UnitsDat.GROUND_WEAPON, MARINE, ScrWeapons.NATIVE_NONE);
+        units.set(UnitsDat.AIR_WEAPON, MARINE, ScrWeapons.NATIVE_NONE);
+
+        ContentDefinition content = importContent(units, weapons, upgrades);
+        GameContent game = GameContent.create(content, ScrContentImporter.PLAYER_COUNT);
+        GameContent otherGame = GameContent.create(content, ScrContentImporter.PLAYER_COUNT);
+        DatTable gameUnits = ScrDatBindingUtils.bind(ScrDatKind.UNITS, game, units);
+        DatTable gameWeapons = ScrDatBindingUtils.bind(ScrDatKind.WEAPONS, game, weapons);
+        DatTable gameUpgrades = ScrDatBindingUtils.bind(ScrDatKind.UPGRADES, game, upgrades);
+        UnitType marine = ScrUnits.get(MARINE);
+        WeaponType gaussRifle = ScrWeapons.get(GAUSS_RIFLE);
+        UpgradeType armor = ScrUpgrades.get(ARMOR_UPGRADE);
+
+        gameUnits.set(UnitsDat.AIR_WEAPON, MARINE, GAUSS_RIFLE);
+        gameWeapons.set(WeaponsDat.TARGET_FLAGS, GAUSS_RIFLE, WeaponTargetFlags.TERRAIN | WeaponTargetFlags.OWN);
+        gameWeapons.set(WeaponsDat.INNER_SPLASH_RADIUS, GAUSS_RIFLE, INNER_SPLASH_RADIUS);
+        gameUpgrades.set(UpgradesDat.MINERAL_COST, ARMOR_UPGRADE, UPGRADE_MINERALS);
+        gameUpgrades.set(UpgradesDat.MINERAL_COST_FACTOR, ARMOR_UPGRADE, UPGRADE_MINERAL_FACTOR);
+        gameUpgrades.set(UpgradesDat.RESEARCH_TIME, ARMOR_UPGRADE, UPGRADE_TIME);
+
+        List<WeaponMount> mounts = game.getTable(UnitType.KIND).get(UnitProperties.WEAPONS, marine);
+        TargetFilter targets = game.getTable(WeaponType.KIND).get(WeaponProperties.TARGETS, gaussRifle);
+        SplashProfile splash = game.getTable(WeaponType.KIND).get(WeaponProperties.SPLASH, gaussRifle);
+        LevelCost cost = game.getTable(UpgradeType.KIND).get(UpgradeProperties.COST, armor);
+
+        Assertions.assertEquals(1, mounts.size());
+        Assertions.assertSame(gaussRifle, mounts.getFirst().getWeapon());
+        Assertions.assertTrue(targets.isPositionTarget());
+        Assertions.assertEquals(Set.of(TargetRelation.OWN), targets.getRelations());
+        Assertions.assertEquals(1, splash.getRingCount());
+        Assertions.assertEquals(INNER_SPLASH_RADIUS, splash.getRadius(0));
+        Assertions.assertEquals(UPGRADE_MINERALS + UPGRADE_MINERAL_FACTOR, cost.getAmount(ScrResources.MINERALS, 2));
+        Assertions.assertEquals(UPGRADE_TIME, game.getTable(UpgradeType.KIND).get(UpgradeProperties.TIME, armor).getValue(1));
+        Assertions.assertTrue(otherGame.getTable(UnitType.KIND).get(UnitProperties.WEAPONS, marine).isEmpty());
+        Assertions.assertFalse(otherGame.getTable(WeaponType.KIND).get(WeaponProperties.TARGETS, gaussRifle).isPositionTarget());
     }
 
     @Test

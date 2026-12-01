@@ -25,7 +25,7 @@ public final class ScrGameUnitBounds implements UnitBounds {
     /**
      * Creates the bounds of each game from its content; the SC:R game definition registers it.
      */
-    public static final @NotNull UnitBoundsFactory FACTORY = ScrGameUnitBounds::new;
+    public static final @NotNull UnitBoundsFactory FACTORY = game -> new ScrGameUnitBounds(game.getContent());
 
     private final @NotNull IntColumn collisions;
 

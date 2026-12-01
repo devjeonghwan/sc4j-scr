@@ -36,8 +36,8 @@ import java.util.Arrays;
  * <p>
  * A {@link Unit} is one persistent slot of its {@link UnitPool}: the slot outlives the individual units, and a partial initialization keeps the
  * fields it does not touch. Width-specific setters retain the low BYTE or WORD; coordinates are signed and speeds use fixed-point integer arithmetic.
- * Allocation, generation and recycling belong to the owning {@link UnitPool}, an engine entity pool whose slots are the
- * units: the slot index is the entity index ({@link #getIndex()}) and the generation is kept by the pool.
+ * Allocation, generation and recycling belong to the owning {@link UnitPool}, over the engine unit pool of the game ({@link UnitPoolLayout})
+ * whose slots are the units: the slot index is the entity index ({@link #getIndex()}) and the generation is kept by the pool.
  */
 public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit implements FlingyEntity {
     /**

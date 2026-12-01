@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.game.sprite.script;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationServices;
+import org.fogofwarlabs.sc4j.engine.animation.system.InstructionBudgetExhaustedException;
 import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMovementFlags;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.data.format.image.GrpFile;
@@ -550,7 +551,7 @@ public final class IscriptExecutor {
 
         try {
             return preview == null ? runner.update(image) : runner.update(image, preview.getBudget());
-        } catch (IscriptBudgetExhaustedException exception) {
+        } catch (InstructionBudgetExhaustedException exception) {
             throw Exceptions.newIllegalStateException("Image preview instruction limit reached for image {0} at offset {1}",
                                                       image.getImageTypeId(),
                                                       gameData.getIscriptOffsets().getOffset(exception.getPosition()));

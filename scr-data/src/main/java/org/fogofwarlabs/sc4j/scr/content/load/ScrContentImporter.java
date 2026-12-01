@@ -14,8 +14,6 @@ import org.fogofwarlabs.sc4j.engine.content.value.CollisionShape;
 import org.fogofwarlabs.sc4j.engine.content.value.LevelCost;
 import org.fogofwarlabs.sc4j.engine.content.value.LevelCurve;
 import org.fogofwarlabs.sc4j.engine.rules.combat.SplashProfile;
-import org.fogofwarlabs.sc4j.engine.rules.combat.TargetFilter;
-import org.fogofwarlabs.sc4j.engine.rules.combat.WeaponMount;
 import org.fogofwarlabs.sc4j.scr.content.*;
 import org.fogofwarlabs.sc4j.scr.content.table.ScrContentProperties;
 import org.fogofwarlabs.sc4j.scr.content.table.ScrDatKind;
@@ -54,12 +52,6 @@ public final class ScrContentImporter {
      * The value of a reference kind without a native "none" entry.
      */
     private static final int NO_NATIVE_NONE = Integer.MIN_VALUE;
-    /**
-     * The share of the damage in percent of the inner, middle and outer splash ring.
-     */
-    private static final int INNER_SPLASH_PERCENT = 100;
-    private static final int MIDDLE_SPLASH_PERCENT = 50;
-    private static final int OUTER_SPLASH_PERCENT = 25;
 
     private final @NotNull DatTable units;
     private final @NotNull DatTable weapons;
@@ -204,33 +196,6 @@ public final class ScrContentImporter {
     }
 
     /**
-     * Creates the splash profile of a weapon from its three native radii: the inner ring takes the full damage, the middle ring half and the
-     * outer ring a quarter. A ring whose radius is not above the radius of the ring before it adds no ring, so a weapon without splash radii
-     * has no splash.
-     *
-     * @param innerRadius  the inner splash radius
-     * @param middleRadius the medium splash radius
-     * @param outerRadius  the outer splash radius
-     * @return the created {@link SplashProfile} instance
-     */
-    private static @NotNull SplashProfile createSplash(int innerRadius, int middleRadius, int outerRadius) {
-        SplashProfile.Builder splash = new SplashProfile.Builder();
-        int[] radii = {innerRadius, middleRadius, outerRadius};
-        int[] percents = {INNER_SPLASH_PERCENT, MIDDLE_SPLASH_PERCENT, OUTER_SPLASH_PERCENT};
-        int previousRadius = 0;
-
-        for (int ring = 0; ring < radii.length; ring++) {
-            if (radii[ring] > previousRadius) {
-                splash.addRing(radii[ring], percents[ring]);
-
-                previousRadius = radii[ring];
-            }
-        }
-
-        return splash.build();
-    }
-
-    /**
      * Reads the value of a type from a DAT field whose first element may belong to a later type.
      *
      * @param kind  the DAT table kind
@@ -342,8 +307,6 @@ public final class ScrContentImporter {
     private void registerSounds(@NotNull ContentRegistry content) {
         for (int type = 0; type < ScrSounds.COUNT; type++) {
             TypeDefinition.Builder<SoundType> definition = new TypeDefinition.Builder<>(SoundType.KIND);
-
-            definition.set(SoundProperties.VOLUME, this.sfxdata.get(SfxdataDat.VOLUME, type));
 
             setNativeValues(definition, ScrDatKind.SOUNDS, getNativeValues(ScrDatKind.SOUNDS, this.sfxdata, type));
 
@@ -468,13 +431,16 @@ public final class ScrContentImporter {
     private void registerUpgrades(@NotNull ContentRegistry content) {
         for (int type = 0; type < ScrUpgrades.COUNT; type++) {
             ToIntFunction<String> values = getNativeValues(ScrDatKind.UPGRADES, this.upgrades, type);
-            LevelCurve mineralCost = LevelCurve.linear(values.applyAsInt(UpgradesDat.MINERAL_COST), values.applyAsInt(UpgradesDat.MINERAL_COST_FACTOR));
-            LevelCurve gasCost = LevelCurve.linear(values.applyAsInt(UpgradesDat.GAS_COST), values.applyAsInt(UpgradesDat.GAS_COST_FACTOR));
-            LevelCurve time = LevelCurve.linear(values.applyAsInt(UpgradesDat.RESEARCH_TIME), values.applyAsInt(UpgradesDat.RESEARCH_TIME_FACTOR));
+            LevelCost cost = ScrDerivedValueUtils.getUpgradeCost(values.applyAsInt(UpgradesDat.MINERAL_COST),
+                                                                 values.applyAsInt(UpgradesDat.MINERAL_COST_FACTOR),
+                                                                 values.applyAsInt(UpgradesDat.GAS_COST),
+                                                                 values.applyAsInt(UpgradesDat.GAS_COST_FACTOR));
+            LevelCurve time = ScrDerivedValueUtils.getUpgradeTime(values.applyAsInt(UpgradesDat.RESEARCH_TIME),
+                                                                  values.applyAsInt(UpgradesDat.RESEARCH_TIME_FACTOR));
             TypeDefinition.Builder<UpgradeType> definition = new TypeDefinition.Builder<>(UpgradeType.KIND);
 
             definition.set(UpgradeProperties.FACTION, ScrNativeIds.raceOf(values.applyAsInt(UpgradesDat.RACE)))
-                      .set(UpgradeProperties.COST, new LevelCost.Builder().set(ScrResources.MINERALS, mineralCost).set(ScrResources.GAS, gasCost).build())
+                      .set(UpgradeProperties.COST, cost)
                       .set(UpgradeProperties.TIME, time)
                       .set(UpgradeProperties.MAXIMUM_LEVEL, values.applyAsInt(UpgradesDat.MAXIMUM_LEVEL));
 
@@ -531,8 +497,9 @@ public final class ScrContentImporter {
                                                  WeaponsDat.DAMAGE_TYPE, type);
         MotionProfile projectile = resolveReference(this.flingyTypes, NO_NATIVE_NONE, values.applyAsInt(WeaponsDat.FLINGY_TYPE), WeaponsDat.FLINGY_TYPE,
                                                     type);
-        SplashProfile splash = createSplash(values.applyAsInt(WeaponsDat.INNER_SPLASH_RADIUS), values.applyAsInt(WeaponsDat.MEDIUM_SPLASH_RADIUS),
-                                            values.applyAsInt(WeaponsDat.OUTER_SPLASH_RADIUS));
+        SplashProfile splash = ScrDerivedValueUtils.getSplash(values.applyAsInt(WeaponsDat.INNER_SPLASH_RADIUS),
+                                                              values.applyAsInt(WeaponsDat.MEDIUM_SPLASH_RADIUS),
+                                                              values.applyAsInt(WeaponsDat.OUTER_SPLASH_RADIUS));
         TypeDefinition.Builder<WeaponType> definition = new TypeDefinition.Builder<>(WeaponType.KIND);
 
         resolveReference(ScrUpgrades.getTypes(), ScrUpgrades.NATIVE_NONE, values.applyAsInt(WeaponsDat.DAMAGE_UPGRADE), WeaponsDat.DAMAGE_UPGRADE, type);
@@ -562,9 +529,9 @@ public final class ScrContentImporter {
      * @throws IllegalArgumentException if the value names no weapon
      */
     private @Nullable WeaponType resolveWeapon(int value, @NotNull String field, int type) {
-        int index = value > ScrWeapons.NATIVE_NONE ? value - ScrAddedUnitTypes.WEAPON_CONTENT_INDEX_SHIFT : value;
+        int index = ScrDerivedValueUtils.getWeaponIndex(value);
 
-        return value == ScrWeapons.NATIVE_NONE ? null : resolveReference(this.weaponTypes, NO_NATIVE_NONE, index, field, type);
+        return index == TypeRegistry.NO_INDEX ? null : resolveReference(this.weaponTypes, NO_NATIVE_NONE, index, field, type);
     }
 
     private void registerOrders(@NotNull ContentRegistry content) {
@@ -625,19 +592,10 @@ public final class ScrContentImporter {
                                                        type);
         CollisionShape collision = CollisionShape.box(values.applyAsInt(UnitsDat.DIMENSION_LEFT), values.applyAsInt(UnitsDat.DIMENSION_UP),
                                                       values.applyAsInt(UnitsDat.DIMENSION_RIGHT), values.applyAsInt(UnitsDat.DIMENSION_DOWN));
-        List<WeaponMount> mounts = new ArrayList<>();
         TypeDefinition.Builder<UnitType> definition = new TypeDefinition.Builder<>(UnitType.KIND);
 
         resolveReference(ScrUpgrades.getTypes(), ScrUpgrades.NATIVE_NONE, values.applyAsInt(UnitsDat.ARMOR_UPGRADE), UnitsDat.ARMOR_UPGRADE, type);
         resolveUnitOrder(values, UnitsDat.COMPUTER_IDLE_ORDER, type);
-
-        if (groundWeapon != null) {
-            mounts.add(WeaponMount.of(groundWeapon, new TargetFilter.Builder().addLayer(MovementLayer.GROUND).build()));
-        }
-
-        if (airWeapon != null) {
-            mounts.add(WeaponMount.of(airWeapon, new TargetFilter.Builder().addLayer(MovementLayer.AIR).build()));
-        }
 
         definition.set(UnitProperties.FACTION, ScrNativeIds.raceOf(ScrDerivedValueUtils.getUnitRace(values.applyAsInt(UnitsDat.GROUP_FLAGS))))
                   .set(UnitProperties.MOTION_PROFILE, motionProfile)
@@ -646,13 +604,11 @@ public final class ScrContentImporter {
                   .set(UnitProperties.ARMOR, values.applyAsInt(UnitsDat.ARMOR))
                   .set(UnitProperties.SIGHT_RANGE, values.applyAsInt(UnitsDat.SIGHT_RANGE))
                   .set(UnitProperties.TARGET_ACQUISITION_RANGE, values.applyAsInt(UnitsDat.TARGET_ACQUISITION_RANGE))
-                  .set(UnitProperties.WEAPONS, List.copyOf(mounts))
+                  .set(UnitProperties.WEAPONS, ScrDerivedValueUtils.getWeaponMounts(groundWeapon, airWeapon))
                   .set(UnitProperties.COST, createCost(values.applyAsInt(UnitsDat.MINERAL_COST), values.applyAsInt(UnitsDat.GAS_COST)))
                   .set(UnitProperties.BUILD_TIME, values.applyAsInt(UnitsDat.BUILD_TIME))
                   .set(UnitProperties.CAPACITY_PROVIDED, TypeAmounts.of(ScrCapacityKinds.SUPPLY, values.applyAsInt(UnitsDat.SUPPLY_PROVIDED)))
                   .set(UnitProperties.CAPACITY_USED, TypeAmounts.of(ScrCapacityKinds.SUPPLY, values.applyAsInt(UnitsDat.SUPPLY_REQUIRED)))
-                  .set(UnitProperties.SPACE_REQUIRED, values.applyAsInt(UnitsDat.SPACE_REQUIRED))
-                  .set(UnitProperties.SPACE_PROVIDED, values.applyAsInt(UnitsDat.SPACE_PROVIDED))
                   .set(UnitProperties.FOOTPRINT, ScrDerivedValueUtils.getFootprint(values.applyAsInt(UnitsDat.PLACEMENT_WIDTH),
                                                                                    values.applyAsInt(UnitsDat.PLACEMENT_HEIGHT)))
                   .set(UnitProperties.COLLISION, collision)

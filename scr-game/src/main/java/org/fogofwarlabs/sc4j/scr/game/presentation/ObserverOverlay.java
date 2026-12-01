@@ -1,6 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.presentation;
 
-import org.fogofwarlabs.sc4j.base.io.AuditedResourceUtils;
+import org.fogofwarlabs.sc4j.scr.core.AuditedResourceUtils;
 import org.jetbrains.annotations.NotNull;
 
 /**

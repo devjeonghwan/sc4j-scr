@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.game.sprite.script;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.animation.*;
+import org.fogofwarlabs.sc4j.engine.animation.system.InstructionBudgetExhaustedException;
 import org.fogofwarlabs.sc4j.engine.random.DeterministicRandom;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteImage;
 import org.fogofwarlabs.sc4j.scr.game.sprite.script.instruction.ScrImageTarget;
@@ -28,10 +29,10 @@ import java.util.Arrays;
  * that runs its Init script at once: each nesting level has its own context, and the outer update goes on from its own position when the
  * nested one returns.
  * <p>
- * A bounded update ({@link #update(SpriteImage, InstructionBudget)}) takes one instruction from its budget before each instruction and stores
- * the position of each instruction before running it, so that nested updates see where the image is and a failure leaves the position at the
- * failing instruction; a used-up budget fails with an {@link IscriptBudgetExhaustedException} before the instruction runs. An update without a
- * budget gives its instructions an unlimited budget that it never takes from.
+ * A bounded update ({@link #update(SpriteImage, InstructionBudget)}) takes one instruction from its budget before each instruction and stores the
+ * position of each instruction before running it, so that nested updates see where the image is and a failure leaves the position at the failing
+ * instruction; a used-up budget fails with an {@link InstructionBudgetExhaustedException} before the instruction runs. An update without a budget
+ * gives its instructions an unlimited budget that it never takes from.
  * <p>
  * Determinism contract: instructions run in program order, each draws from the game generator, and the runner itself draws nothing. An update
  * that runs more instructions than the instruction limit without pausing, or runs past the end of its program, fails with an
@@ -353,8 +354,8 @@ public final class IscriptRunner {
      * @param image  the image
      * @param budget the budget of this update and of the nested runs its instructions start
      * @return {@code false} if an instruction of this update ended the program, {@code true} otherwise
-     * @throws IscriptBudgetExhaustedException if the budget is used up before an instruction
-     * @throws IllegalStateException           if the update reaches the instruction limit or the end of the program, or an instruction fails
+     * @throws InstructionBudgetExhaustedException if the budget is used up before an instruction
+     * @throws IllegalStateException                if the update reaches the instruction limit or the end of the program, or an instruction fails
      */
     public boolean update(@NotNull SpriteImage image, @NotNull InstructionBudget budget) {
         return this.run(image, budget);
@@ -398,7 +399,7 @@ public final class IscriptRunner {
                     images.storePosition(index, position);
 
                     if (!budget.consume()) {
-                        throw IscriptBudgetExhaustedException.create(index, position);
+                        throw InstructionBudgetExhaustedException.create(index, position);
                     }
                 }
 

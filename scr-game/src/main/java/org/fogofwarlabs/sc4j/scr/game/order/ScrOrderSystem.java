@@ -159,18 +159,6 @@ public final class ScrOrderSystem implements OrderSystem {
     }
 
     /**
-     * Runs this phase of the current tick.
-     *
-     * @param game the game
-     * @throws UnsupportedOperationException always: the SC:R orders run in the unit phase of the SC:R frame sequence, so this system is not
-     *                                       registered as a tick phase
-     */
-    @Override
-    public void run(org.fogofwarlabs.sc4j.engine.game.@NotNull Game game) {
-        throw Exceptions.newUnsupportedOperationException("The SC:R orders run in the unit phase of the SC:R frame sequence.");
-    }
-
-    /**
      * Returns the current order type of a unit.
      *
      * @param unit the unit
