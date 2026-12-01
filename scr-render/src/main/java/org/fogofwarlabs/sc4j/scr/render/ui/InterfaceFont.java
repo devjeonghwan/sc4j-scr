@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.render.ui;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
+import org.fogofwarlabs.sc4j.engine.client.render.Texture;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
 import org.fogofwarlabs.sc4j.engine.client.text.TextColorHook;
 import org.fogofwarlabs.sc4j.engine.client.text.TextStyle;
@@ -163,7 +164,7 @@ public final class InterfaceFont implements Font {
             rgbaPixels[offset + OverlayPass.RGBA_ALPHA] = (byte) face.getPixels().getValue(pixel);
         }
 
-        int texture = renderer.createTexture(face.getImageWidth(), face.getImageHeight(), rgbaPixels);
+        Texture texture = renderer.createTexture(face.getImageWidth(), face.getImageHeight(), rgbaPixels);
 
         return new InterfaceFont(face, face.getLineHeight(), texture, face.getImageWidth(), face.getImageHeight());
     }
@@ -181,7 +182,7 @@ public final class InterfaceFont implements Font {
      */
     public static @NotNull InterfaceFont ofTrueType(@NotNull TrueTypeText trueType, int slot, int fallback) {
         int maximumHeight = Math.max(0, Math.round(trueType.getLineHeight(slot)) - InterfaceText.LINE_GAP) & BYTE_MASK;
-        InterfaceFont font = new InterfaceFont(null, maximumHeight, 0, 1, 1);
+        InterfaceFont font = new InterfaceFont(null, maximumHeight, null, 1, 1);
 
         font.setTrueType(trueType, slot);
         font.trueTypeFallbackSlot = fallback;
@@ -194,7 +195,10 @@ public final class InterfaceFont implements Font {
      * The glyphs of the characters {@code 0} through {@value #LAST_BITMAP_CHARACTER} of the font face, {@code null} where it has none.
      */
     private final @Nullable FontGlyph @NotNull [] glyphs;
-    private final int texture;
+    /**
+     * The atlas of the bitmap glyphs, or {@code null} for a font without bitmap glyphs.
+     */
+    private final @Nullable Texture texture;
     private final int atlasWidth;
     private final int atlasHeight;
 
@@ -214,7 +218,7 @@ public final class InterfaceFont implements Font {
     private boolean trueTypeMode;
     private int renderScale;
 
-    private InterfaceFont(@Nullable FontFace face, int maximumHeight, int texture, int atlasWidth, int atlasHeight) {
+    private InterfaceFont(@Nullable FontFace face, int maximumHeight, @Nullable Texture texture, int atlasWidth, int atlasHeight) {
         this.glyphs      = new FontGlyph[LAST_BITMAP_CHARACTER + 1];
         this.texture     = texture;
         this.atlasWidth  = atlasWidth;
@@ -665,7 +669,9 @@ public final class InterfaceFont implements Font {
                 int atlasX = glyph.getImageX();
                 int atlasY = glyph.getImageY();
 
-                if (width > 0 && height > 0) {
+                Texture atlas = this.texture;
+
+                if (width > 0 && height > 0 && atlas != null) {
                     float left = pen + offsetX * scale;
                     float top = y + offsetY * scale;
 
@@ -674,7 +680,7 @@ public final class InterfaceFont implements Font {
                         top  = Math.round(top);
                     }
 
-                    renderer.drawTexture(this.texture,
+                    renderer.drawTexture(atlas,
                                          left,
                                          top,
                                          width * scale,
@@ -700,8 +706,10 @@ public final class InterfaceFont implements Font {
      * @param renderer the interface renderer that created it
      */
     public void close(@NotNull InterfaceRenderer renderer) {
-        if (this.texture != 0) {
-            renderer.deleteTexture(this.texture);
+        Texture atlas = this.texture;
+
+        if (atlas != null) {
+            atlas.close();
         }
     }
 }

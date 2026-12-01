@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client.configuration;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.client.settings.SettingsStore;
+import org.fogofwarlabs.sc4j.install.ModFiles;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -147,7 +147,7 @@ public final class InstallLayout {
             return "StarCraft: Remastered data not found at " + this.path.toAbsolutePath() + " (" + this.source + "). " +
                    "Copy the game's data (the folder holding .build.info and Data) to " +
                    (this.source.equals(DEFAULT_SOURCE) ? "that folder" : "the default folder next to the executable") +
-                   ", or point to it with --data <folder> or \"paths\": {\"data\": \"<folder>\"} in " + SettingsStore.FILE_NAME + ".";
+                   ", or point to it with --data <folder> or \"paths\": {\"data\": \"<folder>\"} in " + ModFiles.OPTIONS_FILE + ".";
         }
     }
 
@@ -256,7 +256,7 @@ public final class InstallLayout {
      * @return {@code <root>/sc4j-settings.json}
      */
     public @NotNull Path getSettingsFile() {
-        return this.root.resolve(SettingsStore.FILE_NAME);
+        return this.root.resolve(ModFiles.OPTIONS_FILE);
     }
 
     /**

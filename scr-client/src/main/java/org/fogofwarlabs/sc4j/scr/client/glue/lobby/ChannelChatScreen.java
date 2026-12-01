@@ -474,7 +474,7 @@ public final class ChannelChatScreen extends GlueScreen {
         LinkFailure failure = session.getFailure();
 
         if (failure != null) {
-            this.fail(getFailureText(failure).get(glueContext.getLocale()));
+            this.fail(OwnText.of(failure).get(glueContext.getLocale()));
 
             return;
         }
@@ -499,16 +499,6 @@ public final class ChannelChatScreen extends GlueScreen {
         }
 
         return false;
-    }
-
-    private static @NotNull OwnText getFailureText(@NotNull LinkFailure failure) {
-        return switch (failure) {
-            case NO_NODES_CONFIGURED -> OwnText.NO_NODES;
-            case NO_NODE_ANSWERED -> OwnText.NO_ANSWER;
-            case ALL_NODES_REFUSED, ROOM_REFUSED -> OwnText.REFUSED;
-            case TOO_MANY_CONNECTIONS -> OwnText.TOO_MANY_DEVICES;
-            case SIGNED_OUT -> OwnText.SIGNED_OUT;
-        };
     }
 
     /**

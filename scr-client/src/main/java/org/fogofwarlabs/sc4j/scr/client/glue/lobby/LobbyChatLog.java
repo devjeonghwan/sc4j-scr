@@ -1,7 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.glue.lobby;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.base.text.LogSelectionModel;
 import org.fogofwarlabs.sc4j.base.text.TextBoundaryUtils;
 import org.fogofwarlabs.sc4j.engine.client.dialog.TextClipboard;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkAccount;

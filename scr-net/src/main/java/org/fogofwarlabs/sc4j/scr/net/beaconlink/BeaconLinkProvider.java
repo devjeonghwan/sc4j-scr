@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.scr.net.beaconlink;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.engine.net.DatagramLink;
+import org.fogofwarlabs.sc4j.engine.net.GameNetwork;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.*;
 import org.fogofwarlabs.sc4j.engine.net.lobby.JoinRefusal;
 import org.fogofwarlabs.sc4j.scr.game.session.WaitingLink;
@@ -50,11 +51,11 @@ public final class BeaconLinkProvider implements NetworkProvider {
      * The overlay port of the SC:R Storm session: the game socket's datagrams. A member is its participant's wire form, and its Storm address
      * derives from it, so that two connections of one account have two addresses.
      */
-    public static final int STORM_PORT = LinkOverlay.FIRST_MOD_PORT;
+    public static final int STORM_PORT = GameNetwork.FIRST_MOD_PORT;
     /**
      * The overlay port of the room messages from the host of a game to its members.
      */
-    public static final int ROOM_PORT = LinkOverlay.FIRST_MOD_PORT + 1;
+    public static final int ROOM_PORT = GameNetwork.FIRST_MOD_PORT + 1;
 
     private static final @NotNull Logger LOGGER = Logger.of(BeaconLinkProvider.class);
 
@@ -120,7 +121,7 @@ public final class BeaconLinkProvider implements NetworkProvider {
                     return;
                 }
 
-                if (datagram.remaining() > LinkOverlay.MAXIMUM_DATAGRAM_LENGTH) {
+                if (datagram.remaining() > this.stormPort.getMaximumDatagramLength()) {
                     throw Exceptions.newIOException("A game datagram of {0} bytes is longer than the overlay carries.", datagram.remaining());
                 }
 
@@ -168,6 +169,15 @@ public final class BeaconLinkProvider implements NetworkProvider {
         }
 
         /**
+         * @return the longest datagram the link carries, in bytes
+         * @implSpec Returns the Storm port's length.
+         */
+        @Override
+        public int getMaximumDatagramLength() {
+            return this.stormPort.getMaximumDatagramLength();
+        }
+
+        /**
          * Closes the link; it receives and sends nothing afterwards.
          *
          * @implSpec Ends the game's use of the network: removes the game's participants from the overlay, closes both ports and withdraws a hosted
@@ -187,7 +197,7 @@ public final class BeaconLinkProvider implements NetworkProvider {
          * @throws IOException if the Storm port is closed
          */
         private void holdWaitingDatagrams() throws IOException {
-            ByteBuffer buffer = ByteBuffer.allocate(LinkOverlay.MAXIMUM_DATAGRAM_LENGTH);
+            ByteBuffer buffer = ByteBuffer.allocate(this.stormPort.getMaximumDatagramLength());
 
             for (LinkParticipant sender = this.stormPort.receive(buffer); sender != null; sender = this.stormPort.receive(buffer.clear())) {
                 InetSocketAddress address = BeaconLinkProvider.this.book.findAddress(sender);
@@ -308,7 +318,7 @@ public final class BeaconLinkProvider implements NetworkProvider {
 
         this.link       = null;
         this.book       = new StormAddressBook();
-        this.roomBuffer = ByteBuffer.allocate(LinkOverlay.MAXIMUM_DATAGRAM_LENGTH);
+        this.roomBuffer = ByteBuffer.allocate(StormRoomMessage.MAXIMUM_LENGTH);
 
         this.password = "";
 
@@ -474,14 +484,12 @@ public final class BeaconLinkProvider implements NetworkProvider {
     }
 
     /**
-     * @return why the network cannot list, host or join games, as a text to show, or {@code null} while it can or is still trying
-     * @implSpec Returns the description of the session's failure, for example that no node answered.
+     * @return why the network cannot list, host or join games, or {@code null} while it can or is still trying (the client shows its text)
+     * @implSpec Returns the session's failure, for example that no node answered.
      */
     @Override
-    public synchronized @Nullable String getFailureText() {
-        LinkFailure failure = this.session.getFailure();
-
-        return failure == null ? null : failure.getDescription();
+    public synchronized @Nullable LinkFailure getFailure() {
+        return this.session.getFailure();
     }
 
 
@@ -951,7 +959,7 @@ public final class BeaconLinkProvider implements NetworkProvider {
         if (channel.getState() == ChannelState.CLOSED) {
             ChannelFailure failure = channel.getFailure();
 
-            LOGGER.warning("BEACON.LINK JOIN FAILED: " + (failure == null ? "the channel closed" : failure.getDescription()));
+            LOGGER.warning("BEACON.LINK JOIN FAILED: " + (failure == null ? "the channel closed" : failure.getTranslationKey()));
 
             this.connectionFailure = failure == ChannelFailure.JOIN_REFUSED ? ProviderSession.JoinState.REJECTED
                                                                             : ProviderSession.JoinState.TIMED_OUT;

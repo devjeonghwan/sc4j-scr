@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.client.glue.campaign;
 
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.engine.client.audio.AudioStream;
+import org.fogofwarlabs.sc4j.engine.client.render.Texture;
 import org.fogofwarlabs.sc4j.engine.client.video.VideoStream;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueCanvas;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueContext;
@@ -220,7 +221,7 @@ public final class CinematicScreen extends GlueScreen {
     private long clipStart;
     private @NotNull List<Cue> cues;
 
-    private int texture;
+    private @Nullable Texture texture;
     private int textureWidth;
     private int textureHeight;
 
@@ -247,7 +248,7 @@ public final class CinematicScreen extends GlueScreen {
         this.clipStart   = -1;
         this.cues        = List.of();
 
-        this.texture       = 0;
+        this.texture       = null;
         this.textureWidth  = 0;
         this.textureHeight = 0;
 
@@ -296,7 +297,7 @@ public final class CinematicScreen extends GlueScreen {
         String name = CLIPS[cinematic];
 
         try {
-            this.stream = VideoStream.open(glueContext.getCanvas().readVideo(CLIP_FOLDER + name + CLIP_EXTENSION), true);
+            this.stream = glueContext.getCanvas().openVideo(CLIP_FOLDER + name + CLIP_EXTENSION, true);
         } catch (IOException | RuntimeException | LinkageError exception) {
             LOGGER.warning("CINEMATIC UNAVAILABLE: " + name + ": " + exception.getMessage());
             this.startNext();
@@ -366,7 +367,9 @@ public final class CinematicScreen extends GlueScreen {
 
         canvas.fillRectangle(0, 0, width, GlueCanvas.INTERFACE_HEIGHT, GlueCanvas.OPAQUE_BLACK);
 
-        if (this.texture != 0 && this.textureWidth > 0 && this.textureHeight > 0) {
+        Texture frame = this.texture;
+
+        if (frame != null && this.textureWidth > 0 && this.textureHeight > 0) {
             // The classic clips (the SD set's cinematics and the Blizzard logo of every set) are SMK transcodes of 320x308
             // frames, whose square-pixel aspect is not their picture's: they fill the original 4:3 screen. A frame narrower
             // than 4:3 is therefore shown at 4:3; the remastered 16:9 clips keep their own aspect.
@@ -374,7 +377,7 @@ public final class CinematicScreen extends GlueScreen {
             float drawnHeight = Math.min(GlueCanvas.INTERFACE_HEIGHT, width / aspect);
             float drawnWidth = drawnHeight * aspect;
 
-            canvas.drawTexture(this.texture,
+            canvas.drawTexture(frame,
                                (width - drawnWidth) / CENTER_DIVISOR, (GlueCanvas.INTERFACE_HEIGHT - drawnHeight) / CENTER_DIVISOR,
                                drawnWidth, drawnHeight,
                                OPAQUE_WHITE);
@@ -466,11 +469,11 @@ public final class CinematicScreen extends GlueScreen {
 
         this.stream = null;
 
-        if (this.texture != 0) {
+        if (this.texture != null) {
             this.getContext().getCanvas().releaseTexture(this.textureKey);
         }
 
-        this.texture = 0;
+        this.texture = null;
     }
 
     /**

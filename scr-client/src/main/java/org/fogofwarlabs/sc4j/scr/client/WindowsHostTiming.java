@@ -50,16 +50,17 @@ public final class WindowsHostTiming implements HostTiming {
      * Creates a {@link WindowsHostTiming} instance bound to the Windows x64 uptime clock.
      * Native access must be enabled for this module to bind the shared memory.
      *
+     * @param clock the host uptime clock of the client platform
      * @throws UnsupportedOperationException if the current host is not Windows x64
      */
     @SuppressWarnings("restricted")
-    public WindowsHostTiming() {
+    public WindowsHostTiming(@NotNull HostTickClock clock) {
         if (!isSupported()) {
             throw Exceptions.newUnsupportedOperationException("The native shared-data timing layout requires Windows x64.");
         }
 
         this.sharedUserData = MemorySegment.ofAddress(SHARED_USER_DATA_ADDRESS).reinterpret(SHARED_USER_DATA_BYTE_SIZE).asReadOnly();
-        this.clock          = HostTickClock.getDefault();
+        this.clock          = clock;
     }
 
     /**

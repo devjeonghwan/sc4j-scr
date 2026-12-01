@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.engine.client.dialog.TextEditOperation;
 import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.InputListener;
+import org.fogofwarlabs.sc4j.engine.client.render.RenderTarget;
 import org.fogofwarlabs.sc4j.engine.client.settings.SettingsStore;
 import org.fogofwarlabs.sc4j.scr.client.audio.SoundSettings;
 import org.fogofwarlabs.sc4j.scr.client.configuration.*;
@@ -639,15 +640,13 @@ final class GlueState implements InputListener {
     }
 
     /**
-     * Sets the framebuffer used by the menu layer.
+     * Sets the render target the menu layer draws into.
      *
-     * @param framebuffer the framebuffer, or {@code 0} for the window
-     * @param width       the framebuffer width
-     * @param height      the framebuffer height
+     * @param target the render target, or {@code null} for the window
      */
-    void setTargetFramebuffer(int framebuffer, int width, int height) {
+    void setTarget(@Nullable RenderTarget target) {
         if (this.glue != null) {
-            this.glue.setTargetFramebuffer(framebuffer, width, height);
+            this.glue.setTarget(target);
         }
     }
 

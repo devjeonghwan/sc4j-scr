@@ -1,6 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.glue.menu;
 
-import org.fogofwarlabs.sc4j.catalog.ReleaseVersion;
+import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.BeaconLinkSession;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkNode;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkNodeState;
@@ -338,7 +338,7 @@ public final class MainMenuScreen extends GlueScreen {
         String locale = glueContext.getLocale();
         ReleaseStatus release = glueContext.getReleaseStatus();
         ReleaseState state = release.getState();
-        ReleaseVersion latest = release.getLatestVersion();
+        SemanticVersion latest = release.getLatestVersion();
         OwnText update = getUpdateText(state);
 
         values[VERSION_ROW].setReplacedText(release.getRunningVersion().toString());

@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.scr.net.lan;
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.engine.lockstep.*;
+import org.fogofwarlabs.sc4j.engine.net.WaitCountdown;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.ParticipantChannel;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandCodecs;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandIds;
@@ -37,7 +38,7 @@ import java.util.List;
  * <p>
  * The players a waiting receive misses are the awaited participants of the engine waiting state ({@link #getWaitingPeers()}), whose wait
  * counts from the last receive that took every turn; they are overdue after {@value #WAIT_DELAY_MILLISECONDS} milliseconds. Then the
- * transport advances the waiting dialog's {@link WaitCountdown} (the state's {@link WaitingPeers#getCountdownSeconds()}):
+ * transport advances the waiting dialog's {@link WaitCountdown} ({@link #getWaitCountdown()}):
  * {@value #WAIT_COUNTDOWN_SECONDS} seconds (two less than the last countdown when the dialog closed less than two minutes ago), one less each
  * second; at zero the dialog enables its Drop Players button, and only the button's press ({@link #dropWaitingPeers()}) drops the stalled
  * players, or leaves when fewer players respond than stall (as the lobby timeout) or the local network is offline
@@ -55,7 +56,7 @@ import java.util.List;
  * {@value ProviderSession#DEFAULT_KEEP_ALIVE_INTERVAL} milliseconds: the game's first turn sent sets the session's keep-alive interval, once the
  * game is loaded and initialized.
  */
-public final class LanTurnTransport implements LockstepTransport, WaitingTransport {
+public final class LanTurnTransport implements LockstepTransport, WaitingTransport, TurnRateTransport {
     private static final @NotNull Logger LOGGER = Logger.of(LanTurnTransport.class);
 
     private static final int REPORT_MILLISECONDS = 1000;
@@ -204,8 +205,7 @@ public final class LanTurnTransport implements LockstepTransport, WaitingTranspo
 
         this.countdown     = new WaitCountdown(WAIT_COUNTDOWN_SECONDS, WAIT_STEP_MILLISECONDS,
                                                WAIT_RESUME_MILLISECONDS, WAIT_RESUME_REDUCTION_SECONDS);
-        this.waitingPeers  = new WaitingPeers(WAIT_DELAY_MILLISECONDS, WAIT_DELAY_MILLISECONDS + WAIT_COUNTDOWN_SECONDS * WAIT_STEP_MILLISECONDS,
-                                              this.countdown);
+        this.waitingPeers  = new WaitingPeers(WAIT_DELAY_MILLISECONDS, WAIT_DELAY_MILLISECONDS + WAIT_COUNTDOWN_SECONDS * WAIT_STEP_MILLISECONDS);
         this.waitStatuses  = new int[LanLobby.RECORDS];
         this.waitRule      = new NativeWaitRule();
         this.countdownHeld = false;
@@ -313,6 +313,18 @@ public final class LanTurnTransport implements LockstepTransport, WaitingTranspo
     public void setWaitRule(@NotNull WaitRule rule) {
         synchronized (this.lock) {
             this.waitRule = rule;
+        }
+    }
+
+    /**
+     * @return the seconds the waiting dialog shows by the transport's countdown rule, {@code 0} once the overdue participants may be dropped,
+     *         {@link WaitCountdown#CLOSED} while no dialog shows
+     * @implSpec Returns the count of the native {@link WaitCountdown} of the waiting dialog.
+     */
+    @Override
+    public int getWaitCountdown() {
+        synchronized (this.lock) {
+            return this.countdown.getCount();
         }
     }
 

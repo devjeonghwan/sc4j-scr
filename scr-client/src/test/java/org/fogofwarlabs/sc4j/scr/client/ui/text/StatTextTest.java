@@ -4,7 +4,6 @@ import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.scr.client.extension.RecordingTextPresenter;
 import org.fogofwarlabs.sc4j.scr.client.ui.input.HotkeyProfile;
 import org.fogofwarlabs.sc4j.scr.client.world.ScrGameView;
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
@@ -103,7 +102,7 @@ final class StatTextTest {
         HotkeyProfile profile = new HotkeyProfile(text, HotkeyProfile.DEVICE, Map.of());
 
         try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
-            Game game = Game.create(data.createGameCopy(), new GameMap(1, 1, 0, new int[1]), new LcgRandom(0));
+            Game game = Game.create(data.createGameCopy(), new GameMap(1, 1, 0, new int[1]), 0);
 
             game.getGameContext().setStatTextTable(createCommittedTextTable());
 
@@ -113,7 +112,7 @@ final class StatTextTest {
             Assertions.assertEquals("z\u0001\u0004Move \u0002(Z)", profile.getString(new ScrGameView(game), MOVE), "A profile id is the plain string.");
             Assertions.assertEquals('z', profile.getHotkey(new ScrGameView(game), MOVE), "A profile id takes the map's key.");
 
-            Game next = Game.create(data.createGameCopy(), new GameMap(1, 1, 0, new int[1]), new LcgRandom(0));
+            Game next = Game.create(data.createGameCopy(), new GameMap(1, 1, 0, new int[1]), 0);
 
             Assertions.assertEquals("Young Chrysalis\0*\0Powerups", text.getString(new ScrGameView(next), CUSTOM), "A new game reads the installed strings.");
             Assertions.assertEquals('Y', profile.getHotkey(new ScrGameView(next), CUSTOM));
@@ -125,7 +124,7 @@ final class StatTextTest {
     @Test
     void plugin_overrides_win_over_the_committed_table() throws IOException {
         StatText text = StatTextScenario.createStatText(MOVE, identifier -> identifier == CUSTOM ? "Installed" : "");
-        Game game = Game.create(null, new GameMap(1, 1, 0, new int[1]), new LcgRandom(0));
+        Game game = Game.create(null, new GameMap(1, 1, 0, new int[1]), 0);
         ScrGameView view = new ScrGameView(game);
 
         game.getGameContext().setStatTextTable(createCommittedTextTable());
@@ -159,7 +158,7 @@ final class StatTextTest {
             System.arraycopy(changedBytes, 0, table, start, changedBytes.length);
             table[start + changedBytes.length] = 0;
 
-            Game game = Game.create(data.createGameCopy(), new GameMap(1, 1, 0, new int[1]), new LcgRandom(0));
+            Game game = Game.create(data.createGameCopy(), new GameMap(1, 1, 0, new int[1]), 0);
             ScrGameView view = new ScrGameView(game);
             RecordingTextPresenter presenter = new RecordingTextPresenter();
 
@@ -185,7 +184,7 @@ final class StatTextTest {
     @Test
     void plugin_overrides_that_differ_from_the_installed_string_are_map_texts() throws IOException {
         StatText text = StatTextScenario.createStatText(MOVE, identifier -> identifier == CUSTOM ? "Installed" : "");
-        Game game = Game.create(null, new GameMap(1, 1, 0, new int[1]), new LcgRandom(0));
+        Game game = Game.create(null, new GameMap(1, 1, 0, new int[1]), 0);
         ScrGameView view = new ScrGameView(game);
         RecordingTextPresenter presenter = new RecordingTextPresenter();
 
@@ -210,7 +209,7 @@ final class StatTextTest {
         StatText text = StatTextScenario.createStatText(MOVE, identifier -> identifier == 1 ? "Terran Marine" : "");
 
         try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
-            Game game = Game.create(data.createGameCopy(), new GameMap(1, 1, 0, new int[1]), new LcgRandom(0));
+            Game game = Game.create(data.createGameCopy(), new GameMap(1, 1, 0, new int[1]), 0);
             ScrGameView view = new ScrGameView(game);
 
             Assertions.assertEquals("Terran Marine", text.getUnitName(view, 0));

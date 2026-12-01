@@ -1,8 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.render.hd;
 
+import org.fogofwarlabs.sc4j.engine.client.render.Texture;
 import org.jetbrains.annotations.NotNull;
-
-import static org.lwjgl.opengl.GL33C.glDeleteTextures;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * The uploaded textures of one HD image: diffuse (bright in the lit path), team color and (for the lit path) emissive, normal, specular and AO/depth,
@@ -17,20 +17,20 @@ final class HdImageTextures {
     /**
      * The sprite texture: the diffuse layer, or in the lit path the bright layer where the anim has one.
      */
-    final int diffuseTexture;
+    final @NotNull Texture diffuseTexture;
     /**
-     * The team color mask texture, or {@code 0} when the anim has none.
+     * The team color mask texture, or {@code null} when the anim has none.
      */
-    final int teamColorTexture;
+    final @Nullable Texture teamColorTexture;
     /**
-     * The emissive, normal, specular and AO/depth textures of the lit path ({@code 0} for an absent layer).
+     * The emissive, normal, specular and AO/depth textures of the lit path ({@code null} for an absent layer).
      */
-    final int @NotNull [] lightingTextures;
+    final @Nullable Texture @NotNull [] lightingTextures;
     /**
      * The texture of lit-path frames without lighting data: the diffuse layer (the {@link #diffuseTexture} itself when it is not the bright layer),
-     * or {@code 0} when every frame has lighting data.
+     * or {@code null} when every frame has lighting data.
      */
-    final int unlitTexture;
+    final @Nullable Texture unlitTexture;
     /**
      * Whether the bright, normal, specular and AO/depth layers are all present.
      */
@@ -64,9 +64,9 @@ final class HdImageTextures {
      *
      * @param geometry         the frame placement of the image's anim
      * @param diffuseTexture   the sprite texture
-     * @param teamColorTexture the team color mask texture, or {@code 0}
+     * @param teamColorTexture the team color mask texture, or {@code null}
      * @param lightingTextures the emissive, normal, specular and AO/depth textures
-     * @param unlitTexture     the texture of lit-path frames without lighting data, or {@code 0}
+     * @param unlitTexture     the texture of lit-path frames without lighting data, or {@code null}
      * @param lightingData     whether the bright, normal, specular and AO/depth layers are all present
      * @param keepsTeamColor   whether a frame drawn from the diffuse layer in the lit path keeps the team color mask
      * @param textureWidth     the diffuse texture width in scale-{@code 4} frame units
@@ -74,7 +74,8 @@ final class HdImageTextures {
      * @param byteSize         the texture memory the uploaded layers use
      */
     HdImageTextures(@NotNull HdFrameGeometry geometry,
-                    int diffuseTexture, int teamColorTexture, int @NotNull [] lightingTextures, int unlitTexture, boolean lightingData,
+                    @NotNull Texture diffuseTexture, @Nullable Texture teamColorTexture, @Nullable Texture @NotNull [] lightingTextures,
+                    @Nullable Texture unlitTexture, boolean lightingData,
                     boolean keepsTeamColor,
                     float textureWidth, float textureHeight,
                     long byteSize) {
@@ -96,22 +97,22 @@ final class HdImageTextures {
     }
 
     /**
-     * Deletes the textures.
+     * Closes the textures.
      */
-    void delete() {
-        glDeleteTextures(this.diffuseTexture);
+    void close() {
+        this.diffuseTexture.close();
 
-        if (this.teamColorTexture != 0) {
-            glDeleteTextures(this.teamColorTexture);
+        if (this.teamColorTexture != null) {
+            this.teamColorTexture.close();
         }
 
-        if (this.unlitTexture != 0 && this.unlitTexture != this.diffuseTexture) {
-            glDeleteTextures(this.unlitTexture);
+        if (this.unlitTexture != null && this.unlitTexture != this.diffuseTexture) {
+            this.unlitTexture.close();
         }
 
-        for (int texture : this.lightingTextures) {
-            if (texture != 0) {
-                glDeleteTextures(texture);
+        for (Texture texture : this.lightingTextures) {
+            if (texture != null) {
+                texture.close();
             }
         }
     }

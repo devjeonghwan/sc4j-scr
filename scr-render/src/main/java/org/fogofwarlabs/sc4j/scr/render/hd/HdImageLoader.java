@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.render.hd;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.client.render.TextureFormat;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.CompressedTexture;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.TextureSheet;
 import org.fogofwarlabs.sc4j.scr.data.format.image.DdsFile;
@@ -17,8 +18,6 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.*;
 
-import static org.lwjgl.opengl.EXTTextureCompressionS3TC.*;
-import static org.lwjgl.opengl.GL33C.GL_RGBA8;
 
 /**
  * Reads and prepares HD image textures on background threads so that the render thread only uploads them.
@@ -97,7 +96,7 @@ final class HdImageLoader implements AutoCloseable {
     static final class Prepared {
         private final @Nullable TextureSheet sheet;
         private final @Nullable ByteBuffer @NotNull [] data;
-        private final int @NotNull [] formats;
+        private final @Nullable TextureFormat @NotNull [] formats;
         private final int @NotNull [] widths;
         private final int @NotNull [] heights;
 
@@ -112,7 +111,7 @@ final class HdImageLoader implements AutoCloseable {
         private boolean sequenced;
 
         private Prepared(@Nullable TextureSheet sheet,
-                         @Nullable ByteBuffer @NotNull [] data, int @NotNull [] formats, int @NotNull [] widths, int @NotNull [] heights,
+                         @Nullable ByteBuffer @NotNull [] data, @Nullable TextureFormat @NotNull [] formats, int @NotNull [] widths, int @NotNull [] heights,
                          float textureWidth, float textureHeight,
                          long byteSize,
                          boolean bright) {
@@ -161,9 +160,9 @@ final class HdImageLoader implements AutoCloseable {
 
         /**
          * @param layer the layer index
-         * @return the OpenGL internal format
+         * @return the texture format, or {@code null} when the layer is absent
          */
-        int getFormat(int layer) {
+        @Nullable TextureFormat getFormat(int layer) {
             return this.formats[layer];
         }
 
@@ -218,22 +217,22 @@ final class HdImageLoader implements AutoCloseable {
     }
 
     /**
-     * Returns the OpenGL internal format a texture is uploaded in.
+     * Returns the texture format a texture is uploaded in.
      *
      * @param texture            the texture
      * @param compressedTextures whether S3TC blocks can be uploaded compressed
-     * @return the compressed format of the texture's blocks, or {@code GL_RGBA8} for decoded pixels
+     * @return the compressed format of the texture's blocks, or {@link TextureFormat#RGBA8} for decoded pixels
      */
-    static int getInternalFormat(@NotNull DdsFile texture, boolean compressedTextures) {
+    static @NotNull TextureFormat getInternalFormat(@NotNull DdsFile texture, boolean compressedTextures) {
         if (!compressedTextures) {
-            return GL_RGBA8;
+            return TextureFormat.RGBA8;
         }
 
         return switch (texture.getFormat()) {
-            case DXT1 -> GL_COMPRESSED_RGBA_S3TC_DXT1_EXT;
-            case DXT3 -> GL_COMPRESSED_RGBA_S3TC_DXT3_EXT;
-            case DXT5 -> GL_COMPRESSED_RGBA_S3TC_DXT5_EXT;
-            default -> GL_RGBA8;
+            case DXT1 -> TextureFormat.BC1;
+            case DXT3 -> TextureFormat.BC2;
+            case DXT5 -> TextureFormat.BC3;
+            default -> TextureFormat.RGBA8;
         };
     }
 
@@ -263,22 +262,22 @@ final class HdImageLoader implements AutoCloseable {
     }
 
     /**
-     * Returns the OpenGL internal format a texture sheet layer is uploaded in.
+     * Returns the texture format a texture sheet layer is uploaded in.
      *
      * @param texture            the layer
      * @param compressedTextures whether S3TC blocks can be uploaded compressed
-     * @return the compressed format of the layer's blocks, or {@code GL_RGBA8} for decoded pixels
+     * @return the compressed format of the layer's blocks, or {@link TextureFormat#RGBA8} for decoded pixels
      */
-    static int getInternalFormat(@NotNull CompressedTexture texture, boolean compressedTextures) {
+    static @NotNull TextureFormat getInternalFormat(@NotNull CompressedTexture texture, boolean compressedTextures) {
         if (!compressedTextures) {
-            return GL_RGBA8;
+            return TextureFormat.RGBA8;
         }
 
         return switch (texture.getFormat()) {
-            case BC1 -> GL_COMPRESSED_RGBA_S3TC_DXT1_EXT;
-            case BC2 -> GL_COMPRESSED_RGBA_S3TC_DXT3_EXT;
-            case BC3 -> GL_COMPRESSED_RGBA_S3TC_DXT5_EXT;
-            case BC7 -> GL_RGBA8;
+            case BC1 -> TextureFormat.BC1;
+            case BC2 -> TextureFormat.BC2;
+            case BC3 -> TextureFormat.BC3;
+            case BC7 -> TextureFormat.RGBA8;
         };
     }
 
@@ -577,7 +576,7 @@ final class HdImageLoader implements AutoCloseable {
         TextureSheet sheet = this.animations.loadTextureSheet(image);
 
         if (sheet == null) {
-            return new Prepared(null, new ByteBuffer[0], new int[0], new int[0], new int[0], 0, 0, 0, false);
+            return new Prepared(null, new ByteBuffer[0], new TextureFormat[0], new int[0], new int[0], 0, 0, 0, false);
         }
 
         this.geometries.putIfAbsent(image, HdFrameGeometry.of(sheet));
@@ -625,7 +624,7 @@ final class HdImageLoader implements AutoCloseable {
         }
 
         ByteBuffer[] data = new ByteBuffer[layers.length];
-        int[] formats = new int[layers.length];
+        TextureFormat[] formats = new TextureFormat[layers.length];
         int[] widths = new int[layers.length];
         int[] heights = new int[layers.length];
         long byteSize = 0;
@@ -642,7 +641,7 @@ final class HdImageLoader implements AutoCloseable {
                 widths[layer]  = texture.getWidth();
                 heights[layer] = texture.getHeight();
 
-                if (formats[layer] != GL_RGBA8) {
+                if (formats[layer] != TextureFormat.RGBA8) {
                     data[layer] = MemoryUtil.memAlloc(texture.getLevelSize(0));
                     texture.copyLevel(0, data[layer]);
                 } else {

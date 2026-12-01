@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client.configuration;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.client.host.VsyncMode;
 import org.fogofwarlabs.sc4j.scr.render.OverlayPass;
 import org.jetbrains.annotations.NotNull;
 
@@ -49,22 +50,10 @@ public final class GraphicsSettings {
      */
     public static final int MAXIMUM_SD_FILTER_MODE = 3;
 
-    /**
-     * The swap interval that presents without waiting for the display.
-     */
-    public static final int SWAP_INTERVAL_OFF = 0;
-
-    /**
-     * The swap interval that waits for one display refresh, the fallback of adaptive VSync.
-     */
-    public static final int SWAP_INTERVAL_ON = 1;
-
     private static final float GAMMA_FACTOR_SCALE = 100.0f;
     private static final float MINIMUM_GAMMA_FACTOR = 0.6f;
     private static final float MAXIMUM_GAMMA_FACTOR = 1.4f;
     private static final float GAMMA_RAMP_MAXIMUM = 65535.0f;
-
-    private static final int SWAP_INTERVAL_ADAPTIVE = -1;
 
     private static final int DEFAULT_SD_FILTER_MODE = 1;
 
@@ -148,13 +137,13 @@ public final class GraphicsSettings {
     }
 
     /**
-     * @return the window swap interval ({@code HostWindow.SWAP_INTERVAL_*}): {@code 0} off, {@code 1} on, {@code -1} adaptive
+     * @return the window's vertical sync mode of the VSync option
      */
-    public int getSwapInterval() {
+    public @NotNull VsyncMode getVsyncMode() {
         return switch (this.vsync) {
-            case OFF -> SWAP_INTERVAL_OFF;
-            case ON -> SWAP_INTERVAL_ON;
-            case ADAPTIVE -> SWAP_INTERVAL_ADAPTIVE;
+            case OFF -> VsyncMode.OFF;
+            case ON -> VsyncMode.ON;
+            case ADAPTIVE -> VsyncMode.ADAPTIVE;
         };
     }
 

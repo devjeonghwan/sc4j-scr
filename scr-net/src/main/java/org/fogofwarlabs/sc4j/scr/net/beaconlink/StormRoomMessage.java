@@ -1,7 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.net.beaconlink;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkOverlay;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkParticipant;
 import org.fogofwarlabs.sc4j.scr.net.discovery.LanRecord;
 import org.jetbrains.annotations.NotNull;
@@ -29,9 +28,13 @@ final class StormRoomMessage {
      */
     static final int MAXIMUM_MEMBERS = 16;
     /**
+     * The longest message: the longest datagram a port of the Beacon.Link overlay carries.
+     */
+    static final int MAXIMUM_LENGTH = 1023;
+    /**
      * The longest record a message carries.
      */
-    static final int MAXIMUM_RECORD_LENGTH = LinkOverlay.MAXIMUM_DATAGRAM_LENGTH - Byte.BYTES;
+    static final int MAXIMUM_RECORD_LENGTH = MAXIMUM_LENGTH - Byte.BYTES;
 
     private static final int UNSIGNED_BYTE_MASK = 0xFF;
     private static final int UNSIGNED_SHORT_MASK = 0xFFFF;

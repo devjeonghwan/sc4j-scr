@@ -1,24 +1,35 @@
 package org.fogofwarlabs.sc4j.scr.client;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.game.TickRate;
+import org.fogofwarlabs.sc4j.engine.session.SimulationPacer;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Locale;
+import java.util.function.BooleanSupplier;
 
 /**
  * Paces replay playback against the host clock and tracks seek requests.
  * <p>
- * Speed only changes how many deterministic game frames run per host second. The recorded game speed supplies the base frame duration; the
- * multipliers extend beyond the original Fastest setting, and the unlimited speed runs as many frames as the per-render budget allows. Seeking
- * replays frames from the current or restarted state because the simulation has no saved snapshots.
+ * Speed only changes how many deterministic game frames run per host second. The game's frame duration paces the frames through the engine
+ * pacer ({@link SimulationPacer}): a speed below normal lengthens the pacer's tick duration, a speed above normal is its speed multiplier, and
+ * the unlimited speed runs as many frames as the per-render budget allows. Seeking replays frames from the current or restarted state because
+ * the simulation has no saved snapshots.
+ * <p>
+ * A live game keeps the native frame schedule of its own ({@link #takeLiveDueFrames}): owed time is carried across passes up to the lag limit,
+ * and the time of frames a missing turn held back is given back ({@link #refundLiveFrames}).
  */
 public final class ReplayPlayback {
     /**
-     * The multiplier of the unlimited speed, which runs frames without host-clock pacing.
+     * The tick duration factor of each speed, which lengthens the frame duration below normal speed.
      */
-    private static final double UNLIMITED_MULTIPLIER = 0;
-    private static final double @NotNull [] MULTIPLIERS = {0.25, 0.5, 1, 2, 4, 8, 16, UNLIMITED_MULTIPLIER};
+    private static final int @NotNull [] SLOWDOWNS = {4, 2, 1, 1, 1, 1, 1, 1};
+    /**
+     * The speed multiplier of each speed above normal; the unlimited speed runs frames without host-clock pacing.
+     */
+    private static final int @NotNull [] SPEEDS = {1, 1, 1, 2, 4, 8, 16, 0};
+    private static final int UNLIMITED_SPEED = 0;
     private static final @NotNull String @NotNull [] LABELS = {"x1/4", "x1/2", "x1", "x2", "x4", "x8", "x16", "MAX"};
     private static final int NORMAL_SPEED_INDEX = 2;
 
@@ -73,6 +84,15 @@ public final class ReplayPlayback {
     }
 
     private int speedIndex;
+
+    /**
+     * The engine pacer of replay playback and the host time below one millisecond it has not been given yet.
+     */
+    private @NotNull SimulationPacer pacer;
+    private double pendingMilliseconds;
+    /**
+     * The owed time of the live frame schedule.
+     */
     private double accumulatedSeconds;
     /**
      * The frame duration in seconds of the last live frames taken, which {@link #refundLiveFrames(int)} gives back.
@@ -88,9 +108,12 @@ public final class ReplayPlayback {
      * @param speedIndex the initial speed index from {@link #parseSpeed(String)}
      */
     ReplayPlayback(int speedIndex) {
-        this.speedIndex         = Math.clamp(speedIndex, 0, MULTIPLIERS.length - 1);
-        this.accumulatedSeconds = 0;
-        this.liveFrameSeconds   = 0;
+        this.speedIndex = Math.clamp(speedIndex, 0, SPEEDS.length - 1);
+
+        this.pacer               = new SimulationPacer(TickRate.DEFAULT);
+        this.pendingMilliseconds = 0;
+        this.accumulatedSeconds  = 0;
+        this.liveFrameSeconds    = 0;
 
         this.seekTarget         = NO_PENDING_SEEK_TARGET;
         this.seekRestartPending = false;
@@ -107,7 +130,7 @@ public final class ReplayPlayback {
      * @return {@code true} if frames run without host-clock pacing, {@code false} otherwise
      */
     boolean isUnlimited() {
-        return MULTIPLIERS[this.speedIndex] == UNLIMITED_MULTIPLIER;
+        return SPEEDS[this.speedIndex] == UNLIMITED_SPEED;
     }
 
     /**
@@ -122,41 +145,48 @@ public final class ReplayPlayback {
      * Selects the next faster speed, keeping the fastest speed at the end of the range.
      */
     void increaseSpeed() {
-        this.speedIndex         = Math.min(this.speedIndex + 1, MULTIPLIERS.length - 1);
-        this.accumulatedSeconds = 0;
+        this.speedIndex = Math.min(this.speedIndex + 1, SPEEDS.length - 1);
+        this.resetClock();
     }
 
     /**
      * Selects the next slower speed, keeping the slowest speed at the start of the range.
      */
     void decreaseSpeed() {
-        this.speedIndex         = Math.max(this.speedIndex - 1, 0);
-        this.accumulatedSeconds = 0;
+        this.speedIndex = Math.max(this.speedIndex - 1, 0);
+        this.resetClock();
     }
 
     /**
-     * Converts elapsed host time into the number of game frames due at the current speed.
-     * The caller runs as many due frames as its render budget allows and drops the rest, so a slow host lags behind the requested speed
-     * instead of building an unbounded backlog.
+     * Runs the game frames due at the current speed after some host time through the engine pacer: its tick duration is the game's frame
+     * duration times the speed's slowdown, its speed multiplier the speed's. The frame stops the pass when it cannot run (the budget is spent,
+     * the game stopped), and the pacer drops the time a pass could not use down to one frame, so a slow host lags behind the requested speed
+     * instead of building an unbounded backlog. The unlimited speed is not paced: its caller runs frames until its budget is spent.
      *
      * @param elapsedSeconds            the host time since the previous call
-     * @param frameDurationMilliseconds the recorded game-speed frame duration
-     * @return the number of frames to run, or {@link Integer#MAX_VALUE} at unlimited speed
+     * @param frameDurationMilliseconds the game's frame duration
+     * @param frame                     runs one frame: {@code true} if it ran, {@code false} if the pass stops
+     * @return the frames that ran
+     * @throws IllegalStateException if the speed is unlimited
      */
-    int takeDueFrames(double elapsedSeconds, int frameDurationMilliseconds) {
+    int runDueFrames(double elapsedSeconds, int frameDurationMilliseconds, @NotNull BooleanSupplier frame) {
         if (this.isUnlimited()) {
-            return Integer.MAX_VALUE;
+            throw Exceptions.newIllegalStateException("The unlimited speed runs its frames without pacing.");
         }
 
-        double frameSeconds = frameDurationMilliseconds / (double) MILLISECONDS_PER_SECOND / MULTIPLIERS[this.speedIndex];
+        int tickMilliseconds = Math.max(frameDurationMilliseconds, TickRate.MINIMUM_MILLISECONDS) * SLOWDOWNS[this.speedIndex];
+        double pending = this.pendingMilliseconds + elapsedSeconds * MILLISECONDS_PER_SECOND;
+        long elapsedMilliseconds = (long) pending;
 
-        this.accumulatedSeconds += elapsedSeconds;
+        this.pendingMilliseconds = pending - elapsedMilliseconds;
 
-        int dueFrames = (int) Math.floor(this.accumulatedSeconds / frameSeconds);
+        if (this.pacer.getTickRate().getMilliseconds() != tickMilliseconds) {
+            this.pacer.setTickRate(TickRate.ofMilliseconds(tickMilliseconds));
+        }
 
-        this.accumulatedSeconds -= dueFrames * frameSeconds;
+        this.pacer.setSpeed(SPEEDS[this.speedIndex]);
 
-        return dueFrames;
+        return this.pacer.update(elapsedMilliseconds, frame);
     }
 
     /**
@@ -205,10 +235,12 @@ public final class ReplayPlayback {
     }
 
     /**
-     * Discards partially elapsed frame time, used when playback pauses or restarts.
+     * Discards partially elapsed frame time, used when playback pauses or restarts: the engine pacer starts again without pending time.
      */
     void resetClock() {
-        this.accumulatedSeconds = 0;
+        this.pacer               = new SimulationPacer(this.pacer.getTickRate());
+        this.pendingMilliseconds = 0;
+        this.accumulatedSeconds  = 0;
     }
 
     /**
@@ -262,6 +294,6 @@ public final class ReplayPlayback {
     void finishSeek() {
         this.seekTarget         = NO_PENDING_SEEK_TARGET;
         this.seekRestartPending = false;
-        this.accumulatedSeconds = 0;
+        this.resetClock();
     }
 }

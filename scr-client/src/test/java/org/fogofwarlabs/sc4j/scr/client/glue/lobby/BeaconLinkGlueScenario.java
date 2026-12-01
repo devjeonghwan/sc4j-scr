@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client.glue.lobby;
 
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
-import org.fogofwarlabs.sc4j.catalog.ReleaseVersion;
+import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
 import org.fogofwarlabs.sc4j.engine.client.audio.AudioMixer;
 import org.fogofwarlabs.sc4j.engine.client.audio.SilentAudioDevice;
 import org.fogofwarlabs.sc4j.engine.client.display.DisplayScale;
@@ -12,6 +12,14 @@ import org.fogofwarlabs.sc4j.engine.client.host.WindowSettings;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
+import org.fogofwarlabs.sc4j.engine.client.lwjgl.LwjglPlatform;
+import org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform;
+import org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice;
+import org.fogofwarlabs.sc4j.engine.client.render.RenderTarget;
+import org.fogofwarlabs.sc4j.engine.client.render.Texture;
+import org.fogofwarlabs.sc4j.engine.client.render.TextureFormat;
+import org.fogofwarlabs.sc4j.engine.client.render.TextureSampling;
+import org.fogofwarlabs.sc4j.engine.client.video.VideoDecoder;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.FoundRoom;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.CommunitySession;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.RecordingBeaconLink;
@@ -34,18 +42,15 @@ import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.game.sprite.script.load.ScrIscriptImporter;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.lwjgl.opengl.GL11C;
-import org.lwjgl.opengl.GL30C;
 
 import java.io.IOException;
-import java.nio.ByteBuffer;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
 /**
- * Draws the glue's Beacon.Link screens offscreen: a hidden window's OpenGL context, a framebuffer of the frame size, the installed client
+ * Draws the glue's Beacon.Link screens offscreen: a hidden window's graphics device, a render target of the frame size, the installed client
  * resources and a Beacon.Link of one registered node whose session's community part is the given one ({@link RecordingBeaconLink}), played
  * with the account {@value #ACCOUNT_NAME} unless the scenario names another account or none.
  */
@@ -61,7 +66,7 @@ public final class BeaconLinkGlueScenario implements AutoCloseable {
     /**
      * The running SC4J version of a scenario's run, fixed so that a run does not depend on the built version.
      */
-    public static final @NotNull ReleaseVersion RUNNING_VERSION = Objects.requireNonNull(ReleaseVersion.parse("0.1.0"));
+    public static final @NotNull SemanticVersion RUNNING_VERSION = Objects.requireNonNull(SemanticVersion.parse("0.1.0"));
     /**
      * The release status of a run whose latest release is not known, which a scenario's run has unless another is given.
      */
@@ -162,16 +167,15 @@ public final class BeaconLinkGlueScenario implements AutoCloseable {
     public static @NotNull BeaconLinkGlueScenario open(@NotNull Path root, @NotNull String locale, int width, int height, @NotNull String qualityPrefix,
                                                        @NotNull CommunitySession community, @NotNull List<@NotNull FoundRoom> rooms,
                                                        @Nullable String accountName, @NotNull ReleaseStatus releaseStatus) throws IOException {
-        ClientHost host = ClientHost.initialize();
+        ClientPlatform platform = new LwjglPlatform(VideoDecoder.NONE);
+        ClientHost host = platform.createHost();
 
         try {
             HostWindow window = host.createWindow(WindowSettings.builder(BeaconLinkGlueScenario.class.getSimpleName(), WINDOW_WIDTH, WINDOW_HEIGHT)
                                                                 .build());
 
-            window.makeContextCurrent();
-            host.createCapabilities();
-
-            return new BeaconLinkGlueScenario(host, root, locale, width, height, qualityPrefix, community, rooms, accountName, releaseStatus);
+            return new BeaconLinkGlueScenario(platform, host, window.getGraphicsDevice(), root, locale, width, height, qualityPrefix, community,
+                                              rooms, accountName, releaseStatus);
         } catch (IOException | RuntimeException exception) {
             host.close();
 
@@ -183,36 +187,36 @@ public final class BeaconLinkGlueScenario implements AutoCloseable {
     private final int width;
     private final int height;
 
-    private final int colorTexture;
-    private final int framebuffer;
+    private final @NotNull Texture colorTexture;
+    private final @NotNull RenderTarget target;
     private final @NotNull RecordingBeaconLink beaconLink;
     private final @NotNull ClientContext client;
     private final @NotNull GlueInterface glue;
     private long time;
 
-    private BeaconLinkGlueScenario(@NotNull ClientHost host, @NotNull Path root, @NotNull String locale, int width, int height,
+    private BeaconLinkGlueScenario(@NotNull ClientPlatform platform, @NotNull ClientHost host, @NotNull GraphicsDevice device,
+                                   @NotNull Path root, @NotNull String locale, int width, int height,
                                    @NotNull String qualityPrefix, @NotNull CommunitySession community, @NotNull List<@NotNull FoundRoom> rooms,
                                    @Nullable String accountName, @NotNull ReleaseStatus releaseStatus) throws IOException {
         this.host   = host;
         this.width  = width;
         this.height = height;
 
-        this.colorTexture = GL11C.glGenTextures();
-        GL11C.glBindTexture(GL11C.GL_TEXTURE_2D, this.colorTexture);
-        GL11C.glTexImage2D(GL11C.GL_TEXTURE_2D, 0, GL11C.GL_RGBA8, width, height, 0, GL11C.GL_RGBA, GL11C.GL_UNSIGNED_BYTE, (ByteBuffer) null);
-        this.framebuffer = GL30C.glGenFramebuffers();
-        GL30C.glBindFramebuffer(GL30C.GL_FRAMEBUFFER, this.framebuffer);
-        GL30C.glFramebufferTexture2D(GL30C.GL_FRAMEBUFFER, GL30C.GL_COLOR_ATTACHMENT0, GL11C.GL_TEXTURE_2D, this.colorTexture, 0);
+        this.colorTexture = device.createTexture(width, height, TextureFormat.RGBA8, TextureSampling.NEAREST);
+        this.target       = device.createRenderTarget();
+        this.target.setColorTarget(0, this.colorTexture);
 
         this.beaconLink = new RecordingBeaconLink(community, rooms, null, accountName);
 
         InstallLayout layout = InstallLayout.of(root);
         GlueFolders folders = new GlueFolders(layout.getCharacterDirectory(), layout.getMapDirectory(), layout.getReplayDirectory(),
                                               layout.getSaveDirectory(), layout.getRecentMapsFile());
-        ClientContext opened = ClientContext.open(layout,
+        ClientContext opened = ClientContext.open(platform, device,
+                                                  layout,
                                                   ScrResourceProvider.open(ExternalInput.INSTALLATION.getPath(), ScrIscriptImporter::readLibrary),
                                                   locale,
-                                                  new ClientAudio(new AudioMixer(new SilentAudioDevice(System::nanoTime)), new SoundSettings()),
+                                                  new ClientAudio(new AudioMixer(new SilentAudioDevice(System::nanoTime)), platform.getSoundDecoder(),
+                                                                  new SoundSettings()),
                                                   new BeaconLinkAccess(this.beaconLink),
                                                   ScrTextPresenter.UNCHANGED,
                                                   releaseStatus);
@@ -230,7 +234,7 @@ public final class BeaconLinkGlueScenario implements AutoCloseable {
         this.time = 0;
 
         this.glue.setQualityPrefix(qualityPrefix);
-        this.glue.setTargetFramebuffer(this.framebuffer, width, height);
+        this.glue.setTarget(this.target);
     }
 
     /**
@@ -400,15 +404,15 @@ public final class BeaconLinkGlueScenario implements AutoCloseable {
     }
 
     /**
-     * Closes the glue, the client resources, the framebuffer and the host.
+     * Closes the glue, the client resources, the render target and the host.
      */
     @Override
     public void close() {
         IgnoreException.execute(
                 this.glue::close,
                 this.client::close,
-                () -> GL30C.glDeleteFramebuffers(this.framebuffer),
-                () -> GL11C.glDeleteTextures(this.colorTexture),
+                this.target::close,
+                this.colorTexture::close,
                 this.host::close
         );
     }

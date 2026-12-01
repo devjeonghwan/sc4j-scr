@@ -1,10 +1,14 @@
 package org.fogofwarlabs.sc4j.scr.client.loading;
 
-import org.fogofwarlabs.sc4j.catalog.ReleaseVersion;
+import org.fogofwarlabs.sc4j.base.version.Sc4jVersion;
+import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
 import org.fogofwarlabs.sc4j.engine.client.host.ClientHost;
 import org.fogofwarlabs.sc4j.engine.client.host.HostWindow;
 import org.fogofwarlabs.sc4j.engine.client.host.WindowSettings;
+import org.fogofwarlabs.sc4j.engine.client.lwjgl.LwjglPlatform;
+import org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform;
 import org.fogofwarlabs.sc4j.engine.client.scene.LoadingService;
+import org.fogofwarlabs.sc4j.engine.client.video.VideoDecoder;
 import org.fogofwarlabs.sc4j.scr.client.BeaconLinkAccess;
 import org.fogofwarlabs.sc4j.scr.client.ClientContext;
 import org.fogofwarlabs.sc4j.scr.client.ReleaseState;
@@ -105,19 +109,20 @@ final class AddedImageLoadingTest {
 
         Assertions.assertNotNull(root);
 
-        try (ClientHost host = ClientHost.initialize()) {
+        ClientPlatform platform = new LwjglPlatform(VideoDecoder.NONE);
+
+        try (ClientHost host = platform.createHost()) {
             HostWindow window = host.createWindow(WindowSettings.builder(AddedImageLoadingTest.class.getSimpleName(), FRAME_SIZE, FRAME_SIZE).build());
 
-            window.makeContextCurrent();
-            host.createCapabilities();
-
-            try (ClientContext client = ClientContext.open(InstallLayout.of(root),
+            try (ClientContext client = ClientContext.open(platform, window.getGraphicsDevice(),
+                                                           InstallLayout.of(root),
                                                            ScrResourceProvider.open(ExternalInput.INSTALLATION.getPath(), ScrIscriptImporter::readLibrary),
                                                            LOCALE, null, BeaconLinkAccess.NONE, ScrTextPresenter.UNCHANGED,
-                                                           ReleaseStatus.of(ReleaseVersion.CURRENT, ReleaseState.UNKNOWN, null))) {
+                                                           ReleaseStatus.of(Sc4jVersion.CURRENT, ReleaseState.UNKNOWN, null))) {
                 // As at the client start: the image set's task is created before the game data registers the images a mod adds (a mod's content
                 // extension registers them while the client data task loads the game data) and runs after the client data task.
-                HdImageSet images = new HdImageSet(HdAnimations.load(client.getResources(), HdRenderAssets.Quality.HD2, null), false);
+                HdImageSet images = new HdImageSet(HdAnimations.load(client.getResources(), HdRenderAssets.Quality.HD2, null), false,
+                                                   window.getGraphicsDevice());
                 HdImageSetLoadTask imageTask = new HdImageSetLoadTask(images);
                 LoadingService loading = new LoadingService();
 
@@ -148,7 +153,7 @@ final class AddedImageLoadingTest {
                     tiles[index] = map.getTileIdentifier(index);
                 }
 
-                try (WorldRenderer world = new WorldRenderer()) {
+                try (WorldRenderer world = new WorldRenderer(window.getGraphicsDevice())) {
                     WorldSkin skin = new WorldSkin(HdRenderAssets.Quality.HD2);
 
                     try {

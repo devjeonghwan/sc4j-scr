@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.render;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.client.render.Texture;
 import org.fogofwarlabs.sc4j.scr.data.format.image.AnimFile;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrImageSheet;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
@@ -92,7 +93,7 @@ public final class ClassicSceneRenderer implements SceneRenderer, AutoCloseable 
     private boolean closed;
 
     /**
-     * Creates a {@link ClassicSceneRenderer} instance on the current OpenGL context.
+     * Creates a {@link ClassicSceneRenderer} instance on the world renderer's graphics device.
      *
      * @param renderer  the classic world renderer that owns the map assets and the world frame
      * @param resources the resource provider of the installation
@@ -354,9 +355,9 @@ public final class ClassicSceneRenderer implements SceneRenderer, AutoCloseable 
         }
 
         long key = createTextureKey(imageIndex, frameIndex, hallucinated ? 1 : 0, flipped);
-        int texture = this.bakedTextures.getTexture(key);
+        Texture texture = this.bakedTextures.getTexture(key);
 
-        if (texture == 0) {
+        if (texture == null) {
             byte[] atlas = this.renderer.decodeSdDiffuse(imageIndex);
             int atlasWidth = entry.getLayerWidth(RenderAssets.DIFFUSE_LAYER);
             byte[] pixels = new byte[frameWidth * frameHeight * OverlayPass.RGBA_BYTES];
@@ -386,7 +387,7 @@ public final class ClassicSceneRenderer implements SceneRenderer, AutoCloseable 
                 }
             }
 
-            texture = OverlayPass.uploadRgba(pixels, frameWidth, frameHeight);
+            texture = OverlayPass.uploadRgba(this.renderer.getDevice(), pixels, frameWidth, frameHeight);
             this.bakedTextures.putTexture(key, texture);
         }
 
@@ -506,9 +507,9 @@ public final class ClassicSceneRenderer implements SceneRenderer, AutoCloseable 
         int width = frame.getWidth();
         int height = frame.getHeight();
         long key = createTextureKey(imageIndex, frameIndex, relation, flipped);
-        int texture = this.relationTextures.getTexture(key);
+        Texture texture = this.relationTextures.getTexture(key);
 
-        if (texture == 0) {
+        if (texture == null) {
             int color = overlayAssets.getRelationColor(relation);
             byte[] coverage = frame.getCoverage();
             byte[] pixels = new byte[width * height * OverlayPass.RGBA_BYTES];
@@ -528,7 +529,7 @@ public final class ClassicSceneRenderer implements SceneRenderer, AutoCloseable 
                 }
             }
 
-            texture = OverlayPass.uploadRgba(pixels, width, height);
+            texture = OverlayPass.uploadRgba(this.renderer.getDevice(), pixels, width, height);
             this.relationTextures.putTexture(key, texture);
         }
 
@@ -670,8 +671,8 @@ public final class ClassicSceneRenderer implements SceneRenderer, AutoCloseable 
 
         this.closed = true;
 
-        this.bakedTextures.deleteTextures();
-        this.relationTextures.deleteTextures();
+        this.bakedTextures.closeTextures();
+        this.relationTextures.closeTextures();
 
         this.overlay.close();
     }

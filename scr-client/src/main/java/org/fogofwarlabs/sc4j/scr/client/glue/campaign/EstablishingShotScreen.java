@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.client.glue.campaign;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.engine.client.render.Texture;
 import org.fogofwarlabs.sc4j.engine.client.video.VideoStream;
 import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueCanvas;
@@ -104,7 +105,7 @@ public final class EstablishingShotScreen extends GlueScreen {
 
     private @Nullable VideoStream stream;
     private long clipStart;
-    private int texture;
+    private @Nullable Texture texture;
     private int textureWidth;
     private int textureHeight;
 
@@ -144,7 +145,7 @@ public final class EstablishingShotScreen extends GlueScreen {
 
         this.stream        = null;
         this.clipStart     = -1;
-        this.texture       = 0;
+        this.texture       = null;
         this.textureWidth  = 0;
         this.textureHeight = 0;
 
@@ -242,7 +243,7 @@ public final class EstablishingShotScreen extends GlueScreen {
 
         if (video != null) {
             try {
-                this.stream = VideoStream.open(glueContext.getCanvas().readVideo(video), false);
+                this.stream = glueContext.getCanvas().openVideo(video, false);
             } catch (IOException | RuntimeException | LinkageError exception) {
                 LOGGER.warning("ESTABLISHING SHOT CLIP UNAVAILABLE: " + video + ": " + exception.getMessage());
             }
@@ -343,13 +344,15 @@ public final class EstablishingShotScreen extends GlueScreen {
 
         DialogControl video = ScrDialogControlUtils.findControl(this.getDialog(), VIDEO_CONTROL);
 
-        if (video != null && this.texture != 0 && this.textureWidth > 0 && this.textureHeight > 0) {
+        Texture frame = this.texture;
+
+        if (video != null && frame != null && this.textureWidth > 0 && this.textureHeight > 0) {
             float boxWidth = video.getWidth() + extra;
             float scale = Math.min(boxWidth / this.textureWidth, video.getHeight() / (float) this.textureHeight);
             float drawnWidth = this.textureWidth * scale;
             float drawnHeight = this.textureHeight * scale;
 
-            canvas.drawTexture(this.texture,
+            canvas.drawTexture(frame,
                                (width - drawnWidth) / CENTER_DIVISOR, video.getY() + (video.getHeight() - drawnHeight) / CENTER_DIVISOR,
                                drawnWidth, drawnHeight,
                                OPAQUE_WHITE);
@@ -528,11 +531,11 @@ public final class EstablishingShotScreen extends GlueScreen {
         this.stream    = null;
         this.clipStart = -1;
 
-        if (this.texture != 0) {
+        if (this.texture != null) {
             this.getContext().getCanvas().releaseTexture(this.textureKey);
         }
 
-        this.texture = 0;
+        this.texture = null;
     }
 
     /**

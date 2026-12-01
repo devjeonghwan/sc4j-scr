@@ -811,7 +811,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     private long replayFrame;
     private long replayEndFrame;
     private boolean replayPaused;
-    private int consoleTexture;
+    private @Nullable Texture consoleTexture;
     /**
      * The console placement of the game's plugins ({@link #setPlacement}), or {@code null} for the installed console.
      */
@@ -845,7 +845,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      */
     private @Nullable InterfaceImage maskedArt;
     private int maskedArtRace;
-    private int maskedArtTexture;
+    private @Nullable Texture maskedArtTexture;
     private long maskedArtChange;
     /**
      * The resource icons a plugin draws instead of the installed ones ({@link #setResourceIcons}), the palette of their textures and the textures
@@ -862,9 +862,9 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     /**
      * The renderer's layer textures: terrain with creep, fog (one texel per tile) and dots.
      */
-    private int minimapTerrainTexture;
-    private int minimapFogTexture;
-    private int minimapDotTexture;
+    private @Nullable Texture minimapTerrainTexture;
+    private @Nullable Texture minimapFogTexture;
+    private @Nullable Texture minimapDotTexture;
     private int minimapCanvasWidth;
     private int minimapCanvasHeight;
     /**
@@ -932,7 +932,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     private final @NotNull AllianceDialog allianceDialog;
     private final @NotNull MessagingDialog messagingDialog;
     private @NotNull HdConsoleLayout.Variant hdVariant;
-    private final int @NotNull [] pieceTextures;
+    private final @Nullable Texture @NotNull [] pieceTextures;
     private int replayRecordedSpeed;
     private int replaySpeedIndex;
     private int replayMultiplier;
@@ -1053,7 +1053,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         this.replayFrame           = 0L;
         this.replayEndFrame        = 0L;
         this.replayPaused          = false;
-        this.consoleTexture        = 0;
+        this.consoleTexture        = null;
         this.placement             = null;
         this.hdLayout              = null;
         this.placedLayout          = null;
@@ -1068,16 +1068,16 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         this.targetResumer         = null;
         this.maskedArt             = null;
         this.maskedArtRace         = -1;
-        this.maskedArtTexture      = 0;
+        this.maskedArtTexture      = null;
         this.maskedArtChange       = -1;
         this.resourceIcons         = null;
         this.resourceIconPalette   = new int[RESOURCE_ICON_COLORS];
         this.resourceIconTextures  = new Texture[0];
         this.pictureView           = null;
         this.pictureTextures       = new PictureTextureCache();
-        this.minimapTerrainTexture = 0;
-        this.minimapFogTexture     = 0;
-        this.minimapDotTexture     = 0;
+        this.minimapTerrainTexture = null;
+        this.minimapFogTexture     = null;
+        this.minimapDotTexture     = null;
         this.minimapCanvasWidth    = 0;
         this.minimapCanvasHeight   = 0;
         this.multiplayerGame       = false;
@@ -1121,7 +1121,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         this.allianceDialog        = new AllianceDialog();
         this.messagingDialog       = new MessagingDialog();
         this.hdVariant             = HdConsoleLayout.Variant.WIDE;
-        this.pieceTextures         = new int[ConsoleArt.PIECE_COUNT];
+        this.pieceTextures         = new Texture[ConsoleArt.PIECE_COUNT];
         this.replayRecordedSpeed   = DEFAULT_RECORDED_SPEED;
         this.replaySpeedIndex      = DEFAULT_PLAYBACK_SPEED;
         this.replayMultiplier      = 1;
@@ -2853,7 +2853,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         }
 
         InterfaceAssets.ScaledImage strip = this.getSheetImage(loaded, sheet, frame);
-        int texture = this.painter.getSheetFrame(sheet, frame, null).getTexture();
+        Texture texture = this.painter.getSheetFrame(sheet, frame, null).getTexture();
         int cellPixels = strip.getImage().getHeight();
         int cells = strip.getImage().getWidth() / Math.max(1, cellPixels);
         float scale = console.getScale();
@@ -4331,11 +4331,11 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
             this.images.releaseMatching(PORTRAIT_FRAME_KEY);
         }
 
-        int texture = this.images.getImage(frameKey,
-                                           () -> new InterfaceImage(frame.getClip().getWidth(),
-                                                                    frame.getClip().getHeight(),
-                                                                    frame.getClip().getFrame(frame.getIndex())))
-                                 .getTexture();
+        Texture texture = this.images.getImage(frameKey,
+                                               () -> new InterfaceImage(frame.getClip().getWidth(),
+                                                                        frame.getClip().getHeight(),
+                                                                        frame.getClip().getFrame(frame.getIndex())))
+                                     .getTexture();
         float scale = console.getScale();
 
         // The video fills the control bounds, including the HD vertical offset.
@@ -4369,9 +4369,9 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      * @param console the console layout
      * @param art     the console art
      * @param piece   the piece index
-     * @param texture the installed texture of the piece
+     * @param texture the installed texture of the piece, or {@code null} for none
      */
-    private void drawArtPiece(@NotNull ConsoleLayout console, @NotNull ConsoleArt art, int piece, int texture) {
+    private void drawArtPiece(@NotNull ConsoleLayout console, @NotNull ConsoleArt art, int piece, @Nullable Texture texture) {
         float scale = console.getScale();
         float x = console.toScreenX(art.getLeft(piece));
         float y = console.toScreenY(art.getTop(piece));
@@ -4380,7 +4380,9 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         Picture picture = art.findPicture(piece);
 
         if (picture == null) {
-            this.renderer.drawTexture(texture, x, y, width, height, WHITE_RGBA);
+            if (texture != null) {
+                this.renderer.drawTexture(texture, x, y, width, height, WHITE_RGBA);
+            }
         } else {
             this.renderer.drawTexture(this.pictureTextures.findTexture(this.renderer, picture), x, y, width, height, WHITE_RGBA);
         }
@@ -4669,15 +4671,22 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
 
         this.renderer.fillRectangle(boxX, boxY, boxWidth, boxHeight, BLACK_RGBA);
 
-        if (image.getTerrainLayer() != null) {
-            this.renderer.drawTexture(this.minimapTerrainTexture, boxX, boxY, boxWidth, boxHeight, WHITE_RGBA);
+        Texture terrain = this.minimapTerrainTexture;
+        Texture fog = this.minimapFogTexture;
+        Texture dots = this.minimapDotTexture;
+
+        if (image.getTerrainLayer() != null && terrain != null) {
+            this.renderer.drawTexture(terrain, boxX, boxY, boxWidth, boxHeight, WHITE_RGBA);
         }
 
-        if (image.getFogLayer() != null) {
-            this.renderer.drawTexture(this.minimapFogTexture, boxX, boxY, boxWidth, boxHeight, WHITE_RGBA);
+        if (image.getFogLayer() != null && fog != null) {
+            this.renderer.drawTexture(fog, boxX, boxY, boxWidth, boxHeight, WHITE_RGBA);
         }
 
-        this.renderer.drawTexture(this.minimapDotTexture, boxX, boxY, boxWidth, boxHeight, WHITE_RGBA);
+        if (dots != null) {
+            this.renderer.drawTexture(dots, boxX, boxY, boxWidth, boxHeight, WHITE_RGBA);
+        }
+
         this.drawMinimapBorder(console, left, top, image.getWidth(), image.getHeight(), minimapScale, loaded);
         this.drawMinimapPings(model, console, loaded, image, left, top, minimapScale);
 
@@ -4745,14 +4754,20 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         int width = image.getTextureWidth();
         int height = image.getTextureHeight();
         boolean created = false;
+        Texture terrainTexture = this.minimapTerrainTexture;
+        Texture dotTexture = this.minimapDotTexture;
+        Texture fogTexture = this.minimapFogTexture;
 
-        if (this.minimapDotTexture == 0 || this.minimapCanvasWidth != width || this.minimapCanvasHeight != height ||
-            this.minimapWidth != image.getMapWidth() || this.minimapHeight != image.getMapHeight()) {
+        if (terrainTexture == null || dotTexture == null || fogTexture == null || this.minimapCanvasWidth != width ||
+            this.minimapCanvasHeight != height || this.minimapWidth != image.getMapWidth() || this.minimapHeight != image.getMapHeight()) {
             this.releaseMinimapTextures();
 
-            this.minimapTerrainTexture = this.renderer.createDynamicTexture(width, height, false);
-            this.minimapDotTexture     = this.renderer.createDynamicTexture(width, height, false);
-            this.minimapFogTexture     = this.renderer.createDynamicTexture(image.getMapWidth(), image.getMapHeight(), true);
+            terrainTexture             = this.renderer.createDynamicTexture(width, height, false);
+            dotTexture                 = this.renderer.createDynamicTexture(width, height, false);
+            fogTexture                 = this.renderer.createDynamicTexture(image.getMapWidth(), image.getMapHeight(), true);
+            this.minimapTerrainTexture = terrainTexture;
+            this.minimapDotTexture     = dotTexture;
+            this.minimapFogTexture     = fogTexture;
             this.minimapCanvasWidth    = width;
             this.minimapCanvasHeight   = height;
             created                    = true;
@@ -4761,7 +4776,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         int[] terrain = image.getTerrainLayer();
 
         if (terrain != null && (created || image.isTerrainChanged() || this.minimapTerrainStale)) {
-            this.renderer.updateTexture(this.minimapTerrainTexture, width, height, terrain);
+            terrainTexture.writePixels(terrain);
 
             this.minimapTerrainStale = false;
         } else if (terrain == null && created) {
@@ -4771,46 +4786,46 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         int[] fog = image.getFogLayer();
 
         if (fog != null) {
-            this.renderer.updateTexture(this.minimapFogTexture, image.getMapWidth(), image.getMapHeight(), fog);
+            fogTexture.writePixels(fog);
         }
 
         int[] dots = image.getDotLayer();
 
         if (dots != null) {
             if (created) {
-                this.renderer.updateTexture(this.minimapDotTexture, width, height, dots);
+                dotTexture.writePixels(dots);
             } else if (image.getChangedDotTop() >= 0) {
-                this.renderer.updateTextureRows(this.minimapDotTexture,
-                                                width,
-                                                image.getChangedDotTop(),
-                                                Math.min(image.getChangedDotBottom(), height - 1),
-                                                dots);
+                dotTexture.writeRows(image.getChangedDotTop(), Math.min(image.getChangedDotBottom(), height - 1), dots);
             }
         }
     }
 
     private void releaseMinimapTextures() {
-        if (this.minimapFogTexture != 0) {
+        Texture fog = this.minimapFogTexture;
+        Texture dots = this.minimapDotTexture;
+        Texture terrain = this.minimapTerrainTexture;
+
+        if (fog != null) {
             IgnoreException.execute(
-                    () -> this.renderer.deleteTexture(this.minimapFogTexture)
+                    fog::close
             );
         }
 
-        if (this.minimapDotTexture != 0) {
+        if (dots != null) {
             IgnoreException.execute(
-                    () -> this.renderer.deleteTexture(this.minimapDotTexture)
+                    dots::close
             );
         }
 
-        if (this.minimapTerrainTexture != 0) {
+        if (terrain != null) {
             IgnoreException.execute(
-                    () -> this.renderer.deleteTexture(this.minimapTerrainTexture)
+                    terrain::close
             );
         }
 
-        this.minimapFogTexture     = 0;
-        this.minimapDotTexture     = 0;
-        this.minimapTerrainTexture = 0;
+        this.minimapFogTexture     = null;
+        this.minimapDotTexture     = null;
+        this.minimapTerrainTexture = null;
         this.minimapCanvasHeight   = 0;
         this.minimapCanvasWidth    = 0;
     }
@@ -5504,7 +5519,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
             return;
         }
 
-        int texture = this.images.getImage(WEB_IMAGE_KEY + name, () -> {
+        Texture texture = this.images.getImage(WEB_IMAGE_KEY + name, () -> {
             BufferedImage image = WebImageUtils.read(this.storage.readFile("webui/dist/lib/images/" + name));
 
             if (image == null) {
@@ -5656,7 +5671,9 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         int height = image.getHeight();
         int top = ConsoleLayout.INTERFACE_HEIGHT - height;
 
-        if (this.maskedArtTexture == 0 || this.maskedArtChange != placement.getChangeCount()) {
+        Texture masked = this.maskedArtTexture;
+
+        if (masked == null || this.maskedArtChange != placement.getChangeCount()) {
             byte[] rgba = image.getRgba().clone();
 
             for (int row = 0; row < height; row++) {
@@ -5667,17 +5684,18 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
                 }
             }
 
-            if (this.maskedArtTexture != 0) {
-                this.renderer.deleteTexture(this.maskedArtTexture);
+            if (masked != null) {
+                masked.close();
             }
 
-            this.maskedArtTexture = this.renderer.createTexture(width, height, rgba);
+            masked                = this.renderer.createTexture(width, height, rgba);
+            this.maskedArtTexture = masked;
             this.maskedArtChange  = placement.getChangeCount();
         }
 
         float scale = console.getScale();
 
-        this.renderer.drawTexture(this.maskedArtTexture, console.toScreenX(InterfaceTransform.getCenteredDialogLeft(console.getInterfaceWidth())),
+        this.renderer.drawTexture(masked, console.toScreenX(InterfaceTransform.getCenteredDialogLeft(console.getInterfaceWidth())),
                                   console.toScreenY(top), ConsoleLayout.INTERFACE_WIDTH * scale, height * scale, WHITE_RGBA);
     }
 
@@ -5687,26 +5705,29 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      */
     private void releaseConsoleArt() {
         for (int index = this.pieceTextures.length - 1; index >= 0; index--) {
-            int texture = this.pieceTextures[index];
+            Texture texture = this.pieceTextures[index];
 
-            if (texture != 0) {
+            if (texture != null) {
                 IgnoreException.execute(
-                        () -> this.renderer.deleteTexture(texture)
+                        texture::close
                 );
             }
 
-            this.pieceTextures[index] = 0;
+            this.pieceTextures[index] = null;
         }
 
-        if (this.consoleTexture != 0) {
+        Texture console = this.consoleTexture;
+        Texture masked = this.maskedArtTexture;
+
+        if (console != null) {
             IgnoreException.execute(
-                    () -> this.renderer.deleteTexture(this.consoleTexture)
+                    console::close
             );
         }
 
-        if (this.maskedArtTexture != 0) {
+        if (masked != null) {
             IgnoreException.execute(
-                    () -> this.renderer.deleteTexture(this.maskedArtTexture)
+                    masked::close
             );
         }
 
@@ -5715,8 +5736,8 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
                 this::releaseResourceIcons
         );
 
-        this.consoleTexture   = 0;
-        this.maskedArtTexture = 0;
+        this.consoleTexture   = null;
+        this.maskedArtTexture = null;
         this.maskedArtChange  = -1;
         this.layoutWidth      = -1;
         this.hdLayout         = null;

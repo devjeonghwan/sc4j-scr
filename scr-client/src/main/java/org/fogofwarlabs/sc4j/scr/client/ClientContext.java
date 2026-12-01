@@ -6,6 +6,8 @@ import org.fogofwarlabs.sc4j.engine.client.dialog.DialogStack;
 import org.fogofwarlabs.sc4j.engine.client.dialog.TextClipboard;
 import org.fogofwarlabs.sc4j.engine.client.dialog.WindowClipboard;
 import org.fogofwarlabs.sc4j.engine.client.host.HostWindow;
+import org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform;
+import org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice;
 import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl;
 import org.fogofwarlabs.sc4j.scr.client.audio.ClientAudio;
 import org.fogofwarlabs.sc4j.scr.client.audio.Music;
@@ -71,6 +73,8 @@ public final class ClientContext implements AutoCloseable {
      * Creates a {@link ClientContext} instance with the acquired client resources, the run's Beacon.Link, its text presenter and its release
      * status. The context closes the provider and the audio when it is closed or when the creation fails.
      *
+     * @param platform      the client platform the client runs on
+     * @param device        the graphics device of the client window, which the interface renderer draws with
      * @param installLayout the selected client directories
      * @param resources     the resource provider of the StarCraft: Remastered installation
      * @param locale        the text locale, for example {@code koKR}
@@ -81,7 +85,8 @@ public final class ClientContext implements AutoCloseable {
      * @return the created {@link ClientContext} instance
      * @throws IOException if the storage, the renderer or the fonts cannot be loaded
      */
-    public static @NotNull ClientContext open(@NotNull InstallLayout installLayout, @NotNull ScrResourceProvider resources,
+    public static @NotNull ClientContext open(@NotNull ClientPlatform platform, @NotNull GraphicsDevice device,
+                                              @NotNull InstallLayout installLayout, @NotNull ScrResourceProvider resources,
                                               @NotNull String locale, @Nullable ClientAudio audio,
                                               @NotNull BeaconLinkAccess beaconLink, @NotNull ScrTextPresenter textPresenter,
                                               @NotNull ReleaseStatus releaseStatus) throws IOException {
@@ -104,14 +109,14 @@ public final class ClientContext implements AutoCloseable {
         InterfaceFonts glueFonts = null;
 
         try {
-            renderer  = new InterfaceRenderer();
+            renderer  = new InterfaceRenderer(device);
             gameFonts = new InterfaceFonts(resources, renderer, locale, InterfaceFonts.Set.GAME, installLayout.getFontDirectories());
             glueFonts = new InterfaceFonts(resources, renderer, locale, InterfaceFonts.Set.GLUE, installLayout.getFontDirectories());
 
             renderer.setTextFonts(gameFonts);
 
-            return new ClientContext(installLayout, resources, storage, renderer, gameFonts, glueFonts, new GameCursor(storage, renderer), audio,
-                                     beaconLink, textPresenter, releaseStatus);
+            return new ClientContext(platform, installLayout, resources, storage, renderer, gameFonts, glueFonts, new GameCursor(storage, renderer),
+                                     audio, beaconLink, textPresenter, releaseStatus);
         } catch (IOException | RuntimeException exception) {
             if (glueFonts != null) {
                 glueFonts.close();
@@ -135,6 +140,7 @@ public final class ClientContext implements AutoCloseable {
         }
     }
 
+    private final @NotNull ClientPlatform platform;
     private final @NotNull InstallLayout installLayout;
 
     private final @NotNull Map<Integer, InterfaceAssets> tilesetAssets;
@@ -213,6 +219,7 @@ public final class ClientContext implements AutoCloseable {
     /**
      * Creates a {@link ClientContext} instance for the acquired client resources.
      *
+     * @param platform          the client platform the client runs on
      * @param installLayout     the selected client directories
      * @param resources         the resource provider, which owns the storage
      * @param storage           the game storage of the provider
@@ -225,7 +232,7 @@ public final class ClientContext implements AutoCloseable {
      * @param textPresenter     how the client shows map texts and the texts of other players
      * @param releaseStatus     the running SC4J version and how it stands against the latest SC4J release
      */
-    private ClientContext(@NotNull InstallLayout installLayout,
+    private ClientContext(@NotNull ClientPlatform platform, @NotNull InstallLayout installLayout,
                           @NotNull ScrResourceProvider resources, @NotNull CascStorage storage,
                           @NotNull InterfaceRenderer interfaceRenderer,
                           @NotNull InterfaceFonts gameFonts, @NotNull InterfaceFonts glueFonts,
@@ -233,6 +240,7 @@ public final class ClientContext implements AutoCloseable {
                           @Nullable ClientAudio audio,
                           @NotNull BeaconLinkAccess beaconLink, @NotNull ScrTextPresenter textPresenter,
                           @NotNull ReleaseStatus releaseStatus) {
+        this.platform      = platform;
         this.installLayout = installLayout;
 
         this.tilesetAssets = new HashMap<>();
@@ -385,6 +393,13 @@ public final class ClientContext implements AutoCloseable {
      */
     public @NotNull SheetFrameRecords getSheetFrameRecords() {
         return this.sheetFrameRecords;
+    }
+
+    /**
+     * @return the client platform the client runs on: its audio, video decoder and host clock
+     */
+    public @NotNull ClientPlatform getPlatform() {
+        return this.platform;
     }
 
     /**

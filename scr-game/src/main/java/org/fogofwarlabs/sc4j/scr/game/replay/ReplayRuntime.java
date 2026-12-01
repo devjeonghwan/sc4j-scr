@@ -2,6 +2,8 @@ package org.fogofwarlabs.sc4j.scr.game.replay;
 
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.game.TickRate;
+import org.fogofwarlabs.sc4j.engine.session.ReplayPlayer;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
@@ -236,6 +238,7 @@ public final class ReplayRuntime {
     private @Nullable Exception failure;
 
     private @Nullable ReplaySession session;
+    private @Nullable ReplayPlayer player;
     private @Nullable ReplayFrameRunner frameRunner;
     private @Nullable ReplayDisplay display;
     private @Nullable ReplayCommandExecutor commandExecutor;
@@ -333,6 +336,7 @@ public final class ReplayRuntime {
         this.failure = null;
 
         this.session         = null;
+        this.player          = null;
         this.frameRunner     = null;
         this.display         = null;
         this.commandExecutor = null;
@@ -392,6 +396,14 @@ public final class ReplayRuntime {
      */
     public @Nullable ReplaySession getSession() {
         return this.session;
+    }
+
+    /**
+     * @return the engine replay player that runs the session's game loops as ticks of the game's simulation, or {@code null} until all
+     *         startup effects complete; its pacer runs at the game's current frame duration ({@link GameSpeed#getTickRate()})
+     */
+    public @Nullable ReplayPlayer getPlayer() {
+        return this.player;
     }
 
     /**
@@ -510,6 +522,7 @@ public final class ReplayRuntime {
         }
 
         this.session.configureSpeed(speed, factor, mode);
+        this.updateTickRate();
     }
 
     /**
@@ -612,12 +625,12 @@ public final class ReplayRuntime {
 
             frame.prepare(elapsedHostTicks, this.viewport, this.instructionLimit);
 
-            // The startup phases are setup ticks of the game, before the session's inputs exist: a simulation without inputs runs them.
-            Simulation startupSimulation = new Simulation(game.getEngineGame());
+            // The startup phases are setup ticks of the game's simulation, before the session binds its inputs.
+            Simulation simulation = new Simulation(game.getEngineGame());
 
             for (int phaseIndex = 0; phaseIndex < STARTUP_PHASE_COUNT; phaseIndex++) {
                 this.phase = "startup game phase " + phaseIndex;
-                startupSimulation.setupTick();
+                simulation.setupTick();
                 this.phase = "startup display phase " + phaseIndex;
                 this.display.update(currentHostTick, false, this.colorCycling, 0, 0);
             }
@@ -664,8 +677,11 @@ public final class ReplayRuntime {
 
             replaySession.setPlaybackControl(this.playbackControl);
             game.markWorldInitialized();
+            this.player  = replaySession.createPlayer(simulation);
             this.session = replaySession;
             this.phase   = "running";
+
+            this.updateTickRate();
         } catch (IOException | RuntimeException exception) {
             this.failure = exception;
         } finally {
@@ -688,23 +704,33 @@ public final class ReplayRuntime {
     }
 
     /**
-     * Advances the established replay caller, then executes its separate host display update. A failed call retains its
-     * partial state and prevents subsequent attempts.
+     * Runs the next game loop with a frame through the replay player ({@link ReplayPlayer#runTick()}), then executes its separate host display
+     * update. A failed call retains its partial state and prevents subsequent attempts.
      *
      * @param elapsedHostTicks the measured unsigned host tick difference for the game phase
      * @param currentHostTick  the absolute host DWORD clock for display timers
-     * @return {@code true} if a replay frame completed, {@code false} otherwise (the replay had finished)
+     * @return {@code true} if a replay frame completed, {@code false} otherwise (the replay had finished or the game ended)
      * @throws IllegalStateException if startup is incomplete or an earlier call failed
      */
     public boolean step(int elapsedHostTicks, int currentHostTick) {
-        if (this.session == null || this.display == null || this.failure != null) {
+        ReplaySession current = this.session;
+        ReplayPlayer driver = this.player;
+
+        if (current == null || driver == null || this.display == null || this.failure != null) {
             throw Exceptions.newIllegalStateException("Replay execution requires successfully completed startup.");
         }
 
         try {
             this.phase = "replay game frame";
 
-            if (!this.session.step(elapsedHostTicks)) {
+            current.clearExecutedCommands();
+            current.setElapsedHostTicks(elapsedHostTicks);
+
+            boolean ran = driver.runTick();
+
+            this.updateTickRate();
+
+            if (!ran || this.getGame().getEnd() != null) {
                 return false;
             }
 
@@ -721,22 +747,33 @@ public final class ReplayRuntime {
     }
 
     /**
-     * Runs a game loop of replay playback while the viewer's playback is paused, without a frame ({@link ReplaySession#stepPaused()}). A
-     * failed call retains its partial state and prevents subsequent attempts.
+     * Runs a game loop of replay playback while the viewer's playback is paused: a held paused tick of the replay player
+     * ({@link ReplayPlayer#runPausedTick()}), whose turn step runs without a frame. A finished replay's paused loops go on, so its viewer's
+     * controls still run. A failed call retains its partial state and prevents subsequent attempts.
      *
      * @return {@code true} if the loop ran, {@code false} otherwise (the game ended)
      * @throws IllegalStateException if startup is incomplete, an earlier call failed or the runtime runs a live game
      */
     public boolean stepPaused() {
-        if (this.session == null || this.failure != null) {
+        ReplaySession current = this.session;
+        ReplayPlayer driver = this.player;
+
+        if (current == null || driver == null || this.failure != null) {
             throw Exceptions.newIllegalStateException("Replay execution requires successfully completed startup.");
+        }
+
+        if (this.initialization.isLive()) {
+            throw Exceptions.newIllegalStateException("Only replay playback runs game loops without a frame.");
         }
 
         try {
             this.phase = "replay paused game loop";
 
-            boolean ran = this.session.stepPaused();
+            current.clearExecutedCommands();
 
+            boolean ran = driver.runPausedTick() && this.getGame().getEnd() == null;
+
+            this.updateTickRate();
             this.phase = "running";
 
             return ran;
@@ -744,6 +781,20 @@ public final class ReplayRuntime {
             this.failure = exception;
 
             throw exception;
+        }
+    }
+
+    /**
+     * Gives the replay player's pacer the game's current frame duration ({@link GameSpeed#getTickRate()}) when it changed: the speed setting, the
+     * replay factor, the speed override and EUD writes of the duration table set it, at run time.
+     */
+    private void updateTickRate() {
+        ReplayPlayer driver = this.player;
+        GameSpeed timing = this.getFrameTiming();
+        int duration = Math.max(timing.getFrameDuration(), TickRate.MINIMUM_MILLISECONDS);
+
+        if (driver != null && driver.getPacer().getTickRate().getMilliseconds() != duration) {
+            driver.getPacer().setTickRate(timing.getTickRate());
         }
     }
 }

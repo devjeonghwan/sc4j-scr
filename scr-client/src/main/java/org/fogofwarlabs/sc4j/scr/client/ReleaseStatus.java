@@ -3,7 +3,8 @@ package org.fogofwarlabs.sc4j.scr.client;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.catalog.ReleaseCheck;
-import org.fogofwarlabs.sc4j.catalog.ReleaseVersion;
+import org.fogofwarlabs.sc4j.base.version.Sc4jVersion;
+import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
 import org.fogofwarlabs.sc4j.catalog.github.ReleaseClient;
 import org.fogofwarlabs.sc4j.catalog.github.ReleaseException;
 import org.fogofwarlabs.sc4j.catalog.github.ReleaseRepository;
@@ -29,7 +30,7 @@ public final class ReleaseStatus {
      * @return the created {@link ReleaseStatus} instance
      */
     public static @NotNull ReleaseStatus checkRunningVersion() {
-        return check(ReleaseVersion.CURRENT, ReleaseClient.GITHUB_API, ReleaseCheck.DEFAULT_REPOSITORY);
+        return check(Sc4jVersion.CURRENT, ReleaseClient.GITHUB_API, ReleaseCheck.DEFAULT_REPOSITORY);
     }
 
     /**
@@ -40,7 +41,7 @@ public final class ReleaseStatus {
      * @param repository     the repository whose latest release is checked, or {@code null} for none (the state becomes unknown)
      * @return the created {@link ReleaseStatus} instance
      */
-    public static @NotNull ReleaseStatus check(@NotNull ReleaseVersion runningVersion, @NotNull URI api, @Nullable ReleaseRepository repository) {
+    public static @NotNull ReleaseStatus check(@NotNull SemanticVersion runningVersion, @NotNull URI api, @Nullable ReleaseRepository repository) {
         return new ReleaseStatus(runningVersion, api, repository, ReleaseState.CHECKING, null);
     }
 
@@ -53,8 +54,8 @@ public final class ReleaseStatus {
      * @return the created {@link ReleaseStatus} instance
      * @throws IllegalArgumentException if the state is {@link ReleaseState#CHECKING}, or the latest version is given in a state that does not know it or missing in a state that does
      */
-    public static @NotNull ReleaseStatus of(@NotNull ReleaseVersion runningVersion,
-                                            @NotNull ReleaseState state, @Nullable ReleaseVersion latestVersion) {
+    public static @NotNull ReleaseStatus of(@NotNull SemanticVersion runningVersion,
+                                            @NotNull ReleaseState state, @Nullable SemanticVersion latestVersion) {
         if (state == ReleaseState.CHECKING || state.isLatestKnown() != (latestVersion != null)) {
             throw Exceptions.newIllegalArgumentException("The release state {0} does not go with the latest version {1}.", state, latestVersion);
         }
@@ -63,12 +64,12 @@ public final class ReleaseStatus {
     }
 
 
-    private final @NotNull ReleaseVersion runningVersion;
+    private final @NotNull SemanticVersion runningVersion;
     private final @Nullable URI api;
     private final @Nullable ReleaseRepository repository;
 
     private final @NotNull AtomicBoolean started;
-    private volatile @Nullable ReleaseVersion latestVersion;
+    private volatile @Nullable SemanticVersion latestVersion;
     private volatile @NotNull ReleaseState state;
 
     /**
@@ -80,8 +81,8 @@ public final class ReleaseStatus {
      * @param state          the first state
      * @param latestVersion  the first latest version, or {@code null}
      */
-    private ReleaseStatus(@NotNull ReleaseVersion runningVersion, @Nullable URI api, @Nullable ReleaseRepository repository,
-                          @NotNull ReleaseState state, @Nullable ReleaseVersion latestVersion) {
+    private ReleaseStatus(@NotNull SemanticVersion runningVersion, @Nullable URI api, @Nullable ReleaseRepository repository,
+                          @NotNull ReleaseState state, @Nullable SemanticVersion latestVersion) {
         this.runningVersion = runningVersion;
         this.api            = api;
         this.repository     = repository;
@@ -94,7 +95,7 @@ public final class ReleaseStatus {
     /**
      * @return the running SC4J version, such as {@code 0.1.3} or {@code 0.1.4-SNAPSHOT}
      */
-    public @NotNull ReleaseVersion getRunningVersion() {
+    public @NotNull SemanticVersion getRunningVersion() {
         return this.runningVersion;
     }
 
@@ -115,7 +116,7 @@ public final class ReleaseStatus {
      *
      * @return the version of the latest release, such as {@code 0.1.4}, or {@code null} while it is not known
      */
-    public @Nullable ReleaseVersion getLatestVersion() {
+    public @Nullable SemanticVersion getLatestVersion() {
         this.startCheck();
 
         return this.latestVersion;
@@ -144,7 +145,7 @@ public final class ReleaseStatus {
     private void check(@NotNull URI checkedApi, @NotNull ReleaseRepository checked) {
         try {
             ReleaseCheck check = ReleaseCheck.read(new ReleaseClient(checkedApi), checked, this.runningVersion);
-            ReleaseVersion latest = check.getLatestVersion();
+            SemanticVersion latest = check.getLatestVersion();
             ReleaseState found = check.isNewer() ? ReleaseState.UPDATE_AVAILABLE : ReleaseState.UP_TO_DATE;
 
             // The latest version is written before the state that makes it known.

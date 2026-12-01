@@ -2,7 +2,7 @@ package org.fogofwarlabs.sc4j.scr.net.lan;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.log.Logger;
-import org.fogofwarlabs.sc4j.engine.save.SaveFormat;
+import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.save.SaveGameFile;
 import org.fogofwarlabs.sc4j.scr.game.save.SaveGameInformation;
@@ -62,7 +62,7 @@ public final class LanSavedGame {
      * @param saveGameIdentifier the save identifier
      * @return the saved game, or {@code null} when no readable file has the save identifier
      */
-    public static @Nullable LanSavedGame find(@NotNull Path directory, @NotNull SaveFormat format, int saveGameIdentifier) {
+    public static @Nullable LanSavedGame find(@NotNull Path directory, @NotNull GameFileFormat<?> format, int saveGameIdentifier) {
         for (Path candidate : list(directory, format)) {
             try {
                 SaveGameInformation information = SaveGameInformation.read(Files.readAllBytes(candidate));
@@ -85,7 +85,7 @@ public final class LanSavedGame {
      * @param format    the save format
      * @return the files, empty when the folder does not exist
      */
-    public static @NotNull List<Path> list(@NotNull Path directory, @NotNull SaveFormat format) {
+    public static @NotNull List<Path> list(@NotNull Path directory, @NotNull GameFileFormat<?> format) {
         List<Path> files = new ArrayList<>();
 
         if (!Files.isDirectory(directory)) {

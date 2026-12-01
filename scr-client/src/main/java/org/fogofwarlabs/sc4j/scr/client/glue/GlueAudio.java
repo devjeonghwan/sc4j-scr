@@ -202,7 +202,7 @@ public final class GlueAudio implements AutoCloseable {
      * @throws IllegalStateException if a device operation fails
      */
     private @Nullable PlayingSound playContents(@NotNull ClientAudio output, byte @NotNull [] contents) throws IOException {
-        WaveData wave = WaveData.decode(contents);
+        WaveData wave = output.getSoundDecoder().decode(contents);
         SoundChannels current = this.channels;
 
         if (current == null) {

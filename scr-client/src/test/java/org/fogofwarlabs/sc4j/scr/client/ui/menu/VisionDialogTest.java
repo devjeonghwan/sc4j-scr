@@ -1,6 +1,5 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.menu;
 
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.game.visibility.LocalVision;
@@ -33,7 +32,7 @@ final class VisionDialogTest {
                                                                         new VisionDialog.Row(SECOND_PLAYER, "Second"));
 
     private static @NotNull LocalVision createReplayVision() {
-        Game game = Game.create(null, new GameMap(1, 1, 0, new int[1]), new LcgRandom(0));
+        Game game = Game.create(null, new GameMap(1, 1, 0, new int[1]), 0);
 
         game.setReplayPlayback(true);
         game.getLocalVision().startReplayOrObserver();

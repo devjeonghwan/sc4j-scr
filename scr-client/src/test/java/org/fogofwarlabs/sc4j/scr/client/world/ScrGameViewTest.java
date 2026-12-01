@@ -43,7 +43,7 @@ final class ScrGameViewTest {
             Assertions.assertNull(view.getLocalPlayer());
             view.setLocalPlayerIndex(PLAYER);
             Assertions.assertSame(owner, view.getLocalPlayer());
-            Assertions.assertEquals(game.getCurrentFrame(), view.getFrame());
+            Assertions.assertEquals(game.getCurrentFrame(), view.getGameTime());
             Assertions.assertEquals(game.getEngineGame().getPlayerCount(), view.getPlayers().size());
             Assertions.assertSame(game.getTerrain(), view.getTerrain());
             Assertions.assertTrue(view.getUnits().contains(worker));

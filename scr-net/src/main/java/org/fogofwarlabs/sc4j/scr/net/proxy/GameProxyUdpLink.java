@@ -69,6 +69,15 @@ public final class GameProxyUdpLink implements DatagramLink<InetSocketAddress> {
         return this.socket.getLocalPort();
     }
 
+    /**
+     * @return the longest datagram the link carries, in bytes
+     * @implSpec Returns the length the receiver reads whole.
+     */
+    @Override
+    public int getMaximumDatagramLength() {
+        return MAXIMUM_DATAGRAM;
+    }
+
 
     /**
      * Sends one datagram: the remaining bytes of the buffer.

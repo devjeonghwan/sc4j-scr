@@ -6,8 +6,8 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Verifies the replay viewer's playback speeds, the frames due at a speed, the live frame pacing with its catch-up after a slow pass or a turn
- * wait, and its seek requests, seek options and Replay Seek command checks.
+ * Verifies the replay viewer's playback speeds, the frames the engine pacer runs at a speed, the live frame pacing with its catch-up after a
+ * slow pass or a turn wait, and its seek requests, seek options and Replay Seek command checks.
  */
 final class ReplayPlaybackTest {
     /**
@@ -114,37 +114,46 @@ final class ReplayPlaybackTest {
     }
 
     @Test
-    void take_due_frames_should_convert_host_time_at_selected_speed() {
+    void run_due_frames_should_pace_host_time_at_selected_speed_through_the_engine_pacer() {
         ReplayPlayback playback = new ReplayPlayback(ReplayPlayback.getNormalSpeedIndex());
 
-        Assertions.assertEquals(1, playback.takeDueFrames(FRAME_SECONDS, FASTEST_FRAME_DURATION));
-        Assertions.assertEquals(0, playback.takeDueFrames(SHORT_FRAME_SECONDS, FASTEST_FRAME_DURATION));
-        Assertions.assertEquals(1, playback.takeDueFrames(MILLISECOND_SECONDS, FASTEST_FRAME_DURATION));
+        Assertions.assertEquals(1, playback.runDueFrames(FRAME_SECONDS, FASTEST_FRAME_DURATION, () -> true));
+        Assertions.assertEquals(0, playback.runDueFrames(SHORT_FRAME_SECONDS, FASTEST_FRAME_DURATION, () -> true));
+        Assertions.assertEquals(1, playback.runDueFrames(MILLISECOND_SECONDS, FASTEST_FRAME_DURATION, () -> true));
 
         playback.increaseSpeed();
 
         Assertions.assertEquals("x2", playback.getSpeedLabel());
-        Assertions.assertEquals(DOUBLE_SPEED_FRAMES, playback.takeDueFrames(FRAME_SECONDS, FASTEST_FRAME_DURATION));
+        Assertions.assertEquals(DOUBLE_SPEED_FRAMES, playback.runDueFrames(FRAME_SECONDS, FASTEST_FRAME_DURATION, () -> true));
 
         playback.increaseSpeed();
         playback.increaseSpeed();
         playback.increaseSpeed();
 
-        Assertions.assertEquals(LARGEST_FACTOR_FRAMES, playback.takeDueFrames(FRAME_SECONDS, FASTEST_FRAME_DURATION));
+        Assertions.assertEquals(LARGEST_FACTOR_FRAMES, playback.runDueFrames(FRAME_SECONDS, FASTEST_FRAME_DURATION, () -> true));
 
         playback.increaseSpeed();
         playback.increaseSpeed();
 
         Assertions.assertTrue(playback.isUnlimited());
-        Assertions.assertEquals(Integer.MAX_VALUE, playback.takeDueFrames(MILLISECOND_SECONDS, FASTEST_FRAME_DURATION));
+        Assertions.assertThrows(IllegalStateException.class, () -> playback.runDueFrames(MILLISECOND_SECONDS, FASTEST_FRAME_DURATION, () -> true));
 
         for (int step = 0; step < SLOW_DOWN_PRESSES; step++) {
             playback.decreaseSpeed();
         }
 
         Assertions.assertEquals("x1/4", playback.getSpeedLabel());
-        Assertions.assertEquals(0, playback.takeDueFrames(QUARTER_SPEED_PART_SECONDS, FASTEST_FRAME_DURATION));
-        Assertions.assertEquals(1, playback.takeDueFrames(QUARTER_SPEED_REST_SECONDS, FASTEST_FRAME_DURATION));
+        Assertions.assertEquals(0, playback.runDueFrames(QUARTER_SPEED_PART_SECONDS, FASTEST_FRAME_DURATION, () -> true));
+        Assertions.assertEquals(1, playback.runDueFrames(QUARTER_SPEED_REST_SECONDS, FASTEST_FRAME_DURATION, () -> true));
+    }
+
+    @Test
+    void run_due_frames_should_stop_at_a_frame_that_cannot_run() {
+        ReplayPlayback playback = new ReplayPlayback(ReplayPlayback.getNormalSpeedIndex());
+
+        playback.increaseSpeed();
+
+        Assertions.assertEquals(0, playback.runDueFrames(FRAME_SECONDS, FASTEST_FRAME_DURATION, () -> false));
     }
 
     @Test

@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client;
 
+import org.fogofwarlabs.sc4j.engine.client.platform.HeadlessPlatform;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.input.KeyModifier;
@@ -52,7 +53,7 @@ final class ClientKeyBindingsTest {
      * @return the created {@link Main} instance
      */
     private static @NotNull Main createClient() {
-        return new Main(ClientOptions.parse(HIDDEN_CLIENT_ARGUMENTS), null);
+        return new Main(new HeadlessPlatform(), ClientOptions.parse(HIDDEN_CLIENT_ARGUMENTS), null);
     }
 
     @Test

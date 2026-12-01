@@ -107,8 +107,8 @@ final class WorldRendererTest {
     void world_renderer_takes_unit_images_of_the_loaded_map_and_rejects_missing_frames() throws IOException {
         Assumptions.assumeTrue(Boolean.getBoolean(RENDER_SMOKE_PROPERTY), RENDER_SMOKE_MESSAGE);
 
-        HiddenContextScenario.run(WIDTH, HEIGHT, "Renderer verification", () -> {
-            try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath()); WorldRenderer renderer = new WorldRenderer()) {
+        HiddenContextScenario.run(WIDTH, HEIGHT, "Renderer verification", device -> {
+            try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath()); WorldRenderer renderer = new WorldRenderer(device)) {
                 int marine = ScrUnitIds.TERRAN_MARINE;
 
                 Assertions.assertThrows(IllegalStateException.class, () -> renderer.getUnitImageIndex(marine));
@@ -142,8 +142,8 @@ final class WorldRendererTest {
     void set_palette_grayscale_should_gray_the_hd_world_until_the_resume_or_a_new_map() throws IOException {
         Assumptions.assumeTrue(Boolean.getBoolean(RENDER_SMOKE_PROPERTY), RENDER_SMOKE_MESSAGE);
 
-        HiddenContextScenario.run(WIDTH, HEIGHT, "Pause gray verification", () -> {
-            try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath()); WorldRenderer renderer = new WorldRenderer()) {
+        HiddenContextScenario.run(WIDTH, HEIGHT, "Pause gray verification", device -> {
+            try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath()); WorldRenderer renderer = new WorldRenderer(device)) {
                 renderer.setPaletteGrayscale(true);
 
                 Assertions.assertFalse(renderer.isPaletteGrayscale(), "no gray before a map is loaded");
@@ -174,8 +174,8 @@ final class WorldRendererTest {
     void get_frozen_center_y_should_center_the_frame_under_the_frozen_top() throws IOException {
         Assumptions.assumeTrue(Boolean.getBoolean(RENDER_SMOKE_PROPERTY), RENDER_SMOKE_MESSAGE);
 
-        HiddenContextScenario.run(SIZE, SIZE, "Frozen image verification", () -> {
-            try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath()); WorldRenderer renderer = new WorldRenderer()) {
+        HiddenContextScenario.run(SIZE, SIZE, "Frozen image verification", device -> {
+            try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath()); WorldRenderer renderer = new WorldRenderer(device)) {
                 RenderAssets assets = RenderAssets.load(ScrResourceProvider.borrow(storage), BADLANDS_TILESET);
                 int[] tiles = new int[MAP_TILES * MAP_TILES];
 
@@ -231,8 +231,8 @@ final class WorldRendererTest {
     void draw_glow_image_should_reject_unlit_images_and_draws_outside_a_frame() throws IOException {
         Assumptions.assumeTrue(Boolean.getBoolean(RENDER_SMOKE_PROPERTY), RENDER_SMOKE_MESSAGE);
 
-        HiddenContextScenario.run(SIZE, SIZE, "Renderer effect verification", () -> {
-            try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath()); WorldRenderer renderer = new WorldRenderer()) {
+        HiddenContextScenario.run(SIZE, SIZE, "Renderer effect verification", device -> {
+            try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath()); WorldRenderer renderer = new WorldRenderer(device)) {
                 int center = TerrainTileset.TILE_SIZE / 2;
 
                 renderer.loadMap(ScrResourceProvider.borrow(storage), JUNGLE_TILESET, 1, 1, new int[]{TILE});
@@ -251,8 +251,8 @@ final class WorldRendererTest {
     void is_drawn_frame_should_skip_frames_past_the_grp_frame_count() throws IOException {
         Assumptions.assumeTrue(Boolean.getBoolean(RENDER_SMOKE_PROPERTY), RENDER_SMOKE_MESSAGE);
 
-        HiddenContextScenario.run(WIDTH, HEIGHT, "Shadow stacking verification", () -> {
-            try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath()); WorldRenderer renderer = new WorldRenderer()) {
+        HiddenContextScenario.run(WIDTH, HEIGHT, "Shadow stacking verification", device -> {
+            try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath()); WorldRenderer renderer = new WorldRenderer(device)) {
                 renderer.loadMap(ScrResourceProvider.borrow(storage), JUNGLE_TILESET, 1, 1, new int[]{TILE});
 
                 // An EUD map plays frames 425 + 17n on the Kakaru image.

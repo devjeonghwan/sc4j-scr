@@ -5,6 +5,9 @@ import org.fogofwarlabs.sc4j.engine.client.audio.SilentAudioDevice;
 import org.fogofwarlabs.sc4j.engine.client.host.ClientHost;
 import org.fogofwarlabs.sc4j.engine.client.host.HostWindow;
 import org.fogofwarlabs.sc4j.engine.client.host.WindowSettings;
+import org.fogofwarlabs.sc4j.engine.client.lwjgl.LwjglPlatform;
+import org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform;
+import org.fogofwarlabs.sc4j.engine.client.video.VideoDecoder;
 import org.fogofwarlabs.sc4j.scr.client.BeaconLinkAccess;
 import org.fogofwarlabs.sc4j.scr.client.ClientContext;
 import org.fogofwarlabs.sc4j.scr.client.audio.ClientAudio;
@@ -65,7 +68,9 @@ final class GlueInterfaceTest {
      * @return the client audio, which the client context closes
      */
     private static @NotNull ClientAudio createSilentAudio() {
-        return new ClientAudio(new AudioMixer(new SilentAudioDevice(System::nanoTime)), new SoundSettings());
+        return new ClientAudio(new AudioMixer(new SilentAudioDevice(System::nanoTime)),
+                               new LwjglPlatform(VideoDecoder.NONE).getSoundDecoder(),
+                               new SoundSettings());
     }
 
 
@@ -118,13 +123,11 @@ final class GlueInterfaceTest {
         Assertions.assertNotNull(installationPath);
         Assertions.assertNotNull(root);
 
-        ClientHost host = ClientHost.initialize();
+        ClientPlatform platform = new LwjglPlatform(VideoDecoder.NONE);
+        ClientHost host = platform.createHost();
 
         try {
             HostWindow window = createHiddenWindow(host);
-
-            window.makeContextCurrent();
-            host.createCapabilities();
 
             InstallLayout layout = InstallLayout.of(root);
             GlueFolders folders = new GlueFolders(layout.getCharacterDirectory(),
@@ -133,7 +136,8 @@ final class GlueInterfaceTest {
                                                   layout.getSaveDirectory(),
                                                   layout.getRecentMapsFile());
 
-            try (ClientContext client = ClientContext.open(layout, ScrResourceProvider.open(installationPath, ScrIscriptImporter::readLibrary), LOCALE,
+            try (ClientContext client = ClientContext.open(platform, window.getGraphicsDevice(),
+                                                           layout, ScrResourceProvider.open(installationPath, ScrIscriptImporter::readLibrary), LOCALE,
                                                            createSilentAudio(), BeaconLinkAccess.NONE, ScrTextPresenter.UNCHANGED,
                                                            BeaconLinkGlueScenario.UNKNOWN_RELEASE);
                  GlueInterface glue = GlueInterface.open(client, LOCALE, folders, openResume)) {

@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client.glue;
 
+import org.fogofwarlabs.sc4j.engine.client.ffmpeg.FfmpegVideoDecoder;
+import org.fogofwarlabs.sc4j.engine.client.video.VideoDecoder;
 import org.fogofwarlabs.sc4j.engine.client.video.VideoStream;
 import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
@@ -24,6 +26,10 @@ import java.util.Locale;
  */
 @RequiresInstallation
 final class GlueVideoTest {
+    /**
+     * The video decoder of the client platform.
+     */
+    private static final @NotNull VideoDecoder DECODER = new FfmpegVideoDecoder();
     /**
      * The Terran projector pieces that play once: the SD and the HD piece.
      */
@@ -120,7 +126,7 @@ final class GlueVideoTest {
 
         for (int round = 0; round < ROUNDS; round++) {
             for (byte[] clip : clips) {
-                try (VideoStream stream = VideoStream.open(clip, false)) {
+                try (VideoStream stream = DECODER.open(clip, false)) {
                     byte[] frame = stream.readNextLoopedFrame();
 
                     Assertions.assertNotNull(frame);
@@ -137,7 +143,7 @@ final class GlueVideoTest {
 
         try {
             for (int index = 0; index < OPEN_AT_ONCE; index++) {
-                VideoStream stream = VideoStream.open(clips[index % clips.length], false);
+                VideoStream stream = DECODER.open(clips[index % clips.length], false);
 
                 streams.add(stream);
 

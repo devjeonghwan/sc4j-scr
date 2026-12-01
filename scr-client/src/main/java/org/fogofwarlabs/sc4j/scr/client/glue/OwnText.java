@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.glue;
 
+import org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkFailure;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Locale;
@@ -47,6 +48,22 @@ public enum OwnText {
      * The install locale whose texts are Korean.
      */
     private static final @NotNull String KOREAN_LOCALE = "koKR";
+
+    /**
+     * Returns the text of why a Beacon.Link session cannot reach the network.
+     *
+     * @param failure the session's failure
+     * @return the text of the failure
+     */
+    public static @NotNull OwnText of(@NotNull LinkFailure failure) {
+        return switch (failure) {
+            case NO_NODES_CONFIGURED -> NO_NODES;
+            case NO_NODE_ANSWERED -> NO_ANSWER;
+            case ALL_NODES_REFUSED, ROOM_REFUSED -> REFUSED;
+            case TOO_MANY_CONNECTIONS -> TOO_MANY_DEVICES;
+            case SIGNED_OUT -> SIGNED_OUT;
+        };
+    }
 
     private final @NotNull String english;
     private final @NotNull String korean;

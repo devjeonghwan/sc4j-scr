@@ -4,7 +4,7 @@ import org.fogofwarlabs.sc4j.beaconlink.client.BeaconLinkClient;
 import org.fogofwarlabs.sc4j.beaconlink.peer.PeerSocket;
 import org.fogofwarlabs.sc4j.beaconlink.test.client.ClientScenario;
 import org.fogofwarlabs.sc4j.beaconlink.test.nat.NatType;
-import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
+import org.fogofwarlabs.sc4j.engine.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.*;
 import org.fogofwarlabs.sc4j.engine.net.lobby.JoinRefusal;
 import org.fogofwarlabs.sc4j.engine.net.lobby.MapFolders;
@@ -274,9 +274,9 @@ final class BeaconLinkProviderTest {
     /**
      * Opens a Beacon.Link session on 127.0.0.1, waits until it registers at the node and opens a provider on it.
      */
-    private static @NotNull BeaconLinkProvider openProvider(@NotNull ClientScenario link, @NotNull PeerSocket node, @NotNull ModIdentity identity,
+    private static @NotNull BeaconLinkProvider openProvider(@NotNull ClientScenario link, @NotNull PeerSocket node, @NotNull SessionIdentity identity,
                                                             @NotNull List<@NotNull BeaconLinkProvider> providers) throws IOException {
-        BeaconLinkClient session = link.openClient(identity, List.of(ClientScenario.listed(node)));
+        BeaconLinkClient session = link.openClient(ParticipantIdentity.of(identity), List.of(ClientScenario.listed(node)));
         BeaconLinkProvider provider = new BeaconLinkProvider(session);
 
         link.await(() -> session.getObservedAddress() != null, "the session registers");
@@ -298,7 +298,7 @@ final class BeaconLinkProviderTest {
     /**
      * Opens a provider, lists the host's game and connects to it.
      */
-    private static @NotNull BeaconLinkProvider joinProvider(@NotNull ClientScenario link, @NotNull PeerSocket node, @NotNull ModIdentity identity,
+    private static @NotNull BeaconLinkProvider joinProvider(@NotNull ClientScenario link, @NotNull PeerSocket node, @NotNull SessionIdentity identity,
                                                             @NotNull List<@NotNull BeaconLinkProvider> providers) throws IOException {
         BeaconLinkProvider joiner = openProvider(link, node, identity, providers);
 
@@ -333,8 +333,8 @@ final class BeaconLinkProviderTest {
      * it.
      */
     private static @NotNull Player openPlayer(@NotNull ClientScenario link, @NotNull PeerSocket node, @NotNull NatType type,
-                                              @NotNull ModIdentity identity, @NotNull String name, @NotNull MapFolders mapFolders) throws IOException {
-        BeaconLinkClient session = link.openClient(identity, List.of(ClientScenario.listed(node)), link.openNat(type).openEndpoint());
+                                              @NotNull SessionIdentity identity, @NotNull String name, @NotNull MapFolders mapFolders) throws IOException {
+        BeaconLinkClient session = link.openClient(ParticipantIdentity.of(identity), List.of(ClientScenario.listed(node)), link.openNat(type).openEndpoint());
 
         link.await(() -> session.getObservedAddress() != null, "the session registers");
 
@@ -427,7 +427,7 @@ final class BeaconLinkProviderTest {
     @Test
     void joiners_remove_the_member_the_host_no_longer_lists() throws Exception {
         try (ClientScenario link = new ClientScenario()) {
-            ModIdentity identity = ClientScenario.createIdentity("1.0.0");
+            SessionIdentity identity = ClientScenario.createIdentity("1.0.0");
             PeerSocket node = link.openNode(ClientScenario.createNodeConfiguration());
             List<BeaconLinkProvider> providers = new ArrayList<>();
             BeaconLinkProvider host = openProvider(link, node, identity, providers);
@@ -453,7 +453,7 @@ final class BeaconLinkProviderTest {
     @Test
     void started_game_keeps_a_member_whose_channel_closed_until_the_game_reports_its_departure() throws Exception {
         try (ClientScenario link = new ClientScenario()) {
-            ModIdentity identity = ClientScenario.createIdentity("1.0.0");
+            SessionIdentity identity = ClientScenario.createIdentity("1.0.0");
             PeerSocket node = link.openNode(ClientScenario.createNodeConfiguration());
             List<BeaconLinkProvider> providers = new ArrayList<>();
             BeaconLinkProvider host = openProvider(link, node, identity, providers);
@@ -549,7 +549,7 @@ final class BeaconLinkProviderTest {
     @Test
     void private_room_refuses_a_wrong_password_with_its_reason_and_lets_the_password_in() throws Exception {
         try (ClientScenario link = new ClientScenario()) {
-            ModIdentity identity = ClientScenario.createIdentity("1.0.0");
+            SessionIdentity identity = ClientScenario.createIdentity("1.0.0");
             PeerSocket node = link.openNode(ClientScenario.createNodeConfiguration());
             List<BeaconLinkProvider> providers = new ArrayList<>();
             BeaconLinkProvider host = openProvider(link, node, identity, providers);
@@ -611,7 +611,7 @@ final class BeaconLinkProviderTest {
     @Test
     void host_is_ready_to_start_only_when_every_member_reported_every_other() throws Exception {
         try (ClientScenario link = new ClientScenario()) {
-            ModIdentity identity = ClientScenario.createIdentity("1.0.0");
+            SessionIdentity identity = ClientScenario.createIdentity("1.0.0");
             PeerSocket node = link.openNode(ClientScenario.createNodeConfiguration());
             List<BeaconLinkProvider> providers = new ArrayList<>();
             BeaconLinkProvider host = openProvider(link, node, identity, providers);
@@ -644,7 +644,7 @@ final class BeaconLinkProviderTest {
             runProviders(link, providers, host::isReadyToStart, "every member reported every other");
 
             Assertions.assertTrue(first.isReadyToStart() && second.isReadyToStart(), "joiners host no game");
-            Assertions.assertNull(host.getFailureText());
+            Assertions.assertNull(host.getFailure());
         }
     }
 
@@ -675,7 +675,7 @@ final class BeaconLinkProviderTest {
 
         try (ClientScenario link = new ClientScenario();
              FileChannel held = FileChannel.open(mapPath, StandardOpenOption.READ)) {
-            ModIdentity identity = ClientScenario.createIdentity("1.0.0");
+            SessionIdentity identity = ClientScenario.createIdentity("1.0.0");
             PeerSocket node = link.openNode(ClientScenario.createNodeConfiguration());
             Driver driver = new Driver(link, players);
 
@@ -738,7 +738,7 @@ final class BeaconLinkProviderTest {
         List<Player> players = new ArrayList<>();
 
         try (ClientScenario link = new ClientScenario()) {
-            ModIdentity identity = ClientScenario.createIdentity("1.0.0");
+            SessionIdentity identity = ClientScenario.createIdentity("1.0.0");
             PeerSocket node = link.openNode(ClientScenario.createNodeConfiguration());
             Driver driver = new Driver(link, players);
 
@@ -816,7 +816,7 @@ final class BeaconLinkProviderTest {
         List<Player> players = new ArrayList<>();
 
         try (ClientScenario link = new ClientScenario()) {
-            ModIdentity identity = ClientScenario.createIdentity("1.0.0");
+            SessionIdentity identity = ClientScenario.createIdentity("1.0.0");
             PeerSocket node = link.openNode(ClientScenario.createNodeConfiguration());
             Driver driver = new Driver(link, players);
 

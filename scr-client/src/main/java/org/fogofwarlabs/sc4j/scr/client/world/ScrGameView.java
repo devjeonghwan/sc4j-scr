@@ -533,6 +533,13 @@ public final class ScrGameView implements GameView {
     }
 
     /**
+     * @return the plugins of the mod's game extensions in registration order, read only
+     */
+    public @NotNull ScrGamePlugin @NotNull [] getPlugins() {
+        return this.game.getPlugins();
+    }
+
+    /**
      * @return {@code true} if the game has plugins of the mod's game extensions, which may draw images with other graphics ({@link #findImageSheet}), {@code false} otherwise
      */
     public boolean hasPlugins() {
@@ -980,10 +987,10 @@ public final class ScrGameView implements GameView {
 
 
     /**
-     * @return the number of frames that advanced the game: the SC:R frame counter
+     * @return the game time: the number of frames that advanced the game, the SC:R frame counter ({@link Game#getCurrentFrame()})
      */
     @Override
-    public int getFrame() {
+    public int getGameTime() {
         return this.game.getCurrentFrame();
     }
 

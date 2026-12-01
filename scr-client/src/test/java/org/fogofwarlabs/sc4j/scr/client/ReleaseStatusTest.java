@@ -1,6 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client;
 
-import org.fogofwarlabs.sc4j.catalog.ReleaseVersion;
+import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
 import org.fogofwarlabs.sc4j.catalog.github.ReleaseRepository;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -15,13 +15,13 @@ import java.net.URI;
  * Tests the release status of the main menu: a fixed status keeps its state, and a checked status whose read fails ends up unknown.
  */
 final class ReleaseStatusTest {
-    private static final @NotNull ReleaseVersion RUNNING_VERSION = parseVersion("0.1.3");
-    private static final @NotNull ReleaseVersion LATEST_VERSION = parseVersion("0.1.4");
+    private static final @NotNull SemanticVersion RUNNING_VERSION = parseVersion("0.1.3");
+    private static final @NotNull SemanticVersion LATEST_VERSION = parseVersion("0.1.4");
     private static final long CHECK_TIMEOUT_MILLISECONDS = 10_000;
     private static final long POLL_MILLISECONDS = 10;
 
-    private static @NotNull ReleaseVersion parseVersion(@NotNull String text) {
-        ReleaseVersion version = ReleaseVersion.parse(text);
+    private static @NotNull SemanticVersion parseVersion(@NotNull String text) {
+        SemanticVersion version = SemanticVersion.parse(text);
 
         Assertions.assertNotNull(version, text);
 

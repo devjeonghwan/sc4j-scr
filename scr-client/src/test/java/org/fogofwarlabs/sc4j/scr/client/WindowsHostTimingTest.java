@@ -1,5 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.client;
 
+import org.fogofwarlabs.sc4j.engine.client.host.MonotonicHostTickClock;
+import org.fogofwarlabs.sc4j.engine.client.lwjgl.LwjglPlatform;
+import org.fogofwarlabs.sc4j.engine.client.video.VideoDecoder;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -36,12 +39,12 @@ final class WindowsHostTimingTest {
 
         if (!System.getProperty(OPERATING_SYSTEM_PROPERTY).startsWith(WINDOWS_PREFIX) ||
             !(architecture.equals(AMD64_ARCHITECTURE) || architecture.equals(X86_64_ARCHITECTURE))) {
-            Assertions.assertThrows(UnsupportedOperationException.class, WindowsHostTiming::new);
+            Assertions.assertThrows(UnsupportedOperationException.class, () -> new WindowsHostTiming(new MonotonicHostTickClock()));
 
             return;
         }
 
-        WindowsHostTiming timing = new WindowsHostTiming();
+        WindowsHostTiming timing = new WindowsHostTiming(new LwjglPlatform(VideoDecoder.NONE).getTickClock());
         int initialHostTick = timing.readHostTicks();
         long initialMeasurement = System.nanoTime();
         int elapsedTicks = timing.readElapsedTicks();

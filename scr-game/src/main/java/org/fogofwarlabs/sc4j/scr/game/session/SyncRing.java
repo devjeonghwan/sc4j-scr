@@ -2,6 +2,8 @@ package org.fogofwarlabs.sc4j.scr.game.session;
 
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
+import org.fogofwarlabs.sc4j.engine.lockstep.SyncMismatch;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandIds;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.jetbrains.annotations.NotNull;
@@ -49,6 +51,39 @@ public final class SyncRing {
     private static final int MINIMAP_COUNT_BYTE = 6;
 
     private static final int BYTE_MASK = 0xFF;
+
+    /**
+     * Reads the sync value of a Sync command: its seven bytes, the first in the lowest byte ({@link #toCommand}).
+     *
+     * @param sync the seven command bytes
+     * @return the sync value
+     */
+    public static long toSyncValue(byte @NotNull [] sync) {
+        long value = 0L;
+
+        for (int index = OutgoingTurnBuffer.SYNC_COMMAND_LENGTH - 1; index >= 0; index--) {
+            value = value << Byte.SIZE | sync[index] & BYTE_MASK;
+        }
+
+        return value;
+    }
+
+    /**
+     * Writes the seven bytes of a sync value ({@link #toSyncValue}).
+     *
+     * @param value the sync value
+     * @return the seven command bytes
+     */
+    public static byte @NotNull [] toCommand(long value) {
+        byte[] sync = new byte[OutgoingTurnBuffer.SYNC_COMMAND_LENGTH];
+
+        for (int index = 0; index < sync.length; index++) {
+            sync[index] = (byte) (value >>> index * Byte.SIZE);
+        }
+
+        return sync;
+    }
+
 
     private final int localSlot;
     private final boolean multiplayer;
@@ -332,6 +367,36 @@ public final class SyncRing {
 
         return new byte[]{ReplayCommandIds.SYNC, (byte) (this.kinds[index] | index << RECORD_INDEX_SHIFT), (byte) word,
                           (byte) (word >>> Byte.SIZE), (byte) this.folds[index], (byte) this.rows[index], (byte) this.counts[index]};
+    }
+
+    /**
+     * Checks a received Sync command against the named record ({@link #check}) and reports a failed check as a mismatch of sync values: the
+     * received value is the command ({@link #toSyncValue}), the local value the command the record expects from the sender (its kind and
+     * index, state hash WORD and visibility fold, the sent first row, and the sent minimap count with the record's parity bit of the
+     * sender), so the two differ exactly when a check fails.
+     *
+     * @param peer       the sender
+     * @param sync       the seven command bytes
+     * @param senderSlot the sender's slot
+     * @return the mismatch at the frame the record was made in, or {@code null} if the command matches
+     */
+    public @Nullable SyncMismatch findMismatch(@NotNull LockstepPeer peer, byte @NotNull [] sync, int senderSlot) {
+        if (this.check(sync, senderSlot) == null) {
+            return null;
+        }
+
+        int index = (sync[KIND_INDEX_BYTE] & BYTE_MASK) >>> RECORD_INDEX_SHIFT;
+        int firstRow = sync[FIRST_ROW_BYTE] & BYTE_MASK;
+        int expectedFold = SyncChecksumUtils.calculateVisibilityFold(this.visibility[index], firstRow, 1 << senderSlot);
+        int expectedCount = sync[MINIMAP_COUNT_BYTE] & ~1 | this.parities[index] >>> senderSlot & 1;
+        byte[] expected = sync.clone();
+
+        expected[KIND_INDEX_BYTE]      = (byte) (this.kinds[index] | index << RECORD_INDEX_SHIFT);
+        LittleEndianUtils.writeInt16(expected, HASH_BYTE, this.words[index]);
+        expected[VISIBILITY_FOLD_BYTE] = (byte) expectedFold;
+        expected[MINIMAP_COUNT_BYTE]   = (byte) expectedCount;
+
+        return SyncMismatch.ofDifferentValue(peer, (int) this.frames[index], toSyncValue(expected), toSyncValue(sync));
     }
 
     /**

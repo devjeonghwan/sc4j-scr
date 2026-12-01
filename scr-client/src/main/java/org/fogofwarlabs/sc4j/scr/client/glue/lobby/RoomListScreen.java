@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.BeaconLinkSession;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.FoundRoom;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.LatencyClass;
+import org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkFailure;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.RoomSettings;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.ChatChannel;
 import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.PlayerPresence;
@@ -982,11 +983,12 @@ public final class RoomListScreen extends GlueScreen {
 
         if (this.listed.isEmpty()) {
             LanClient client = glueContext.getLanClient();
-            String failure = client == null ? null : client.getNetwork().getFailureText();
+            LinkFailure failure = client == null ? null : client.getNetwork().getFailure();
 
             WebPanelStyleUtils.drawCenteredLine(canvas,
                                                 PAGE_TEXT,
-                                                failure == null ? CommunityText.NO_GAMES.get(glueContext.getTextLocale()) : failure,
+                                                failure == null ? CommunityText.NO_GAMES.get(glueContext.getTextLocale())
+                                                                : OwnText.of(failure).get(glueContext.getLocale()),
                                                 listLeft, rowsTop,
                                                 listWidth, ROWS_HEIGHT,
                                                 GlueCanvas.FORMAT_CENTER,

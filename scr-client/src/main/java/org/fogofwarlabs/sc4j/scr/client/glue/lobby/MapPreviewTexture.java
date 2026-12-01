@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client.glue.lobby;
 
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.engine.client.render.Texture;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueCanvas;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueContext;
 import org.fogofwarlabs.sc4j.scr.client.ui.minimap.MinimapImage;
@@ -35,7 +36,7 @@ final class MapPreviewTexture implements MapInformationPanel.Preview {
 
     private @Nullable ScrUnitTypeView unitTypes;
 
-    private int texture;
+    private @Nullable Texture texture;
     private int width;
     private int height;
 
@@ -47,7 +48,7 @@ final class MapPreviewTexture implements MapInformationPanel.Preview {
 
         this.unitTypes = null;
 
-        this.texture = 0;
+        this.texture = null;
         this.width   = 0;
         this.height  = 0;
     }
@@ -69,10 +70,10 @@ final class MapPreviewTexture implements MapInformationPanel.Preview {
     }
 
     /**
-     * @return the preview texture
+     * @return the preview texture, or {@code null} without an image
      */
     @Override
-    public int getTexture() {
+    public @Nullable Texture getTexture() {
         return this.texture;
     }
 
@@ -144,7 +145,7 @@ final class MapPreviewTexture implements MapInformationPanel.Preview {
             canvas.releaseTexture(this.key);
         }
 
-        this.texture = 0;
+        this.texture = null;
         this.width   = 0;
         this.height  = 0;
     }

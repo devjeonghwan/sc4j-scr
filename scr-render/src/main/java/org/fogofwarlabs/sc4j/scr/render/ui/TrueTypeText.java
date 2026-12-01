@@ -3,7 +3,8 @@ package org.fogofwarlabs.sc4j.scr.render.ui;
 import org.fogofwarlabs.sc4j.base.binary.BigEndianUtils;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
-import org.fogofwarlabs.sc4j.engine.client.render.GlyphAtlas;
+import org.fogofwarlabs.sc4j.engine.client.render.Texture;
+import org.fogofwarlabs.sc4j.engine.client.text.GlyphAtlas;
 import org.fogofwarlabs.sc4j.engine.client.text.TextColorHook;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
 import org.fogofwarlabs.sc4j.scr.render.OverlayPass;
@@ -372,7 +373,7 @@ public final class TrueTypeText implements AutoCloseable {
      * A coverage glyph bitmap: its texture, its offset from the pen and the baseline and its size, in device pixels.
      */
     private static final class CoverageGlyph {
-        private final int texture;
+        private final @Nullable Texture texture;
 
         private final int x;
         private final int y;
@@ -380,7 +381,7 @@ public final class TrueTypeText implements AutoCloseable {
         private final int width;
         private final int height;
 
-        private CoverageGlyph(int texture, int x, int y, int width, int height) {
+        private CoverageGlyph(@Nullable Texture texture, int x, int y, int width, int height) {
             this.texture = texture;
 
             this.x = x;
@@ -442,7 +443,7 @@ public final class TrueTypeText implements AutoCloseable {
         STBTTVertex.Buffer shape = STBTruetype.stbtt_GetGlyphShape(fontInformation, glyph);
 
         if (shape == null) {
-            return new CoverageGlyph(0, 0, 0, 0, 0);
+            return new CoverageGlyph(null, 0, 0, 0, 0);
         }
 
         try {
@@ -462,7 +463,7 @@ public final class TrueTypeText implements AutoCloseable {
             }
 
             if (minimumX > maximumX) {
-                return new CoverageGlyph(0, 0, 0, 0, 0);
+                return new CoverageGlyph(null, 0, 0, 0, 0);
             }
 
             int left = (int) Math.floor(minimumX * pixelScale);
@@ -656,7 +657,7 @@ public final class TrueTypeText implements AutoCloseable {
     public TrueTypeText(@NotNull CascStorage storage, @NotNull InterfaceRenderer renderer, boolean glue, @NotNull List<Path> fontDirectories) throws IOException {
         this.renderer = renderer;
 
-        this.atlas  = new GlyphAtlas(renderer);
+        this.atlas  = new GlyphAtlas(renderer.getDevice());
         this.faces  = new ArrayList<>();
         this.chains = new ArrayList<>();
 
@@ -1174,13 +1175,13 @@ public final class TrueTypeText implements AutoCloseable {
                     top  = Math.round(top);
                 }
 
-                this.renderer.drawSdfTexture(placed.getTexture(),
-                                             left, top,
-                                             glyph.width * screenScale, glyph.height * screenScale,
-                                             placed.getX() * texel, placed.getY() * texel,
-                                             (placed.getX() + placed.getWidth()) * texel, (placed.getY() + placed.getHeight()) * texel,
-                                             color,
-                                             shadowOffset, shadowPower);
+                this.renderer.drawDistanceField(placed.getPage(),
+                                                left, top,
+                                                glyph.width * screenScale, glyph.height * screenScale,
+                                                placed.getX() * texel, placed.getY() * texel,
+                                                (placed.getX() + placed.getWidth()) * texel, (placed.getY() + placed.getHeight()) * texel,
+                                                color,
+                                                shadowOffset, shadowPower);
             }
 
             pen += this.calculateAdvance(slot, codePoints, index, renderScale);
@@ -1223,7 +1224,9 @@ public final class TrueTypeText implements AutoCloseable {
             if (entry != null) {
                 CoverageGlyph glyph = this.getCoverageGlyph(entry, codePoint, scale, slot >= FIRST_WEB_SLOT);
 
-                if (glyph.texture != 0) {
+                Texture coverage = glyph.texture;
+
+                if (coverage != null) {
                     float left = x + pen * screenScale + glyph.x / scale * screenScale;
                     float top = y + baseline * screenScale + glyph.y / scale * screenScale;
 
@@ -1235,7 +1238,7 @@ public final class TrueTypeText implements AutoCloseable {
                         top  = Math.round(top);
                     }
 
-                    this.renderer.drawTexture(glyph.texture, left, top, glyph.width / scale * screenScale, glyph.height / scale * screenScale, color);
+                    this.renderer.drawTexture(coverage, left, top, glyph.width / scale * screenScale, glyph.height / scale * screenScale, color);
                 }
             }
 
@@ -1478,9 +1481,11 @@ public final class TrueTypeText implements AutoCloseable {
     @Override
     public void close() {
         for (CoverageGlyph glyph : this.coverageGlyphs.reversed().values()) {
-            if (glyph.texture != 0) {
+            Texture coverage = glyph.texture;
+
+            if (coverage != null) {
                 IgnoreException.execute(
-                        () -> this.renderer.deleteTexture(glyph.texture)
+                        coverage::close
                 );
             }
         }

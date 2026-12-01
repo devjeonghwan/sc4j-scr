@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.scr.client.world;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.client.host.FrameTiming;
 import org.fogofwarlabs.sc4j.engine.client.projection.SquareProjection;
+import org.fogofwarlabs.sc4j.engine.client.render.RenderTarget;
 import org.fogofwarlabs.sc4j.engine.client.render.WorldLayer;
 import org.fogofwarlabs.sc4j.engine.client.render.WorldView;
 import org.fogofwarlabs.sc4j.engine.client.render.WorldViewport;
@@ -71,12 +72,12 @@ public final class ScrWorldPass {
          * Draws the commands of the plugins' draw lists in {@link ScrDrawList.Space#GROUND} into the world view's target
          * ({@link SceneRenderer#drawExternal}).
          *
-         * @param framebuffer the framebuffer of the target
-         * @param width       the target width in pixels
-         * @param height      the target height in pixels
-         * @param renderer    the world renderer of the pass, whose camera, scale and view place the map in the target
+         * @param target   the target
+         * @param width    the target width in pixels
+         * @param height   the target height in pixels
+         * @param renderer the world renderer of the pass, whose camera, scale and view place the map in the target
          */
-        void paintGround(int framebuffer, int width, int height, @NotNull WorldRenderer renderer);
+        void paintGround(@NotNull RenderTarget target, int width, int height, @NotNull WorldRenderer renderer);
     }
 
     /**
@@ -128,7 +129,7 @@ public final class ScrWorldPass {
 
             WorldRenderer renderer = ScrWorldPass.this.requireRenderer();
 
-            ScrWorldPass.this.requireScene().drawExternal((framebuffer, width, height) -> client.paintGround(framebuffer, width, height, renderer));
+            ScrWorldPass.this.requireScene().drawExternal((target, width, height) -> client.paintGround(target, width, height, renderer));
         }
     }
 

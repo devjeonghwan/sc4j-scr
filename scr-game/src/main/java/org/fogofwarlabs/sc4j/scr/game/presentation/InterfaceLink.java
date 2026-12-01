@@ -116,7 +116,7 @@ public final class InterfaceLink {
 
     /**
      * Returns the command error messages raised by the commands and the frame of the current game-loop iteration. They are presentation only and
-     * cleared when the next iteration starts ({@link ReplaySession#step}).
+     * cleared when the next iteration starts ({@link ReplaySession#prepare}).
      *
      * @return the command error messages of the current iteration
      */
@@ -125,7 +125,7 @@ public final class InterfaceLink {
     }
 
     /**
-     * @return the unit notifications raised during the current game-loop iteration (presentation only; cleared when the next iteration starts, {@link ReplaySession#step})
+     * @return the unit notifications raised during the current game-loop iteration (presentation only; cleared when the next iteration starts, {@link ReplaySession#prepare})
      */
     public @NotNull NotificationEvents getNotificationEvents() {
         return this.notificationEvents;

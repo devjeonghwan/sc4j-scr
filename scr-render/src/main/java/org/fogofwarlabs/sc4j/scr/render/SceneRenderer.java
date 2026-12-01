@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.render;
 
+import org.fogofwarlabs.sc4j.engine.client.render.RenderTarget;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.Picture;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.TextureSheet;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrImageSheet;
@@ -145,13 +146,13 @@ public interface SceneRenderer {
     @FunctionalInterface
     interface ExternalDrawing {
         /**
-         * Draws into the scene's target, whose color target alone takes the drawing.
+         * Draws into the scene's target with a canvas, which draws its color target {@code 0} alone; the device runs no pass meanwhile.
          *
-         * @param framebuffer the framebuffer of the scene's target
-         * @param width       the target width in pixels
-         * @param height      the target height in pixels
+         * @param target the scene's target
+         * @param width  the target width in pixels
+         * @param height the target height in pixels
          */
-        void draw(int framebuffer, int width, int height);
+        void draw(@NotNull RenderTarget target, int width, int height);
     }
 
     /**

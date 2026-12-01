@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.client.glue.campaign;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.engine.client.render.Texture;
 import org.fogofwarlabs.sc4j.engine.client.video.VideoClipDecoder;
 import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl;
 import org.fogofwarlabs.sc4j.scr.client.glue.*;
@@ -272,7 +273,7 @@ public final class ReadyRoomScreen extends GlueScreen {
     private final @Nullable PortraitPlayer @NotNull [] portraits;
     private final boolean @NotNull [] speaking;
     private final PortraitPlayer.@Nullable Frame @NotNull [] portraitFrames;
-    private final int @NotNull [] portraitTextures;
+    private final @Nullable Texture @NotNull [] portraitTextures;
     private final @Nullable String @NotNull [] portraitTextureKeys;
 
     private @Nullable ScrControl skipTutorialButton;
@@ -327,7 +328,7 @@ public final class ReadyRoomScreen extends GlueScreen {
         this.portraits           = new PortraitPlayer[BriefingSession.SLOT_COUNT];
         this.speaking            = new boolean[BriefingSession.SLOT_COUNT];
         this.portraitFrames      = new PortraitPlayer.Frame[BriefingSession.SLOT_COUNT];
-        this.portraitTextures    = new int[BriefingSession.SLOT_COUNT];
+        this.portraitTextures    = new Texture[BriefingSession.SLOT_COUNT];
         this.portraitTextureKeys = new String[BriefingSession.SLOT_COUNT];
 
         this.skipTutorialButton = null;
@@ -782,7 +783,11 @@ public final class ReadyRoomScreen extends GlueScreen {
             int insetX = (control.getWidth() - 1 - PORTRAIT_INSET_WIDTH) / CENTER_DIVISOR;
             int insetY = (control.getHeight() - 1 - PORTRAIT_INSET_HEIGHT) / CENTER_DIVISOR;
 
-            canvas.drawTexture(this.portraitTextures[slot], left + insetX + x, top + insetY + y, boxWidth, boxHeight, OPAQUE_WHITE);
+            Texture portrait = this.portraitTextures[slot];
+
+            if (portrait != null) {
+                canvas.drawTexture(portrait, left + insetX + x, top + insetY + y, boxWidth, boxHeight, OPAQUE_WHITE);
+            }
         }
 
         String framePrefix = selectByRace(this.race, ZERG_FRAME_PREFIX, TERRAN_FRAME_PREFIX, PROTOSS_FRAME_PREFIX);
@@ -798,7 +803,7 @@ public final class ReadyRoomScreen extends GlueScreen {
             try {
                 this.portraits[slot] = new PortraitPlayer(this.getContext().getCanvas().getStorage(),
                                                           this.getContext().getPortraitTables(),
-                                                          VideoClipDecoder.getDefault());
+                                                          VideoClipDecoder.of(this.getContext().getCanvas().getVideoDecoder()));
             } catch (IOException | RuntimeException | LinkageError exception) {
                 LOGGER.warning("BRIEFING PORTRAITS UNAVAILABLE: " + exception.getMessage());
 
@@ -933,11 +938,11 @@ public final class ReadyRoomScreen extends GlueScreen {
         }
 
         for (int slot = 0; slot < BriefingSession.SLOT_COUNT; slot++) {
-            if (this.portraitTextures[slot] != 0) {
+            if (this.portraitTextures[slot] != null) {
                 this.getContext().getCanvas().releaseTexture(this.getPortraitTextureKey(slot));
             }
 
-            this.portraitTextures[slot] = 0;
+            this.portraitTextures[slot] = null;
         }
 
         super.close();

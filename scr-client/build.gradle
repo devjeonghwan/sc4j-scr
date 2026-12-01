@@ -17,6 +17,9 @@ dependencies {
     implementation project(':scr-game')
     implementation project(':scr-render')
     implementation project(':scr-net')
+    // The desktop client platform (window, input, GPU, audio) and the FFmpeg video decoder the client runs on.
+    implementation "org.fogofwarlabs.sc4j:sc4j-engine-client-lwjgl:$sc4jVersion"
+    implementation "org.fogofwarlabs.sc4j:sc4j-engine-client-ffmpeg:$sc4jVersion"
 
     // Shared test fixtures: the external inputs and the tier annotations (org.fogofwarlabs.sc4j.scr.core.test).
     testImplementation testFixtures(project(':scr-data'))
@@ -27,12 +30,9 @@ dependencies {
     // The engine's Beacon.Link session and community part played by hand (RecordingBeaconLink, RecordingCommunitySession) of the
     // community screen tests.
     testImplementation testFixtures("org.fogofwarlabs.sc4j:sc4j-engine-net:$sc4jVersion")
+    // The engine's mod host booted in the test process (TestModHost) of the mod entry tests.
+    testImplementation testFixtures("org.fogofwarlabs.sc4j:sc4j-engine:$sc4jVersion")
 
-    implementation platform("org.lwjgl:lwjgl-bom:$LWJGL_VERSION")
-    implementation 'org.lwjgl:lwjgl'
-    implementation 'org.lwjgl:lwjgl-opengl'
-    // Ogg Vorbis decoding of remastered sounds (stb_vorbis).
-    implementation 'org.lwjgl:lwjgl-stb'
     nativeLibraries project(path: ':scr-render', configuration: 'nativeLibraries')
     nativeLibraries "org.lwjgl:lwjgl-openal:$LWJGL_VERSION:$LWJGL_NATIVES"
 

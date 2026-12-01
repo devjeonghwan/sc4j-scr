@@ -2,8 +2,9 @@ package org.fogofwarlabs.sc4j.scr.client.audio;
 
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.engine.client.audio.AudioBus;
-import org.fogofwarlabs.sc4j.engine.client.audio.AudioDevice;
 import org.fogofwarlabs.sc4j.engine.client.audio.AudioMixer;
+import org.fogofwarlabs.sc4j.engine.client.audio.SoundDecoder;
+import org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -33,15 +34,16 @@ public final class ClientAudio implements AutoCloseable {
     }
 
     /**
-     * Opens the system's default output through the engine default device ({@link AudioDevice#openDefault}); without a usable device the client
-     * plays no sound.
+     * Opens the system's default output through the client platform's audio device ({@link ClientPlatform#openAudio}); without a usable device the
+     * client plays no sound.
      *
-     * @param sound the client's sound settings
+     * @param platform the client platform
+     * @param sound    the client's sound settings
      * @return the created {@link ClientAudio} instance, or {@code null} if no output device opens
      */
-    public static @Nullable ClientAudio open(@NotNull SoundSettings sound) {
+    public static @Nullable ClientAudio open(@NotNull ClientPlatform platform, @NotNull SoundSettings sound) {
         try {
-            return new ClientAudio(new AudioMixer(AudioDevice.openDefault()), sound);
+            return new ClientAudio(new AudioMixer(platform.openAudio()), platform.getSoundDecoder(), sound);
         } catch (RuntimeException | LinkageError exception) {
             LOGGER.warning("SOUND DISABLED: " + exception.getMessage());
 
@@ -51,6 +53,7 @@ public final class ClientAudio implements AutoCloseable {
 
 
     private final @NotNull AudioMixer mixer;
+    private final @NotNull SoundDecoder decoder;
     private final @NotNull SoundSettings sound;
     private final @NotNull AudioBus musicBus;
     private final @NotNull AudioBus effectsBus;
@@ -59,11 +62,13 @@ public final class ClientAudio implements AutoCloseable {
      * Creates a {@link ClientAudio} instance with the music and sound effect buses on a mixer, which it closes when it closes, and applies the
      * sound settings to them.
      *
-     * @param mixer the mixer
-     * @param sound the client's sound settings, which the group gains follow
+     * @param mixer   the mixer
+     * @param decoder the decoder of the sound files (WAVE, Ogg Vorbis), the client platform's
+     * @param sound   the client's sound settings, which the group gains follow
      */
-    public ClientAudio(@NotNull AudioMixer mixer, @NotNull SoundSettings sound) {
+    public ClientAudio(@NotNull AudioMixer mixer, @NotNull SoundDecoder decoder, @NotNull SoundSettings sound) {
         this.mixer      = mixer;
+        this.decoder    = decoder;
         this.sound      = sound;
         this.musicBus   = mixer.createBus();
         this.effectsBus = mixer.createBus();
@@ -76,6 +81,13 @@ public final class ClientAudio implements AutoCloseable {
      */
     public @NotNull AudioMixer getMixer() {
         return this.mixer;
+    }
+
+    /**
+     * @return the decoder of the sound files (WAVE, Ogg Vorbis), the client platform's
+     */
+    public @NotNull SoundDecoder getSoundDecoder() {
+        return this.decoder;
     }
 
     /**

@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client.audio;
 
+import org.fogofwarlabs.sc4j.engine.client.video.VideoDecoder;
+import org.fogofwarlabs.sc4j.engine.client.lwjgl.LwjglPlatform;
 import org.fogofwarlabs.sc4j.engine.client.audio.AudioMixer;
 import org.fogofwarlabs.sc4j.engine.client.audio.PlayingSound;
 import org.fogofwarlabs.sc4j.engine.client.audio.SilentAudioDevice;
@@ -58,8 +60,10 @@ final class MapSoundPlaybackTest {
         List<PlayingSound> sounds = new ArrayList<>();
 
         // The clock stands still, so every started sound keeps playing.
-        try (ClientAudio audio = new ClientAudio(new AudioMixer(new SilentAudioDevice(() -> 0L)), new SoundSettings());
-             ClientSoundPlayback playback = new ClientSoundPlayback(audio)) {
+        try (ClientAudio audio = new ClientAudio(new AudioMixer(new SilentAudioDevice(() -> 0L)),
+                                                 new LwjglPlatform(VideoDecoder.NONE).getSoundDecoder(),
+                                                 new SoundSettings());
+             ClientSoundPlayback playback = new ClientSoundPlayback(audio.getSoundDecoder(), audio)) {
             for (int channel = 0; channel < ClientSoundPlayback.DATA_CHANNEL_COUNT; channel++) {
                 PlayingSound sound = playback.playData(wave, VOLUME);
 

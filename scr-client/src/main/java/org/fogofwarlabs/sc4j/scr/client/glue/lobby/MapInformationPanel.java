@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.glue.lobby;
 
+import org.fogofwarlabs.sc4j.engine.client.render.Texture;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueCanvas;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueContext;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueTooltip;
@@ -207,9 +208,9 @@ public final class MapInformationPanel {
         int getHeight();
 
         /**
-         * @return the preview texture
+         * @return the preview texture, or {@code null} without an image
          */
-        int getTexture();
+        @Nullable Texture getTexture();
     }
 
     /**
@@ -686,14 +687,16 @@ public final class MapInformationPanel {
      * @return {@code true} if a preview was drawn, {@code false} otherwise
      */
     private static boolean drawImageBox(@NotNull GlueCanvas canvas, @NotNull GluText strings, @Nullable Preview preview, float boxLeft, float boxTop) {
-        if (preview != null && preview.getWidth() > 0 && preview.getHeight() > 0) {
+        Texture texture = preview != null ? preview.getTexture() : null;
+
+        if (preview != null && texture != null && preview.getWidth() > 0 && preview.getHeight() > 0) {
             float fit = Math.min(IMAGE_SIZE / (float) preview.getWidth(), IMAGE_SIZE / (float) preview.getHeight());
             float imageWidth = preview.getWidth() * fit;
             float imageHeight = preview.getHeight() * fit;
             float imageLeft = boxLeft + (IMAGE_SIZE - imageWidth) / CENTER_DIVISOR;
             float imageTop = boxTop + (IMAGE_SIZE - imageHeight) / CENTER_DIVISOR;
 
-            canvas.drawTexture(preview.getTexture(), imageLeft, imageTop, imageWidth, imageHeight, WHITE);
+            canvas.drawTexture(texture, imageLeft, imageTop, imageWidth, imageHeight, WHITE);
 
             // A border thinner than a device pixel is drawn one device pixel wide.
             float border = Math.max(IMAGE_BORDER_WIDTH, 1 / canvas.getScale());

@@ -448,7 +448,7 @@ public final class Music implements AutoCloseable {
         }
 
         try {
-            AudioBuffer track = current.getMixer().createBuffer(WaveData.decode(this.storage.readFile(path)).toSoundClip());
+            AudioBuffer track = current.getMixer().createBuffer(current.getSoundDecoder().decode(this.storage.readFile(path)).toSoundClip());
 
             this.player.play(track, entry.type == TrackType.LOOP);
         } catch (IOException | RuntimeException exception) {

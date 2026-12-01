@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.engine.client.dialog.TextEditOperation;
 import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
+import org.fogofwarlabs.sc4j.engine.client.render.RenderTarget;
 import org.fogofwarlabs.sc4j.engine.client.scene.SceneStack;
 import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl;
 import org.fogofwarlabs.sc4j.scr.client.ClientContext;
@@ -255,6 +256,7 @@ public final class GlueInterface implements AutoCloseable {
         try {
             canvas = new GlueCanvas(client.getResources(),
                                     client.getInterfaceRenderer(),
+                                    client.getPlatform().getVideoDecoder(),
                                     locale,
                                     client.getGlueFonts(), client.getGameFonts(),
                                     client.getSheetFrameRecords());
@@ -323,9 +325,7 @@ public final class GlueInterface implements AutoCloseable {
     private final @NotNull GlueSceneRegistry scenes;
 
     private @NotNull String qualityPrefix;
-    private int targetFramebuffer;
-    private int targetWidth;
-    private int targetHeight;
+    private @Nullable RenderTarget target;
 
     private boolean overGame;
     private final @NotNull LoadingPanel loadingPanel;
@@ -384,10 +384,8 @@ public final class GlueInterface implements AutoCloseable {
 
         NativeGlueScenesUtils.register(this.scenes);
 
-        this.qualityPrefix     = GlueCanvas.SD_PREFIX;
-        this.targetFramebuffer = 0;
-        this.targetWidth       = 0;
-        this.targetHeight      = 0;
+        this.qualityPrefix = GlueCanvas.SD_PREFIX;
+        this.target        = null;
 
         this.overGame        = false;
         this.loadingPanel    = LoadingPanel.load(this.context);
@@ -495,17 +493,13 @@ public final class GlueInterface implements AutoCloseable {
     }
 
     /**
-     * Sets another framebuffer to draw into instead of the window (the SD target of SD graphics): the glue keeps laying
+     * Sets another render target to draw into instead of the window (the SD target of SD graphics): the glue keeps laying
      * out, hit testing and drawing in window coordinates, which map onto the whole target.
      *
-     * @param framebuffer the OpenGL framebuffer name, or {@code 0} for the window
-     * @param width       the target width in pixels, or {@code 0} for the window's
-     * @param height      the target height in pixels, or {@code 0} for the window's
+     * @param target the render target, or {@code null} for the window
      */
-    public void setTargetFramebuffer(int framebuffer, int width, int height) {
-        this.targetFramebuffer = framebuffer;
-        this.targetWidth       = width;
-        this.targetHeight      = height;
+    public void setTarget(@Nullable RenderTarget target) {
+        this.target = target;
     }
 
     /**
@@ -658,10 +652,14 @@ public final class GlueInterface implements AutoCloseable {
 
         // Over a game the scene passes may leave another framebuffer, viewport or clip set; the glue draws into its own,
         // in window coordinates mapped onto the target (the pointer and the hit tests use the same coordinates).
-        this.renderer.begin(this.targetFramebuffer,
-                            this.targetWidth > 0 ? this.targetWidth : framebufferWidth,
-                            this.targetHeight > 0 ? this.targetHeight : framebufferHeight,
-                            framebufferWidth, framebufferHeight);
+        RenderTarget drawTarget = this.target;
+
+        if (drawTarget != null) {
+            this.renderer.begin(drawTarget, framebufferWidth, framebufferHeight);
+        } else {
+            this.renderer.begin(framebufferWidth, framebufferHeight);
+        }
+
         this.canvas.setClip(0, 0, GlueCanvas.NO_CLIP_SIZE, GlueCanvas.NO_CLIP_SIZE);
         this.canvas.setViewport(this.qualityPrefix, surface,
                                 Boolean.TRUE.equals(this.context.getSettings().getOption(ClientSettings.ORIGINAL_ASPECT_RATIO_KEY)));

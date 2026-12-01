@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client.audio;
 
+import org.fogofwarlabs.sc4j.engine.client.video.VideoDecoder;
+import org.fogofwarlabs.sc4j.engine.client.lwjgl.LwjglPlatform;
 import org.fogofwarlabs.sc4j.engine.client.audio.AudioMixer;
 import org.fogofwarlabs.sc4j.engine.client.audio.SilentAudioDevice;
 import org.jetbrains.annotations.NotNull;
@@ -21,7 +23,7 @@ final class ClientAudioTest {
      * @return the client audio, closed by the caller
      */
     private static @NotNull ClientAudio openSilentAudio(@NotNull SoundSettings sound) {
-        return new ClientAudio(new AudioMixer(new SilentAudioDevice(() -> 0L)), sound);
+        return new ClientAudio(new AudioMixer(new SilentAudioDevice(() -> 0L)), new LwjglPlatform(VideoDecoder.NONE).getSoundDecoder(), sound);
     }
 
     @Test

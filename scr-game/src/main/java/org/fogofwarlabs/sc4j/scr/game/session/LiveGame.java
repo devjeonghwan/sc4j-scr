@@ -577,7 +577,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
         this.syncRing                = null;
         this.syncGame                = null;
         this.cameraRow               = null;
-        this.syncMonitor             = new DesyncMonitor(this::checkSyncTurn, null);
+        this.syncMonitor             = new DesyncMonitor(this::checkSyncTurn, this::logSyncMismatch);
         this.desyncFolder            = null;
         this.desyncMapName           = "";
         this.desyncBuild             = "";
@@ -1644,7 +1644,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
         }
 
         for (PeerTurn turn : turns) {
-            this.checkSync(turn, (int) currentFrame);
+            this.syncMonitor.check(turn, (int) currentFrame);
             this.record(turn.getTurn(), turn.getPeer().getNumber(), currentFrame);
         }
 
@@ -1686,7 +1686,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
         this.onTurnsReceived(turns);
 
         for (PeerTurn turn : turns) {
-            this.checkSync(turn, (int) currentFrame);
+            this.syncMonitor.check(turn, (int) currentFrame);
             this.record(turn.getTurn(), turn.getPeer().getNumber(), currentFrame);
         }
 
@@ -1772,9 +1772,10 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      * own slot masks ({@link SyncChecksumUtils#calculateSlotMasks}).
      *
      * @param received the player's received turn, the peer its network id
-     * @return the description of the mismatch, or {@code null} if the turn matches, has no leading Sync command or comes from no record or an observer
+     * @return the mismatch of the Sync command ({@link SyncRing#findMismatch}), or {@code null} if the turn matches, has no leading Sync
+     *         command or comes from no record or an observer
      */
-    private @Nullable String checkSyncTurn(@NotNull PeerTurn received) {
+    private @Nullable SyncMismatch checkSyncTurn(@NotNull PeerTurn received) {
         SyncRing ring = this.syncRing;
         byte[] turn = received.getTurn();
 
@@ -1789,23 +1790,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
             return null;
         }
 
-        return ring.check(turn, this.commandSlots[recordSlot]);
-    }
-
-    /**
-     * Checks a received turn's Sync command ({@link #checkSyncTurn}) and reports a mismatch to the desync monitor, which counts it, and to the
-     * log ({@link #logSyncMismatch}).
-     *
-     * @param received the player's received turn, the peer its network id
-     * @param frame    the frame about to execute
-     */
-    private void checkSync(@NotNull PeerTurn received, int frame) {
-        String failure = this.checkSyncTurn(received);
-
-        if (failure != null) {
-            this.syncMonitor.report(received.getPeer(), frame, failure);
-            this.logSyncMismatch(received, frame, failure, this.syncMonitor.getMismatchCount());
-        }
+        return ring.findMismatch(received.getPeer(), turn, this.commandSlots[recordSlot]);
     }
 
     /**
@@ -1813,16 +1798,21 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      * the local record's hash inputs for the first {@link #MISMATCH_DETAIL_FIRST}. The first mismatch also writes the desync dump
      * ({@link #setDesyncDumpTarget}).
      *
-     * @param received   the player's received turn, the peer its network id
+     * @param mismatch   the mismatch, the received value the sent Sync command ({@link SyncRing#toSyncValue})
      * @param frame      the frame about to execute
-     * @param failure    the description of the mismatch
      * @param mismatches the mismatches so far, this one included
      */
-    private void logSyncMismatch(@NotNull PeerTurn received, int frame, @NotNull String failure, int mismatches) {
+    private void logSyncMismatch(@NotNull SyncMismatch mismatch, int frame, int mismatches) {
         SyncRing ring = this.syncRing;
-        byte[] turn = received.getTurn();
-        int playerId = received.getPeer().getNumber();
+        byte[] turn = SyncRing.toCommand(mismatch.getReceivedValue());
+        int playerId = mismatch.getPeer().getNumber();
         int senderSlot = this.commandSlots[this.findSlot(playerId)];
+        String failure = ring == null ? null : ring.check(turn, senderSlot);
+
+        // A mismatch comes from the failed checks of the ring.
+        if (ring == null || failure == null) {
+            return;
+        }
 
         if (mismatches <= MISMATCH_LOG_FIRST || mismatches % MISMATCH_LOG_INTERVAL == 0) {
             LOGGER.warning(String.format("LAN GAME SYNC MISMATCH: frame %d, player %d (slot %d) sent %s, local %s; %d mismatches",
@@ -1831,7 +1821,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
                                          mismatches));
         }
 
-        if (mismatches <= MISMATCH_DETAIL_FIRST && ring != null) {
+        if (mismatches <= MISMATCH_DETAIL_FIRST) {
             LOGGER.warning("LAN GAME SYNC MISMATCH DETAIL: frame " + frame + ", local " + ring.describe(turn));
         }
 

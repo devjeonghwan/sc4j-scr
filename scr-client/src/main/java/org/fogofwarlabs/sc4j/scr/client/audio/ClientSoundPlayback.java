@@ -184,20 +184,6 @@ public final class ClientSoundPlayback implements AutoCloseable {
     }
 
     /**
-     * Returns the decoded length of a WAVE or Ogg Vorbis file. Never throws.
-     *
-     * @param contents the sound file
-     * @return the length in milliseconds, or {@code 0} if it cannot be decoded
-     */
-    public static int getFileLength(byte @NotNull [] contents) {
-        try {
-            return computeLength(WaveData.decode(contents));
-        } catch (IOException | RuntimeException exception) {
-            return 0;
-        }
-    }
-
-    /**
      * Computes the playing time of decoded samples from their byte rate.
      *
      * @param wave the decoded samples
@@ -250,6 +236,11 @@ public final class ClientSoundPlayback implements AutoCloseable {
     }
 
 
+    /**
+     * The decoder of the sound files (WAVE, Ogg Vorbis), which also gives the lengths without an output.
+     */
+    private final @NotNull SoundDecoder decoder;
+
     private final boolean @NotNull [] unavailable;
     private final int @NotNull [] lengths;
 
@@ -284,9 +275,12 @@ public final class ClientSoundPlayback implements AutoCloseable {
     /**
      * Creates a {@link ClientSoundPlayback} instance that plays through the client audio; its sound effect channels are created now.
      *
-     * @param audio the client audio, or {@code null} to play nothing (sound events are still drained and observed)
+     * @param decoder the decoder of the sound files (WAVE, Ogg Vorbis), the client platform's
+     * @param audio   the client audio, or {@code null} to play nothing (sound events are still drained and observed)
      */
-    public ClientSoundPlayback(@Nullable ClientAudio audio) {
+    public ClientSoundPlayback(@NotNull SoundDecoder decoder, @Nullable ClientAudio audio) {
+        this.decoder = decoder;
+
         this.unavailable = new boolean[SfxdataDat.SOUND_COUNT];
         this.lengths     = new int[SfxdataDat.SOUND_COUNT];
         Arrays.fill(this.lengths, UNKNOWN_LENGTH);
@@ -338,7 +332,7 @@ public final class ClientSoundPlayback implements AutoCloseable {
 
 
     /**
-     * Returns the length of a sound from its decoded WAVE or Ogg Vorbis data ({@link #getFileLength}). Never throws.
+     * Returns the length of a sound from its decoded WAVE or Ogg Vorbis data ({@link #readFileLength}). Never throws.
      *
      * @param data            the game data
      * @param soundIdentifier the sfxdata index
@@ -356,7 +350,7 @@ public final class ClientSoundPlayback implements AutoCloseable {
         int length;
 
         try {
-            length = getFileLength(data.readSound(soundIdentifier));
+            length = this.readFileLength(data.readSound(soundIdentifier));
         } catch (IOException | RuntimeException exception) {
             length = 0;
         }
@@ -364,6 +358,20 @@ public final class ClientSoundPlayback implements AutoCloseable {
         this.lengths[soundIdentifier] = length;
 
         return length;
+    }
+
+    /**
+     * Reads the decoded length of a WAVE or Ogg Vorbis file. Never throws.
+     *
+     * @param contents the sound file
+     * @return the length in milliseconds, or {@code 0} if it cannot be decoded
+     */
+    private int readFileLength(byte @NotNull [] contents) {
+        try {
+            return computeLength(this.decoder.decode(contents));
+        } catch (IOException | RuntimeException exception) {
+            return 0;
+        }
     }
 
     /**
@@ -628,7 +636,7 @@ public final class ClientSoundPlayback implements AutoCloseable {
         ClientAudio output = this.requireAudio();
 
         if (this.buffers[soundIdentifier] == null) {
-            this.buffers[soundIdentifier] = output.getMixer().createBuffer(WaveData.decode(data.readSound(soundIdentifier)).toSoundClip());
+            this.buffers[soundIdentifier] = output.getMixer().createBuffer(this.decoder.decode(data.readSound(soundIdentifier)).toSoundClip());
         }
     }
 
@@ -687,7 +695,7 @@ public final class ClientSoundPlayback implements AutoCloseable {
             SoundClip clip = this.decodedClip;
 
             if (clip == null || !Arrays.equals(contents, this.decodedContents)) {
-                clip = WaveData.decode(contents).toSoundClip();
+                clip = this.decoder.decode(contents).toSoundClip();
 
                 this.decodedContents = contents;
                 this.decodedClip     = clip;

@@ -3,9 +3,11 @@ package org.fogofwarlabs.sc4j.scr.game.replay;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.session.ReplayEnd;
+import org.fogofwarlabs.sc4j.engine.session.ReplayPlayer;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
-import org.fogofwarlabs.sc4j.engine.simulation.SimulationDriver;
 import org.fogofwarlabs.sc4j.engine.simulation.TickInputs;
+import org.fogofwarlabs.sc4j.engine.simulation.TickListener;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommand;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandIds;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandUtils;
@@ -32,11 +34,12 @@ import java.util.List;
 import java.util.function.IntSupplier;
 
 /**
- * Steps a replay against a simulation state: the native game loop of a replay or live game as the inputs ({@link TickInputs}) and the driver
- * ({@link SimulationDriver}) of the engine simulation of its game ({@link #getSimulation()}). Each game loop is one engine tick: its command
- * point runs the native turn and command rules below, then prepares the tick's frame ({@link ReplayFrameRunner#prepareFrame}), or makes the
- * tick run none ({@link ReplayFrameRunner#skipFrame}); the tick's phases are the game's frame sequence. Commands due at the current frame are
- * delivered in order before the frame advances. Command processing has its own RNG enable scope.
+ * Plays a replay against a simulation state: the native game loop of a replay or live game as the inputs ({@link TickInputs}), the end
+ * ({@link ReplayEnd}) and a tick listener ({@link TickListener}) of the engine replay player that runs the game's simulation
+ * ({@link #createPlayer}). Each game loop is one engine tick: its command point runs the native turn and command rules below, then prepares the
+ * tick's frame ({@link ReplayFrameRunner#prepareFrame}), or makes the tick run none ({@link ReplayFrameRunner#skipFrame}); the tick's phases
+ * are the game's frame sequence. Commands due at the current frame are delivered in order before the frame advances. Command processing has
+ * its own RNG enable scope.
  * <p>
  * Replay playback runs each frame's command blocks through the {@link ReplayCommandBuffer}, which can run other commands
  * than the recorded ones for a frame whose blocks overflow the buffer and that runs after its loading call. A live game
@@ -63,16 +66,17 @@ import java.util.function.IntSupplier;
  * run through the command handler as the recorded ones do. EUD maps read the buffer and its turn limits and queue
  * commands into it as in a live game, and the viewer's controls queue Replay Speed and Replay Seek commands
  * ({@link #decreaseSpeed()}, {@link #increaseSpeed()}, {@link #playOrPause()}, {@link #seek(int)}). While the viewer's
- * playback is paused, its game loops run the turn steps without a frame ({@link #stepPaused()}).
+ * playback is paused, the player runs its game loops as held paused ticks ({@link ReplayPlayer#runPausedTick()}): the turn steps run without a
+ * frame.
  * <p>
- * A game loop whose commands or turn step end the game ({@link Game#end(GameEnd)}) runs no frame, and the session runs no further
- * game loop ({@link #getEnd()}).
+ * No game loop with a frame runs past the replay's last frame ({@link #isFinished()}), paused loops go on; a game loop whose commands or turn
+ * step end the game ({@link Game#end(GameEnd)}) runs no frame, and no further game loop runs ({@link #getEnd()}).
  * <p>
  * Each run of due commands hands them, at the tick's command point, to the simulation's command sink in one command dispatch, every record as a
  * {@link RecordedCommandType} command whose player is the engine player of the record its issuer resolves to (the neutral player for an issuer
  * without one); the command handler runs each record as it is. A command that fails fails the engine tick, so the game runs no further tick.
  */
-public final class ReplaySession implements TickInputs, SimulationDriver {
+public final class ReplaySession implements TickInputs, ReplayEnd, TickListener {
     /**
      * The block frame when no block is loaded.
      */
@@ -158,18 +162,13 @@ public final class ReplaySession implements TickInputs, SimulationDriver {
     private final @NotNull RecordedCommandType recordedType;
     private final @NotNull RecordedDispatch dispatch;
     /**
-     * The engine simulation of the game, whose ticks are the game loops of this session.
-     */
-    private final @NotNull Simulation simulation;
-    /**
      * The command sink of the running tick's command point, or {@code null} outside it.
      */
     private @Nullable CommandSink sink;
     /**
-     * The controls of the game loop that runs next: the measured host ticks of its frame and whether it runs a frame.
+     * The measured host ticks of the next game loop's frame ({@link #setElapsedHostTicks}).
      */
     private int elapsedHostTicks;
-    private boolean frameRuns;
 
     private int commandIndex;
     /**
@@ -265,11 +264,9 @@ public final class ReplaySession implements TickInputs, SimulationDriver {
         this.loadedCommands = new ArrayList<>();
         this.recordedType   = new RecordedCommandType(game, commandHandler);
         this.dispatch       = new RecordedDispatch();
-        this.simulation     = new Simulation(game.getEngineGame(), this);
         this.sink           = null;
 
         this.elapsedHostTicks = 0;
-        this.frameRuns        = false;
 
         this.commandIndex             = 0;
         this.dueIndex                 = 0;
@@ -314,14 +311,6 @@ public final class ReplaySession implements TickInputs, SimulationDriver {
      */
     public @NotNull Game getGame() {
         return this.game;
-    }
-
-    /**
-     * @return the engine simulation of the game, whose ticks are the game loops of this session
-     */
-    @Override
-    public @NotNull Simulation getSimulation() {
-        return this.simulation;
     }
 
     /**
@@ -444,45 +433,75 @@ public final class ReplaySession implements TickInputs, SimulationDriver {
         this.playbackControl = playbackControl;
     }
 
-
     /**
-     * Takes the game loop's turn-wait budget, runs the startup turn step in the first step, delivers the due commands in
-     * order (a live game's only in a turn step, which then counts the turn step and adds the timeout back; a turn step of
-     * replay playback first exchanges the local player's turns), then advances the game using measured host ticks.
-     * A failed callback closes the command random scope and fails the engine tick, as a failed game phase does: the game
-     * runs no further tick.
+     * Sets the measured host ticks the unit phase of the next game loop's frame gets; the frame takes them once, a later frame without a new
+     * value gets none (a headless run).
      *
      * @param elapsedHostTicks the measured DWORD difference for the unit phase
-     * @return {@code true} if a frame was advanced, {@code false} otherwise (the replay is finished or the game ended)
      */
-    public boolean step(int elapsedHostTicks) {
-        return this.runGameLoop(elapsedHostTicks, true);
+    public void setElapsedHostTicks(int elapsedHostTicks) {
+        this.elapsedHostTicks = elapsedHostTicks;
     }
 
-    /**
-     * Runs the next game loop with a frame and no measured host ticks, as a headless run steps ({@link #step}).
-     *
-     * @return {@code true} if a frame was advanced, {@code false} otherwise (the replay is finished or the game ended)
-     */
-    @Override
-    public boolean runTick() {
-        return this.runGameLoop(0, true);
-    }
 
     /**
-     * Runs a game loop of replay playback while the viewer's playback is paused: as {@link #step(int)}, with the replay
-     * commands of the current frame and the turn step, but without a frame. A finished replay's paused loops go on, so its
-     * viewer's controls still run.
+     * Creates the engine replay player of this session's game: it runs the game loops as ticks of the simulation (forward only, since the
+     * game takes no snapshots), with this session as its inputs and its end, and while the viewer's playback is paused as held paused ticks
+     * ({@link ReplayPlayer.PauseMode#PAUSED_TICKS}). The session listens to the simulation's ticks for the last completed frame.
      *
-     * @return {@code true} if the loop ran, {@code false} otherwise (the game ended)
-     * @throws IllegalStateException if the session runs a live game
+     * @param simulation the simulation of the game that ran the startup phases as setup ticks, without inputs yet
+     * @return the created player
+     * @throws IllegalArgumentException if the simulation runs another game
+     * @throws IllegalStateException    if the simulation has inputs or ran a regular tick
      */
-    public boolean stepPaused() {
-        if (this.loopbackTurns == null) {
-            throw Exceptions.newIllegalStateException("Only replay playback runs game loops without a frame.");
+    public @NotNull ReplayPlayer createPlayer(@NotNull Simulation simulation) {
+        if (simulation.getGame() != this.game.getEngineGame()) {
+            throw Exceptions.newIllegalArgumentException("The simulation runs another game than the replay session.");
         }
 
-        return this.runGameLoop(0, false);
+        ReplayPlayer player = new ReplayPlayer(simulation, this, this, ReplayPlayer.PauseMode.PAUSED_TICKS, ReplayPlayer.DEFAULT_SNAPSHOT_INTERVAL);
+
+        simulation.addTickListener(this);
+
+        return player;
+    }
+
+    /**
+     * Tests whether the replay ended before its next tick: then the player runs no further tick of that kind.
+     * <p>
+     * No game loop runs after the game ended ({@link #isEnded()}), and none with a frame past the replay's last frame ({@link #isFinished()});
+     * the paused loops of a finished replay go on, so its viewer's controls still run.
+     *
+     * @param game       the replayed game, between ticks
+     * @param pausedTick whether the next tick runs held paused ({@link ReplayPlayer.PauseMode#PAUSED_TICKS}); an end may let paused ticks
+     *                   run on, so that inputs that act while paused (a viewer's controls) still run after the last recorded tick
+     * @return {@code true} if the next tick does not run, {@code false} otherwise
+     */
+    @Override
+    public boolean isReached(org.fogofwarlabs.sc4j.engine.game.@NotNull Game game, boolean pausedTick) {
+        return this.isEnded() || !pausedTick && this.isFinished();
+    }
+
+    /**
+     * Called after a tick ran, for the first time or again after a restore.
+     * <p>
+     * A game loop that ran a frame and did not end the game completes its frame ({@link #getLastCompletedFrame()}).
+     *
+     * @param game the game in its state after the tick
+     * @param tick the tick, {@code 0} for the first
+     */
+    @Override
+    public void onTick(org.fogofwarlabs.sc4j.engine.game.@NotNull Game game, int tick) {
+        if (this.game.getEnd() == null && this.frameRunner.isFrameRunning()) {
+            this.lastCompletedFrame = this.game.getCurrentFrame();
+        }
+    }
+
+    /**
+     * Forgets the commands the last game loop ran ({@link #getExecutedCommands()}), before a step that may run no game loop.
+     */
+    void clearExecutedCommands() {
+        this.executedCount = 0;
     }
 
     /**
@@ -579,6 +598,8 @@ public final class ReplaySession implements TickInputs, SimulationDriver {
      */
     @Override
     public void prepare(org.fogofwarlabs.sc4j.engine.game.@NotNull Game game, int tick) {
+        this.executedCount = 0;
+
         // Sounds of the previous iteration were drained (or discarded); this iteration's commands and frame raise new ones.
         this.game.getInterfaceLink().getSoundEvents().clear();
         // Command errors of the previous iteration were drained; this iteration's commands and frame raise new ones.
@@ -589,8 +610,9 @@ public final class ReplaySession implements TickInputs, SimulationDriver {
 
     /**
      * Runs the game loop of a tick at its command point: takes the turn-wait budget, runs the startup turn step in the first loop, delivers
-     * the due commands to the sink, runs the loop's turn step and the commands-executed call, then prepares the tick's frame, or makes the
-     * tick run none when the loop runs no frame or the game ended.
+     * the due commands to the sink, runs the loop's turn step and the commands-executed call, then prepares the tick's frame with the measured
+     * host ticks ({@link #setElapsedHostTicks}), or makes the tick run none when the tick is held paused (the paused viewer's loop) or the game
+     * ended.
      *
      * @param game the engine game, in its state before the tick's commands
      * @param tick the tick
@@ -606,44 +628,15 @@ public final class ReplaySession implements TickInputs, SimulationDriver {
             this.sink = null;
         }
 
-        if (this.game.getEnd() != null || !this.frameRuns) {
+        int hostTicks = this.elapsedHostTicks;
+
+        this.elapsedHostTicks = 0;
+
+        if (this.game.getEnd() != null || game.getClock().isHeld()) {
             this.frameRunner.skipFrame();
         } else {
-            this.frameRunner.prepareFrame(this.elapsedHostTicks);
+            this.frameRunner.prepareFrame(hostTicks);
         }
-    }
-
-    /**
-     * Runs one game loop as one tick of the simulation: the command point runs the loop's turn step and commands
-     * ({@link #submitInputs}), then the frame runs, if one runs and the game did not end.
-     *
-     * @param elapsedHostTicks the measured DWORD difference for the unit phase
-     * @param frameRuns        whether the loop runs a frame
-     * @return {@code true} if the loop ran, {@code false} otherwise (the game ended before or in the loop or a frame would run past the finished replay)
-     */
-    private boolean runGameLoop(int elapsedHostTicks, boolean frameRuns) {
-        this.executedCount = 0;
-
-        if ((frameRuns && this.isFinished()) || this.isEnded()) {
-            return false;
-        }
-
-        this.elapsedHostTicks = elapsedHostTicks;
-        this.frameRuns        = frameRuns;
-
-        this.simulation.tick();
-
-        if (this.game.getEnd() != null) {
-            return false;
-        }
-
-        if (!frameRuns) {
-            return true;
-        }
-
-        this.lastCompletedFrame = this.game.getCurrentFrame();
-
-        return true;
     }
 
     /**

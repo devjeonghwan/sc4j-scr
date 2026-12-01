@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client.audio;
 
+import org.fogofwarlabs.sc4j.engine.client.video.VideoDecoder;
+import org.fogofwarlabs.sc4j.engine.client.lwjgl.LwjglPlatform;
 import org.fogofwarlabs.sc4j.engine.client.audio.*;
 import org.fogofwarlabs.sc4j.engine.resource.audio.SoundClip;
 import org.fogofwarlabs.sc4j.scr.client.world.ClientCamera;
@@ -205,6 +207,11 @@ final class ClientSoundPlaybackTest {
         }
 
         @Override
+        public @NotNull StreamVoice createStreamVoice() {
+            return this.device.createStreamVoice();
+        }
+
+        @Override
         public void close() {
             this.device.close();
         }
@@ -285,26 +292,6 @@ final class ClientSoundPlaybackTest {
             }
 
             this.voice.stop();
-        }
-
-        @Override
-        public void queueBuffer(@NotNull AudioBuffer buffer) {
-            this.voice.queueBuffer(buffer);
-        }
-
-        @Override
-        public int getQueuedBufferCount() {
-            return this.voice.getQueuedBufferCount();
-        }
-
-        @Override
-        public int getProcessedBufferCount() {
-            return this.voice.getProcessedBufferCount();
-        }
-
-        @Override
-        public @NotNull AudioBuffer unqueueBuffer() {
-            return this.voice.unqueueBuffer();
         }
 
         @Override
@@ -447,8 +434,8 @@ final class ClientSoundPlaybackTest {
         // The traces record the gains of the playback itself, so the sound effects bus stays at full gain.
         sound.setSoundEffectsVolume(SoundSettings.MAXIMUM_VOLUME);
 
-        try (ClientAudio audio = new ClientAudio(new AudioMixer(device), sound);
-             ClientSoundPlayback playback = new ClientSoundPlayback(audio)) {
+        try (ClientAudio audio = new ClientAudio(new AudioMixer(device), new LwjglPlatform(VideoDecoder.NONE).getSoundDecoder(), sound);
+             ClientSoundPlayback playback = new ClientSoundPlayback(audio.getSoundDecoder(), audio)) {
             playback.setObserver((soundId, volume, available) -> {
                 int index = eventIndex[0]++;
                 boolean known = soundId >= 0 && soundId < sounds.getCount();
@@ -544,7 +531,7 @@ final class ClientSoundPlaybackTest {
             List<int[]> heard = new ArrayList<>();
             ClientCamera camera = new ClientCamera(map.getWidth() * TILE_SIZE, map.getHeight() * TILE_SIZE);
 
-            try (ClientSoundPlayback playback = new ClientSoundPlayback(null)) {
+            try (ClientSoundPlayback playback = new ClientSoundPlayback(new LwjglPlatform(VideoDecoder.NONE).getSoundDecoder(), null)) {
                 // No audio in tests: the observer still sees every drained event.
                 playback.setEnabled(false);
                 playback.setObserver((soundId, volume, available) -> heard.add(new int[]{soundId, volume, available ? AVAILABLE : 0}));

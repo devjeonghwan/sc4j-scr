@@ -139,12 +139,12 @@ final class HdSceneRendererTest {
     void draw_image_should_reject_selection_circle_draws_and_missing_frames() throws IOException {
         Assumptions.assumeTrue(Boolean.getBoolean(RENDER_SMOKE_PROPERTY), RENDER_SMOKE_MESSAGE);
 
-        HiddenContextScenario.run(SIZE, SIZE, "HD scene verification", () -> {
+        HiddenContextScenario.run(SIZE, SIZE, "HD scene verification", device -> {
             int[] tiles = new int[MAP_TILES * MAP_TILES];
 
             Arrays.fill(tiles, TILE);
 
-            try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath()); WorldRenderer world = new WorldRenderer()) {
+            try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath()); WorldRenderer world = new WorldRenderer(device)) {
                 world.loadMap(ScrResourceProvider.borrow(storage), JUNGLE_TILESET, MAP_TILES, MAP_TILES, tiles);
                 world.setRenderScaleLimit(HdRenderAssets.Quality.HD2.getScale());
 
@@ -183,12 +183,12 @@ final class HdSceneRendererTest {
     void continue_preload_should_make_every_image_resident() throws IOException {
         Assumptions.assumeTrue(Boolean.getBoolean(RENDER_SMOKE_PROPERTY), RENDER_SMOKE_MESSAGE);
 
-        HiddenContextScenario.run(SIZE, SIZE, "HD preload verification", () -> {
+        HiddenContextScenario.run(SIZE, SIZE, "HD preload verification", device -> {
             int[] tiles = new int[MAP_TILES * MAP_TILES];
 
             Arrays.fill(tiles, TILE);
 
-            try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath()); WorldRenderer world = new WorldRenderer()) {
+            try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath()); WorldRenderer world = new WorldRenderer(device)) {
                 world.loadMap(ScrResourceProvider.borrow(storage), JUNGLE_TILESET, MAP_TILES, MAP_TILES, tiles);
                 world.setRenderScaleLimit(HdRenderAssets.Quality.HD2.getScale());
 
@@ -224,12 +224,12 @@ final class HdSceneRendererTest {
     void draw_shadow_image_should_reject_a_closed_renderer_like_the_other_draws() throws IOException {
         Assumptions.assumeTrue(Boolean.getBoolean(RENDER_SMOKE_PROPERTY), RENDER_SMOKE_MESSAGE);
 
-        HiddenContextScenario.run(SIZE, SIZE, "HD closed scene verification", () -> {
+        HiddenContextScenario.run(SIZE, SIZE, "HD closed scene verification", device -> {
             int[] tiles = new int[MAP_TILES * MAP_TILES];
 
             Arrays.fill(tiles, TILE);
 
-            try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath()); WorldRenderer world = new WorldRenderer()) {
+            try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath()); WorldRenderer world = new WorldRenderer(device)) {
                 world.loadMap(ScrResourceProvider.borrow(storage), JUNGLE_TILESET, MAP_TILES, MAP_TILES, tiles);
                 world.setRenderScaleLimit(HdRenderAssets.Quality.HD2.getScale());
 

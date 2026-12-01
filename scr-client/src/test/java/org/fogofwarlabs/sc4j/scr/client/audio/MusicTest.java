@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client.audio;
 
+import org.fogofwarlabs.sc4j.engine.client.video.VideoDecoder;
+import org.fogofwarlabs.sc4j.engine.client.lwjgl.LwjglPlatform;
 import org.fogofwarlabs.sc4j.engine.client.audio.*;
 import org.fogofwarlabs.sc4j.engine.resource.audio.SoundClip;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
@@ -53,6 +55,11 @@ final class MusicTest {
         @Override
         public @NotNull AudioVoice createVoice() {
             return new StartGainVoice(this, this.device.createVoice());
+        }
+
+        @Override
+        public @NotNull StreamVoice createStreamVoice() {
+            return this.device.createStreamVoice();
         }
 
         @Override
@@ -115,26 +122,6 @@ final class MusicTest {
         }
 
         @Override
-        public void queueBuffer(@NotNull AudioBuffer buffer) {
-            this.voice.queueBuffer(buffer);
-        }
-
-        @Override
-        public int getQueuedBufferCount() {
-            return this.voice.getQueuedBufferCount();
-        }
-
-        @Override
-        public int getProcessedBufferCount() {
-            return this.voice.getProcessedBufferCount();
-        }
-
-        @Override
-        public @NotNull AudioBuffer unqueueBuffer() {
-            return this.voice.unqueueBuffer();
-        }
-
-        @Override
         public void release() {
             this.voice.release();
         }
@@ -151,7 +138,7 @@ final class MusicTest {
         StartGainDevice device = new StartGainDevice();
 
         try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath());
-             ClientAudio audio = new ClientAudio(new AudioMixer(device), sound);
+             ClientAudio audio = new ClientAudio(new AudioMixer(device), new LwjglPlatform(VideoDecoder.NONE).getSoundDecoder(), sound);
              Music music = new Music(storage, audio)) {
             music.play(Music.findTrack(TITLE_TRACK));
 

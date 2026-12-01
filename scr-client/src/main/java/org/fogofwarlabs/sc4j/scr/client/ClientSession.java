@@ -5,15 +5,17 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.io.AtomicFileUtils;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.engine.client.audio.PlayingSound;
-import org.fogofwarlabs.sc4j.engine.client.game.CommandPoint;
-import org.fogofwarlabs.sc4j.engine.client.game.GameSession;
-import org.fogofwarlabs.sc4j.engine.client.game.GameSessionFactory;
+import org.fogofwarlabs.sc4j.engine.client.audio.SoundDecoder;
 import org.fogofwarlabs.sc4j.engine.client.game.SimulationWatchdog;
 import org.fogofwarlabs.sc4j.engine.client.host.FrameTiming;
+import org.fogofwarlabs.sc4j.engine.client.host.HostTickClock;
+import org.fogofwarlabs.sc4j.engine.client.host.MonotonicHostTickClock;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
-import org.fogofwarlabs.sc4j.engine.controller.PlayerController;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepTransport;
 import org.fogofwarlabs.sc4j.engine.lockstep.PeerDeparture;
+import org.fogofwarlabs.sc4j.engine.session.GameSession;
+import org.fogofwarlabs.sc4j.engine.session.ReplayPlayer;
+import org.fogofwarlabs.sc4j.engine.session.SessionFactory;
 import org.fogofwarlabs.sc4j.scr.client.audio.ClientAudio;
 import org.fogofwarlabs.sc4j.scr.client.audio.ClientSoundPlayback;
 import org.fogofwarlabs.sc4j.scr.client.glue.lobby.FileBrowserScreen;
@@ -855,6 +857,18 @@ public final class ClientSession implements AutoCloseable {
 
     private boolean closed;
     private @Nullable ReplayRuntime runtime;
+    /**
+     * The engine game session of the started game over the runtime's replay player ({@link #getGameSession()}), or {@code null} before the start.
+     */
+    private @Nullable GameSession gameSession;
+    /**
+     * The host uptime clock of the client platform, which the host timing of each start reads ({@link #setHostTickClock}).
+     */
+    private @NotNull HostTickClock hostTickClock;
+    /**
+     * The decoder of the sound files of the client platform, which the sound playback of the next start decodes with ({@link #setSoundDecoder}).
+     */
+    private @NotNull SoundDecoder soundDecoder;
     private @Nullable HostTiming hostTiming;
     /**
      * The client's watchdog of the simulation frames, or {@code null} when the frames are not watched.
@@ -993,6 +1007,9 @@ public final class ClientSession implements AutoCloseable {
 
         this.closed             = false;
         this.runtime            = null;
+        this.gameSession        = null;
+        this.hostTickClock      = new MonotonicHostTickClock();
+        this.soundDecoder       = SoundDecoder.WAVE;
         this.hostTiming         = null;
         this.watchdog           = null;
         this.playbackFailure    = null;
@@ -1570,6 +1587,34 @@ public final class ClientSession implements AutoCloseable {
      */
     public void setMusicRotation(@NotNull MusicRotation musicRotation) {
         this.musicRotation = musicRotation;
+    }
+
+    /**
+     * Sets the host uptime clock of the client platform, which the host timing of the next replay startup reads. A session that is not given one
+     * reads the monotonic clock of the process ({@link MonotonicHostTickClock}).
+     *
+     * @param hostTickClock the platform's host tick clock
+     */
+    public void setHostTickClock(@NotNull HostTickClock hostTickClock) {
+        this.hostTickClock = hostTickClock;
+    }
+
+    /**
+     * Sets the decoder of the sound files of the client platform (WAVE, Ogg Vorbis), which the sound playback of the next replay startup decodes
+     * with. A session that is not given one decodes WAVE files only ({@link SoundDecoder#WAVE}).
+     *
+     * @param soundDecoder the platform's sound decoder
+     */
+    public void setSoundDecoder(@NotNull SoundDecoder soundDecoder) {
+        this.soundDecoder = soundDecoder;
+    }
+
+    /**
+     * @return the engine game session of the started game, which the runtime's replay player drives (a replay session for replay playback and an
+     *         observer, a local or network session of the local player's command path otherwise), or {@code null} before a successful start
+     */
+    public @Nullable GameSession getGameSession() {
+        return this.gameSession;
     }
 
     /**
@@ -2154,11 +2199,11 @@ public final class ClientSession implements AutoCloseable {
         this.selectedPlacement = null;
 
         try {
-            this.hostTiming = HostTiming.create();
+            this.hostTiming = HostTiming.create(this.hostTickClock);
 
             // One set of sound channels per session: a seek restart reuses it instead of creating it again.
             if (this.soundPlayback == null) {
-                this.soundPlayback = new ClientSoundPlayback(this.audio);
+                this.soundPlayback = new ClientSoundPlayback(this.soundDecoder, this.audio);
             }
 
             this.soundPlayback.setEnabled(this.soundEffectsEnabled);
@@ -2268,13 +2313,9 @@ public final class ClientSession implements AutoCloseable {
                 this.liveGame.attachReplaySession(this.runtime.getSession());
             }
 
-            ReplaySession replaySession = this.runtime.getSession();
+            ReplayPlayer player = this.runtime.getPlayer();
 
-            if (replaySession != null) {
-                GameSession session = this.createGameSession(replaySession);
-
-                replaySession.setCommandSource(session.getCommandSource());
-            }
+            this.gameSession = player == null ? null : this.createGameSession(player);
 
             this.soundPlayback.drain(this.view, this.presentation, this.camera);
 
@@ -2296,31 +2337,26 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * Creates the engine game session of the started game through the engine {@link GameSessionFactory}: the session shows the game through this
-     * session's {@link ScrGameView}, and the replay session's game loop applies its command source ({@link CommandPoint#MOD_LOOP}), which asks the
-     * recorded stream ({@link ReplaySession#getController()}) alone. Replay playback and an observer's game, which have no engine player of their
-     * own, are replay sessions; a player's live game is a local or network session of its own command path, the local player's commands queued
-     * into the outgoing turn ({@link LocalCommandSink}).
+     * Creates the engine game session of the started game through the engine {@link SessionFactory}, over the runtime's replay player, which
+     * runs the game loops of the replay session as the simulation's ticks. Replay playback and an observer's game, which have no engine player of
+     * their own, are replay sessions; a player's live game is a local or network session of its own command path, the local player's commands
+     * queued into the outgoing turn ({@link LocalCommandSink}), which the native turns bring back to the replay session.
      *
-     * @param replaySession the started replay session
+     * @param player the runtime's replay player
      * @return the created {@link GameSession} instance
      */
-    private @NotNull GameSession createGameSession(@NotNull ReplaySession replaySession) {
-        ScrGameView sessionView = this.view;
-        GameSessionFactory factory = new GameSessionFactory((game, localPlayer) -> sessionView, CommandPoint.MOD_LOOP);
+    private @NotNull GameSession createGameSession(@NotNull ReplayPlayer player) {
         org.fogofwarlabs.sc4j.engine.game.Game engineGame = this.state.getEngineGame();
-        List<PlayerController> controllers = List.of(replaySession.getController());
         LiveGame live = this.liveGame;
 
         if (live == null || live.isLocalObserver()) {
-            return factory.createReplay(engineGame, controllers);
+            return SessionFactory.createReplay(player);
         }
 
         org.fogofwarlabs.sc4j.engine.player.Player localPlayer = engineGame.getPlayer(live.getLocalPlayer());
         CommandSink local = new LocalCommandSink(live, localPlayer);
 
-        return live.isNetworkGame() ? factory.createNetwork(engineGame, localPlayer, local, controllers)
-                                    : factory.createLocal(engineGame, localPlayer, local, controllers);
+        return live.isNetworkGame() ? SessionFactory.createNetwork(player, localPlayer, local) : SessionFactory.createLocal(player, localPlayer, local);
     }
 
     /**
@@ -2566,7 +2602,7 @@ public final class ClientSession implements AutoCloseable {
             }
 
             if (completed) {
-                FrameTiming.addSimulationStep();
+                FrameTiming.addSimulationTick();
             }
 
             if (completed && this.liveGame != null) {
@@ -2727,6 +2763,7 @@ public final class ClientSession implements AutoCloseable {
         this.attachCodeConstants(initialState);
 
         this.runtime           = null;
+        this.gameSession       = null;
         this.hostTiming        = null;
         this.playbackFailure   = null;
         this.failureBoundary   = null;
