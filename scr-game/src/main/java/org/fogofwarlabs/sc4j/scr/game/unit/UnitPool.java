@@ -5,11 +5,14 @@ import org.fogofwarlabs.sc4j.engine.column.Column;
 import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
 import org.fogofwarlabs.sc4j.engine.column.ColumnTable;
 import org.fogofwarlabs.sc4j.engine.column.IntColumn;
+import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.EntityFactory;
+import org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityAllocator;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.entity.pool.SlotList;
 import org.fogofwarlabs.sc4j.engine.entity.pool.SlotPolicy;
+import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.ability.UnitBuildingFlight;
 import org.fogofwarlabs.sc4j.scr.game.ability.UnitHangar;
@@ -42,6 +45,13 @@ import java.util.stream.Stream;
  * {@link UnitAddons#ADDON_COLUMNS}, {@link UnitBuildingFlight#LANDING_COLUMNS}, {@link UnitHarvesting#WORKER_COLUMNS},
  * {@link UnitTerranConstruction#REPAIR_COLUMNS}, {@link UnitHangar#HANGAR_COLUMNS} and {@link UnitNuclear#SILO_COLUMNS}); {@link Unit} reads and
  * writes them through its accessors.
+ * <p>
+ * In a game with game data the units also live in the engine unit lifecycle ({@link #setLifecycle}): a committed unit with an engine owner and
+ * type is announced ({@link org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle#announceSpawn}) and completed or put under construction by its
+ * completed status; it follows its owner, type and completed status changes ({@link Unit#setOwnerIndex}, {@link Unit#setUnitId},
+ * {@link Unit#setStatus}); when it joins the dead list it is removed until released and its slot is retired, and recycling releases it. A unit
+ * the lifecycle does not hold stays allocated until it is recycled. A retired slot counts as allocated here ({@link #isAllocated},
+ * {@link #getAllocatedCount()}), as the native pool counts a dying unit.
  */
 public final class UnitPool {
     /**
@@ -236,6 +246,14 @@ public final class UnitPool {
      */
     private final @NotNull UnitSlotPolicy slotPolicy;
     private @Nullable Slots slots;
+    /**
+     * The engine unit lifecycle of the game that announces its units ({@link #setLifecycle}), {@code null} outside a game with game data.
+     */
+    private org.fogofwarlabs.sc4j.engine.lifecycle.@Nullable UnitLifecycle lifecycle;
+    /**
+     * The retired slots: the dying units the engine lifecycle removed until their release.
+     */
+    private int retiredCount;
     private final int @NotNull [] creationTags;
     /**
      * The unit outside the slots that stands in for a unit of a type that does not exist yet ({@link #getStandInUnit()}).
@@ -294,6 +312,8 @@ public final class UnitPool {
 
         this.slotPolicy   = new UnitSlotPolicy();
         this.slots        = null;
+        this.lifecycle    = null;
+        this.retiredCount = 0;
         this.creationTags = new int[slotCapacity + 1];
         this.standInUnit  = new Unit(this, capacity + 1);
 
@@ -425,10 +445,20 @@ public final class UnitPool {
     }
 
     /**
+     * Sets the engine unit lifecycle of the game, which announces the units committed from now on; the game sets it when it attaches, before
+     * any unit is allocated. The lifecycle needs the game's content, which registers every {@code units.dat} entry.
+     *
+     * @param lifecycle the unit lifecycle of the game
+     */
+    public void setLifecycle(org.fogofwarlabs.sc4j.engine.lifecycle.@NotNull UnitLifecycle lifecycle) {
+        this.lifecycle = lifecycle;
+    }
+
+    /**
      * @return the number of slots not yet returned by finalized recycling
      */
     public int getAllocatedCount() {
-        return this.requireSlots().pool.getAllocatedCount();
+        return this.requireSlots().pool.getAllocatedCount() + this.retiredCount;
     }
 
     /**
@@ -892,7 +922,9 @@ public final class UnitPool {
     public boolean isAllocated(int poolIndex) {
         this.checkPoolIndex(poolIndex);
 
-        return this.requireSlots().pool.isAllocated(poolIndex);
+        EntityPool<org.fogofwarlabs.sc4j.engine.entity.Unit> pool = this.requireSlots().pool;
+
+        return pool.isAllocated(poolIndex) || pool.isRetired(poolIndex);
     }
 
     /**
@@ -992,7 +1024,8 @@ public final class UnitPool {
     }
 
     /**
-     * Removes the free head after storage initialization succeeds, relinking both neighbors and clearing the slot's links.
+     * Removes the free head after storage initialization succeeds, relinking both neighbors and clearing the slot's links, then announces the
+     * unit to the engine unit lifecycle when it has an engine owner and type: complete with the completed status, otherwise under construction.
      * <p>
      * This operation does not advance generation: the construction pipeline already advanced this pool generation before its later effects.
      *
@@ -1004,11 +1037,42 @@ public final class UnitPool {
         Slots bound = this.requireSlots();
 
         if (poolIndex < 1 || poolIndex > this.capacity || this.getSlot(poolIndex) != unit ||
-            poolIndex != bound.freeSlots.getFirst() || bound.pool.isAllocated(poolIndex) || bound.pool.getAllocatedCount() == this.capacity) {
+            poolIndex != bound.freeSlots.getFirst() || bound.pool.isAllocated(poolIndex) || this.getAllocatedCount() == this.capacity) {
             throw Exceptions.newIllegalStateException("The initialized unit is not the available native free head.");
         }
 
         bound.allocator.commit(unit);
+
+        this.announceSpawn(unit);
+    }
+
+    /**
+     * Completes a unit under construction in the engine unit lifecycle; its status gained the completed flag ({@link Unit#setStatus}).
+     *
+     * @param unit the unit, under construction in the engine lifecycle
+     */
+    void completeConstruction(@NotNull Unit unit) {
+        this.requireLifecycle().complete(unit);
+    }
+
+    /**
+     * Gives a unit in the engine unit lifecycle another owner there ({@link Unit#setOwnerIndex}).
+     *
+     * @param unit  the unit, in the game
+     * @param owner the new owner
+     */
+    void transferOwner(@NotNull Unit unit, @NotNull Player owner) {
+        this.requireLifecycle().transfer(unit, owner);
+    }
+
+    /**
+     * Gives a unit in the engine unit lifecycle another type there ({@link Unit#setUnitId}).
+     *
+     * @param unit the unit, in the game
+     * @param type the new type, a {@code units.dat} entry
+     */
+    void changeType(@NotNull Unit unit, @NotNull UnitType type) {
+        this.requireLifecycle().setType(unit, type);
     }
 
     /**
@@ -1387,6 +1451,8 @@ public final class UnitPool {
                 this.lastDeadIndex = index;
             }
         }
+
+        this.retire(unit);
     }
 
     /**
@@ -1439,10 +1505,22 @@ public final class UnitPool {
     }
 
     /**
-     * Clears every slot before loading saved units. Allocation, lists, generations, the union columns and unsaved creation
-     * metadata are reset.
+     * Clears every slot before loading saved units. The units in the engine unit lifecycle leave it first (removed, the dying ones released);
+     * allocation, lists, generations, the union columns and unsaved creation metadata are reset.
      */
     public void clear() {
+        org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle units = this.lifecycle;
+
+        for (int poolIndex = 1; units != null && poolIndex <= this.capacity; poolIndex++) {
+            Unit unit = this.getSlot(poolIndex);
+
+            if (unit.isInGame()) {
+                units.remove(unit, RemovalCause.CANCELLED, 0);
+            } else if (unit.getLifecycleState() == UnitLifecycleState.DYING) {
+                units.release(unit);
+            }
+        }
+
         for (int poolIndex = 1; poolIndex <= this.capacity; poolIndex++) {
             this.getSlot(poolIndex).clearStorage();
         }
@@ -1477,6 +1555,8 @@ public final class UnitPool {
         Arrays.fill(this.firstOwnerIndices, 0);
 
         Arrays.fill(this.creationTags, 0);
+
+        this.retiredCount = 0;
 
         this.requireSlots().allocator.clear();
     }
@@ -1541,12 +1621,36 @@ public final class UnitPool {
     }
 
     /**
+     * Announces the loaded units of a saved game to the engine unit lifecycle, in ascending slot order: every loaded unit outside the dead list
+     * as {@link #commitInitializedUnit} announces a unit; the dying units stay allocated until they are recycled.
+     */
+    public void announceLoadedUnits() {
+        if (this.lifecycle == null) {
+            return;
+        }
+
+        boolean[] dead = new boolean[this.capacity + 1];
+
+        for (int poolIndex = this.firstDeadIndex; poolIndex != 0 && !dead[poolIndex]; poolIndex = this.nextCreatedIndices[poolIndex]) {
+            dead[poolIndex] = true;
+        }
+
+        for (int poolIndex = 1; poolIndex <= this.capacity; poolIndex++) {
+            if (this.requireSlots().pool.isAllocated(poolIndex) && !dead[poolIndex]) {
+                this.announceSpawn(this.getSlot(poolIndex));
+            }
+        }
+    }
+
+    /**
      * Returns an allocated slot at the finalized recycle boundary.
      * <p>
      * Callers finish death cleanup and unlinking before recycling. This operation decrements the allocation count,
      * clears allocation and returns the slot to the free list. Insertion preserves the first free slot and inserts
      * immediately after it in the next-pointer traversal, the slot becoming the tail when the head was the tail; into an
      * empty list the slot becomes head and tail with its links unchanged. Recycling does not change the generation byte.
+     * <p>
+     * In the engine unit lifecycle a dying unit is released; a unit still in the game (recycled without dying) is removed without dying time.
      *
      * @param poolIndex the one-based index of the slot ready for finalized recycling
      * @throws IndexOutOfBoundsException if the index does not identify a pool slot
@@ -1555,11 +1659,70 @@ public final class UnitPool {
     public void recycleFinalized(int poolIndex) {
         this.checkPoolIndex(poolIndex);
 
-        if (!this.requireSlots().pool.isAllocated(poolIndex)) {
+        Slots bound = this.requireSlots();
+        Unit unit = this.getSlot(poolIndex);
+
+        if (bound.pool.isRetired(poolIndex)) {
+            this.requireLifecycle().release(unit);
+            this.retiredCount--;
+
+            return;
+        }
+
+        if (!bound.pool.isAllocated(poolIndex)) {
             throw Exceptions.newIllegalStateException("Pool slot is already free: {0}", poolIndex);
         }
 
-        this.requireSlots().allocator.free(this.getSlot(poolIndex));
+        if (unit.isInGame()) {
+            this.requireLifecycle().remove(unit, RemovalCause.CANCELLED, 0);
+        } else {
+            bound.allocator.free(unit);
+        }
+    }
+
+    /**
+     * Announces a committed unit to the engine unit lifecycle when the pool has one and the unit has an engine owner and type, then completes it
+     * with the completed status or begins its construction.
+     */
+    private void announceSpawn(@NotNull Unit unit) {
+        org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle units = this.lifecycle;
+        Player owner = unit.getOwner();
+        UnitType type = unit.getType();
+
+        if (units == null || owner == null || type == null) {
+            return;
+        }
+
+        units.announceSpawn(unit, owner, type);
+
+        if ((unit.getStatus() & UnitStatusFlags.COMPLETED) != 0) {
+            units.complete(unit);
+        } else {
+            units.beginConstruction(unit);
+        }
+    }
+
+    /**
+     * Removes a unit that joined the dead list from the engine unit lifecycle until its release and retires its slot; a unit the lifecycle does
+     * not hold stays allocated.
+     */
+    private void retire(@NotNull Unit unit) {
+        if (!unit.isInGame()) {
+            return;
+        }
+
+        this.requireLifecycle().removeUntilReleased(unit, RemovalCause.DEATH);
+        this.retiredCount++;
+    }
+
+    private org.fogofwarlabs.sc4j.engine.lifecycle.@NotNull UnitLifecycle requireLifecycle() {
+        org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle units = this.lifecycle;
+
+        if (units == null) {
+            throw Exceptions.newIllegalStateException("The unit pool has no engine unit lifecycle.");
+        }
+
+        return units;
     }
 
     private void checkPoolIndex(int poolIndex) {

@@ -4,6 +4,8 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
+import org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState;
+import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.scr.content.ScrNativeIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
@@ -568,7 +570,7 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
 
     /**
      * Sets the native unit type WORD and the engine unit type: the SC:R identity of the entry, or {@code null} for a value outside
-     * units.dat.
+     * units.dat. A unit in the engine unit lifecycle that gets a units.dat entry changes its type there ({@link UnitPool#changeType}).
      *
      * @param value the unit type, truncated to a WORD
      */
@@ -577,7 +579,11 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
 
         UnitType type = ScrNativeIds.unitOf(this.unitId);
 
-        this.setType(type, type != null ? this.unitId : TypeRegistry.NO_INDEX);
+        if (type != null && this.isInGame()) {
+            this.pool.changeType(this, type);
+        } else {
+            this.setType(type, type != null ? this.unitId : TypeRegistry.NO_INDEX);
+        }
     }
 
     /**
@@ -589,14 +595,21 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
 
     /**
      * Sets the native owner BYTE and the engine owner: the game's player of the slot, or {@code null} for a BYTE the game has no player
-     * for ({@link UnitPool#getPlayer(int)}).
+     * for ({@link UnitPool#getPlayer(int)}). A unit in the engine unit lifecycle that gets a player changes its owner there
+     * ({@link UnitPool#transferOwner}).
      *
      * @param value the owner player slot, truncated to a BYTE
      */
     public void setOwnerIndex(int value) {
         this.owner = value & BYTE_MASK;
 
-        this.setOwner(this.pool.getPlayer(this.owner));
+        Player player = this.pool.getPlayer(this.owner);
+
+        if (player != null && this.isInGame()) {
+            this.pool.transferOwner(this, player);
+        } else {
+            this.setOwner(player);
+        }
     }
 
     /**
@@ -1061,12 +1074,17 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
     /**
      * Sets all {@code 32} status flag bits without validating their combination.
      * <p>
-     * This assignment does not update movement, visibility or accounting, and does not retire the unit.
+     * This assignment does not update movement, visibility or accounting, and does not retire the unit. A unit under construction in the engine
+     * unit lifecycle whose status gains {@link UnitStatusFlags#COMPLETED} is completed there ({@link UnitPool#completeConstruction}).
      *
      * @param value the complete status flag word
      */
     public void setStatus(int value) {
         this.status = value;
+
+        if ((value & UnitStatusFlags.COMPLETED) != 0 && this.getLifecycleState() == UnitLifecycleState.UNDER_CONSTRUCTION) {
+            this.pool.completeConstruction(this);
+        }
     }
 
     /**

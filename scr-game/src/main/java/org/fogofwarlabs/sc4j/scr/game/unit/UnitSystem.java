@@ -202,6 +202,17 @@ public final class UnitSystem {
     }
 
     /**
+     * Sets the engine unit lifecycle of the game on the unit pool over its engine unit pool, which announces the units it commits from now on
+     * ({@link UnitPool#setLifecycle}).
+     *
+     * @param lifecycle the unit lifecycle of the game
+     * @throws IllegalStateException if the engine unit pool of the game is not laid out yet
+     */
+    public void setLifecycle(org.fogofwarlabs.sc4j.engine.lifecycle.@NotNull UnitLifecycle lifecycle) {
+        this.requireSlotPool().setLifecycle(lifecycle);
+    }
+
+    /**
      * Initializes persistent native unit storage with an established capacity and the players of the game: in an engine game the native
      * capacity of the unit pool over its engine unit pool ({@link UnitPool#establishCapacity}), at most the slots of that pool; outside one a
      * unit pool of its own.

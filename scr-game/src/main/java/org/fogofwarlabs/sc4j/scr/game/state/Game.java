@@ -709,8 +709,8 @@ public final class Game implements GameSystem, StateHashContributor {
      * to the unit system (the engine owners of the native owner BYTEs, {@link UnitSystem#setPlayers}), creates the SC:R upgrade effects
      * of the stats (package {@code org.fogofwarlabs.sc4j.scr.game.modifier}, read by {@link #applyModifiers}), and replaces the setup's game
      * data with the game's own copy over the engine content ({@link GameData#createGameCopy(GameContent)}), which starts
-     * with the values of the setup's tables. The systems created with this game read the game data only after it
-     * attaches. Last it creates the plugins and memory sources of the mod's game extensions ({@link ScrGameExtensionUtils}) and the plugins of
+     * with the values of the setup's tables; with game data the units also live in the engine unit lifecycle ({@link UnitSystem#setLifecycle}).
+     * The systems created with this game read the game data only after it attaches. Last it creates the plugins and memory sources of the mod's game extensions ({@link ScrGameExtensionUtils}) and the plugins of
      * its simulation extensions ({@link ScrSimulationExtensionUtils}).
      *
      * @param game the game
@@ -753,6 +753,8 @@ public final class Game implements GameSystem, StateHashContributor {
 
         if (setupData != null) {
             this.gameData = setupData.createGameCopy(game.getContent());
+
+            this.unitSystem.setLifecycle(game.getUnitLifecycle());
         }
 
         this.plugins           = ScrGameExtensionUtils.createPlugins(this);

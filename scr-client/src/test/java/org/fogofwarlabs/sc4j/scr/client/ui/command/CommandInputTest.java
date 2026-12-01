@@ -14,6 +14,10 @@ import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.data.type.button.ButtonAction;
+import org.fogofwarlabs.sc4j.scr.data.type.button.ButtonCondition;
+import org.fogofwarlabs.sc4j.scr.data.type.button.ButtonDefinition;
+import org.fogofwarlabs.sc4j.scr.data.type.button.ButtonSetTable;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrButtonInput;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.presentation.HostButtonSets;
@@ -640,7 +644,7 @@ final class CommandInputTest {
      */
     private static void installPluginButton(@NotNull HostButtonSets host, int set, @NotNull ButtonAction action) {
         if (!host.isReplaced()) {
-            HostButtonSets.Button[][] installed = ButtonSetTable.createHostButtons();
+            HostButtonSets.Button[][] installed = HostButtonSets.createDefaultButtons();
 
             for (int index = 0; index < HostButtonSets.SET_COUNT; index++) {
                 host.replace(index, installed[index].length, installed[index], ButtonSetTable.getConnectedSet(index));

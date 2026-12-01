@@ -1,9 +1,13 @@
 package org.fogofwarlabs.sc4j.scr.game.presentation;
 
+import org.fogofwarlabs.sc4j.scr.data.type.button.ButtonDefinition;
+import org.fogofwarlabs.sc4j.scr.data.type.button.ButtonSetTable;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Arrays;
+import java.util.IdentityHashMap;
+import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -25,6 +29,36 @@ public final class HostButtonSets {
      * The mask of a BYTE value.
      */
     private static final int BYTE_MASK = 0xFF;
+
+    /**
+     * Converts the default button set table ({@link ButtonSetTable}) to the buttons of a game's table: the condition and action functions as
+     * their addresses, the strings as their ids. The sets that share an array there share one converted array.
+     *
+     * @return the converted arrays by set, each new
+     */
+    public static @NotNull Button @NotNull [] @NotNull [] createDefaultButtons() {
+        Button[][] converted = new Button[SET_COUNT][];
+        Map<ButtonDefinition[], Button[]> arrays = new IdentityHashMap<>();
+
+        for (int set = 0; set < SET_COUNT; set++) {
+            converted[set] = arrays.computeIfAbsent(ButtonSetTable.getButtons(set), buttons -> {
+                Button[] array = new Button[buttons.length];
+
+                for (int index = 0; index < buttons.length; index++) {
+                    ButtonDefinition button = buttons[index];
+
+                    array[index] = new Button(button.getPosition(), button.getIcon(),
+                                              button.getCondition().getNativeAddress(), button.getConditionValue(),
+                                              button.getAction().getNativeAddress(), button.getActionValue(),
+                                              button.getEnabledString(), button.getDisabledString());
+                }
+
+                return array;
+            });
+        }
+
+        return converted;
+    }
 
     /**
      * Holds a host button's placement, condition, action and tooltip strings. A button may carry its own texts instead of its {@code stat_txt}

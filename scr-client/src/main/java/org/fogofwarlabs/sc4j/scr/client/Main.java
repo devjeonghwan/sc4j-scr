@@ -57,7 +57,6 @@ import org.fogofwarlabs.sc4j.scr.client.glue.score.ScoreScreen;
 import org.fogofwarlabs.sc4j.scr.client.loading.ClientDataLoadTask;
 import org.fogofwarlabs.sc4j.scr.client.loading.HdImageSetLoadTask;
 import org.fogofwarlabs.sc4j.scr.client.loading.TextTablesLoadTask;
-import org.fogofwarlabs.sc4j.scr.client.ui.command.ButtonSetTable;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.CommandCard;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.CommandInput;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.HotkeyPress;
@@ -90,6 +89,7 @@ import org.fogofwarlabs.sc4j.scr.data.format.text.LegacyTextUtils;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogControlUtils;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
+import org.fogofwarlabs.sc4j.scr.data.type.button.ButtonSetTable;
 import org.fogofwarlabs.sc4j.scr.game.extension.*;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.map.MapStringSection;
@@ -4024,8 +4024,8 @@ public final class Main {
         SceneClient client = this.sceneClient;
         int frameRateLimit = this.getFrameRateLimit();
 
-        if (client != null && client.getDisplay().getFrameLimit() != frameRateLimit) {
-            client.getDisplay().setFrameLimit(frameRateLimit);
+        if (client != null && !Integer.valueOf(frameRateLimit).equals(client.getDisplay().getFrameLimitOverride())) {
+            client.getDisplay().setFrameLimitOverride(frameRateLimit);
         }
     }
 

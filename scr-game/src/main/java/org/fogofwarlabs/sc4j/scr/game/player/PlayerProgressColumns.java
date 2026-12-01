@@ -13,7 +13,9 @@ import org.jetbrains.annotations.NotNull;
  * ({@link org.fogofwarlabs.sc4j.engine.content.table.PlayerTable}): the game-context values the engine per-player properties do not hold.
  * Every column is indexed player-major ({@code player * typeCount + typeIndex}).
  * <p>
- * The engine properties hold the upgrade levels and maximum levels, the unit counts and the completed unit counts. The native availability and
+ * The engine properties hold the upgrade levels and maximum levels; the engine unit counts are the engine unit lifecycle's. The native unit
+ * counts and completed unit counts are SC:R properties ({@link #UNIT_COUNT}, {@link #COMPLETED_UNIT_COUNT}): native accounting keeps negative
+ * counts and EUD writes them, which the lifecycle's counts do not follow. The native availability and
  * researched bytes keep any byte value (map settings and EUD write and read them as bytes), so their bytes are SC:R properties and the engine
  * booleans ({@link PlayerProperties#UNIT_AVAILABLE}, {@link PlayerProperties#TECH_AVAILABLE}, {@link PlayerProperties#TECH_RESEARCHED}) hold
  * whether each byte is nonzero; {@link PlayerTechnology} and {@link PlayerUnitAvailability} write both in one store. The upgrading and
@@ -26,6 +28,14 @@ public final class PlayerProgressColumns {
      * The availability byte of each player and unit type ({@code PUNI}); the engine availability holds whether it is nonzero.
      */
     public static final @NotNull IntProperty UNIT_AVAILABLE = new IntProperty("scr.available", PlayerUnitAvailability.ALLOWED);
+    /**
+     * The native unit count of each player and unit type, every unit complete or not.
+     */
+    public static final @NotNull IntProperty UNIT_COUNT = new IntProperty("scr.unitCount");
+    /**
+     * The native completed unit count of each player and unit type.
+     */
+    public static final @NotNull IntProperty COMPLETED_UNIT_COUNT = new IntProperty("scr.completedUnitCount");
     /**
      * The death count of each player and unit type.
      */
@@ -68,6 +78,8 @@ public final class PlayerProgressColumns {
      */
     public static void register(@NotNull ContentRegistry content) {
         content.addPlayerProperty(UnitType.KIND, UNIT_AVAILABLE);
+        content.addPlayerProperty(UnitType.KIND, UNIT_COUNT);
+        content.addPlayerProperty(UnitType.KIND, COMPLETED_UNIT_COUNT);
         content.addPlayerProperty(UnitType.KIND, DEATHS);
         content.addPlayerProperty(UnitType.KIND, KILLS);
         content.addPlayerProperty(UpgradeType.KIND, UPGRADING);

@@ -20,6 +20,7 @@ import org.fogofwarlabs.sc4j.scr.content.table.ScrDatKind;
 import org.fogofwarlabs.sc4j.scr.content.table.ScrDerivedValueUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.*;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
+import org.fogofwarlabs.sc4j.scr.data.type.button.ButtonSetOffers;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -240,6 +241,22 @@ public final class ScrContentImporter {
                 definition.set(intProperty, values.applyAsInt(field));
             }
         }
+    }
+
+    /**
+     * Sets the offer lists of a unit type ({@link UnitProperties#TRAINS}, {@link UnitProperties#BUILDS}, {@link UnitProperties#RESEARCHES},
+     * {@link UnitProperties#UPGRADES}) from what the default buttons of its button set offer ({@link ButtonSetOffers}).
+     *
+     * @param definition the definition builder of the type
+     * @param set        the button set of the type: its {@code units.dat} entry, or for an added type the entry whose buttons it shows
+     */
+    private static void setOffers(TypeDefinition.@NotNull Builder<UnitType> definition, int set) {
+        ButtonSetOffers offers = ButtonSetOffers.of(set);
+
+        definition.set(UnitProperties.TRAINS, offers.getTrains())
+                  .set(UnitProperties.BUILDS, offers.getBuilds())
+                  .set(UnitProperties.RESEARCHES, offers.getResearches())
+                  .set(UnitProperties.UPGRADES, offers.getUpgrades());
     }
 
     /**
@@ -559,6 +576,7 @@ public final class ScrContentImporter {
                 definition.set(ScrUnitTraits.getProperty(column), ScrUnitTraits.createValues(column)[type]);
             }
 
+            setOffers(definition, type);
             requireNativeOrder(content, content.register(ScrUnits.get(type), definition.build()), type);
         }
 
@@ -570,6 +588,7 @@ public final class ScrContentImporter {
                 definition.set(ScrUnitTraits.getProperty(column), added.getTrait(column));
             }
 
+            setOffers(definition, ScrUnits.getNativeId(added.getButtonSetType()));
             requireNativeOrder(content, content.register(added.getType(), definition.build()), ScrAddedUnitTypes.toContentIndex(id));
         }
     }

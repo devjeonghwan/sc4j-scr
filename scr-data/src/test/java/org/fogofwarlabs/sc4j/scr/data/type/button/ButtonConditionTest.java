@@ -1,4 +1,4 @@
-package org.fogofwarlabs.sc4j.scr.client.ui.command;
+package org.fogofwarlabs.sc4j.scr.data.type.button;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
