@@ -1,10 +1,11 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.dialog;
 
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.GluText;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
+import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlKinds;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlType;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogControlUtils;
 import org.jetbrains.annotations.NotNull;
@@ -32,8 +33,8 @@ final class ScrControlHotkeyTest {
     private static final int CONTROL_SIZE = 10;
 
     private static @NotNull ScrControl createPageControl(@NotNull ScrControlType type, @NotNull String text) {
-        DialogControl definition = ScrDialogControlUtils.createControl(type, CONTROL_ID, 0, 0, CONTROL_SIZE, CONTROL_SIZE,
-                                                                       Set.of("WS_VISIBLE", WebPanelStyleUtils.FLAG), "", List.of());
+        ControlDefinition definition = ScrDialogControlUtils.createControl(ScrControlKinds.of(type), CONTROL_ID, 0, 0, CONTROL_SIZE, CONTROL_SIZE,
+                                                                           Set.of("WS_VISIBLE", WebPanelStyleUtils.FLAG), "", List.of());
         ScrControl control = new ScrControl(definition);
 
         control.setReplacedText(text);

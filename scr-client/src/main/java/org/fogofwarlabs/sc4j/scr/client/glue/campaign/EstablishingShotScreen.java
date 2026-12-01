@@ -3,8 +3,8 @@ package org.fogofwarlabs.sc4j.scr.client.glue.campaign;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.engine.client.render.Texture;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
 import org.fogofwarlabs.sc4j.engine.client.video.VideoStream;
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueCanvas;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueContext;
 import org.fogofwarlabs.sc4j.scr.client.glue.GluePalette;
@@ -333,7 +333,7 @@ public final class EstablishingShotScreen extends GlueScreen {
         }
 
         EstablishingShot.Page page = this.requirePage();
-        DialogControl background = ScrDialogControlUtils.findControl(this.getDialog(), BACKGROUND_CONTROL);
+        ControlDefinition background = ScrDialogControlUtils.findControl(this.getDialog(), BACKGROUND_CONTROL);
         String backgroundPath = page.getBackground();
 
         if (background != null && canvas.hasImage(backgroundPath)) {
@@ -342,7 +342,7 @@ public final class EstablishingShotScreen extends GlueScreen {
             canvas.drawImage(image, background.getX(), background.getY(), background.getWidth() + extra, background.getHeight());
         }
 
-        DialogControl video = ScrDialogControlUtils.findControl(this.getDialog(), VIDEO_CONTROL);
+        ControlDefinition video = ScrDialogControlUtils.findControl(this.getDialog(), VIDEO_CONTROL);
 
         Texture frame = this.texture;
 
@@ -364,7 +364,7 @@ public final class EstablishingShotScreen extends GlueScreen {
     private void drawText(@NotNull GlueCanvas canvas, EstablishingShot.@NotNull Page page, float width, float extra) {
         int location = page.getLocation();
         String text = page.getText();
-        DialogControl control = location == EstablishingShot.NO_LOCATION ? null : ScrDialogControlUtils.findControl(this.getDialog(), location);
+        ControlDefinition control = location == EstablishingShot.NO_LOCATION ? null : ScrDialogControlUtils.findControl(this.getDialog(), location);
 
         if (control == null || text.isEmpty()) {
             return;

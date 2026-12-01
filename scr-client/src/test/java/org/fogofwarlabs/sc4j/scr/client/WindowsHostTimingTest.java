@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client;
 
+import org.fogofwarlabs.sc4j.engine.client.host.HostTickClock;
 import org.fogofwarlabs.sc4j.engine.client.host.MonotonicHostTickClock;
 import org.fogofwarlabs.sc4j.engine.client.lwjgl.LwjglPlatform;
 import org.fogofwarlabs.sc4j.engine.client.video.VideoDecoder;
@@ -44,7 +45,11 @@ final class WindowsHostTimingTest {
             return;
         }
 
-        WindowsHostTiming timing = new WindowsHostTiming(new LwjglPlatform(VideoDecoder.NONE).getTickClock());
+        HostTickClock clock = new LwjglPlatform(VideoDecoder.NONE).getExtras().findTickClock();
+
+        Assertions.assertNotNull(clock);
+
+        WindowsHostTiming timing = new WindowsHostTiming(clock);
         int initialHostTick = timing.readHostTicks();
         long initialMeasurement = System.nanoTime();
         int elapsedTicks = timing.readElapsedTicks();

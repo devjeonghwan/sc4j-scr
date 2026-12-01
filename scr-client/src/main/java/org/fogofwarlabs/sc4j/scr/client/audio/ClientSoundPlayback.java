@@ -240,6 +240,7 @@ public final class ClientSoundPlayback implements AutoCloseable {
      * The decoder of the sound files (WAVE, Ogg Vorbis), which also gives the lengths without an output.
      */
     private final @NotNull SoundDecoder decoder;
+    private @Nullable FrameTiming phaseTiming;
 
     private final boolean @NotNull [] unavailable;
     private final int @NotNull [] lengths;
@@ -279,7 +280,8 @@ public final class ClientSoundPlayback implements AutoCloseable {
      * @param audio   the client audio, or {@code null} to play nothing (sound events are still drained and observed)
      */
     public ClientSoundPlayback(@NotNull SoundDecoder decoder, @Nullable ClientAudio audio) {
-        this.decoder = decoder;
+        this.decoder     = decoder;
+        this.phaseTiming = null;
 
         this.unavailable = new boolean[SfxdataDat.SOUND_COUNT];
         this.lengths     = new int[SfxdataDat.SOUND_COUNT];
@@ -310,6 +312,15 @@ public final class ClientSoundPlayback implements AutoCloseable {
                 LOGGER.warning("SOUND DISABLED: " + exception.getMessage());
             }
         }
+    }
+
+    /**
+     * Sets the frame phase timing that the sound work of every frame is added to.
+     *
+     * @param phaseTiming the opened frame phase timing, or {@code null} while no timing is recorded
+     */
+    public void setPhaseTiming(@Nullable FrameTiming phaseTiming) {
+        this.phaseTiming = phaseTiming;
     }
 
     /**
@@ -442,7 +453,11 @@ public final class ClientSoundPlayback implements AutoCloseable {
             }
         } finally {
             events.clear();
-            FrameTiming.addSound(System.nanoTime() - start);
+            FrameTiming timing = this.phaseTiming;
+
+            if (timing != null) {
+                timing.addSound(System.nanoTime() - start);
+            }
         }
     }
 

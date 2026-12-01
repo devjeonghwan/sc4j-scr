@@ -1,6 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.net.lan;
 
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkFailure;
+import org.fogofwarlabs.sc4j.beaconlink.api.LinkFailure;
 import org.fogofwarlabs.sc4j.scr.net.discovery.LanDiscovery;
 import org.fogofwarlabs.sc4j.scr.net.discovery.LanRecord;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderSession;

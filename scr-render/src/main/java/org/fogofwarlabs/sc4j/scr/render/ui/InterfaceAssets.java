@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.render.ui;
 
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.resource.ResourceTypes;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.Palette;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
 import org.fogofwarlabs.sc4j.scr.content.ScrAddedGraphics;
@@ -160,15 +161,15 @@ public final class InterfaceAssets {
 
         String prefix = "tileset/" + TILESET_NAMES[tileset];
         CascStorage storage = resources.getStorage();
-        byte[] palette = copyPaletteEntries(resources.loadPalette(ScrResourceKeys.ofPalette(prefix + ".wpe")));
+        byte[] palette = copyPaletteEntries(resources.load(ResourceTypes.PALETTE, ScrResourceKeys.ofPalette(prefix + ".wpe")));
 
         return new InterfaceAssets(resources, storage,
                                    tileset,
                                    palette,
                                    storage.readFile(prefix + ".cv5"), storage.readFile(prefix + ".vx4ex"), storage.readFile(prefix + ".vr4"),
-                                   RenderAssets.copyIndices(resources.loadSpriteSheet(ScrResourceKeys.ofPcx("game/tminimap.pcx")),
+                                   RenderAssets.copyIndices(resources.load(ResourceTypes.SPRITE_SHEET, ScrResourceKeys.ofPcx("game/tminimap.pcx")),
                                                             RenderAssets.REMAP_ROWS, 1),
-                                   resources.loadSpriteSheet(ScrResourceKeys.ofGrp("unit/cmdicons/cmdicons.grp")));
+                                   resources.load(ResourceTypes.SPRITE_SHEET, ScrResourceKeys.ofGrp("unit/cmdicons/cmdicons.grp")));
     }
 
     /**
@@ -513,7 +514,7 @@ public final class InterfaceAssets {
         byte[] colors = this.blinkColors;
 
         if (colors == null) {
-            colors           = RenderAssets.copyIndices(this.resources.loadSpriteSheet(ScrResourceKeys.ofPcx("game/tblink.pcx")),
+            colors           = RenderAssets.copyIndices(this.resources.load(ResourceTypes.SPRITE_SHEET, ScrResourceKeys.ofPcx("game/tblink.pcx")),
                                                         BLINK_ROWS * BLINK_ROW_SIZE, 1);
             this.blinkColors = colors;
         }
@@ -532,8 +533,9 @@ public final class InterfaceAssets {
         byte[] table = this.wireframeColorTable;
 
         if (table == null) {
-            table                    = RenderAssets.copyIndices(this.resources.loadSpriteSheet(ScrResourceKeys.ofPcx("game/twire.pcx")),
-                                                                WIREFRAME_COLORS, 1);
+            SpriteSheet picture = this.resources.load(ResourceTypes.SPRITE_SHEET, ScrResourceKeys.ofPcx("game/twire.pcx"));
+
+            table                    = RenderAssets.copyIndices(picture, WIREFRAME_COLORS, 1);
             this.wireframeColorTable = table;
         }
 

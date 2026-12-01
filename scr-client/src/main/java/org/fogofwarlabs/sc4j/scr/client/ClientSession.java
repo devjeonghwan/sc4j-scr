@@ -6,7 +6,6 @@ import org.fogofwarlabs.sc4j.base.io.AtomicFileUtils;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.engine.client.audio.PlayingSound;
 import org.fogofwarlabs.sc4j.engine.client.audio.SoundDecoder;
-import org.fogofwarlabs.sc4j.engine.client.game.SimulationWatchdog;
 import org.fogofwarlabs.sc4j.engine.client.host.FrameTiming;
 import org.fogofwarlabs.sc4j.engine.client.host.HostTickClock;
 import org.fogofwarlabs.sc4j.engine.client.host.MonotonicHostTickClock;
@@ -16,6 +15,7 @@ import org.fogofwarlabs.sc4j.engine.lockstep.PeerDeparture;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.fogofwarlabs.sc4j.engine.session.ReplayPlayer;
 import org.fogofwarlabs.sc4j.engine.session.SessionFactory;
+import org.fogofwarlabs.sc4j.engine.session.SimulationWatchdog;
 import org.fogofwarlabs.sc4j.scr.client.audio.ClientAudio;
 import org.fogofwarlabs.sc4j.scr.client.audio.ClientSoundPlayback;
 import org.fogofwarlabs.sc4j.scr.client.glue.lobby.FileBrowserScreen;
@@ -911,6 +911,7 @@ public final class ClientSession implements AutoCloseable {
      */
     private @Nullable ClientAudio audio;
     private @Nullable ClientSoundPlayback soundPlayback;
+    private @Nullable FrameTiming phaseTiming;
     private MessageLines.@Nullable TextLayout messageLayout;
     private @Nullable TextTables textTables;
     private @Nullable NativeCodeConstants codeConstants;
@@ -1034,6 +1035,7 @@ public final class ClientSession implements AutoCloseable {
         this.gameSubtitles       = true;
         this.audio               = null;
         this.soundPlayback       = null;
+        this.phaseTiming         = null;
         this.messageLayout       = null;
         this.textTables          = null;
         this.codeConstants       = null;
@@ -1607,6 +1609,19 @@ public final class ClientSession implements AutoCloseable {
      */
     public void setSoundDecoder(@NotNull SoundDecoder soundDecoder) {
         this.soundDecoder = soundDecoder;
+    }
+
+    /**
+     * Sets the frame phase timing that the simulation frames and the sound work of the session are added to.
+     *
+     * @param phaseTiming the opened frame phase timing, or {@code null} while no timing is recorded
+     */
+    public void setPhaseTiming(@Nullable FrameTiming phaseTiming) {
+        this.phaseTiming = phaseTiming;
+
+        if (this.soundPlayback != null) {
+            this.soundPlayback.setPhaseTiming(phaseTiming);
+        }
     }
 
     /**
@@ -2204,6 +2219,7 @@ public final class ClientSession implements AutoCloseable {
             // One set of sound channels per session: a seek restart reuses it instead of creating it again.
             if (this.soundPlayback == null) {
                 this.soundPlayback = new ClientSoundPlayback(this.soundDecoder, this.audio);
+                this.soundPlayback.setPhaseTiming(this.phaseTiming);
             }
 
             this.soundPlayback.setEnabled(this.soundEffectsEnabled);
@@ -2601,8 +2617,8 @@ public final class ClientSession implements AutoCloseable {
                 this.pacingStatistics.recordFrame(System.nanoTime() - stepStart);
             }
 
-            if (completed) {
-                FrameTiming.addSimulationTick();
+            if (completed && this.phaseTiming != null) {
+                this.phaseTiming.addSimulationTick();
             }
 
             if (completed && this.liveGame != null) {

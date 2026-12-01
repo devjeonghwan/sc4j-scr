@@ -1,6 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.menu;
 
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrDialog;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogControlUtils;
@@ -155,7 +155,7 @@ public final class OutcomeBox {
         dialog.requireControl(PENDING_TEXT).setVisible(false);
 
         if (multiplayer) {
-            DialogControl control = ScrDialogControlUtils.findControl(dialog.getDefinition(), resultText ? END_MISSION_TEXT : OK_TEXT);
+            ControlDefinition control = ScrDialogControlUtils.findControl(dialog.getDefinition(), resultText ? END_MISSION_TEXT : OK_TEXT);
 
             dialog.requireControl(DEFAULT_BUTTON).setReplacedText(control == null ? "" : dialog.getControlString(control, controlTexts));
         }
@@ -197,7 +197,7 @@ public final class OutcomeBox {
             return Action.END_GAME;
         }
 
-        DialogControl second = ScrDialogControlUtils.findControl(this.dialog.getDefinition(), SECOND_BUTTON);
+        ControlDefinition second = ScrDialogControlUtils.findControl(this.dialog.getDefinition(), SECOND_BUTTON);
 
         if (control == SECOND_BUTTON && this.victory && second != null && this.dialog.isVisible(second)) {
             return Action.CONTINUE_PLAYING;

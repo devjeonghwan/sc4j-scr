@@ -1,10 +1,10 @@
 package org.fogofwarlabs.sc4j.scr.client;
 
-import org.fogofwarlabs.sc4j.engine.client.settings.SettingsGroup;
-import org.fogofwarlabs.sc4j.engine.client.settings.SettingsStore;
 import org.fogofwarlabs.sc4j.scr.client.configuration.ClientOptions;
 import org.fogofwarlabs.sc4j.scr.client.configuration.GraphicsChoice;
 import org.fogofwarlabs.sc4j.scr.client.configuration.InstallLayout;
+import org.fogofwarlabs.sc4j.scr.client.configuration.SettingsFile;
+import org.fogofwarlabs.sc4j.scr.client.configuration.SettingsFileGroup;
 import org.fogofwarlabs.sc4j.scr.render.hd.HdRenderAssets;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -82,7 +82,7 @@ final class GlueStateGraphicsTest {
             Assertions.assertEquals(expected, glueState.cycleGraphics());
             Assertions.assertEquals(expected, selection.selected.getLast());
 
-            SettingsGroup graphics = SettingsStore.read(layout.getSettingsFile()).getGroup(GRAPHICS_GROUP);
+            SettingsFileGroup graphics = SettingsFile.read(layout.getSettingsFile()).getGroup(GRAPHICS_GROUP);
 
             Assertions.assertNotNull(graphics);
             Assertions.assertEquals(expected.getName(), graphics.getString(RENDERER));

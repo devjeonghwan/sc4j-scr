@@ -1,16 +1,16 @@
 package org.fogofwarlabs.sc4j.scr.client.world;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.client.view.GameView;
-import org.fogofwarlabs.sc4j.engine.client.view.UnitView;
-import org.fogofwarlabs.sc4j.engine.content.economy.ResourceKind;
-import org.fogofwarlabs.sc4j.engine.content.faction.Faction;
+import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
+import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
+import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
+import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.Picture;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
-import org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid;
+import org.fogofwarlabs.sc4j.engine.visibility.VisibilitySystem;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrTextPresenter;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.ShownTextUtils;
 import org.fogofwarlabs.sc4j.scr.content.ScrResources;
@@ -25,6 +25,7 @@ import org.fogofwarlabs.sc4j.scr.game.combat.ScrShieldLayer;
 import org.fogofwarlabs.sc4j.scr.game.combat.UnitTargeting;
 import org.fogofwarlabs.sc4j.scr.game.extension.*;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameFrame;
+import org.fogofwarlabs.sc4j.scr.game.map.ScrTerrainGrid;
 import org.fogofwarlabs.sc4j.scr.game.order.UnitOrderEligibility;
 import org.fogofwarlabs.sc4j.scr.game.order.UnitSelection;
 import org.fogofwarlabs.sc4j.scr.game.path.PathPool;
@@ -53,8 +54,8 @@ import java.io.IOException;
 import java.util.*;
 
 /**
- * Shows a running SC:R game to the client: the SC:R {@link GameView}. The engine part reads the SC:R state the engine systems of the game expose
- * (players, the {@link org.fogofwarlabs.sc4j.scr.game.map.ScrTerrainGrid}, visibility, minerals and gas): units are the units of the active
+ * Shows a running SC:R game to the client. The general part reads the SC:R state the engine systems of the game expose (players, the
+ * {@link ScrTerrainGrid}, visibility, minerals and gas): units are the units of the active
  * creation list of the SC:R unit pool, with bounds from their sprite position and {@code units.dat} dimensions (as the unit finder reads them)
  * and hit points and shields as the status panel shows them (whole points of the unit and {@code units.dat}). The SC:R part gives the HUD
  * (console, command card, status panel, minimap, portraits, observer panels) the SC:R game's data and read-side services; the HUD reaches
@@ -63,7 +64,7 @@ import java.util.*;
  * The local player is the console's player, which the console model sets every frame; a replay viewer without player of its own still shows
  * a player's console.
  */
-public final class ScrGameView implements GameView {
+public final class ScrGameView {
     /**
      * The local player index of a view without local player.
      */
@@ -88,9 +89,9 @@ public final class ScrGameView implements GameView {
                                                           0x088008, 0xFCFC7C, 0xECC4B0, 0x4068D4};
 
     /**
-     * Reads one SC:R unit for the engine view.
+     * Reads one SC:R unit for the view.
      */
-    private final class ScrUnitView implements UnitView {
+    public final class ScrUnitView {
         private final @NotNull Unit unit;
 
         private ScrUnitView(@NotNull Unit unit) {
@@ -100,7 +101,6 @@ public final class ScrGameView implements GameView {
         /**
          * @return the unit, the identity commands name
          */
-        @Override
         public org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit getUnit() {
             return this.unit;
         }
@@ -108,7 +108,6 @@ public final class ScrGameView implements GameView {
         /**
          * @return the unit's type, or {@code null} for a free pool slot
          */
-        @Override
         public @Nullable UnitType getType() {
             return this.unit.getType();
         }
@@ -116,7 +115,6 @@ public final class ScrGameView implements GameView {
         /**
          * @return the owner, or {@code null} for a free pool slot
          */
-        @Override
         public @Nullable Player getOwner() {
             return ScrGameView.this.findPlayer(this.unit.getOwnerIndex());
         }
@@ -124,7 +122,6 @@ public final class ScrGameView implements GameView {
         /**
          * @return the world x of the position
          */
-        @Override
         public int getX() {
             Sprite sprite = this.unit.getSpriteOrNull();
 
@@ -134,7 +131,6 @@ public final class ScrGameView implements GameView {
         /**
          * @return the world y of the position
          */
-        @Override
         public int getY() {
             Sprite sprite = this.unit.getSpriteOrNull();
 
@@ -144,7 +140,6 @@ public final class ScrGameView implements GameView {
         /**
          * @return the left edge of the bounds
          */
-        @Override
         public int getLeft() {
             return this.getX() - (short) ScrGameView.this.getUnitTypes().getDimensionLeft(this.unit.getUnitId());
         }
@@ -152,7 +147,6 @@ public final class ScrGameView implements GameView {
         /**
          * @return the top edge of the bounds
          */
-        @Override
         public int getTop() {
             return this.getY() - (short) ScrGameView.this.getUnitTypes().getDimensionUp(this.unit.getUnitId());
         }
@@ -160,7 +154,6 @@ public final class ScrGameView implements GameView {
         /**
          * @return the right edge of the bounds, inclusive
          */
-        @Override
         public int getRight() {
             return this.getX() + (short) ScrGameView.this.getUnitTypes().getDimensionRight(this.unit.getUnitId());
         }
@@ -168,7 +161,6 @@ public final class ScrGameView implements GameView {
         /**
          * @return the bottom edge of the bounds, inclusive
          */
-        @Override
         public int getBottom() {
             return this.getY() + (short) ScrGameView.this.getUnitTypes().getDimensionDown(this.unit.getUnitId());
         }
@@ -176,7 +168,6 @@ public final class ScrGameView implements GameView {
         /**
          * @return {@code true} if the unit is placed on the map, {@code false} otherwise
          */
-        @Override
         public boolean isPlaced() {
             Sprite sprite = this.unit.getSpriteOrNull();
 
@@ -186,7 +177,6 @@ public final class ScrGameView implements GameView {
         /**
          * @return the hit points in whole points, a started point counted as whole
          */
-        @Override
         public int getHitPoints() {
             return UnitQueries.getHitPoints(this.unit);
         }
@@ -194,20 +184,18 @@ public final class ScrGameView implements GameView {
         /**
          * @return the hit points of the unit's type in its type table, {@code 0} for a free pool slot
          */
-        @Override
         public int getMaximumHitPoints() {
             return ScrGameView.this.getUnitQueries().getMaximumHitPoints(this.unit);
         }
 
         /**
          * Returns the number of damage layers of the unit, for a bar each: the layers of its type in chain order
-         * ({@link org.fogofwarlabs.sc4j.engine.content.combat.DamageLayer}).
+         * ({@link org.fogofwarlabs.sc4j.engine.rules.combat.DamageLayer}).
          * <p>
          * An SC:R unit has one, its shields ({@link org.fogofwarlabs.sc4j.scr.game.combat.ScrShieldLayer}).
          *
          * @return the number of damage layers, {@code 0} for a free pool slot
          */
-        @Override
         public int getDamageLayerCount() {
             return SHIELD_LAYER_COUNT;
         }
@@ -219,7 +207,6 @@ public final class ScrGameView implements GameView {
          * @return the name of the layer
          * @throws IndexOutOfBoundsException if the unit has no such layer
          */
-        @Override
         public @NotNull String getDamageLayerName(int layer) {
             return ScrGameView.this.requireShieldLayer(layer).getName();
         }
@@ -233,9 +220,10 @@ public final class ScrGameView implements GameView {
          * @return the points in whole points
          * @throws IndexOutOfBoundsException if the unit has no such layer
          */
-        @Override
         public int getDamageLayerPoints(int layer) {
-            return ScrGameView.this.requireShieldLayer(layer).getPoints(this.unit) >> SHIELD_FRACTION_BITS;
+            ScrShieldLayer shields = ScrGameView.this.requireShieldLayer(layer);
+
+            return shields.getPoints(ScrGameView.this.game.getEngineGame(), this.unit) >> SHIELD_FRACTION_BITS;
         }
 
         /**
@@ -245,15 +233,15 @@ public final class ScrGameView implements GameView {
          * @return the points in whole points, {@code 0} if the unit's type has none of the layer
          * @throws IndexOutOfBoundsException if the unit has no such layer
          */
-        @Override
         public int getMaximumDamageLayerPoints(int layer) {
-            return ScrGameView.this.requireShieldLayer(layer).getMaximumPoints(this.unit) >> SHIELD_FRACTION_BITS;
+            ScrShieldLayer shields = ScrGameView.this.requireShieldLayer(layer);
+
+            return shields.getMaximumPoints(ScrGameView.this.game.getEngineGame(), this.unit) >> SHIELD_FRACTION_BITS;
         }
 
         /**
          * @return the current order type, or {@code null} if the unit has no order
          */
-        @Override
         public @Nullable OrderType getOrderType() {
             return this.unit.getOrderType();
         }
@@ -311,7 +299,7 @@ public final class ScrGameView implements GameView {
             throw Exceptions.newIndexOutOfBoundsException("No damage layer {0}; an SC:R unit has {1}.", layer, SHIELD_LAYER_COUNT);
         }
 
-        return this.game.getUnitDamage().getShieldLayer();
+        return ScrShieldLayer.INSTANCE;
     }
 
     /**
@@ -989,7 +977,6 @@ public final class ScrGameView implements GameView {
     /**
      * @return the game time: the number of frames that advanced the game, the SC:R frame counter ({@link Game#getCurrentFrame()})
      */
-    @Override
     public int getGameTime() {
         return this.game.getCurrentFrame();
     }
@@ -997,7 +984,6 @@ public final class ScrGameView implements GameView {
     /**
      * @return the players of the game in slot order
      */
-    @Override
     public @NotNull List<@NotNull Player> getPlayers() {
         org.fogofwarlabs.sc4j.engine.game.Game engineGame = this.game.getEngineGame();
         List<Player> players = new ArrayList<>(engineGame.getPlayerCount());
@@ -1012,7 +998,6 @@ public final class ScrGameView implements GameView {
     /**
      * @return the player this client plays, or {@code null} for an observer or a replay viewer
      */
-    @Override
     public @Nullable Player getLocalPlayer() {
         return this.findPlayer(this.localPlayer);
     }
@@ -1020,8 +1005,7 @@ public final class ScrGameView implements GameView {
     /**
      * @return the terrain of the map
      */
-    @Override
-    public @NotNull TerrainGrid getTerrain() {
+    public @NotNull ScrTerrainGrid getTerrain() {
         return this.game.getTerrain();
     }
 
@@ -1030,7 +1014,6 @@ public final class ScrGameView implements GameView {
      *
      * @return the units at the time of the call, a read-only list the next call refills
      */
-    @Override
     public @NotNull List<org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit> getUnits() {
         UnitPool pool = this.game.getUnitSystem().getUnitPool();
 
@@ -1051,8 +1034,7 @@ public final class ScrGameView implements GameView {
      * @param unit the unit, an SC:R unit of the game
      * @return the unit's view
      */
-    @Override
-    public @NotNull UnitView getUnitView(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit) {
+    public @NotNull ScrUnitView getUnitView(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit) {
         int index = unit.getIndex();
 
         if (index >= this.unitViews.length) {
@@ -1083,10 +1065,9 @@ public final class ScrGameView implements GameView {
      * @param bottom the bottom edge
      * @param result the collection the found units are added to
      */
-    @Override
     public void findUnits(int left, int top, int right, int bottom, @NotNull Collection<org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit> result) {
         for (org.fogofwarlabs.sc4j.engine.entity.Unit unit : this.getUnits()) {
-            UnitView view = this.getUnitView(unit);
+            ScrUnitView view = this.getUnitView(unit);
 
             if (view.isPlaced() && view.getLeft() <= right && view.getRight() >= left && view.getTop() <= bottom && view.getBottom() >= top) {
                 result.add(unit);
@@ -1102,13 +1083,12 @@ public final class ScrGameView implements GameView {
      * @param y the world y
      * @return the unit, or {@code null} if no unit holds the position
      */
-    @Override
     public org.fogofwarlabs.sc4j.engine.entity.@Nullable Unit findUnitAt(int x, int y) {
         org.fogofwarlabs.sc4j.engine.entity.Unit found = null;
         int foundBottom = Integer.MIN_VALUE;
 
         for (org.fogofwarlabs.sc4j.engine.entity.Unit unit : this.getUnits()) {
-            UnitView view = this.getUnitView(unit);
+            ScrUnitView view = this.getUnitView(unit);
 
             if (view.isPlaced() && x >= view.getLeft() && x <= view.getRight() && y >= view.getTop() && y <= view.getBottom() &&
                 (found == null || view.getBottom() > foundBottom)) {
@@ -1128,9 +1108,8 @@ public final class ScrGameView implements GameView {
      * @param y      the world y
      * @return {@code true} if the player sees the position, {@code false} otherwise
      */
-    @Override
     public boolean isVisible(@NotNull Player player, int x, int y) {
-        return this.game.getEngineGame().getVisibility().isVisible(player, x, y);
+        return this.game.getEngineGame().getSystem(VisibilitySystem.KEY).isVisible(player, x, y);
     }
 
     /**
@@ -1141,9 +1120,8 @@ public final class ScrGameView implements GameView {
      * @param y      the world y
      * @return {@code true} if the position is explored, {@code false} otherwise
      */
-    @Override
     public boolean isExplored(@NotNull Player player, int x, int y) {
-        return this.game.getEngineGame().getVisibility().isExplored(player, x, y);
+        return this.game.getEngineGame().getSystem(VisibilitySystem.KEY).isExplored(player, x, y);
     }
 
     /**
@@ -1153,15 +1131,13 @@ public final class ScrGameView implements GameView {
      * @param unit   the unit
      * @return {@code true} if the player sees the unit, {@code false} otherwise
      */
-    @Override
     public boolean isUnitVisible(@NotNull Player player, org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit) {
-        return this.game.getEngineGame().getVisibility().isUnitVisible(player, unit);
+        return this.game.getEngineGame().getSystem(VisibilitySystem.KEY).isUnitVisible(player, unit);
     }
 
     /**
      * @return the resource kinds of the game in their order: minerals and gas
      */
-    @Override
     public @NotNull List<@NotNull ResourceKind> getResourceKinds() {
         return RESOURCE_KINDS;
     }
@@ -1173,9 +1149,8 @@ public final class ScrGameView implements GameView {
      * @param resourceKind the resource kind
      * @return the amount
      */
-    @Override
     public int getResourceAmount(@NotNull Player player, @NotNull ResourceKind resourceKind) {
-        return this.game.getEngineGame().getEconomy().getAmount(player, resourceKind);
+        return this.game.getEngineGame().getSystem(EconomySystem.KEY).getAmount(player, resourceKind);
     }
 
     /**
@@ -1184,39 +1159,10 @@ public final class ScrGameView implements GameView {
      * @param player the player
      * @return the faction, or {@code null} for a player without faction in the setup
      */
-    @Override
     public @Nullable Faction getFaction(@NotNull Player player) {
-        for (org.fogofwarlabs.sc4j.engine.game.PlayerSlot slot : this.game.getEngineGame().getPlayers()) {
-            if (slot.getSlotIndex() == player.getIndex()) {
-                return slot.getFaction();
-            }
-        }
+        PlayerSlot slot = this.game.getEngineGame().findSlot(player);
 
-        return null;
-    }
-
-    /**
-     * Returns the supply a player's units of a faction use.
-     *
-     * @param player  the player
-     * @param faction the faction
-     * @return the used supply
-     */
-    @Override
-    public int getSupplyUsed(@NotNull Player player, @NotNull Faction faction) {
-        return this.game.getEngineGame().getEconomy().getSupplyUsed(player, faction);
-    }
-
-    /**
-     * Returns the supply a player's units of a faction provide.
-     *
-     * @param player  the player
-     * @param faction the faction
-     * @return the provided supply
-     */
-    @Override
-    public int getSupplyProvided(@NotNull Player player, @NotNull Faction faction) {
-        return this.game.getEngineGame().getEconomy().getSupplyProvided(player, faction);
+        return slot == null ? null : slot.getFaction();
     }
 
     /**
@@ -1226,7 +1172,6 @@ public final class ScrGameView implements GameView {
      * @param player the player
      * @return the colour, packed {@code 0xRRGGBB}
      */
-    @Override
     public int getTeamColor(@NotNull Player player) {
         org.fogofwarlabs.sc4j.scr.game.player.Player slot = this.game.getPlayerTable().getPlayer(player.getIndex());
         int color = slot != null ? slot.getColor() : -1;

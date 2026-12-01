@@ -1,9 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.net.lan;
 
-import org.fogofwarlabs.sc4j.engine.net.lobby.GameLobby;
-import org.fogofwarlabs.sc4j.engine.net.lobby.LobbyMember;
 import org.fogofwarlabs.sc4j.engine.net.lobby.LobbyState;
-import org.fogofwarlabs.sc4j.engine.net.lobby.NetworkLobby;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
@@ -868,31 +865,18 @@ final class LanLobbyInMemoryTest {
     }
 
     @Test
-    void every_client_reads_the_room_as_an_engine_lobby() {
+    void every_client_reads_the_room_as_open() {
         Network network = new Network((byte[]) null);
 
         network.run(LOBBY_SETTLE_MILLISECONDS);
 
-        GameLobby host = network.host;
-        GameLobby joiner = network.requireJoinerLobby();
+        LanLobby host = network.host;
+        LanLobby joiner = network.requireJoinerLobby();
 
         Assertions.assertTrue(host.isHost());
         Assertions.assertFalse(joiner.isHost());
-
-        for (GameLobby lobby : List.of(host, joiner)) {
-            Assertions.assertEquals(LobbyState.OPEN, lobby.getLobbyState());
-            Assertions.assertEquals(List.of("host " + HOST_SLOT, "joiner " + JOINER_SLOT),
-                                    lobby.getMembers().stream().map(member -> member.getName() + " " + member.getSlotIndex()).toList());
-            Assertions.assertTrue(lobby.getMembers().stream().noneMatch(member -> member.getSlotIndex() == NetworkLobby.OBSERVER_SLOT));
-        }
-
-        LobbyMember hostMember = host.getLocalMember();
-        LobbyMember joinerMember = joiner.getLocalMember();
-
-        Assertions.assertNotNull(hostMember);
-        Assertions.assertNotNull(joinerMember);
-        Assertions.assertEquals(HOST_PLAYER, hostMember.getPeer().getNumber());
-        Assertions.assertEquals(JOINER_PLAYER, joinerMember.getPeer().getNumber());
+        Assertions.assertEquals(LobbyState.OPEN, host.getLobbyState());
+        Assertions.assertEquals(LobbyState.OPEN, joiner.getLobbyState());
     }
 
     @Test

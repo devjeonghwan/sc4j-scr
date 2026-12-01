@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client.configuration;
 
-import org.fogofwarlabs.sc4j.engine.client.settings.SettingsStore;
 import org.fogofwarlabs.sc4j.scr.client.audio.SoundSettings;
+import org.fogofwarlabs.sc4j.scr.client.configuration.SettingsFile;
 import org.fogofwarlabs.sc4j.scr.client.ui.input.HotkeyBindingsUtils;
 import org.fogofwarlabs.sc4j.scr.client.ui.input.HotkeyProfile;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.SoundPathResolver;
@@ -147,7 +147,7 @@ final class ClientSettingsTest {
             Assertions.assertEquals(WRITTEN_GAME_TYPE, settings.getCreateGame().get("type"));
             Assertions.assertTrue(settings.getIgnored().isEmpty());
 
-            SettingsStore.write(file, "createGame", Map.of("type", WRITTEN_GAME_TYPE));
+            SettingsFile.write(file, "createGame", Map.of("type", WRITTEN_GAME_TYPE));
 
             Assertions.assertEquals(WRITTEN_SETTINGS, Files.readString(file, StandardCharsets.UTF_8), "an unchanged value leaves the same bytes");
         } finally {
@@ -258,7 +258,7 @@ final class ClientSettingsTest {
                           """);
 
         try {
-            SettingsStore.write(file, "createGame", Map.of("type", 10));
+            SettingsFile.write(file, "createGame", Map.of("type", 10));
 
             ClientSettings settings = ClientSettings.load(file);
 
@@ -273,7 +273,7 @@ final class ClientSettingsTest {
             Assertions.assertTrue(text.contains("\"deep\": true"), text);
 
             // A second write with the same content leaves the same bytes: the layout is stable.
-            SettingsStore.write(file, "createGame", Map.of("type", 10));
+            SettingsFile.write(file, "createGame", Map.of("type", 10));
 
             Assertions.assertEquals(text, Files.readString(file, StandardCharsets.UTF_8));
         } finally {
@@ -287,7 +287,7 @@ final class ClientSettingsTest {
 
         Assertions.assertNotNull(root);
 
-        IOException exception = Assertions.assertThrows(IOException.class, () -> SettingsStore.write(root, "createGame", Map.of("type", 3)));
+        IOException exception = Assertions.assertThrows(IOException.class, () -> SettingsFile.write(root, "createGame", Map.of("type", 3)));
 
         Assertions.assertEquals("The path does not name a file: " + root, exception.getMessage());
     }
@@ -296,13 +296,13 @@ final class ClientSettingsTest {
     void write_should_create_missing_file_and_refuse_non_object_document(@TempDir @NotNull Path directory) throws IOException {
         Path file = directory.resolve("sc4j-settings.json");
 
-        SettingsStore.write(file, "createGame", Map.of("type", 3));
+        SettingsFile.write(file, "createGame", Map.of("type", 3));
 
         Assertions.assertEquals(3, ClientSettings.load(file).getCreateGame().get("type"));
 
         Files.writeString(file, "[1, 2]", StandardCharsets.UTF_8);
 
-        Assertions.assertThrows(IOException.class, () -> SettingsStore.write(file, "createGame", Map.of("type", 2)));
+        Assertions.assertThrows(IOException.class, () -> SettingsFile.write(file, "createGame", Map.of("type", 2)));
         Assertions.assertEquals("[1, 2]", Files.readString(file, StandardCharsets.UTF_8));
 
         try (Stream<Path> left = Files.list(directory)) {
@@ -351,7 +351,7 @@ final class ClientSettingsTest {
 
         try {
             Files.writeString(file, "{\"audio\": {\"set\": \"classic\", \"musicVolume\": 40, \"unitSpeech\": false}}", StandardCharsets.UTF_8);
-            SettingsStore.write(file, "audio", Map.of("sfxEnabled", false, "sfxVolume", 75, "gameSubtitles", false));
+            SettingsFile.write(file, "audio", Map.of("sfxEnabled", false, "sfxVolume", 75, "gameSubtitles", false));
 
             SoundSettings sound = new SoundSettings();
             ClientSettings settings = ClientSettings.load(file);
@@ -433,7 +433,7 @@ final class ClientSettingsTest {
             values.put("hotkeyProfile", HotkeyProfile.DEVICE);
             values.put("hotkeys", HotkeyBindingsUtils.format(keys));
 
-            SettingsStore.write(file, "input", values);
+            SettingsFile.write(file, "input", values);
 
             String contents = Files.readString(file, StandardCharsets.UTF_8);
 

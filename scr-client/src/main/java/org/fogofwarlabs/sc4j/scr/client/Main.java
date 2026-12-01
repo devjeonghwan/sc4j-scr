@@ -4,37 +4,42 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.base.log.Logging;
-import org.fogofwarlabs.sc4j.base.log.RollingLogFile;
+import org.fogofwarlabs.sc4j.beaconlink.api.BeaconLink;
+import org.fogofwarlabs.sc4j.engine.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.client.audio.MasterFade;
 import org.fogofwarlabs.sc4j.engine.client.audio.PlayingSound;
+import org.fogofwarlabs.sc4j.engine.client.camera.CameraScroll;
+import org.fogofwarlabs.sc4j.engine.client.camera.ViewJumps;
+import org.fogofwarlabs.sc4j.engine.client.camera.scripted.CameraTargetScroll;
+import org.fogofwarlabs.sc4j.engine.client.camera.scripted.ScrollStepTable;
+import org.fogofwarlabs.sc4j.engine.client.camera.scripted.SteppedScrollRate;
 import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommand;
 import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry;
 import org.fogofwarlabs.sc4j.engine.client.cursor.CursorSurface;
-import org.fogofwarlabs.sc4j.engine.client.dialog.DialogKey;
-import org.fogofwarlabs.sc4j.engine.client.dialog.TextClipboard;
-import org.fogofwarlabs.sc4j.engine.client.dialog.TextEditOperation;
-import org.fogofwarlabs.sc4j.engine.client.dialog.WindowClipboard;
 import org.fogofwarlabs.sc4j.engine.client.display.DisplayScale;
 import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
-import org.fogofwarlabs.sc4j.engine.client.game.ReplayAutosave;
-import org.fogofwarlabs.sc4j.engine.client.game.SimulationWatchdog;
 import org.fogofwarlabs.sc4j.engine.client.host.*;
 import org.fogofwarlabs.sc4j.engine.client.host.DisplayMode;
 import org.fogofwarlabs.sc4j.engine.client.input.*;
-import org.fogofwarlabs.sc4j.engine.client.scene.LoadingService;
-import org.fogofwarlabs.sc4j.engine.client.ffmpeg.FfmpegVideoDecoder;
-import org.fogofwarlabs.sc4j.engine.client.lwjgl.LwjglPlatform;
 import org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform;
 import org.fogofwarlabs.sc4j.engine.client.platform.GammaControl;
+import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice;
 import org.fogofwarlabs.sc4j.engine.client.render.RenderTarget;
 import org.fogofwarlabs.sc4j.engine.client.render.SharedGraphicsContext;
 import org.fogofwarlabs.sc4j.engine.client.render.Texture;
+import org.fogofwarlabs.sc4j.engine.client.render.TextureFormat;
+import org.fogofwarlabs.sc4j.engine.client.render.TextureSampling;
+import org.fogofwarlabs.sc4j.engine.client.scene.LoadingService;
+import org.fogofwarlabs.sc4j.engine.client.ui.UiKey;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
+import org.fogofwarlabs.sc4j.engine.client.ui.model.TextClipboard;
+import org.fogofwarlabs.sc4j.engine.client.ui.model.TextEditOperation;
+import org.fogofwarlabs.sc4j.engine.client.ui.model.WindowClipboard;
 import org.fogofwarlabs.sc4j.engine.client.video.VideoClipDecoder;
-import org.fogofwarlabs.sc4j.engine.client.world.*;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.BeaconLink;
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl;
+import org.fogofwarlabs.sc4j.engine.replay.ReplayAutosave;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
+import org.fogofwarlabs.sc4j.engine.session.SimulationWatchdog;
 import org.fogofwarlabs.sc4j.scr.client.audio.*;
 import org.fogofwarlabs.sc4j.scr.client.configuration.*;
 import org.fogofwarlabs.sc4j.scr.client.cursor.GameCursor;
@@ -102,7 +107,6 @@ import org.fogofwarlabs.sc4j.scr.game.session.ShuffleUtils;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.GameTemplate;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteImage;
-import org.fogofwarlabs.sc4j.scr.game.sprite.script.load.ScrIscriptImporter;
 import org.fogofwarlabs.sc4j.scr.game.state.GameEnd;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.game.trigger.TransmissionPortraitTimer;
@@ -139,8 +143,6 @@ import javax.imageio.ImageIO;
 import java.awt.*;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
-import java.io.PrintWriter;
-import java.io.StringWriter;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -430,7 +432,11 @@ public final class Main {
      * The most interface ticks one pass runs; a longer pause between passes drops the remaining ticks.
      */
     private static final int MAXIMUM_INTERFACE_TICKS = 4;
-    private static final double ICONIFIED_WINDOW_WAIT_SECONDS = 0.05;
+    /**
+     * The colour target of the frame target that holds the drawn frame.
+     */
+    private static final int FRAME_COLOR_TARGET = 0;
+    private static final double NANOSECONDS_PER_SECOND = 1_000_000_000.0;
     private static final int LAUNCH_COMMAND_READY_FRAME = 5;
 
     private static final int TEXT_PROBE_LINE_FEED = 0x0A;
@@ -587,39 +593,9 @@ public final class Main {
     private static final int TIMELINE_CLICK_HEIGHT = 18;
 
     /**
-     * Starts the client.
-     *
-     * @param arguments the launch options; {@code --help} describes available options
-     * @throws IOException if the data directory holds no data pack, the startup storage is missing or invalid, a screenshot cannot be written or a bounded replay load fails
-     */
-    public static void main(@NotNull String @NotNull [] arguments) throws IOException {
-        ConsoleOutputUtils.install();
-
-        String[] launchArguments = CommandLineArgumentsUtils.recover(arguments);
-
-        start(new LwjglPlatform(new FfmpegVideoDecoder()), ClientOptions.parse(launchArguments), launchArguments, true, null, null,
-              ScrTextPresenter.UNCHANGED, UNKNOWN_BUILD);
-    }
-
-    /**
-     * Starts the client below a given root: relative launch paths, the settings file and the client folders (maps, replays, saves,
-     * characters, cache) resolve there. The SC:R mod entry starts the client this way with the mod's storage folder as the root. The log is the
-     * runtime's: the client opens no log file of its own.
-     *
-     * @param platform  the client platform the client runs on
-     * @param layout    the client root and its folders
-     * @param resources the mod's resource provider, which the client context reads and closes
-     * @param arguments the launch options; {@code --help} describes available options
-     * @throws IOException if the data directory holds no data pack, the startup storage is missing or invalid, a screenshot cannot be written or a bounded replay load fails
-     */
-    public static void launch(@NotNull ClientPlatform platform, @NotNull InstallLayout layout, @NotNull ScrResourceProvider resources,
-                              @NotNull String @NotNull [] arguments) throws IOException {
-        launch(platform, layout, resources, null, ScrTextPresenter.UNCHANGED, UNKNOWN_BUILD, arguments);
-    }
-
-    /**
-     * Starts the client below a given root with the run's Beacon.Link, which the multiplayer menu offers next to LAN, the presenter of map
-     * texts and of other players' texts and the run's build identity: as {@link #launch(ClientPlatform, InstallLayout, ScrResourceProvider, String[])}.
+     * Creates the client of a run below a given root: relative launch paths, the settings file and the client folders (maps, replays, saves,
+     * characters, cache) resolve there. The SC:R mod entry creates the client this way with the mod's storage folder as the root; the engine
+     * client shell runs it ({@link ScrClientScene}). The log is the runtime's: the client opens no log file of its own.
      *
      * @param platform      the client platform the client runs on
      * @param layout        the client root and its folders
@@ -627,71 +603,23 @@ public final class Main {
      * @param beaconLink    the run's Beacon.Link, or {@code null} if the run offers none
      * @param textPresenter how the client shows map texts and the texts of other players
      * @param build         the run's build identity, which the desync dumps of network games name
-     * @param arguments     the launch options; {@code --help} describes available options
-     * @throws IOException if the data directory holds no data pack, the startup storage is missing or invalid, a screenshot cannot be written or a bounded replay load fails
+     * @param arguments     the launch options
+     * @return the created {@link Main} instance
+     * @throws IOException if the client folders cannot be prepared
      */
-    public static void launch(@NotNull ClientPlatform platform, @NotNull InstallLayout layout, @NotNull ScrResourceProvider resources,
-                              @Nullable BeaconLink beaconLink, @NotNull ScrTextPresenter textPresenter,
-                              @NotNull String build, @NotNull String @NotNull [] arguments) throws IOException {
+    static @NotNull Main create(@NotNull ClientPlatform platform, @NotNull InstallLayout layout, @NotNull ScrResourceProvider resources,
+                                @Nullable BeaconLink beaconLink, @NotNull ScrTextPresenter textPresenter,
+                                @NotNull String build, @NotNull String @NotNull [] arguments) throws IOException {
         ConsoleOutputUtils.install();
-        start(platform, ClientOptions.parse(arguments, layout), arguments, false, resources, beaconLink, textPresenter, build);
-    }
 
-    private static void start(@NotNull ClientPlatform platform, @NotNull ClientOptions options, @NotNull String @NotNull [] launchArguments,
-                              boolean ownLogFile, @Nullable ScrResourceProvider resources, @Nullable BeaconLink beaconLink,
-                              @NotNull ScrTextPresenter textPresenter, @NotNull String build) throws IOException {
+        ClientOptions options = ClientOptions.parse(arguments, layout);
+
         options.getInstallLayout().applyProcessProperties();
         Logging.setLevel(options.getLogLevel());
         installTextProbe(options.getInstallLayout());
+        LOGGER.info("CLIENT START: " + String.join(" ", arguments));
 
-        RollingLogFile logFile = null;
-
-        if (ownLogFile && options.isLogFileEnabled()) {
-            try {
-                logFile = RollingLogFile.open(options.getInstallLayout().getLogDirectory());
-                Logging.addSink(logFile);
-            } catch (IOException exception) {
-                LOGGER.warning("LOG FILE DISABLED: {0}", exception.getMessage());
-            }
-        }
-
-        try {
-            runClient(platform, options, launchArguments, resources, beaconLink, textPresenter, build);
-        } finally {
-            if (logFile != null) {
-                Logging.removeSink(logFile);
-                logFile.close();
-            }
-        }
-    }
-
-    private static void runClient(@NotNull ClientPlatform platform, @NotNull ClientOptions options, @NotNull String @NotNull [] launchArguments,
-                                  @Nullable ScrResourceProvider resources, @Nullable BeaconLink beaconLink, @NotNull ScrTextPresenter textPresenter,
-                                  @NotNull String build) throws IOException {
-        Thread.setDefaultUncaughtExceptionHandler((thread, throwable) -> {
-            StringWriter trace = new StringWriter();
-
-            throwable.printStackTrace(new PrintWriter(trace));
-            LOGGER.error("UNCAUGHT EXCEPTION in thread " + thread.getName() + ": " + trace);
-        });
-        LOGGER.info("CLIENT START: " + String.join(" ", launchArguments));
-
-        if (options.isHelp()) {
-            LaunchHelpUtils.print();
-
-            return;
-        }
-
-        if (options.getMelee() != null && "list".equals(options.getMelee().getCampaign())) {
-            for (String line : ClientSession.listCampaignMissions(options.requireGameDirectory())) {
-                System.out.println(line);
-            }
-
-            return;
-        }
-
-        new Main(platform, options, resources, beaconLink, textPresenter, build).run();
-        LOGGER.info("CLIENT END");
+        return new Main(platform, options, resources, beaconLink, textPresenter, build);
     }
 
     /**
@@ -924,14 +852,21 @@ public final class Main {
     private final @NotNull ClientPlatform platform;
 
     /**
-     * The host of the run ({@link ClientHost}), or {@code null} before the run starts.
+     * The engine client the client runs on ({@link #open}), or {@code null} before it is open.
      */
-    private @Nullable ClientHost clientHost;
+    private @Nullable SceneClient sceneClient;
 
     /**
-     * The host's client window ({@link ClientHost}), or {@code null} before the window exists.
+     * The client window of the engine client, or {@code null} before the client is open.
      */
     private @Nullable HostWindow hostWindow;
+
+    /**
+     * The target the frame is drawn into, of the framebuffer's size, and its colour texture, which the engine client's canvas shows
+     * ({@link #draw}); {@code null} before the first frame.
+     */
+    private @Nullable RenderTarget frameTarget;
+    private @Nullable Texture frameTexture;
 
     /**
      * The system clipboard of the client window; without the window it holds nothing.
@@ -1024,12 +959,6 @@ public final class Main {
     private long pendingCommandFrame;
 
     private @Nullable Path pendingShot;
-
-    /**
-     * The test-only input script ({@code --input-script}), fed through the window's input paths.
-     */
-    private @Nullable InputScript inputScript;
-    private long inputScriptFrame;
 
     /**
      * The frame file of {@code /graphics <quality> <file>}: the first loading frame is captured.
@@ -1205,6 +1134,10 @@ public final class Main {
      */
     private int fullscreenMode;
     private int appliedGamma;
+    /**
+     * The vertical sync last set on the window, or {@code null} before the first frame.
+     */
+    private @Nullable VsyncMode appliedVsync;
 
     private final @NotNull SteppedScrollRate scrollRate;
     private final @NotNull CameraScroll cameraScroll;
@@ -1245,8 +1178,6 @@ public final class Main {
 
     private int seekSequenceIndex;
 
-    private final @NotNull DoublePressDetector doubleClicks;
-    private @Nullable WindowInput input;
 
     private final @NotNull DebugOverlay debugOverlay;
 
@@ -1309,6 +1240,10 @@ public final class Main {
     private int appliedGameSpeedOption;
 
     private @Nullable Path pendingReplay;
+    /**
+     * Whether the frame before the load of the pending replay showed its loading caption.
+     */
+    private boolean replayLoadingShown;
 
     int framebufferWidth;
     int framebufferHeight;
@@ -1377,10 +1312,12 @@ public final class Main {
          @Nullable BeaconLink beaconLink, @NotNull ScrTextPresenter textPresenter, @NotNull String build) {
         this.platform = platform;
 
-        this.clientHost = null;
+        this.sceneClient = null;
 
-        this.hostWindow = null;
-        this.clipboard  = new WindowClipboard(() -> this.hostWindow);
+        this.hostWindow   = null;
+        this.frameTarget  = null;
+        this.frameTexture = null;
+        this.clipboard    = new WindowClipboard(() -> this.hostWindow);
 
         this.uploadContext = null;
 
@@ -1429,9 +1366,6 @@ public final class Main {
         this.pendingCommandFrame = 0;
 
         this.pendingShot = null;
-
-        this.inputScript      = null;
-        this.inputScriptFrame = 0;
 
         this.pendingLoadingShot = null;
 
@@ -1524,6 +1458,7 @@ public final class Main {
 
         this.fullscreenMode = GraphicsSettings.WINDOWED_FULLSCREEN;
         this.appliedGamma   = GraphicsSettings.DEFAULT_GAMMA;
+        this.appliedVsync   = null;
 
         ScrollStepTable scrollSteps = new ScrScrollStepTable(this::readLocalInterface);
 
@@ -1548,9 +1483,6 @@ public final class Main {
         this.minimapPlacement    = new float[ConsoleView.MINIMAP_PLACEMENT_VALUES];
 
         this.seekSequenceIndex = -1;
-
-        this.doubleClicks = new DoublePressDetector();
-        this.input        = null;
 
         this.debugOverlay = new DebugOverlay();
 
@@ -1609,7 +1541,8 @@ public final class Main {
 
         this.appliedGameSpeedOption = options.getGameSpeed();
 
-        this.pendingReplay = options.getMelee() != null ? options.getMelee().getMap() : options.getReplayPath();
+        this.pendingReplay      = options.getMelee() != null ? options.getMelee().getMap() : options.getReplayPath();
+        this.replayLoadingShown = false;
 
         this.framebufferWidth  = options.getWindowWidth();
         this.framebufferHeight = options.getWindowHeight();
@@ -2066,17 +1999,10 @@ public final class Main {
 
     /**
      * @param key the key
-     * @return {@code true} if the window or input script holds the key down, {@code false} otherwise
+     * @return {@code true} if the window holds the key down, {@code false} otherwise
      */
     private boolean isKeyDown(@NotNull Key key) {
-        if (this.isWindowKeyDown(key)) {
-            return true;
-        }
-
-        // A hidden window has no key state of its own: an input script's held keys come from its key events.
-        int virtualKey = VirtualKeys.of(key);
-
-        return this.inputScript != null && virtualKey >= 0 && virtualKey < this.keyStates.length && this.keyStates[virtualKey] != 0;
+        return this.isWindowKeyDown(key);
     }
 
     private int getPlayerColor(int owner) {
@@ -2151,7 +2077,7 @@ public final class Main {
         CursorSurface surface = this.cursorSurface;
 
         if (surface == null) {
-            surface            = this.requireHostWindow().createCursorSurface();
+            surface            = this.requireSceneClient().getCursor();
             this.cursorSurface = surface;
         }
 
@@ -2203,117 +2129,57 @@ public final class Main {
 
 
     /**
-     * Creates the window and its OpenGL context on the engine host ({@link ClientHost}), runs the host's frame loop over {@link #runFrame} until
-     * the window closes or the frame limit ends it, and releases the client resources in reverse order.
+     * Opens the client on the engine client: takes its window, its graphics device and its pointer, creates the world renderer, the shared
+     * upload context and the frame timing, and installs the text input and the file drop of the window. The engine client shell runs the frames
+     * ({@link #update}, {@link #draw}) and presents them.
      *
-     * @throws IOException           if a screenshot cannot be written, a bounded replay load fails or a smoke run cannot load unit images
-     * @throws IllegalStateException if the windowing library cannot be initialized or cannot create the client window
+     * @param client the engine client
+     * @throws IOException if the world renderer cannot be created
      */
-    private void run() throws IOException {
+    void open(@NotNull SceneClient client) throws IOException {
         // Set the archive locale before opening maps. The configured language takes effect on the next startup; languages other than enUS, deDE,
         // esES, frFR and itIT use enUS for map archives.
         MpqArchive.setLocale(MpqArchive.toStormLocale(this.getTextLocale()));
 
         this.simulationWatchdog.setStallListener(() -> this.replayWriter.saveStalled(this.session));
 
-        ClientHost host = this.platform.createHost();
+        HostWindow mainWindow = client.getDisplay().getWindow();
+        GraphicsDevice device = mainWindow.getGraphicsDevice();
 
-        this.clientHost = host;
+        this.sceneClient = client;
+        this.hostWindow  = mainWindow;
 
-        try {
-            // A visible window's size is in the units of its monitor's display scale. A hidden (screenshot) window has no frame, so that a
-            // screen-sized client area is not cut by the frame, and is sized in pixels at its own display scale (--content-scale).
-            boolean hidden = this.options.isHidden();
-            float hiddenScale = hidden ? this.options.getContentScale() : 1;
-            WindowSettings settings = WindowSettings.builder(WINDOW_TITLE,
-                                                             Math.round(this.options.getWindowWidth() * hiddenScale),
-                                                             Math.round(this.options.getWindowHeight() * hiddenScale))
-                                                    .setMinimumSize(MINIMUM_WINDOW_WIDTH, MINIMUM_WINDOW_HEIGHT)
-                                                    .setDecorated(!hidden)
-                                                    .setScaledToMonitor(!hidden)
-                                                    .build();
-            HostWindow mainWindow = host.createWindow(settings);
+        this.applyVsync();
 
-            this.hostWindow = mainWindow;
+        // A graphics context that shares the window's objects: the HD image set uploads its load there on a thread of its own, overlapping
+        // the render thread's work (null if it cannot be created: uploads stay here).
+        this.uploadContext = device.createSharedContext();
+        this.renderer      = new WorldRenderer(device);
+        this.frameTiming   = FramePhaseUtils.open(this.options.getInstallLayout(), device);
 
-            GraphicsDevice device = mainWindow.getGraphicsDevice();
+        this.updateDimensions();
+        this.installTextInput();
+        this.applyWindowMode();
 
-            this.applyVsync();
+        LOGGER.debug("GRAPHICS: " + device.getCapabilities().getDescription());
 
-            // A graphics context that shares the window's objects: the HD image set uploads its load there on a thread of its own, overlapping
-            // the render thread's work (null if it cannot be created: uploads stay here).
-            this.uploadContext = device.createSharedContext();
-            this.renderer      = new WorldRenderer(device);
-            this.frameTiming   = FramePhaseUtils.open(this.options.getInstallLayout(), device);
-
-            this.updateDimensions();
-            this.installCallbacks();
-
-            if (this.options.getInputScript() != null) {
-                this.inputScript = InputScript.load(this.options.getInputScript());
-            }
-
-            if (!this.options.isHidden()) {
-                mainWindow.center();
-
-                this.applyWindowMode();
-                mainWindow.show();
-            }
-
-            LOGGER.debug("GRAPHICS: " + device.getCapabilities().getDescription());
-
-            this.renderedFrames    = 0;
-            this.previousFrameTime = host.getTime();
-
-            host.run(mainWindow, new HostApplication() {
-                /**
-                 * Called at the start of every frame, before the window events are polled.
-                 */
-                @Override
-                public void beginFrame() {
-                    if (Main.this.frameTiming != null && !Main.this.presentSkipped) {
-                        Main.this.frameTiming.beginFrame();
-                    }
-                }
-
-                /**
-                 * Runs one frame: input, simulation, drawing and presenting.
-                 *
-                 * @return what the frame did
-                 * @throws IOException if the frame cannot read or write a file it needs
-                 */
-                @Override
-                public @NotNull FrameResult runFrame() throws IOException {
-                    return Main.this.runFrame(host);
-                }
-
-                /**
-                 * Returns the frame rate limit of the frame just run. It is read after {@link #runFrame} returned a presented frame.
-                 *
-                 * @return the frames per second the host paces to, or {@code 0} to present without waiting (for example while the display's vertical sync paces the frames)
-                 */
-                @Override
-                public int getFrameRateLimit() {
-                    return Main.this.getFrameRateLimit();
-                }
-            });
-
-            this.finishRun();
-        } finally {
-            this.closeRun(host);
-        }
+        this.renderedFrames    = 0;
+        this.previousFrameTime = this.getHostSeconds();
     }
 
     /**
-     * Runs one frame of the client's frame loop ({@link ClientHost#run}): input, loading, simulation, drawing, screenshots and the present.
+     * Runs one frame of the client: input, loading, simulation, drawing into the frame target and screenshots; the engine client shell
+     * presents the frame afterwards.
      *
-     * @param host the host
-     * @return {@link FrameResult#SKIPPED} for a frame that presented nothing (loading, a minimized window), {@link FrameResult#LAST} for the frame that ends the run, {@link FrameResult#PRESENTED} otherwise
+     * @return {@code true} for the frame that ends the run, {@code false} otherwise
      * @throws IOException if a screenshot cannot be written or a bounded replay load fails
      */
-    private @NotNull FrameResult runFrame(@NotNull ClientHost host) throws IOException {
+    boolean update() throws IOException {
+        if (this.frameTiming != null && !this.presentSkipped) {
+            this.frameTiming.beginFrame();
+        }
+
         this.refreshPointer();
-        this.advanceInputScript();
 
         this.interfaceTicksDue = this.session == null
                                  ? 0
@@ -2337,12 +2203,20 @@ public final class Main {
         this.requireRenderer().setShadowStacking(this.options.getGraphicsSettings().isShadowStacking());
         this.renderer.setSdFilterMode(this.options.getGraphicsSettings().getSdFilterMode());
 
+        if (this.pendingReplay != null && !this.replayLoadingShown) {
+            // The frame before the load shows the loading caption; the next frame loads.
+            this.drawFrame("Loading " + this.pendingReplay.getFileName());
+            this.presentFrame();
+            this.replayLoadingShown = true;
+
+            return false;
+        }
+
         if (this.pendingReplay != null) {
             Path replayPath = this.pendingReplay;
 
-            this.pendingReplay = null;
-            this.drawFrame("Loading " + replayPath.getFileName());
-            this.presentFrame();
+            this.pendingReplay      = null;
+            this.replayLoadingShown = false;
             // A game started before the image set of the selected graphics was loaded (--ums, --replay): its load is queued now and runs on the
             // loading screen after the map loads below, with the images the game data's mods add.
             this.ensureImageSet();
@@ -2358,7 +2232,7 @@ public final class Main {
                 this.automaticPlaybackStarted = true;
             }
 
-            this.previousFrameTime = host.getTime();
+            this.previousFrameTime = this.getHostSeconds();
         }
 
         if (this.updateLoading()) {
@@ -2366,12 +2240,12 @@ public final class Main {
                 this.frameTiming.endFrame(this.session == null ? -1 : (int) this.requireSession().getLastCompletedFrame());
             }
 
-            this.previousFrameTime = host.getTime();
+            this.previousFrameTime = this.getHostSeconds();
 
-            return FrameResult.SKIPPED;
+            return false;
         }
 
-        double currentTime = host.getTime();
+        double currentTime = this.getHostSeconds();
         long updateStart = System.nanoTime();
 
         this.debugPanel.recordFrame(updateStart);
@@ -2393,21 +2267,19 @@ public final class Main {
         }
 
         if (this.framebufferWidth == 0 || this.framebufferHeight == 0) {
-            host.waitEvents(ICONIFIED_WINDOW_WAIT_SECONDS);
-
-            return FrameResult.SKIPPED;
+            return false;
         }
 
         if (this.loading.isLoading()) {
             // A graphics change during this frame's input (F5, the options, /graphics) started a load: the next iteration draws its first
             // loading frame instead of building the HD scene on a set still loading.
-            return FrameResult.SKIPPED;
+            return false;
         }
 
         if (!this.presentThrottle.takePresentDue(UiClockUtils.getHostTimeMilliseconds())) {
             this.presentSkipped = true;
 
-            return FrameResult.SKIPPED;
+            return false;
         }
 
         this.drawFrame(null);
@@ -2441,8 +2313,42 @@ public final class Main {
             this.frameTiming.endFrame(this.session == null ? -1 : (int) this.requireSession().getLastCompletedFrame());
         }
 
-        // The host paces after the timing record and before the next beginFrame, so the wait is in no measured phase.
-        return lastFrame ? FrameResult.LAST : FrameResult.PRESENTED;
+        // The shell paces after the timing record and before the next frame, so the wait is in no measured phase.
+        return lastFrame;
+    }
+
+    /**
+     * Shows the frame drawn into the frame target on the engine client's canvas, over the whole surface.
+     *
+     * @param canvas the engine client's canvas, begun on the window
+     */
+    void draw(@NotNull Canvas canvas) {
+        Texture texture = this.frameTexture;
+
+        if (texture != null) {
+            canvas.drawTexture(texture, 0, 0, canvas.getWidth(), canvas.getHeight(), OPAQUE_WHITE_COLOR);
+        }
+    }
+
+    /**
+     * Hands an input event of the engine client to the client: its pointer position converted from the logical units of the client's surface
+     * to framebuffer pixels, which the client's screens work in.
+     *
+     * @param event the event, its pointer position in logical units
+     */
+    void handleInput(@NotNull InputEvent event) {
+        SceneClient client = this.sceneClient;
+        UiSurface surface = client == null ? null : client.getSurface();
+        InputEvent routed = event;
+
+        if (surface != null && !surface.isPixelExact() && (event.isPointerEvent() || event.getType() == InputEvent.Type.WHEEL_SCROLLED)) {
+            float scaleX = surface.getFramebufferWidth() / (float) surface.getWidth();
+            float scaleY = surface.getFramebufferHeight() / (float) surface.getHeight();
+
+            routed = event.createAt(event.getX() * scaleX, event.getY() * scaleY);
+        }
+
+        this.dispatchInput(routed);
     }
 
     /**
@@ -2451,7 +2357,7 @@ public final class Main {
      *
      * @throws IOException if a screenshot cannot be written or a smoke run could not load unit images
      */
-    private void finishRun() throws IOException {
+    void finishRun() throws IOException {
         this.replayWriter.saveAtEnd(this.session);
 
         ClientSession finished = this.session;
@@ -2484,12 +2390,10 @@ public final class Main {
     }
 
     /**
-     * Ends a run, also after a failure: restores the pointer speed, saves the live game's replay and releases the client resources in reverse order,
-     * the GL objects before the host's windows and the windowing library ({@link ClientHost#close}).
-     *
-     * @param host the host
+     * Ends a run, also after a failure: restores the pointer speed, saves the live game's replay and releases the client resources in reverse
+     * order; the window and its pointer belong to the engine client.
      */
-    private void closeRun(@NotNull ClientHost host) {
+    void close() {
         try {
             this.pointerSpeed.restore();
         } catch (RuntimeException exception) {
@@ -2511,12 +2415,12 @@ public final class Main {
                 this::closeImageSet,
                 this.worldSkin::closeClassicScene,
                 this::closeConsole,
-                () -> closeResource(this.cursorSurface),
                 () -> closeResource(this.clientContext),
                 () -> closeResource(this.renderer),
+                () -> closeResource(this.frameTarget),
+                () -> closeResource(this.frameTexture),
                 () -> closeResource(this.uploadContext),
-                () -> closeResource(this.session),
-                host::close
+                () -> closeResource(this.session)
         );
     }
 
@@ -2574,12 +2478,7 @@ public final class Main {
         return path.resolveSibling(name.replace("%d", Long.toString(frame)));
     }
 
-    private void installCallbacks() {
-        WindowInput windowInput = this.requireHostWindow().createInput(this::dispatchInput, this.doubleClicks, UiClockUtils::getHostTimeMilliseconds);
-
-        windowInput.setSurfaceSize(this.windowWidthResult[0], this.windowHeightResult[0], this.framebufferWidth, this.framebufferHeight);
-        this.input = windowInput;
-
+    private void installTextInput() {
         InputMethod.install(this.requireHostWindow().getTextInputMethod(), new InputMethod.Sink() {
             /**
              * Sends a keyboard event.
@@ -2676,18 +2575,17 @@ public final class Main {
     }
 
     /**
-     * Refreshes the window pointer each frame unless a fixed pointer or input script owns its position.
+     * Refreshes the window pointer each frame unless a fixed pointer owns its position.
      */
     private void refreshPointer() {
-        WindowInput windowInput = this.input;
+        HostWindow window = this.hostWindow;
 
-        if (this.pointerFixed || this.inputScript != null || this.options.isHidden() || windowInput == null) {
+        if (this.pointerFixed || this.options.isHidden() || window == null) {
             return;
         }
 
-        HostWindow window = this.requireHostWindow();
-        float x = windowInput.toFramebufferX(window.getPointerX());
-        float y = windowInput.toFramebufferY(window.getPointerY());
+        float x = (float) (window.getPointerX() * this.framebufferWidth / Math.max(1, this.windowWidthResult[0]));
+        float y = (float) (window.getPointerY() * this.framebufferHeight / Math.max(1, this.windowHeightResult[0]));
 
         if (!this.pointerKnown || x != this.pointerHorizontal || y != this.pointerVertical) {
             this.dispatchPointer(x, y);
@@ -2741,113 +2639,41 @@ public final class Main {
     }
 
     /**
-     * Feeds the test-only input script's events of this client frame through the window's input paths.
+     * Creates the frame target of the framebuffer's size when the size changed, and hands it to the renderers: every drawing of the frame
+     * that went to the window goes into it.
      */
-    private void advanceInputScript() {
-        InputScript script = this.inputScript;
+    private void updateFrameTarget() {
+        Texture texture = this.frameTexture;
 
-        if (script == null || script.isFinished()) {
+        if (this.framebufferWidth <= 0 || this.framebufferHeight <= 0 ||
+            texture != null && texture.getWidth() == this.framebufferWidth && texture.getHeight() == this.framebufferHeight) {
             return;
         }
 
-        script.advance(this.inputScriptFrame++, new InputScript.Sink() {
-            /**
-             * @return the framebuffer width
-             */
-            @Override
-            public int getFramebufferWidth() {
-                return Main.this.framebufferWidth;
-            }
+        GraphicsDevice device = this.requireHostWindow().getGraphicsDevice();
+        RenderTarget target = this.frameTarget;
 
-            /**
-             * @return the framebuffer height
-             */
-            @Override
-            public int getFramebufferHeight() {
-                return Main.this.framebufferHeight;
-            }
+        if (target == null) {
+            target           = device.createRenderTarget();
+            this.frameTarget = target;
+        }
 
-            /**
-             * Handles a scripted key event.
-             *
-             * @param event the key press, repeat or release
-             */
-            @Override
-            public void onKeyEvent(@NotNull InputEvent event) {
-                Main.this.dispatchKey(event);
-            }
+        Texture created = device.createTexture(this.framebufferWidth, this.framebufferHeight, TextureFormat.RGBA8, TextureSampling.NEAREST);
 
-            /**
-             * Handles a scripted character input.
-             *
-             * @param codePoint the typed code point
-             */
-            @Override
-            public void onCharacterTyped(int codePoint) {
-                Main.this.getActiveState().onInput(InputEvent.createCharacterTyped(codePoint));
-            }
+        target.setColorTarget(FRAME_COLOR_TARGET, created);
 
-            /**
-             * Moves the pointer to the scripted framebuffer position.
-             *
-             * @param horizontal the framebuffer column
-             * @param vertical   the framebuffer row
-             */
-            @Override
-            public void onPointerMoved(float horizontal, float vertical) {
-                Main.this.dispatchPointer(horizontal, vertical);
-            }
+        if (texture != null) {
+            texture.close();
+        }
 
-            /**
-             * Handles a scripted pointer button event.
-             *
-             * @param button    the button
-             * @param pressed   whether the button goes down, else up
-             * @param modifiers the modifier mask ({@link KeyModifier#getMask()} bits)
-             */
-            @Override
-            public void onPointerButton(@NotNull PointerButton button, boolean pressed, int modifiers) {
-                float x = Main.this.pointerHorizontal;
-                float y = Main.this.pointerVertical;
+        this.frameTexture = created;
+        this.requireRenderer().setFrameTarget(target);
 
-                if (pressed) {
-                    long time = UiClockUtils.getHostTimeMilliseconds();
-                    boolean doublePress = Main.this.doubleClicks.press(button, time, Math.round(x), Math.round(y));
+        InterfaceRenderer interfaceRenderer = this.getInterfaceRenderer();
 
-                    Main.this.dispatchButton(InputEvent.createButtonPressed(button, modifiers, x, y, doublePress));
-                } else {
-                    Main.this.dispatchButton(InputEvent.createButtonReleased(button, modifiers, x, y));
-                }
-            }
-
-            /**
-             * Handles a scripted vertical wheel movement.
-             *
-             * @param offset the vertical wheel offset
-             */
-            @Override
-            public void onWheelScrolled(double offset) {
-                Main.this.getActiveState().onInput(InputEvent.createWheelScrolled(0, offset, Main.this.pointerHorizontal, Main.this.pointerVertical));
-            }
-
-            /**
-             * Saves the next drawn frame to the requested PNG file.
-             *
-             * @param file the PNG the next drawn frame is saved to
-             */
-            @Override
-            public void captureNext(@NotNull Path file) {
-                Main.this.pendingShot = Main.this.options.getInstallLayout().resolveUserPath(file);
-            }
-
-            /**
-             * Closes the client as the window's close button does.
-             */
-            @Override
-            public void exit() {
-                Main.this.requestWindowClose();
-            }
-        });
+        if (interfaceRenderer != null) {
+            interfaceRenderer.setFrameTarget(target);
+        }
     }
 
     private void updateDimensions() {
@@ -2860,12 +2686,7 @@ public final class Main {
         this.framebufferWidth           = this.framebufferWidthResult[0];
         this.framebufferHeight          = this.framebufferHeightResult[0];
 
-        WindowInput windowInput = this.input;
-
-        if (windowInput != null) {
-            windowInput.setSurfaceSize(this.windowWidthResult[0], this.windowHeightResult[0], this.framebufferWidth, this.framebufferHeight);
-        }
-
+        this.updateFrameTarget();
         this.updateViewSize();
     }
 
@@ -3022,7 +2843,7 @@ public final class Main {
         if (this.clientContext == null) {
             ScrResourceProvider provider = this.resources != null
                                            ? this.resources
-                                           : ScrResourceProvider.open(this.options.requireGameDirectory(), ScrIscriptImporter::readLibrary);
+                                           : ScrResourceProvider.open(this.options.requireGameDirectory());
 
             this.clientContext = ClientContext.open(this.platform, this.requireHostWindow().getGraphicsDevice(),
                                                     this.options.getInstallLayout(), provider,
@@ -3045,7 +2866,7 @@ public final class Main {
      * @return {@code true} if the pointer is over the window, {@code false} otherwise
      */
     private boolean showGlueCursor() {
-        boolean inside = (this.pointerFixed || this.inputScript != null || this.requireHostWindow().isPointerInside()) &&
+        boolean inside = (this.pointerFixed || this.requireHostWindow().isPointerInside()) &&
                          this.pointerHorizontal >= 0 && this.pointerVertical >= 0 && this.pointerHorizontal < this.framebufferWidth &&
                          this.pointerVertical < this.framebufferHeight;
         boolean hardware = this.clientContext != null && this.updateCursorSurface(this.clientContext.getCursor());
@@ -3076,7 +2897,7 @@ public final class Main {
      */
     private boolean updateCursorSurface(@NotNull GameCursor cursor) {
         InterfaceSettings interfaceSettings = this.options.getInterfaceSettings();
-        boolean drawn = this.options.isHidden() || this.inputScript != null || this.pointerFixed || this.options.getScreenshotPath() != null ||
+        boolean drawn = this.options.isHidden() || this.pointerFixed || this.options.getScreenshotPath() != null ||
                         !interfaceSettings.isHardwareCursor() || interfaceSettings.isMouseScaling();
 
         boolean hardware = !drawn && this.getCursorSurface().isAvailable();
@@ -3606,7 +3427,10 @@ public final class Main {
                 loadedSession.setTextTables(client.getTextTables(loadedSession.getLocale()));
                 loadedSession.setMusicRotation(client.getMusicRotation());
                 loadedSession.setAudio(client.getAudio());
-                loadedSession.setHostTickClock(this.platform.getTickClock());
+
+                HostTickClock tickClock = this.platform.getExtras().findTickClock();
+
+                loadedSession.setHostTickClock(tickClock != null ? tickClock : new MonotonicHostTickClock());
                 loadedSession.setSoundDecoder(this.platform.getSoundDecoder());
                 loadedSession.setMessageLayout(MessageAreaUtils.createTextLayout(client.getGameFonts().getFont(InterfaceFonts.NORMAL),
                                                                                  () -> ConsoleLayout.INTERFACE_WIDTH - MESSAGE_TEXT_WIDTH_RESERVE));
@@ -3687,6 +3511,7 @@ public final class Main {
             // The loaded session and renderer are installed before the previous ones close, so a failed close never leaves a closed one in use.
             this.session  = loadedSession;
             this.renderer = loadedRenderer;
+            loadedSession.setPhaseTiming(this.frameTiming);
             this.replayWriter.startSession();
             loadedSession.setSimulationWatchdog(this.simulationWatchdog);
 
@@ -4186,12 +4011,22 @@ public final class Main {
      * Sets the window's vertical sync from {@link GraphicsSettings} when it changed, at window creation and on every frame after, so that the
      * options' VSync applies at once: hidden windows never wait for the display; adaptive falls back to on where the display cannot tear
      * ({@link HostWindow#setVsync}). A throttled live game turns VSync off until its throttle ends ({@link #presentThrottle}); the option itself
-     * keeps its value.
+     * keeps its value. The frame limit the engine client paces the presented frames to follows {@link #getFrameRateLimit}.
      */
     private void applyVsync() {
         VsyncMode mode = this.options.isHidden() || this.presentThrottle.isActive() ? VsyncMode.OFF : this.options.getGraphicsSettings().getVsyncMode();
 
-        this.requireHostWindow().setVsync(mode);
+        if (mode != this.appliedVsync) {
+            this.requireHostWindow().setVsync(mode);
+            this.appliedVsync = mode;
+        }
+
+        SceneClient client = this.sceneClient;
+        int frameRateLimit = this.getFrameRateLimit();
+
+        if (client != null && client.getDisplay().getFrameLimit() != frameRateLimit) {
+            client.getDisplay().setFrameLimit(frameRateLimit);
+        }
     }
 
     /**
@@ -4215,6 +4050,20 @@ public final class Main {
         }
 
         return limit;
+    }
+
+    /**
+     * @return the engine client the client runs on
+     * @throws IllegalStateException if the client is not open yet
+     */
+    private @NotNull SceneClient requireSceneClient() {
+        SceneClient current = this.sceneClient;
+
+        if (current == null) {
+            throw Exceptions.newIllegalStateException("The client is not open.");
+        }
+
+        return current;
     }
 
     /**
@@ -4385,12 +4234,19 @@ public final class Main {
     }
 
     /**
-     * @return the host clock ({@link ClientHost#getTime}) in milliseconds, or {@code 0} before the run starts
+     * @return the engine client's clock in milliseconds, or {@code 0} before the client is open
      */
     private long getHostClockMilliseconds() {
-        ClientHost host = this.clientHost;
+        SceneClient client = this.sceneClient;
 
-        return host == null ? 0 : (long) (host.getTime() * MILLISECONDS_PER_SECOND);
+        return client == null ? 0 : client.getTime();
+    }
+
+    /**
+     * @return the monotonic host time in seconds that the input updates measure their elapsed time with
+     */
+    private double getHostSeconds() {
+        return System.nanoTime() / NANOSECONDS_PER_SECOND;
     }
 
     /**
@@ -5166,8 +5022,8 @@ public final class Main {
      * arrow. The present draws the placed cursor ({@link #composeFrame}).
      */
     private void placeGameCursor() {
-        // The window's focus loss ends the running drag; hidden and input-script runs have no window focus.
-        boolean focused = !this.options.isHidden() && this.inputScript == null && this.isWindowFocused();
+        // The window's focus loss ends the running drag; hidden runs have no window focus.
+        boolean focused = !this.options.isHidden() && this.isWindowFocused();
 
         if (this.windowFocused && !focused) {
             this.gameClientState.cancelPointerCapture();
@@ -5176,7 +5032,7 @@ public final class Main {
         this.windowFocused = focused;
         this.gameClientState.moveInterfacePointer();
 
-        boolean inView = (this.pointerFixed || this.inputScript != null || this.requireHostWindow().isPointerInside()) &&
+        boolean inView = (this.pointerFixed || this.requireHostWindow().isPointerInside()) &&
                          this.pointerHorizontal >= 0 && this.pointerVertical >= 0 && this.pointerHorizontal < this.viewWidth &&
                          this.pointerVertical < this.viewHeight;
 
@@ -6493,7 +6349,7 @@ public final class Main {
     private void fillKeystrokeHelp() {
         GameMenu menu = this.gameMenu;
         ScrDialog dialog = menu == null ? null : menu.getDialog();
-        DialogControl control = dialog == null ? null : ScrDialogControlUtils.findControl(dialog.getDefinition(), KeystrokeHelp.LIST);
+        ControlDefinition control = dialog == null ? null : ScrDialogControlUtils.findControl(dialog.getDefinition(), KeystrokeHelp.LIST);
 
         if (control == null || this.session == null || this.consoleView == null) {
             return;
@@ -6585,7 +6441,7 @@ public final class Main {
     private void setTipText(int number) {
         GameMenu menu = this.gameMenu;
         ScrDialog dialog = menu == null ? null : menu.getDialog();
-        DialogControl control = dialog == null ? null : ScrDialogControlUtils.findControl(dialog.getDefinition(), GameMenu.TIP_TEXT);
+        ControlDefinition control = dialog == null ? null : ScrDialogControlUtils.findControl(dialog.getDefinition(), GameMenu.TIP_TEXT);
 
         if (control == null || this.session == null || this.consoleView == null) {
             return;
@@ -6787,7 +6643,7 @@ public final class Main {
         menu.openPage(GameMenu.Page.CHAT_HISTORY);
 
         ScrDialog dialog = menu.getDialog();
-        DialogControl control = dialog == null ? null : ScrDialogControlUtils.findControl(dialog.getDefinition(), CHAT_HISTORY_LIST);
+        ControlDefinition control = dialog == null ? null : ScrDialogControlUtils.findControl(dialog.getDefinition(), CHAT_HISTORY_LIST);
 
         if (control == null) {
             return;
@@ -6811,8 +6667,8 @@ public final class Main {
             return;
         }
 
-        DialogKey move = switch (key) {
-            case PAGE_UP, PAGE_DOWN, END, HOME, UP, DOWN -> DialogKey.find(key);
+        UiKey move = switch (key) {
+            case PAGE_UP, PAGE_DOWN, END, HOME, UP, DOWN -> UiKey.find(key);
             default -> null;
         };
 
@@ -7327,7 +7183,7 @@ public final class Main {
             return;
         }
 
-        if (this.options.isHidden() && this.inputScript == null) {
+        if (this.options.isHidden()) {
             this.endLiveGame();
 
             return;
@@ -7346,8 +7202,8 @@ public final class Main {
             return;
         }
 
-        // A hidden smoke run ends with its game; a scripted hidden run goes on to the score screen as a player would.
-        if (this.options.isHidden() && this.inputScript == null) {
+        // A hidden smoke run ends with its game.
+        if (this.options.isHidden()) {
             this.endLiveGame();
 
             return;
@@ -7568,7 +7424,11 @@ public final class Main {
             this.fullscreenMode = mode;
         }
 
-        current.setDisplayMode(displayMode, this.options.getWindowWidth(), this.options.getWindowHeight());
+        SceneClient client = this.sceneClient;
+
+        if (client != null) {
+            client.getDisplay().setDisplayMode(displayMode);
+        }
     }
 
     /**
@@ -8082,7 +7942,7 @@ public final class Main {
         // An input script drives the pointer of a hidden window, which never has the focus. No edge scroll from a position never reported, or from a
         // cursor outside the client area (an unconfined cursor off the window does not scroll).
         boolean inWindow = (this.pointerFixed || this.pointerKnown) &&
-                           (this.pointerFixed || this.inputScript != null || this.isWindowFocused()) &&
+                           (this.pointerFixed || this.isWindowFocused()) &&
                            this.pointerHorizontal >= 0 && this.pointerVertical >= 0 && this.pointerHorizontal < this.viewWidth &&
                            this.pointerVertical < this.viewHeight;
         int pointerX = (int) Math.floor(this.gameViewport.toInterfaceX(this.pointerHorizontal));
@@ -8528,7 +8388,6 @@ public final class Main {
     private void presentFrame() {
         this.composeFrame();
         this.statusOverlay.recordPresent(System.nanoTime());
-        this.requireHostWindow().present();
 
         this.overlayComposed = false;
         this.frameComposed   = false;
@@ -8618,7 +8477,13 @@ public final class Main {
                 Math.multiplyExact(Math.multiplyExact(this.framebufferWidth, this.framebufferHeight), OverlayPass.RGBA_BYTES)
         );
 
-        this.requireHostWindow().getGraphicsDevice().getWindowTarget().readPixels(0, 0, 0, this.framebufferWidth, this.framebufferHeight, pixels);
+        RenderTarget target = this.frameTarget;
+
+        if (target == null) {
+            throw Exceptions.newIOException("No frame is drawn yet: {0}", path);
+        }
+
+        target.readPixels(FRAME_COLOR_TARGET, 0, 0, this.framebufferWidth, this.framebufferHeight, pixels);
 
         BufferedImage image = new BufferedImage(this.framebufferWidth, this.framebufferHeight, BufferedImage.TYPE_INT_ARGB);
 

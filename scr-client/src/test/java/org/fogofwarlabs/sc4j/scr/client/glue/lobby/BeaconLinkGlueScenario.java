@@ -2,6 +2,9 @@ package org.fogofwarlabs.sc4j.scr.client.glue.lobby;
 
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
+import org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant;
+import org.fogofwarlabs.sc4j.beaconlink.api.community.CommunitySession;
+import org.fogofwarlabs.sc4j.beaconlink.api.community.RecordingBeaconLink;
 import org.fogofwarlabs.sc4j.engine.client.audio.AudioMixer;
 import org.fogofwarlabs.sc4j.engine.client.audio.SilentAudioDevice;
 import org.fogofwarlabs.sc4j.engine.client.display.DisplayScale;
@@ -20,9 +23,7 @@ import org.fogofwarlabs.sc4j.engine.client.render.Texture;
 import org.fogofwarlabs.sc4j.engine.client.render.TextureFormat;
 import org.fogofwarlabs.sc4j.engine.client.render.TextureSampling;
 import org.fogofwarlabs.sc4j.engine.client.video.VideoDecoder;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.FoundRoom;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.CommunitySession;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.RecordingBeaconLink;
+import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
 import org.fogofwarlabs.sc4j.scr.client.BeaconLinkAccess;
 import org.fogofwarlabs.sc4j.scr.client.ClientContext;
 import org.fogofwarlabs.sc4j.scr.client.ReleaseState;
@@ -39,7 +40,6 @@ import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrDialog;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrDialogLayer;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
-import org.fogofwarlabs.sc4j.scr.game.sprite.script.load.ScrIscriptImporter;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -123,7 +123,7 @@ public final class BeaconLinkGlueScenario implements AutoCloseable {
      * @throws IOException if an installed asset cannot be read
      */
     public static @NotNull BeaconLinkGlueScenario open(@NotNull Path root, @NotNull String locale, int width, int height, @NotNull String qualityPrefix,
-                                                       @NotNull CommunitySession community, @NotNull List<@NotNull FoundRoom> rooms) throws IOException {
+                                                       @NotNull CommunitySession community, @NotNull List<@NotNull FoundRoom<LinkParticipant>> rooms) throws IOException {
         return open(root, locale, width, height, qualityPrefix, community, rooms, ACCOUNT_NAME);
     }
 
@@ -143,7 +143,7 @@ public final class BeaconLinkGlueScenario implements AutoCloseable {
      * @throws IOException if an installed asset cannot be read
      */
     public static @NotNull BeaconLinkGlueScenario open(@NotNull Path root, @NotNull String locale, int width, int height, @NotNull String qualityPrefix,
-                                                       @NotNull CommunitySession community, @NotNull List<@NotNull FoundRoom> rooms,
+                                                       @NotNull CommunitySession community, @NotNull List<@NotNull FoundRoom<LinkParticipant>> rooms,
                                                        @Nullable String accountName) throws IOException {
         return open(root, locale, width, height, qualityPrefix, community, rooms, accountName, UNKNOWN_RELEASE);
     }
@@ -165,7 +165,7 @@ public final class BeaconLinkGlueScenario implements AutoCloseable {
      * @throws IOException if an installed asset cannot be read
      */
     public static @NotNull BeaconLinkGlueScenario open(@NotNull Path root, @NotNull String locale, int width, int height, @NotNull String qualityPrefix,
-                                                       @NotNull CommunitySession community, @NotNull List<@NotNull FoundRoom> rooms,
+                                                       @NotNull CommunitySession community, @NotNull List<@NotNull FoundRoom<LinkParticipant>> rooms,
                                                        @Nullable String accountName, @NotNull ReleaseStatus releaseStatus) throws IOException {
         ClientPlatform platform = new LwjglPlatform(VideoDecoder.NONE);
         ClientHost host = platform.createHost();
@@ -196,7 +196,7 @@ public final class BeaconLinkGlueScenario implements AutoCloseable {
 
     private BeaconLinkGlueScenario(@NotNull ClientPlatform platform, @NotNull ClientHost host, @NotNull GraphicsDevice device,
                                    @NotNull Path root, @NotNull String locale, int width, int height,
-                                   @NotNull String qualityPrefix, @NotNull CommunitySession community, @NotNull List<@NotNull FoundRoom> rooms,
+                                   @NotNull String qualityPrefix, @NotNull CommunitySession community, @NotNull List<@NotNull FoundRoom<LinkParticipant>> rooms,
                                    @Nullable String accountName, @NotNull ReleaseStatus releaseStatus) throws IOException {
         this.host   = host;
         this.width  = width;
@@ -213,7 +213,7 @@ public final class BeaconLinkGlueScenario implements AutoCloseable {
                                               layout.getSaveDirectory(), layout.getRecentMapsFile());
         ClientContext opened = ClientContext.open(platform, device,
                                                   layout,
-                                                  ScrResourceProvider.open(ExternalInput.INSTALLATION.getPath(), ScrIscriptImporter::readLibrary),
+                                                  ScrResourceProvider.open(ExternalInput.INSTALLATION.getPath()),
                                                   locale,
                                                   new ClientAudio(new AudioMixer(new SilentAudioDevice(System::nanoTime)), platform.getSoundDecoder(),
                                                                   new SoundSettings()),

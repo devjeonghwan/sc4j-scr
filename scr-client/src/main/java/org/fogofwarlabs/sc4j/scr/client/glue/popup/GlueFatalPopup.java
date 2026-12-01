@@ -1,6 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.glue.popup;
 
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueCanvas;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueContext;
 import org.fogofwarlabs.sc4j.scr.client.glue.GluePopup;
@@ -109,7 +109,7 @@ public final class GlueFatalPopup extends GluePopup {
      * @throws IllegalStateException if the screen is not open
      */
     @Override
-    protected void drawControl(@NotNull GlueCanvas canvas, @NotNull DialogControl control, float left, float top) throws IOException {
+    protected void drawControl(@NotNull GlueCanvas canvas, @NotNull ControlDefinition control, float left, float top) throws IOException {
         int identifier = control.getId();
 
         if (identifier != OK && identifier != MESSAGE && identifier != DETAIL) {

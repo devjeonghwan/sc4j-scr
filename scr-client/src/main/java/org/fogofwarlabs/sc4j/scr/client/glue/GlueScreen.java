@@ -1,20 +1,19 @@
 package org.fogofwarlabs.sc4j.scr.client.glue;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.client.dialog.Control;
-import org.fogofwarlabs.sc4j.engine.client.dialog.DialogStack;
-import org.fogofwarlabs.sc4j.engine.client.dialog.TextEditKey;
-import org.fogofwarlabs.sc4j.engine.client.dialog.TextEditOperation;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.input.KeyModifier;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
 import org.fogofwarlabs.sc4j.engine.client.scene.Scene;
-import org.fogofwarlabs.sc4j.engine.resource.dialog.ControlKind;
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl;
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogDefinition;
-import org.fogofwarlabs.sc4j.engine.resource.dialog.TextAlignment;
+import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogDefinition;
+import org.fogofwarlabs.sc4j.engine.client.ui.model.TextEditKey;
+import org.fogofwarlabs.sc4j.engine.client.ui.model.TextEditOperation;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.*;
+import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrDialogStack;
+import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlKinds;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlType;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogControlUtils;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogImportUtils;
@@ -26,7 +25,6 @@ import org.jetbrains.annotations.Nullable;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
 
@@ -243,7 +241,7 @@ public abstract class GlueScreen implements Scene<GlueContext, GlueCanvas> {
      * @param left    the control's left edge in interface pixels
      * @return the image's left edge in interface pixels
      */
-    protected static float getImageLeft(@NotNull GlueCanvas canvas, @NotNull DialogControl control, GlueCanvas.@NotNull Image image, float left) {
+    protected static float getImageLeft(@NotNull GlueCanvas canvas, @NotNull ControlDefinition control, GlueCanvas.@NotNull Image image, float left) {
         if (!canvas.isHighDefinition()) {
             return left;
         }
@@ -287,8 +285,8 @@ public abstract class GlueScreen implements Scene<GlueContext, GlueCanvas> {
      * @param page the page
      * @return the title's definition
      */
-    protected static @NotNull DialogControl createPageTitle(int id, @NotNull DialogControl page) {
-        return ScrDialogControlUtils.createControl(ScrControlType.LTEXT,
+    protected static @NotNull ControlDefinition createPageTitle(int id, @NotNull ControlDefinition page) {
+        return ScrDialogControlUtils.createControl(ScrControlKinds.of(ScrControlType.LTEXT),
                                                    id,
                                                    page.getX() + PAGE_TITLE_INSET, page.getY(),
                                                    page.getWidth() - BOX_SIDES * PAGE_TITLE_INSET, FRAMED_CONTROL_HEIGHT,
@@ -300,8 +298,8 @@ public abstract class GlueScreen implements Scene<GlueContext, GlueCanvas> {
     /**
      * Creates the definition of a detached control ({@link #bindControl}): the id, no size, no text, no flags (so not shown).
      */
-    private static @NotNull DialogControl createDetachedDefinition(int control) {
-        return new DialogControl(control, ControlKind.PANEL, 0, 0, 0, 0, null, TextAlignment.LEFT, null, Map.of(), List.of());
+    private static @NotNull ControlDefinition createDetachedDefinition(int control) {
+        return ControlDefinition.builder(ScrControlKinds.of(ScrControlType.OTHER)).setId(control).build();
     }
 
     private final @NotNull String dialogName;
@@ -499,7 +497,7 @@ public abstract class GlueScreen implements Scene<GlueContext, GlueCanvas> {
      * @param control an {@code EDITTEXT} definition of the dialog
      * @return {@code true} if the edit control of the definition's id has the keyboard focus, {@code false} otherwise
      */
-    protected final boolean isFocusedEdit(@NotNull DialogControl control) {
+    protected final boolean isFocusedEdit(@NotNull ControlDefinition control) {
         EditControl focused = this.focusedEdit;
 
         return focused != null && focused.getDefinition().getId() == control.getId();
@@ -520,7 +518,7 @@ public abstract class GlueScreen implements Scene<GlueContext, GlueCanvas> {
      * @return the drawn text of the edit control, or an empty string for another control
      * @throws IllegalStateException if the screen is not open
      */
-    protected final @NotNull String getDrawnEditText(@NotNull DialogControl control) {
+    protected final @NotNull String getDrawnEditText(@NotNull ControlDefinition control) {
         EditControl edit = this.findControl(control.getId()) instanceof EditControl found ? found : null;
 
         return edit == null ? "" : edit.getEditText().getDrawnText(edit == this.focusedEdit);
@@ -601,7 +599,7 @@ public abstract class GlueScreen implements Scene<GlueContext, GlueCanvas> {
      * @param control an {@code EDITTEXT} control
      * @return the control's selected font slot
      */
-    protected int getEditFontSlot(@NotNull GlueCanvas canvas, @NotNull DialogControl control) {
+    protected int getEditFontSlot(@NotNull GlueCanvas canvas, @NotNull ControlDefinition control) {
         return canvas.getControlFontSlot(control);
     }
 
@@ -609,7 +607,7 @@ public abstract class GlueScreen implements Scene<GlueContext, GlueCanvas> {
      * @param control an {@code EDITTEXT} control
      * @return the packed color of its text, or {@code 0} for the dialog's color code {@code 2}
      */
-    protected int getEditColor(@NotNull DialogControl control) {
+    protected int getEditColor(@NotNull ControlDefinition control) {
         return 0;
     }
 
@@ -617,7 +615,7 @@ public abstract class GlueScreen implements Scene<GlueContext, GlueCanvas> {
      * @param control an {@code EDITTEXT} control with {@link #FRAMED_FLAG}
      * @return the hint the text field shows in gray while it is empty, or an empty string for none
      */
-    protected @NotNull String getEditHint(@NotNull DialogControl control) {
+    protected @NotNull String getEditHint(@NotNull ControlDefinition control) {
         return "";
     }
 
@@ -625,7 +623,7 @@ public abstract class GlueScreen implements Scene<GlueContext, GlueCanvas> {
      * @param control an {@code EDITTEXT} control with {@link #FRAMED_FLAG}
      * @return the image of the pages' images ({@link GlueCanvas#getWebImage}) the text field shows left of its text, or an empty string for none
      */
-    protected @NotNull String getEditIcon(@NotNull DialogControl control) {
+    protected @NotNull String getEditIcon(@NotNull ControlDefinition control) {
         return "";
     }
 
@@ -633,7 +631,7 @@ public abstract class GlueScreen implements Scene<GlueContext, GlueCanvas> {
      * @param control an {@code EDITTEXT} control with {@link #FRAMED_FLAG}
      * @return the text the field shows before its text (the chat's channel or whisper target), or an empty string for none
      */
-    protected @NotNull String getEditPrefix(@NotNull DialogControl control) {
+    protected @NotNull String getEditPrefix(@NotNull ControlDefinition control) {
         return "";
     }
 
@@ -641,7 +639,7 @@ public abstract class GlueScreen implements Scene<GlueContext, GlueCanvas> {
      * @param control an {@code EDITTEXT} control with {@link #FRAMED_FLAG}
      * @return the packed color of the field's prefix ({@link #getEditPrefix})
      */
-    protected int getEditPrefixColor(@NotNull DialogControl control) {
+    protected int getEditPrefixColor(@NotNull ControlDefinition control) {
         return WebPanelStyleUtils.TEXT;
     }
 
@@ -698,7 +696,7 @@ public abstract class GlueScreen implements Scene<GlueContext, GlueCanvas> {
      * @return {@code true} if the control is drawn, {@code false} otherwise
      * @throws IllegalStateException if the screen is not open
      */
-    protected final boolean isVisible(@NotNull DialogControl control) {
+    protected final boolean isVisible(@NotNull ControlDefinition control) {
         return this.requireDialogState().isVisible(control);
     }
 
@@ -707,7 +705,7 @@ public abstract class GlueScreen implements Scene<GlueContext, GlueCanvas> {
      * @return the control's string: the override, or its content resolved through the control strings
      * @throws IllegalStateException if the screen is not open
      */
-    protected final @NotNull String getControlString(@NotNull DialogControl control) {
+    protected final @NotNull String getControlString(@NotNull ControlDefinition control) {
         return this.requireDialogState().getControlString(control, this.getContext().getControlText()::get);
     }
 
@@ -716,7 +714,7 @@ public abstract class GlueScreen implements Scene<GlueContext, GlueCanvas> {
      * @return the control's drawn string: without the hotkey character of a {@code WS_HOTKEY} string
      * @throws IllegalStateException if the screen is not open
      */
-    protected final @NotNull String getDrawnString(@NotNull DialogControl control) {
+    protected final @NotNull String getDrawnString(@NotNull ControlDefinition control) {
         return this.requireDialogState().getDrawnString(control, this.getContext().getControlText()::get);
     }
 
@@ -777,7 +775,7 @@ public abstract class GlueScreen implements Scene<GlueContext, GlueCanvas> {
      */
     protected final @NotNull EditControl setEditText(int control, @NotNull String text, int maximumLength, @NotNull String rejected) {
         EditText edit = new EditText(text, maximumLength, rejected);
-        DialogControl found = this.requireControl(control);
+        ControlDefinition found = this.requireControl(control);
 
         // Attach the caret timer before replacing the existing edit control.
         edit.attach(this.getContext().getTimers(), this.now);
@@ -894,14 +892,14 @@ public abstract class GlueScreen implements Scene<GlueContext, GlueCanvas> {
 
         this.runtime.setPainter((control, x, y) -> this.drawControl(this.getContext().getCanvas(), control.getDefinition(), x, y));
 
-        for (DialogControl control : this.dialog.getControls()) {
+        for (ControlDefinition control : this.dialog.getControls()) {
             if (ScrDialogControlUtils.getType(control) != ScrControlType.FLCBTN) {
                 continue;
             }
 
             List<GlueVideo> videos = new ArrayList<>();
 
-            for (DialogControl child : control.getChildren()) {
+            for (ControlDefinition child : control.getChildren()) {
                 if (ScrDialogControlUtils.getType(child) != ScrControlType.FLC || ScrDialogControlUtils.getContent(child).isEmpty()) {
                     continue;
                 }
@@ -967,7 +965,7 @@ public abstract class GlueScreen implements Scene<GlueContext, GlueCanvas> {
      * @throws IllegalStateException if the dialog has no such control
      */
     protected final @NotNull ListBox addListBox(int control) {
-        DialogControl found = this.requireControl(control);
+        ControlDefinition found = this.requireControl(control);
         ScrControl replaced = this.requireDialogState().requireControl(found);
         ListBox list = this.requireDialogState().attach(new ListBox(found, this.getDialogSheet()));
 
@@ -995,7 +993,7 @@ public abstract class GlueScreen implements Scene<GlueContext, GlueCanvas> {
      * @throws IllegalStateException if the dialog has no such control
      */
     protected final @NotNull ComboBox addComboBox(int control) {
-        DialogControl found = this.requireControl(control);
+        ControlDefinition found = this.requireControl(control);
 
         return this.requireDialogState().attach(new ComboBox(found, this.getDialogSheet()));
     }
@@ -1008,7 +1006,7 @@ public abstract class GlueScreen implements Scene<GlueContext, GlueCanvas> {
      * @throws IllegalStateException if the dialog has no such control
      */
     protected final @NotNull Slider addSlider(int control) {
-        DialogControl found = this.requireControl(control);
+        ControlDefinition found = this.requireControl(control);
         ScrControl replaced = this.requireDialogState().requireControl(found);
         Slider slider = this.requireDialogState().attach(new Slider(found));
 
@@ -1021,8 +1019,8 @@ public abstract class GlueScreen implements Scene<GlueContext, GlueCanvas> {
         return slider;
     }
 
-    private @NotNull DialogControl requireControl(int control) {
-        DialogControl found = ScrDialogControlUtils.findControl(this.getDialog(), control);
+    private @NotNull ControlDefinition requireControl(int control) {
+        ControlDefinition found = ScrDialogControlUtils.findControl(this.getDialog(), control);
 
         if (found == null) {
             throw Exceptions.newIllegalStateException("{0} has no control {1}.", this.dialogName, control);
@@ -1349,7 +1347,7 @@ public abstract class GlueScreen implements Scene<GlueContext, GlueCanvas> {
         this.drawControls(canvas);
 
         if (this.openComboBox != null) {
-            DialogControl control = this.openComboBox.getDefinition();
+            ControlDefinition control = this.openComboBox.getDefinition();
 
             this.openComboBox.drawList(canvas, this.getDialogLeft() + control.getX(), this.getDialogTop() + control.getY());
         }
@@ -1372,10 +1370,10 @@ public abstract class GlueScreen implements Scene<GlueContext, GlueCanvas> {
     protected void drawControls(@NotNull GlueCanvas canvas) throws IOException {
         float dialogLeft = this.getDialogLeft();
         float dialogTop = this.getDialogTop();
-        List<DialogControl> controls = this.getDialog().getControls();
+        List<ControlDefinition> controls = this.getDialog().getControls();
 
         for (int index = 0; index < controls.size(); index++) {
-            DialogControl control = controls.get(index);
+            ControlDefinition control = controls.get(index);
 
             if (!this.isVisible(control) || this.swish.isControlHidden(this.getDialog(), index)) {
                 continue;
@@ -1401,7 +1399,7 @@ public abstract class GlueScreen implements Scene<GlueContext, GlueCanvas> {
      * @throws IOException           if an image cannot be read
      * @throws IllegalStateException if the screen is not open
      */
-    protected void drawControl(@NotNull GlueCanvas canvas, @NotNull DialogControl control, float left, float top) throws IOException {
+    protected void drawControl(@NotNull GlueCanvas canvas, @NotNull ControlDefinition control, float left, float top) throws IOException {
         this.getPalette();
 
         switch (ScrDialogControlUtils.getType(control)) {
@@ -1483,7 +1481,7 @@ public abstract class GlueScreen implements Scene<GlueContext, GlueCanvas> {
      * @param top     its top edge in interface pixels
      * @throws IllegalStateException if the screen is not open
      */
-    private void drawOptionCheckBox(@NotNull GlueCanvas canvas, @NotNull DialogControl control, float left, float top) {
+    private void drawOptionCheckBox(@NotNull GlueCanvas canvas, @NotNull ControlDefinition control, float left, float top) {
         int identifier = control.getId();
         ScrControl live = this.requireDialogState().requireControl(identifier);
         boolean enabled = live.isEnabled();
@@ -1518,7 +1516,7 @@ public abstract class GlueScreen implements Scene<GlueContext, GlueCanvas> {
     /**
      * @return the font slot of an option radio button or check box: the one the screen set on the control, or the control's selected one
      */
-    private int getLabelFontSlot(@NotNull GlueCanvas canvas, @NotNull DialogControl control) {
+    private int getLabelFontSlot(@NotNull GlueCanvas canvas, @NotNull ControlDefinition control) {
         Integer slot = this.requireDialogState().requireControl(control.getId()).getFontSlot();
 
         return slot != null ? slot : canvas.getControlFontSlot(control);
@@ -1534,7 +1532,7 @@ public abstract class GlueScreen implements Scene<GlueContext, GlueCanvas> {
      * @throws IOException           if an image cannot be read
      * @throws IllegalStateException if the screen is not open
      */
-    private void drawButton(@NotNull GlueCanvas canvas, @NotNull DialogControl control, float left, float top) throws IOException {
+    private void drawButton(@NotNull GlueCanvas canvas, @NotNull ControlDefinition control, float left, float top) throws IOException {
         int identifier = control.getId();
         boolean threeSlice = this.requireDialogState().requireControl(identifier).hasButtonStyle() ||
                              (ScrDialogControlUtils.getFlagBits(control) & ControlPainterUtils.THREE_SLICE_STYLE) != 0;
@@ -1560,7 +1558,7 @@ public abstract class GlueScreen implements Scene<GlueContext, GlueCanvas> {
      * @param top     its top edge in interface pixels
      * @throws IOException if the dialog sheet or the field's icon cannot be read
      */
-    private void drawEditText(@NotNull GlueCanvas canvas, @NotNull DialogControl control, float left, float top) throws IOException {
+    private void drawEditText(@NotNull GlueCanvas canvas, @NotNull ControlDefinition control, float left, float top) throws IOException {
         if (!(this.requireDialogState().requireControl(control) instanceof EditControl edit)) {
             return;
         }
@@ -1597,7 +1595,8 @@ public abstract class GlueScreen implements Scene<GlueContext, GlueCanvas> {
      * @param top     its top edge in interface pixels
      * @throws IOException if the dialog sheet or the icon cannot be read
      */
-    private void drawFramedEditText(@NotNull GlueCanvas canvas, @NotNull DialogControl control, @NotNull EditControl edit, float left, float top) throws IOException {
+    private void drawFramedEditText(@NotNull GlueCanvas canvas, @NotNull ControlDefinition control, @NotNull EditControl edit,
+                                    float left, float top) throws IOException {
         int slot = this.getEditFontSlot(canvas, control);
         int lineSlot = InterfaceFonts.toInputLineBox(slot);
         float line = canvas.getLineHeight(lineSlot, FIELD_LINE_SAMPLE);
@@ -1665,7 +1664,8 @@ public abstract class GlueScreen implements Scene<GlueContext, GlueCanvas> {
      * @param hovered whether the pointer is on the enabled control
      * @throws IOException if the dialog sheet cannot be read
      */
-    protected void drawControlFrame(@NotNull GlueCanvas canvas, @NotNull DialogControl control, float left, float top, boolean hovered) throws IOException {
+    protected void drawControlFrame(@NotNull GlueCanvas canvas, @NotNull ControlDefinition control,
+                                    float left, float top, boolean hovered) throws IOException {
         String sheet = this.getDialogSheet();
 
         canvas.drawBar(sheet,
@@ -1681,7 +1681,7 @@ public abstract class GlueScreen implements Scene<GlueContext, GlueCanvas> {
      * @param control a {@code FLCBTN} or {@code EDITTEXT} control
      * @return {@code true} if the control has {@link #FRAMED_FLAG}, {@code false} otherwise
      */
-    protected boolean isFramed(@NotNull DialogControl control) {
+    protected boolean isFramed(@NotNull ControlDefinition control) {
         return ScrDialogControlUtils.hasFlag(control, FRAMED_FLAG);
     }
 
@@ -1695,7 +1695,7 @@ public abstract class GlueScreen implements Scene<GlueContext, GlueCanvas> {
      * @param top     its top edge in interface pixels
      * @throws IllegalStateException if the screen is not open
      */
-    private void drawFlicButton(@NotNull GlueCanvas canvas, @NotNull DialogControl control, float left, float top) throws IOException {
+    private void drawFlicButton(@NotNull GlueCanvas canvas, @NotNull ControlDefinition control, float left, float top) throws IOException {
         GlueFlicButton button = this.requireDialogState().requireControl(control) instanceof GlueFlicButton flicButton ? flicButton : null;
         boolean hovered = control.getId() == this.requireDialogState().getHoveredId();
 
@@ -1707,7 +1707,7 @@ public abstract class GlueScreen implements Scene<GlueContext, GlueCanvas> {
             boolean highDefinition = canvas.isHighDefinition();
             int index = 0;
 
-            for (DialogControl child : control.getChildren()) {
+            for (ControlDefinition child : control.getChildren()) {
                 if (ScrDialogControlUtils.getType(child) != ScrControlType.FLC || ScrDialogControlUtils.getContent(child).isEmpty()) {
                     continue;
                 }
@@ -1858,7 +1858,7 @@ public abstract class GlueScreen implements Scene<GlueContext, GlueCanvas> {
         this.pointerY = y;
 
         if (this.openComboBox != null) {
-            DialogControl control = this.openComboBox.getDefinition();
+            ControlDefinition control = this.openComboBox.getDefinition();
 
             this.openComboBox.setHoveredItem(this.findComboBoxItem(this.openComboBox,
                                                                    x - this.getDialogLeft() - control.getX(),
@@ -1939,7 +1939,7 @@ public abstract class GlueScreen implements Scene<GlueContext, GlueCanvas> {
 
         if (this.openComboBox != null) {
             ComboBox comboBox = this.openComboBox;
-            DialogControl control = comboBox.getDefinition();
+            ControlDefinition control = comboBox.getDefinition();
             int item = this.findComboBoxItem(comboBox, x - this.getDialogLeft() - control.getX(), y - this.getDialogTop() - control.getY());
             boolean changed = comboBox.pressOpenList(item);
 
@@ -1988,7 +1988,7 @@ public abstract class GlueScreen implements Scene<GlueContext, GlueCanvas> {
         }
 
         if (this.requireDialogState().getPressed() instanceof ListBox list) {
-            DialogControl control = list.getDefinition();
+            ControlDefinition control = list.getDefinition();
             int before = list.getSelection();
 
             this.focusedList = list;
@@ -2003,7 +2003,7 @@ public abstract class GlueScreen implements Scene<GlueContext, GlueCanvas> {
                 }
 
                 if (doublePress) {
-                    DialogControl enterControl = this.requireDialogState().findEnterControl();
+                    ControlDefinition enterControl = this.requireDialogState().findEnterControl();
 
                     if (enterControl != null) {
                         this.onActivate(enterControl.getId());
@@ -2103,7 +2103,7 @@ public abstract class GlueScreen implements Scene<GlueContext, GlueCanvas> {
         }
 
         // Release through the dialog stack; sliders handle value changes separately.
-        DialogStack.Target<DialogControl, ScrDialogLayer> released = this.getContext().getDialogStack().release(x, y);
+        ScrDialogStack.Target released = this.getContext().getDialogStack().release(x, y);
 
         if (released == null || released.getLayer() != this.layer || released.getControl() == null ||
             this.requireDialogState().requireControl(released.getControl()) instanceof Slider) {
@@ -2174,8 +2174,8 @@ public abstract class GlueScreen implements Scene<GlueContext, GlueCanvas> {
             return;
         }
 
-        DialogControl control = this.requireDialogState().findKeyControl(key, key == KEY_ESCAPE, key == KEY_ENTER,
-                                                                         this.getContext().getControlText()::get);
+        ControlDefinition control = this.requireDialogState().findKeyControl(key, key == KEY_ESCAPE, key == KEY_ENTER,
+                                                                             this.getContext().getControlText()::get);
 
         if (control == null) {
             return;
@@ -2252,7 +2252,7 @@ public abstract class GlueScreen implements Scene<GlueContext, GlueCanvas> {
      * @throws IllegalStateException if the screen is not open
      */
     private boolean slide(@NotNull Slider slider, float x, boolean press) {
-        DialogControl control = slider.getDefinition();
+        ControlDefinition control = slider.getDefinition();
         float offsetX = x - this.getDialogLeft() - this.requireDialogState().requireControl(control.getId()).getShift() - control.getX();
 
         return press ? slider.press(offsetX) : slider.dragTo(offsetX);
@@ -2287,7 +2287,7 @@ public abstract class GlueScreen implements Scene<GlueContext, GlueCanvas> {
         ScrDialog opened = this.runtime;
         boolean editing = false;
 
-        for (Control control : opened == null ? List.<Control>of() : opened.getAllControls()) {
+        for (Widget control : opened == null ? List.<Widget>of() : opened.getAllWidgets()) {
             if (control instanceof EditControl edit) {
                 edit.getEditText().detach();
                 editing = true;

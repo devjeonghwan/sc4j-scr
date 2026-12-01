@@ -1,11 +1,11 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.dialog;
 
-import org.fogofwarlabs.sc4j.engine.client.dialog.TextEditKey;
 import org.fogofwarlabs.sc4j.engine.client.host.NoTextInputMethod;
 import org.fogofwarlabs.sc4j.engine.client.host.TextComposition;
 import org.fogofwarlabs.sc4j.engine.client.host.TextCompositionListener;
 import org.fogofwarlabs.sc4j.engine.client.host.TextInputMethod;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
+import org.fogofwarlabs.sc4j.engine.client.ui.model.TextEditKey;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;

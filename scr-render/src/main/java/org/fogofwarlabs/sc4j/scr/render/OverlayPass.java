@@ -135,6 +135,7 @@ public final class OverlayPass implements AutoCloseable {
                                                                frag_index = mode != 2 && vertexIndex >= 0.0 ? vec4(vertexIndex / 255.0, 0.0, 0.0, coverage) : vec4(0.0);
                                                            }
                                                            """;
+    private static final @NotNull ShaderSource SHADER_SOURCE = new ShaderSource(ShaderLanguage.GLSL_330, VERTEX_SHADER, FRAGMENT_SHADER);
 
     /**
      * Returns the native level of explored tiles that are not visible: half of the level of visible tiles.
@@ -195,7 +196,7 @@ public final class OverlayPass implements AutoCloseable {
 
         GraphicsDevice device = world.getDevice();
 
-        this.program            = device.createShaderProgram(SHADER_PROGRAM_NAME, VERTEX_SHADER, FRAGMENT_SHADER);
+        this.program            = device.createShaderProgram(SHADER_PROGRAM_NAME, SHADER_SOURCE);
         this.modeUniform        = this.program.getIntUniform(MODE_UNIFORM);
         this.framebufferUniform = this.program.getVector2Uniform(FRAMEBUFFER_SIZE_UNIFORM);
         this.program.getIntUniform(OVERLAY_TEXTURE_UNIFORM).set(0);

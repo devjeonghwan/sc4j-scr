@@ -1,10 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.client.glue;
 
-import org.fogofwarlabs.sc4j.engine.client.dialog.DialogStack;
-import org.fogofwarlabs.sc4j.engine.client.dialog.TextClipboard;
+import org.fogofwarlabs.sc4j.beaconlink.chat.ChannelChat;
 import org.fogofwarlabs.sc4j.engine.client.host.HostWindow;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.chat.ChannelChat;
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl;
+import org.fogofwarlabs.sc4j.engine.client.ui.model.TextClipboard;
 import org.fogofwarlabs.sc4j.scr.client.BeaconLinkAccess;
 import org.fogofwarlabs.sc4j.scr.client.ClientContext;
 import org.fogofwarlabs.sc4j.scr.client.ClientPlayer;
@@ -14,7 +12,7 @@ import org.fogofwarlabs.sc4j.scr.client.extension.ScrTextPresenter;
 import org.fogofwarlabs.sc4j.scr.client.glue.campaign.CampaignMissionNames;
 import org.fogofwarlabs.sc4j.scr.client.glue.lobby.ChannelChatTexts;
 import org.fogofwarlabs.sc4j.scr.client.glue.lobby.RoomFilter;
-import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrDialogLayer;
+import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrDialogStack;
 import org.fogofwarlabs.sc4j.scr.client.ui.portrait.PortraitTables;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.GluText;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.ShownTextUtils;
@@ -142,7 +140,7 @@ public final class GlueContext {
     /**
      * @return the client's one list of open dialogs: the glue screen and its popups, and over a game the console dialogs
      */
-    public @NotNull DialogStack<DialogControl, ScrDialogLayer> getDialogStack() {
+    public @NotNull ScrDialogStack getDialogStack() {
         return this.client.getDialogStack();
     }
 

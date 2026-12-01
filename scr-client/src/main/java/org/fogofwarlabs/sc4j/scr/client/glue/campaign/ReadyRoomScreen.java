@@ -3,8 +3,8 @@ package org.fogofwarlabs.sc4j.scr.client.glue.campaign;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.engine.client.render.Texture;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
 import org.fogofwarlabs.sc4j.engine.client.video.VideoClipDecoder;
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl;
 import org.fogofwarlabs.sc4j.scr.client.glue.*;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.DialogPainter;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrControl;
@@ -242,7 +242,7 @@ public final class ReadyRoomScreen extends GlueScreen {
      * @param text    the text
      * @return the wrapped text height in pixels
      */
-    private static int measureWrappedHeight(@NotNull InterfaceFont font, @NotNull DialogControl control, @NotNull String text) {
+    private static int measureWrappedHeight(@NotNull InterfaceFont font, @NotNull ControlDefinition control, @NotNull String text) {
         List<String> lines = InterfaceText.wrap(font, text, control.getWidth());
 
         return (int) InterfaceText.getLayoutHeight(font, lines, InterfaceText.LEFT | InterfaceText.TOP);
@@ -460,7 +460,7 @@ public final class ReadyRoomScreen extends GlueScreen {
     }
 
     private BriefingSession.@Nullable TextLayout createTextLayout(@NotNull GlueCanvas canvas) {
-        DialogControl textControl = ScrDialogControlUtils.findControl(this.getDialog(), TRANSMISSION_TEXT);
+        ControlDefinition textControl = ScrDialogControlUtils.findControl(this.getDialog(), TRANSMISSION_TEXT);
 
         if (textControl == null) {
             return null;
@@ -634,7 +634,7 @@ public final class ReadyRoomScreen extends GlueScreen {
      * @throws IOException if an image cannot be read
      */
     @Override
-    protected void drawControl(@NotNull GlueCanvas canvas, @NotNull DialogControl control, float left, float top) throws IOException {
+    protected void drawControl(@NotNull GlueCanvas canvas, @NotNull ControlDefinition control, float left, float top) throws IOException {
         int slot = control.getId() - FIRST_PORTRAIT;
 
         if (slot >= 0 && slot < BriefingSession.SLOT_COUNT) {
@@ -680,7 +680,7 @@ public final class ReadyRoomScreen extends GlueScreen {
      * @param shown   the drawn text
      * @return the scroll offset in pixels
      */
-    private int findTransmissionScrollOffset(@NotNull BriefingSession session, @NotNull InterfaceFont font, @NotNull DialogControl control,
+    private int findTransmissionScrollOffset(@NotNull BriefingSession session, @NotNull InterfaceFont font, @NotNull ControlDefinition control,
                                              @NotNull String shown) {
         int offset = session.getTransmissionScrollOffset();
 
@@ -741,7 +741,7 @@ public final class ReadyRoomScreen extends GlueScreen {
         }
     }
 
-    private void drawPortrait(@NotNull GlueCanvas canvas, @NotNull DialogControl control, int slot, float left, float top) throws IOException {
+    private void drawPortrait(@NotNull GlueCanvas canvas, @NotNull ControlDefinition control, int slot, float left, float top) throws IOException {
         BriefingSession session = this.briefing;
 
         if (session == null) {

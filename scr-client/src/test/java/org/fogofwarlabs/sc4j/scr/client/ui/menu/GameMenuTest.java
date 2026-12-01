@@ -1,6 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.menu;
 
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrDialog;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.GluText;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
@@ -114,13 +114,13 @@ final class GameMenuTest {
     }
 
     private static boolean isControlVisible(@NotNull ScrDialog dialog, int identifier) {
-        DialogControl control = dialog.getDefinition().findControl(identifier);
+        ControlDefinition control = dialog.getDefinition().findControl(identifier);
 
         return control != null && dialog.isVisible(control);
     }
 
     private static @NotNull String getDrawnControlText(@NotNull ScrDialog dialog, int identifier, @NotNull GluText controls) {
-        DialogControl control = dialog.getDefinition().findControl(identifier);
+        ControlDefinition control = dialog.getDefinition().findControl(identifier);
 
         Assertions.assertNotNull(control);
 
@@ -315,7 +315,7 @@ final class GameMenuTest {
 
             Assertions.assertNotNull(dialog);
 
-            DialogControl list = dialog.getDefinition().findControl(MESSAGE_LIST);
+            ControlDefinition list = dialog.getDefinition().findControl(MESSAGE_LIST);
 
             Assertions.assertNotNull(list);
             Assertions.assertEquals(ScrControlType.LISTBOX, ScrDialogControlUtils.getType(list));

@@ -1,14 +1,13 @@
 package org.fogofwarlabs.sc4j.scr.client.glue;
 
 import org.fogofwarlabs.sc4j.base.log.Logger;
-import org.fogofwarlabs.sc4j.engine.client.dialog.DialogStack;
-import org.fogofwarlabs.sc4j.engine.client.dialog.TextEditOperation;
 import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
+import org.fogofwarlabs.sc4j.engine.client.input.PointerCapture;
 import org.fogofwarlabs.sc4j.engine.client.render.RenderTarget;
-import org.fogofwarlabs.sc4j.engine.client.scene.SceneStack;
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl;
+import org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher;
+import org.fogofwarlabs.sc4j.engine.client.ui.model.TextEditOperation;
 import org.fogofwarlabs.sc4j.scr.client.ClientContext;
 import org.fogofwarlabs.sc4j.scr.client.TextTables;
 import org.fogofwarlabs.sc4j.scr.client.configuration.ClientSettings;
@@ -25,6 +24,7 @@ import org.fogofwarlabs.sc4j.scr.client.glue.score.GlueResume;
 import org.fogofwarlabs.sc4j.scr.client.glue.score.GlueScoreScreen;
 import org.fogofwarlabs.sc4j.scr.client.glue.score.ScoreScreen;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrDialogLayer;
+import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrDialogStack;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.GluText;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.CampaignMissions;
@@ -86,12 +86,12 @@ public final class GlueInterface implements AutoCloseable {
     }
 
     /**
-     * Follows the switches of the glue's scene stack: the dialog list holds the current screen's layer, the palette identifier is
+     * Follows the switches of the glue's screens: the dialog list holds the current screen's layer, the palette identifier is
      * the current screen's, and the queued screen error shows over a screen once it is open.
      */
-    private final class SceneListener implements SceneStack.Listener<GlueScreen> {
+    private final class SceneListener implements SceneSwitcher.Listener<GlueScreen> {
         /**
-         * Called after a scene became current: the stack opened it and closed the left scene. The new screen's keyboard focus sets the text
+         * Called after a scene became current: the switcher opened it and closed the left scene. The new screen's keyboard focus sets the text
          * input again, which the left screen turned off when it closed.
          *
          * @param previous the left scene, or {@code null} for the first scene
@@ -112,7 +112,7 @@ public final class GlueInterface implements AutoCloseable {
         }
 
         /**
-         * Called when a scene the stack switches to fails to open; the current scene stays.
+         * Called when a scene the switcher switches to fails to open; the current scene stays.
          *
          * @param scene     the scene that failed
          * @param exception what its open threw
@@ -194,23 +194,25 @@ public final class GlueInterface implements AutoCloseable {
         }
 
         /**
-         * Shows an open popup over the current screen as the top modal scene of the glue's scene stack, which updates and draws it.
+         * Shows an open popup over the current screen as the top popup of the glue, which updates and draws it.
          *
          * @param popup the open popup
          */
         @Override
         public void addPopup(@NotNull GlueScreen popup) {
-            GlueInterface.this.stack.addModal(popup);
+            GlueInterface.this.popups.add(popup);
         }
 
         /**
-         * Closes a popup shown with {@link #addPopup}; does nothing if the scene stack closed it already.
+         * Closes a popup shown with {@link #addPopup}; does nothing if the glue closed it already.
          *
          * @param popup the popup
          */
         @Override
         public void closePopup(@NotNull GlueScreen popup) {
-            GlueInterface.this.stack.closeModal(popup);
+            if (GlueInterface.this.popups.remove(popup)) {
+                popup.close();
+            }
         }
     }
 
@@ -336,7 +338,11 @@ public final class GlueInterface implements AutoCloseable {
      * The glue's screens: the current screen, the screen requested next (applied on the next frame) and the title screen kept
      * open when it is left.
      */
-    private final @NotNull SceneStack<GlueContext, GlueCanvas, GlueScreen> stack;
+    private final @NotNull SceneSwitcher<GlueContext, GlueCanvas, GlueScreen> stack;
+    /**
+     * The open popups over the current screen, bottom first: each is updated and drawn after the screen.
+     */
+    private final @NotNull List<@NotNull GlueScreen> popups;
     private boolean exitRequested;
     private @Nullable GlueGameRequest gameRequest;
     private @Nullable String pendingError;
@@ -392,7 +398,8 @@ public final class GlueInterface implements AutoCloseable {
         this.loadingCaption  = null;
         this.loadingProgress = NOT_LOADING;
 
-        this.stack         = new SceneStack<>(this.context, new SceneListener());
+        this.stack         = new SceneSwitcher<>(this.context, new SceneListener(), new PointerCapture());
+        this.popups        = new ArrayList<>();
         this.exitRequested = false;
         this.gameRequest   = null;
         this.pendingError  = null;
@@ -403,7 +410,6 @@ public final class GlueInterface implements AutoCloseable {
         // The resume screen may queue a screen error, which the first screen shows once it is open.
         GlueScreen first = resume == null ? this.titleScreen : this.createResumeScreen(resume);
 
-        this.stack.setInputRouter(this::findInputTarget);
         this.stack.setRetainedScene(this.titleScreen);
         this.stack.start(first);
 
@@ -628,6 +634,10 @@ public final class GlueInterface implements AutoCloseable {
         this.context.getTimers().pump((int) time);
         this.stack.update(time);
 
+        for (int index = 0; index < this.popups.size(); index++) {
+            this.popups.get(index).update(time);
+        }
+
         if (this.getScreen() == this.titleScreen && this.titleScreen.isFinished()) {
             // A run without an account chooses its local ID first.
             GlueNavigator.Destination destination = this.context.hasPlayer() ? GlueNavigator.Destination.MAIN_MENU
@@ -670,6 +680,10 @@ public final class GlueInterface implements AutoCloseable {
 
         try {
             this.stack.draw(this.canvas);
+
+            for (int index = 0; index < this.popups.size(); index++) {
+                this.popups.get(index).draw(this.canvas);
+            }
 
             if (this.loadingProgress != NOT_LOADING) {
                 this.loadingPanel.draw(this.canvas, this.loadingCaption, this.loadingProgress);
@@ -794,7 +808,7 @@ public final class GlueInterface implements AutoCloseable {
                             ? event.createAt(this.canvas.toInterfaceX(event.getX()), this.canvas.toInterfaceY(event.getY()))
                             : event;
 
-        this.stack.handleInput(routed);
+        this.findInputTarget(routed).handleInput(routed);
     }
 
     /**
@@ -807,7 +821,7 @@ public final class GlueInterface implements AutoCloseable {
     }
 
     /**
-     * Finds the screen or popup that takes an input event (the scene stack's input router): a pointer event goes to
+     * Finds the screen or popup that takes an input event: a pointer event goes to
      * {@link #findPointerTarget}, keys, characters and the wheel to {@link #findKeyTarget}.
      *
      * @param event the event, pointer positions in interface coordinates
@@ -826,7 +840,7 @@ public final class GlueInterface implements AutoCloseable {
      * @return the screen or popup that takes the event
      */
     private @NotNull GlueScreen findPointerTarget(float x, float y) {
-        DialogStack.Target<DialogControl, ScrDialogLayer> target = this.context.getDialogStack().findPointerTarget(x, y);
+        ScrDialogStack.Target target = this.context.getDialogStack().findPointerTarget(x, y);
 
         return target != null && target.getLayer() instanceof GlueScreen.ScreenLayer layer ? layer.getScreen() : this.getScreen();
     }
@@ -1077,7 +1091,11 @@ public final class GlueInterface implements AutoCloseable {
     public void close() {
         GlueScreen current = this.getScreen();
 
-        // The current screen closes, then the title screen when it is not the current one.
+        // The popups close, top first, then the current screen, then the title screen when it is not the current one.
+        for (int index = this.popups.size() - 1; index >= 0; index--) {
+            this.popups.remove(index).close();
+        }
+
         this.stack.close();
         this.context.getDialogStack().remove(current.getLayer());
 

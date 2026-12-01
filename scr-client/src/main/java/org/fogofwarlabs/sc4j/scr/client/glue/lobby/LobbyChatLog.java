@@ -2,13 +2,13 @@ package org.fogofwarlabs.sc4j.scr.client.glue.lobby;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.text.TextBoundaryUtils;
-import org.fogofwarlabs.sc4j.engine.client.dialog.TextClipboard;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkAccount;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.LinkPlayer;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.chat.ChannelChat;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.chat.ChatEntry;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.chat.ChatEntryKind;
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl;
+import org.fogofwarlabs.sc4j.beaconlink.api.LinkAccount;
+import org.fogofwarlabs.sc4j.beaconlink.api.LinkPlayer;
+import org.fogofwarlabs.sc4j.beaconlink.chat.ChannelChat;
+import org.fogofwarlabs.sc4j.beaconlink.chat.ChatEntry;
+import org.fogofwarlabs.sc4j.beaconlink.chat.ChatEntryKind;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
+import org.fogofwarlabs.sc4j.engine.client.ui.model.TextClipboard;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrTextPresenter;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueCanvas;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueContext;
@@ -19,6 +19,7 @@ import org.fogofwarlabs.sc4j.scr.client.ui.dialog.EditControl;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.WebPanelStyleUtils;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.WebScrollBar;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.ShownChatText;
+import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlKinds;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlType;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogControlUtils;
 import org.fogofwarlabs.sc4j.scr.render.ui.TrueTypeText;
@@ -267,12 +268,12 @@ final class LobbyChatLog {
      * @param canvas the glue canvas
      * @param page   the chat page
      * @param id     the input's control id, one the page's dialog does not use
-     * @return the created {@link DialogControl} instance
+     * @return the created {@link ControlDefinition} instance
      */
-    static @NotNull DialogControl createInputDefinition(@NotNull GlueCanvas canvas, @NotNull DialogControl page, int id) {
+    static @NotNull ControlDefinition createInputDefinition(@NotNull GlueCanvas canvas, @NotNull ControlDefinition page, int id) {
         int inputHeight = Math.round(canvas.getLineHeight(TEXT, LINE_SAMPLE));
 
-        return ScrDialogControlUtils.createControl(ScrControlType.EDITTEXT,
+        return ScrDialogControlUtils.createControl(ScrControlKinds.of(ScrControlType.EDITTEXT),
                                                    id,
                                                    page.getX(), page.getY() + page.getHeight() - FORM_BOTTOM - inputHeight,
                                                    page.getWidth(), inputHeight,
@@ -288,10 +289,10 @@ final class LobbyChatLog {
      * @param kind the kind of the chat page
      * @param page the chat page
      * @param id   the input's control id, one the page's dialog does not use
-     * @return the created {@link DialogControl} instance
+     * @return the created {@link ControlDefinition} instance
      */
-    static @NotNull DialogControl createFieldInputDefinition(@NotNull Page kind, @NotNull DialogControl page, int id) {
-        return ScrDialogControlUtils.createControl(ScrControlType.EDITTEXT,
+    static @NotNull ControlDefinition createFieldInputDefinition(@NotNull Page kind, @NotNull ControlDefinition page, int id) {
+        return ScrDialogControlUtils.createControl(ScrControlKinds.of(ScrControlType.EDITTEXT),
                                                    id,
                                                    page.getX(), page.getY() + page.getHeight() - kind.fieldBottom - FIELD_HEIGHT,
                                                    page.getWidth(), FIELD_HEIGHT,

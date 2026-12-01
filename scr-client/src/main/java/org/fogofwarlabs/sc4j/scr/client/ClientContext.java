@@ -2,20 +2,18 @@ package org.fogofwarlabs.sc4j.scr.client;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.log.Logger;
-import org.fogofwarlabs.sc4j.engine.client.dialog.DialogStack;
-import org.fogofwarlabs.sc4j.engine.client.dialog.TextClipboard;
-import org.fogofwarlabs.sc4j.engine.client.dialog.WindowClipboard;
 import org.fogofwarlabs.sc4j.engine.client.host.HostWindow;
 import org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform;
 import org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice;
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl;
+import org.fogofwarlabs.sc4j.engine.client.ui.model.TextClipboard;
+import org.fogofwarlabs.sc4j.engine.client.ui.model.WindowClipboard;
 import org.fogofwarlabs.sc4j.scr.client.audio.ClientAudio;
 import org.fogofwarlabs.sc4j.scr.client.audio.Music;
 import org.fogofwarlabs.sc4j.scr.client.audio.SoundTable;
 import org.fogofwarlabs.sc4j.scr.client.configuration.InstallLayout;
 import org.fogofwarlabs.sc4j.scr.client.cursor.GameCursor;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrTextPresenter;
-import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrDialogLayer;
+import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrDialogStack;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.SheetFrameRecords;
 import org.fogofwarlabs.sc4j.scr.client.ui.observer.ObserverProduction;
 import org.fogofwarlabs.sc4j.scr.client.ui.portrait.PortraitTables;
@@ -154,7 +152,7 @@ public final class ClientContext implements AutoCloseable {
     private final @NotNull GameCursor cursor;
 
     private final @NotNull InterfaceTimers timers;
-    private final @NotNull DialogStack<DialogControl, ScrDialogLayer> dialogs;
+    private final @NotNull ScrDialogStack dialogs;
     private final @NotNull SheetFrameRecords sheetFrameRecords;
 
     private final @Nullable ClientAudio audio;
@@ -254,7 +252,7 @@ public final class ClientContext implements AutoCloseable {
         this.cursor = cursor;
 
         this.timers            = new InterfaceTimers();
-        this.dialogs           = new DialogStack<>();
+        this.dialogs           = new ScrDialogStack();
         this.sheetFrameRecords = new SheetFrameRecords(storage);
 
         this.audio         = audio;
@@ -384,7 +382,7 @@ public final class ClientContext implements AutoCloseable {
     /**
      * @return the shared list of open menu and in-game dialogs
      */
-    public @NotNull DialogStack<DialogControl, ScrDialogLayer> getDialogStack() {
+    public @NotNull ScrDialogStack getDialogStack() {
         return this.dialogs;
     }
 

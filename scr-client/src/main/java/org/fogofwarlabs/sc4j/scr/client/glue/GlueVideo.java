@@ -2,8 +2,8 @@ package org.fogofwarlabs.sc4j.scr.client.glue;
 
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.engine.client.render.Texture;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
 import org.fogofwarlabs.sc4j.engine.client.video.VideoStream;
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogControlUtils;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -74,7 +74,7 @@ public final class GlueVideo implements AutoCloseable {
      * @param element   the {@code FLC} element of the button
      * @param placement the {@code rez/flc.json} rectangle of a high definition element, or {@code null} to draw the clip at the element's offset at its own size
      */
-    public GlueVideo(@NotNull DialogControl element, @Nullable GlueFlicLayout.Placement placement) {
+    public GlueVideo(@NotNull ControlDefinition element, @Nullable GlueFlicLayout.Placement placement) {
         this.textureKey = TEXTURE_KEY_PREFIX + System.identityHashCode(this);
 
         this.path      = ScrDialogControlUtils.getContent(element);

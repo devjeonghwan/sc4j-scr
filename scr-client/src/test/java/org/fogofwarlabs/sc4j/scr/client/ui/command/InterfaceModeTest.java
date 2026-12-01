@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.command;
 
+import org.fogofwarlabs.sc4j.engine.client.command.CommandIssuer;
 import org.fogofwarlabs.sc4j.engine.client.command.CommandTarget;
-import org.fogofwarlabs.sc4j.engine.client.command.CommandTranslator;
 import org.fogofwarlabs.sc4j.engine.client.command.OrderedSelection;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.KeyBindingTable;
@@ -93,7 +93,7 @@ final class InterfaceModeTest {
         InterfaceMode mode = new InterfaceMode();
         RecordingHandler handler = new RecordingHandler(mode);
         OrderedSelection selection = new OrderedSelection(InterfaceSelection.CAPACITY);
-        CommandTranslator translator = new CommandTranslator(new Player(0), new FailingSink(), selection, new KeyBindingTable<>(),
+        CommandIssuer translator = new CommandIssuer(new Player(0), new FailingSink(), selection, new KeyBindingTable<>(),
                                                              (x, y) -> CommandTarget.at((int) x, (int) y, null), mode.getTargeting());
 
         mode.setTargetHandler(handler);

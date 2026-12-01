@@ -170,13 +170,11 @@ final class ClientOptionsTest {
             System.setProperty(ROOT_PROPERTY, root.toString());
 
             ClientOptions options = ClientOptions.parse(new String[]{"--settings", "none", "--data", "game data",
-                                                                     "--replay", "recordings/game.rep", "--screenshot", "captures/frame.png",
-                                                                     "--input-script", "commands.txt"});
+                                                                     "--replay", "recordings/game.rep", "--screenshot", "captures/frame.png"});
 
             Assertions.assertEquals(root.resolve("game data"), options.getGameDirectory());
             Assertions.assertEquals(root.resolve("recordings/game.rep"), options.getReplayPath());
             Assertions.assertEquals(root.resolve("captures/frame.png"), options.getScreenshotPath());
-            Assertions.assertEquals(root.resolve("commands.txt"), options.getInputScript());
 
             ClientOptions absolute = ClientOptions.parse(new String[]{"--settings", "none", "--replay", absoluteReplay.toString()});
 

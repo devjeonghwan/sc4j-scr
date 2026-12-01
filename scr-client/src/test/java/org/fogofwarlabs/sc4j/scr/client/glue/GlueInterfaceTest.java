@@ -20,7 +20,6 @@ import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.GameTemplate;
-import org.fogofwarlabs.sc4j.scr.game.sprite.script.load.ScrIscriptImporter;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -137,7 +136,7 @@ final class GlueInterfaceTest {
                                                   layout.getRecentMapsFile());
 
             try (ClientContext client = ClientContext.open(platform, window.getGraphicsDevice(),
-                                                           layout, ScrResourceProvider.open(installationPath, ScrIscriptImporter::readLibrary), LOCALE,
+                                                           layout, ScrResourceProvider.open(installationPath), LOCALE,
                                                            createSilentAudio(), BeaconLinkAccess.NONE, ScrTextPresenter.UNCHANGED,
                                                            BeaconLinkGlueScenario.UNKNOWN_RELEASE);
                  GlueInterface glue = GlueInterface.open(client, LOCALE, folders, openResume)) {

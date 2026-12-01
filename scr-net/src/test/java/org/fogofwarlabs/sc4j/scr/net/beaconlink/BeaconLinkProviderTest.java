@@ -1,13 +1,15 @@
 package org.fogofwarlabs.sc4j.scr.net.beaconlink;
 
+import org.fogofwarlabs.sc4j.base.identity.SessionIdentity;
+import org.fogofwarlabs.sc4j.beaconlink.api.*;
 import org.fogofwarlabs.sc4j.beaconlink.client.BeaconLinkClient;
 import org.fogofwarlabs.sc4j.beaconlink.peer.PeerSocket;
 import org.fogofwarlabs.sc4j.beaconlink.test.client.ClientScenario;
 import org.fogofwarlabs.sc4j.beaconlink.test.nat.NatType;
-import org.fogofwarlabs.sc4j.engine.identity.SessionIdentity;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.*;
-import org.fogofwarlabs.sc4j.engine.net.lobby.JoinRefusal;
-import org.fogofwarlabs.sc4j.engine.net.lobby.MapFolders;
+import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
+import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
+import org.fogofwarlabs.sc4j.net.discovery.JoinRefusal;
+import org.fogofwarlabs.sc4j.net.discovery.RoomDescription;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
@@ -518,15 +520,15 @@ final class BeaconLinkProviderTest {
             otherHost.setGame(createRecord(OTHER_GAME_NAME), otherHost.openGameSocket(GameProxySocket.GAME_PORT).getLocalPort());
             runProviders(link, providers, () -> searcher.getRooms().size() == 2, "the searcher lists both rooms");
 
-            FoundRoom joinable = searcher.getRooms().getFirst();
-            FoundRoom other = searcher.getRooms().getLast();
-            ScrRoomData data = ScrRoomData.decode(joinable.getSettings().getModData());
+            FoundRoom<LinkParticipant> joinable = searcher.getRooms().getFirst();
+            FoundRoom<LinkParticipant> other = searcher.getRooms().getLast();
+            ScrRoomData data = ScrRoomData.decode(joinable.getDescription().getModData());
             LanGameInformation listed = searcher.getGames().getFirst().getInformation();
             LanGameInformation hosted = LanGameInformation.of(createRecord(GAME_NAME));
 
-            Assertions.assertEquals(GAME_NAME, joinable.getSettings().getRoomName());
+            Assertions.assertEquals(GAME_NAME, joinable.getDescription().getRoomName());
             Assertions.assertNull(joinable.getJoinRefusal());
-            Assertions.assertEquals(OTHER_GAME_NAME, other.getSettings().getRoomName());
+            Assertions.assertEquals(OTHER_GAME_NAME, other.getDescription().getRoomName());
             Assertions.assertNotNull(other.getJoinRefusal(), "a room of another version");
             Assertions.assertEquals(1, searcher.getGames().size(), "only the joinable room is a game");
             Assertions.assertNotNull(data);
@@ -561,11 +563,14 @@ final class BeaconLinkProviderTest {
 
             runProviders(link, providers, () -> !guesser.getGames().isEmpty(), "the guesser lists the game");
 
-            FoundRoom listed = guesser.getRooms().getFirst();
+            FoundRoom<LinkParticipant> listed = guesser.getRooms().getFirst();
 
             Assertions.assertTrue(listed.isPrivate());
-            Assertions.assertEquals(identity.getModId(), listed.getModId());
-            Assertions.assertEquals(identity.getModVersion().toString(), listed.getModVersion());
+            SessionIdentity listedIdentity = listed.getIdentity();
+
+            Assertions.assertNotNull(listedIdentity);
+            Assertions.assertEquals(identity.getModId(), listedIdentity.getModId());
+            Assertions.assertEquals(identity.getModVersion(), listedIdentity.getModVersion());
 
             guesser.openGameSocket(GameProxySocket.GAME_PORT);
             guesser.setPassword("open barley");
@@ -596,7 +601,7 @@ final class BeaconLinkProviderTest {
         ScrRoomData read = ScrRoomData.decode(encoded);
 
         Assertions.assertEquals(ScrRoomData.ENCODED_LENGTH, encoded.length);
-        Assertions.assertTrue(encoded.length <= RoomSettings.MAXIMUM_MOD_DATA_LENGTH);
+        Assertions.assertTrue(encoded.length <= RoomDescription.MAXIMUM_MOD_DATA_LENGTH);
         Assertions.assertNotNull(read);
         Assertions.assertEquals(data.toString(), read.toString());
 

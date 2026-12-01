@@ -1,14 +1,14 @@
 package org.fogofwarlabs.sc4j.scr.client;
 
 import org.fogofwarlabs.sc4j.base.log.Logger;
-import org.fogofwarlabs.sc4j.engine.client.dialog.TextEditOperation;
 import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.InputListener;
 import org.fogofwarlabs.sc4j.engine.client.render.RenderTarget;
-import org.fogofwarlabs.sc4j.engine.client.settings.SettingsStore;
+import org.fogofwarlabs.sc4j.engine.client.ui.model.TextEditOperation;
 import org.fogofwarlabs.sc4j.scr.client.audio.SoundSettings;
 import org.fogofwarlabs.sc4j.scr.client.configuration.*;
+import org.fogofwarlabs.sc4j.scr.client.configuration.SettingsFile;
 import org.fogofwarlabs.sc4j.scr.client.glue.*;
 import org.fogofwarlabs.sc4j.scr.client.glue.popup.GlueLoadPopup;
 import org.fogofwarlabs.sc4j.scr.client.glue.popup.GlueSavePopup;
@@ -69,7 +69,7 @@ final class GlueState implements InputListener {
     }
 
     /**
-     * The menu choices of the settings file, written back through the one writer {@link SettingsStore#write} when the user changes them (never when
+     * The menu choices of the settings file, written back through the one writer {@link SettingsFile#write} when the user changes them (never when
      * writing is off): the create screen's {@code createGame} group and the options popup's values under their launch option keys. The options start
      * from the effective launch values; the display pacing ({@code graphics.vsync}, {@code graphics.fpsLimitEnabled}, {@code graphics.fpsLimit}), the
      * unit turning ({@code graphics.smoothTurning}), the shadow stacking ({@code graphics.shadowStacking}), the environment effects
@@ -399,7 +399,7 @@ final class GlueState implements InputListener {
             int separator = key.indexOf('.');
 
             try {
-                SettingsStore.write(this.file, key.substring(0, separator), Map.of(key.substring(separator + 1), value));
+                SettingsFile.write(this.file, key.substring(0, separator), Map.of(key.substring(separator + 1), value));
             } catch (IOException | RuntimeException exception) {
                 LOGGER.warning("SETTINGS NOT WRITTEN: " + this.file + ": " + exception.getMessage());
             }
@@ -506,7 +506,7 @@ final class GlueState implements InputListener {
          */
         private void writeCreateGame(@NotNull Path file, @NotNull String key, int value) {
             try {
-                SettingsStore.write(file, GROUP, Map.of(key, value));
+                SettingsFile.write(file, GROUP, Map.of(key, value));
             } catch (IOException | RuntimeException exception) {
                 LOGGER.warning("SETTINGS NOT WRITTEN: " + file + ": " + exception.getMessage());
             }

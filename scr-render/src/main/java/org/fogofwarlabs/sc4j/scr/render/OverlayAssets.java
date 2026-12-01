@@ -1,7 +1,9 @@
 package org.fogofwarlabs.sc4j.scr.render;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.resource.ResourceTypes;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.Palette;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceKeys;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.ImageIds;
@@ -74,9 +76,11 @@ public final class OverlayAssets {
             throw Exceptions.newIOException("Unsupported tileset index: {0}", tileset);
         }
 
-        Palette palette = resources.loadPalette(ScrResourceKeys.ofPalette("tileset/" + TILESET_NAMES[tileset] + ".wpe"));
-        byte[] selection = RenderAssets.copyIndices(resources.loadSpriteSheet(ScrResourceKeys.ofPcx("game/tselect.pcx")), SELECTION_ENTRIES, 1);
-        byte[] bars = RenderAssets.copyIndices(resources.loadSpriteSheet(ScrResourceKeys.ofPcx("game/thpbar.pcx")), BAR_COLOR_COUNT, 1);
+        Palette palette = resources.load(ResourceTypes.PALETTE, ScrResourceKeys.ofPalette("tileset/" + TILESET_NAMES[tileset] + ".wpe"));
+        SpriteSheet selectionPicture = resources.load(ResourceTypes.SPRITE_SHEET, ScrResourceKeys.ofPcx("game/tselect.pcx"));
+        SpriteSheet barPicture = resources.load(ResourceTypes.SPRITE_SHEET, ScrResourceKeys.ofPcx("game/thpbar.pcx"));
+        byte[] selection = RenderAssets.copyIndices(selectionPicture, SELECTION_ENTRIES, 1);
+        byte[] bars = RenderAssets.copyIndices(barPicture, BAR_COLOR_COUNT, 1);
 
         return new OverlayAssets(palette, selection, bars);
     }

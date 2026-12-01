@@ -2,10 +2,14 @@ package org.fogofwarlabs.sc4j.scr.net.beaconlink;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.log.Logger;
-import org.fogofwarlabs.sc4j.engine.net.DatagramLink;
-import org.fogofwarlabs.sc4j.engine.net.GameNetwork;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.*;
-import org.fogofwarlabs.sc4j.engine.net.lobby.JoinRefusal;
+import org.fogofwarlabs.sc4j.beaconlink.api.*;
+import org.fogofwarlabs.sc4j.engine.net.lobby.MeshCheck;
+import org.fogofwarlabs.sc4j.net.DatagramLink;
+import org.fogofwarlabs.sc4j.net.GameNetwork;
+import org.fogofwarlabs.sc4j.net.Reachability;
+import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
+import org.fogofwarlabs.sc4j.net.discovery.JoinRefusal;
+import org.fogofwarlabs.sc4j.net.discovery.RoomDescription;
 import org.fogofwarlabs.sc4j.scr.game.session.WaitingLink;
 import org.fogofwarlabs.sc4j.scr.net.discovery.LanDiscovery;
 import org.fogofwarlabs.sc4j.scr.net.discovery.LanGameInformation;
@@ -91,6 +95,13 @@ public final class BeaconLinkProvider implements NetworkProvider {
      * Carries the game socket's datagrams on the Storm port, addressed by the participants' addresses.
      */
     private final class GameLink implements DatagramLink<@NotNull InetSocketAddress> {
+        private final @NotNull LinkNetwork network;
+        private final @NotNull LinkRoomDirectory directory;
+        /**
+         * The members' reports of the members their channels are open to, kept by the host.
+         */
+        private final @NotNull MeshCheck<@NotNull LinkParticipant> mesh;
+
         private final @NotNull DatagramLink<@NotNull LinkParticipant> stormPort;
         private final @NotNull DatagramLink<@NotNull LinkParticipant> roomPort;
         /**
@@ -98,7 +109,12 @@ public final class BeaconLinkProvider implements NetworkProvider {
          */
         private final @NotNull Deque<@NotNull HeldDatagram> held;
 
-        private GameLink(@NotNull DatagramLink<@NotNull LinkParticipant> stormPort, @NotNull DatagramLink<@NotNull LinkParticipant> roomPort) {
+        private GameLink(@NotNull LinkNetwork network,
+                         @NotNull DatagramLink<@NotNull LinkParticipant> stormPort, @NotNull DatagramLink<@NotNull LinkParticipant> roomPort) {
+            this.network   = network;
+            this.directory = new LinkRoomDirectory(network);
+            this.mesh      = new MeshCheck<>(network.getReachability());
+
             this.stormPort = stormPort;
             this.roomPort  = roomPort;
             this.held      = new ArrayDeque<>();
@@ -229,7 +245,7 @@ public final class BeaconLinkProvider implements NetworkProvider {
     private static @NotNull String limitRoomText(@NotNull String text) {
         String limited = text;
 
-        while (limited.getBytes(StandardCharsets.UTF_8).length > RoomSettings.MAXIMUM_NAME_LENGTH) {
+        while (limited.getBytes(StandardCharsets.UTF_8).length > HostedRoom.MAXIMUM_NAME_LENGTH) {
             limited = limited.substring(0, limited.offsetByCodePoints(limited.length(), -1));
         }
 
@@ -237,26 +253,26 @@ public final class BeaconLinkProvider implements NetworkProvider {
     }
 
     /**
-     * Creates the listed game of a room: its settings and its {@link ScrRoomData} at the host's address.
+     * Creates the listed game of a room: its description and its {@link ScrRoomData} at the host's address.
      *
      * @param room the room
      * @return the created {@link LanDiscovery.Game} instance
      */
-    private static LanDiscovery.@NotNull Game createGame(@NotNull FoundRoom room) {
-        RoomSettings settings = room.getSettings();
-        ScrRoomData data = ScrRoomData.decode(settings.getModData());
+    private static LanDiscovery.@NotNull Game createGame(@NotNull FoundRoom<LinkParticipant> room) {
+        RoomDescription description = room.getDescription();
+        ScrRoomData data = ScrRoomData.decode(description.getModData());
         ScrRoomData shown = data == null ? NO_ROOM_DATA : data;
-        LanGameInformation information = new LanGameInformation(settings.getRoomName(), "",
+        LanGameInformation information = new LanGameInformation(description.getRoomName(), "",
                                                                 shown.getGameType(), shown.getSubtype(),
                                                                 shown.getSpeed(), 0,
-                                                                settings.getPlayers(), settings.getCapacity(), 0,
+                                                                description.getMemberCount(), description.getCapacity(), 0,
                                                                 0, 0,
                                                                 0,
                                                                 0,
                                                                 0, 0,
                                                                 false, false,
                                                                 0L,
-                                                                settings.getMapName(), "",
+                                                                description.getMapName(), "",
                                                                 0L, 0L,
                                                                 "",
                                                                 0,
@@ -272,10 +288,10 @@ public final class BeaconLinkProvider implements NetworkProvider {
 
     private final @NotNull BeaconLinkSession session;
 
-    private @Nullable RoomSearch search;
+    private @Nullable LinkRoomSearch search;
     private long searchTime;
-    private @NotNull List<@NotNull FoundRoom> rooms;
-    private @NotNull List<@NotNull FoundRoom> otherRooms;
+    private @NotNull List<@NotNull FoundRoom<LinkParticipant>> rooms;
+    private @NotNull List<@NotNull FoundRoom<LinkParticipant>> otherRooms;
 
     private @Nullable GameLink link;
     private final @NotNull StormAddressBook book;
@@ -286,7 +302,6 @@ public final class BeaconLinkProvider implements NetworkProvider {
     private @Nullable HostedRoom hostedRoom;
     private @Nullable LanRecord hostedRecord;
     private final @NotNull List<@NotNull LinkParticipant> members;
-    private final @NotNull Map<@NotNull LinkParticipant, @NotNull Set<@NotNull LinkParticipant>> reports;
     /**
      * The addresses of the members that left the hosted game, until the client takes them ({@link #pollDeparture()}).
      */
@@ -297,7 +312,7 @@ public final class BeaconLinkProvider implements NetworkProvider {
      */
     private boolean gameRunning;
 
-    private @Nullable FoundRoom joinedRoom;
+    private @Nullable FoundRoom<LinkParticipant> joinedRoom;
     private @Nullable ParticipantChannel hostChannel;
     private @Nullable LanRecord hostRecord;
     private LanDiscovery.@Nullable Game connectedGame;
@@ -325,7 +340,6 @@ public final class BeaconLinkProvider implements NetworkProvider {
         this.hostedRoom   = null;
         this.hostedRecord = null;
         this.members      = new ArrayList<>();
-        this.reports      = new LinkedHashMap<>();
         this.departures   = new ArrayDeque<>();
         this.announceTime = 0L;
         this.gameRunning  = false;
@@ -389,7 +403,7 @@ public final class BeaconLinkProvider implements NetworkProvider {
     public synchronized @NotNull List<LanDiscovery.Game> getGames() {
         List<LanDiscovery.Game> games = new ArrayList<>(this.rooms.size());
 
-        for (FoundRoom room : this.rooms) {
+        for (FoundRoom<LinkParticipant> room : this.rooms) {
             games.add(createGame(room));
         }
 
@@ -401,12 +415,12 @@ public final class BeaconLinkProvider implements NetworkProvider {
      * as games, then those of another version or content of the mod, each with the refusal its host gives this run.
      *
      * @return the rooms, empty for a network without rooms
-     * @implSpec Returns the rooms of the last complete search by the SC:R mod's identity; each room's settings carry its {@link ScrRoomData} as the mod
+     * @implSpec Returns the rooms of the last complete search by the SC:R mod's identity; each room's description carries its {@link ScrRoomData} as the mod
      *         data, and {@link #getGames()} lists the joinable ones at the hosts' addresses ({@link #getAddress}).
      */
     @Override
-    public synchronized @NotNull List<@NotNull FoundRoom> getRooms() {
-        List<FoundRoom> found = new ArrayList<>(this.rooms.size() + this.otherRooms.size());
+    public synchronized @NotNull List<@NotNull FoundRoom<LinkParticipant>> getRooms() {
+        List<FoundRoom<LinkParticipant>> found = new ArrayList<>(this.rooms.size() + this.otherRooms.size());
 
         found.addAll(this.rooms);
         found.addAll(this.otherRooms);
@@ -461,26 +475,19 @@ public final class BeaconLinkProvider implements NetworkProvider {
      */
     @Override
     public synchronized boolean isReadyToStart() {
-        if (this.link == null || this.hostedRoom == null) {
+        GameLink game = this.link;
+
+        if (game == null || this.hostedRoom == null) {
             return true;
         }
 
         for (LinkParticipant member : this.members) {
-            ParticipantChannel channel = this.session.getOverlay().getChannel(member);
-            Set<LinkParticipant> report = this.reports.get(member);
-
-            if (channel == null || channel.getState() != ChannelState.OPEN) {
+            if (game.network.getReachability().getReachability(member) != Reachability.REACHABLE) {
                 return false;
-            }
-
-            for (LinkParticipant other : this.members) {
-                if (!other.equals(member) && (report == null || !report.contains(other))) {
-                    return false;
-                }
             }
         }
 
-        return true;
+        return game.mesh.isComplete(this.members);
     }
 
     /**
@@ -509,31 +516,32 @@ public final class BeaconLinkProvider implements NetworkProvider {
      * @param record the game record
      * @param port   the game socket's local port ({@link GameProxySocket#getLocalPort()})
      * @implSpec Publishes the room of the game at the first call and updates it afterwards: the game name, the map name (both cut to
-     *         {@value RoomSettings#MAXIMUM_NAME_LENGTH} UTF-8 bytes), the players, the open player slots and the {@link ScrRoomData} of the game as
+     *         {@value HostedRoom#MAXIMUM_NAME_LENGTH} UTF-8 bytes), the players, the open player slots and the {@link ScrRoomData} of the game as
      *         the room's mod data. The members receive the record with the next room message.
      */
     @Override
     public synchronized void setGame(@NotNull LanRecord record, int port) {
         LanGameInformation information = LanGameInformation.of(record);
+        GameLink game = this.link;
 
-        if (this.link == null || information == null || information.getName().isEmpty()) {
+        if (game == null || information == null || information.getName().isEmpty()) {
             return;
         }
 
         int capacity = Math.max(1, information.getPlayersMaximum() - information.getClosedSlots());
-        RoomSettings settings = new RoomSettings(limitRoomText(information.getName()), limitRoomText(information.getMapName()),
-                                                 Math.clamp(information.getPlayersCurrent(), 0, capacity), capacity,
-                                                 ScrRoomData.of(information).encode());
+        RoomDescription description = new RoomDescription(limitRoomText(information.getName()), limitRoomText(information.getMapName()),
+                                                          Math.clamp(information.getPlayersCurrent(), 0, capacity), capacity,
+                                                          ScrRoomData.of(information).encode());
         HostedRoom room = this.hostedRoom;
 
         this.hostedRecord = record;
 
         if (room == null) {
-            this.hostedRoom = this.session.publishRoom(settings, this.password);
+            this.hostedRoom = game.directory.publish(description, this.password);
 
-            LOGGER.info("BEACON.LINK ROOM PUBLISHED: " + settings);
-        } else if (room.getState() != HostedRoomState.WITHDRAWN) {
-            room.update(settings);
+            LOGGER.info("BEACON.LINK ROOM PUBLISHED: " + description);
+        } else if (!room.isWithdrawn()) {
+            room.update(description);
         }
     }
 
@@ -558,7 +566,8 @@ public final class BeaconLinkProvider implements NetworkProvider {
      * @param port the local UDP port on the local network, {@link GameProxySocket#GAME_PORT} for a game
      * @return the opened socket
      * @throws IOException if the socket cannot be opened
-     * @implSpec Opens the Storm and room ports of the session's overlay; the port is not used. The socket's local port is the session participant's.
+     * @implSpec Opens the Storm and room ports of the session's network; the port is not used. The game's room directory publishes the hosted
+     *         room and its mesh check keeps the members' reports. The socket's local port is the session participant's.
      */
     @Override
     public synchronized @NotNull GameProxySocket openGameSocket(int port) throws IOException {
@@ -568,12 +577,12 @@ public final class BeaconLinkProvider implements NetworkProvider {
             this.closeGame(previous);
         }
 
-        LinkOverlay overlay;
+        LinkNetwork network;
         DatagramLink<LinkParticipant> stormPort;
 
         try {
-            overlay   = this.session.getOverlay();
-            stormPort = overlay.openPort(STORM_PORT);
+            network   = new LinkNetwork(this.session);
+            stormPort = network.openPort(STORM_PORT);
         } catch (IllegalStateException exception) {
             throw Exceptions.newIOException(exception, "The Beacon.Link session cannot carry a game: {0}", exception.getMessage());
         }
@@ -581,14 +590,14 @@ public final class BeaconLinkProvider implements NetworkProvider {
         DatagramLink<LinkParticipant> roomPort;
 
         try {
-            roomPort = overlay.openPort(ROOM_PORT);
+            roomPort = network.openPort(ROOM_PORT);
         } catch (IllegalStateException exception) {
             stormPort.close();
 
             throw Exceptions.newIOException(exception, "The Beacon.Link session cannot carry a game: {0}", exception.getMessage());
         }
 
-        GameLink opened = new GameLink(stormPort, roomPort);
+        GameLink opened = new GameLink(network, stormPort, roomPort);
 
         this.link = opened;
 
@@ -605,9 +614,9 @@ public final class BeaconLinkProvider implements NetworkProvider {
      */
     @Override
     public synchronized void connect(LanDiscovery.@NotNull Game game) {
-        FoundRoom found = null;
+        FoundRoom<LinkParticipant> found = null;
 
-        for (FoundRoom room : this.rooms) {
+        for (FoundRoom<LinkParticipant> room : this.rooms) {
             if (getAddress(room.getHost()).equals(game.getAddress())) {
                 found = room;
             }
@@ -780,7 +789,7 @@ public final class BeaconLinkProvider implements NetworkProvider {
     }
 
     private void updateSearch(long now) {
-        RoomSearch current = this.search;
+        LinkRoomSearch current = this.search;
 
         if (current != null && current.isComplete()) {
             this.rooms      = this.withoutOwnRooms(current.getRooms());
@@ -794,10 +803,10 @@ public final class BeaconLinkProvider implements NetworkProvider {
         }
     }
 
-    private @NotNull List<@NotNull FoundRoom> withoutOwnRooms(@NotNull List<@NotNull FoundRoom> rooms) {
-        List<FoundRoom> found = new ArrayList<>(rooms.size());
+    private @NotNull List<@NotNull FoundRoom<LinkParticipant>> withoutOwnRooms(@NotNull List<@NotNull FoundRoom<LinkParticipant>> rooms) {
+        List<FoundRoom<LinkParticipant>> found = new ArrayList<>(rooms.size());
 
-        for (FoundRoom room : rooms) {
+        for (FoundRoom<LinkParticipant> room : rooms) {
             if (!room.getHost().equals(this.session.getParticipant())) {
                 found.add(room);
             }
@@ -879,7 +888,7 @@ public final class BeaconLinkProvider implements NetworkProvider {
             }
 
             this.members.remove(member);
-            this.reports.remove(member);
+            game.mesh.removeReport(member);
             this.removeParticipant(member);
 
             changed = true;
@@ -929,7 +938,7 @@ public final class BeaconLinkProvider implements NetworkProvider {
     }
 
     private void updateJoinedRoom(@NotNull GameLink game, long now) {
-        FoundRoom room = this.joinedRoom;
+        FoundRoom<LinkParticipant> room = this.joinedRoom;
 
         if (room == null) {
             return;
@@ -1026,7 +1035,7 @@ public final class BeaconLinkProvider implements NetworkProvider {
 
             if (fromMember) {
                 if (message.getKind() == StormRoomMessage.Kind.CHANNELS) {
-                    this.reports.put(sender, Set.copyOf(message.getConnected()));
+                    game.mesh.setReport(sender, message.getConnected());
                 }
             } else if (message.getKind() == StormRoomMessage.Kind.GAME) {
                 this.hostRecord = message.getRecord();
@@ -1158,11 +1167,8 @@ public final class BeaconLinkProvider implements NetworkProvider {
             return;
         }
 
-        HostedRoom room = this.hostedRoom;
-
-        if (room != null) {
-            room.withdraw();
-        }
+        // The directory withdraws the hosted room.
+        game.directory.close();
 
         for (LinkParticipant participant : this.book.getParticipants()) {
             this.removeParticipant(participant);
@@ -1183,7 +1189,6 @@ public final class BeaconLinkProvider implements NetworkProvider {
         this.hostedRoom   = null;
         this.hostedRecord = null;
         this.members.clear();
-        this.reports.clear();
         this.departures.clear();
 
         this.joinedRoom    = null;

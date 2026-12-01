@@ -1,12 +1,12 @@
 package org.fogofwarlabs.sc4j.scr.client.world;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.client.camera.ViewTransform;
 import org.fogofwarlabs.sc4j.engine.client.host.FrameTiming;
 import org.fogofwarlabs.sc4j.engine.client.projection.SquareProjection;
 import org.fogofwarlabs.sc4j.engine.client.render.RenderTarget;
-import org.fogofwarlabs.sc4j.engine.client.render.WorldLayer;
-import org.fogofwarlabs.sc4j.engine.client.render.WorldView;
-import org.fogofwarlabs.sc4j.engine.client.render.WorldViewport;
+import org.fogofwarlabs.sc4j.engine.client.world.layer.WorldLayer;
+import org.fogofwarlabs.sc4j.engine.client.world.layer.WorldView;
 import org.fogofwarlabs.sc4j.scr.client.debug.FramePhaseUtils;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrDrawList;
 import org.fogofwarlabs.sc4j.scr.render.SceneRenderer;
@@ -90,7 +90,7 @@ public final class ScrWorldPass {
          * @param viewport the frame's viewport
          */
         @Override
-        public void draw(@NotNull WorldViewport viewport) {
+        public void draw(@NotNull ViewTransform viewport) {
             try {
                 ScrGameView view = ScrWorldPass.this.context.getView();
 
@@ -119,7 +119,7 @@ public final class ScrWorldPass {
          * @param viewport the frame's viewport
          */
         @Override
-        public void draw(@NotNull WorldViewport viewport) {
+        public void draw(@NotNull ViewTransform viewport) {
             Context client = ScrWorldPass.this.context;
             ScrGameView view = client.getView();
 
@@ -143,7 +143,7 @@ public final class ScrWorldPass {
          * @param viewport the frame's viewport
          */
         @Override
-        public void draw(@NotNull WorldViewport viewport) {
+        public void draw(@NotNull ViewTransform viewport) {
             Context client = ScrWorldPass.this.context;
 
             if (client.isPlaybackRequested()) {
@@ -172,7 +172,7 @@ public final class ScrWorldPass {
          * @param viewport the frame's viewport
          */
         @Override
-        public void draw(@NotNull WorldViewport viewport) {
+        public void draw(@NotNull ViewTransform viewport) {
             ScrWorldPass.this.requireScene().finishScene();
             ScrWorldPass.this.markTiming(FramePhaseUtils.SCENE_FINISH);
         }
@@ -184,7 +184,7 @@ public final class ScrWorldPass {
     private final @NotNull Consumer<String> warnings;
 
     private final @NotNull WorldView worldView;
-    private final @NotNull WorldViewport worldViewport;
+    private final @NotNull ViewTransform worldViewport;
 
     private @Nullable SceneRenderer scene;
     private @Nullable WorldRenderer renderer;
@@ -206,7 +206,7 @@ public final class ScrWorldPass {
         this.warnings        = context::setAssetWarning;
 
         this.worldView     = new WorldView(layers);
-        this.worldViewport = new WorldViewport(new SquareProjection());
+        this.worldViewport = new ViewTransform(new SquareProjection());
 
         this.scene    = null;
         this.renderer = null;

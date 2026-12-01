@@ -100,7 +100,7 @@ final class ScrResourceProviderTest {
             }
 
             DialogFormatRegistry formats = DialogFormatRegistry.createStandard();
-            ControlKindRegistry kinds = ScrControlKinds.createWithoutWidgets().getRegistry();
+            ControlKindRegistry kinds = ScrControlKinds.createRegistry();
 
             formats.register(new ScrDialogFormat());
 

@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.net.lan;
 
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.scr.content.*;
+import org.fogofwarlabs.sc4j.scr.content.ScrContentIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
@@ -221,7 +222,7 @@ final class LanAddedUnitGameTest {
 
         try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
             int titanId = data.getAddedUnitTypes().add(
-                    new ScrAddedUnitType.Builder(new UnitType(TITAN_NAME), TITAN_NAME, ScrUnits.ZERG_ULTRALISK, data.getUnits())
+                    new ScrAddedUnitType.Builder(new UnitType(ScrContentIds.of(TITAN_NAME)), TITAN_NAME, ScrUnits.ZERG_ULTRALISK, data.getUnits())
                             .setValue(UnitsDat.MINERAL_COST, TITAN_MINERAL_COST)
                             .setValue(UnitsDat.GAS_COST, TITAN_GAS_COST)
                             .setValue(UnitsDat.BUILD_TIME, TITAN_BUILD_TIME)

@@ -3,7 +3,8 @@ package org.fogofwarlabs.sc4j.scr.net.lan;
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.log.Logger;
-import org.fogofwarlabs.sc4j.engine.net.lobby.*;
+import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
+import org.fogofwarlabs.sc4j.engine.net.lobby.LobbyState;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.core.TerminatedStringUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
@@ -15,7 +16,6 @@ import org.fogofwarlabs.sc4j.scr.game.player.PlayerColorRows;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.save.SaveGameInformation;
-import org.fogofwarlabs.sc4j.scr.game.session.NetworkPeerUtils;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.*;
 import org.fogofwarlabs.sc4j.scr.net.discovery.LanPresenceInformation;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderPacket;
@@ -41,11 +41,8 @@ import java.util.function.IntSupplier;
  * <p>
  * Completed turn steps flush pending commands, advance the start countdown, send the next turn and
  * execute received commands. Map transfers, slot requests, chat and briefing readiness share this stream.
- * <p>
- * The room reads as an engine {@link GameLobby}: its members are the records a player or an observer holds, each peer the holder's
- * network id.
  */
-public final class LanLobby implements GameLobby {
+public final class LanLobby {
     /**
      * The number of lobby records: eight players and four observers.
      */
@@ -1808,7 +1805,6 @@ public final class LanLobby implements GameLobby {
     /**
      * @return {@code true} if this machine hosts the room, {@code false} if it joined
      */
-    @Override
     public boolean isHost() {
         return this.host;
     }
@@ -1820,7 +1816,6 @@ public final class LanLobby implements GameLobby {
      *         out ({@link #isTimedOut()}) is {@link LobbyState#CLOSED}; from the start command's countdown on it is {@link LobbyState#STARTED}, in
      *         the lobby {@link LobbyState#OPEN}, and before it {@link LobbyState#JOINING}.
      */
-    @Override
     public @NotNull LobbyState getLobbyState() {
         if (this.refusal != NO_REFUSAL) {
             return LobbyState.REFUSED;
@@ -1839,44 +1834,6 @@ public final class LanLobby implements GameLobby {
         }
 
         return this.state == STATE_LOBBY ? LobbyState.OPEN : LobbyState.JOINING;
-    }
-
-    /**
-     * @return the room's members in the room's order, each with its slot index or {@link NetworkLobby#OBSERVER_SLOT}
-     * @implSpec The records a player or an observer holds ({@link PlayerSlots#isPlayerRecord}), in record order: a player's slot index is
-     *         its record index {@code 0..7}, an observer's {@link NetworkLobby#OBSERVER_SLOT}; the peer is the holder's network id
-     *         ({@link NetworkPeerUtils#getPeer}).
-     */
-    @Override
-    public @NotNull List<@NotNull LobbyMember> getMembers() {
-        List<LobbyMember> members = new ArrayList<>();
-
-        for (int index = 0; index < RECORDS; index++) {
-            MeleeGameSetup.PlayerRecord record = this.records[index];
-
-            if (PlayerSlots.isPlayerRecord(record) && PlayerSlots.isPlayerIdentifier(record.getPlayerId())) {
-                int slotIndex = index < PlayerTable.PLAYABLE_PLAYER_SLOTS ? index : NetworkLobby.OBSERVER_SLOT;
-
-                members.add(new LobbyMember(NetworkPeerUtils.getPeer(record.getPlayerId()), record.getName(), slotIndex));
-            }
-        }
-
-        return members;
-    }
-
-    /**
-     * @return this machine's member, or {@code null} while this machine holds no place in the room
-     * @implSpec The member whose peer is the session's local network id.
-     */
-    @Override
-    public @Nullable LobbyMember getLocalMember() {
-        for (LobbyMember member : this.getMembers()) {
-            if (member.getPeer().getNumber() == this.session.getLocalIdentifier()) {
-                return member;
-            }
-        }
-
-        return null;
     }
 
     /**

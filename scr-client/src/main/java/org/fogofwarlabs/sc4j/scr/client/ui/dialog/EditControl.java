@@ -1,6 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.dialog;
 
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -17,7 +17,7 @@ public final class EditControl extends ScrControl {
      * @param definition the {@code EDITTEXT} definition
      * @param editText   the text the control edits
      */
-    public EditControl(@NotNull DialogControl definition, @NotNull EditText editText) {
+    public EditControl(@NotNull ControlDefinition definition, @NotNull EditText editText) {
         super(definition);
 
         this.editText = editText;

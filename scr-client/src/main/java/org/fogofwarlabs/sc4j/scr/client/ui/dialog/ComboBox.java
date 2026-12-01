@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.dialog;
 
-import org.fogofwarlabs.sc4j.engine.client.dialog.ComboBoxModel;
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
+import org.fogofwarlabs.sc4j.engine.client.ui.model.ComboBoxModel;
 import org.fogofwarlabs.sc4j.scr.render.ui.InterfaceText;
 import org.jetbrains.annotations.NotNull;
 
@@ -136,7 +136,7 @@ public final class ComboBox extends ScrControl {
      * @param control the dialog control
      * @param sheet   the dialog sheet whose frames draw the bars and arrows, for example {@code glue/palnl/dlg.dds.grp}
      */
-    public ComboBox(@NotNull DialogControl control, @NotNull String sheet) {
+    public ComboBox(@NotNull ControlDefinition control, @NotNull String sheet) {
         super(control);
 
         this.sheetPath = sheet;

@@ -3,8 +3,6 @@ package org.fogofwarlabs.sc4j.scr.client.configuration;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.log.LogLevel;
 import org.fogofwarlabs.sc4j.base.log.Logger;
-import org.fogofwarlabs.sc4j.engine.client.input.InputScript;
-import org.fogofwarlabs.sc4j.engine.client.settings.SettingsStore;
 import org.fogofwarlabs.sc4j.scr.client.ReplayPlayback;
 import org.fogofwarlabs.sc4j.scr.client.audio.SoundSettings;
 import org.fogofwarlabs.sc4j.scr.client.ui.input.HotkeyProfile;
@@ -202,7 +200,6 @@ public final class ClientOptions {
         String dataDirectorySetting = null;
         Path replayPath = null;
         Path screenshotPath = null;
-        Path inputScript = null;
         int frameLimit = 0;
 
         int previewSteps = 0;
@@ -325,7 +322,6 @@ public final class ClientOptions {
                      "--hd-console",
                      "--locale",
                      "--command",
-                     "--input-script",
                      "--melee",
                      "--ums",
                      "--campaign",
@@ -347,7 +343,6 @@ public final class ClientOptions {
                         case "--data" -> dataDirectory = new InstallLayout.DataDirectory(layout.resolveUserPath(Path.of(value)), "--data");
                         case "--replay" -> replayPath = layout.resolveUserPath(Path.of(value));
                         case "--screenshot" -> screenshotPath = layout.resolveUserPath(Path.of(value));
-                        case "--input-script" -> inputScript = layout.resolveUserPath(Path.of(value));
                         case "--frames" -> {
                             frameLimit = ClientValuesUtils.parseInteger(argument, value);
 
@@ -768,7 +763,6 @@ public final class ClientOptions {
 
         created.contentScale       = contentScale;
         created.noGrab             = noGrab;
-        created.inputScript        = inputScript;
         created.mapCompatibility   = mapCompatibility;
         created.hotkeyProfile      = hotkeyProfile;
         created.hotkeys            = Map.copyOf(hotkeys);
@@ -829,7 +823,6 @@ public final class ClientOptions {
 
     private final @Nullable Path replayPath;
     private final @Nullable Path screenshotPath;
-    private @Nullable Path inputScript;
 
     private final int frameLimit;
     private final int previewSteps;
@@ -958,7 +951,6 @@ public final class ClientOptions {
 
         this.replayPath     = replayPath;
         this.screenshotPath = screenshotPath;
-        this.inputScript    = null;
 
         this.frameLimit   = frameLimit;
         this.previewSteps = previewSteps;
@@ -1036,13 +1028,6 @@ public final class ClientOptions {
      */
     public @Nullable Path getScreenshotPath() {
         return this.screenshotPath;
-    }
-
-    /**
-     * @return the test-only input script ({@code --input-script}, {@link InputScript}), or {@code null}
-     */
-    public @Nullable Path getInputScript() {
-        return this.inputScript;
     }
 
     /**
@@ -1369,7 +1354,7 @@ public final class ClientOptions {
     }
 
     /**
-     * @return the settings file the client writes the menus' choices to ({@link SettingsStore#write}), or {@code null} when writing is off ({@code --settings none}, hidden runs)
+     * @return the settings file the client writes the menus' choices to ({@link SettingsFile#write}), or {@code null} when writing is off ({@code --settings none}, hidden runs)
      */
     public @Nullable Path getSettingsFile() {
         return this.settingsFile;

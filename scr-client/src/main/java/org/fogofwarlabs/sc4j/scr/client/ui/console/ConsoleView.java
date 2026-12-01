@@ -2,12 +2,13 @@ package org.fogofwarlabs.sc4j.scr.client.ui.console;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
-import org.fogofwarlabs.sc4j.engine.client.dialog.DialogKey;
 import org.fogofwarlabs.sc4j.engine.client.host.PointerClip;
 import org.fogofwarlabs.sc4j.engine.client.hud.MinimapPings;
 import org.fogofwarlabs.sc4j.engine.client.render.Texture;
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl;
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogDefinition;
+import org.fogofwarlabs.sc4j.engine.client.ui.UiKey;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogDefinition;
+import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.Picture;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteFrame;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
@@ -1705,7 +1706,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         }
 
         ScrDialog dialog = this.getTextBoxDialog(console).getDialog();
-        DialogControl format = ScrDialogControlUtils.findControl(dialog.getDefinition(), CHAT_RECIPIENT_FORMAT_CONTROL);
+        ControlDefinition format = ScrDialogControlUtils.findControl(dialog.getDefinition(), CHAT_RECIPIENT_FORMAT_CONTROL);
 
         return format == null ? "" : dialog.getControlString(format, strings::get);
     }
@@ -1785,7 +1786,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      * @param slot    the font slot
      * @return {@code true} if the text fits, {@code false} otherwise
      */
-    public boolean isPopupTextFitting(@NotNull DialogControl control, @NotNull String text, int slot) {
+    public boolean isPopupTextFitting(@NotNull ControlDefinition control, @NotNull String text, int slot) {
         int width = (int) this.painter.measure(slot, text);
         int rows = (int) ((control.getHeight() - 1) / this.painter.getLineHeight(slot)) - 1;
 
@@ -3169,7 +3170,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
             return;
         }
 
-        DialogControl prompt = ScrDialogControlUtils.findControl(dialog.getDefinition(), MODE_PROMPT_CONTROL);
+        ControlDefinition prompt = ScrDialogControlUtils.findControl(dialog.getDefinition(), MODE_PROMPT_CONTROL);
 
         if (prompt == null) {
             return;
@@ -3276,7 +3277,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         dialog.setFocused(dialog.findControl(CHAT_EDIT_CONTROL));
         dialog.requireControl(MODE_PROMPT_CONTROL).setVisible(false);
 
-        DialogControl labelControl = ScrDialogControlUtils.findControl(dialog.getDefinition(), this.chatLabelControl);
+        ControlDefinition labelControl = ScrDialogControlUtils.findControl(dialog.getDefinition(), this.chatLabelControl);
 
         if (labelControl == null) {
             return;
@@ -3306,7 +3307,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
 
         // EDITTEXT through the shared edit draw; the pen is the control left, which moved past the label (pad 0), and in game
         // (resource set 2) the end of the text stays visible.
-        DialogControl editDefinition = ScrDialogControlUtils.findControl(dialog.getDefinition(), CHAT_EDIT_CONTROL);
+        ControlDefinition editDefinition = ScrDialogControlUtils.findControl(dialog.getDefinition(), CHAT_EDIT_CONTROL);
         InterfaceAssets loaded = this.assets;
 
         if (editDefinition == null || loaded == null) {
@@ -3370,7 +3371,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         this.painter.begin(console, loaded);
 
         DialogDefinition definition = popup.getDefinition();
-        DialogControl title = ScrDialogControlUtils.findControl(definition, VISION_TITLE);
+        ControlDefinition title = ScrDialogControlUtils.findControl(definition, VISION_TITLE);
 
         if (title != null) {
             ControlPainterUtils.drawText(this.painter,
@@ -3383,7 +3384,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
 
         // The vision column's two-line header (RTEXT 28, 29); event 14/10 hides only the alliance header 27 in a replay.
         for (int header : VISION_HEADERS) {
-            DialogControl control = ScrDialogControlUtils.findControl(definition, header);
+            ControlDefinition control = ScrDialogControlUtils.findControl(definition, header);
 
             if (control != null && controls != null) {
                 ControlPainterUtils.drawText(this.painter,
@@ -3445,7 +3446,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
                                     @NotNull String text,
                                     int hovered,
                                     @NotNull String sheet) throws IOException {
-        DialogControl control = ScrDialogControlUtils.findControl(popup.getDefinition(), identifier);
+        ControlDefinition control = ScrDialogControlUtils.findControl(popup.getDefinition(), identifier);
 
         if (control == null) {
             return;
@@ -3482,10 +3483,10 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         // The shared control draw of the type table (push buttons in the 3-slice style 4, base 112).
         this.painter.begin(console, loaded);
 
-        List<DialogControl> controls = dialog.getDefinition().getControls();
+        List<ControlDefinition> controls = dialog.getDefinition().getControls();
 
         for (int index = 0; index < controls.size(); index++) {
-            DialogControl control = controls.get(index);
+            ControlDefinition control = controls.get(index);
             DialogLayout.Control placedControl = placed.getControls().get(index);
             ListBox list = this.popupList;
 
@@ -3521,7 +3522,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      * @return the created {@link ListBox} instance, now the dialog's control of the definition
      * @throws IllegalArgumentException if the dialog has neither the definition nor a control with its id
      */
-    public @NotNull ListBox openPopupList(@NotNull ScrDialog dialog, @NotNull DialogControl control) {
+    public @NotNull ListBox openPopupList(@NotNull ScrDialog dialog, @NotNull ControlDefinition control) {
         ListBox list = dialog.attach(new ListBox(control, this.getDialogSheet()));
 
         list.setTransparent(true);
@@ -3545,7 +3546,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      * @param text    the text
      * @return the width in interface pixels
      */
-    public float measurePopupText(@NotNull DialogControl control, @NotNull String text) {
+    public float measurePopupText(@NotNull ControlDefinition control, @NotNull String text) {
         return this.painter.measure(this.painter.getControlFontSlot(control), text);
     }
 
@@ -3570,7 +3571,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      * @param list the popup's list
      * @param key  the key
      */
-    public void pressPopupListKey(@NotNull ListBox list, @NotNull DialogKey key) {
+    public void pressPopupListKey(@NotNull ListBox list, @NotNull UiKey key) {
         list.pressKey(this.painter, key);
     }
 
@@ -3624,7 +3625,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
             dialog              = new ScrDialog(definition);
             this.messagingPopup = dialog;
 
-            DialogControl list = ScrDialogControlUtils.findControl(definition, MessagingDialog.LIST);
+            ControlDefinition list = ScrDialogControlUtils.findControl(definition, MessagingDialog.LIST);
 
             if (list != null) {
                 this.messagingList = dialog.attach(new ComboBox(list, this.getDialogSheet()));
@@ -3780,7 +3781,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         DialogDefinition definition = popup.getDefinition();
 
         for (int title : new int[]{VISION_TITLE, ALLIANCE_TITLE, VISION_HEADER_LEFT, VISION_HEADER_RIGHT}) {
-            DialogControl control = ScrDialogControlUtils.findControl(definition, title);
+            ControlDefinition control = ScrDialogControlUtils.findControl(definition, title);
 
             if (control != null && controls != null) {
                 ControlPainterUtils.drawText(this.painter,
@@ -3832,7 +3833,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         this.painter.begin(console, loaded);
 
         DialogDefinition definition = popup.getDefinition();
-        DialogControl title = ScrDialogControlUtils.findControl(definition, MESSAGING_TITLE);
+        ControlDefinition title = ScrDialogControlUtils.findControl(definition, MESSAGING_TITLE);
 
         if (title != null && controls != null) {
             ControlPainterUtils.drawText(this.painter,
@@ -3844,7 +3845,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         }
 
         for (int radio : new int[]{MessagingDialog.PLAYER, MessagingDialog.EVERYONE, MessagingDialog.ALLIES}) {
-            DialogControl control = ScrDialogControlUtils.findControl(definition, radio);
+            ControlDefinition control = ScrDialogControlUtils.findControl(definition, radio);
 
             this.drawPopupBox(popup,
                               dialog,
@@ -3874,7 +3875,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
                               @NotNull String text,
                               int hovered,
                               @NotNull String sheet) throws IOException {
-        DialogControl control = ScrDialogControlUtils.findControl(popup.getDefinition(), identifier);
+        ControlDefinition control = ScrDialogControlUtils.findControl(popup.getDefinition(), identifier);
 
         if (control == null) {
             return;
@@ -3888,7 +3889,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      */
     private void drawCheckBox(@NotNull ScrDialog popup,
                               @NotNull DialogLayout dialog,
-                              @NotNull DialogControl control,
+                              @NotNull ControlDefinition control,
                               @NotNull String text,
                               int hovered,
                               @NotNull String sheet,
@@ -3922,7 +3923,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         int[][] buttons = {{VISION_OK, VISION_OK_BASE}, {VISION_CANCEL, VISION_CANCEL_BASE}};
 
         for (int[] button : buttons) {
-            DialogControl control = ScrDialogControlUtils.findControl(popup.getDefinition(), button[0]);
+            ControlDefinition control = ScrDialogControlUtils.findControl(popup.getDefinition(), button[0]);
 
             if (control == null) {
                 continue;
@@ -4859,9 +4860,9 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
 
                 float x = left + image.toBitmap(this.minimapPings.getX(slot) >>> TerrainTileset.TILE_SHIFT) * minimapScale - PING_ORIGIN_OFFSET;
                 float y = top + image.toBitmap(this.minimapPings.getY(slot) >>> TerrainTileset.TILE_SHIFT) * minimapScale - PING_ORIGIN_OFFSET;
-                int color = this.minimapPings.isPlayerColor(slot)
-                            ? MinimapImage.getPlayerColor(model.getView(), loaded, this.minimapPings.getColor(slot), this.minimapColorMode)
-                            : loaded.getBlinkColor(this.minimapPings.getColor(slot));
+                Player player = this.minimapPings.findPlayer(slot);
+                int color = player != null ? MinimapImage.getPlayerColor(model.getView(), loaded, player.getIndex(), this.minimapColorMode)
+                                           : loaded.getBlinkColor(this.minimapPings.getColor(slot));
 
                 // The plain image draw: no classic frame offset (blink.grp's frames are offset).
                 this.painter.begin(console, loaded);
@@ -4989,7 +4990,11 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      * @param playerColor whether the ping is tinted with the player color of {@code color}
      */
     public void addMinimapPing(int x, int y, int color, boolean playerColor) {
-        this.minimapPings.add(x, y, color & PING_COLOR_MASK, playerColor);
+        if (playerColor) {
+            this.minimapPings.add(x, y, new Player(color & PING_COLOR_MASK));
+        } else {
+            this.minimapPings.add(x, y, color & PING_COLOR_MASK);
+        }
     }
 
     /**

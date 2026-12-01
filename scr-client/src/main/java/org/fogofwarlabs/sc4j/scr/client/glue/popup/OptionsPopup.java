@@ -1,8 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.client.glue.popup;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl;
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogDefinition;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogDefinition;
 import org.fogofwarlabs.sc4j.scr.client.audio.SoundSettings;
 import org.fogofwarlabs.sc4j.scr.client.configuration.ClientSettings;
 import org.fogofwarlabs.sc4j.scr.client.configuration.GraphicsSettings;
@@ -12,6 +12,7 @@ import org.fogofwarlabs.sc4j.scr.client.glue.*;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.*;
 import org.fogofwarlabs.sc4j.scr.client.ui.observer.ApmAlert;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.GluText;
+import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlKinds;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlType;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogControlUtils;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
@@ -530,16 +531,16 @@ public final class OptionsPopup extends GluePopup {
         }
     }
 
-    private static @NotNull DialogControl createControl(@NotNull ScrControlType type,
-                                                        int identifier,
-                                                        int left, int top,
-                                                        int width, int height,
-                                                        @NotNull String @NotNull ... flags) {
+    private static @NotNull ControlDefinition createControl(@NotNull ScrControlType type,
+                                                            int identifier,
+                                                            int left, int top,
+                                                            int width, int height,
+                                                            @NotNull String @NotNull ... flags) {
         Set<String> names = new HashSet<>(List.of(flags));
 
         names.add(VISIBLE_FLAG);
 
-        return ScrDialogControlUtils.createControl(type, identifier, left, top, width, height, names, NO_CONTENT, List.of());
+        return ScrDialogControlUtils.createControl(ScrControlKinds.of(type), identifier, left, top, width, height, names, NO_CONTENT, List.of());
     }
 
     private static @NotNull String createNonDigits() {
@@ -554,7 +555,7 @@ public final class OptionsPopup extends GluePopup {
         return refused.toString();
     }
 
-    private final @NotNull List<DialogControl> builtControls;
+    private final @NotNull List<ControlDefinition> builtControls;
     private final @NotNull Map<Integer, String> labels;
     private final @NotNull Map<Integer, Tab> tabs;
     private final @NotNull Map<Integer, Option> options;
@@ -614,13 +615,13 @@ public final class OptionsPopup extends GluePopup {
     }
 
     private boolean isEditControl(int identifier) {
-        DialogControl control = ScrDialogControlUtils.findControl(this.getDialog(), identifier);
+        ControlDefinition control = ScrDialogControlUtils.findControl(this.getDialog(), identifier);
 
         return control != null && ScrDialogControlUtils.getType(control) == ScrControlType.EDITTEXT;
     }
 
     private boolean isRadioControl(int identifier) {
-        DialogControl control = ScrDialogControlUtils.findControl(this.getDialog(), identifier);
+        ControlDefinition control = ScrDialogControlUtils.findControl(this.getDialog(), identifier);
 
         return control != null && ScrDialogControlUtils.getType(control) == ScrControlType.RADIOBUTTON;
     }
@@ -647,7 +648,7 @@ public final class OptionsPopup extends GluePopup {
     @Override
     protected @NotNull DialogDefinition loadDialog(@NotNull GlueContext glueContext) throws IOException {
         DialogDefinition loaded = super.loadDialog(glueContext);
-        List<DialogControl> controls = new ArrayList<>();
+        List<ControlDefinition> controls = new ArrayList<>();
 
         controls.add(createControl(ScrControlType.CTEXT, TITLE, PANEL_LEFT, TITLE_TOP, PANEL_WIDTH, TITLE_HEIGHT, BIG_TEXT_FLAG));
         this.buildPage(glueContext);
@@ -910,7 +911,7 @@ public final class OptionsPopup extends GluePopup {
         for (Map.Entry<Integer, Option> entry : this.options.entrySet()) {
             int identifier = entry.getKey();
             Option option = entry.getValue();
-            DialogControl control = ScrDialogControlUtils.findControl(this.getDialog(), identifier);
+            ControlDefinition control = ScrDialogControlUtils.findControl(this.getDialog(), identifier);
 
             if (control == null) {
                 throw Exceptions.newNullPointerException();
@@ -1137,7 +1138,7 @@ public final class OptionsPopup extends GluePopup {
      * @return {@code true} if the control has {@link #FRAMED_FLAG} or is the shown tab's button, {@code false} otherwise
      */
     @Override
-    protected boolean isFramed(@NotNull DialogControl control) {
+    protected boolean isFramed(@NotNull ControlDefinition control) {
         return super.isFramed(control) || control.getId() == FIRST_TAB + this.tab.ordinal() && this.shownTabs.contains(this.tab);
     }
 
@@ -1157,7 +1158,8 @@ public final class OptionsPopup extends GluePopup {
      * @throws IOException if the popup art cannot be read
      */
     @Override
-    protected void drawControlFrame(@NotNull GlueCanvas canvas, @NotNull DialogControl control, float left, float top, boolean hovered) throws IOException {
+    protected void drawControlFrame(@NotNull GlueCanvas canvas, @NotNull ControlDefinition control,
+                                    float left, float top, boolean hovered) throws IOException {
         String art = this.getPaletteFolder() + POPUP_PANEL_IMAGE;
 
         if (canvas.hasImage(art)) {
@@ -1178,7 +1180,7 @@ public final class OptionsPopup extends GluePopup {
      * @throws IllegalStateException if the screen is not open
      */
     @Override
-    protected void drawControl(@NotNull GlueCanvas canvas, @NotNull DialogControl control, float left, float top) throws IOException {
+    protected void drawControl(@NotNull GlueCanvas canvas, @NotNull ControlDefinition control, float left, float top) throws IOException {
         if (ScrDialogControlUtils.getType(control) == ScrControlType.EDITTEXT) {
             this.drawNumberBox(canvas, control, left, top);
 
@@ -1197,7 +1199,7 @@ public final class OptionsPopup extends GluePopup {
      * @param top     its top edge in interface pixels
      * @throws IllegalStateException if the screen is not open
      */
-    private void drawNumberBox(@NotNull GlueCanvas canvas, @NotNull DialogControl control, float left, float top) {
+    private void drawNumberBox(@NotNull GlueCanvas canvas, @NotNull ControlDefinition control, float left, float top) {
         boolean enabled = this.requireDialogState().requireControl(control.getId()).isEnabled();
 
         WebPanelStyleUtils.drawBox(canvas,
@@ -1300,7 +1302,7 @@ public final class OptionsPopup extends GluePopup {
         EditControl focused = null;
 
         for (Map.Entry<Integer, Option> entry : this.options.entrySet()) {
-            DialogControl control = ScrDialogControlUtils.findControl(this.getDialog(), entry.getKey());
+            ControlDefinition control = ScrDialogControlUtils.findControl(this.getDialog(), entry.getKey());
 
             if (control == null || ScrDialogControlUtils.getType(control) != ScrControlType.EDITTEXT || entry.getValue().tab != this.tab ||
                 !this.requireDialogState().requireControl(entry.getKey()).isEnabled()) {

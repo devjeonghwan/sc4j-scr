@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.menu;
 
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl;
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogDefinition;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogDefinition;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrControl;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrDialog;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
@@ -322,7 +322,7 @@ public final class GameMenu {
                 if (replay) {
                     setVisible(dialog.findControl(RESTART_BUTTON), false);
 
-                    DialogControl exitReplay = ScrDialogControlUtils.findControl(definition, EXIT_REPLAY_TEXT);
+                    ControlDefinition exitReplay = ScrDialogControlUtils.findControl(definition, EXIT_REPLAY_TEXT);
 
                     ScrControl quit = dialog.findControl(QUIT_BUTTON);
 
@@ -360,7 +360,7 @@ public final class GameMenu {
     }
 
     private static boolean isEnabled(@NotNull ScrDialog dialog, int identifier) {
-        for (DialogControl control : dialog.getDefinition().getControls()) {
+        for (ControlDefinition control : dialog.getDefinition().getControls()) {
             if (control.getId() == identifier && dialog.isEnabled(control)) {
                 return true;
             }
@@ -485,7 +485,7 @@ public final class GameMenu {
             setVisible(dialog.findControl(RESUME_BUTTON), context.isLocalPlayerHuman() && paused);
         } else if (current == Page.END_MISSION) {
             int label = context.isLocalPlayerObserver() ? QUIT_TEXT : context.isLocalPlayerVictorious() ? VICTORY_TEXT : SURRENDER_TEXT;
-            DialogControl text = ScrDialogControlUtils.findControl(dialog.getDefinition(), label);
+            ControlDefinition text = ScrDialogControlUtils.findControl(dialog.getDefinition(), label);
             ScrControl quit = dialog.findControl(QUIT_BUTTON);
 
             if (text != null && quit != null) {
@@ -546,7 +546,7 @@ public final class GameMenu {
             return Result.NONE;
         }
 
-        DialogControl control = dialog.findKeyControl(key, false, false, controlTexts);
+        ControlDefinition control = dialog.findKeyControl(key, false, false, controlTexts);
 
         if (control == null) {
             return Result.NONE;

@@ -2,15 +2,16 @@ package org.fogofwarlabs.sc4j.scr.client.glue.lobby;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.log.Logger;
-import org.fogofwarlabs.sc4j.engine.client.lobby.RecentMaps;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.ChatChannel;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.chat.ChannelChat;
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl;
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogDefinition;
+import org.fogofwarlabs.sc4j.beaconlink.api.community.ChatChannel;
+import org.fogofwarlabs.sc4j.beaconlink.chat.ChannelChat;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogDefinition;
+import org.fogofwarlabs.sc4j.engine.map.storage.RecentMaps;
 import org.fogofwarlabs.sc4j.scr.client.glue.*;
 import org.fogofwarlabs.sc4j.scr.client.glue.popup.GlueEditPopup;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.*;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.GluText;
+import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlKinds;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlType;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogControlUtils;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogImportUtils;
@@ -304,19 +305,19 @@ public final class CreateGameScreen extends FileBrowserScreen {
         return getSearchTop(pageHeight) - SEARCH_GAP - LIST_FRAME_TOP;
     }
 
-    private static @NotNull DialogControl createPageControl(@NotNull ScrControlType type, int id, int left, int top, int width, int height,
-                                                            @NotNull String @NotNull ... flags) {
+    private static @NotNull ControlDefinition createPageControl(@NotNull ScrControlType type, int id, int left, int top, int width, int height,
+                                                                @NotNull String @NotNull ... flags) {
         Set<String> names = new HashSet<>(Set.of(flags));
 
         names.add(VISIBLE_FLAG);
 
-        return ScrDialogControlUtils.createControl(type, id, left, top, width, height, names, "", List.of());
+        return ScrDialogControlUtils.createControl(ScrControlKinds.of(type), id, left, top, width, height, names, "", List.of());
     }
 
     /**
      * Adds the create page's labels in the label column, each as high as its row, and the slider rows' ends and values.
      */
-    private static void addFormTexts(@NotNull List<DialogControl> controls, int formLeft, int formTop) {
+    private static void addFormTexts(@NotNull List<ControlDefinition> controls, int formLeft, int formTop) {
         int[][] labels = {{NAME_LABEL, NAME_TOP, FIELD_HEIGHT}, {PRIVACY_LABEL, PRIVACY_TOP, RADIO_HEIGHT},
                           {PASSWORD_LABEL, PASSWORD_TOP, FIELD_HEIGHT}, {MAP_LABEL, MAP_TOP, CHOICE_BAR_HEIGHT},
                           {TYPE_LABEL, TYPE_TOP, CHOICE_BAR_HEIGHT}, {SUBTYPE_LABEL, SUBTYPE_TOP, CHOICE_BAR_HEIGHT},
@@ -368,8 +369,8 @@ public final class CreateGameScreen extends FileBrowserScreen {
     /**
      * @return a copy of a control with another id at another top
      */
-    private static @NotNull DialogControl moveControl(@NotNull DialogControl control, int id, int top) {
-        return ScrDialogControlUtils.createControl(ScrDialogControlUtils.getType(control), id, control.getX(), top, control.getWidth(),
+    private static @NotNull ControlDefinition moveControl(@NotNull ControlDefinition control, int id, int top) {
+        return ScrDialogControlUtils.createControl(control.getKind(), id, control.getX(), top, control.getWidth(),
                                                    control.getHeight(), ScrDialogControlUtils.getFlags(control),
                                                    ScrDialogControlUtils.getContent(control), ScrDialogControlUtils.getModTextKey(control),
                                                    control.getChildren());
@@ -384,8 +385,8 @@ public final class CreateGameScreen extends FileBrowserScreen {
      * @throws IOException if the dialog has no type or subtype drop-down
      */
     private static @NotNull DialogDefinition createLanDialog(@NotNull DialogDefinition file) throws IOException {
-        DialogControl typeChoice = ScrDialogControlUtils.findControl(file, GAME_TYPE);
-        DialogControl subtypeChoice = ScrDialogControlUtils.findControl(file, SUBTYPE);
+        ControlDefinition typeChoice = ScrDialogControlUtils.findControl(file, GAME_TYPE);
+        ControlDefinition subtypeChoice = ScrDialogControlUtils.findControl(file, SUBTYPE);
 
         if (typeChoice == null || subtypeChoice == null) {
             throw Exceptions.newIOException("{0} has no type or subtype drop-down.", file.getName());
@@ -394,9 +395,9 @@ public final class CreateGameScreen extends FileBrowserScreen {
         int fileTop = typeChoice.getY();
         int filePitch = subtypeChoice.getY() - fileTop;
         int top = fileTop + LAN_ROW_SHIFT;
-        List<DialogControl> controls = new ArrayList<>();
+        List<ControlDefinition> controls = new ArrayList<>();
 
-        for (DialogControl control : file.getControls()) {
+        for (ControlDefinition control : file.getControls()) {
             int row = findLanRow(control.getId());
 
             if (row < 0) {
@@ -536,9 +537,9 @@ public final class CreateGameScreen extends FileBrowserScreen {
         }
 
         DialogDefinition file = ScrDialogImportUtils.load(glueContext.getCanvas().getStorage(), BEACON_LINK_DIALOG);
-        DialogControl form = ScrDialogControlUtils.findControl(file, FORM_PAGE);
-        DialogControl browser = ScrDialogControlUtils.findControl(file, BROWSER_PAGE);
-        DialogControl chatPage = ScrDialogControlUtils.findControl(file, CHAT_PAGE);
+        ControlDefinition form = ScrDialogControlUtils.findControl(file, FORM_PAGE);
+        ControlDefinition browser = ScrDialogControlUtils.findControl(file, BROWSER_PAGE);
+        ControlDefinition chatPage = ScrDialogControlUtils.findControl(file, CHAT_PAGE);
 
         if (form == null || browser == null || chatPage == null) {
             throw Exceptions.newIOException("{0} has no create, browser or chat page.", BEACON_LINK_DIALOG);
@@ -552,7 +553,7 @@ public final class CreateGameScreen extends FileBrowserScreen {
         int browserTop = browser.getY();
         int searchTop = getSearchTop(browser.getHeight());
         int listFrameHeight = getListFrameHeight(browser.getHeight());
-        List<DialogControl> controls = new ArrayList<>(file.getControls());
+        List<ControlDefinition> controls = new ArrayList<>(file.getControls());
 
         controls.add(createPageTitle(FORM_TITLE, form));
         addFormTexts(controls, formLeft, formTop);
@@ -1461,7 +1462,7 @@ public final class CreateGameScreen extends FileBrowserScreen {
      */
     @Override
     protected boolean onWheel(float x, float y, boolean down) {
-        DialogControl chatPage = this.chat == null ? null : ScrDialogControlUtils.findControl(this.getDialog(), CHAT_PAGE);
+        ControlDefinition chatPage = this.chat == null ? null : ScrDialogControlUtils.findControl(this.getDialog(), CHAT_PAGE);
 
         if (chatPage == null || !GlueCanvas.contains(x - this.getDialogLeft(), y - this.getDialogTop(),
                                                      chatPage.getX(), chatPage.getY(), chatPage.getWidth(), chatPage.getHeight())) {
@@ -1486,7 +1487,7 @@ public final class CreateGameScreen extends FileBrowserScreen {
      * @throws IOException if an image cannot be read
      */
     @Override
-    protected void drawControl(@NotNull GlueCanvas canvas, @NotNull DialogControl control, float left, float top) throws IOException {
+    protected void drawControl(@NotNull GlueCanvas canvas, @NotNull ControlDefinition control, float left, float top) throws IOException {
         switch (control.getId()) {
             case BROWSER_PAGE -> {
                 if (this.browserShown) {
@@ -1514,7 +1515,7 @@ public final class CreateGameScreen extends FileBrowserScreen {
     /**
      * Draws the map browser's list frame; the title, the open folder, the list and the search field draw as controls.
      */
-    private void drawBrowserPage(@NotNull GlueCanvas canvas, @NotNull DialogControl page, float left, float top) {
+    private void drawBrowserPage(@NotNull GlueCanvas canvas, @NotNull ControlDefinition page, float left, float top) {
         WebPanelStyleUtils.drawBox(canvas,
                                    left + BROWSER_LEFT, top + LIST_FRAME_TOP,
                                    page.getWidth() - BROWSER_LEFT - BROWSER_RIGHT_PADDING, getListFrameHeight(page.getHeight()),
@@ -1543,7 +1544,7 @@ public final class CreateGameScreen extends FileBrowserScreen {
      * @return the control's selected font slot
      */
     @Override
-    protected int getEditFontSlot(@NotNull GlueCanvas canvas, @NotNull DialogControl control) {
+    protected int getEditFontSlot(@NotNull GlueCanvas canvas, @NotNull ControlDefinition control) {
         return control.getId() == CHAT_INPUT ? LobbyChatLog.TEXT : super.getEditFontSlot(canvas, control);
     }
 
@@ -1554,7 +1555,7 @@ public final class CreateGameScreen extends FileBrowserScreen {
      * @return the image the text field shows left of its text, or an empty string for none
      */
     @Override
-    protected @NotNull String getEditIcon(@NotNull DialogControl control) {
+    protected @NotNull String getEditIcon(@NotNull ControlDefinition control) {
         return control.getId() == MAP_SEARCH ? SEARCH_ICON : super.getEditIcon(control);
     }
 
@@ -1565,7 +1566,7 @@ public final class CreateGameScreen extends FileBrowserScreen {
      * @return the text the field shows before its text, or an empty string for none
      */
     @Override
-    protected @NotNull String getEditPrefix(@NotNull DialogControl control) {
+    protected @NotNull String getEditPrefix(@NotNull ControlDefinition control) {
         return control.getId() == CHAT_INPUT ? LobbyChatLog.getInputPrefix(this.chat) : super.getEditPrefix(control);
     }
 
@@ -1576,7 +1577,7 @@ public final class CreateGameScreen extends FileBrowserScreen {
      * @return the packed color of the field's prefix
      */
     @Override
-    protected int getEditPrefixColor(@NotNull DialogControl control) {
+    protected int getEditPrefixColor(@NotNull ControlDefinition control) {
         return control.getId() == CHAT_INPUT ? LobbyChatLog.getInputPrefixColor(this.chat) : super.getEditPrefixColor(control);
     }
 
@@ -1587,7 +1588,7 @@ public final class CreateGameScreen extends FileBrowserScreen {
      * @return the packed color of its text, or {@code 0} for the dialog's color code {@code 2}
      */
     @Override
-    protected int getEditColor(@NotNull DialogControl control) {
+    protected int getEditColor(@NotNull ControlDefinition control) {
         return control.getId() == CHAT_INPUT ? LobbyChatLog.MESSAGE_COLOR : super.getEditColor(control);
     }
 

@@ -1,8 +1,9 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.dialog;
 
-import org.fogofwarlabs.sc4j.engine.client.dialog.Control;
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl;
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogDefinition;
+import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogDefinition;
+import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlKinds;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlType;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogControlUtils;
 import org.jetbrains.annotations.NotNull;
@@ -46,28 +47,28 @@ final class ScrDialogTest {
      * @return the dialog
      */
     private static @NotNull ScrDialog createDialog() {
-        DialogControl button = ScrDialogControlUtils.createControl(ScrControlType.PUSHBUTTON,
-                                                                   BUTTON,
-                                                                   BUTTON_LEFT, BUTTON_TOP,
-                                                                   BUTTON_WIDTH, BUTTON_HEIGHT,
-                                                                   Set.of("WS_VISIBLE"),
-                                                                   "",
-                                                                   List.of());
-        DialogControl checkBox = ScrDialogControlUtils.createControl(ScrControlType.CHECKBOX,
-                                                                     CHECK_BOX,
-                                                                     BUTTON_LEFT, CHECK_BOX_TOP,
+        ControlDefinition button = ScrDialogControlUtils.createControl(ScrControlKinds.of(ScrControlType.PUSHBUTTON),
+                                                                       BUTTON,
+                                                                       BUTTON_LEFT, BUTTON_TOP,
+                                                                       BUTTON_WIDTH, BUTTON_HEIGHT,
+                                                                       Set.of("WS_VISIBLE"),
+                                                                       "",
+                                                                       List.of());
+        ControlDefinition checkBox = ScrDialogControlUtils.createControl(ScrControlKinds.of(ScrControlType.CHECKBOX),
+                                                                         CHECK_BOX,
+                                                                         BUTTON_LEFT, CHECK_BOX_TOP,
+                                                                         BUTTON_WIDTH, BUTTON_HEIGHT,
+                                                                         Set.of("WS_VISIBLE"),
+                                                                         "",
+                                                                         List.of());
+
+        ControlDefinition list = ScrDialogControlUtils.createControl(ScrControlKinds.of(ScrControlType.LISTBOX),
+                                                                     LIST,
+                                                                     BUTTON_LEFT, LIST_TOP,
                                                                      BUTTON_WIDTH, BUTTON_HEIGHT,
                                                                      Set.of("WS_VISIBLE"),
                                                                      "",
                                                                      List.of());
-
-        DialogControl list = ScrDialogControlUtils.createControl(ScrControlType.LISTBOX,
-                                                                 LIST,
-                                                                 BUTTON_LEFT, LIST_TOP,
-                                                                 BUTTON_WIDTH, BUTTON_HEIGHT,
-                                                                 Set.of("WS_VISIBLE"),
-                                                                 "",
-                                                                 List.of());
 
         return new ScrDialog(new DialogDefinition("test", 0, 0, DIALOG_SIZE, DIALOG_SIZE, List.of(button, checkBox, list)));
     }
@@ -78,7 +79,7 @@ final class ScrDialogTest {
 
         dialog.press(dialog.requireControl(BUTTON), INSIDE_BUTTON, INSIDE_BUTTON);
 
-        Control released = dialog.release(INSIDE_BUTTON, INSIDE_BUTTON);
+        Widget released = dialog.release(INSIDE_BUTTON, INSIDE_BUTTON);
 
         Assertions.assertSame(dialog.requireControl(BUTTON), released);
         Assertions.assertNull(dialog.getFocused(), "a press does not move the focus");
@@ -142,7 +143,7 @@ final class ScrDialogTest {
         Assertions.assertTrue(list.isHighlighted());
         Assertions.assertEquals(SHIFT, list.getShift());
         Assertions.assertSame(list, dialog.findControlAt(INSIDE_BUTTON + SHIFT, LIST_TOP));
-        Assertions.assertNull(built.getDialog());
+        Assertions.assertNull(built.getLayer());
     }
 
     @Test

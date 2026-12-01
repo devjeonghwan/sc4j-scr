@@ -1,6 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.glue.score;
 
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
 import org.fogofwarlabs.sc4j.scr.client.glue.*;
 import org.fogofwarlabs.sc4j.scr.client.glue.popup.GlueSavePopup;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.DialogPainter;
@@ -383,7 +383,7 @@ public final class GlueScoreScreen extends GlueScreen {
      * @throws IOException if an image cannot be read
      */
     @Override
-    protected void drawControl(@NotNull GlueCanvas canvas, @NotNull DialogControl control, float left, float top) throws IOException {
+    protected void drawControl(@NotNull GlueCanvas canvas, @NotNull ControlDefinition control, float left, float top) throws IOException {
         int identifier = control.getId();
 
         if (identifier == PANEL) {
@@ -400,7 +400,7 @@ public final class GlueScoreScreen extends GlueScreen {
         }
     }
 
-    private void drawTab(@NotNull GlueCanvas canvas, @NotNull DialogControl control, float left, float top) throws IOException {
+    private void drawTab(@NotNull GlueCanvas canvas, @NotNull ControlDefinition control, float left, float top) throws IOException {
         int index = control.getId() - ScoreScreen.FIRST_TAB_CONTROL;
 
         if (ScoreScreen.Tab.values()[index] != this.score.getTab()) {
@@ -424,7 +424,7 @@ public final class GlueScoreScreen extends GlueScreen {
                         palette);
     }
 
-    private void drawRowControl(@NotNull GlueCanvas canvas, @NotNull DialogControl control, float left, float top) throws IOException {
+    private void drawRowControl(@NotNull GlueCanvas canvas, @NotNull ControlDefinition control, float left, float top) throws IOException {
         int offset = control.getId() - FIRST_ROW_BOX;
         int shownRow = offset / ROW_CONTROLS;
         int part = offset % ROW_CONTROLS;
@@ -480,7 +480,7 @@ public final class GlueScoreScreen extends GlueScreen {
                            @NotNull String sheet,
                            ScoreScreen.@NotNull Row row,
                            int shownRow, int column,
-                           @NotNull DialogControl control,
+                           @NotNull ControlDefinition control,
                            float left, float top) throws IOException {
         // A game that keeps its custom colors tints the gray bars with the player's custom color.
         boolean tinted = row.isCustomColorShown();
@@ -555,7 +555,7 @@ public final class GlueScoreScreen extends GlueScreen {
                           @NotNull GluePalette palette,
                           @NotNull String sheet,
                           ScoreScreen.@NotNull Row row,
-                          @NotNull DialogControl name,
+                          @NotNull ControlDefinition name,
                           float left, float top) throws IOException {
         int iconFrame = RACE_ICON_FRAME + Math.clamp(row.getRace(), 0, MAXIMUM_RACE_ICON);
         float iconX = left + ICON_OFFSET_X;

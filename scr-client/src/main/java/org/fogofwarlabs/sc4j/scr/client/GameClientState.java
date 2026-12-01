@@ -1,18 +1,18 @@
 package org.fogofwarlabs.sc4j.scr.client;
 
 import org.fogofwarlabs.sc4j.base.log.Logger;
-import org.fogofwarlabs.sc4j.engine.client.dialog.DialogStack;
-import org.fogofwarlabs.sc4j.engine.client.dialog.TextEditKey;
-import org.fogofwarlabs.sc4j.engine.client.dialog.TextEditOperation;
 import org.fogofwarlabs.sc4j.engine.client.host.PointerClip;
 import org.fogofwarlabs.sc4j.engine.client.input.*;
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
+import org.fogofwarlabs.sc4j.engine.client.ui.model.TextEditKey;
+import org.fogofwarlabs.sc4j.engine.client.ui.model.TextEditOperation;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.CommandCard;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.CommandInput;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.HotkeyPress;
 import org.fogofwarlabs.sc4j.scr.client.ui.console.*;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrDialog;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrDialogLayer;
+import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrDialogStack;
 import org.fogofwarlabs.sc4j.scr.client.ui.input.GameAccelerators;
 import org.fogofwarlabs.sc4j.scr.client.ui.input.VirtualKeys;
 import org.fogofwarlabs.sc4j.scr.client.ui.input.WorldInterface;
@@ -1112,12 +1112,12 @@ final class GameClientState implements InputListener {
      * @return the current dialog stack, or {@code null} when the client context is absent
      * @throws IOException if a dialog asset cannot be loaded
      */
-    private @Nullable DialogStack<DialogControl, ScrDialogLayer> syncGameDialogs() throws IOException {
+    private @Nullable ScrDialogStack syncGameDialogs() throws IOException {
         if (this.main.clientContext == null) {
             return null;
         }
 
-        DialogStack<DialogControl, ScrDialogLayer> stack = this.main.clientContext.getDialogStack();
+        ScrDialogStack stack = this.main.clientContext.getDialogStack();
 
         for (ScrDialogLayer layer : this.gameDialogLayers) {
             stack.remove(layer);
@@ -1192,13 +1192,13 @@ final class GameClientState implements InputListener {
     }
 
     /**
-     * Stores the hovered control of the open dialogs ({@link DialogStack#updateHover}) for the pointer, and the hovered command card slot (statbtn
+     * Stores the hovered control of the open dialogs ({@link ScrDialogStack#updateHover}) for the pointer, and the hovered command card slot (statbtn
      * controls {@code 1..9}) whose tooltip shows.
      */
     void updateDialogHover() {
         ConsoleLayout layout = this.main.requireConsoleView().getLayout();
         boolean inView = this.isPointerInView();
-        DialogStack<DialogControl, ScrDialogLayer> stack;
+        ScrDialogStack stack;
 
         try {
             stack = layout == null || this.main.worldInterface == null || !this.main.isConsoleShown() ? null : this.syncGameDialogs();
@@ -1216,7 +1216,7 @@ final class GameClientState implements InputListener {
 
         float interfaceX = inView ? layout.toInterfaceX(this.main.pointerHorizontal) : Float.NaN;
         float interfaceY = layout.toInterfaceY(this.main.pointerVertical);
-        DialogStack.Target<DialogControl, ScrDialogLayer> target = stack.updateHover(interfaceX, interfaceY);
+        ScrDialogStack.Target target = stack.updateHover(interfaceX, interfaceY);
         int slot = -1;
 
         if (target != null && target.getLayer() instanceof ConsoleDialog console && console.getLayout() == layout.getCommandButtons() &&
@@ -1242,7 +1242,7 @@ final class GameClientState implements InputListener {
             return null;
         }
 
-        DialogStack<DialogControl, ScrDialogLayer> stack;
+        ScrDialogStack stack;
         ScrDialogLayer vision;
 
         try {
@@ -1276,13 +1276,13 @@ final class GameClientState implements InputListener {
             }
 
             // Marks the dialog control under the pointer.
-            DialogStack.Target<DialogControl, ScrDialogLayer> target = stack.press(interfaceX, interfaceY);
+            ScrDialogStack.Target target = stack.press(interfaceX, interfaceY);
 
             if (target == null) {
                 return null;
             }
 
-            DialogControl pressedControl = target.getControl();
+            ControlDefinition pressedControl = target.getControl();
 
             if (pressedControl != null && target.getLayer() instanceof ConsoleDialog console) {
                 if (console.getLayout() == layout.getCommandButtons()) {
@@ -1334,12 +1334,12 @@ final class GameClientState implements InputListener {
         }
 
         // Applies released dialog controls.
-        DialogStack.Target<DialogControl, ScrDialogLayer> released = stack.release(interfaceX, interfaceY);
+        ScrDialogStack.Target released = stack.release(interfaceX, interfaceY);
 
         if (released != null && released.getLayer() instanceof ConsoleDialog console && console.getLayout() == layout.getCommandButtons()) {
             // A command action requires a retained press and the pointer over its control; Shift is read on release.
             HotkeyPress press = this.main.consoleView.getHotkeyPress();
-            DialogControl releasedControl = released.getControl();
+            ControlDefinition releasedControl = released.getControl();
 
             if (releasedControl != null &&
                 press.isMousePressKept(this.main.requireConsoleModel().getCommandCard()::getPressCancellations, releasedControl.getId() - 1)) {
@@ -1355,7 +1355,7 @@ final class GameClientState implements InputListener {
         }
 
         if (released != null) {
-            DialogControl releasedControl = released.getControl();
+            ControlDefinition releasedControl = released.getControl();
 
             if (releasedControl != null) {
                 ScrDialogLayer layer = released.getLayer();

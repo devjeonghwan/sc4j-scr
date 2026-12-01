@@ -1,8 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.command;
 
 import org.fogofwarlabs.sc4j.engine.client.command.CommandAction;
+import org.fogofwarlabs.sc4j.engine.client.command.CommandIssuer;
 import org.fogofwarlabs.sc4j.engine.client.command.CommandTarget;
-import org.fogofwarlabs.sc4j.engine.client.command.CommandTranslator;
 import org.fogofwarlabs.sc4j.engine.client.command.TargetingMode;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrButtonInput;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
@@ -18,7 +18,7 @@ import org.jetbrains.annotations.Nullable;
  * the whole mode, also after the active unit has left the selection. These modes change only local interface state.
  * <p>
  * A targeting or placement mode is the SC:R action waiting in the engine {@link TargetingMode} ({@link #getTargeting}): the map input's
- * engine {@link CommandTranslator} issues it at the next left press on the map through the {@link TargetHandler} (the map input), and a right
+ * engine {@link CommandIssuer} issues it at the next left press on the map through the {@link TargetHandler} (the map input), and a right
  * press cancels it. The mode is normal while no SC:R action waits there.
  */
 public final class InterfaceMode {
@@ -79,7 +79,7 @@ public final class InterfaceMode {
          * @return {@code true} if the action took the target (or ran without one), {@code false} if it refused the target
          */
         @Override
-        public boolean issue(@NotNull CommandTranslator translator, @Nullable CommandTarget target, boolean queued) {
+        public boolean issue(@NotNull CommandIssuer translator, @Nullable CommandTarget target, boolean queued) {
             TargetHandler handler = this.mode.handler;
 
             if (handler == null || target == null) {

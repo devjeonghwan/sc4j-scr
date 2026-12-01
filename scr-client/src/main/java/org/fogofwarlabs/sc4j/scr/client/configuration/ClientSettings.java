@@ -2,8 +2,6 @@ package org.fogofwarlabs.sc4j.scr.client.configuration;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.log.LogLevel;
-import org.fogofwarlabs.sc4j.engine.client.settings.SettingsGroup;
-import org.fogofwarlabs.sc4j.engine.client.settings.SettingsStore;
 import org.fogofwarlabs.sc4j.scr.client.ReplayPlayback;
 import org.fogofwarlabs.sc4j.scr.client.audio.SoundSettings;
 import org.fogofwarlabs.sc4j.scr.client.ui.input.HotkeyBindingsUtils;
@@ -21,9 +19,9 @@ import java.nio.file.Path;
 import java.util.*;
 
 /**
- * Reads the client's settings file through the engine {@link SettingsStore} and applies only present values to the live option objects: the SC:R
+ * Reads the client's settings file through the engine {@link SettingsFile} and applies only present values to the live option objects: the SC:R
  * keys, their validation and the unknown keys it reports. Launch options take precedence. The client writes chosen values with
- * {@link SettingsStore#write}, which keeps unknown groups and keys.
+ * {@link SettingsFile#write}, which keeps unknown groups and keys.
  */
 public final class ClientSettings {
     /**
@@ -54,11 +52,11 @@ public final class ClientSettings {
      * @throws IllegalArgumentException if a known key has an invalid value
      */
     static @NotNull ClientSettings load(@NotNull Path path) throws IOException {
-        SettingsStore store = SettingsStore.read(path);
+        SettingsFile store = SettingsFile.read(path);
         ClientSettings settings = new ClientSettings();
 
         for (String groupName : store.getGroupNames()) {
-            SettingsGroup group = store.getGroup(groupName);
+            SettingsFileGroup group = store.getGroup(groupName);
 
             if (group == null) {
                 settings.ignored.add(groupName);
@@ -595,7 +593,7 @@ public final class ClientSettings {
      * @param key   the settings key
      * @throws IllegalArgumentException if a recognized entry has an invalid value
      */
-    private void read(@NotNull SettingsGroup group, @NotNull String key) {
+    private void read(@NotNull SettingsFileGroup group, @NotNull String key) {
         String name = group.getQualifiedName(key);
         Object value = group.getValue(key);
 

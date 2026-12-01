@@ -1,6 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.render.hd;
 
+import org.fogofwarlabs.sc4j.engine.resource.ResourceKey;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceNotFoundException;
+import org.fogofwarlabs.sc4j.engine.resource.ResourceTypes;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.TextureSheet;
 import org.fogofwarlabs.sc4j.scr.content.ScrAddedGraphics;
 import org.fogofwarlabs.sc4j.scr.content.ScrAddedImage;
@@ -9,6 +11,7 @@ import org.fogofwarlabs.sc4j.scr.data.format.image.ImageRelations;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrModGraphics;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceKeys;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
+import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceTypes;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrSkin;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -30,7 +33,7 @@ public final class HdAnimations {
      * @throws IOException if {@code images.rel} or the skin list is missing or malformed
      */
     public static @NotNull HdAnimations load(@NotNull ScrResourceProvider resources, HdRenderAssets.@NotNull Quality quality, @Nullable String skin) throws IOException {
-        return new HdAnimations(resources, quality, resources.loadSkin(quality.getAssetSet(), skin));
+        return new HdAnimations(resources, quality, resources.load(ScrResourceTypes.SKIN, ScrResourceKeys.ofSkin(quality.getAssetSet(), skin)));
     }
 
 
@@ -111,7 +114,9 @@ public final class HdAnimations {
      */
     public @Nullable TextureSheet loadTextureSheet(int image) throws IOException {
         try {
-            return this.resources.loadTextureSheet(ScrResourceKeys.ofTexture(this.quality.getAssetSet(), this.skin.getName(), image));
+            ResourceKey key = ScrResourceKeys.ofTexture(this.quality.getAssetSet(), this.skin.getName(), image);
+
+            return this.resources.load(ResourceTypes.TEXTURE_SHEET, key);
         } catch (ResourceNotFoundException exception) {
             return null;
         }

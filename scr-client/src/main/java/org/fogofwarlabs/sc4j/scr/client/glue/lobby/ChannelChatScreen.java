@@ -2,21 +2,22 @@ package org.fogofwarlabs.sc4j.scr.client.glue.lobby;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.log.Logger;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.*;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.ChatChannel;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.PlayerPresence;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.chat.ChannelChat;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.chat.ChatEntryKind;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.chat.CommunityText;
-import org.fogofwarlabs.sc4j.engine.net.lobby.MapFolders;
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl;
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogDefinition;
+import org.fogofwarlabs.sc4j.beaconlink.api.*;
+import org.fogofwarlabs.sc4j.beaconlink.api.community.ChatChannel;
+import org.fogofwarlabs.sc4j.beaconlink.api.community.PlayerPresence;
+import org.fogofwarlabs.sc4j.beaconlink.chat.ChannelChat;
+import org.fogofwarlabs.sc4j.beaconlink.chat.ChatEntryKind;
+import org.fogofwarlabs.sc4j.beaconlink.chat.CommunityText;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogDefinition;
+import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
 import org.fogofwarlabs.sc4j.scr.client.glue.*;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ComboBox;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.EditControl;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.WebPanelStyleUtils;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.WebScrollBar;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.GluText;
+import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlKinds;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlType;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogControlUtils;
 import org.fogofwarlabs.sc4j.scr.net.lan.LanClient;
@@ -295,26 +296,26 @@ public final class ChannelChatScreen extends GlueScreen {
     @Override
     protected @NotNull DialogDefinition loadDialog(@NotNull GlueContext glueContext) throws IOException {
         DialogDefinition file = super.loadDialog(glueContext);
-        DialogControl chatPage = ScrDialogControlUtils.findControl(file, CHAT_PAGE);
-        DialogControl userPage = ScrDialogControlUtils.findControl(file, USER_PAGE);
+        ControlDefinition chatPage = ScrDialogControlUtils.findControl(file, CHAT_PAGE);
+        ControlDefinition userPage = ScrDialogControlUtils.findControl(file, USER_PAGE);
 
         if (chatPage == null || userPage == null) {
             throw Exceptions.newIOException("{0} has no chat or user page.", DIALOG);
         }
 
-        List<DialogControl> controls = new ArrayList<>(file.getControls());
+        List<ControlDefinition> controls = new ArrayList<>(file.getControls());
 
         controls.add(LobbyChatLog.createFieldInputDefinition(LobbyChatLog.Page.CHANNEL, chatPage, CHAT_INPUT));
         controls.add(WebScrollBar.createDefinition(CHAT_SCROLL, chatPage));
         controls.add(WebScrollBar.createDefinition(USER_SCROLL, userPage));
-        controls.add(ScrDialogControlUtils.createControl(ScrControlType.COMBOBOX,
+        controls.add(ScrDialogControlUtils.createControl(ScrControlKinds.of(ScrControlType.COMBOBOX),
                                                          STATUS_CHOICE,
                                                          userPage.getX() + HEADER_LEFT, userPage.getY() + STATUS_TOP,
                                                          STATUS_WIDTH, STATUS_HEIGHT,
                                                          Set.of(VISIBLE_FLAG, TAB_STOP_FLAG, SMALL_TEXT_FLAG),
                                                          "",
                                                          List.of()));
-        controls.add(ScrDialogControlUtils.createControl(ScrControlType.FLCBTN,
+        controls.add(ScrDialogControlUtils.createControl(ScrControlKinds.of(ScrControlType.FLCBTN),
                                                          TAB_BUTTON,
                                                          userPage.getX() + PAGE_INSET,
                                                          userPage.getY() + userPage.getHeight() - PAGE_INSET / SIDE_COUNT - BUTTON_HEIGHT,
@@ -474,7 +475,7 @@ public final class ChannelChatScreen extends GlueScreen {
         LinkFailure failure = session.getFailure();
 
         if (failure != null) {
-            this.fail(OwnText.of(failure).get(glueContext.getLocale()));
+            this.fail(failure.get(glueContext.getTextLocale()));
 
             return;
         }
@@ -732,7 +733,7 @@ public final class ChannelChatScreen extends GlueScreen {
             return true;
         }
 
-        DialogControl page = ScrDialogControlUtils.findControl(this.getDialog(), USER_PAGE);
+        ControlDefinition page = ScrDialogControlUtils.findControl(this.getDialog(), USER_PAGE);
 
         if (page == null) {
             return false;
@@ -782,7 +783,7 @@ public final class ChannelChatScreen extends GlueScreen {
      * @return the row's index, {@link WebRowList#NO_SELECTION} under the list's last row, or {@link #OUTSIDE_LIST} outside the list
      */
     private int findListRow(float x, float y, @NotNull List<Row> rows) {
-        DialogControl page = ScrDialogControlUtils.findControl(this.getDialog(), USER_PAGE);
+        ControlDefinition page = ScrDialogControlUtils.findControl(this.getDialog(), USER_PAGE);
 
         if (page == null) {
             return OUTSIDE_LIST;
@@ -947,8 +948,8 @@ public final class ChannelChatScreen extends GlueScreen {
     protected boolean onWheel(float x, float y, boolean down) {
         float dialogX = x - this.getDialogLeft();
         float dialogY = y - this.getDialogTop();
-        DialogControl chatPage = ScrDialogControlUtils.findControl(this.getDialog(), CHAT_PAGE);
-        DialogControl userPage = ScrDialogControlUtils.findControl(this.getDialog(), USER_PAGE);
+        ControlDefinition chatPage = ScrDialogControlUtils.findControl(this.getDialog(), CHAT_PAGE);
+        ControlDefinition userPage = ScrDialogControlUtils.findControl(this.getDialog(), USER_PAGE);
 
         if (chatPage != null && GlueCanvas.contains(dialogX, dialogY,
                                                     chatPage.getX(), chatPage.getY(),
@@ -981,7 +982,7 @@ public final class ChannelChatScreen extends GlueScreen {
      * @throws IOException if an image cannot be read
      */
     @Override
-    protected void drawControl(@NotNull GlueCanvas canvas, @NotNull DialogControl control, float left, float top) throws IOException {
+    protected void drawControl(@NotNull GlueCanvas canvas, @NotNull ControlDefinition control, float left, float top) throws IOException {
         switch (control.getId()) {
             case CHAT_PAGE -> this.chatLog.draw(canvas, left, top, control.getWidth(), control.getHeight(), this.getTooltip());
             case USER_PAGE -> this.drawUsers(canvas, control, left, top);
@@ -1029,14 +1030,14 @@ public final class ChannelChatScreen extends GlueScreen {
     /**
      * @return the width of both tabs: the page less its insets and the tabs' right padding
      */
-    private static float getTabWidth(@NotNull DialogControl page) {
+    private static float getTabWidth(@NotNull ControlDefinition page) {
         return page.getWidth() - SIDE_COUNT * PAGE_INSET - TAB_RIGHT_PADDING;
     }
 
     /**
      * @return the height of the participants list: from under the tabs to above the tab's button
      */
-    private static float getListHeight(@NotNull DialogControl page) {
+    private static float getListHeight(@NotNull ControlDefinition page) {
         return page.getHeight() - PAGE_INSET / SIDE_COUNT - BUTTON_HEIGHT - LIST_GAP - LIST_TOP;
     }
 
@@ -1046,7 +1047,7 @@ public final class ChannelChatScreen extends GlueScreen {
      *
      * @throws IOException if an image cannot be read
      */
-    private void drawUsers(@NotNull GlueCanvas canvas, @NotNull DialogControl page, float left, float top) throws IOException {
+    private void drawUsers(@NotNull GlueCanvas canvas, @NotNull ControlDefinition page, float left, float top) throws IOException {
         GlueContext glueContext = this.getContext();
         GluText text = glueContext.getGluText();
         ChannelChat current = this.chat;
@@ -1170,7 +1171,7 @@ public final class ChannelChatScreen extends GlueScreen {
      * @return the control's selected font slot
      */
     @Override
-    protected int getEditFontSlot(@NotNull GlueCanvas canvas, @NotNull DialogControl control) {
+    protected int getEditFontSlot(@NotNull GlueCanvas canvas, @NotNull ControlDefinition control) {
         return control.getId() == CHAT_INPUT ? LobbyChatLog.TEXT : super.getEditFontSlot(canvas, control);
     }
 
@@ -1181,7 +1182,7 @@ public final class ChannelChatScreen extends GlueScreen {
      * @return the packed color of its text, or {@code 0} for the dialog's color code {@code 2}
      */
     @Override
-    protected int getEditColor(@NotNull DialogControl control) {
+    protected int getEditColor(@NotNull ControlDefinition control) {
         return control.getId() == CHAT_INPUT ? LobbyChatLog.MESSAGE_COLOR : super.getEditColor(control);
     }
 
@@ -1192,7 +1193,7 @@ public final class ChannelChatScreen extends GlueScreen {
      * @return the text the field shows before its text, or an empty string for none
      */
     @Override
-    protected @NotNull String getEditPrefix(@NotNull DialogControl control) {
+    protected @NotNull String getEditPrefix(@NotNull ControlDefinition control) {
         return control.getId() == CHAT_INPUT ? LobbyChatLog.getInputPrefix(this.chat) : super.getEditPrefix(control);
     }
 
@@ -1203,7 +1204,7 @@ public final class ChannelChatScreen extends GlueScreen {
      * @return the packed color of the field's prefix
      */
     @Override
-    protected int getEditPrefixColor(@NotNull DialogControl control) {
+    protected int getEditPrefixColor(@NotNull ControlDefinition control) {
         return control.getId() == CHAT_INPUT ? LobbyChatLog.getInputPrefixColor(this.chat) : super.getEditPrefixColor(control);
     }
 

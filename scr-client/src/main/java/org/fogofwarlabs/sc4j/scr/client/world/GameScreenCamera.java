@@ -1,6 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.world;
 
-import org.fogofwarlabs.sc4j.engine.client.world.CameraControl;
+import org.fogofwarlabs.sc4j.engine.client.camera.CameraControl;
 import org.jetbrains.annotations.NotNull;
 
 /**

@@ -2,6 +2,8 @@ package org.fogofwarlabs.sc4j.scr.render;
 
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.resource.ResourceKey;
+import org.fogofwarlabs.sc4j.engine.resource.ResourceTypes;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.Palette;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteFrame;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
@@ -157,10 +159,11 @@ public final class RenderAssets {
         String prefix = "tileset/" + TILESET_NAMES[tileset];
 
         return new RenderAssets(resources, prefix,
-                                resources.getStorage().readFile(prefix + ".cv5"), resources.loadTileGraphics(ScrResourceKeys.ofTileset(TILESET_NAMES[tileset])),
-                                resources.loadPalette(ScrResourceKeys.ofPalette(prefix + ".wpe")),
-                                resources.loadSpriteSheet(ScrResourceKeys.ofPcx("game/tunit.pcx")),
-                                resources.loadSpriteSheet(ScrResourceKeys.ofGrp(prefix + ".grp")));
+                                resources.getStorage().readFile(prefix + ".cv5"),
+                                resources.load(ResourceTypes.TILE_GRAPHICS, ScrResourceKeys.ofTileset(TILESET_NAMES[tileset])),
+                                resources.load(ResourceTypes.PALETTE, ScrResourceKeys.ofPalette(prefix + ".wpe")),
+                                resources.load(ResourceTypes.SPRITE_SHEET, ScrResourceKeys.ofPcx("game/tunit.pcx")),
+                                resources.load(ResourceTypes.SPRITE_SHEET, ScrResourceKeys.ofGrp(prefix + ".grp")));
     }
 
     /**
@@ -490,7 +493,8 @@ public final class RenderAssets {
             return table;
         }
 
-        SpriteSheet picture = this.resources.loadSpriteSheet(ScrResourceKeys.ofPcx(this.tilesetPrefix + "/" + LIGHTING_TABLE_NAMES[tableIndex] + ".pcx"));
+        ResourceKey key = ScrResourceKeys.ofPcx(this.tilesetPrefix + "/" + LIGHTING_TABLE_NAMES[tableIndex] + ".pcx");
+        SpriteSheet picture = this.resources.load(ResourceTypes.SPRITE_SHEET, key);
         int width = picture.getWidth();
         int height = picture.getHeight();
 
@@ -752,7 +756,7 @@ public final class RenderAssets {
         SpriteSheet sprite = this.imageSheets[imageIndex];
 
         if (sprite == null) {
-            sprite                       = this.resources.loadSpriteSheet(ScrResourceKeys.ofImage(imageIndex));
+            sprite                       = this.resources.load(ResourceTypes.SPRITE_SHEET, ScrResourceKeys.ofImage(imageIndex));
             this.imageSheets[imageIndex] = sprite;
         }
 

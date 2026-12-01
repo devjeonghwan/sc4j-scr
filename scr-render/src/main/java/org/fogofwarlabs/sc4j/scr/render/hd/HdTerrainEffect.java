@@ -309,7 +309,9 @@ final class HdTerrainEffect implements AutoCloseable {
 
         // A failing step closes the effect, which releases what the steps before it created.
         try {
-            this.program = device.createShaderProgram(SHADER_PROGRAM_NAME, VERTEX_SHADER, this.heat ? HEAT_SHADER : WATER_SHADER);
+            ShaderSource source = new ShaderSource(ShaderLanguage.GLSL_330, VERTEX_SHADER, this.heat ? HEAT_SHADER : WATER_SHADER);
+
+            this.program = device.createShaderProgram(SHADER_PROGRAM_NAME, source);
             this.program.getIntUniform("spriteTex").set(SOURCE_UNIT);
             this.program.getIntUniform("normalTex").set(NORMAL_UNIT);
             this.program.getIntUniform("detailTex").set(DETAIL_UNIT);

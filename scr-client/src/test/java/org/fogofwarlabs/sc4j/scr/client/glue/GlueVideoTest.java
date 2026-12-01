@@ -1,9 +1,9 @@
 package org.fogofwarlabs.sc4j.scr.client.glue;
 
 import org.fogofwarlabs.sc4j.engine.client.ffmpeg.FfmpegVideoDecoder;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
 import org.fogofwarlabs.sc4j.engine.client.video.VideoDecoder;
 import org.fogofwarlabs.sc4j.engine.client.video.VideoStream;
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
@@ -65,10 +65,10 @@ final class GlueVideoTest {
      * @param controls the controls at the current tree level
      * @return the collected video controls
      */
-    private static @NotNull List<DialogControl> collectVideoElements(@NotNull List<DialogControl> controls) {
-        List<DialogControl> found = new ArrayList<>();
+    private static @NotNull List<ControlDefinition> collectVideoElements(@NotNull List<ControlDefinition> controls) {
+        List<ControlDefinition> found = new ArrayList<>();
 
-        for (DialogControl control : controls) {
+        for (ControlDefinition control : controls) {
             if (ScrDialogControlUtils.getType(control) == ScrControlType.FLC) {
                 found.add(control);
             }
@@ -94,10 +94,10 @@ final class GlueVideoTest {
     @Test
     void ready_room_videos_follow_their_loop_flag() throws IOException {
         try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath())) {
-            List<DialogControl> terran = collectVideoElements(ScrDialogImportUtils.load(storage, TERRAN_READY_ROOM).getControls());
+            List<ControlDefinition> terran = collectVideoElements(ScrDialogImportUtils.load(storage, TERRAN_READY_ROOM).getControls());
             int playOnceCount = 0;
 
-            for (DialogControl element : terran) {
+            for (ControlDefinition element : terran) {
                 try (GlueVideo video = new GlueVideo(element, null)) {
                     boolean projector = ScrDialogControlUtils.getContent(element).toLowerCase(Locale.ROOT).endsWith(PROJECTOR_VIDEO_SUFFIX);
 
@@ -109,7 +109,7 @@ final class GlueVideoTest {
             Assertions.assertEquals(PROJECTOR_PIECE_COUNT, playOnceCount, "the SD and HD projector pieces play once");
 
             for (String name : List.of(ZERG_READY_ROOM, PROTOSS_READY_ROOM)) {
-                for (DialogControl element : collectVideoElements(ScrDialogImportUtils.load(storage, name).getControls())) {
+                for (ControlDefinition element : collectVideoElements(ScrDialogImportUtils.load(storage, name).getControls())) {
                     try (GlueVideo video = new GlueVideo(element, null)) {
                         Assertions.assertTrue(video.isLooping(), name + " " + ScrDialogControlUtils.getContent(element));
                     }

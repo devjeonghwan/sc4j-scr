@@ -1,22 +1,18 @@
 package org.fogofwarlabs.sc4j.scr.data.resource.dialog;
 
-import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlKind;
 import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlKindRegistry;
-import org.fogofwarlabs.sc4j.engine.client.ui.definition.WidgetFactory;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Locale;
-import java.util.function.Function;
 
 /**
  * Holds one control kind per native control type of the SC:R interface files ({@link ScrControlType}), named {@code scr:<type>} in lower case
- * (for example {@code scr:pushbutton}), each declaring the SC:R control properties ({@link ScrControlProperties#ALL}), and the registry of these
- * kinds that the SC:R dialog format resolves them by ({@link ScrDialogFormat}).
+ * (for example {@code scr:pushbutton}), each declaring the SC:R control properties ({@link ScrControlProperties#ALL}) and no widget factory,
+ * and the registries of these kinds that the SC:R dialog format resolves them by ({@link ScrDialogFormat}).
  * <p>
- * The widgets of the kinds belong to the SC:R client: it creates its kinds with its own widget factories ({@link #create}). A reader that
- * builds no widgets, such as the data checks, uses kinds without widgets ({@link #createWithoutWidgets}). The native type of a definition
- * follows from its kind's name ({@link #getType}), so definitions read with either set name the same types.
+ * The widgets of the kinds belong to the SC:R client, which binds their factories at start. The native type of a definition follows from
+ * its kind's name ({@link #getType}).
  */
 public final class ScrControlKinds {
     /**
@@ -24,25 +20,21 @@ public final class ScrControlKinds {
      */
     public static final @NotNull String NAME_PREFIX = "scr:";
 
-    /**
-     * Creates a {@link ScrControlKinds} instance whose kinds create their widgets with the given factories.
-     *
-     * @param factories the widget factory of each native type
-     * @return the created {@link ScrControlKinds} instance
-     */
-    public static @NotNull ScrControlKinds create(@NotNull Function<@NotNull ScrControlType, @NotNull WidgetFactory> factories) {
-        return new ScrControlKinds(factories);
-    }
+    private static final @NotNull ControlKind @NotNull [] KINDS = createKinds();
 
     /**
-     * Creates a {@link ScrControlKinds} instance whose kinds create no widgets: building a widget of one fails with an {@link java.io.IOException}.
+     * Creates a registry of the SC:R kinds, one per native type and no engine kind.
      *
-     * @return the created {@link ScrControlKinds} instance
+     * @return the created {@link ControlKindRegistry} instance
      */
-    public static @NotNull ScrControlKinds createWithoutWidgets() {
-        return new ScrControlKinds(type -> (definition, builder) -> {
-            throw Exceptions.newIOException("The SC:R control kind {0} has no widget factory.", definition.getKind());
-        });
+    public static @NotNull ControlKindRegistry createRegistry() {
+        ControlKindRegistry registry = new ControlKindRegistry();
+
+        for (ControlKind kind : KINDS) {
+            registry.register(kind);
+        }
+
+        return registry;
     }
 
     /**
@@ -67,39 +59,28 @@ public final class ScrControlKinds {
         return name.startsWith(NAME_PREFIX) ? ScrControlType.of(name.substring(NAME_PREFIX.length())) : ScrControlType.OTHER;
     }
 
-
-    private final @NotNull ControlKind @NotNull [] kinds;
-    private final @NotNull ControlKindRegistry registry;
-
-    private ScrControlKinds(@NotNull Function<@NotNull ScrControlType, @NotNull WidgetFactory> factories) {
-        ScrControlType[] types = ScrControlType.values();
-
-        this.kinds    = new ControlKind[types.length];
-        this.registry = new ControlKindRegistry();
-
-        for (ScrControlType type : types) {
-            ControlKind kind = new ControlKind(getName(type), ScrControlProperties.ALL, factories.apply(type));
-
-            this.kinds[type.ordinal()] = kind;
-            this.registry.register(kind);
-        }
-    }
-
-    /**
-     * @return the registry of the kinds, one per native type and no engine kind
-     */
-    public @NotNull ControlKindRegistry getRegistry() {
-        return this.registry;
-    }
-
-
     /**
      * Returns the kind of a native control type.
      *
      * @param type the native type
      * @return the kind
      */
-    public @NotNull ControlKind of(@NotNull ScrControlType type) {
-        return this.kinds[type.ordinal()];
+    public static @NotNull ControlKind of(@NotNull ScrControlType type) {
+        return KINDS[type.ordinal()];
+    }
+
+    private static @NotNull ControlKind @NotNull [] createKinds() {
+        ScrControlType[] types = ScrControlType.values();
+        ControlKind[] kinds = new ControlKind[types.length];
+
+        for (ScrControlType type : types) {
+            kinds[type.ordinal()] = new ControlKind(getName(type), ScrControlProperties.ALL);
+        }
+
+        return kinds;
+    }
+
+
+    private ScrControlKinds() {
     }
 }

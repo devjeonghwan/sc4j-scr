@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.engine.client.render.Texture;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
 import org.fogofwarlabs.sc4j.engine.client.text.TextColorHook;
 import org.fogofwarlabs.sc4j.engine.client.text.TextStyle;
+import org.fogofwarlabs.sc4j.engine.resource.ResourceTypes;
 import org.fogofwarlabs.sc4j.engine.resource.text.FontFace;
 import org.fogofwarlabs.sc4j.engine.resource.text.FontGlyph;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceKeys;
@@ -151,7 +152,7 @@ public final class InterfaceFont implements Font {
      */
     public static @NotNull InterfaceFont load(@NotNull ScrResourceProvider resources, @NotNull InterfaceRenderer renderer,
                                               @NotNull String name) throws IOException {
-        FontFace face = resources.loadFont(ScrResourceKeys.ofFont(name));
+        FontFace face = resources.load(ResourceTypes.FONT, ScrResourceKeys.ofFont(name));
         int pixelCount = face.getImageWidth() * face.getImageHeight();
         byte[] rgbaPixels = new byte[pixelCount * OverlayPass.RGBA_BYTES];
 

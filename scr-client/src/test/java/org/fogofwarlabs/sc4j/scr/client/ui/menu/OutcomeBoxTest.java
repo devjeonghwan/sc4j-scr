@@ -1,6 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.menu;
 
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrDialog;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.GluText;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.StatText;
@@ -24,14 +24,14 @@ final class OutcomeBoxTest {
 
     private static boolean isControlVisible(@NotNull OutcomeBox box, int identifier) {
         ScrDialog dialog = box.getDialog();
-        DialogControl control = dialog.getDefinition().findControl(identifier);
+        ControlDefinition control = dialog.getDefinition().findControl(identifier);
 
         return control != null && dialog.isVisible(control);
     }
 
     private static @NotNull String getDefaultButtonText(@NotNull OutcomeBox box, @NotNull GluText controls) {
         ScrDialog dialog = box.getDialog();
-        DialogControl control = dialog.getDefinition().findControl(OutcomeBox.DEFAULT_BUTTON);
+        ControlDefinition control = dialog.getDefinition().findControl(OutcomeBox.DEFAULT_BUTTON);
 
         return control == null ? "" : StatText.stripColors(dialog.getDrawnString(control, controls::get));
     }

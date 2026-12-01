@@ -1,6 +1,5 @@
 package org.fogofwarlabs.sc4j.scr;
 
-import org.fogofwarlabs.sc4j.engine.mod.LaunchRequest;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
 import org.fogofwarlabs.sc4j.engine.mod.ModRun;
 import org.fogofwarlabs.sc4j.engine.mod.host.InstanceModSource;
@@ -122,10 +121,8 @@ final class ScrModTest {
         try (ModHost host = openHost(installation, directory)) {
             ModRun run = host.getRun();
             ModIdentity expected = ModIdentity.create(EngineVersion.CURRENT, readManifest(), new byte[0], List.of(buildData));
-            ModException headless = Assertions.assertThrows(ModException.class,
-                                                            () -> host.launch(new LaunchRequest.Builder().setHeadless(true).build()));
 
-            Assertions.assertTrue(headless.getMessage().contains("cannot run headless"), headless.getMessage());
+            Assertions.assertNotNull(host.findClient(), "the client");
             Assertions.assertArrayEquals(expected.getDataDigest(), run.getIdentity().getDataDigest(), "the build is the identity data");
             Assertions.assertInstanceOf(ScrResourceProvider.class, run.getResourceProvider());
             Assertions.assertInstanceOf(LcgRandom.class, run.getGameDefinition().getRandomFactory().create(1L));

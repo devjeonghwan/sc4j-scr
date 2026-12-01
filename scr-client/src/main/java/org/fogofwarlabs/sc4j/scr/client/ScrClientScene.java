@@ -1,0 +1,167 @@
+package org.fogofwarlabs.sc4j.scr.client;
+
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.beaconlink.api.BeaconLink;
+import org.fogofwarlabs.sc4j.engine.app.ClientScene;
+import org.fogofwarlabs.sc4j.engine.app.SceneClient;
+import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
+import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
+import org.fogofwarlabs.sc4j.engine.mod.LaunchRequest;
+import org.fogofwarlabs.sc4j.engine.mod.ModException;
+import org.fogofwarlabs.sc4j.engine.mod.ReplayRequest;
+import org.fogofwarlabs.sc4j.scr.client.configuration.InstallLayout;
+import org.fogofwarlabs.sc4j.scr.client.extension.ScrTextPresenter;
+import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Runs the SC:R client as the one scene of the engine client shell: the shell owns the window, polls its events, runs the frames and presents
+ * them; the scene runs the client's frame ({@link Main#update}) into its frame target and shows that frame on the shell's canvas.
+ */
+public final class ScrClientScene implements ClientScene {
+    private static final @NotNull Logger LOGGER = Logger.of(ScrClientScene.class);
+
+    private static final @NotNull String REPLAY_OPTION = "--replay";
+
+    /**
+     * Creates the first scene of an SC:R run on the engine client: the client below the mod's storage folder, with the run's launch options
+     * and the replay of the launch request.
+     *
+     * @param client        the engine client
+     * @param clientRoot    the client root: the mod's storage folder
+     * @param arguments     the launch options of the run
+     * @param resources     the mod's resource provider
+     * @param textPresenter how the client shows map texts and the texts of other players
+     * @param build         the run's build identity, which the desync dumps of network games name
+     * @return the created {@link ScrClientScene} instance
+     * @throws ModException if the launch request names a game to join (the SC:R client joins games from its multiplayer menus) or the client
+     *                      folders cannot be prepared
+     */
+    public static @NotNull ScrClientScene create(@NotNull SceneClient client, @NotNull Path clientRoot, @NotNull List<@NotNull String> arguments,
+                                                 @NotNull ScrResourceProvider resources, @NotNull ScrTextPresenter textPresenter,
+                                                 @NotNull String build) throws ModException {
+        LaunchRequest request = client.getLaunchRequest();
+
+        if (request.getJoin() != null) {
+            throw ModException.create("The SC:R mod cannot join {0} from the command line; join a LAN or Beacon.Link game from the Multiplayer menu.",
+                                      request.getJoin());
+        }
+
+        List<String> launchArguments = new ArrayList<>(arguments);
+        ReplayRequest replay = request.getReplay();
+
+        if (replay != null) {
+            launchArguments.add(REPLAY_OPTION);
+            launchArguments.add(replay.getFile().toString());
+        }
+
+        BeaconLink beaconLink = client.getRun().getServices().findBeaconLink();
+        Main main;
+
+        try {
+            main = Main.create(client.getPlatform(), InstallLayout.of(clientRoot), resources, beaconLink, textPresenter, build,
+                               launchArguments.toArray(String[]::new));
+        } catch (IOException exception) {
+            throw ModException.create(exception, "The SC:R client cannot prepare its folders below {0}: {1}", clientRoot, exception.getMessage());
+        }
+
+        return new ScrClientScene(main);
+    }
+
+
+    private final @NotNull Main main;
+
+    private @Nullable SceneClient client;
+
+    private ScrClientScene(@NotNull Main main) {
+        this.main = main;
+
+        this.client = null;
+    }
+
+    /**
+     * Opens the scene: loads what it shows. Called once, before the first {@link #update}.
+     *
+     * @param context the client's shared services
+     * @throws IOException if a resource of the scene cannot be read
+     * @implSpec Opens the SC:R client on the engine client's window ({@link Main#open}).
+     */
+    @Override
+    public void open(@NotNull SceneClient context) throws IOException {
+        this.client = context;
+        this.main.open(context);
+    }
+
+    /**
+     * Updates the scene at the supplied time.
+     *
+     * @param time the client time in milliseconds
+     * @implSpec Runs the SC:R client's frame ({@link Main#update}); its last frame asks the engine client to end.
+     */
+    @Override
+    public void update(long time) {
+        boolean last;
+
+        try {
+            last = this.main.update();
+        } catch (IOException exception) {
+            throw Exceptions.newUncheckedIOException(exception);
+        }
+
+        SceneClient current = this.client;
+
+        if (last && current != null) {
+            current.requestQuit();
+        }
+    }
+
+    /**
+     * Draws the scene.
+     *
+     * @param surface the surface
+     * @implSpec Shows the frame the SC:R client drew this frame ({@link Main#draw}).
+     */
+    @Override
+    public void draw(@NotNull Canvas surface) {
+        this.main.draw(surface);
+    }
+
+    /**
+     * Handles an input event the scene's switcher hands to it ({@link org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher#handleInput}) while
+     * it is the current scene and no layer over it took the event.
+     *
+     * @param event the event
+     * @return {@code true} if the scene used the event, {@code false} otherwise
+     * @implSpec Hands every event to the SC:R client ({@link Main#handleInput}), which takes all of them.
+     */
+    @Override
+    public boolean handleInput(@NotNull InputEvent event) {
+        this.main.handleInput(event);
+
+        return true;
+    }
+
+    /**
+     * Closes the scene: releases what it holds.
+     *
+     * @implSpec Finishes the SC:R client's run (the live game's replay, the end report) and releases its resources.
+     */
+    @Override
+    public void close() {
+        try {
+            this.main.finishRun();
+        } catch (IOException | RuntimeException exception) {
+            LOGGER.warning("CLIENT END FAILED: " + exception.getMessage());
+        }
+
+        this.main.close();
+        LOGGER.info("CLIENT END");
+    }
+}

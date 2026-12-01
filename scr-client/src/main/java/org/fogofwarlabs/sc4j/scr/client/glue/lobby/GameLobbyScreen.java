@@ -2,12 +2,12 @@ package org.fogofwarlabs.sc4j.scr.client.glue.lobby;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.beaconlink.api.BeaconLinkSession;
+import org.fogofwarlabs.sc4j.beaconlink.api.community.PlayerStatus;
+import org.fogofwarlabs.sc4j.beaconlink.chat.ChannelChat;
 import org.fogofwarlabs.sc4j.engine.client.host.HostWindow;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.BeaconLinkSession;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.PlayerStatus;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.chat.ChannelChat;
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl;
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogDefinition;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogDefinition;
 import org.fogofwarlabs.sc4j.scr.client.GameCommunityChat;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrChatKind;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrChatSurface;
@@ -19,6 +19,7 @@ import org.fogofwarlabs.sc4j.scr.client.ui.text.ForceNamesUtils;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.GluText;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.ShownChatText;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
+import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlKinds;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlType;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogControlUtils;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
@@ -302,17 +303,17 @@ public final class GameLobbyScreen extends GlueScreen {
     }
 
     /**
-     * Creates a {@link DialogControl} instance for a combo box on the lobby's whole-pixel grid.
+     * Creates a {@link ControlDefinition} instance for a combo box on the lobby's whole-pixel grid.
      *
      * @param identifier the control id
      * @param left       the left edge, rounded to the pixel grid
      * @param top        the top edge
      * @param width      the width, rounded to the pixel grid
      * @param height     the height
-     * @return the created {@link DialogControl} instance
+     * @return the created {@link ControlDefinition} instance
      */
-    private static @NotNull DialogControl createComboBoxControl(int identifier, float left, int top, float width, int height) {
-        return ScrDialogControlUtils.createControl(ScrControlType.COMBOBOX,
+    private static @NotNull ControlDefinition createComboBoxControl(int identifier, float left, int top, float width, int height) {
+        return ScrDialogControlUtils.createControl(ScrControlKinds.of(ScrControlType.COMBOBOX),
                                                    identifier,
                                                    Math.round(left), top,
                                                    Math.round(width), height,
@@ -484,8 +485,8 @@ public final class GameLobbyScreen extends GlueScreen {
     @Override
     protected @NotNull DialogDefinition loadDialog(@NotNull GlueContext glueContext) throws IOException {
         DialogDefinition file = super.loadDialog(glueContext);
-        DialogControl panel = ScrDialogControlUtils.findControl(file, LOBBY_PANEL);
-        DialogControl chat = ScrDialogControlUtils.findControl(file, CHAT_PANEL);
+        ControlDefinition panel = ScrDialogControlUtils.findControl(file, LOBBY_PANEL);
+        ControlDefinition chat = ScrDialogControlUtils.findControl(file, CHAT_PANEL);
 
         if (panel == null || chat == null) {
             throw Exceptions.newIOException("gluGameLobby has no lobby or chat panel.");
@@ -497,7 +498,7 @@ public final class GameLobbyScreen extends GlueScreen {
 
         LanClient client = glueContext.getLanClient();
         LanLobby lobby = client == null ? null : client.getLobby();
-        List<DialogControl> controls = new ArrayList<>(file.getControls());
+        List<ControlDefinition> controls = new ArrayList<>(file.getControls());
         float left = panel.getX();
         float width = panel.getWidth();
         float nameLeft = left + PERCENT_SHARE * width;
@@ -1578,7 +1579,7 @@ public final class GameLobbyScreen extends GlueScreen {
      * @throws IOException if an image cannot be read
      */
     @Override
-    protected void drawControl(@NotNull GlueCanvas canvas, @NotNull DialogControl control, float left, float top) throws IOException {
+    protected void drawControl(@NotNull GlueCanvas canvas, @NotNull ControlDefinition control, float left, float top) throws IOException {
         int identifier = control.getId();
 
         if (identifier == CHAT_PANEL) {
@@ -1599,7 +1600,7 @@ public final class GameLobbyScreen extends GlueScreen {
 
         super.drawControl(canvas, control, left, top);
 
-        DialogControl panel = ScrDialogControlUtils.findControl(this.getDialog(), LOBBY_PANEL);
+        ControlDefinition panel = ScrDialogControlUtils.findControl(this.getDialog(), LOBBY_PANEL);
         float panelWidth = panel == null ? 0 : panel.getWidth();
 
         if (identifier >= FIRST_NAME && identifier < FIRST_NAME + this.lineCount) {
@@ -1678,7 +1679,7 @@ public final class GameLobbyScreen extends GlueScreen {
         LatencyBarsUtils.draw(canvas, bars, left, top, ROW_HEIGHT);
     }
 
-    private void drawMapPanel(@NotNull GlueCanvas canvas, @NotNull DialogControl control, float left, float top) {
+    private void drawMapPanel(@NotNull GlueCanvas canvas, @NotNull ControlDefinition control, float left, float top) {
         LanClient client = this.getContext().getLanClient();
         LanGameInformation game = client == null ? null : client.getGameInformation();
         MapInformation information = this.map;
@@ -1757,7 +1758,7 @@ public final class GameLobbyScreen extends GlueScreen {
      * @return the control's selected font slot
      */
     @Override
-    protected int getEditFontSlot(@NotNull GlueCanvas canvas, @NotNull DialogControl control) {
+    protected int getEditFontSlot(@NotNull GlueCanvas canvas, @NotNull ControlDefinition control) {
         return control.getId() == CHAT_INPUT ? LobbyChatLog.TEXT : super.getEditFontSlot(canvas, control);
     }
 
@@ -1768,7 +1769,7 @@ public final class GameLobbyScreen extends GlueScreen {
      * @return the packed color of its text, or {@code 0} for the dialog's color code {@code 2}
      */
     @Override
-    protected int getEditColor(@NotNull DialogControl control) {
+    protected int getEditColor(@NotNull ControlDefinition control) {
         return control.getId() == CHAT_INPUT ? LobbyChatLog.MESSAGE_COLOR : super.getEditColor(control);
     }
 
@@ -1784,7 +1785,7 @@ public final class GameLobbyScreen extends GlueScreen {
      */
     @Override
     protected boolean onWheel(float x, float y, boolean down) {
-        DialogControl chat = ScrDialogControlUtils.findControl(this.getDialog(), CHAT_PANEL);
+        ControlDefinition chat = ScrDialogControlUtils.findControl(this.getDialog(), CHAT_PANEL);
 
         if (chat == null || !GlueCanvas.contains(x - this.getDialogLeft(), y - this.getDialogTop(),
                                                  chat.getX(), chat.getY(),

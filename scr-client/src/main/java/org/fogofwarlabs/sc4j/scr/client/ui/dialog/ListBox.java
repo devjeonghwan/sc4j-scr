@@ -1,10 +1,10 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.dialog;
 
-import org.fogofwarlabs.sc4j.engine.client.dialog.DialogKey;
-import org.fogofwarlabs.sc4j.engine.client.dialog.ListModel;
-import org.fogofwarlabs.sc4j.engine.client.dialog.ScrollModel;
-import org.fogofwarlabs.sc4j.engine.client.dialog.ScrollPart;
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl;
+import org.fogofwarlabs.sc4j.engine.client.ui.UiKey;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
+import org.fogofwarlabs.sc4j.engine.client.ui.model.ListModel;
+import org.fogofwarlabs.sc4j.engine.client.ui.model.ScrollModel;
+import org.fogofwarlabs.sc4j.engine.client.ui.model.ScrollPart;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogControlUtils;
 import org.fogofwarlabs.sc4j.scr.game.presentation.InterfaceTimers;
 import org.fogofwarlabs.sc4j.scr.render.ui.InterfaceText;
@@ -249,7 +249,7 @@ public final class ListBox extends ScrControl {
      * @param control the dialog control
      * @param sheet   the dialog sheet whose frames draw the bars and arrows, for example {@code glue/palnl/dlg.dds.grp}
      */
-    public ListBox(@NotNull DialogControl control, @NotNull String sheet) {
+    public ListBox(@NotNull ControlDefinition control, @NotNull String sheet) {
         super(control);
 
         this.sheetPath = sheet;
@@ -570,15 +570,15 @@ public final class ListBox extends ScrControl {
     }
 
     /**
-     * Moves the selection for a navigation key ({@link DialogKey#UP}, {@link DialogKey#DOWN}, {@link DialogKey#HOME}, {@link DialogKey#END},
-     * {@link DialogKey#PAGE_UP} or {@link DialogKey#PAGE_DOWN}) and keeps it visible ({@link ListModel#moveSelection}). Without a selection, only
+     * Moves the selection for a navigation key ({@link UiKey#UP}, {@link UiKey#DOWN}, {@link UiKey#HOME}, {@link UiKey#END},
+     * {@link UiKey#PAGE_UP} or {@link UiKey#PAGE_DOWN}) and keeps it visible ({@link ListModel#moveSelection}). Without a selection, only
      * Home and End choose a row.
      *
      * @param canvas the glue canvas
      * @param key    the navigation key
      * @throws IllegalArgumentException if the key is not a navigation key
      */
-    public void pressKey(@NotNull DialogPainter canvas, @NotNull DialogKey key) {
+    public void pressKey(@NotNull DialogPainter canvas, @NotNull UiKey key) {
         this.model.moveSelection(key, this.getVisibleRows(canvas));
     }
 

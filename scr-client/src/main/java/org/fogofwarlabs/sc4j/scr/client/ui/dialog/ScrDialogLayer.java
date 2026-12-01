@@ -1,18 +1,16 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.dialog;
 
-import org.fogofwarlabs.sc4j.engine.client.dialog.Control;
-import org.fogofwarlabs.sc4j.engine.client.dialog.DialogLayer;
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Exposes one open SC:R dialog (a glue screen or popup, a console dialog) to the engine dialog stack by its control definitions:
- * the pointer state lives in the {@link ScrControl}s of its {@link ScrDialog} runtime (an engine
- * {@link org.fogofwarlabs.sc4j.engine.client.dialog.Dialog}), while the screen places the layer.
+ * Exposes one open SC:R dialog (a glue screen or popup, a console dialog) to the {@link ScrDialogStack} by its control records: the pointer
+ * state lives in the {@link ScrControl}s of its {@link ScrDialog} runtime (an engine {@link org.fogofwarlabs.sc4j.engine.client.ui.UiLayer}),
+ * while the screen places the layer.
  */
-public interface ScrDialogLayer extends DialogLayer<DialogControl> {
-    private static @Nullable DialogControl getDefinition(@Nullable Control control) {
+public interface ScrDialogLayer {
+    private static @Nullable ControlDefinition getDefinition(@Nullable ScrControl control) {
         return control == null ? null : control.getDefinition();
     }
 
@@ -23,11 +21,25 @@ public interface ScrDialogLayer extends DialogLayer<DialogControl> {
     @NotNull ScrDialog getDialog();
 
     /**
+     * @return the dialog's left edge in stack coordinates
+     */
+    float getLeft();
+
+    /**
+     * @return the dialog's top edge in stack coordinates
+     */
+    float getTop();
+
+    /**
+     * @return {@code true} if the dialog takes all input while it is open, {@code false} otherwise
+     */
+    boolean isModal();
+
+    /**
      * @return {@code true} if a control of the dialog holds a press, {@code false} otherwise
      */
-    @Override
     default boolean hasPressedControl() {
-        return this.getDialog().hasPressedControl();
+        return this.getDialog().hasPressedWidget();
     }
 
 
@@ -38,8 +50,7 @@ public interface ScrDialogLayer extends DialogLayer<DialogControl> {
      * @param y the y relative to the dialog
      * @return the enabled control that takes presses there, or {@code null}
      */
-    @Override
-    default @Nullable DialogControl findControlAt(float x, float y) {
+    default @Nullable ControlDefinition findControlAt(float x, float y) {
         return getDefinition(this.getDialog().findControlAt(x, y));
     }
 
@@ -50,8 +61,7 @@ public interface ScrDialogLayer extends DialogLayer<DialogControl> {
      * @param y the y relative to the dialog
      * @return the visible control that takes the hover there, or {@code null}
      */
-    @Override
-    default @Nullable DialogControl findHoverAt(float x, float y) {
+    default @Nullable ControlDefinition findHoverAt(float x, float y) {
         return getDefinition(this.getDialog().findHoverAt(x, y));
     }
 
@@ -62,8 +72,7 @@ public interface ScrDialogLayer extends DialogLayer<DialogControl> {
      * @param x       the x of the press relative to the dialog
      * @param y       the y of the press relative to the dialog
      */
-    @Override
-    default void press(@Nullable DialogControl control, float x, float y) {
+    default void press(@Nullable ControlDefinition control, float x, float y) {
         ScrDialog dialog = this.getDialog();
 
         dialog.press(control == null ? null : dialog.requireControl(control), x, y);
@@ -76,9 +85,8 @@ public interface ScrDialogLayer extends DialogLayer<DialogControl> {
      * @param y the y relative to the dialog
      * @return the control the release activates (the pressed one, when the pointer is still on it), or {@code null}
      */
-    @Override
-    default @Nullable DialogControl release(float x, float y) {
-        return getDefinition(this.getDialog().release(x, y));
+    default @Nullable ControlDefinition release(float x, float y) {
+        return getDefinition((ScrControl) this.getDialog().release(x, y));
     }
 
     /**
@@ -86,8 +94,7 @@ public interface ScrDialogLayer extends DialogLayer<DialogControl> {
      *
      * @param control the hovered control, or {@code null} for none
      */
-    @Override
-    default void setHovered(@Nullable DialogControl control) {
+    default void setHovered(@Nullable ControlDefinition control) {
         ScrDialog dialog = this.getDialog();
 
         dialog.setHovered(control == null ? null : dialog.requireControl(control));

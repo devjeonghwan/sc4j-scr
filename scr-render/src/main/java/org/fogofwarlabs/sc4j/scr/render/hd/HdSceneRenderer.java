@@ -479,7 +479,8 @@ public final class HdSceneRenderer implements SceneRenderer {
                                                                      """;
 
     private static @NotNull ShaderProgram compileProgram(@NotNull GraphicsDevice device, @NotNull String fragmentSource) {
-        ShaderProgram program = device.createShaderProgram(SHADER_PROGRAM_NAME, VERTEX_SHADER, fragmentSource);
+        ShaderSource source = new ShaderSource(ShaderLanguage.GLSL_330, VERTEX_SHADER, fragmentSource);
+        ShaderProgram program = device.createShaderProgram(SHADER_PROGRAM_NAME, source);
 
         program.getIntUniform("spriteTex").set(SPRITE_UNIT);
         program.getIntUniform("teamcolorTex").set(TEAM_COLOR_UNIT);

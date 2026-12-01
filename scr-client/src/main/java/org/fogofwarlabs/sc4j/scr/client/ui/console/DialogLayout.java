@@ -1,10 +1,12 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.console;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl;
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogDefinition;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogDefinition;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
+import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlKinds;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogControlUtils;
+import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogFormat;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogImportUtils;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -133,7 +135,7 @@ public final class DialogLayout {
      * @throws IOException if the contents are not a dialog definition
      */
     public static @NotNull DialogLayout parse(byte @NotNull [] contents) throws IOException {
-        return of(ScrDialogImportUtils.parse(contents, ""));
+        return of(ScrDialogFormat.parse(contents, "", ScrControlKinds.createRegistry()));
     }
 
     /**
@@ -145,7 +147,7 @@ public final class DialogLayout {
     public static @NotNull DialogLayout of(@NotNull DialogDefinition definition) {
         List<Control> controls = new ArrayList<>();
 
-        for (DialogControl control : definition.getControls()) {
+        for (ControlDefinition control : definition.getControls()) {
             controls.add(new Control(ScrDialogControlUtils.getType(control).name(),
                                      control.getId(),
                                      definition.getX() + control.getX(), definition.getY() + control.getY(),
@@ -278,14 +280,11 @@ public final class DialogLayout {
         Control resized = this.getControl(identifier);
         int growthX = width - resized.getWidth();
         int growthY = height - resized.getHeight();
-        List<DialogControl> resizedControls = new ArrayList<>(this.definition.getControls().size());
+        List<ControlDefinition> resizedControls = new ArrayList<>(this.definition.getControls().size());
 
-        for (DialogControl control : this.definition.getControls()) {
+        for (ControlDefinition control : this.definition.getControls()) {
             if (control.getId() == identifier) {
-                resizedControls.add(new DialogControl(control.getId(), control.getKind(),
-                                                      control.getX(), control.getY(), width, height,
-                                                      control.getText(), control.getTextAlignment(), control.getImage(),
-                                                      control.getAttributes(), control.getChildren()));
+                resizedControls.add(control.toBuilder().setBounds(control.getX(), control.getY(), width, height).build());
             } else {
                 resizedControls.add(control);
             }
@@ -306,18 +305,15 @@ public final class DialogLayout {
      * @return the created {@link DialogLayout} instance
      */
     public @NotNull DialogLayout createPlacedLayout(int left, int top, @NotNull IntFunction<int @Nullable []> places) {
-        List<DialogControl> placedControls = new ArrayList<>(this.definition.getControls().size());
+        List<ControlDefinition> placedControls = new ArrayList<>(this.definition.getControls().size());
 
-        for (DialogControl control : this.definition.getControls()) {
+        for (ControlDefinition control : this.definition.getControls()) {
             int[] place = places.apply(control.getId());
 
             if (place == null) {
                 placedControls.add(control);
             } else {
-                placedControls.add(new DialogControl(control.getId(), control.getKind(),
-                                                     place[0] - left, place[1] - top, control.getWidth(), control.getHeight(),
-                                                     control.getText(), control.getTextAlignment(), control.getImage(),
-                                                     control.getAttributes(), control.getChildren()));
+                placedControls.add(control.toBuilder().setBounds(place[0] - left, place[1] - top, control.getWidth(), control.getHeight()).build());
             }
         }
 

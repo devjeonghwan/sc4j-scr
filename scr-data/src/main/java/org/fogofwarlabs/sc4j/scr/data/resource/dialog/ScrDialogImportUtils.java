@@ -23,6 +23,19 @@ public final class ScrDialogImportUtils {
     private static final @NotNull String OVERLAY_FOLDER = "rez/";
 
     /**
+     * Reads an interface file of a storage and creates its dialog definition with the running mod's overlay of it ({@link ScrDialogFormat}); the
+     * file may name the SC:R control kinds ({@link ScrControlKinds}).
+     *
+     * @param storage the open storage
+     * @param name    the file name without {@code .ui.json}, for example {@code gluMain}
+     * @return the dialog definition
+     * @throws IOException if the file or the overlay is missing or malformed
+     */
+    public static @NotNull DialogDefinition load(@NotNull CascStorage storage, @NotNull String name) throws IOException {
+        return load(storage, name, ScrControlKinds.createRegistry());
+    }
+
+    /**
      * Reads an interface file of a storage and creates its dialog definition with the running mod's overlay of it ({@link ScrDialogFormat}).
      *
      * @param storage the open storage

@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.scr.render.hd;
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice;
+import org.fogofwarlabs.sc4j.engine.resource.ResourceTypes;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteFrame;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.AssetResolver;
@@ -204,7 +205,7 @@ public final class HdRenderAssets {
 
         DdsGrpFile megatiles = DdsGrpFile.parse(storage.readFile(quality.getPrefix() + "TileSet/" + name + ".dds.vr4"));
         DdsGrpFile creepEdges = DdsGrpFile.parse(storage.readFile(quality.getPrefix() + "TileSet/" + name + ".dds.grp"));
-        SpriteSheet classicCreepEdges = resources.loadSpriteSheet(ScrResourceKeys.ofGrp("tileset/" + name + ".grp"));
+        SpriteSheet classicCreepEdges = resources.load(ResourceTypes.SPRITE_SHEET, ScrResourceKeys.ofGrp("tileset/" + name + ".grp"));
 
         if (classicCreepEdges.getFrameCount() != creepEdges.getFrameCount()) {
             throw Exceptions.newIOException("HD creep-edge frame count {0} differs from the classic {1}",
@@ -227,7 +228,8 @@ public final class HdRenderAssets {
         }
 
         byte[] palette = storage.readFile("tileset/" + name + ".wpe");
-        byte[] minimapColors = RenderAssets.copyIndices(resources.loadSpriteSheet(ScrResourceKeys.ofPcx("game/tminimap.pcx")), TEAM_COLOR_COUNT, 1);
+        SpriteSheet minimapPicture = resources.load(ResourceTypes.SPRITE_SHEET, ScrResourceKeys.ofPcx("game/tminimap.pcx"));
+        byte[] minimapColors = RenderAssets.copyIndices(minimapPicture, TEAM_COLOR_COUNT, 1);
         float[] teamColors = new float[TEAM_COLOR_COUNT * COLOR_COMPONENTS];
 
         for (int color = 0; color < TEAM_COLOR_COUNT; color++) {

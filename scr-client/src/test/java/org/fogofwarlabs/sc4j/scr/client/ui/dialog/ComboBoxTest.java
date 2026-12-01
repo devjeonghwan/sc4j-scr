@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.dialog;
 
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
+import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlKinds;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlType;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogControlUtils;
 import org.jetbrains.annotations.NotNull;
@@ -56,13 +57,13 @@ final class ComboBoxTest {
      * @return the populated combo box
      */
     private static @NotNull ComboBox createComboBox() {
-        DialogControl control = ScrDialogControlUtils.createControl(ScrControlType.COMBOBOX,
-                                                                    COMBO_BOX_IDENTIFIER,
-                                                                    0, 0,
-                                                                    COMBO_BOX_WIDTH, COMBO_BOX_HEIGHT,
-                                                                    Set.of("WS_VISIBLE"),
-                                                                    "",
-                                                                    List.of());
+        ControlDefinition control = ScrDialogControlUtils.createControl(ScrControlKinds.of(ScrControlType.COMBOBOX),
+                                                                        COMBO_BOX_IDENTIFIER,
+                                                                        0, 0,
+                                                                        COMBO_BOX_WIDTH, COMBO_BOX_HEIGHT,
+                                                                        Set.of("WS_VISIBLE"),
+                                                                        "",
+                                                                        List.of());
         ComboBox comboBox = new ComboBox(control, "sheet");
 
         comboBox.addItem("Zerg", ZERG_VALUE);

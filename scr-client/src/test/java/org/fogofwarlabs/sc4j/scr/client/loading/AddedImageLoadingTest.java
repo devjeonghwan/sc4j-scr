@@ -1,7 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.loading;
 
 import org.fogofwarlabs.sc4j.base.version.Sc4jVersion;
-import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
 import org.fogofwarlabs.sc4j.engine.client.host.ClientHost;
 import org.fogofwarlabs.sc4j.engine.client.host.HostWindow;
 import org.fogofwarlabs.sc4j.engine.client.host.WindowSettings;
@@ -25,7 +24,6 @@ import org.fogofwarlabs.sc4j.scr.data.format.dat.ImagesDat;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
-import org.fogofwarlabs.sc4j.scr.game.sprite.script.load.ScrIscriptImporter;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
@@ -116,7 +114,7 @@ final class AddedImageLoadingTest {
 
             try (ClientContext client = ClientContext.open(platform, window.getGraphicsDevice(),
                                                            InstallLayout.of(root),
-                                                           ScrResourceProvider.open(ExternalInput.INSTALLATION.getPath(), ScrIscriptImporter::readLibrary),
+                                                           ScrResourceProvider.open(ExternalInput.INSTALLATION.getPath()),
                                                            LOCALE, null, BeaconLinkAccess.NONE, ScrTextPresenter.UNCHANGED,
                                                            ReleaseStatus.of(Sc4jVersion.CURRENT, ReleaseState.UNKNOWN, null))) {
                 // As at the client start: the image set's task is created before the game data registers the images a mod adds (a mod's content

@@ -503,6 +503,7 @@ public final class WorldRenderer implements AutoCloseable {
                                                                resultEffect = vec4(0.0, 0.0, 0.0, resultColor.a);
                                                            }
                                                            """;
+    private static final @NotNull ShaderSource SHADER_SOURCE = new ShaderSource(ShaderLanguage.GLSL_330, VERTEX_SHADER, FRAGMENT_SHADER);
 
     private static final class AtlasEntry {
         private final int texture;
@@ -943,6 +944,10 @@ public final class WorldRenderer implements AutoCloseable {
      */
     private @Nullable RenderTarget drawTarget;
     /**
+     * The target the finished frame is drawn into, or {@code null} for the window.
+     */
+    private @Nullable RenderTarget frameTarget;
+    /**
      * The open pass of a flush, or {@code null}: a flush ends its pass, so the device is free between the renderer's calls.
      */
     private @Nullable RenderPass pass;
@@ -964,7 +969,7 @@ public final class WorldRenderer implements AutoCloseable {
      */
     public WorldRenderer(@NotNull GraphicsDevice device) {
         this.device       = device;
-        this.program      = device.createShaderProgram(SHADER_PROGRAM_NAME, VERTEX_SHADER, FRAGMENT_SHADER);
+        this.program      = device.createShaderProgram(SHADER_PROGRAM_NAME, SHADER_SOURCE);
         this.vertexBuffer = createVertexBuffer(device, MAXIMUM_VERTICES);
         this.vertices     = allocateVertices(MAXIMUM_VERTICES);
 
@@ -1094,6 +1099,7 @@ public final class WorldRenderer implements AutoCloseable {
         this.scale             = 1;
 
         this.drawTarget         = null;
+        this.frameTarget        = null;
         this.pass               = null;
         this.blending           = true;
         this.paletteUnitTexture = null;
@@ -1104,6 +1110,22 @@ public final class WorldRenderer implements AutoCloseable {
         this.program.getIntUniform("paletteTexture").set(PALETTE_UNIT);
         this.program.getIntUniform("destinationIndices").set(DESTINATION_UNIT);
         this.program.getIntUniform("lightingTexture").set(LIGHTING_UNIT);
+    }
+
+    /**
+     * Sets the target the finished frame is drawn into: the window's presented frame, or a target of the window's size that the client
+     * shows afterwards.
+     *
+     * @param frameTarget the target, or {@code null} for the window
+     */
+    public void setFrameTarget(@Nullable RenderTarget frameTarget) {
+        this.frameTarget = frameTarget;
+    }
+
+    private @NotNull RenderTarget getFrameTarget() {
+        RenderTarget target = this.frameTarget;
+
+        return target != null ? target : this.device.getWindowTarget();
     }
 
     /**
@@ -2653,7 +2675,7 @@ public final class WorldRenderer implements AutoCloseable {
         }
 
         this.flush();
-        this.drawTarget   = this.device.getWindowTarget();
+        this.drawTarget   = this.getFrameTarget();
         this.blending     = false;
         this.worldClipped = false;
 
@@ -2763,7 +2785,7 @@ public final class WorldRenderer implements AutoCloseable {
         }
 
         this.flush();
-        this.drawTarget   = this.device.getWindowTarget();
+        this.drawTarget   = this.getFrameTarget();
         this.blending     = false;
         this.worldClipped = false;
         this.framebufferUniform.set(this.framebufferWidth, this.framebufferHeight);
@@ -3137,7 +3159,7 @@ public final class WorldRenderer implements AutoCloseable {
         this.selectTexture(this.sdSourceSlot, MODE_COPY);
         this.appendQuad(0, 0, this.sdTargetWidth, this.sdTargetHeight, 0, 1, 1, 0, OPAQUE_WHITE, 0);
         this.flush();
-        this.drawTarget = this.device.getWindowTarget();
+        this.drawTarget = this.getFrameTarget();
         this.framebufferUniform.set(this.framebufferWidth, this.framebufferHeight);
     }
 
@@ -3175,7 +3197,7 @@ public final class WorldRenderer implements AutoCloseable {
         this.selectTexture(this.worldColorSlot, MODE_COMPOSITE);
         this.appendQuad(0, 0, this.sdSourceWidth, this.sdSourceHeight, 0, 1, 1, 0, OPAQUE_WHITE, 0);
         this.flush();
-        this.drawTarget = this.device.getWindowTarget();
+        this.drawTarget = this.getFrameTarget();
         this.framebufferUniform.set(this.framebufferWidth, this.framebufferHeight);
     }
 

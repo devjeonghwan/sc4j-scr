@@ -1,12 +1,13 @@
 package org.fogofwarlabs.sc4j.scr.client.glue.lobby;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl;
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogDefinition;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogDefinition;
 import org.fogofwarlabs.sc4j.scr.client.glue.*;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ListBox;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrControl;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.WebPanelStyleUtils;
+import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlKinds;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlType;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogControlUtils;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
@@ -140,20 +141,20 @@ public final class ConnectionScreen extends GlueScreen {
     @Override
     protected @NotNull DialogDefinition loadDialog(@NotNull GlueContext glueContext) throws IOException {
         DialogDefinition dialog = super.loadDialog(glueContext);
-        DialogControl panel = ScrDialogControlUtils.findControl(dialog, PROTOCOL_PANEL);
+        ControlDefinition panel = ScrDialogControlUtils.findControl(dialog, PROTOCOL_PANEL);
 
         if (panel == null) {
             throw Exceptions.newIOException("gluConn has no protocol panel.");
         }
 
-        List<DialogControl> controls = new ArrayList<>(dialog.getControls());
+        List<ControlDefinition> controls = new ArrayList<>(dialog.getControls());
         int left = panel.getX() + PAGE_PADDING;
         int width = panel.getWidth() - SIDE_COUNT * PAGE_PADDING;
         int headingTop = panel.getY() + PROTOCOL_PADDING_TOP;
 
         this.headingLine = (int) Math.ceil(glueContext.getCanvas().getLineHeight(GlueCanvas.BIG_FONT));
 
-        controls.add(ScrDialogControlUtils.createControl(ScrControlType.LTEXT,
+        controls.add(ScrDialogControlUtils.createControl(ScrControlKinds.of(ScrControlType.LTEXT),
                                                          PROTOCOL_TITLE,
                                                          left, headingTop,
                                                          width, this.headingLine,
@@ -163,7 +164,7 @@ public final class ConnectionScreen extends GlueScreen {
 
         int boxTop = headingTop + this.headingLine + BOX_MARGIN;
 
-        controls.add(ScrDialogControlUtils.createControl(ScrControlType.RADIOBUTTON,
+        controls.add(ScrDialogControlUtils.createControl(ScrControlKinds.of(ScrControlType.RADIOBUTTON),
                                                          PROTOCOL_UDP,
                                                          left + BOX_BORDER + BOX_PADDING, boxTop + BOX_BORDER + BOX_PADDING,
                                                          width - SIDE_COUNT * BOX_BORDER - SIDE_COUNT * BOX_PADDING, this.headingLine,
@@ -358,7 +359,7 @@ public final class ConnectionScreen extends GlueScreen {
      * @throws IOException if an image cannot be read
      */
     @Override
-    protected void drawControl(@NotNull GlueCanvas canvas, @NotNull DialogControl control, float left, float top) throws IOException {
+    protected void drawControl(@NotNull GlueCanvas canvas, @NotNull ControlDefinition control, float left, float top) throws IOException {
         switch (control.getId()) {
             case INFORMATION_PANEL -> {
                 GlueContext glueContext = this.getContext();

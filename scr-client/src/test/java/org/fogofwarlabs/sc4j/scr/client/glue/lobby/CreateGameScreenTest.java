@@ -1,8 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.client.glue.lobby;
 
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.PlayerStatus;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.RecordingCommunitySession;
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl;
+import org.fogofwarlabs.sc4j.beaconlink.api.community.PlayerStatus;
+import org.fogofwarlabs.sc4j.beaconlink.api.community.RecordingCommunitySession;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueCanvas;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueNavigator;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueSettings;
@@ -71,7 +71,7 @@ final class CreateGameScreenTest {
     private static final int SMALL_WIDTH = 640;
     private static final int SMALL_HEIGHT = 480;
 
-    private static @NotNull DialogControl getDefinition(@NotNull ScrDialog dialog, int id) {
+    private static @NotNull ControlDefinition getDefinition(@NotNull ScrDialog dialog, int id) {
         ScrControl control = dialog.findControl(id);
 
         Assertions.assertNotNull(control, "The create dialog has control " + id + ".");
@@ -126,7 +126,7 @@ final class CreateGameScreenTest {
 
         try (BeaconLinkGlueScenario scenario = this.openCreatePage("create-rows", "enUS", SMALL_WIDTH, SMALL_HEIGHT, GlueCanvas.SD_PREFIX)) {
             ScrDialog dialog = scenario.getScreenDialog();
-            DialogControl page = getDefinition(dialog, FORM_PAGE);
+            ControlDefinition page = getDefinition(dialog, FORM_PAGE);
             List<String> outside = new ArrayList<>();
 
             for (int id : FORM_CONTROLS) {
@@ -134,7 +134,7 @@ final class CreateGameScreenTest {
 
                 Assertions.assertNotNull(control);
 
-                DialogControl definition = control.getDefinition();
+                ControlDefinition definition = control.getDefinition();
 
                 // The loaded place is the row's with the subtype's row shown, the shifted place without it.
                 for (int top : new int[]{definition.getY(), definition.getY() + control.getVerticalShift()}) {
@@ -158,7 +158,7 @@ final class CreateGameScreenTest {
 
         try (BeaconLinkGlueScenario scenario = this.openCreatePage("create-private", "enUS", SMALL_WIDTH, SMALL_HEIGHT, GlueCanvas.SD_PREFIX)) {
             ScrDialog dialog = scenario.getScreenDialog();
-            DialogControl privateRadio = getDefinition(dialog, PRIVACY_PRIVATE);
+            ControlDefinition privateRadio = getDefinition(dialog, PRIVACY_PRIVATE);
 
             scenario.click(privateRadio.getX() + privateRadio.getWidth() / 2f, privateRadio.getY() + privateRadio.getHeight() / 2f);
 

@@ -1,6 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.world;
 
-import org.fogofwarlabs.sc4j.engine.client.view.UnitView;
+import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.scr.client.ClientReplayScenario;
 import org.fogofwarlabs.sc4j.scr.client.ClientSession;
@@ -48,7 +48,7 @@ final class ScrGameViewTest {
             Assertions.assertSame(game.getTerrain(), view.getTerrain());
             Assertions.assertTrue(view.getUnits().contains(worker));
 
-            UnitView workerView = view.getUnitView(worker);
+            ScrGameView.ScrUnitView workerView = view.getUnitView(worker);
 
             Assertions.assertSame(workerView, view.getUnitView(worker), "one view per unit");
             Assertions.assertSame(owner, workerView.getOwner());
@@ -68,7 +68,7 @@ final class ScrGameViewTest {
             Assertions.assertTrue(view.isExplored(owner, workerView.getX(), workerView.getY()));
             Assertions.assertTrue(view.isUnitVisible(owner, worker));
             Assertions.assertEquals(List.of(ScrResources.MINERALS, ScrResources.GAS), view.getResourceKinds());
-            Assertions.assertEquals(game.getEngineGame().getEconomy().getAmount(owner, ScrResources.MINERALS),
+            Assertions.assertEquals(game.getEngineGame().getSystem(EconomySystem.KEY).getAmount(owner, ScrResources.MINERALS),
                                     view.getResourceAmount(owner, ScrResources.MINERALS));
 
             org.fogofwarlabs.sc4j.scr.game.player.Player slot = game.getPlayerTable().getPlayer(PLAYER);

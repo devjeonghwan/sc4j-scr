@@ -1,15 +1,15 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.input;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.client.camera.ViewJumps;
 import org.fogofwarlabs.sc4j.engine.client.command.CommandAction;
+import org.fogofwarlabs.sc4j.engine.client.command.CommandIssuer;
 import org.fogofwarlabs.sc4j.engine.client.command.CommandTarget;
-import org.fogofwarlabs.sc4j.engine.client.command.CommandTranslator;
 import org.fogofwarlabs.sc4j.engine.client.command.SelectionFilter;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.KeyBindingTable;
 import org.fogofwarlabs.sc4j.engine.client.input.KeyModifier;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
-import org.fogofwarlabs.sc4j.engine.client.world.ViewJumps;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.*;
 import org.fogofwarlabs.sc4j.scr.client.ui.console.ConsoleModel;
@@ -50,7 +50,7 @@ import java.util.function.BooleanSupplier;
  * replay-viewer selections remain local. Click feedback can directly set a retained sprite's flash timer; selection and order changes are
  * submitted as commands.
  * <p>
- * The map presses go through the engine {@link CommandTranslator} in the native routing order: its selection is the interface selection
+ * The map presses go through the engine {@link CommandIssuer} in the native routing order: its selection is the interface selection
  * ({@link InterfaceSelection}), its picker the SC:R pixel picker ({@link UnitPicker}, events in map pixels), its targeting mode the interface
  * mode's ({@link InterfaceMode#getTargeting}); a waiting targeting or placement mode is issued at a left press through the native targeting
  * and placement clicks ({@link InterfaceMode.TargetHandler}), a right press cancels it, and without a mode a right press issues the native
@@ -285,7 +285,7 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
          * @return {@code true} if the right click was sent, {@code false} for a local selection
          */
         @Override
-        public boolean issue(@NotNull CommandTranslator translator, @Nullable CommandTarget target, boolean queued) {
+        public boolean issue(@NotNull CommandIssuer translator, @Nullable CommandTarget target, boolean queued) {
             if (target == null || WorldInterface.this.console.isLocalSelection()) {
                 return false;
             }
@@ -362,7 +362,7 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
     private final boolean executesCommands;
     private final @NotNull CommandInput input;
     private final @NotNull UnitPicker picker;
-    private final @NotNull CommandTranslator translator;
+    private final @NotNull CommandIssuer translator;
     private @NotNull CommandInput.Result pressResult;
     private final @NotNull List<Unit> candidates;
     private final @NotNull PlacementPreview placement;
@@ -408,7 +408,7 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
         this.executesCommands = executesCommands;
         this.input            = new CommandInput(console, sink);
         this.picker           = new UnitPicker(console.getView());
-        this.translator       = new CommandTranslator(findPlayer(console.getView()),
+        this.translator       = new CommandIssuer(findPlayer(console.getView()),
                                                       new EncodedCommandSink(sink),
                                                       console.getSelection(),
                                                       new KeyBindingTable<>(),

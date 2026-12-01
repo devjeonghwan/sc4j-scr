@@ -322,7 +322,8 @@ final class HdLighting implements AutoCloseable {
 
     private static @NotNull ShaderProgram compileProgram(@NotNull GraphicsDevice device, @NotNull String vertexSource, @NotNull String fragmentSource,
                                                          @NotNull String @NotNull ... samplers) {
-        ShaderProgram program = device.createShaderProgram(SHADER_PROGRAM_NAME, vertexSource, fragmentSource);
+        ShaderSource source = new ShaderSource(ShaderLanguage.GLSL_330, vertexSource, fragmentSource);
+        ShaderProgram program = device.createShaderProgram(SHADER_PROGRAM_NAME, source);
 
         for (int unit = 0; unit < samplers.length; unit++) {
             program.getIntUniform(samplers[unit]).set(unit);

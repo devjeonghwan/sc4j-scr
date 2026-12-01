@@ -1,33 +1,34 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.dialog;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.client.dialog.Control;
-import org.fogofwarlabs.sc4j.engine.client.dialog.Dialog;
-import org.fogofwarlabs.sc4j.engine.client.dialog.DialogListener;
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl;
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogDefinition;
+import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
+import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogDefinition;
+import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlType;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogControlUtils;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Function;
 
 /**
- * Runs one SC:R dialog on the engine {@link Dialog}: its controls are {@link ScrControl}s that hold the native state, and the
- * engine keeps the hovered, pressed and focused control. The native rules replace the engine's where they differ: pointer hit
+ * Runs one SC:R dialog on the engine {@link UiLayer}: its widgets are {@link ScrControl}s, one per control record of the loaded dialog,
+ * that hold the native state, and the engine keeps the hovered, pressed and focused control. The native rules replace the engine's where they differ: pointer hit
  * tests select the last matching top-level control ({@link #findControlAt}: visible, enabled and pressable; {@link #findHoverAt}:
  * visible, disabled ones too), a press does not move the focus, keyboard tests select the first enabled matching control, and
  * Esc and Enter are offered to the dialog's procedure first ({@link #escape(Activator)}, {@link #enter(Activator)}). The dialog procedures
- * take the released control from {@link #release} and activate by control id, as the native procedures switch on it. Coordinates are
- * relative to the loaded dialog and its current control shifts.
+ * take the released control from {@link #release} and activate by control id, as the native procedures switch on it; the layer's
+ * controller has no bindings. Coordinates are relative to the loaded dialog and its current control shifts.
  * <p>
  * A screen turns a built control into a widget ({@link ListBox}, {@link ComboBox}, {@link Slider}, {@link EditControl}, a flic
  * button) with {@link #attach}, and draws the plain controls through its procedure painter ({@link #setPainter}).
  */
-public final class ScrDialog extends Dialog {
+public final class ScrDialog extends UiLayer {
     /**
      * No control.
      */
@@ -47,11 +48,6 @@ public final class ScrDialog extends Dialog {
 
     private static final @NotNull String ESCAPE_FLAG = "CTRL_ESCAPE";
     private static final @NotNull String ENTER_FLAG = "CTRL_ENTER";
-    /**
-     * Activations are not reported through the engine listener: the procedures read the control {@link #release} returns.
-     */
-    private static final @NotNull DialogListener RELEASE_RESULT_LISTENER = (dialog, control) -> {
-    };
 
     /**
      * Draws the plain controls of a dialog natively: the dialog's procedure (the glue screen's per-type draw), which holds the
@@ -86,31 +82,64 @@ public final class ScrDialog extends Dialog {
      * @param control a control
      * @return {@code true} if the control takes presses (buttons, lists, combo boxes, scroll bars and edit controls), {@code false} otherwise
      */
-    public static boolean isPressable(@NotNull DialogControl control) {
+    public static boolean isPressable(@NotNull ControlDefinition control) {
         return switch (ScrDialogControlUtils.getType(control)) {
             case FLCBTN, PUSHBUTTON, DEFPUSHBUTTON, RADIOBUTTON, CHECKBOX, LISTBOX, COMBOBOX, SCROLLBAR, EDITTEXT -> true;
             default -> false;
         };
     }
 
-    private static int getId(@Nullable Control control) {
-        return control == null ? NONE : control.getDefinition().getId();
+    private static int getId(@Nullable Widget control) {
+        return control == null ? NONE : control.getId();
     }
 
+
+    private final @NotNull DialogDefinition definition;
 
     private boolean defaultButtonFocus;
     private @Nullable Painter painter;
 
     /**
-     * Creates a {@link ScrDialog} instance with a {@link ScrControl} for every control of the definition.
+     * Creates a {@link ScrDialog} instance at the loaded dialog's rectangle with a {@link ScrControl} for every control record of the
+     * definition.
      *
      * @param definition the loaded dialog
      */
+    // The constructor adds the controls through the final engine container method only.
+    @SuppressWarnings("this-escape")
     public ScrDialog(@NotNull DialogDefinition definition) {
-        super(definition, (dialog, control) -> new ScrControl(control), RELEASE_RESULT_LISTENER, false);
+        super(definition.getName(), Theme.EMPTY, false);
+
+        this.definition = definition;
 
         this.defaultButtonFocus = false;
         this.painter            = null;
+
+        this.setBounds(definition.getX(), definition.getY(), definition.getWidth(), definition.getHeight());
+
+        for (ControlDefinition control : definition.getControls()) {
+            this.add(new ScrControl(control));
+        }
+    }
+
+    /**
+     * @return the loaded dialog
+     */
+    public @NotNull DialogDefinition getDefinition() {
+        return this.definition;
+    }
+
+    /**
+     * @return the dialog's controls in drawing order
+     */
+    public @NotNull List<@NotNull ScrControl> getControls() {
+        List<ScrControl> controls = new ArrayList<>(this.getChildren().size());
+
+        for (Widget child : this.getChildren()) {
+            controls.add((ScrControl) child);
+        }
+
+        return controls;
     }
 
     /**
@@ -119,20 +148,24 @@ public final class ScrDialog extends Dialog {
      * @param definition the control's definition, one of this dialog's
      * @return the live control, or {@code null} if the definition is not one of this dialog's
      */
-    @Override
-    public @Nullable ScrControl getControl(@NotNull DialogControl definition) {
-        return (ScrControl) super.getControl(definition);
+    public @Nullable ScrControl getControl(@NotNull ControlDefinition definition) {
+        for (Widget child : this.getChildren()) {
+            if (child instanceof ScrControl control && control.getDefinition() == definition) {
+                return control;
+            }
+        }
+
+        return null;
     }
 
     /**
      * Finds a control by the id its definition gives: the native dialog data and procedures name controls by id.
      *
      * @param id the id of the control's definition
-     * @return the first top-level control with the id in drawing order, else the first child with it, or {@code null} if no control has it
+     * @return the first control with the id in drawing order, or {@code null} if no control has it
      */
-    @Override
     public @Nullable ScrControl findControl(int id) {
-        return (ScrControl) super.findControl(id);
+        return (ScrControl) this.findWidget(id);
     }
 
     /**
@@ -160,7 +193,7 @@ public final class ScrDialog extends Dialog {
      * @return the live control
      * @throws IllegalArgumentException if the dialog has neither the definition nor a control with its id
      */
-    public @NotNull ScrControl requireControl(@NotNull DialogControl definition) {
+    public @NotNull ScrControl requireControl(@NotNull ControlDefinition definition) {
         ScrControl control = this.getControl(definition);
 
         if (control == null) {
@@ -176,7 +209,7 @@ public final class ScrDialog extends Dialog {
 
     /**
      * Puts a widget in the place of the control the dialog built for the widget's definition (or for its id, as
-     * {@link #requireControl(DialogControl)} finds it), keeping that control's native state ({@link Dialog#replaceControl}).
+     * {@link #requireControl(ControlDefinition)} finds it), keeping that control's native state ({@link UiLayer#replaceWidget}).
      *
      * @param widget the widget, of a definition of this dialog and not in a dialog
      * @param <T>    the widget class
@@ -191,7 +224,7 @@ public final class ScrDialog extends Dialog {
                                                          this.getDefinition().getName(), widget.getDefinition().getId());
         }
 
-        return this.replaceControl(built, widget);
+        return this.replaceWidget(built, widget);
     }
 
     /**
@@ -258,7 +291,7 @@ public final class ScrDialog extends Dialog {
      * @return {@code true} if the control is drawn and takes input, {@code false} otherwise
      * @throws IllegalArgumentException if the dialog has neither the definition nor a control with its id
      */
-    public boolean isVisible(@NotNull DialogControl control) {
+    public boolean isVisible(@NotNull ControlDefinition control) {
         return this.requireControl(control).isVisible();
     }
 
@@ -267,7 +300,7 @@ public final class ScrDialog extends Dialog {
      * @return {@code true} if the control is visible and not disabled, {@code false} otherwise
      * @throws IllegalArgumentException if the dialog has neither the definition nor a control with its id
      */
-    public boolean isEnabled(@NotNull DialogControl control) {
+    public boolean isEnabled(@NotNull ControlDefinition control) {
         return this.requireControl(control).isActive();
     }
 
@@ -277,7 +310,7 @@ public final class ScrDialog extends Dialog {
      * @return the control's string: the replacement, or its content resolved
      * @throws IllegalArgumentException if the dialog has neither the definition nor a control with its id
      */
-    public @NotNull String getControlString(@NotNull DialogControl control, @NotNull Function<String, String> controlTexts) {
+    public @NotNull String getControlString(@NotNull ControlDefinition control, @NotNull Function<String, String> controlTexts) {
         return this.requireControl(control).getControlString(controlTexts);
     }
 
@@ -287,7 +320,7 @@ public final class ScrDialog extends Dialog {
      * @return the drawn string: without the hotkey character of a {@code WS_HOTKEY} string
      * @throws IllegalArgumentException if the dialog has neither the definition nor a control with its id
      */
-    public @NotNull String getDrawnString(@NotNull DialogControl control, @NotNull Function<String, String> controlTexts) {
+    public @NotNull String getDrawnString(@NotNull ControlDefinition control, @NotNull Function<String, String> controlTexts) {
         return this.requireControl(control).getDrawnString(controlTexts);
     }
 
@@ -299,9 +332,9 @@ public final class ScrDialog extends Dialog {
      * @return {@code true} if the button has the focus, {@code false} otherwise
      * @throws IllegalArgumentException if the dialog has neither the definition nor a control with its id
      */
-    public boolean isButtonFocused(@NotNull DialogControl control) {
+    public boolean isButtonFocused(@NotNull ControlDefinition control) {
         ScrControl button = this.requireControl(control);
-        Control focused = this.getFocused();
+        Widget focused = this.getFocused();
 
         if (!button.isActive()) {
             return false;
@@ -312,6 +345,19 @@ public final class ScrDialog extends Dialog {
 
 
     /**
+     * Finds the widget a press at a point goes to.
+     *
+     * @param x the layer-relative x
+     * @param y the layer-relative y
+     * @return the widget, or {@code null}
+     * @implSpec Returns the native press target ({@link #findControlAt}); the presses and releases of the layer use it.
+     */
+    @Override
+    public @Nullable Widget findWidgetAt(float x, float y) {
+        return this.findControlAt(x, y);
+    }
+
+    /**
      * Finds the control a press at a point goes to: the last enabled pressable top-level control whose rectangle, or
      * {@code HOTBOX} child, holds it.
      *
@@ -319,7 +365,6 @@ public final class ScrDialog extends Dialog {
      * @param y the dialog-relative y
      * @return the control, or {@code null}
      */
-    @Override
     public @Nullable ScrControl findControlAt(float x, float y) {
         return this.findControlAt(x, y, true);
     }
@@ -332,13 +377,12 @@ public final class ScrDialog extends Dialog {
      * @param y the dialog-relative y
      * @return the hovered control, or {@code null}
      */
-    @Override
     public @Nullable ScrControl findHoverAt(float x, float y) {
         return this.findControlAt(x, y, false);
     }
 
     private @Nullable ScrControl findControlAt(float x, float y, boolean enabledOnly) {
-        List<Control> controls = this.getControls();
+        List<Widget> controls = this.getChildren();
 
         for (int index = controls.size() - 1; index >= 0; index--) {
             ScrControl control = (ScrControl) controls.get(index);
@@ -356,13 +400,13 @@ public final class ScrDialog extends Dialog {
     }
 
     /**
-     * Checks whether a press moves the focus to the pressed control.
+     * Tells whether a press moves the focus to the pressed widget.
      *
-     * @param control the pressed control
+     * @param widget the pressed widget
      * @return {@code false}: the native dialogs move the focus only through their procedures
      */
     @Override
-    protected boolean isFocusedOnPress(@NotNull Control control) {
+    protected boolean isFocusedOnPress(@NotNull Widget widget) {
         return false;
     }
 
@@ -376,10 +420,9 @@ public final class ScrDialog extends Dialog {
      * @param controlTexts resolves a content key through the control strings
      * @return the control, or {@code null}
      */
-    public @Nullable DialogControl findKeyControl(char key, boolean escape, boolean enter, @NotNull Function<String, String> controlTexts) {
-        for (Control each : this.getControls()) {
-            ScrControl control = (ScrControl) each;
-            DialogControl definition = control.getDefinition();
+    public @Nullable ControlDefinition findKeyControl(char key, boolean escape, boolean enter, @NotNull Function<String, String> controlTexts) {
+        for (ScrControl control : this.getControls()) {
+            ControlDefinition definition = control.getDefinition();
 
             if (!control.isActive()) {
                 continue;
@@ -402,13 +445,13 @@ public final class ScrDialog extends Dialog {
      *
      * @return the first enabled {@code CTRL_ENTER} control (with flag {@code 0x10}), or {@code null}
      */
-    public @Nullable DialogControl findEnterControl() {
+    public @Nullable ControlDefinition findEnterControl() {
         return this.findFlaggedControl(ENTER_FLAG);
     }
 
-    private @Nullable DialogControl findFlaggedControl(@NotNull String flag) {
-        for (Control control : this.getControls()) {
-            if (((ScrControl) control).isActive() && ScrDialogControlUtils.hasFlag(control.getDefinition(), flag)) {
+    private @Nullable ControlDefinition findFlaggedControl(@NotNull String flag) {
+        for (ScrControl control : this.getControls()) {
+            if (control.isActive() && ScrDialogControlUtils.hasFlag(control.getDefinition(), flag)) {
                 return control.getDefinition();
             }
         }
@@ -427,7 +470,7 @@ public final class ScrDialog extends Dialog {
             return true;
         }
 
-        DialogControl control = this.findFlaggedControl(ESCAPE_FLAG);
+        ControlDefinition control = this.findFlaggedControl(ESCAPE_FLAG);
 
         return control != null && activator.activate(control.getId());
     }
@@ -442,14 +485,14 @@ public final class ScrDialog extends Dialog {
         ScrControl focus = (ScrControl) this.getFocused();
 
         if (focus != null && focus.isActive() && (focus.getType() == ScrControlType.PUSHBUTTON || focus.getType() == ScrControlType.DEFPUSHBUTTON)) {
-            return activator.activate(focus.getDefinition().getId());
+            return activator.activate(focus.getId());
         }
 
         if (activator.activate(ENTER_REQUEST)) {
             return true;
         }
 
-        DialogControl control = this.findEnterControl();
+        ControlDefinition control = this.findEnterControl();
 
         return control != null && activator.activate(control.getId());
     }

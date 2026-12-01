@@ -51,8 +51,7 @@ final class ScrDialogFormatTest {
                                                              """.getBytes(StandardCharsets.UTF_8);
     private static final @NotNull String DIALOG_NAME = "gluTest";
 
-    private static final @NotNull ScrControlKinds KINDS = ScrControlKinds.createWithoutWidgets();
-    private static final @NotNull ControlKindRegistry REGISTRY = KINDS.getRegistry();
+    private static final @NotNull ControlKindRegistry REGISTRY = ScrControlKinds.createRegistry();
 
     @Test
     void parse_should_keep_rectangles_and_give_each_native_type_its_kind() throws IOException {
@@ -65,13 +64,13 @@ final class ScrDialogFormatTest {
         Assertions.assertEquals("gluTest", definition.getName());
         Assertions.assertEquals(10, definition.getX());
         Assertions.assertEquals(300, definition.getWidth());
-        Assertions.assertSame(KINDS.of(ScrControlType.CTEXT), title.getKind());
+        Assertions.assertSame(ScrControlKinds.of(ScrControlType.CTEXT), title.getKind());
         Assertions.assertEquals("scr:ctext", title.getKind().getName());
         Assertions.assertEquals(TextAlignment.CENTER, title.getTextAlignment());
         Assertions.assertEquals(40, title.getWidth());
         Assertions.assertEquals("title", title.getText());
         Assertions.assertEquals(ScrControlType.PUSHBUTTON, ScrDialogControlUtils.getType(button));
-        Assertions.assertSame(KINDS.of(ScrControlType.HOTBOX), hotBox.getKind());
+        Assertions.assertSame(ScrControlKinds.of(ScrControlType.HOTBOX), hotBox.getKind());
         Assertions.assertEquals(10, hotBox.getWidth());
         Assertions.assertEquals(20, hotBox.getHeight());
         Assertions.assertEquals(ScrControlType.OTHER, ScrDialogControlUtils.getType(definition.getControls().get(2)));

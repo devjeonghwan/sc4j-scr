@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client.glue;
 
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl;
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogDefinition;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogDefinition;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogControlUtils;
 import org.fogofwarlabs.sc4j.scr.game.presentation.InterfaceTimers;
 import org.jetbrains.annotations.NotNull;
@@ -112,7 +112,7 @@ final class GlueSwish {
      * One listed panel, its offset from its place and its move.
      */
     private static final class Panel {
-        private final @NotNull DialogControl control;
+        private final @NotNull ControlDefinition control;
         private final @NotNull Direction direction;
 
         private int offsetX;
@@ -120,7 +120,7 @@ final class GlueSwish {
         private int outStep;
         private @NotNull Motion motion;
 
-        private Panel(@NotNull DialogControl control, @NotNull Direction direction) {
+        private Panel(@NotNull ControlDefinition control, @NotNull Direction direction) {
             this.control   = control;
             this.direction = direction;
 
@@ -207,7 +207,7 @@ final class GlueSwish {
             return false;
         }
 
-        List<DialogControl> controls = dialog.getControls();
+        List<ControlDefinition> controls = dialog.getControls();
 
         for (int index = 0; index < controlIndex; index++) {
             if (controls.get(index).getId() == this.highestControl) {
@@ -285,7 +285,7 @@ final class GlueSwish {
      * @return {@code true} if the panel is out, {@code false} otherwise
      */
     private boolean isOut(@NotNull Panel panel) {
-        DialogControl control = panel.control;
+        ControlDefinition control = panel.control;
         int left = control.getX() + panel.offsetX;
         int top = control.getY() + panel.offsetY;
 
@@ -322,7 +322,7 @@ final class GlueSwish {
         this.interfaceWidth = interfaceWidth;
 
         for (int index = 0; index + 1 < entries.length; index += ENTRY_SIZE) {
-            DialogControl control = ScrDialogControlUtils.findControl(dialog, entries[index]);
+            ControlDefinition control = ScrDialogControlUtils.findControl(dialog, entries[index]);
 
             if (control == null) {
                 continue;
