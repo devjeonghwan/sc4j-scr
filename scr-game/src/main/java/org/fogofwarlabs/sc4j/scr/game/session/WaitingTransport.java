@@ -25,7 +25,7 @@ public interface WaitingTransport {
 
     /**
      * @return the seconds the waiting dialog shows by the transport's countdown rule, {@code 0} once the overdue participants may be dropped,
-     *         {@link org.fogofwarlabs.sc4j.engine.net.WaitCountdown#CLOSED} while no dialog shows
+     *         {@link org.fogofwarlabs.sc4j.engine.net.transport.WaitCountdown#CLOSED} while no dialog shows
      */
     int getWaitCountdown();
 }

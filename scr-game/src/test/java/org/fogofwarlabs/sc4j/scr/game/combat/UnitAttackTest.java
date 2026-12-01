@@ -1,11 +1,11 @@
 package org.fogofwarlabs.sc4j.scr.game.combat;
 
-import org.fogofwarlabs.sc4j.engine.movement.MovementFlags;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrWeaponIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMovementFlags;
 import org.fogofwarlabs.sc4j.scr.game.order.UnitCommands;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
@@ -110,13 +110,13 @@ final class UnitAttackTest {
 
         Assertions.assertEquals(1, attacker.getPrimaryOrderState());
         Assertions.assertEquals(0, attacker.getPrimaryOrderCountdown());
-        Assertions.assertEquals(0, attacker.getMovementFlags() & MovementFlags.STARTING_ATTACK);
+        Assertions.assertEquals(0, attacker.getMovementFlags() & FlingyMovementFlags.STARTING_ATTACK);
         Assertions.assertEquals(randomCount, game.getRandom().getTotalRandomCounts());
 
         attacker.setHeading(EAST_HEADING);
         game.getUnitOrders().updatePrimary(attacker, PlayerTypes.HUMAN, INSTRUCTION_LIMIT);
 
-        Assertions.assertEquals(STARTING_ATTACK_FLAG, attacker.getMovementFlags() & MovementFlags.STARTING_ATTACK);
+        Assertions.assertEquals(STARTING_ATTACK_FLAG, attacker.getMovementFlags() & FlingyMovementFlags.STARTING_ATTACK);
 
         int cooldown = attacker.getCooldownTimers() >>> GROUND_COOLDOWN_SHIFT & BYTE_MASK;
         int weaponCooldown = gameData.getWeapons().get("Weapon Cooldown", ScrWeaponIds.PARTICLE_BEAM);

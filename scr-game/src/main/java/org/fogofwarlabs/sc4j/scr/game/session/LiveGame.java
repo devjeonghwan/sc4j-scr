@@ -5,7 +5,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.io.AtomicFileUtils;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.engine.lockstep.*;
-import org.fogofwarlabs.sc4j.engine.net.WaitCountdown;
+import org.fogofwarlabs.sc4j.engine.net.transport.WaitCountdown;
 import org.fogofwarlabs.sc4j.scr.core.FileNameUtils;
 import org.fogofwarlabs.sc4j.scr.core.TerminatedStringUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqArchive;
@@ -1798,13 +1798,13 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      * the local record's hash inputs for the first {@link #MISMATCH_DETAIL_FIRST}. The first mismatch also writes the desync dump
      * ({@link #setDesyncDumpTarget}).
      *
-     * @param mismatch   the mismatch, the received value the sent Sync command ({@link SyncRing#toSyncValue})
+     * @param mismatch   the mismatch, the received payload the sent Sync command
      * @param frame      the frame about to execute
      * @param mismatches the mismatches so far, this one included
      */
     private void logSyncMismatch(@NotNull SyncMismatch mismatch, int frame, int mismatches) {
         SyncRing ring = this.syncRing;
-        byte[] turn = SyncRing.toCommand(mismatch.getReceivedValue());
+        byte[] turn = mismatch.getReceivedPayload();
         int playerId = mismatch.getPeer().getNumber();
         int senderSlot = this.commandSlots[this.findSlot(playerId)];
         String failure = ring == null ? null : ring.check(turn, senderSlot);

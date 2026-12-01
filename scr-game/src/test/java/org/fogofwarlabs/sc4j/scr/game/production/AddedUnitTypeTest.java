@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.scr.game.production;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.scr.content.*;
+import org.fogofwarlabs.sc4j.scr.content.ScrContentIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.UnitsDat;
@@ -86,7 +87,7 @@ final class AddedUnitTypeTest {
     @BeforeAll
     static void loadGameData() throws IOException {
         GameData installedData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath());
-        ScrAddedUnitType trooper = new ScrAddedUnitType.Builder(new UnitType(ADDED_NAME), ADDED_NAME, ScrUnits.TERRAN_MARINE,
+        ScrAddedUnitType trooper = new ScrAddedUnitType.Builder(new UnitType(ScrContentIds.of(ADDED_NAME)), ADDED_NAME, ScrUnits.TERRAN_MARINE,
                                                                 installedData.getUnits())
                 .setRequirementType(ScrUnits.TERRAN_SCV)
                 .setValue(UnitsDat.MINERAL_COST, ADDED_MINERAL_COST)
@@ -437,7 +438,7 @@ final class AddedUnitTypeTest {
         ReplayRuntime runtime = RunningGameScenario.start(installedData);
         Game game = runtime.getGame();
         GameData data = game.requireGameData();
-        PlayerUnitAvailability availability = new PlayerUnitAvailability(game.getEngineGame().getContent().getProgress());
+        PlayerUnitAvailability availability = new PlayerUnitAvailability(game.getEngineGame().getContent().getPlayerTable(UnitType.KIND));
         Sprite base = findBaseSprite(game);
 
         Assertions.assertNull(ScrNativeIds.unitOf(addedId));
@@ -450,15 +451,15 @@ final class AddedUnitTypeTest {
 
         Assertions.assertTrue(installedData.getAddedUnitTypes().isFrozen());
         Assertions.assertThrows(IllegalStateException.class,
-                                () -> installedData.getAddedUnitTypes().add(new ScrAddedUnitType.Builder(new UnitType("Late"), "Late",
-                                                                                                         ScrUnits.TERRAN_MARINE,
+                                () -> installedData.getAddedUnitTypes().add(new ScrAddedUnitType.Builder(new UnitType(ScrContentIds.of("Late")),
+                                                                                                         "Late", ScrUnits.TERRAN_MARINE,
                                                                                                          installedData.getUnits()).build()));
         Assertions.assertThrows(IllegalArgumentException.class,
-                                () -> new ScrAddedUnitType.Builder(new UnitType("Barracks copy"), "Barracks copy", ScrUnits.TERRAN_BARRACKS,
-                                                                   installedData.getUnits()));
+                                () -> new ScrAddedUnitType.Builder(new UnitType(ScrContentIds.of("Barracks copy")), "Barracks copy",
+                                                                   ScrUnits.TERRAN_BARRACKS, installedData.getUnits()));
         Assertions.assertThrows(IllegalArgumentException.class,
-                                () -> new ScrAddedUnitType.Builder(new UnitType("Goliath copy"), "Goliath copy", ScrUnits.TERRAN_GOLIATH,
-                                                                   installedData.getUnits()));
+                                () -> new ScrAddedUnitType.Builder(new UnitType(ScrContentIds.of("Goliath copy")), "Goliath copy",
+                                                                   ScrUnits.TERRAN_GOLIATH, installedData.getUnits()));
 
         RunningGameScenario.runInCommandDispatch(runtime, () -> {
             Unit added = createUnit(game, addedId, base.getX(), base.getY() + FIGHT_OFFSET_Y, RunningGameScenario.HUMAN);

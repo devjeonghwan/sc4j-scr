@@ -1,6 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.game.ability;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
+import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.order.OrderRegistry;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrders;
@@ -100,7 +102,15 @@ public final class NativeOrderTable {
                             trainFighter,
                             cloak);
 
-        OrderRegistry<ScrOrderBehavior> registry = new OrderRegistry<>(ScrOrders.getTypes());
+        TypeRegistry<OrderType> orderTypes = new TypeRegistry<>(OrderType.KIND.getName());
+
+        for (OrderType orderType : ScrOrders.getTypes()) {
+            orderTypes.register(orderType);
+        }
+
+        orderTypes.freeze();
+
+        OrderRegistry<ScrOrderBehavior> registry = new OrderRegistry<>(orderTypes);
 
         for (int orderId = 0; orderId < ScrOrders.COUNT; orderId++) {
             registry.register(ScrOrders.get(orderId), behaviors[orderId].build());

@@ -2,7 +2,10 @@ package org.fogofwarlabs.sc4j.scr.game.replay;
 
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.content.table.PlayerProgressTable;
+import org.fogofwarlabs.sc4j.engine.content.table.GameContent;
+import org.fogofwarlabs.sc4j.engine.content.type.TechType;
+import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
+import org.fogofwarlabs.sc4j.engine.content.type.UpgradeType;
 import org.fogofwarlabs.sc4j.scr.core.GameSettings;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkSection;
@@ -352,7 +355,7 @@ public final class ReplayLoaderUtils {
         }
 
         StartingUnitLoader.TeamStart teamStart = createTeamStart(header, teamSlotRaces);
-        UnitAccounting accounting = new UnitAccounting(game.getEngineGame().getContent().getProgress());
+        UnitAccounting accounting = new UnitAccounting(game.getEngineGame().getContent().getPlayerTable(UnitType.KIND));
 
         accounting.initializeForGame(teamStart);
         game.getPlayerTable().setUnitAccounting(accounting);
@@ -476,12 +479,12 @@ public final class ReplayLoaderUtils {
         // An access outside the upgrade and technology tables uses the game context as the EUD game-data block serves it, from the owners the world
         // has then.
         Supplier<GameContextBytes> context = () -> new GameStructureView(game, game.getTriggerContext());
-        PlayerProgressTable progress = game.getEngineGame().getContent().getProgress();
-        PlayerUpgrades upgrades = new PlayerUpgrades(progress, contextExpansion, context);
+        GameContent content = game.getEngineGame().getContent();
+        PlayerUpgrades upgrades = new PlayerUpgrades(content.getPlayerTable(UpgradeType.KIND), contextExpansion, context);
 
         upgrades.initializeDefaults(game.requireGameData().getUpgradeTypes());
         game.getPlayerTable().setPlayerUpgrades(upgrades);
-        game.getPlayerTable().setPlayerTechnology(new PlayerTechnology(progress, contextExpansion, context));
+        game.getPlayerTable().setPlayerTechnology(new PlayerTechnology(content.getPlayerTable(TechType.KIND), contextExpansion, context));
     }
 
     /**

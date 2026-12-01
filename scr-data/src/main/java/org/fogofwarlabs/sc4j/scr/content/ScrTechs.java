@@ -1,8 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.content;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
 import org.fogofwarlabs.sc4j.engine.content.type.TechType;
+import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
@@ -17,7 +17,7 @@ public final class ScrTechs {
      */
     public static final int COUNT = 44;
     /**
-     * The techdata.dat entry that names no tech type, stored as {@link ContentType#NO_INDEX} in the engine tables.
+     * The techdata.dat entry that names no tech type, stored as {@link TypeRegistry#NO_INDEX} in the engine reference columns.
      */
     public static final int NATIVE_NONE = 44;
 
@@ -229,7 +229,7 @@ public final class ScrTechs {
     }
 
     private static @NotNull TechType create(int nativeId, @NotNull String debugName) {
-        TechType type = new TechType(debugName);
+        TechType type = new TechType(ScrContentIds.of(debugName));
 
         TYPES[nativeId] = type;
 

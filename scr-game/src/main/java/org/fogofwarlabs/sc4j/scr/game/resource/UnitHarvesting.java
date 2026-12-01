@@ -1,9 +1,10 @@
 package org.fogofwarlabs.sc4j.scr.game.resource;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.entity.column.ColumnKey;
-import org.fogofwarlabs.sc4j.engine.entity.column.ColumnReset;
-import org.fogofwarlabs.sc4j.engine.entity.column.IntColumn;
+import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
+import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
+import org.fogofwarlabs.sc4j.engine.column.IntColumn;
+import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
@@ -300,7 +301,7 @@ public final class UnitHarvesting {
 
         if (worker.getPrimaryOrderState() == STATE_MOVING) {
             if (!this.game.getUnitTargetMovement().isTargetInRange(worker, target, MINERAL_REACH) &&
-                !this.game.getEngineGame().getMovement().isAtDestination(worker)) {
+                !this.game.getEngineGame().getSystem(MovementSystem.KEY).isAtDestination(worker)) {
                 return;
             }
 
@@ -318,7 +319,7 @@ public final class UnitHarvesting {
             worker.setPrimaryOrderState(STATE_ARRIVING);
         }
 
-        if (worker.getPrimaryOrderState() == STATE_ARRIVING && this.game.getEngineGame().getMovement().isAtDestination(worker)) {
+        if (worker.getPrimaryOrderState() == STATE_ARRIVING && this.game.getEngineGame().getSystem(MovementSystem.KEY).isAtDestination(worker)) {
             if ((worker.getStatus() & UnitStatusFlags.IMMOVABLE) != 0) {
                 Sprite sprite = worker.requireSprite();
                 Unit replacement = this.game.getComputerResources().findNearbyMineral(worker, sprite.getX(), sprite.getY());
@@ -471,7 +472,7 @@ public final class UnitHarvesting {
                 worker.setTargetResource(target, worker.getOrderTargetX(), worker.getOrderTargetY());
                 worker.setPrimaryOrderState(STATE_ARRIVING);
             }
-        } else if (worker.getPrimaryOrderState() == STATE_ARRIVING && this.game.getEngineGame().getMovement().isAtDestination(worker)) {
+        } else if (worker.getPrimaryOrderState() == STATE_ARRIVING && this.game.getEngineGame().getSystem(MovementSystem.KEY).isAtDestination(worker)) {
             if (target == null || !this.canGatherGas(worker, target)) {
                 this.stopAndFinishOrder(worker, instructionLimit);
             } else if ((worker.getStatus() & UnitStatusFlags.IMMOVABLE) != 0) {
@@ -525,7 +526,7 @@ public final class UnitHarvesting {
             (target == null ||
              !this.canGatherGas(worker, target) ||
              worker.getCarryingFlags() != 0 && (worker.getCarryingFlags() & CarryingFlags.RESOURCES) == 0)) {
-            this.game.getEngineGame().getMovement().stop(worker);
+            this.game.getEngineGame().getSystem(MovementSystem.KEY).stop(worker);
             this.game.getOrders().completeOrder(worker, instructionLimit);
 
             if (worker.getGatherTarget() != null) {
@@ -799,7 +800,7 @@ public final class UnitHarvesting {
             return;
         }
 
-        if (worker.getPrimaryOrderState() != STATE_MOVING || !this.game.getEngineGame().getMovement().isAtDestination(worker)) {
+        if (worker.getPrimaryOrderState() != STATE_MOVING || !this.game.getEngineGame().getSystem(MovementSystem.KEY).isAtDestination(worker)) {
             return;
         }
 

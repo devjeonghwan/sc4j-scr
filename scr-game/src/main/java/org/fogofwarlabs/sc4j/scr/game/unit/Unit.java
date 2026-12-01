@@ -1,13 +1,18 @@
 package org.fogofwarlabs.sc4j.scr.game.unit;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.movement.MovementFlags;
+import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
+import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
+import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.scr.content.ScrNativeIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.game.ai.ComputerUnitRecord;
+import org.fogofwarlabs.sc4j.scr.game.movement.FlingyEntity;
+import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMotion;
 import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMotionUtils;
+import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMovementFlags;
 import org.fogofwarlabs.sc4j.scr.game.order.OrderPool;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteEffect;
@@ -34,7 +39,7 @@ import java.util.Arrays;
  * Allocation, generation and recycling belong to the owning {@link UnitPool}, an engine entity pool whose slots are the
  * units: the slot index is the entity index ({@link #getIndex()}) and the generation is kept by the pool.
  */
-public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit {
+public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit implements FlingyEntity {
     /**
      * The number of build queue slots; the queue index wraps around at this count.
      */
@@ -215,6 +220,7 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit {
     private @Nullable Unit subunit;
     private @Nullable Unit parentUnit;
 
+    private int hitPoints;
     private int shieldPoints;
     private int energy;
     private int previousVisibleHitPoints;
@@ -235,6 +241,7 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit {
     private int parasiteFlags;
     private int blindnessState;
 
+    private final @NotNull FlingyMotion flingyMotion;
     private int flingyType;
     private int movementState;
     private int speedIncreaseByte;
@@ -254,6 +261,12 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit {
     private int repulsionDirection;
     private int repulsionCellX;
     private int repulsionCellY;
+
+    private int minimumHorizontalEdgeIndex;
+    private int maximumHorizontalEdgeIndex;
+    private int minimumVerticalEdgeIndex;
+    private int maximumVerticalEdgeIndex;
+    private boolean immovable;
 
     private int primaryOrder;
     private int primaryOrderState;
@@ -292,6 +305,13 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit {
      * reads: a loaded unit keeps the saved bytes, which the next save writes again.
      */
     private int localEventBytes;
+
+    private @Nullable OrderType orderType;
+    private int orderTargetX;
+    private int orderTargetY;
+    private @Nullable Unit orderTargetUnit;
+    private OrderPool.@Nullable Order firstOrder;
+    private OrderPool.@Nullable Order lastOrder;
 
     private int cooldownTimers;
     private @Nullable Unit automaticTargetUnit;
@@ -386,6 +406,7 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit {
         this.subunit          = null;
         this.parentUnit       = null;
 
+        this.hitPoints                = 0;
         this.shieldPoints             = 0;
         this.energy                   = 0;
         this.previousVisibleHitPoints = 0;
@@ -406,6 +427,7 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit {
         this.parasiteFlags             = 0;
         this.blindnessState            = 0;
 
+        this.flingyMotion      = new FlingyMotion();
         this.flingyType        = 0;
         this.movementState     = 0;
         this.speedIncreaseByte = 0;
@@ -426,6 +448,12 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit {
         this.repulsionCellX     = 0;
         this.repulsionCellY     = 0;
 
+        this.minimumHorizontalEdgeIndex = 0;
+        this.maximumHorizontalEdgeIndex = 0;
+        this.minimumVerticalEdgeIndex   = 0;
+        this.maximumVerticalEdgeIndex   = 0;
+        this.immovable                  = false;
+
         this.primaryOrder           = 0;
         this.primaryOrderState      = 0;
         this.primaryOrderCountdown  = 0;
@@ -444,7 +472,12 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit {
         this.skin                   = 0;
         this.localEventBytes        = 0;
 
-        this.setOrderType(ScrNativeIds.orderOf(this.primaryOrder));
+        this.orderType       = ScrNativeIds.orderOf(this.primaryOrder);
+        this.orderTargetX    = 0;
+        this.orderTargetY    = 0;
+        this.orderTargetUnit = null;
+        this.firstOrder      = null;
+        this.lastOrder       = null;
 
         this.cooldownTimers         = 0;
         this.automaticTargetUnit    = null;
@@ -542,7 +575,9 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit {
     public void setUnitId(int value) {
         this.unitId = value & WORD_MASK;
 
-        this.setType(ScrNativeIds.unitOf(this.unitId));
+        UnitType type = ScrNativeIds.unitOf(this.unitId);
+
+        this.setType(type, type != null ? this.unitId : TypeRegistry.NO_INDEX);
     }
 
     /**
@@ -680,13 +715,21 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit {
     }
 
     /**
+     * @return the flingy motion state of the unit
+     */
+    @Override
+    public @NotNull FlingyMotion getFlingyMotion() {
+        return this.flingyMotion;
+    }
+
+    /**
      * Sets the movement control, narrowed to its native BYTE.
      *
      * @param movementControl the movement control, truncated to eight bits
      */
     @Override
     public void setMovementControl(int movementControl) {
-        super.setMovementControl(movementControl & BYTE_MASK);
+        FlingyEntity.super.setMovementControl(movementControl & BYTE_MASK);
     }
 
     /**
@@ -696,7 +739,7 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit {
      */
     @Override
     public void setMovementFlags(int movementFlags) {
-        super.setMovementFlags(movementFlags & BYTE_MASK);
+        FlingyEntity.super.setMovementFlags(movementFlags & BYTE_MASK);
     }
 
     /**
@@ -706,7 +749,7 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit {
      */
     @Override
     public void setHeading(int heading) {
-        super.setHeading(heading & BYTE_MASK);
+        FlingyEntity.super.setHeading(heading & BYTE_MASK);
     }
 
     /**
@@ -716,7 +759,7 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit {
      */
     @Override
     public void setTargetHeading(int targetHeading) {
-        super.setTargetHeading(targetHeading & BYTE_MASK);
+        FlingyEntity.super.setTargetHeading(targetHeading & BYTE_MASK);
     }
 
     /**
@@ -726,7 +769,7 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit {
      */
     @Override
     public void setTurnRate(int turnRate) {
-        super.setTurnRate(turnRate & BYTE_MASK);
+        FlingyEntity.super.setTurnRate(turnRate & BYTE_MASK);
     }
 
     /**
@@ -736,7 +779,7 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit {
      */
     @Override
     public void setMovementDirection(int movementDirection) {
-        super.setMovementDirection(movementDirection & BYTE_MASK);
+        FlingyEntity.super.setMovementDirection(movementDirection & BYTE_MASK);
     }
 
     /**
@@ -746,7 +789,7 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit {
      */
     @Override
     public void setDesiredMovementDirection(int desiredMovementDirection) {
-        super.setDesiredMovementDirection(desiredMovementDirection & BYTE_MASK);
+        FlingyEntity.super.setDesiredMovementDirection(desiredMovementDirection & BYTE_MASK);
     }
 
     /**
@@ -756,7 +799,7 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit {
      */
     @Override
     public void setAcceleration(int acceleration) {
-        super.setAcceleration(acceleration & WORD_MASK);
+        FlingyEntity.super.setAcceleration(acceleration & WORD_MASK);
     }
 
     /**
@@ -766,7 +809,7 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit {
      */
     @Override
     public void setMovementDestinationX(int movementDestinationX) {
-        super.setMovementDestinationX(movementDestinationX & WORD_MASK);
+        FlingyEntity.super.setMovementDestinationX(movementDestinationX & WORD_MASK);
     }
 
     /**
@@ -776,7 +819,7 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit {
      */
     @Override
     public void setMovementDestinationY(int movementDestinationY) {
-        super.setMovementDestinationY(movementDestinationY & WORD_MASK);
+        FlingyEntity.super.setMovementDestinationY(movementDestinationY & WORD_MASK);
     }
 
     /**
@@ -786,7 +829,7 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit {
      */
     @Override
     public void setMovementWaypointX(int movementWaypointX) {
-        super.setMovementWaypointX(movementWaypointX & WORD_MASK);
+        FlingyEntity.super.setMovementWaypointX(movementWaypointX & WORD_MASK);
     }
 
     /**
@@ -796,7 +839,7 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit {
      */
     @Override
     public void setMovementWaypointY(int movementWaypointY) {
-        super.setMovementWaypointY(movementWaypointY & WORD_MASK);
+        FlingyEntity.super.setMovementWaypointY(movementWaypointY & WORD_MASK);
     }
 
     /**
@@ -806,7 +849,7 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit {
      */
     @Override
     public void setDirectionTargetX(int directionTargetX) {
-        super.setDirectionTargetX(directionTargetX & WORD_MASK);
+        FlingyEntity.super.setDirectionTargetX(directionTargetX & WORD_MASK);
     }
 
     /**
@@ -816,7 +859,28 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit {
      */
     @Override
     public void setDirectionTargetY(int directionTargetY) {
-        super.setDirectionTargetY(directionTargetY & WORD_MASK);
+        FlingyEntity.super.setDirectionTargetY(directionTargetY & WORD_MASK);
+    }
+
+    /**
+     * @return the order type of the primary order, or {@code null} for an order byte outside {@code orders.dat}
+     */
+    public @Nullable OrderType getOrderType() {
+        return this.orderType;
+    }
+
+    /**
+     * @return the horizontal map position of the order target
+     */
+    public int getOrderTargetX() {
+        return this.orderTargetX;
+    }
+
+    /**
+     * @return the vertical map position of the order target
+     */
+    public int getOrderTargetY() {
+        return this.orderTargetY;
     }
 
     /**
@@ -824,9 +888,8 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit {
      *
      * @param orderTargetX the horizontal map position of the order target, truncated to sixteen bits
      */
-    @Override
     public void setOrderTargetX(int orderTargetX) {
-        super.setOrderTargetX(orderTargetX & WORD_MASK);
+        this.orderTargetX = orderTargetX & WORD_MASK;
     }
 
     /**
@@ -834,9 +897,24 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit {
      *
      * @param orderTargetY the vertical map position of the order target, truncated to sixteen bits
      */
-    @Override
     public void setOrderTargetY(int orderTargetY) {
-        super.setOrderTargetY(orderTargetY & WORD_MASK);
+        this.orderTargetY = orderTargetY & WORD_MASK;
+    }
+
+    /**
+     * @return the hit points DWORD in units of {@code 1/256}
+     */
+    public int getHitPoints() {
+        return this.hitPoints;
+    }
+
+    /**
+     * Sets the hit points.
+     *
+     * @param hitPoints the hit points in units of {@code 1/256}
+     */
+    public void setHitPoints(int hitPoints) {
+        this.hitPoints = hitPoints;
     }
 
     /**
@@ -1412,6 +1490,106 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit {
         this.repulsionCellY = value & BYTE_MASK;
     }
 
+    /**
+     * @return the index of the left edge of the unit in the horizontal sorted edge list of the unit finder
+     */
+    public int getMinimumHorizontalEdgeIndex() {
+        return this.minimumHorizontalEdgeIndex;
+    }
+
+    /**
+     * Sets the index of the left edge of the unit in the horizontal sorted edge list.
+     *
+     * @param minimumHorizontalEdgeIndex the edge index
+     */
+    public void setMinimumHorizontalEdgeIndex(int minimumHorizontalEdgeIndex) {
+        this.minimumHorizontalEdgeIndex = minimumHorizontalEdgeIndex;
+    }
+
+    /**
+     * @return the index of the right edge of the unit in the horizontal sorted edge list of the unit finder
+     */
+    public int getMaximumHorizontalEdgeIndex() {
+        return this.maximumHorizontalEdgeIndex;
+    }
+
+    /**
+     * Sets the index of the right edge of the unit in the horizontal sorted edge list.
+     *
+     * @param maximumHorizontalEdgeIndex the edge index
+     */
+    public void setMaximumHorizontalEdgeIndex(int maximumHorizontalEdgeIndex) {
+        this.maximumHorizontalEdgeIndex = maximumHorizontalEdgeIndex;
+    }
+
+    /**
+     * @return the index of the top edge of the unit in the vertical sorted edge list of the unit finder
+     */
+    public int getMinimumVerticalEdgeIndex() {
+        return this.minimumVerticalEdgeIndex;
+    }
+
+    /**
+     * Sets the index of the top edge of the unit in the vertical sorted edge list.
+     *
+     * @param minimumVerticalEdgeIndex the edge index
+     */
+    public void setMinimumVerticalEdgeIndex(int minimumVerticalEdgeIndex) {
+        this.minimumVerticalEdgeIndex = minimumVerticalEdgeIndex;
+    }
+
+    /**
+     * @return the index of the bottom edge of the unit in the vertical sorted edge list of the unit finder
+     */
+    public int getMaximumVerticalEdgeIndex() {
+        return this.maximumVerticalEdgeIndex;
+    }
+
+    /**
+     * Sets the index of the bottom edge of the unit in the vertical sorted edge list.
+     *
+     * @param maximumVerticalEdgeIndex the edge index
+     */
+    public void setMaximumVerticalEdgeIndex(int maximumVerticalEdgeIndex) {
+        this.maximumVerticalEdgeIndex = maximumVerticalEdgeIndex;
+    }
+
+    /**
+     * Returns the index of the leading edge of the unit in one sorted edge list.
+     *
+     * @param horizontal {@code true} for the horizontal list, {@code false} for the vertical list
+     * @return the index of the left or top edge
+     */
+    public int getMinimumEdgeIndex(boolean horizontal) {
+        return horizontal ? this.minimumHorizontalEdgeIndex : this.minimumVerticalEdgeIndex;
+    }
+
+    /**
+     * Returns the index of the trailing edge of the unit in one sorted edge list.
+     *
+     * @param horizontal {@code true} for the horizontal list, {@code false} for the vertical list
+     * @return the index of the right or bottom edge
+     */
+    public int getMaximumEdgeIndex(boolean horizontal) {
+        return horizontal ? this.maximumHorizontalEdgeIndex : this.maximumVerticalEdgeIndex;
+    }
+
+    /**
+     * @return {@code true} if collision pushing leaves the unit where it is, {@code false} otherwise
+     */
+    public boolean isImmovable() {
+        return this.immovable;
+    }
+
+    /**
+     * Sets whether collision pushing leaves the unit where it is.
+     *
+     * @param immovable {@code true} for an immovable unit
+     */
+    public void setImmovable(boolean immovable) {
+        this.immovable = immovable;
+    }
+
 
     /**
      * @return the {@code orders.dat} identifier of the primary order
@@ -1421,14 +1599,14 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit {
     }
 
     /**
-     * Sets the primary order, and the engine order type of the entry ({@link #getOrderType()}, {@code null} outside {@code orders.dat}).
+     * Sets the primary order, and the order type of the entry ({@link #getOrderType()}, {@code null} outside {@code orders.dat}).
      *
      * @param value the {@code orders.dat} identifier, truncated to a BYTE
      */
     public void setPrimaryOrder(int value) {
         this.primaryOrder = value & BYTE_MASK;
 
-        this.setOrderType(ScrNativeIds.orderOf(this.primaryOrder));
+        this.orderType = ScrNativeIds.orderOf(this.primaryOrder);
     }
 
     /**
@@ -1623,9 +1801,24 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit {
     /**
      * @return the target unit of the current order, or {@code null} for a point target
      */
-    @Override
     public @Nullable Unit getOrderTargetUnit() {
-        return (Unit) super.getOrderTargetUnit();
+        return this.orderTargetUnit;
+    }
+
+    /**
+     * Sets the target unit of the current order.
+     *
+     * @param orderTargetUnit the target unit, or {@code null} for a point target
+     */
+    public void setOrderTargetUnit(@Nullable Unit orderTargetUnit) {
+        this.orderTargetUnit = orderTargetUnit;
+    }
+
+    /**
+     * @return {@code true} if the current order has a target unit, {@code false} otherwise
+     */
+    public boolean hasOrderTarget() {
+        return this.orderTargetUnit != null;
     }
 
     /**
@@ -1647,17 +1840,45 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit {
     /**
      * @return the first order of the queue, the one that follows the current order, or {@code null} if the queue is empty
      */
-    @Override
     public OrderPool.@Nullable Order getFirstOrder() {
-        return (OrderPool.Order) super.getFirstOrder();
+        return this.firstOrder;
+    }
+
+    /**
+     * Sets the first order of the queue.
+     *
+     * @param firstOrder the first order, or {@code null} for an empty queue
+     */
+    public void setFirstOrder(OrderPool.@Nullable Order firstOrder) {
+        this.firstOrder = firstOrder;
     }
 
     /**
      * @return the last order of the queue, or {@code null} if the queue is empty
      */
-    @Override
     public OrderPool.@Nullable Order getLastOrder() {
-        return (OrderPool.Order) super.getLastOrder();
+        return this.lastOrder;
+    }
+
+    /**
+     * Sets the last order of the queue.
+     *
+     * @param lastOrder the last order, or {@code null} for an empty queue
+     */
+    public void setLastOrder(OrderPool.@Nullable Order lastOrder) {
+        this.lastOrder = lastOrder;
+    }
+
+    /**
+     * Resets the order fields: no order type, target position {@code (0, 0)}, no target unit and an empty queue.
+     */
+    public void resetOrders() {
+        this.orderType       = null;
+        this.orderTargetX    = 0;
+        this.orderTargetY    = 0;
+        this.orderTargetUnit = null;
+        this.firstOrder      = null;
+        this.lastOrder       = null;
     }
 
     /**
@@ -3271,10 +3492,10 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit {
 
 
     /**
-     * Clears the starting-attack movement flag ({@link MovementFlags#STARTING_ATTACK}), as the normal-mode {@code gotorepeatattk} branch does.
+     * Clears the starting-attack movement flag ({@link FlingyMovementFlags#STARTING_ATTACK}), as the normal-mode {@code gotorepeatattk} branch does.
      */
     public void clearRepeatAttackMovementFlag() {
-        this.setMovementFlags(this.getMovementFlags() & ~MovementFlags.STARTING_ATTACK);
+        this.setMovementFlags(this.getMovementFlags() & ~FlingyMovementFlags.STARTING_ATTACK);
     }
 
     /**

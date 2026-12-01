@@ -1,11 +1,11 @@
 package org.fogofwarlabs.sc4j.scr.game.production;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.content.requirement.RequirementAction;
-import org.fogofwarlabs.sc4j.engine.content.requirement.RequirementResult;
-import org.fogofwarlabs.sc4j.engine.content.requirement.RequirementSystem;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementAction;
+import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementResult;
+import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementSystem;
 import org.fogofwarlabs.sc4j.scr.content.*;
 import org.fogofwarlabs.sc4j.scr.data.type.RequirementIndexColumn;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
@@ -547,7 +547,7 @@ public final class ScrRequirementSystem implements RequirementSystem {
      * @throws IllegalStateException if the game's requirement system is not the SC:R one
      */
     public static @NotNull ScrRequirementSystem of(org.fogofwarlabs.sc4j.engine.game.@NotNull Game game) {
-        if (!(game.getModSystem(RequirementSystem.KEY) instanceof ScrRequirementSystem requirements)) {
+        if (!(game.getSystem(RequirementSystem.KEY) instanceof ScrRequirementSystem requirements)) {
             throw Exceptions.newIllegalStateException("The game has no SC:R requirement system.");
         }
 
@@ -589,7 +589,7 @@ public final class ScrRequirementSystem implements RequirementSystem {
      */
     @Override
     public void attach(org.fogofwarlabs.sc4j.engine.game.@NotNull Game game) {
-        this.game = game.getModSystem(Game.SYSTEM_KEY);
+        this.game = game.getSystem(Game.SYSTEM_KEY);
     }
 
     /**
@@ -602,36 +602,43 @@ public final class ScrRequirementSystem implements RequirementSystem {
 
     /**
      * Checks whether a player may do an action with a type.
-     * <p>
-     * Determinism contract: a check reads game state only and allocates nothing; it is called from the simulation in a fixed order.
      *
+     * @param <T>    the identity type of the action's subject kind
      * @param action the action
-     * @param type   the type, of the content kind the action names
+     * @param type   the type
      * @param player the player
-     * @param actor  the SC:R unit that would act
+     * @param actor  the acting unit, which the requirement may test, or {@code null} without one
      * @return the result; {@link RequirementResult#isMet()} if the player may do it
-     * @throws IllegalArgumentException if the actor is not an SC:R unit
+     * @throws IllegalArgumentException if the actor is not an SC:R unit or the action is none of the five engine actions
      * @implSpec Every SC:R test needs its actor, an SC:R unit, whose type the native tests read themselves. The action runs
      *         {@link #checkBuild}, {@link #checkUpgrade}, {@link #checkResearch}, {@link #checkTechnologyUse} or {@link #checkOrder} with
-     *         the native entry of the type ({@link ScrNativeIds#toNative}) and the player slot index, and returns the shared
+     *         the native entry of the type ({@link ScrNativeIds#toNative}) in the game's content and the player slot index, and returns the shared
      *         {@link ScrRequirementResult} of its native result.
      */
     @Override
-    public @NotNull RequirementResult check(@NotNull RequirementAction action, @NotNull ContentType type, @NotNull Player player,
-                                            org.fogofwarlabs.sc4j.engine.entity.@Nullable Unit actor) {
+    public <T extends ContentType> @NotNull RequirementResult check(@NotNull RequirementAction<T> action, @NotNull T type, @NotNull Player player,
+                                                                    org.fogofwarlabs.sc4j.engine.entity.@Nullable Unit actor) {
         if (!(actor instanceof Unit scrActor)) {
             throw Exceptions.newIllegalArgumentException("The SC:R requirement tests need an SC:R actor unit: {0}", actor);
         }
 
-        int nativeType = ScrNativeIds.toNative(type);
+        int nativeType = ScrNativeIds.toNative(this.requireGame().getEngineGame().getContent().getDefinition(), type);
         int owner = player.getIndex();
-        int result = switch (action) {
-            case BUILD_UNIT -> this.checkBuild(scrActor, nativeType, owner);
-            case RESEARCH_UPGRADE -> this.checkUpgrade(scrActor, nativeType, owner);
-            case RESEARCH_TECH -> this.checkResearch(scrActor, nativeType, owner);
-            case USE_TECH -> this.checkTechnologyUse(scrActor, nativeType, owner);
-            case ISSUE_ORDER -> this.checkOrder(scrActor, nativeType, owner);
-        };
+        int result;
+
+        if (action == RequirementAction.BUILD_UNIT) {
+            result = this.checkBuild(scrActor, nativeType, owner);
+        } else if (action == RequirementAction.RESEARCH_UPGRADE) {
+            result = this.checkUpgrade(scrActor, nativeType, owner);
+        } else if (action == RequirementAction.RESEARCH_TECH) {
+            result = this.checkResearch(scrActor, nativeType, owner);
+        } else if (action == RequirementAction.USE_TECH) {
+            result = this.checkTechnologyUse(scrActor, nativeType, owner);
+        } else if (action == RequirementAction.ISSUE_ORDER) {
+            result = this.checkOrder(scrActor, nativeType, owner);
+        } else {
+            throw Exceptions.newIllegalArgumentException("The SC:R requirement tests have no test of the action {0}.", action);
+        }
 
         return ScrRequirementResult.of(result);
     }

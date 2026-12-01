@@ -1,10 +1,10 @@
 package org.fogofwarlabs.sc4j.scr.game.unit;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.entity.column.Column;
-import org.fogofwarlabs.sc4j.engine.entity.column.ColumnKey;
-import org.fogofwarlabs.sc4j.engine.entity.column.ColumnTable;
-import org.fogofwarlabs.sc4j.engine.entity.column.IntColumn;
+import org.fogofwarlabs.sc4j.engine.column.Column;
+import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
+import org.fogofwarlabs.sc4j.engine.column.ColumnTable;
+import org.fogofwarlabs.sc4j.engine.column.IntColumn;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.entity.pool.SlotList;
 import org.fogofwarlabs.sc4j.engine.player.Player;
@@ -126,6 +126,7 @@ public final class UnitPool {
     /**
      * The slots with their allocation flags, generations and the doubly linked free list.
      */
+    private final @NotNull UnitSlotPolicy slotPolicy;
     private final @NotNull EntityPool<Unit> slots;
     private final @NotNull SlotList freeSlots;
     private final int @NotNull [] creationTags;
@@ -199,8 +200,9 @@ public final class UnitPool {
 
         this.capacity     = capacity;
         this.players      = new Player[0];
-        this.slots        = new EntityPool<>(capacity, index -> new Unit(this, index), UnitSlotPolicy.INSTANCE, UNION_COLUMNS);
-        this.freeSlots    = this.slots.getFreeSlots();
+        this.slotPolicy   = new UnitSlotPolicy();
+        this.slots        = new EntityPool<>(capacity, index -> new Unit(this, index), this.slotPolicy, UNION_COLUMNS);
+        this.freeSlots    = this.slotPolicy.getFreeSlots();
         this.creationTags = new int[capacity + 1];
         this.standInUnit  = new Unit(this, capacity + 1);
 
@@ -1396,7 +1398,7 @@ public final class UnitPool {
                 continue;
             }
 
-            UnitSlotPolicy.INSTANCE.release(this.freeSlots, poolIndex);
+            this.slotPolicy.release(this.freeSlots, poolIndex);
         }
     }
 

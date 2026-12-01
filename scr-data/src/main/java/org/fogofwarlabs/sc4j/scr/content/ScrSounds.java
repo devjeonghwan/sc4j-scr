@@ -138,7 +138,7 @@ public final class ScrSounds {
     static {
         for (int nativeId = 0; nativeId < COUNT; nativeId++) {
             if (TYPES[nativeId] == null) {
-                TYPES[nativeId] = new SoundType("sound " + nativeId);
+                TYPES[nativeId] = new SoundType(ScrContentIds.of("sound " + nativeId));
             }
         }
 
@@ -168,7 +168,7 @@ public final class ScrSounds {
     }
 
     private static @NotNull SoundType create(int nativeId, @NotNull String debugName) {
-        SoundType type = new SoundType(debugName);
+        SoundType type = new SoundType(ScrContentIds.of(debugName));
 
         TYPES[nativeId] = type;
 

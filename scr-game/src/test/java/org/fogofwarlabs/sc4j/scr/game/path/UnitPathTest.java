@@ -1,12 +1,12 @@
 package org.fogofwarlabs.sc4j.scr.game.path;
 
-import org.fogofwarlabs.sc4j.engine.movement.MovementFlags;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.DatSchema;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.DatTable;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.FlingyDat;
 import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMotionUtils;
+import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMovementFlags;
 import org.fogofwarlabs.sc4j.scr.game.movement.ScrFlingyProperties;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteScenario;
@@ -165,7 +165,7 @@ final class UnitPathTest {
             UnitMemoryScenario.of(target).writeMemoryByte(TARGET_HEADING_OFFSET, records.getInt());
 
             int targetKind = records.getInt();
-            int targetFlags = targetKind == ACCELERATING_TARGET_KIND ? MovementFlags.ACCELERATING : 0;
+            int targetFlags = targetKind == ACCELERATING_TARGET_KIND ? FlingyMovementFlags.ACCELERATING : 0;
 
             UnitMemoryScenario.of(target).writeMemoryByte(MOVEMENT_FLAGS_OFFSET, targetFlags);
             unit.setMovementTargetUnit(targetKind == NO_TARGET_KIND ? null : target);

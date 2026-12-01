@@ -79,7 +79,7 @@ public final class WorldStart {
      * @throws UncheckedIOException if an installed resource of the world start cannot be read
      */
     private static void initialize(org.fogofwarlabs.sc4j.engine.game.@NotNull Game engineGame) {
-        Game game = engineGame.getModSystem(Game.SYSTEM_KEY);
+        Game game = engineGame.getSystem(Game.SYSTEM_KEY);
         WorldStart start = game.getSetup().getWorldStart();
 
         if (start == null) {

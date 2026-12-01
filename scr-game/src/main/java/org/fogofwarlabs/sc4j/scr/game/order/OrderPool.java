@@ -2,7 +2,6 @@ package org.fogofwarlabs.sc4j.scr.game.order;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
-import org.fogofwarlabs.sc4j.engine.entity.QueuedOrder;
 import org.fogofwarlabs.sc4j.scr.content.ScrNativeIds;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrOrderTypeView;
 import org.fogofwarlabs.sc4j.scr.game.save.SaveReferences;
@@ -77,24 +76,37 @@ public final class OrderPool {
     private static final int WORD_MASK = 0xFFFF;
 
     /**
-     * Holds one pooled order: the engine queued order ({@link QueuedOrder}: the links of the free list or queue, the engine order type, the
-     * target point and the target unit) with the native order BYTE, the target unit type WORD, the pool slot and the queue owner.
+     * Holds one pooled order: the links of the free list or queue, the order type, the target point and the target unit, with the native order BYTE, the target unit type WORD, the pool slot and the queue owner.
      */
-    public static final class Order extends QueuedOrder {
+    public static final class Order {
         private final int poolIndex;
         private boolean allocated;
+
+        private @Nullable Order previous;
+        private @Nullable Order next;
 
         private @Nullable Unit owner;
         private int orderId;
         private int unitType;
+        private @Nullable OrderType type;
+        private int targetX;
+        private int targetY;
+        private @Nullable Unit targetUnit;
 
         private Order(int poolIndex) {
             this.poolIndex = poolIndex;
             this.allocated = false;
 
-            this.owner    = null;
-            this.orderId  = 0;
-            this.unitType = 0;
+            this.previous = null;
+            this.next     = null;
+
+            this.owner      = null;
+            this.orderId    = 0;
+            this.unitType   = 0;
+            this.type       = null;
+            this.targetX    = 0;
+            this.targetY    = 0;
+            this.targetUnit = null;
         }
 
         /**
@@ -135,25 +147,70 @@ public final class OrderPool {
         /**
          * @return the preceding member of the free list or queue, or {@code null}
          */
-        @Override
         public @Nullable Order getPrevious() {
-            return (Order) super.getPrevious();
+            return this.previous;
+        }
+
+        /**
+         * Sets the preceding member of the free list or queue.
+         *
+         * @param previous the preceding member, or {@code null} for the first one
+         */
+        public void setPrevious(@Nullable Order previous) {
+            this.previous = previous;
         }
 
         /**
          * @return the following member of the free list or queue, or {@code null}
          */
-        @Override
         public @Nullable Order getNext() {
-            return (Order) super.getNext();
+            return this.next;
+        }
+
+        /**
+         * Sets the following member of the free list or queue.
+         *
+         * @param next the following member, or {@code null} for the last one
+         */
+        public void setNext(@Nullable Order next) {
+            this.next = next;
+        }
+
+        /**
+         * @return the order type, or {@code null} for an order BYTE outside {@code orders.dat}
+         */
+        public @Nullable OrderType getType() {
+            return this.type;
+        }
+
+        /**
+         * @return the horizontal map position of the target
+         */
+        public int getTargetX() {
+            return this.targetX;
+        }
+
+        /**
+         * @return the vertical map position of the target
+         */
+        public int getTargetY() {
+            return this.targetY;
         }
 
         /**
          * @return the target unit, or {@code null} for a point target
          */
-        @Override
         public @Nullable Unit getTargetUnit() {
-            return (Unit) super.getTargetUnit();
+            return this.targetUnit;
+        }
+
+        /**
+         * Sets the target unit.
+         *
+         * @param targetUnit the target unit, or {@code null} for a point target
+         */
+        public void setTargetUnit(@Nullable Unit targetUnit) {
+            this.targetUnit = targetUnit;
         }
 
         /**
@@ -161,9 +218,8 @@ public final class OrderPool {
          *
          * @param targetX the position, truncated to sixteen bits
          */
-        @Override
         public void setTargetX(int targetX) {
-            super.setTargetX(targetX & WORD_MASK);
+            this.targetX = targetX & WORD_MASK;
         }
 
         /**
@@ -171,9 +227,8 @@ public final class OrderPool {
          *
          * @param targetY the position, truncated to sixteen bits
          */
-        @Override
         public void setTargetY(int targetY) {
-            super.setTargetY(targetY & WORD_MASK);
+            this.targetY = targetY & WORD_MASK;
         }
 
         /**
@@ -184,20 +239,22 @@ public final class OrderPool {
          * @param targetY    the vertical map position of the target, truncated to sixteen bits
          * @param targetUnit the target unit, or {@code null} for a point target
          */
-        @Override
-        public void set(@Nullable OrderType type, int targetX, int targetY, org.fogofwarlabs.sc4j.engine.entity.@Nullable Unit targetUnit) {
-            super.set(type, targetX & WORD_MASK, targetY & WORD_MASK, targetUnit);
+        public void set(@Nullable OrderType type, int targetX, int targetY, @Nullable Unit targetUnit) {
+            this.type       = type;
+            this.targetX    = targetX & WORD_MASK;
+            this.targetY    = targetY & WORD_MASK;
+            this.targetUnit = targetUnit;
         }
 
         /**
-         * Sets the native order BYTE and the engine order type of the entry ({@code null} outside {@code orders.dat}).
+         * Sets the native order BYTE and the order type of the entry ({@code null} outside {@code orders.dat}).
          *
          * @param orderId the order identifier, truncated to a BYTE
          */
         private void setOrderId(int orderId) {
             this.orderId = orderId & BYTE_MASK;
 
-            this.setType(ScrNativeIds.orderOf(this.orderId));
+            this.type = ScrNativeIds.orderOf(this.orderId);
         }
     }
 

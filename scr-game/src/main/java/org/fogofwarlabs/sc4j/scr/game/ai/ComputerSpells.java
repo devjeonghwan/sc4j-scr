@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.ai;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.movement.MovementFlags;
+import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMovementFlags;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrTechIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
@@ -979,7 +979,7 @@ public final class ComputerSpells {
         int type = this.game.requireGameData().getBaseType(target);
 
         if ((type == ScrUnitIds.PROTOSS_SHUTTLE || type == ScrUnitIds.TERRAN_DROPSHIP) &&
-            (target.getMovementFlags() & MovementFlags.ACCELERATING) != 0 &&
+            (target.getMovementFlags() & FlingyMovementFlags.ACCELERATING) != 0 &&
             this.game.getUnitTransport().hasLoadedUnits(target)) {
             return true;
         }
@@ -1369,7 +1369,7 @@ public final class ComputerSpells {
         int type = this.game.requireGameData().getBaseType(target);
 
         if (type == ScrUnitIds.ZERG_OVERLORD &&
-            (target.getMovementFlags() & MovementFlags.ACCELERATING) != 0 &&
+            (target.getMovementFlags() & FlingyMovementFlags.ACCELERATING) != 0 &&
             this.game.getUnitTransport().hasLoadedUnits(target)) {
             return true;
         }

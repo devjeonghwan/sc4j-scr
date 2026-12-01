@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger;
 
+import org.fogofwarlabs.sc4j.base.collection.FrozenSlotTable;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.trigger.TriggerRegistry;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
@@ -143,7 +143,7 @@ final class TriggerActionsUtils {
                 break;
             }
 
-            boolean succeeded = actionType >= context.getActionRegistry().getCount() || executeAction(context, record, action);
+            boolean succeeded = actionType >= context.getActionRegistry().getSlotCount() || executeAction(context, record, action);
 
             if (context.isEvaluationStopped() || !succeeded) {
                 return;
@@ -191,70 +191,70 @@ final class TriggerActionsUtils {
      * Creates the frozen action registry with one handler per supported action type. Types {@code 60} and above have no
      * handler and succeed.
      *
-     * @return the created {@link TriggerRegistry} instance
+     * @return the created {@link FrozenSlotTable} instance
      */
-    static @NotNull TriggerRegistry<ScrTriggerAction> createRegistry() {
-        TriggerRegistry<ScrTriggerAction> registry = new TriggerRegistry<>(TriggerActionIds.FIRST_WITHOUT_HANDLER);
+    static @NotNull FrozenSlotTable<ScrTriggerAction> createRegistry() {
+        FrozenSlotTable<ScrTriggerAction> registry = new FrozenSlotTable<>(TriggerActionIds.FIRST_WITHOUT_HANDLER);
 
-        registry.register(TriggerActionIds.VICTORY, TriggerActionsUtils::executeGameEnd);
-        registry.register(TriggerActionIds.DEFEAT, TriggerActionsUtils::executeGameEnd);
-        registry.register(TriggerActionIds.PRESERVE_TRIGGER, PRESERVE_TRIGGER);
-        registry.register(TriggerActionIds.SET_DEATHS, SET_DEATHS);
-        registry.register(TriggerActionIds.WAIT, TriggerActionsUtils::executeWait);
-        registry.register(TriggerActionIds.PLAY_WAV, TriggerActionsUtils::executePlayWav);
-        registry.register(TriggerActionIds.DISPLAY_TEXT_MESSAGE, TriggerActionsUtils::executeDisplayTextMessage);
-        registry.register(TriggerActionIds.PAUSE_GAME, TriggerActionsUtils::executePauseGame);
-        registry.register(TriggerActionIds.UNPAUSE_GAME, TriggerActionsUtils::executePauseGame);
-        registry.register(TriggerActionIds.CENTER_VIEW, TriggerActionsUtils::executeCenterView);
-        registry.register(TriggerActionIds.TRANSMISSION, TriggerActionsUtils::executeTransmission);
-        registry.register(TriggerActionIds.SET_MISSION_OBJECTIVES, TriggerActionsUtils::executeSetMissionObjectives);
-        registry.register(TriggerActionIds.SET_SWITCH, TriggerActionsUtils::executeSetSwitch);
-        registry.register(TriggerActionIds.RUN_AI_SCRIPT, TriggerActionsUtils::executeRunAiScript);
-        registry.register(TriggerActionIds.TALKING_PORTRAIT, TriggerActionsUtils::executeTalkingPortrait);
-        registry.register(TriggerActionIds.MUTE_UNIT_SPEECH, TriggerActionsUtils::executeMuteUnitSpeech);
-        registry.register(TriggerActionIds.UNMUTE_UNIT_SPEECH, TriggerActionsUtils::executeUnmuteUnitSpeech);
-        registry.register(TriggerActionIds.RUN_AI_SCRIPT_AT_LOCATION, TriggerActionsUtils::executeRunAiScriptAtLocation);
-        registry.register(TriggerActionIds.SET_RESOURCES, TriggerActionsUtils::executeSetResources);
-        registry.register(TriggerActionIds.KILL_UNIT, TriggerActionsUtils::executeUnitRemoval);
-        registry.register(TriggerActionIds.KILL_UNIT_AT_LOCATION, TriggerActionsUtils::executeUnitRemoval);
-        registry.register(TriggerActionIds.REMOVE_UNIT, TriggerActionsUtils::executeUnitRemoval);
-        registry.register(TriggerActionIds.REMOVE_UNIT_AT_LOCATION, TriggerActionsUtils::executeUnitRemoval);
-        registry.register(TriggerActionIds.MOVE_LOCATION, TriggerActionsUtils::executeMoveLocation);
-        registry.register(TriggerActionIds.SET_COUNTDOWN_TIMER, TriggerActionsUtils::executeSetCountdownTimer);
-        registry.register(TriggerActionIds.PAUSE_TIMER, TriggerActionsUtils::executePauseTimer);
-        registry.register(TriggerActionIds.UNPAUSE_TIMER, TriggerActionsUtils::executePauseTimer);
-        registry.register(TriggerActionIds.MINIMAP_PING, TriggerActionsUtils::executeMinimapPing);
-        registry.register(TriggerActionIds.SET_INVINCIBILITY, TriggerActionsUtils::executeSetInvincibility);
-        registry.register(TriggerActionIds.DRAW, TriggerActionsUtils::executeDraw);
-        registry.register(TriggerActionIds.SET_SCORE, TriggerActionsUtils::executeSetScore);
-        registry.register(TriggerActionIds.LEADERBOARD_CONTROL, TriggerActionsUtils::executeLeaderboard);
-        registry.register(TriggerActionIds.LEADERBOARD_CONTROL_AT_LOCATION, TriggerActionsUtils::executeLeaderboard);
-        registry.register(TriggerActionIds.LEADERBOARD_RESOURCES, TriggerActionsUtils::executeLeaderboard);
-        registry.register(TriggerActionIds.LEADERBOARD_KILLS, TriggerActionsUtils::executeLeaderboard);
-        registry.register(TriggerActionIds.LEADERBOARD_POINTS, TriggerActionsUtils::executeLeaderboard);
-        registry.register(TriggerActionIds.LEADERBOARD_GOAL_CONTROL, TriggerActionsUtils::executeLeaderboard);
-        registry.register(TriggerActionIds.LEADERBOARD_GOAL_CONTROL_AT_LOCATION, TriggerActionsUtils::executeLeaderboard);
-        registry.register(TriggerActionIds.LEADERBOARD_GOAL_RESOURCES, TriggerActionsUtils::executeLeaderboard);
-        registry.register(TriggerActionIds.LEADERBOARD_GOAL_KILLS, TriggerActionsUtils::executeLeaderboard);
-        registry.register(TriggerActionIds.LEADERBOARD_GOAL_POINTS, TriggerActionsUtils::executeLeaderboard);
-        registry.register(TriggerActionIds.LEADERBOARD_GREED, TriggerActionsUtils::executeLeaderboard);
-        registry.register(TriggerActionIds.CREATE_UNIT_WITH_PROPERTIES, TriggerActionsUtils::executeCreateUnit);
-        registry.register(TriggerActionIds.CREATE_UNIT, TriggerActionsUtils::executeCreateUnit);
-        registry.register(TriggerActionIds.ORDER, TriggerActionsUtils::executeOrder);
-        registry.register(TriggerActionIds.SET_DOODAD_STATE, TriggerActionsUtils::executeSetDoodadState);
-        registry.register(TriggerActionIds.GIVE_UNITS_TO_PLAYER, TriggerActionsUtils::executeUnitModification);
-        registry.register(TriggerActionIds.MODIFY_UNIT_HIT_POINTS, TriggerActionsUtils::executeUnitModification);
-        registry.register(TriggerActionIds.MODIFY_UNIT_ENERGY, TriggerActionsUtils::executeUnitModification);
-        registry.register(TriggerActionIds.MODIFY_UNIT_SHIELD_POINTS, TriggerActionsUtils::executeUnitModification);
-        registry.register(TriggerActionIds.MODIFY_UNIT_RESOURCE_AMOUNT, TriggerActionsUtils::executeUnitModification);
-        registry.register(TriggerActionIds.MODIFY_UNIT_HANGAR_COUNT, TriggerActionsUtils::executeUnitModification);
-        registry.register(TriggerActionIds.MOVE_UNIT, TriggerActionsUtils::executeMoveUnit);
-        registry.register(TriggerActionIds.COMMENT, TriggerActionsUtils::executeComment);
-        registry.register(TriggerActionIds.SET_ALLIANCE_STATUS, TriggerActionsUtils::executeSetAllianceStatus);
-        registry.register(TriggerActionIds.LEADERBOARD_COMPUTER_PLAYERS, TriggerActionsUtils::executeLeaderboardComputerPlayers);
-        registry.register(TriggerActionIds.SET_NEXT_SCENARIO, TriggerActionsUtils::executeSetNextScenario);
-        registry.register(TriggerActionIds.DISABLE_DEBUG_MODE, TriggerActionsUtils::executeDebugMode);
-        registry.register(TriggerActionIds.ENABLE_DEBUG_MODE, TriggerActionsUtils::executeDebugMode);
+        registry.set(TriggerActionIds.VICTORY, TriggerActionsUtils::executeGameEnd);
+        registry.set(TriggerActionIds.DEFEAT, TriggerActionsUtils::executeGameEnd);
+        registry.set(TriggerActionIds.PRESERVE_TRIGGER, PRESERVE_TRIGGER);
+        registry.set(TriggerActionIds.SET_DEATHS, SET_DEATHS);
+        registry.set(TriggerActionIds.WAIT, TriggerActionsUtils::executeWait);
+        registry.set(TriggerActionIds.PLAY_WAV, TriggerActionsUtils::executePlayWav);
+        registry.set(TriggerActionIds.DISPLAY_TEXT_MESSAGE, TriggerActionsUtils::executeDisplayTextMessage);
+        registry.set(TriggerActionIds.PAUSE_GAME, TriggerActionsUtils::executePauseGame);
+        registry.set(TriggerActionIds.UNPAUSE_GAME, TriggerActionsUtils::executePauseGame);
+        registry.set(TriggerActionIds.CENTER_VIEW, TriggerActionsUtils::executeCenterView);
+        registry.set(TriggerActionIds.TRANSMISSION, TriggerActionsUtils::executeTransmission);
+        registry.set(TriggerActionIds.SET_MISSION_OBJECTIVES, TriggerActionsUtils::executeSetMissionObjectives);
+        registry.set(TriggerActionIds.SET_SWITCH, TriggerActionsUtils::executeSetSwitch);
+        registry.set(TriggerActionIds.RUN_AI_SCRIPT, TriggerActionsUtils::executeRunAiScript);
+        registry.set(TriggerActionIds.TALKING_PORTRAIT, TriggerActionsUtils::executeTalkingPortrait);
+        registry.set(TriggerActionIds.MUTE_UNIT_SPEECH, TriggerActionsUtils::executeMuteUnitSpeech);
+        registry.set(TriggerActionIds.UNMUTE_UNIT_SPEECH, TriggerActionsUtils::executeUnmuteUnitSpeech);
+        registry.set(TriggerActionIds.RUN_AI_SCRIPT_AT_LOCATION, TriggerActionsUtils::executeRunAiScriptAtLocation);
+        registry.set(TriggerActionIds.SET_RESOURCES, TriggerActionsUtils::executeSetResources);
+        registry.set(TriggerActionIds.KILL_UNIT, TriggerActionsUtils::executeUnitRemoval);
+        registry.set(TriggerActionIds.KILL_UNIT_AT_LOCATION, TriggerActionsUtils::executeUnitRemoval);
+        registry.set(TriggerActionIds.REMOVE_UNIT, TriggerActionsUtils::executeUnitRemoval);
+        registry.set(TriggerActionIds.REMOVE_UNIT_AT_LOCATION, TriggerActionsUtils::executeUnitRemoval);
+        registry.set(TriggerActionIds.MOVE_LOCATION, TriggerActionsUtils::executeMoveLocation);
+        registry.set(TriggerActionIds.SET_COUNTDOWN_TIMER, TriggerActionsUtils::executeSetCountdownTimer);
+        registry.set(TriggerActionIds.PAUSE_TIMER, TriggerActionsUtils::executePauseTimer);
+        registry.set(TriggerActionIds.UNPAUSE_TIMER, TriggerActionsUtils::executePauseTimer);
+        registry.set(TriggerActionIds.MINIMAP_PING, TriggerActionsUtils::executeMinimapPing);
+        registry.set(TriggerActionIds.SET_INVINCIBILITY, TriggerActionsUtils::executeSetInvincibility);
+        registry.set(TriggerActionIds.DRAW, TriggerActionsUtils::executeDraw);
+        registry.set(TriggerActionIds.SET_SCORE, TriggerActionsUtils::executeSetScore);
+        registry.set(TriggerActionIds.LEADERBOARD_CONTROL, TriggerActionsUtils::executeLeaderboard);
+        registry.set(TriggerActionIds.LEADERBOARD_CONTROL_AT_LOCATION, TriggerActionsUtils::executeLeaderboard);
+        registry.set(TriggerActionIds.LEADERBOARD_RESOURCES, TriggerActionsUtils::executeLeaderboard);
+        registry.set(TriggerActionIds.LEADERBOARD_KILLS, TriggerActionsUtils::executeLeaderboard);
+        registry.set(TriggerActionIds.LEADERBOARD_POINTS, TriggerActionsUtils::executeLeaderboard);
+        registry.set(TriggerActionIds.LEADERBOARD_GOAL_CONTROL, TriggerActionsUtils::executeLeaderboard);
+        registry.set(TriggerActionIds.LEADERBOARD_GOAL_CONTROL_AT_LOCATION, TriggerActionsUtils::executeLeaderboard);
+        registry.set(TriggerActionIds.LEADERBOARD_GOAL_RESOURCES, TriggerActionsUtils::executeLeaderboard);
+        registry.set(TriggerActionIds.LEADERBOARD_GOAL_KILLS, TriggerActionsUtils::executeLeaderboard);
+        registry.set(TriggerActionIds.LEADERBOARD_GOAL_POINTS, TriggerActionsUtils::executeLeaderboard);
+        registry.set(TriggerActionIds.LEADERBOARD_GREED, TriggerActionsUtils::executeLeaderboard);
+        registry.set(TriggerActionIds.CREATE_UNIT_WITH_PROPERTIES, TriggerActionsUtils::executeCreateUnit);
+        registry.set(TriggerActionIds.CREATE_UNIT, TriggerActionsUtils::executeCreateUnit);
+        registry.set(TriggerActionIds.ORDER, TriggerActionsUtils::executeOrder);
+        registry.set(TriggerActionIds.SET_DOODAD_STATE, TriggerActionsUtils::executeSetDoodadState);
+        registry.set(TriggerActionIds.GIVE_UNITS_TO_PLAYER, TriggerActionsUtils::executeUnitModification);
+        registry.set(TriggerActionIds.MODIFY_UNIT_HIT_POINTS, TriggerActionsUtils::executeUnitModification);
+        registry.set(TriggerActionIds.MODIFY_UNIT_ENERGY, TriggerActionsUtils::executeUnitModification);
+        registry.set(TriggerActionIds.MODIFY_UNIT_SHIELD_POINTS, TriggerActionsUtils::executeUnitModification);
+        registry.set(TriggerActionIds.MODIFY_UNIT_RESOURCE_AMOUNT, TriggerActionsUtils::executeUnitModification);
+        registry.set(TriggerActionIds.MODIFY_UNIT_HANGAR_COUNT, TriggerActionsUtils::executeUnitModification);
+        registry.set(TriggerActionIds.MOVE_UNIT, TriggerActionsUtils::executeMoveUnit);
+        registry.set(TriggerActionIds.COMMENT, TriggerActionsUtils::executeComment);
+        registry.set(TriggerActionIds.SET_ALLIANCE_STATUS, TriggerActionsUtils::executeSetAllianceStatus);
+        registry.set(TriggerActionIds.LEADERBOARD_COMPUTER_PLAYERS, TriggerActionsUtils::executeLeaderboardComputerPlayers);
+        registry.set(TriggerActionIds.SET_NEXT_SCENARIO, TriggerActionsUtils::executeSetNextScenario);
+        registry.set(TriggerActionIds.DISABLE_DEBUG_MODE, TriggerActionsUtils::executeDebugMode);
+        registry.set(TriggerActionIds.ENABLE_DEBUG_MODE, TriggerActionsUtils::executeDebugMode);
         registry.freeze();
 
         return registry;
@@ -276,11 +276,11 @@ final class TriggerActionsUtils {
      * @throws IllegalStateException if the registry has no handler for the action type
      */
     private static boolean executeAction(@NotNull TriggerContext context, @NotNull RunningTrigger record, TriggerDefinition.@NotNull Action action) {
-        TriggerRegistry<ScrTriggerAction> registry = context.getActionRegistry();
+        FrozenSlotTable<ScrTriggerAction> registry = context.getActionRegistry();
         ScrTriggerAction handler = registry.find(action.getType());
 
         if (handler == null) {
-            throw Exceptions.newIllegalStateException("Every action below {0} is dispatched above: {1}", registry.getCount(), action.getType());
+            throw Exceptions.newIllegalStateException("Every action below {0} is dispatched above: {1}", registry.getSlotCount(), action.getType());
         }
 
         return handler.execute(context, record, action);

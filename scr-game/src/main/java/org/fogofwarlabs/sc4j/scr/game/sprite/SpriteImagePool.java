@@ -2,8 +2,8 @@ package org.fogofwarlabs.sc4j.scr.game.sprite;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationProgram;
-import org.fogofwarlabs.sc4j.engine.animation.system.AnimationRunner;
-import org.fogofwarlabs.sc4j.engine.animation.system.AnimationState;
+import org.fogofwarlabs.sc4j.scr.game.sprite.script.IscriptRunner;
+import org.fogofwarlabs.sc4j.scr.game.sprite.script.IscriptState;
 import org.fogofwarlabs.sc4j.scr.game.sprite.script.load.ScrIscriptOffsets;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -13,7 +13,7 @@ import java.util.Arrays;
 /**
  * Tracks persistent image storage identity, free-list order and recycling.
  * <p>
- * The pool owns the {@link AnimationState} of its images, indexed by pool index: the running iscript of every slot ({@link SpriteImage}). Until
+ * The pool owns the {@link IscriptState} of its images, indexed by pool index: the running iscript of every slot ({@link SpriteImage}). Until
  * the game's iscript interpreter binds the pool to its program ({@link #bindIscript}), the state keeps native offsets as positions; binding
  * converts them through the offset map, and from then on {@link #getOffset} and {@link #getPosition} convert.
  * <p>
@@ -24,17 +24,8 @@ import java.util.Arrays;
  * world schedule.
  */
 public final class SpriteImagePool {
-    /**
-     * The return addresses an image keeps: one, overwritten by each {@code call}.
-     */
-    private static final int CALL_STACK_CAPACITY = 1;
-    /**
-     * The call stack entry that holds the return address of an image.
-     */
-    private static final int RETURN_ENTRY = 0;
-
-    private final @NotNull AnimationState animations;
-    private @Nullable AnimationRunner animationRunner;
+    private final @NotNull IscriptState animations;
+    private @Nullable IscriptRunner iscriptRunner;
     private @Nullable AnimationProgram iscriptProgram;
     private @Nullable ScrIscriptOffsets iscriptOffsets;
     private @NotNull SpriteImage @NotNull [] images;
@@ -59,8 +50,8 @@ public final class SpriteImagePool {
             throw Exceptions.newIllegalArgumentException("Native image pool capacity must be positive.");
         }
 
-        this.animations      = new AnimationState(capacity, CALL_STACK_CAPACITY);
-        this.animationRunner = null;
+        this.animations      = new IscriptState(capacity);
+        this.iscriptRunner   = null;
         this.iscriptProgram  = null;
         this.iscriptOffsets  = null;
         this.images          = new SpriteImage[capacity];
@@ -83,24 +74,24 @@ public final class SpriteImagePool {
     /**
      * @return the running iscript of every slot, indexed by pool index
      */
-    public @NotNull AnimationState getAnimationState() {
+    public @NotNull IscriptState getIscriptState() {
         return this.animations;
     }
 
     /**
-     * @return the runner of the animation state that the game's iscript interpreter created, or {@code null} before its first run
+     * @return the runner of the iscript state that the game's iscript interpreter created, or {@code null} before its first run
      */
-    public @Nullable AnimationRunner getAnimationRunner() {
-        return this.animationRunner;
+    public @Nullable IscriptRunner getIscriptRunner() {
+        return this.iscriptRunner;
     }
 
     /**
-     * Sets the runner of the animation state; the iscript interpreter of the game that owns the pool creates it once.
+     * Sets the runner of the iscript state; the iscript interpreter of the game that owns the pool creates it once.
      *
-     * @param animationRunner the runner of {@link #getAnimationState()}
+     * @param iscriptRunner the runner of {@link #getIscriptState()}
      */
-    public void setAnimationRunner(@NotNull AnimationRunner animationRunner) {
-        this.animationRunner = animationRunner;
+    public void setIscriptRunner(@NotNull IscriptRunner iscriptRunner) {
+        this.iscriptRunner = iscriptRunner;
     }
 
     /**
@@ -228,7 +219,7 @@ public final class SpriteImagePool {
     }
 
     /**
-     * Binds the animation state to the game's iscript program: every slot's program counter and return address become positions of the program
+     * Binds the iscript state to the game's iscript program: every slot's program counter and return address become positions of the program
      * through its offset map, and every slot runs the program. Binding again to the same program does nothing.
      *
      * @param program the iscript program
@@ -241,10 +232,10 @@ public final class SpriteImagePool {
 
         for (int poolIndex = 0; poolIndex < this.images.length; poolIndex++) {
             int programCounter = this.getOffset(this.animations.getPosition(poolIndex));
-            int returnAddress = this.getOffset(this.animations.getCallEntry(poolIndex, RETURN_ENTRY));
+            int returnAddress = this.getOffset(this.animations.getReturnPosition(poolIndex));
 
             this.animations.setPosition(poolIndex, offsets.getPosition(programCounter));
-            this.animations.setCallEntry(poolIndex, RETURN_ENTRY, offsets.getPosition(returnAddress));
+            this.animations.setReturnPosition(poolIndex, offsets.getPosition(returnAddress));
             this.animations.setProgram(poolIndex, program);
         }
 

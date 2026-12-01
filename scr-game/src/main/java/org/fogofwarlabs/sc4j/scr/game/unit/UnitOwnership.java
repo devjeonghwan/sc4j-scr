@@ -131,7 +131,7 @@ public final class UnitOwnership {
             simulation.reportOwnerChanged(unit, owner);
         }
 
-        this.game.getEngineGame().getUnitLifecycle().notifyRemoved(unit, false);
+        this.game.getHooks().notifyRemoved(unit, false);
 
         ScrUnitTypeView units = this.game.requireGameData().getUnitTypes();
         UnitAccounting accounting = this.game.getPlayerTable().getUnitAccounting();
@@ -210,7 +210,7 @@ public final class UnitOwnership {
         }
 
         // The new owner's computer AI takes the unit before the turret follows.
-        this.game.getEngineGame().getUnitLifecycle().notifyAdopted(unit, instructionLimit);
+        this.game.getHooks().notifyAdopted(unit, instructionLimit);
 
         // The turret changes owner with its main unit.
         Unit turret = unit.getSubunit();
@@ -222,7 +222,7 @@ public final class UnitOwnership {
 
         this.game.getUnitSpeed().updateUpgradeFlags(unit, instructionLimit);
 
-        this.game.getEngineGame().getUnitLifecycle().notifyOwnerChanged(unit, instructionLimit);
+        this.game.getHooks().notifyOwnerChanged(unit, instructionLimit);
     }
 
     /**

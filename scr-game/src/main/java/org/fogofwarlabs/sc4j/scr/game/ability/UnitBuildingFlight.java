@@ -1,9 +1,10 @@
 package org.fogofwarlabs.sc4j.scr.game.ability;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.entity.column.ColumnKey;
-import org.fogofwarlabs.sc4j.engine.entity.column.ColumnReset;
-import org.fogofwarlabs.sc4j.engine.entity.column.IntColumn;
+import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
+import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
+import org.fogofwarlabs.sc4j.engine.column.IntColumn;
+import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
@@ -303,7 +304,7 @@ public final class UnitBuildingFlight {
             int positionX = sprite.getX();
             int positionY = sprite.getY() + sprite.getImages().getLast().getOffsetY() - (worker ? WORKER_FLIGHT_HEIGHT : FLIGHT_HEIGHT);
 
-            this.game.getEngineGame().getMovement().setDestination(building, positionX, positionY);
+            this.game.getEngineGame().getSystem(MovementSystem.KEY).setDestination(building, positionX, positionY);
             building.setDirectionTargetX(positionX);
             building.setDirectionTargetY(positionY);
             building.setPrimaryOrderState(LIFT_STATE_STARTING);
@@ -328,7 +329,7 @@ public final class UnitBuildingFlight {
                 building.setPrimaryOrderState(LIFT_STATE_RISING);
             }
 
-            if (this.game.getEngineGame().getMovement().isAtDestination(building) && (building.getOrderSignal() & Unit.ORDER_SIGNAL_LIFT_DONE) != 0) {
+            if (this.game.getEngineGame().getSystem(MovementSystem.KEY).isAtDestination(building) && (building.getOrderSignal() & Unit.ORDER_SIGNAL_LIFT_DONE) != 0) {
                 building.setOrderSignal(building.getOrderSignal() & ~Unit.ORDER_SIGNAL_LIFT_DONE);
 
                 if ((units.getFlags(building.getUnitId()) & UnitTypeFlags.BUILDING) == 0) {
@@ -376,12 +377,12 @@ public final class UnitBuildingFlight {
         if (phase == LAND_STATE_START) {
             int destinationY = positionY - sprite.getImages().getLast().getOffsetY();
 
-            this.game.getEngineGame().getMovement().setDestination(building, positionX, destinationY);
+            this.game.getEngineGame().getSystem(MovementSystem.KEY).setDestination(building, positionX, destinationY);
             building.setDirectionTargetX(positionX);
             building.setDirectionTargetY(destinationY);
             building.setPrimaryOrderState(LAND_STATE_APPROACHING);
         } else if (phase == LAND_STATE_APPROACHING) {
-            if (this.game.getEngineGame().getMovement().isAtDestination(building)) {
+            if (this.game.getEngineGame().getSystem(MovementSystem.KEY).isAtDestination(building)) {
                 if (!this.game.getUnitPlacement().canPlaceBuilding(building, building.getOwnerIndex(), type, positionX, positionY, true, false)) {
                     this.game.getInterfaceLink().getNotificationEvents().raise(NotificationEvents.Kind.LANDING_INTERRUPTED, building);
 
@@ -395,7 +396,7 @@ public final class UnitBuildingFlight {
                 } else {
                     this.game.getUnitPositioning().setFootprintOccupied(type, positionX, positionY, true);
                     building.setLanding(true);
-                    this.game.getEngineGame().getMovement().setDestination(building, positionX, positionY);
+                    this.game.getEngineGame().getSystem(MovementSystem.KEY).setDestination(building, positionX, positionY);
                     building.setDirectionTargetX(positionX);
                     building.setDirectionTargetY(positionY);
 
@@ -421,7 +422,7 @@ public final class UnitBuildingFlight {
         }
 
         if (building.getPrimaryOrderState() == LAND_STATE_DESCENDING && (building.getOrderSignal() & Unit.ORDER_SIGNAL_LIFT_DONE) != 0 &&
-            this.game.getEngineGame().getMovement().isAtDestination(building)) {
+            this.game.getEngineGame().getSystem(MovementSystem.KEY).isAtDestination(building)) {
             this.land(building, units, sprite, positionX, positionY, instructionLimit);
         }
     }
@@ -494,7 +495,7 @@ public final class UnitBuildingFlight {
         for (int index : covered) {
             Unit unit = this.game.getUnitSystem().requireUnitPool().getUnit(index);
 
-            if (unit == building || this.game.getEngineGame().getCombat().isEnemy(unit, building)) {
+            if (unit == building || this.game.getUnitTargeting().isEnemy(unit, building)) {
                 continue;
             }
 

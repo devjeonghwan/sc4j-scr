@@ -1,6 +1,5 @@
 package org.fogofwarlabs.sc4j.scr.game.movement;
 
-import org.fogofwarlabs.sc4j.engine.movement.MovementFlags;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrFlingyTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
@@ -88,15 +87,15 @@ public final class UnitPointMovement {
             unit.setPathCollisionFlags(unit.getPathCollisionFlags() | UnitInitializer.STOPPED_MOVING_TO_LEGAL_PATH_FLAG);
         }
 
-        if ((unit.getMovementFlags() & MovementFlags.BRAKING) == 0) {
-            unit.setMovementFlags(unit.getMovementFlags() & ~(MovementFlags.MOVING | MovementFlags.PASSING_THROUGH | MovementFlags.BRAKE_ON_PATH_STEP));
+        if ((unit.getMovementFlags() & FlingyMovementFlags.BRAKING) == 0) {
+            unit.setMovementFlags(unit.getMovementFlags() & ~(FlingyMovementFlags.MOVING | FlingyMovementFlags.PASSING_THROUGH | FlingyMovementFlags.BRAKE_ON_PATH_STEP));
             unit.setMovementDestinationX(unit.getPositionX());
             unit.setMovementDestinationY(unit.getPositionY());
             unit.setMovementTargetUnit(null);
             unit.setMovementWaypointX(unit.getPositionX());
             unit.setMovementWaypointY(unit.getPositionY());
 
-            if ((unit.getMovementFlags() & MovementFlags.ACCELERATING) != 0 &&
+            if ((unit.getMovementFlags() & FlingyMovementFlags.ACCELERATING) != 0 &&
                 unit.getMovementControl() == ScrFlingyTypeView.MOVEMENT_CONTROL_FLINGY) {
                 int distance = this.game.getUnitTargeting().getHaltDistance(unit);
                 long vector = FlingyMotionUtils.calculateDirectionVector(unit.getTargetHeading(), distance);
@@ -110,7 +109,7 @@ public final class UnitPointMovement {
                 unit.setMovementWaypointY(positionY);
 
                 if (!UnitTargetMovement.isAtMovementTarget(unit)) {
-                    unit.setMovementFlags(unit.getMovementFlags() | MovementFlags.BRAKING);
+                    unit.setMovementFlags(unit.getMovementFlags() | FlingyMovementFlags.BRAKING);
                 }
             }
         }

@@ -1,6 +1,5 @@
 package org.fogofwarlabs.sc4j.scr.game.visibility;
 
-import org.fogofwarlabs.sc4j.engine.movement.MovementFlags;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrTechIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
@@ -11,6 +10,7 @@ import org.fogofwarlabs.sc4j.scr.data.type.constant.SoundIds;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.SpriteIds;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTypeFlags;
 import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMotionUtils;
+import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMovementFlags;
 import org.fogofwarlabs.sc4j.scr.game.order.ScrOrderSystem;
 import org.fogofwarlabs.sc4j.scr.game.order.UnitSelection;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
@@ -233,7 +233,7 @@ public final class UnitBurrowing {
         }
 
         if (unit.getPrimaryOrderState() == BURROWING_STATE_STOPPING) {
-            if ((unit.getMovementFlags() & MovementFlags.ACCELERATING) != 0) {
+            if ((unit.getMovementFlags() & FlingyMovementFlags.ACCELERATING) != 0) {
                 if (unit.getNextSpeed() == 0) {
                     this.game.getUnitMovementCollision().setImmovable(unit);
                 }

@@ -2,10 +2,10 @@ package org.fogofwarlabs.sc4j.scr.game.ability;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
-import org.fogofwarlabs.sc4j.engine.order.FollowTargetHook;
-import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
+import org.fogofwarlabs.sc4j.scr.game.hook.FollowTargetHook;
+import org.fogofwarlabs.sc4j.scr.game.hook.ScrHookPoints;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.jetbrains.annotations.NotNull;
@@ -13,7 +13,7 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Turns a Follow of a Nydus Canal the unit can enter ({@link UnitNydus#canEnter}) into EnterNydusCanal: the SC:R implementation of the follow
- * target point ({@link OrderSystem#FOLLOW_TARGET}), asked first. The hook holds no state of its own; it finds the SC:R game when it is attached.
+ * target point ({@link ScrHookPoints#FOLLOW_TARGET}), asked first. The hook holds no state of its own; it finds the SC:R game when it is attached.
  */
 public final class NydusFollowHook implements FollowTargetHook, GameSystem {
     private @Nullable Game game;
@@ -34,7 +34,7 @@ public final class NydusFollowHook implements FollowTargetHook, GameSystem {
      */
     @Override
     public void attach(org.fogofwarlabs.sc4j.engine.game.@NotNull Game game) {
-        this.game = game.getModSystem(Game.SYSTEM_KEY);
+        this.game = game.getSystem(Game.SYSTEM_KEY);
     }
 
     /**
@@ -42,20 +42,14 @@ public final class NydusFollowHook implements FollowTargetHook, GameSystem {
      * <p>
      * A Nydus Canal the unit can enter gets the unit the EnterNydusCanal order on it.
      *
-     * @param unit             the following unit
-     * @param target           the followed unit
+     * @param follower         the following unit
+     * @param canal            the followed unit
      * @param instructionLimit the instruction limit of each animation program run the change of the unit's order starts
      * @return {@code true} if the unit uses its target and no longer follows it, {@code false} if this hook gives no answer
-     * @throws IllegalArgumentException if a unit is not an SC:R unit
-     * @throws IllegalStateException    if the hook is not attached
+     * @throws IllegalStateException if the hook is not attached
      */
     @Override
-    public boolean useTarget(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit,
-                             org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit target,
-                             int instructionLimit) {
-        Unit follower = Unit.of(unit);
-        Unit canal = Unit.of(target);
-
+    public boolean useTarget(@NotNull Unit follower, @NotNull Unit canal, int instructionLimit) {
         if (canal.getUnitId() != ScrUnitIds.ZERG_NYDUS_CANAL) {
             return false;
         }

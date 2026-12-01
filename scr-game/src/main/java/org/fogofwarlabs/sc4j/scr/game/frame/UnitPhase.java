@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.frame;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.movement.MovementFlags;
+import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMovementFlags;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUpgradeIds;
@@ -733,13 +733,13 @@ public final class UnitPhase {
                                                                  this.game.getMap().getHeight());
         this.game.getUnitStorageConstructor().attachSubunitImage(unit, subunit);
 
-        boolean moving = (unit.getMovementFlags() & MovementFlags.ACCELERATING) != 0;
+        boolean moving = (unit.getMovementFlags() & FlingyMovementFlags.ACCELERATING) != 0;
         boolean walking = (subunit.getStatus() & UnitStatusFlags.TURRET_WALKING) != 0;
 
         if (moving != walking) {
             subunit.setStatus(moving ? subunit.getStatus() | UnitStatusFlags.TURRET_WALKING : subunit.getStatus() & ~UnitStatusFlags.TURRET_WALKING);
 
-            if ((moving || (unit.getStatus() & UnitStatusFlags.CAN_MOVE) != 0) && (subunit.getMovementFlags() & MovementFlags.STARTING_ATTACK) == 0) {
+            if ((moving || (unit.getStatus() & UnitStatusFlags.CAN_MOVE) != 0) && (subunit.getMovementFlags() & FlingyMovementFlags.STARTING_ATTACK) == 0) {
                 this.game.getIscriptExecutor().runSpriteAnimation(sprite,
                                                                   subunit,
                                                                   moving ? IscriptExecutor.ANIMATION_WALKING

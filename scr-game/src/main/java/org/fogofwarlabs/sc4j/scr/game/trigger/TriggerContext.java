@@ -1,8 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger;
 
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
+import org.fogofwarlabs.sc4j.base.collection.FrozenSlotTable;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.trigger.TriggerRegistry;
 import org.fogofwarlabs.sc4j.scr.game.ai.ComputerPlayerPhase;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.map.MapStringSection;
@@ -26,11 +26,11 @@ import java.util.List;
  * The class also owns the trigger state layout of the game context (locations, switches, countdown and leaderboard) and
  * the layout of the saved trigger part.
  * <p>
- * It is the context of the engine trigger framework for the SC:R conditions and actions ({@link ScrTriggerCondition},
+ * It is the context of the native trigger tables of the SC:R conditions and actions ({@link ScrTriggerCondition},
  * {@link ScrTriggerAction}), which it holds in its condition and action registries, and it holds the operands of the condition
  * under test ({@link TriggerConditionOperands}).
  */
-public final class TriggerContext implements org.fogofwarlabs.sc4j.engine.trigger.TriggerContext {
+public final class TriggerContext {
     /**
      * The {@link #getCountdownDisplay()} value while the countdown text is hidden.
      */
@@ -686,8 +686,8 @@ public final class TriggerContext implements org.fogofwarlabs.sc4j.engine.trigge
     boolean centerViewPending;
     final @NotNull TriggerEvents events;
 
-    private final @NotNull TriggerRegistry<ScrTriggerCondition> conditionRegistry;
-    private final @NotNull TriggerRegistry<ScrTriggerAction> actionRegistry;
+    private final @NotNull FrozenSlotTable<ScrTriggerCondition> conditionRegistry;
+    private final @NotNull FrozenSlotTable<ScrTriggerAction> actionRegistry;
     final @NotNull TriggerConditionOperands conditionOperands;
 
     /**
@@ -787,7 +787,6 @@ public final class TriggerContext implements org.fogofwarlabs.sc4j.engine.trigge
      * @return the game whose triggers run
      * @throws UnsupportedOperationException if the evaluation runs without the world state
      */
-    @Override
     public org.fogofwarlabs.sc4j.engine.game.@NotNull Game getGame() {
         Game current = this.world;
 
@@ -802,7 +801,6 @@ public final class TriggerContext implements org.fogofwarlabs.sc4j.engine.trigge
      * @return the player of the current-player DWORD while the evaluation walk runs a playable player's triggers, {@code null} otherwise
      * @throws UnsupportedOperationException if the evaluation runs without the world state
      */
-    @Override
     public org.fogofwarlabs.sc4j.engine.player.@Nullable Player getCurrentPlayer() {
         int player = this.currentPlayer;
 
@@ -816,14 +814,14 @@ public final class TriggerContext implements org.fogofwarlabs.sc4j.engine.trigge
     /**
      * @return the frozen registry of the handler of every condition type
      */
-    public @NotNull TriggerRegistry<ScrTriggerCondition> getConditionRegistry() {
+    public @NotNull FrozenSlotTable<ScrTriggerCondition> getConditionRegistry() {
         return this.conditionRegistry;
     }
 
     /**
      * @return the frozen registry of the handler of every action type
      */
-    public @NotNull TriggerRegistry<ScrTriggerAction> getActionRegistry() {
+    public @NotNull FrozenSlotTable<ScrTriggerAction> getActionRegistry() {
         return this.actionRegistry;
     }
 

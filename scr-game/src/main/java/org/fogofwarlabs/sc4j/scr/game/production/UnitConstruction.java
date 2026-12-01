@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.production;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.movement.MovementFlags;
+import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
@@ -9,6 +9,7 @@ import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.*;
 import org.fogofwarlabs.sc4j.scr.game.ability.UnitNuclear;
 import org.fogofwarlabs.sc4j.scr.game.creep.CreepField;
+import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMovementFlags;
 import org.fogofwarlabs.sc4j.scr.game.movement.MovementStates;
 import org.fogofwarlabs.sc4j.scr.game.order.OrderPool;
 import org.fogofwarlabs.sc4j.scr.game.order.ScrOrderSystem;
@@ -482,7 +483,7 @@ public final class UnitConstruction {
         int positionY = (short) builder.getOrderTargetY();
 
         if (phase == PROBE_STATE_START) {
-            this.game.getEngineGame().getMovement().setDestination(builder, positionX, positionY);
+            this.game.getEngineGame().getSystem(MovementSystem.KEY).setDestination(builder, positionX, positionY);
             builder.setDirectionTargetX(positionX);
             builder.setDirectionTargetY(positionY);
             builder.setPrimaryOrderState(PROBE_STATE_APPROACHING);
@@ -511,7 +512,7 @@ public final class UnitConstruction {
         // An emptied queue slot (228) is not checked: the walk goes on, and the site builds a unit of that type.
         int unitType = UnitQueries.getQueuedType(builder);
 
-        if (phase == PROBE_STATE_BRAKING && (builder.getMovementFlags() & MovementFlags.ACCELERATING) != 0) {
+        if (phase == PROBE_STATE_BRAKING && (builder.getMovementFlags() & FlingyMovementFlags.ACCELERATING) != 0) {
             return;
         }
 
@@ -520,8 +521,8 @@ public final class UnitConstruction {
                        FIXED_POINT_FRACTION_BITS;
 
         if (distance > (unitType == ScrUnitIds.PROTOSS_ASSIMILATOR ? ASSIMILATOR_PLACEMENT_REACH : PLACEMENT_REACH)) {
-            if (this.game.getEngineGame().getMovement().isAtDestination(builder)) {
-                this.game.getEngineGame().getMovement().setDestination(builder, positionX, positionY);
+            if (this.game.getEngineGame().getSystem(MovementSystem.KEY).isAtDestination(builder)) {
+                this.game.getEngineGame().getSystem(MovementSystem.KEY).setDestination(builder, positionX, positionY);
                 builder.setDirectionTargetX(positionX);
                 builder.setDirectionTargetY(positionY);
             }
@@ -642,12 +643,12 @@ public final class UnitConstruction {
         int phase = drone.getPrimaryOrderState();
 
         if (phase == LAND_STATE_START) {
-            this.game.getEngineGame().getMovement().setDestination(drone, positionX, positionY - LANDING_APPROACH_OFFSET);
+            this.game.getEngineGame().getSystem(MovementSystem.KEY).setDestination(drone, positionX, positionY - LANDING_APPROACH_OFFSET);
             drone.setDirectionTargetX(positionX);
             drone.setDirectionTargetY(positionY - LANDING_APPROACH_OFFSET);
             drone.setPrimaryOrderState(LAND_STATE_APPROACHING);
         } else if (phase == LAND_STATE_APPROACHING) {
-            if (!this.game.getEngineGame().getMovement().isAtDestination(drone)) {
+            if (!this.game.getEngineGame().getSystem(MovementSystem.KEY).isAtDestination(drone)) {
                 return;
             }
 
@@ -668,7 +669,7 @@ public final class UnitConstruction {
                                                                        null,
                                                                        0, 0,
                                                                        ScrUnitIds.NONE);
-                        this.game.getEngineGame().getMovement().setDestination(drone, positionX, positionY);
+                        this.game.getEngineGame().getSystem(MovementSystem.KEY).setDestination(drone, positionX, positionY);
                         drone.setDirectionTargetX(positionX);
                         drone.setDirectionTargetY(positionY);
                         drone.setStatus(drone.getStatus() | UnitStatusFlags.ORDER_NOT_INTERRUPTIBLE);
@@ -691,7 +692,7 @@ public final class UnitConstruction {
                         shadow.freezeMapY();
                     }
 
-                    this.game.getEngineGame().getMovement().setDestination(drone, positionX, positionY);
+                    this.game.getEngineGame().getSystem(MovementSystem.KEY).setDestination(drone, positionX, positionY);
                     drone.setDirectionTargetX(positionX);
                     drone.setDirectionTargetY(positionY);
                     drone.setStatus(drone.getStatus() | UnitStatusFlags.ORDER_NOT_INTERRUPTIBLE);
@@ -708,7 +709,7 @@ public final class UnitConstruction {
                 this.game.getOrders().issueUntargeted(drone, units.getReturnToIdleOrder(drone.getUnitId()), instructionLimit);
             }
         } else if (phase == LAND_STATE_LANDING) {
-            if (!this.game.getEngineGame().getMovement().isAtDestination(drone)) {
+            if (!this.game.getEngineGame().getSystem(MovementSystem.KEY).isAtDestination(drone)) {
                 return;
             }
 

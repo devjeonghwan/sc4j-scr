@@ -5,6 +5,9 @@ import org.fogofwarlabs.sc4j.engine.animation.*;
 import org.fogofwarlabs.sc4j.engine.animation.instruction.Jump;
 import org.fogofwarlabs.sc4j.engine.animation.instruction.ShowFrame;
 import org.fogofwarlabs.sc4j.engine.animation.instruction.Wait;
+import org.fogofwarlabs.sc4j.engine.content.type.AnimationKind;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
+import org.fogofwarlabs.sc4j.scr.content.ScrContentIds;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
 import org.fogofwarlabs.sc4j.scr.data.format.iscript.IscriptFile;
 import org.fogofwarlabs.sc4j.scr.data.format.iscript.IscriptHeader;
@@ -39,16 +42,20 @@ import java.util.List;
  * every offset an image can hold, also one in the middle of an instruction or after the file, has its position. An offset that does not decode holds a
  * {@link ScrUndecodableInstruction}, and a byte above the last opcode a {@link ScrSkipByte}.
  * <p>
- * The kinds have the native animation bytes as indices ({@code Init} {@code 0} through {@code Enable} {@code 27}), and the
- * sets the script identifiers: a set holds the animations its header declares, and an identifier without a header has an
+ * The kinds are the iscript kinds ({@link ScrAnimationKinds}) after the engine kinds, in native animation byte order ({@code Init}
+ * {@code 0} through {@code Enable} {@code 27}), and the set indices are the script identifiers ({@code scr:iscript/<identifier>}): a set holds the animations its header declares, and an identifier without a header has an
  * empty set. The interpreter resolves the start offset of a requested animation through the native header table
  * ({@link IscriptFile#getAnimationOffset}), which also reads entries past the declared count.
  */
 public final class ScrIscriptImporter {
     /**
-     * The name of the one program.
+     * The content id of the one program.
      */
-    public static final @NotNull String PROGRAM_NAME = "iscript";
+    public static final @NotNull ContentId PROGRAM_ID = ContentId.of(ScrContentIds.NAMESPACE, "iscript");
+    /**
+     * The prefix of the content name of the animation set of a script identifier: {@code scr:iscript/<identifier>}.
+     */
+    public static final @NotNull String SET_NAME_PREFIX = "iscript/";
     /**
      * The CASC path of the animation scripts.
      */
@@ -204,12 +211,7 @@ public final class ScrIscriptImporter {
      */
     public @NotNull AnimationLibrary importLibrary() {
         IscriptFile iscript = this.iscript;
-        List<AnimationKind> kinds = new ArrayList<>(IscriptHeader.ANIMATION_TYPE_NAMES.length);
-
-        for (int kindIndex = 0; kindIndex < IscriptHeader.ANIMATION_TYPE_NAMES.length; kindIndex++) {
-            kinds.add(AnimationKind.of(kindIndex, IscriptHeader.ANIMATION_TYPE_NAMES[kindIndex]));
-        }
-
+        List<AnimationKind> kinds = ScrAnimationKinds.getTypes();
         AnimationProgram program = this.createProgram();
         int setCount = 0;
 
@@ -220,11 +222,11 @@ public final class ScrIscriptImporter {
         List<AnimationSet> sets = new ArrayList<>(setCount);
 
         for (int scriptIdentifier = 0; scriptIdentifier < setCount; scriptIdentifier++) {
-            AnimationSet.Builder builder = new AnimationSet.Builder(scriptIdentifier, getSetName(scriptIdentifier));
+            AnimationSet.Builder builder = new AnimationSet.Builder(ContentId.of(ScrContentIds.NAMESPACE, SET_NAME_PREFIX + scriptIdentifier));
             IscriptHeader header = iscript.findHeader(scriptIdentifier);
 
             if (header != null) {
-                for (int kindIndex = 0; kindIndex <= Math.min(header.getType(), kinds.size() - 1); kindIndex++) {
+                for (int kindIndex = 0; kindIndex <= Math.min(header.getType(), ScrAnimationKinds.COUNT - 1); kindIndex++) {
                     int offset = header.getAnimationOffset(kindIndex);
 
                     if (offset != 0) {
@@ -267,7 +269,7 @@ public final class ScrIscriptImporter {
             }
         }
 
-        return new AnimationProgram(0, PROGRAM_NAME, Arrays.asList(instructions), labels, successors);
+        return new AnimationProgram(PROGRAM_ID, Arrays.asList(instructions), labels, successors);
     }
 
     /**

@@ -1,9 +1,9 @@
 package org.fogofwarlabs.sc4j.scr.game.player;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.content.registry.TableKind;
-import org.fogofwarlabs.sc4j.engine.content.table.PlayerProgressTable;
-import org.fogofwarlabs.sc4j.engine.entity.column.ByteColumn;
+import org.fogofwarlabs.sc4j.engine.column.IntColumn;
+import org.fogofwarlabs.sc4j.engine.content.definition.PlayerProperties;
+import org.fogofwarlabs.sc4j.engine.content.type.UpgradeType;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.UpgradesDat;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUpgradeTypeView;
 import org.fogofwarlabs.sc4j.scr.game.state.ContextExpansion;
@@ -15,7 +15,8 @@ import java.util.function.Supplier;
 
 /**
  * Serves player upgrade levels, maximum levels and research flags in the native game-context layout. The levels and maximum levels live in
- * the engine {@link PlayerProgressTable}, the upgrading bits and the legacy classic upgrading bits in its SC:R extension columns
+ * the engine upgrade table ({@link org.fogofwarlabs.sc4j.engine.content.table.PlayerTable}; {@link PlayerProperties#UPGRADE_LEVEL},
+ * {@link PlayerProperties#MAXIMUM_UPGRADE_LEVEL}), the upgrading bits and the legacy classic upgrading bits in its SC:R per-player properties
  * ({@link PlayerProgressColumns}); this view holds no value of its own.
  * <p>
  * Layout of the game context (the EUD game-data block has the same offsets): classic maximum levels and levels, one byte per player and classic
@@ -156,36 +157,41 @@ public final class PlayerUpgrades implements GameContextBytes {
     private final @NotNull ContextTableAccess contextAccess;
 
     /**
-     * The table that stores the levels and maximum levels.
+     * The number of upgrades of the table, the row width of its columns.
      */
-    private final @NotNull PlayerProgressTable progress;
-    private final @NotNull ByteColumn upgrading;
-    private final @NotNull ByteColumn legacyUpgrading;
+    private final int typeCount;
+    private final @NotNull IntColumn levels;
+    private final @NotNull IntColumn maximumLevels;
+    private final @NotNull IntColumn upgrading;
+    private final @NotNull IntColumn legacyUpgrading;
 
     /**
-     * Creates a {@link PlayerUpgrades} instance over a progress table, a shared expansion BYTE and the view of the other game-context bytes, and
+     * Creates a {@link PlayerUpgrades} instance over the upgrade player table, a shared expansion BYTE and the view of the other game-context bytes, and
      * clears the levels, maximum levels and upgrading bits of the table, as the fresh context clear does.
      *
-     * @param progress  the progress table of the game, with the SC:R extension columns ({@link PlayerProgressColumns})
+     * @param upgrades  the upgrade player table of the game, with the SC:R per-player properties ({@link PlayerProgressColumns})
      * @param expansion the expansion BYTE of the game context, read live
      * @param context   supplies the view of the whole game context as the world has it at the access, which serves the bytes outside the upgrade tables, or {@code null} when no game context exists
      */
-    public PlayerUpgrades(@NotNull PlayerProgressTable progress, @NotNull ContextExpansion expansion, @Nullable Supplier<GameContextBytes> context) {
+    public PlayerUpgrades(@NotNull org.fogofwarlabs.sc4j.engine.content.table.PlayerTable<UpgradeType> upgrades, @NotNull ContextExpansion expansion,
+                          @Nullable Supplier<GameContextBytes> context) {
         this.expansion     = expansion;
         this.contextAccess = new ContextTableAccess(this, PlayerUpgrades::hasContextOffset, context);
 
-        this.progress        = progress;
-        this.upgrading       = progress.getExtensionColumns(TableKind.UPGRADE).get(PlayerProgressColumns.UPGRADING);
-        this.legacyUpgrading = progress.getExtensionColumns(TableKind.UPGRADE).get(PlayerProgressColumns.LEGACY_UPGRADING);
+        this.typeCount       = upgrades.getTypeCount();
+        this.levels          = upgrades.getColumn(PlayerProperties.UPGRADE_LEVEL);
+        this.maximumLevels   = upgrades.getColumn(PlayerProperties.MAXIMUM_UPGRADE_LEVEL);
+        this.upgrading       = upgrades.getColumn(PlayerProgressColumns.UPGRADING);
+        this.legacyUpgrading = upgrades.getColumn(PlayerProgressColumns.LEGACY_UPGRADING);
 
         for (int playerIndex = 0; playerIndex < PlayerTable.PLAYER_SLOTS; playerIndex++) {
             for (int upgradeIdentifier = 0; upgradeIdentifier < UpgradesDat.UPGRADE_COUNT; upgradeIdentifier++) {
                 int index = playerIndex * UpgradesDat.UPGRADE_COUNT + upgradeIdentifier;
 
-                progress.setUpgradeLevel(playerIndex, upgradeIdentifier, 0);
-                progress.setMaximumUpgradeLevel(playerIndex, upgradeIdentifier, 0);
-                this.upgrading.set(index, (byte) 0);
-                this.legacyUpgrading.set(index, (byte) 0);
+                this.storeLevel(playerIndex, upgradeIdentifier, 0);
+                this.storeMaximumLevel(playerIndex, upgradeIdentifier, 0);
+                this.upgrading.set(index, 0);
+                this.legacyUpgrading.set(index, 0);
             }
         }
     }
@@ -217,7 +223,7 @@ public final class PlayerUpgrades implements GameContextBytes {
         upgradeIdentifier &= WORD_MASK;
 
         if (isTableEntry(playerIndex, upgradeIdentifier)) {
-            return this.progress.getUpgradeLevel(playerIndex, upgradeIdentifier);
+            return this.loadLevel(playerIndex, upgradeIdentifier);
         }
 
         return this.contextAccess.readByte(getTableOffset(CLASSIC_LEVEL_OFFSET, EXPANSION_LEVEL_OFFSET, playerIndex, upgradeIdentifier));
@@ -240,7 +246,7 @@ public final class PlayerUpgrades implements GameContextBytes {
         }
 
         if (isTableEntry(playerIndex, upgradeIdentifier)) {
-            this.progress.setUpgradeLevel(playerIndex, upgradeIdentifier, level & BYTE_MASK);
+            this.storeLevel(playerIndex, upgradeIdentifier, level & BYTE_MASK);
         } else {
             this.contextAccess.writeByte(getTableOffset(CLASSIC_LEVEL_OFFSET, EXPANSION_LEVEL_OFFSET, playerIndex, upgradeIdentifier), level);
         }
@@ -259,7 +265,7 @@ public final class PlayerUpgrades implements GameContextBytes {
         upgradeIdentifier &= WORD_MASK;
 
         if (isTableEntry(playerIndex, upgradeIdentifier)) {
-            return this.progress.getMaximumUpgradeLevel(playerIndex, upgradeIdentifier);
+            return this.loadMaximumLevel(playerIndex, upgradeIdentifier);
         }
 
         return this.contextAccess.readByte(getTableOffset(CLASSIC_MAXIMUM_OFFSET, EXPANSION_MAXIMUM_OFFSET, playerIndex, upgradeIdentifier));
@@ -279,7 +285,7 @@ public final class PlayerUpgrades implements GameContextBytes {
         upgradeIdentifier &= WORD_MASK;
 
         if (isTableEntry(playerIndex, upgradeIdentifier)) {
-            this.progress.setMaximumUpgradeLevel(playerIndex, upgradeIdentifier, level & BYTE_MASK);
+            this.storeMaximumLevel(playerIndex, upgradeIdentifier, level & BYTE_MASK);
         } else {
             this.contextAccess.writeByte(getTableOffset(CLASSIC_MAXIMUM_OFFSET, EXPANSION_MAXIMUM_OFFSET, playerIndex, upgradeIdentifier), level);
         }
@@ -328,9 +334,9 @@ public final class PlayerUpgrades implements GameContextBytes {
 
         int index = playerIndex * UpgradesDat.UPGRADE_COUNT + (upgradeIdentifier >> PlayerTable.BIT_SET_BYTE_SHIFT);
         int bit = 1 << (upgradeIdentifier & PlayerTable.BIT_SET_BIT_MASK);
-        byte bits = this.upgrading.get(index);
+        int bits = this.upgrading.get(index);
 
-        this.upgrading.set(index, (byte) (upgrading ? bits | bit : bits & ~bit));
+        this.upgrading.set(index, (upgrading ? bits | bit : bits & ~bit) & BYTE_MASK);
     }
 
 
@@ -343,12 +349,12 @@ public final class PlayerUpgrades implements GameContextBytes {
     public void initializeDefaults(@NotNull ScrUpgradeTypeView upgrades) {
         for (int playerIndex = 0; playerIndex < PlayerTable.PLAYER_SLOTS; playerIndex++) {
             for (int upgradeIdentifier = 0; upgradeIdentifier < UpgradesDat.UPGRADE_COUNT; upgradeIdentifier++) {
-                this.progress.setUpgradeLevel(playerIndex, upgradeIdentifier, 0);
-                this.progress.setMaximumUpgradeLevel(playerIndex, upgradeIdentifier, upgrades.getMaximumLevel(upgradeIdentifier) & BYTE_MASK);
+                this.storeLevel(playerIndex, upgradeIdentifier, 0);
+                this.storeMaximumLevel(playerIndex, upgradeIdentifier, upgrades.getMaximumLevel(upgradeIdentifier) & BYTE_MASK);
             }
 
             for (int byteIndex = 0; byteIndex < UPGRADING_BYTES; byteIndex++) {
-                this.upgrading.set(playerIndex * UpgradesDat.UPGRADE_COUNT + byteIndex, (byte) 0);
+                this.upgrading.set(playerIndex * UpgradesDat.UPGRADE_COUNT + byteIndex, 0);
             }
         }
     }
@@ -380,7 +386,7 @@ public final class PlayerUpgrades implements GameContextBytes {
                 int maximumLevel = payload[useDefault ? PlayerTable.SETTINGS_DEFAULT_FIRST_ROW * upgradeCount + upgradeIdentifier : sourceIndex];
 
                 this.setLevel(playerIndex, upgradeIdentifier, level);
-                this.progress.setMaximumUpgradeLevel(playerIndex, upgradeIdentifier, maximumLevel & BYTE_MASK);
+                this.storeMaximumLevel(playerIndex, upgradeIdentifier, maximumLevel & BYTE_MASK);
             }
         }
 
@@ -400,32 +406,32 @@ public final class PlayerUpgrades implements GameContextBytes {
         if (contextOffset < CLASSIC_LEVEL_OFFSET) {
             int offset = contextOffset - CLASSIC_MAXIMUM_OFFSET;
 
-            return this.progress.getMaximumUpgradeLevel(offset / CLASSIC_UPGRADE_COUNT, offset % CLASSIC_UPGRADE_COUNT);
+            return this.loadMaximumLevel(offset / CLASSIC_UPGRADE_COUNT, offset % CLASSIC_UPGRADE_COUNT);
         }
 
         if (contextOffset < LEGACY_UPGRADING_OFFSET) {
             int offset = contextOffset - CLASSIC_LEVEL_OFFSET;
 
-            return this.progress.getUpgradeLevel(offset / CLASSIC_UPGRADE_COUNT, offset % CLASSIC_UPGRADE_COUNT);
+            return this.loadLevel(offset / CLASSIC_UPGRADE_COUNT, offset % CLASSIC_UPGRADE_COUNT);
         }
 
         if (contextOffset < EXPANSION_MAXIMUM_OFFSET) {
-            return Byte.toUnsignedInt(this.legacyUpgrading.get(getBitSetIndex(contextOffset - LEGACY_UPGRADING_OFFSET, LEGACY_UPGRADING_BYTES)));
+            return this.legacyUpgrading.get(getBitSetIndex(contextOffset - LEGACY_UPGRADING_OFFSET, LEGACY_UPGRADING_BYTES));
         }
 
         if (contextOffset < EXPANSION_LEVEL_OFFSET) {
             int offset = contextOffset - EXPANSION_MAXIMUM_OFFSET;
 
-            return this.progress.getMaximumUpgradeLevel(offset / EXPANSION_UPGRADE_COUNT, CLASSIC_UPGRADE_COUNT + offset % EXPANSION_UPGRADE_COUNT);
+            return this.loadMaximumLevel(offset / EXPANSION_UPGRADE_COUNT, CLASSIC_UPGRADE_COUNT + offset % EXPANSION_UPGRADE_COUNT);
         }
 
         if (contextOffset < UPGRADING_OFFSET) {
             int offset = contextOffset - EXPANSION_LEVEL_OFFSET;
 
-            return this.progress.getUpgradeLevel(offset / EXPANSION_UPGRADE_COUNT, CLASSIC_UPGRADE_COUNT + offset % EXPANSION_UPGRADE_COUNT);
+            return this.loadLevel(offset / EXPANSION_UPGRADE_COUNT, CLASSIC_UPGRADE_COUNT + offset % EXPANSION_UPGRADE_COUNT);
         }
 
-        return Byte.toUnsignedInt(this.upgrading.get(getBitSetIndex(contextOffset - UPGRADING_OFFSET, UPGRADING_BYTES)));
+        return this.upgrading.get(getBitSetIndex(contextOffset - UPGRADING_OFFSET, UPGRADING_BYTES));
     }
 
     /**
@@ -442,25 +448,25 @@ public final class PlayerUpgrades implements GameContextBytes {
         if (contextOffset < CLASSIC_LEVEL_OFFSET) {
             int offset = contextOffset - CLASSIC_MAXIMUM_OFFSET;
 
-            this.progress.setMaximumUpgradeLevel(offset / CLASSIC_UPGRADE_COUNT, offset % CLASSIC_UPGRADE_COUNT, value & BYTE_MASK);
+            this.storeMaximumLevel(offset / CLASSIC_UPGRADE_COUNT, offset % CLASSIC_UPGRADE_COUNT, value & BYTE_MASK);
         } else if (contextOffset < LEGACY_UPGRADING_OFFSET) {
             int offset = contextOffset - CLASSIC_LEVEL_OFFSET;
 
-            this.progress.setUpgradeLevel(offset / CLASSIC_UPGRADE_COUNT, offset % CLASSIC_UPGRADE_COUNT, value & BYTE_MASK);
+            this.storeLevel(offset / CLASSIC_UPGRADE_COUNT, offset % CLASSIC_UPGRADE_COUNT, value & BYTE_MASK);
         } else if (contextOffset < EXPANSION_MAXIMUM_OFFSET) {
-            this.legacyUpgrading.set(getBitSetIndex(contextOffset - LEGACY_UPGRADING_OFFSET, LEGACY_UPGRADING_BYTES), (byte) value);
+            this.legacyUpgrading.set(getBitSetIndex(contextOffset - LEGACY_UPGRADING_OFFSET, LEGACY_UPGRADING_BYTES), value & BYTE_MASK);
         } else if (contextOffset < EXPANSION_LEVEL_OFFSET) {
             int offset = contextOffset - EXPANSION_MAXIMUM_OFFSET;
 
-            this.progress.setMaximumUpgradeLevel(offset / EXPANSION_UPGRADE_COUNT, CLASSIC_UPGRADE_COUNT + offset % EXPANSION_UPGRADE_COUNT,
+            this.storeMaximumLevel(offset / EXPANSION_UPGRADE_COUNT, CLASSIC_UPGRADE_COUNT + offset % EXPANSION_UPGRADE_COUNT,
                                                  value & BYTE_MASK);
         } else if (contextOffset < UPGRADING_OFFSET) {
             int offset = contextOffset - EXPANSION_LEVEL_OFFSET;
 
-            this.progress.setUpgradeLevel(offset / EXPANSION_UPGRADE_COUNT, CLASSIC_UPGRADE_COUNT + offset % EXPANSION_UPGRADE_COUNT,
+            this.storeLevel(offset / EXPANSION_UPGRADE_COUNT, CLASSIC_UPGRADE_COUNT + offset % EXPANSION_UPGRADE_COUNT,
                                           value & BYTE_MASK);
         } else {
-            this.upgrading.set(getBitSetIndex(contextOffset - UPGRADING_OFFSET, UPGRADING_BYTES), (byte) value);
+            this.upgrading.set(getBitSetIndex(contextOffset - UPGRADING_OFFSET, UPGRADING_BYTES), value & BYTE_MASK);
         }
     }
 
@@ -475,16 +481,32 @@ public final class PlayerUpgrades implements GameContextBytes {
 
         for (int playerIndex = 0; playerIndex < PlayerTable.PLAYER_SLOTS; playerIndex++) {
             for (int upgradeIdentifier = 0; upgradeIdentifier < UpgradesDat.UPGRADE_COUNT; upgradeIdentifier++) {
-                hash = hash * HASH_MULTIPLIER + this.progress.getUpgradeLevel(playerIndex, upgradeIdentifier);
+                hash = hash * HASH_MULTIPLIER + this.loadLevel(playerIndex, upgradeIdentifier);
             }
         }
 
         for (int playerIndex = 0; playerIndex < PlayerTable.PLAYER_SLOTS; playerIndex++) {
             for (int upgradeIdentifier = 0; upgradeIdentifier < UpgradesDat.UPGRADE_COUNT; upgradeIdentifier++) {
-                hash = hash * HASH_MULTIPLIER + this.progress.getMaximumUpgradeLevel(playerIndex, upgradeIdentifier);
+                hash = hash * HASH_MULTIPLIER + this.loadMaximumLevel(playerIndex, upgradeIdentifier);
             }
         }
 
         return hash;
+    }
+
+    private int loadLevel(int playerIndex, int upgradeIdentifier) {
+        return this.levels.get(playerIndex * this.typeCount + upgradeIdentifier);
+    }
+
+    private void storeLevel(int playerIndex, int upgradeIdentifier, int level) {
+        this.levels.set(playerIndex * this.typeCount + upgradeIdentifier, level);
+    }
+
+    private int loadMaximumLevel(int playerIndex, int upgradeIdentifier) {
+        return this.maximumLevels.get(playerIndex * this.typeCount + upgradeIdentifier);
+    }
+
+    private void storeMaximumLevel(int playerIndex, int upgradeIdentifier, int level) {
+        this.maximumLevels.set(playerIndex * this.typeCount + upgradeIdentifier, level);
     }
 }

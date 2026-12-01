@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.game.production;
 
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.scr.content.*;
+import org.fogofwarlabs.sc4j.scr.content.ScrContentIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
@@ -299,7 +300,8 @@ final class AddedBuildingMorphTest {
     @BeforeAll
     static void loadGameData() throws IOException {
         GameData installedData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath());
-        ScrAddedUnitType titan = new ScrAddedUnitType.Builder(new UnitType(TITAN_NAME), TITAN_NAME, ScrUnits.ZERG_ULTRALISK, installedData.getUnits())
+        ScrAddedUnitType titan = new ScrAddedUnitType.Builder(new UnitType(ScrContentIds.of(TITAN_NAME)), TITAN_NAME, ScrUnits.ZERG_ULTRALISK,
+                                                              installedData.getUnits())
                 .setValue(UnitsDat.MINERAL_COST, TITAN_MINERAL_COST)
                 .setValue(UnitsDat.GAS_COST, TITAN_GAS_COST)
                 .setValue(UnitsDat.BUILD_TIME, TITAN_BUILD_TIME)
@@ -309,15 +311,15 @@ final class AddedBuildingMorphTest {
                                                                  ScrAddedUnitType.ProductionAction.BUILDING_MORPH,
                                                                  TITAN_BUTTON_HOTKEY, TITAN_BUTTON_TEXT))
                 .build();
-        ScrAddedUnitType locked = new ScrAddedUnitType.Builder(new UnitType(LOCKED_NAME), LOCKED_NAME, ScrUnits.ZERG_ULTRALISK,
+        ScrAddedUnitType locked = new ScrAddedUnitType.Builder(new UnitType(ScrContentIds.of(LOCKED_NAME)), LOCKED_NAME, ScrUnits.ZERG_ULTRALISK,
                                                                installedData.getUnits())
                 .setTrait(ScrUnitTypeView.TraitColumn.TRAITS, UnitTraitFlags.BUILDING_MORPH_RESULT)
                 .setRequirementScript(new ScrRequirementScript.Builder().requireProducer(ScrUnits.ZERG_HATCHERY)
                                                                         .requireCompleted(ScrUnits.ZERG_HIVE)
                                                                         .build())
                 .build();
-        ScrAddedUnitType colossal = new ScrAddedUnitType.Builder(new UnitType(COLOSSAL_NAME), COLOSSAL_NAME, ScrUnits.ZERG_ULTRALISK,
-                                                                 installedData.getUnits())
+        ScrAddedUnitType colossal = new ScrAddedUnitType.Builder(new UnitType(ScrContentIds.of(COLOSSAL_NAME)), COLOSSAL_NAME,
+                                                                 ScrUnits.ZERG_ULTRALISK, installedData.getUnits())
                 .setValue(UnitsDat.DIMENSION_LEFT, COLOSSAL_EXTENT)
                 .setValue(UnitsDat.DIMENSION_UP, COLOSSAL_EXTENT)
                 .setValue(UnitsDat.DIMENSION_RIGHT, COLOSSAL_EXTENT)
@@ -589,8 +591,8 @@ final class AddedBuildingMorphTest {
     @Test
     void building_morph_button_needs_a_building_morph_result() {
         GameData installedData = requireGameData();
-        ScrAddedUnitType.Builder builder = new ScrAddedUnitType.Builder(new UnitType("Plain Titan"), "Plain Titan", ScrUnits.ZERG_ULTRALISK,
-                                                                        installedData.getUnits())
+        ScrAddedUnitType.Builder builder = new ScrAddedUnitType.Builder(new UnitType(ScrContentIds.of("Plain Titan")), "Plain Titan",
+                                                                        ScrUnits.ZERG_ULTRALISK, installedData.getUnits())
                 .setTrainButton(new ScrAddedUnitType.TrainButton(ScrUnits.ZERG_HATCHERY, TITAN_BUTTON_POSITION,
                                                                  ScrAddedUnitType.ProductionAction.BUILDING_MORPH,
                                                                  TITAN_BUTTON_HOTKEY, TITAN_BUTTON_TEXT));

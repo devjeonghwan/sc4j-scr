@@ -1,11 +1,13 @@
 package org.fogofwarlabs.sc4j.scr.game.state;
 
-import org.fogofwarlabs.sc4j.engine.content.definition.UnitTrait;
+import org.fogofwarlabs.sc4j.engine.column.IntColumn;
+import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
+import org.fogofwarlabs.sc4j.engine.content.property.IntProperty;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentRegistry;
 import org.fogofwarlabs.sc4j.engine.content.table.GameContent;
 import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
-import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
-import org.fogofwarlabs.sc4j.engine.entity.column.IntColumn;
+import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
+import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.scr.content.*;
 import org.fogofwarlabs.sc4j.scr.content.load.ScrContentImporter;
 import org.fogofwarlabs.sc4j.scr.content.table.ScrDatKind;
@@ -98,9 +100,9 @@ final class GameDataTest {
     private static final @NotNull String DAMAGE_OVERLAY_COUNTS_HASH = "be5b5dce5c4c05a59e05dfba0e08eed8336709e570a4e9f3ec030dd7a6ddba4f";
     private static final @NotNull String TARGET_ACQUISITION_RANGES_HASH = "8612a62ef04f60071841e1a6a44146eb590ba5020bfb616064f90168f85a254e";
 
-    private static void assertExtensionColumns(@NotNull ScrDatKind kind, @NotNull DatTable installed, @NotNull TypeTable table) {
-        for (String field : kind.getExtensionFields()) {
-            IntColumn column = table.getExtensionColumns().get(kind.getExtensionKey(field));
+    private static void assertPropertyColumns(@NotNull ScrDatKind kind, @NotNull DatTable installed, @NotNull TypeTable<?> table) {
+        for (String field : kind.getPropertyFields()) {
+            IntColumn column = (IntColumn) table.getColumn(kind.getProperty(field));
 
             for (int element = 0; element < installed.getCount(field); element++) {
                 Assertions.assertEquals(installed.get(field, element), column.get(element + kind.getFirstType(field)),
@@ -296,6 +298,8 @@ final class GameDataTest {
         try (GameData installed = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
             GameContent content = GameContent.create(installed.getGameDefinition().getContent(), ScrContentImporter.PLAYER_COUNT);
             GameData copy = installed.createGameCopy(content);
+            TypeTable<UnitType> units = content.getTable(UnitType.KIND);
+            IntProperty groundWeapon = (IntProperty) ScrDatKind.UNITS.getProperty(UnitsDat.GROUND_WEAPON);
             int marine = ScrUnitIds.TERRAN_MARINE;
             int hitPoints = installed.getUnitTypes().getHitPoints(marine);
 
@@ -304,13 +308,13 @@ final class GameDataTest {
             copy.getUnits().set(UnitsDat.FLAGS, marine, UnitTypeFlags.BUILDING);
             copy.getUnits().set(UnitsDat.GROUP_FLAGS, marine, UnitGroupFlags.ZERG);
 
-            Assertions.assertEquals(hitPoints + GAME_COPY_HIT_POINT_INCREASE, content.getUnitTypes().getHitPoints(marine));
+            Assertions.assertEquals(hitPoints + GAME_COPY_HIT_POINT_INCREASE, units.get(UnitProperties.HIT_POINTS, ScrUnits.TERRAN_MARINE));
             Assertions.assertEquals(hitPoints + GAME_COPY_HIT_POINT_INCREASE, copy.getUnitTypes().getHitPoints(marine));
-            Assertions.assertEquals(ContentType.NO_INDEX, content.getUnitTypes().getGroundWeaponIndex(marine));
+            Assertions.assertEquals(ScrWeapons.NATIVE_NONE, units.get(groundWeapon, ScrUnits.TERRAN_MARINE));
             Assertions.assertEquals(ScrWeapons.NATIVE_NONE, copy.getUnitTypes().getGroundWeapon(marine));
-            Assertions.assertTrue(content.getUnitTypes().hasTrait(marine, UnitTrait.BUILDING));
+            Assertions.assertTrue(units.has(UnitProperties.TAGS, ScrUnits.TERRAN_MARINE, UnitTag.STRUCTURE));
             Assertions.assertEquals(UnitTypeFlags.BUILDING, copy.getUnitTypes().getFlags(marine));
-            Assertions.assertEquals(ScrRaces.ZERG.getIndex(), content.getUnitTypes().getFactionIndex(marine));
+            Assertions.assertSame(ScrRaces.ZERG, units.get(UnitProperties.FACTION, ScrUnits.TERRAN_MARINE));
             Assertions.assertEquals(hitPoints, installed.getUnitTypes().getHitPoints(marine));
             Assertions.assertThrows(IllegalArgumentException.class,
                                     () -> installed.createGameCopy(GameContent.create(new ContentRegistry().build(),
@@ -323,30 +327,29 @@ final class GameDataTest {
         try (GameData installed = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
             GameContent content = GameContent.create(installed.getGameDefinition().getContent(), ScrContentImporter.PLAYER_COUNT);
             DatTable units = installed.getUnits();
+            TypeTable<UnitType> unitTable = content.getTable(UnitType.KIND);
 
             Assertions.assertSame(installed.getGameDefinition(), installed.createGameCopy().getGameDefinition());
 
-            assertExtensionColumns(ScrDatKind.UNITS, units, content.getUnitTypes());
-            assertExtensionColumns(ScrDatKind.WEAPONS, installed.getWeapons(), content.getWeaponTypes());
-            assertExtensionColumns(ScrDatKind.FLINGY, installed.getFlingy(), content.getMotionProfiles());
-            assertExtensionColumns(ScrDatKind.SPRITES, installed.getSprites(), content.getSpriteTypes());
-            assertExtensionColumns(ScrDatKind.IMAGES, installed.getImages(), content.getImageTypes());
-            assertExtensionColumns(ScrDatKind.UPGRADES, installed.getUpgrades(), content.getUpgradeTypes());
-            assertExtensionColumns(ScrDatKind.TECHDATA, installed.getTechdata(), content.getTechTypes());
-            assertExtensionColumns(ScrDatKind.ORDERS, installed.getOrders(), content.getOrderTypes());
-            assertExtensionColumns(ScrDatKind.SOUNDS, installed.getSfxdata(), content.getSoundTypes());
+            assertPropertyColumns(ScrDatKind.UNITS, units, content.getTable(ScrDatKind.UNITS.getContentKind()));
+            assertPropertyColumns(ScrDatKind.WEAPONS, installed.getWeapons(), content.getTable(ScrDatKind.WEAPONS.getContentKind()));
+            assertPropertyColumns(ScrDatKind.FLINGY, installed.getFlingy(), content.getTable(ScrDatKind.FLINGY.getContentKind()));
+            assertPropertyColumns(ScrDatKind.SPRITES, installed.getSprites(), content.getTable(ScrDatKind.SPRITES.getContentKind()));
+            assertPropertyColumns(ScrDatKind.IMAGES, installed.getImages(), content.getTable(ScrDatKind.IMAGES.getContentKind()));
+            assertPropertyColumns(ScrDatKind.UPGRADES, installed.getUpgrades(), content.getTable(ScrDatKind.UPGRADES.getContentKind()));
+            assertPropertyColumns(ScrDatKind.TECHDATA, installed.getTechdata(), content.getTable(ScrDatKind.TECHDATA.getContentKind()));
+            assertPropertyColumns(ScrDatKind.ORDERS, installed.getOrders(), content.getTable(ScrDatKind.ORDERS.getContentKind()));
+            assertPropertyColumns(ScrDatKind.SOUNDS, installed.getSfxdata(), content.getTable(ScrDatKind.SOUNDS.getContentKind()));
 
             for (int type = 0; type < UnitsDat.UNIT_COUNT; type++) {
-                Assertions.assertEquals(units.get(UnitsDat.HIT_POINTS, type), content.getUnitTypes().getHitPoints(type));
-                Assertions.assertEquals(units.get(UnitsDat.MINERAL_COST, type),
-                                        content.getUnitTypes().getCost(type, ScrResources.MINERALS.getIndex()));
-                Assertions.assertEquals(units.get(UnitsDat.GAS_COST, type), content.getUnitTypes().getCost(type, ScrResources.GAS.getIndex()));
-                Assertions.assertEquals(units.get(UnitsDat.GROUND_WEAPON, type),
-                                        ScrNativeIds.toNativeWeapon(content.getUnitTypes().getGroundWeaponIndex(type)));
-                Assertions.assertEquals(units.get(UnitsDat.AIR_WEAPON, type),
-                                        ScrNativeIds.toNativeWeapon(content.getUnitTypes().getAirWeaponIndex(type)));
-                Assertions.assertEquals(units.get(UnitsDat.TARGET_ACQUISITION_RANGE, type), content.getUnitTypes().getTargetAcquisitionRange(type));
-                Assertions.assertEquals(units.get(UnitsDat.BUILD_TIME, type), content.getUnitTypes().getBuildTime(type));
+                UnitType unitType = ScrUnits.get(type);
+
+                Assertions.assertEquals(units.get(UnitsDat.HIT_POINTS, type), unitTable.get(UnitProperties.HIT_POINTS, unitType));
+                Assertions.assertEquals(units.get(UnitsDat.MINERAL_COST, type), unitTable.get(UnitProperties.COST, unitType, ScrResources.MINERALS));
+                Assertions.assertEquals(units.get(UnitsDat.GAS_COST, type), unitTable.get(UnitProperties.COST, unitType, ScrResources.GAS));
+                Assertions.assertEquals(units.get(UnitsDat.TARGET_ACQUISITION_RANGE, type),
+                                        unitTable.get(UnitProperties.TARGET_ACQUISITION_RANGE, unitType));
+                Assertions.assertEquals(units.get(UnitsDat.BUILD_TIME, type), unitTable.get(UnitProperties.BUILD_TIME, unitType));
             }
         }
     }

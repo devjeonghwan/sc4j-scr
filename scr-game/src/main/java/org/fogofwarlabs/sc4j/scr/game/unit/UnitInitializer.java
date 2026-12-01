@@ -1,10 +1,10 @@
 package org.fogofwarlabs.sc4j.scr.game.unit;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.content.modifier.Stat;
-import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
-import org.fogofwarlabs.sc4j.engine.movement.MovementFlags;
+import org.fogofwarlabs.sc4j.engine.content.type.Stat;
+import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
+import org.fogofwarlabs.sc4j.scr.content.ScrStats;
 import org.fogofwarlabs.sc4j.scr.content.ScrTechIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUpgradeIds;
@@ -15,6 +15,7 @@ import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTypeFlags;
 import org.fogofwarlabs.sc4j.scr.game.modifier.ScrMaximumEnergyModifier;
 import org.fogofwarlabs.sc4j.scr.game.modifier.ScrSpeedModifier;
+import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMovementFlags;
 import org.fogofwarlabs.sc4j.scr.game.movement.MovementStates;
 import org.fogofwarlabs.sc4j.scr.game.movement.UnitSpeed;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
@@ -176,7 +177,7 @@ public final class UnitInitializer implements UnitEnergyLimits {
             unit.setMovementWaypointX(unit.getMovementDestinationX());
             unit.setMovementWaypointY(unit.getMovementDestinationY());
             unit.setMovementTargetUnit(null);
-            unit.setMovementFlags(MovementFlags.ORDERED);
+            unit.setMovementFlags(FlingyMovementFlags.ORDERED);
         }
 
         if (unit.getDirectionTargetX() != positionX || unit.getDirectionTargetY() != positionY) {
@@ -243,7 +244,7 @@ public final class UnitInitializer implements UnitEnergyLimits {
             return ScrMaximumEnergyModifier.UPGRADED_MAXIMUM_ENERGY;
         }
 
-        return this.game.applyModifiers(Stat.MAXIMUM_ENERGY, unit.getOwnerIndex(), unit.getUnitId(), ContentType.NO_INDEX, MAXIMUM_ENERGY);
+        return this.game.applyModifiers(ScrStats.MAXIMUM_ENERGY, unit.getOwnerIndex(), unit.getUnitId(), TypeRegistry.NO_INDEX, MAXIMUM_ENERGY);
     }
 
 
@@ -468,14 +469,14 @@ public final class UnitInitializer implements UnitEnergyLimits {
             throw Exceptions.newIllegalStateException("The player upgrade tables are loaded before unit type {0} exists.", unitType);
         }
 
-        boolean increased = this.game.applyModifiers(Stat.TOP_SPEED, unit.getOwnerIndex(), unitType, ContentType.NO_INDEX, 0) > 0;
+        boolean increased = this.game.applyModifiers(Stat.TOP_SPEED, unit.getOwnerIndex(), unitType, TypeRegistry.NO_INDEX, 0) > 0;
 
         if (increased) {
             unit.setStatus(unit.getStatus() | UnitStatusFlags.SPEED_UPGRADE);
             this.game.getUnitSpeed().recalculate(unit, instructionLimit);
         }
 
-        if (this.game.applyModifiers(Stat.WEAPON_COOLDOWN, unit.getOwnerIndex(), unitType, ContentType.NO_INDEX, 0) > 0) {
+        if (this.game.applyModifiers(Stat.WEAPON_COOLDOWN, unit.getOwnerIndex(), unitType, TypeRegistry.NO_INDEX, 0) > 0) {
             unit.setStatus(unit.getStatus() | UnitStatusFlags.COOLDOWN_UPGRADE);
         }
 

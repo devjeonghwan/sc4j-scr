@@ -278,11 +278,11 @@ public final class UnitTechnology {
         int sound = this.game.getRandom().next(STIM_PACK_SOUND_RANDOM_SOURCE, SoundIds.MARINE_STIM_PACK, SoundIds.MARINE_STIM_PACK + 1);
         this.game.getUnitSounds().play(sound, unit);
         this.reportSelfCast(unit, ScrTechIds.STIM_PACKS);
-        this.game.getEngineGame().getCombat().dealDamage(unit, STIM_PACK_DAMAGE << FIXED_POINT_SHIFT, null, instructionLimit);
+        this.game.getUnitDamage().dealUnitDamage(unit, STIM_PACK_DAMAGE << FIXED_POINT_SHIFT, null, true, instructionLimit);
 
         if (unit.getSpeedIncreaseByte() < STIM_PACK_TIMER) {
             unit.setSpeedIncreaseByte(STIM_PACK_TIMER);
-            this.game.getEngineGame().getMovement().recalculateSpeed(unit, instructionLimit);
+            this.game.getUnitSpeed().recalculate(unit, instructionLimit);
         }
 
         return true;

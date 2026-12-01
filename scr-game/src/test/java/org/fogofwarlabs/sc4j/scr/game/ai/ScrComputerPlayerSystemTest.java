@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.ai;
 
 import org.fogofwarlabs.sc4j.engine.computer.ComputerController;
+import org.fogofwarlabs.sc4j.engine.computer.ComputerPlayerSystem;
 import org.fogofwarlabs.sc4j.scr.game.frame.ScrFramePhase;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
@@ -31,7 +32,7 @@ final class ScrComputerPlayerSystemTest {
         ScrComputerPlayerSystem system = game.getComputerPlayers();
         org.fogofwarlabs.sc4j.engine.game.Game engineGame = game.getEngineGame();
 
-        Assertions.assertSame(system, engineGame.getComputerPlayers());
+        Assertions.assertSame(system, engineGame.getSystem(ComputerPlayerSystem.KEY));
         Assertions.assertSame(ScrFramePhase.COMPUTER_PLAYERS, game.getFramePhases().get(COMPUTER_PHASE_POSITION));
         Assertions.assertFalse(system.isReady());
         Assertions.assertNull(system.getController(engineGame.getPlayer(COMPUTER_SLOT)));

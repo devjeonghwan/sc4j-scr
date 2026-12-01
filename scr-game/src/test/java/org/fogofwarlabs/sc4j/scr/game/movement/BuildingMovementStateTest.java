@@ -1,6 +1,5 @@
 package org.fogofwarlabs.sc4j.scr.game.movement;
 
-import org.fogofwarlabs.sc4j.engine.movement.MovementFlags;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.game.path.PathPool;
@@ -88,7 +87,7 @@ final class BuildingMovementStateTest {
         Assertions.assertEquals(8, unit.getMovementDirection(), "Non-control-2 turning uses half the turn rate.");
         Assertions.assertEquals(8, unit.getTargetHeading());
         Assertions.assertEquals(16, unit.getHeading(), "The heading turns by the full rate towards the desired direction.");
-        Assertions.assertEquals(0, unit.getMovementFlags() & MovementFlags.ACCELERATING, "A unit at its move target does not start moving.");
+        Assertions.assertEquals(0, unit.getMovementFlags() & FlingyMovementFlags.ACCELERATING, "A unit at its move target does not start moving.");
         Assertions.assertEquals(1, context.getResult(), "BldgTurret keeps the vision refresh result.");
         Assertions.assertEquals(0, game.getRandom().getTotalRandomCounts());
     }
@@ -120,7 +119,7 @@ final class BuildingMovementStateTest {
         Unit unit = createUnit(MovementStates.TURRET);
 
         unit.setMovementDestinationX(TURRET_DESTINATION_X);
-        unit.setMovementFlags(MovementFlags.ORDERED);
+        unit.setMovementFlags(FlingyMovementFlags.ORDERED);
 
         UnitMovement.Context context = new UnitMovement.Context(0, 0);
 
@@ -138,13 +137,13 @@ final class BuildingMovementStateTest {
 
         fixed.setStatus(UnitStatusFlags.TURRET_FOLLOWS_BASE);
         fixed.setDesiredMovementDirection(FIXED_TURRET_DIRECTION);
-        fixed.setMovementFlags(MovementFlags.ORDERED);
+        fixed.setMovementFlags(FlingyMovementFlags.ORDERED);
 
         game.getUnitMovement().update(new UnitMovement.Context(0, 0), fixed, TRANSITION_LIMIT);
 
         Assertions.assertEquals(0, fixed.getHeading(), "Status 0x2000000 skips the heading update.");
         Assertions.assertEquals(FIXED_TURRET_DIRECTION, fixed.getDesiredMovementDirection());
-        Assertions.assertEquals(MovementFlags.ORDERED, fixed.getMovementFlags() & MovementFlags.ORDERED,
+        Assertions.assertEquals(FlingyMovementFlags.ORDERED, fixed.getMovementFlags() & FlingyMovementFlags.ORDERED,
                                 "A direction error beyond ten keeps movement flag 1.");
     }
 }

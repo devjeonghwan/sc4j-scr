@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger;
 
+import org.fogofwarlabs.sc4j.base.collection.FrozenSlotTable;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.trigger.TriggerRegistry;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkSection;
@@ -132,7 +132,7 @@ public final class BriefingSession {
     /**
      * The handler of every briefing action type, the briefing action table: a frozen registry indexed by the type.
      */
-    private static final @NotNull TriggerRegistry<BriefingAction> ACTIONS = createActions();
+    private static final @NotNull FrozenSlotTable<BriefingAction> ACTIONS = createActions();
 
     /**
      * Executes one briefing action type of a session; a briefing action is a {@link TriggerDefinition.Action} of an {@code MBRF} record.
@@ -437,20 +437,20 @@ public final class BriefingSession {
     /**
      * Creates the registry of the briefing actions, one execution per briefing action identifier.
      *
-     * @return the created, frozen {@link TriggerRegistry} instance
+     * @return the created, frozen {@link FrozenSlotTable} instance
      */
-    private static @NotNull TriggerRegistry<BriefingAction> createActions() {
-        TriggerRegistry<BriefingAction> actions = new TriggerRegistry<>(BriefingActionIds.COUNT);
+    private static @NotNull FrozenSlotTable<BriefingAction> createActions() {
+        FrozenSlotTable<BriefingAction> actions = new FrozenSlotTable<>(BriefingActionIds.COUNT);
 
-        actions.register(BriefingActionIds.WAIT, BriefingSession::executeWait);
-        actions.register(BriefingActionIds.PLAY_WAV, BriefingSession::executePlayWav);
-        actions.register(BriefingActionIds.TEXT_MESSAGE, BriefingSession::executeTextMessage);
-        actions.register(BriefingActionIds.MISSION_OBJECTIVES, BriefingSession::executeMissionObjectives);
-        actions.register(BriefingActionIds.SHOW_PORTRAIT, BriefingSession::executeShowPortrait);
-        actions.register(BriefingActionIds.HIDE_PORTRAIT, BriefingSession::executeHidePortrait);
-        actions.register(BriefingActionIds.DISPLAY_SPEAKING_PORTRAIT, BriefingSession::executeDisplaySpeakingPortrait);
-        actions.register(BriefingActionIds.TRANSMISSION, BriefingSession::transmit);
-        actions.register(BriefingActionIds.SKIP_TUTORIAL_ENABLED, BriefingSession::executeSkipTutorialEnabled);
+        actions.set(BriefingActionIds.WAIT, BriefingSession::executeWait);
+        actions.set(BriefingActionIds.PLAY_WAV, BriefingSession::executePlayWav);
+        actions.set(BriefingActionIds.TEXT_MESSAGE, BriefingSession::executeTextMessage);
+        actions.set(BriefingActionIds.MISSION_OBJECTIVES, BriefingSession::executeMissionObjectives);
+        actions.set(BriefingActionIds.SHOW_PORTRAIT, BriefingSession::executeShowPortrait);
+        actions.set(BriefingActionIds.HIDE_PORTRAIT, BriefingSession::executeHidePortrait);
+        actions.set(BriefingActionIds.DISPLAY_SPEAKING_PORTRAIT, BriefingSession::executeDisplaySpeakingPortrait);
+        actions.set(BriefingActionIds.TRANSMISSION, BriefingSession::transmit);
+        actions.set(BriefingActionIds.SKIP_TUTORIAL_ENABLED, BriefingSession::executeSkipTutorialEnabled);
         actions.freeze();
 
         return actions;

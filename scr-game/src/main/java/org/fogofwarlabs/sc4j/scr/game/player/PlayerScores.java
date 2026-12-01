@@ -1,8 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.player;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.content.registry.TableKind;
-import org.fogofwarlabs.sc4j.engine.content.table.PlayerProgressTable;
+import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.TriggerUnitGroups;
@@ -19,10 +18,11 @@ import org.jetbrains.annotations.Nullable;
  * Retains the death, kill and score counters of the game context that the trigger conditions Deaths, Kill and Score and the actions Set Deaths and
  * Set Score use.
  * <p>
- * The death and kill tables ({@code type * PLAYER_SLOTS + player}) are views over SC:R extension columns of the engine {@link PlayerProgressTable}
- * ({@link PlayerProgressColumns#DEATHS}, {@link PlayerProgressColumns#KILLS}); the storage contains a per-player DWORD array for each of units lost,
- * units killed, unit kill score, buildings lost, buildings razed, razing score, factories lost, factories razed and custom score. The counters
- * consume no random numbers and are not part of the state hash.
+ * The death and kill tables ({@code type * PLAYER_SLOTS + player}) are views over SC:R per-player properties of the engine unit type
+ * table ({@link org.fogofwarlabs.sc4j.engine.content.table.PlayerTable}; {@link PlayerProgressColumns#DEATHS},
+ * {@link PlayerProgressColumns#KILLS}); the storage contains a per-player DWORD array for each of units lost, units killed, unit kill score,
+ * buildings lost, buildings razed, razing score, factories lost, factories razed and custom score. The counters consume no random numbers and
+ * are not part of the state hash.
  * <p>
  * The kill table is followed by the death table in the game context, so a kill index past its table addresses the death table
  * ({@link PlayerUnitCounts}).
@@ -116,13 +116,13 @@ public final class PlayerScores {
     private final int @NotNull [] customScore;
 
     /**
-     * Creates a {@link PlayerScores} instance over a progress table with every counter zero.
+     * Creates a {@link PlayerScores} instance over the unit type player table with every counter zero.
      *
-     * @param progress the progress table of the game, with the SC:R extension columns ({@link PlayerProgressColumns})
+     * @param units the unit type player table of the game, with the SC:R per-player properties ({@link PlayerProgressColumns})
      */
-    public PlayerScores(@NotNull PlayerProgressTable progress) {
-        this.deaths = PlayerUnitCounts.ofColumn(progress.getExtensionColumns(TableKind.UNIT).get(PlayerProgressColumns.DEATHS));
-        this.kills  = PlayerUnitCounts.ofColumn(progress.getExtensionColumns(TableKind.UNIT).get(PlayerProgressColumns.KILLS));
+    public PlayerScores(@NotNull org.fogofwarlabs.sc4j.engine.content.table.PlayerTable<UnitType> units) {
+        this.deaths = PlayerUnitCounts.ofColumn(units.getColumn(PlayerProgressColumns.DEATHS));
+        this.kills  = PlayerUnitCounts.ofColumn(units.getColumn(PlayerProgressColumns.KILLS));
 
         this.unitsLost      = new int[PlayerTable.PLAYER_SLOTS];
         this.unitsKilled    = new int[PlayerTable.PLAYER_SLOTS];

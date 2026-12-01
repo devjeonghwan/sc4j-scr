@@ -1,10 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.unit.finder;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.collision.BlockingTest;
-import org.fogofwarlabs.sc4j.engine.collision.UnitCollisionSearch;
-import org.fogofwarlabs.sc4j.engine.spatial.SearchCounter;
-import org.fogofwarlabs.sc4j.engine.spatial.SortedEdgeIndex;
 import org.fogofwarlabs.sc4j.engine.spatial.UnitFilter;
 import org.fogofwarlabs.sc4j.engine.spatial.UnitList;
 import org.fogofwarlabs.sc4j.scr.content.ScrAddedUnitTypes;

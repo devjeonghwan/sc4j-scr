@@ -1,10 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.game.sprite.script;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.animation.system.AnimationRunner;
-import org.fogofwarlabs.sc4j.engine.animation.system.AnimationState;
-import org.fogofwarlabs.sc4j.engine.animation.system.InstructionBudgetExhaustedException;
-import org.fogofwarlabs.sc4j.engine.movement.MovementFlags;
+import org.fogofwarlabs.sc4j.engine.animation.AnimationServices;
+import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMovementFlags;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.data.format.image.GrpFile;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
@@ -37,9 +35,9 @@ import java.util.Arrays;
  * Runs the iscript interpreter of sprite images: the per-frame image scripts, animation requests, image and sprite creation, the sprite effect
  * updates and the image replacements of units.
  * <p>
- * An image script is the game's iscript program ({@link GameData#getIscriptProgram}) of SC:R instructions, run by the engine
- * {@link AnimationRunner} of the image's pool on the pool's animation state. A nonzero wait decrements and returns on that invocation, also when it
- * becomes zero. Animation requests use the image request gate. The bounded image preview accepts only the checked operations.
+ * An image script is the game's iscript program ({@link GameData#getIscriptProgram}) of SC:R instructions on the engine animation contracts,
+ * run by the {@link IscriptRunner} of the image's pool on the pool's iscript state. A nonzero wait decrements and returns on that invocation,
+ * also when it becomes zero. Animation requests use the image request gate. The bounded image preview accepts only the checked operations.
  */
 public final class IscriptExecutor {
     /**
@@ -208,6 +206,10 @@ public final class IscriptExecutor {
      * The owner byte of the hidden startup sprite effect.
      */
     private static final int STARTUP_SPRITE_EFFECT_OWNER = 0;
+    /**
+     * The effect services of the iscript runners: none, the iscript instructions act on the game through the {@link ScrImageTarget}.
+     */
+    private static final @NotNull AnimationServices NO_SERVICES = new AnimationServices.Builder().build();
 
     /**
      * The shift from a heading byte to its frame direction.
@@ -526,7 +528,7 @@ public final class IscriptExecutor {
      */
     private boolean execute(@Nullable IscriptExecution preview, @NotNull SpriteImage image, @NotNull Sprite sprite, @Nullable Unit unit) {
         SpriteImagePool pool = image.getPool();
-        AnimationRunner runner = this.getAnimationRunner(pool);
+        IscriptRunner runner = this.getIscriptRunner(pool);
         int index = image.getIndex();
 
         // A pending wait only counts down: the runner runs no instruction, so the image needs no program binding and no target.
@@ -534,7 +536,7 @@ public final class IscriptExecutor {
             return true;
         }
 
-        AnimationState animations = pool.getAnimationState();
+        IscriptState animations = pool.getIscriptState();
         GameData gameData = this.game.requireGameData();
 
         pool.bindIscript(gameData.getIscriptProgram(), gameData.getIscriptOffsets());
@@ -548,7 +550,7 @@ public final class IscriptExecutor {
 
         try {
             return preview == null ? runner.update(image) : runner.update(image, preview.getBudget());
-        } catch (InstructionBudgetExhaustedException exception) {
+        } catch (IscriptBudgetExhaustedException exception) {
             throw Exceptions.newIllegalStateException("Image preview instruction limit reached for image {0} at offset {1}",
                                                       image.getImageTypeId(),
                                                       gameData.getIscriptOffsets().getOffset(exception.getPosition()));
@@ -558,17 +560,17 @@ public final class IscriptExecutor {
     }
 
     /**
-     * Returns the animation runner of an image pool, creating it with the game's target at the first use.
+     * Returns the iscript runner of an image pool, creating it with the game's target at the first use.
      *
      * @param pool the image pool
-     * @return the runner of the pool's animation state
+     * @return the runner of the pool's iscript state
      */
-    private @NotNull AnimationRunner getAnimationRunner(@NotNull SpriteImagePool pool) {
-        AnimationRunner runner = pool.getAnimationRunner();
+    private @NotNull IscriptRunner getIscriptRunner(@NotNull SpriteImagePool pool) {
+        IscriptRunner runner = pool.getIscriptRunner();
 
         if (runner == null) {
-            runner = new AnimationRunner(pool.getAnimationState(), this.target, this.target, this.game.getRandom(), Integer.MAX_VALUE);
-            pool.setAnimationRunner(runner);
+            runner = new IscriptRunner(pool.getIscriptState(), this.target, NO_SERVICES, this.game.getRandom(), Integer.MAX_VALUE);
+            pool.setIscriptRunner(runner);
         }
 
         return runner;
@@ -848,7 +850,7 @@ public final class IscriptExecutor {
             this.runSpriteAnimation(sprite, unit, replacement, NOT_FORCED, instructionLimit);
         }
 
-        unit.setMovementFlags(unit.getMovementFlags() & ~MovementFlags.STARTING_ATTACK);
+        unit.setMovementFlags(unit.getMovementFlags() & ~FlingyMovementFlags.STARTING_ATTACK);
     }
 
     /**
@@ -1510,11 +1512,8 @@ public final class IscriptExecutor {
         SpriteImagePool pool = image.getPool();
 
         pool.bindIscript(gameData.getIscriptProgram(), gameData.getIscriptOffsets());
-        pool.getAnimationState().start(image.getIndex(),
-                                       gameData.getIscriptLibrary().getSet(scriptIdentifier),
-                                       animationType,
-                                       gameData.getIscriptProgram(),
-                                       gameData.getIscriptOffsets().getPosition(animationOffset));
+        pool.getIscriptState().start(image.getIndex(), animationType, gameData.getIscriptProgram(),
+                                     gameData.getIscriptOffsets().getPosition(animationOffset));
         image.setReturnAddress(0);
 
         return this.execute(preview, image, sprite, unit);

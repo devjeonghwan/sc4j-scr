@@ -532,7 +532,7 @@ public final class UnitPlacement implements PlacementEvaluator {
 
         // A ground builder that cannot reach the site is UNREACHABLE.
         if (builder != null && (builder.getStatus() & (UnitStatusFlags.GROUNDED_BUILDING | UnitStatusFlags.FLYING)) == 0 &&
-            !this.game.getEngineGame().getPathfinding().isReachable(builder, tileX * TerrainTileset.TILE_SIZE, tileY * TerrainTileset.TILE_SIZE)) {
+            !this.game.getUnitPositioning().isGroundReachable(builder, tileX * TerrainTileset.TILE_SIZE, tileY * TerrainTileset.TILE_SIZE)) {
             return fill(codes, PlacementResult.UNREACHABLE);
         }
 

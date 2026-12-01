@@ -1,7 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.terrain;
 
 import org.fogofwarlabs.sc4j.engine.math.IntegerMathUtils;
-import org.fogofwarlabs.sc4j.engine.path.RegionRouteSearch;
 import org.jetbrains.annotations.NotNull;
 
 /**

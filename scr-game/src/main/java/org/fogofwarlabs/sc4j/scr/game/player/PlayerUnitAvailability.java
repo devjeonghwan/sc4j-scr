@@ -1,18 +1,19 @@
 package org.fogofwarlabs.sc4j.scr.game.player;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.content.registry.TableKind;
-import org.fogofwarlabs.sc4j.engine.content.table.PlayerProgressTable;
-import org.fogofwarlabs.sc4j.engine.entity.column.ByteColumn;
+import org.fogofwarlabs.sc4j.engine.column.BooleanColumn;
+import org.fogofwarlabs.sc4j.engine.column.IntColumn;
+import org.fogofwarlabs.sc4j.engine.content.definition.PlayerProperties;
+import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.scr.content.ScrAddedUnitTypes;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnits;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.UnitsDat;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Serves whether each player may produce each unit type in a map-settings game. The availability bytes live in an SC:R extension column of the
- * engine {@link PlayerProgressTable} ({@link PlayerProgressColumns#UNIT_AVAILABLE}), and its engine column holds whether each byte is nonzero;
- * this view holds no value of its own.
+ * Serves whether each player may produce each unit type in a map-settings game. The availability bytes live in an SC:R per-player property of the
+ * engine unit type table ({@link org.fogofwarlabs.sc4j.engine.content.table.PlayerTable}, {@link PlayerProgressColumns#UNIT_AVAILABLE}), and
+ * its engine availability ({@link PlayerProperties#UNIT_AVAILABLE}) holds whether each byte is nonzero; this view holds no value of its own.
  * <p>
  * Every type starts allowed. The {@code PUNI} payload supplies player-specific bytes or the global default selected by each player's use-default row;
  * any nonzero stored byte allows production.
@@ -35,6 +36,10 @@ public final class PlayerUnitAvailability {
      */
     static final byte ALLOWED = 1;
     /**
+     * The mask of an availability byte.
+     */
+    private static final int BYTE_MASK = 0xFF;
+    /**
      * The multiplier that folds each availability flag into the diagnostic hash.
      */
     private static final int HASH_MULTIPLIER = 31;
@@ -47,22 +52,27 @@ public final class PlayerUnitAvailability {
 
 
     /**
-     * The table whose engine column holds whether each availability byte is nonzero.
+     * The number of unit types of the table, the row width of its columns.
      */
-    private final @NotNull PlayerProgressTable progress;
+    private final int typeCount;
+    /**
+     * The engine availability of each player and unit type: whether its availability byte is nonzero.
+     */
+    private final @NotNull BooleanColumn unitAvailable;
     /**
      * The availability bytes of the game context; nonzero allows production.
      */
-    private final @NotNull ByteColumn allowed;
+    private final @NotNull IntColumn allowed;
 
     /**
-     * Creates a {@link PlayerUnitAvailability} instance over a progress table and allows every unit type for every player in it.
+     * Creates a {@link PlayerUnitAvailability} instance over the unit type player table and allows every unit type for every player in it.
      *
-     * @param progress the progress table of the game, with the SC:R extension columns ({@link PlayerProgressColumns})
+     * @param units the unit type player table of the game, with the SC:R per-player properties ({@link PlayerProgressColumns})
      */
-    public PlayerUnitAvailability(@NotNull PlayerProgressTable progress) {
-        this.progress = progress;
-        this.allowed  = progress.getExtensionColumns(TableKind.UNIT).get(PlayerProgressColumns.UNIT_AVAILABLE);
+    public PlayerUnitAvailability(@NotNull org.fogofwarlabs.sc4j.engine.content.table.PlayerTable<UnitType> units) {
+        this.typeCount     = units.getTypeCount();
+        this.unitAvailable = units.getColumn(PlayerProperties.UNIT_AVAILABLE);
+        this.allowed       = units.getColumn(PlayerProgressColumns.UNIT_AVAILABLE);
 
         for (int index = 0; index < PlayerTable.PLAYER_SLOTS * UnitsDat.UNIT_COUNT; index++) {
             this.storeByte(index, ALLOWED);
@@ -81,13 +91,13 @@ public final class PlayerUnitAvailability {
     public boolean isAllowed(int playerIndex, int unitType) {
         int added = unitType - ScrAddedUnitTypes.FIRST_ID;
 
-        if (playerIndex >= 0 && playerIndex < PlayerTable.PLAYER_SLOTS && added >= 0 && added < this.progress.getUnitTypeCount() - ScrUnits.COUNT) {
+        if (playerIndex >= 0 && playerIndex < PlayerTable.PLAYER_SLOTS && added >= 0 && added < this.typeCount - ScrUnits.COUNT) {
             return true;
         }
 
         requireStoredEntry(playerIndex, unitType);
 
-        return this.progress.isUnitAvailable(playerIndex, unitType);
+        return this.unitAvailable.get(playerIndex * this.typeCount + unitType);
     }
 
 
@@ -102,7 +112,7 @@ public final class PlayerUnitAvailability {
     public int readByte(int playerIndex, int unitType) {
         requireStoredEntry(playerIndex, unitType);
 
-        return Byte.toUnsignedInt(this.allowed.get(playerIndex * UnitsDat.UNIT_COUNT + unitType));
+        return this.allowed.get(playerIndex * UnitsDat.UNIT_COUNT + unitType);
     }
 
     /**
@@ -162,7 +172,10 @@ public final class PlayerUnitAvailability {
      * @param value the byte in the low eight bits
      */
     private void storeByte(int index, int value) {
-        this.allowed.set(index, (byte) value);
-        this.progress.setUnitAvailable(index / UnitsDat.UNIT_COUNT, index % UnitsDat.UNIT_COUNT, (byte) value != 0);
+        int playerIndex = index / UnitsDat.UNIT_COUNT;
+        int unitType = index % UnitsDat.UNIT_COUNT;
+
+        this.allowed.set(index, value & BYTE_MASK);
+        this.unitAvailable.set(playerIndex * this.typeCount + unitType, (byte) value != 0);
     }
 }

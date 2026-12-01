@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.ability;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.movement.MovementFlags;
+import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrTechIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
@@ -18,6 +18,7 @@ import org.fogofwarlabs.sc4j.scr.game.ai.ComputerUnits;
 import org.fogofwarlabs.sc4j.scr.game.combat.UnitDamage;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrSimulationPlugins;
 import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMotionUtils;
+import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMovementFlags;
 import org.fogofwarlabs.sc4j.scr.game.order.OrderPool;
 import org.fogofwarlabs.sc4j.scr.game.order.ScrOrderSystem;
 import org.fogofwarlabs.sc4j.scr.game.order.UnitOrderEligibility;
@@ -517,7 +518,7 @@ public final class UnitSpells {
             subunit.setStatus(subunit.getStatus() | UnitStatusFlags.DISABLED);
         }
 
-        this.game.getEngineGame().getMovement().stop(unit);
+        this.game.getEngineGame().getSystem(MovementSystem.KEY).stop(unit);
         this.unlinkNuclearMissile(unit);
 
         if (this.game.requireGameData().getUnitTypes().isCarrier(unit.getUnitId())) {
@@ -694,7 +695,7 @@ public final class UnitSpells {
                                                                                 unit,
                                                                                 CommandErrorEvents.TEXT_INVALID_SPELL_TARGET,
                                                                                 unit.getOwnerIndex());
-            this.game.getEngineGame().getMovement().stop(unit);
+            this.game.getEngineGame().getSystem(MovementSystem.KEY).stop(unit);
             this.game.getOrders().finishOrder(unit, instructionLimit);
 
             return;
@@ -724,12 +725,12 @@ public final class UnitSpells {
         unit.setDirectionTargetY(unit.getOrderTargetY());
 
         if (this.isInSpellRange(unit, target, weapon)) {
-            if ((unit.getMovementFlags() & MovementFlags.BRAKING) == 0) {
-                this.game.getEngineGame().getMovement().stop(unit);
+            if ((unit.getMovementFlags() & FlingyMovementFlags.BRAKING) == 0) {
+                this.game.getEngineGame().getSystem(MovementSystem.KEY).stop(unit);
             }
 
             if ((unit.getCooldownTimers() >>> Unit.SPELL_COOLDOWN_SHIFT) == 0 && this.game.getUnitAttack().canFireWeapon(unit, weapon) &&
-                (unit.getMovementFlags() & MovementFlags.ACCELERATING) == 0 && this.game.getEngineGame().getMovement().isAtDestination(unit)) {
+                (unit.getMovementFlags() & FlingyMovementFlags.ACCELERATING) == 0 && this.game.getEngineGame().getSystem(MovementSystem.KEY).isAtDestination(unit)) {
                 // A caster with a computer record drops a cast whose target already carries the effect.
                 if (unit.getComputerRecord() != null && target != null && isComputerCastRedundant(target, weapon)) {
                     this.game.getOrders().finishOrder(unit, instructionLimit);
@@ -747,7 +748,7 @@ public final class UnitSpells {
                                (this.game.getRandom().next(SPELL_COOLDOWN_RANDOM_SOURCE) & SPELL_COOLDOWN_RANDOM_MASK) - 1;
 
                 unit.setCooldownTimers(unit.getCooldownTimers() & ~Unit.SPELL_COOLDOWN_MASK | (cooldown & BYTE_MASK) << Unit.SPELL_COOLDOWN_SHIFT);
-                unit.setMovementFlags(unit.getMovementFlags() | MovementFlags.STARTING_ATTACK);
+                unit.setMovementFlags(unit.getMovementFlags() | FlingyMovementFlags.STARTING_ATTACK);
                 unit.setOrderSignal(unit.getOrderSignal() & ~Unit.ORDER_SIGNAL_CAST_DONE);
                 this.game.getIscriptExecutor().runSpriteAnimation(unit.requireSprite(), unit, orders.getAnimation(order), 0, instructionLimit);
                 unit.setPrimaryOrderState(SPELL_STATE_CASTING);
@@ -766,18 +767,18 @@ public final class UnitSpells {
         } else {
             if (target != null) {
                 if (unit.getPrimaryOrderState() == SPELL_STATE_START) {
-                    this.game.getEngineGame().getMovement().setTargetUnit(unit, target);
+                    this.game.getEngineGame().getSystem(MovementSystem.KEY).setTargetUnit(unit, target);
                 } else {
-                    this.game.getEngineGame().getCombat().pursueTarget(unit, target, instructionLimit);
+                    this.game.getUnitAttack().tryFollowTarget(unit, target, instructionLimit);
                 }
             } else if (unit.getMovementDestinationCountdown() == 0) {
-                this.game.getEngineGame().getMovement().setDestination(unit, (short) unit.getOrderTargetX(), (short) unit.getOrderTargetY());
+                this.game.getEngineGame().getSystem(MovementSystem.KEY).setDestination(unit, (short) unit.getOrderTargetX(), (short) unit.getOrderTargetY());
             }
 
             unit.setDirectionTargetX(unit.getOrderTargetX());
             unit.setDirectionTargetY(unit.getOrderTargetY());
 
-            if (this.game.getEngineGame().getMovement().isAtDestination(unit) && (unit.getStatus() & UnitStatusFlags.IMMOVABLE) != 0) {
+            if (this.game.getEngineGame().getSystem(MovementSystem.KEY).isAtDestination(unit) && (unit.getStatus() & UnitStatusFlags.IMMOVABLE) != 0) {
                 this.game.getOrders().finishOrder(unit, instructionLimit);
 
                 return;
@@ -854,15 +855,15 @@ public final class UnitSpells {
         unit.setDirectionTargetY(targetSprite.getY());
 
         if (this.game.getUnitTargeting().canSeeTarget(unit, target)) {
-            if ((unit.getMovementFlags() & MovementFlags.ACCELERATING) != 0) {
-                if ((target.getMovementFlags() & MovementFlags.ACCELERATING) == 0 ||
+            if ((unit.getMovementFlags() & FlingyMovementFlags.ACCELERATING) != 0) {
+                if ((target.getMovementFlags() & FlingyMovementFlags.ACCELERATING) == 0 ||
                     Math.abs((byte) (target.getTargetHeading() - unit.getTargetHeading())) > FlingyMotionUtils.DIRECTION_EIGHTH_TURN) {
                     range += this.game.getUnitTargeting().getHaltDistance(unit) >> FIXED_POINT_FRACTION_BITS;
                 }
             }
 
             if (this.game.getUnitTargeting().isInRange(unit, target, range)) {
-                this.game.getEngineGame().getMovement().stop(unit);
+                this.game.getEngineGame().getSystem(MovementSystem.KEY).stop(unit);
 
                 if (unit.getPositionX() == unit.getDirectionTargetX() && unit.getPositionY() == unit.getDirectionTargetY()) {
                     return true;
@@ -876,14 +877,14 @@ public final class UnitSpells {
             }
         }
 
-        if (this.game.getEngineGame().getMovement().isAtDestination(unit) && (unit.getStatus() & UnitStatusFlags.IMMOVABLE) != 0) {
-            this.game.getEngineGame().getMovement().stop(unit);
+        if (this.game.getEngineGame().getSystem(MovementSystem.KEY).isAtDestination(unit) && (unit.getStatus() & UnitStatusFlags.IMMOVABLE) != 0) {
+            this.game.getEngineGame().getSystem(MovementSystem.KEY).stop(unit);
             this.game.getOrders().finishOrder(unit, instructionLimit);
 
             return false;
         }
 
-        this.game.getEngineGame().getCombat().pursueTarget(unit, target, instructionLimit);
+        this.game.getUnitAttack().tryFollowTarget(unit, target, instructionLimit);
 
         return false;
     }
@@ -962,7 +963,7 @@ public final class UnitSpells {
                 unit.setOrderTargetX(targetSprite.getX());
                 unit.setOrderTargetY(targetSprite.getY());
             } else {
-                this.game.getEngineGame().getMovement().setDestination(unit, (short) unit.getOrderTargetX(), (short) unit.getOrderTargetY());
+                this.game.getEngineGame().getSystem(MovementSystem.KEY).setDestination(unit, (short) unit.getOrderTargetX(), (short) unit.getOrderTargetY());
                 unit.setDirectionTargetX(unit.getOrderTargetX());
                 unit.setDirectionTargetY(unit.getOrderTargetY());
             }
@@ -973,7 +974,7 @@ public final class UnitSpells {
         }
 
         if (!this.game.getUnitTechnology().canUseTechnology(unit, ScrTechIds.SPIDER_MINES) ||
-            this.game.getEngineGame().getMovement().isAtDestination(unit) && (unit.getStatus() & UnitStatusFlags.IMMOVABLE) != 0) {
+            this.game.getEngineGame().getSystem(MovementSystem.KEY).isAtDestination(unit) && (unit.getStatus() & UnitStatusFlags.IMMOVABLE) != 0) {
             this.game.getOrders().finishOrder(unit, instructionLimit);
 
             return;
@@ -1048,7 +1049,7 @@ public final class UnitSpells {
                                                                        sprite.getX() - range, sprite.getY() - range,
                                                                        sprite.getX() + range, sprite.getY() + range,
                                                                        candidate -> candidate != unit &&
-                                                                                    this.game.getEngineGame().getCombat().isEnemy(unit, candidate) &&
+                                                                                    this.game.getUnitTargeting().isEnemy(unit, candidate) &&
                                                                                     (candidate.getStatus() & UnitStatusFlags.INVINCIBLE) == 0 &&
                                                                                     !UnitQueries.isGroundedBuilding(candidate) &&
                                                                                     (candidate.getStatus() & UnitStatusFlags.FLYING) == 0 &&
@@ -1091,12 +1092,12 @@ public final class UnitSpells {
                     unit.setOrderTargetUnit(null);
                     this.game.getIscriptExecutor().runSpriteAnimation(sprite, unit, IscriptExecutor.ANIMATION_SPECIAL_STATE_1, 0, instructionLimit);
                     unit.setPrimaryOrderState(SPIDER_MINE_STATE_EXPLODING);
-                } else if (this.game.getEngineGame().getMovement().isAtDestination(unit) && (unit.getStatus() & UnitStatusFlags.IMMOVABLE) != 0) {
-                    this.game.getEngineGame().getMovement().stop(unit);
+                } else if (this.game.getEngineGame().getSystem(MovementSystem.KEY).isAtDestination(unit) && (unit.getStatus() & UnitStatusFlags.IMMOVABLE) != 0) {
+                    this.game.getEngineGame().getSystem(MovementSystem.KEY).stop(unit);
                     unit.setPrimaryOrderState(SPIDER_MINE_STATE_WAITING);
                 }
             } else {
-                this.game.getEngineGame().getMovement().stop(unit);
+                this.game.getEngineGame().getSystem(MovementSystem.KEY).stop(unit);
                 unit.setPrimaryOrderState(SPIDER_MINE_STATE_WAITING);
             }
         }
@@ -1284,7 +1285,7 @@ public final class UnitSpells {
             this.game.getSpriteSystem().requireSpritePool().relocate(turret.requireSprite(), positionX, positionY, this.game.getMap().getHeight());
         }
 
-        this.game.getEngineGame().getVisibility().updateSight(unit);
+        this.game.getUnitVisibility().updateFog(unit);
         this.game.getSpriteVisibility().update(unit, this.game.getMap(), this.game.getLocalVision().getComparisonMask(), Integer.MAX_VALUE);
 
         ScrUnitTypeView units = this.game.requireGameData().getUnitTypes();
@@ -2029,7 +2030,7 @@ public final class UnitSpells {
         }
 
         unit.setSpeedDecreaseByte(ENSNARE_SPEED_DECREASE);
-        this.game.getEngineGame().getMovement().recalculateSpeed(unit, instructionLimit);
+        this.game.getUnitSpeed().recalculate(unit, instructionLimit);
     }
 
     /**
@@ -2165,7 +2166,7 @@ public final class UnitSpells {
     public void removeEnsnare(@NotNull Unit unit, int instructionLimit) {
         unit.setSpeedDecreaseByte(0);
         this.destroyOverlay(unit, ImageIds.ENSNARE_OVERLAY_SMALL, ImageIds.ENSNARE_OVERLAY_SMALL + LARGE_OVERLAY);
-        this.game.getEngineGame().getMovement().recalculateSpeed(unit, instructionLimit);
+        this.game.getUnitSpeed().recalculate(unit, instructionLimit);
     }
 
     /**
@@ -2268,7 +2269,7 @@ public final class UnitSpells {
             unit.setSpeedIncreaseByte(unit.getSpeedIncreaseByte() - 1);
 
             if (unit.getSpeedIncreaseByte() == 0) {
-                this.game.getEngineGame().getMovement().recalculateSpeed(unit, instructionLimit);
+                this.game.getUnitSpeed().recalculate(unit, instructionLimit);
             }
         }
 
@@ -2321,7 +2322,7 @@ public final class UnitSpells {
                              PLAGUE_DAMAGE_DIVISOR;
 
                 if (unit.getHitPoints() > damage) {
-                    this.game.getEngineGame().getCombat().dealDamage(unit, damage, null, instructionLimit);
+                    this.game.getUnitDamage().dealUnitDamage(unit, damage, null, true, instructionLimit);
                 }
             }
 

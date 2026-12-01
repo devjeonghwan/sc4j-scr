@@ -19,7 +19,9 @@ import org.jetbrains.annotations.Nullable;
  *     <li>{@value #FONT_PREFIX}{@code <name>}: the game font {@code font/<name>.fnt};</li>
  *     <li>{@value #DIALOG_PREFIX}{@code <name>}: the interface file {@code SD/rez/<name>.ui.json};</li>
  *     <li>{@value #TEXTURE_PREFIX}{@code <quality>/<skin>/<imageId>}: the HD texture sheet of an image in a quality
- *     ({@code HD} or {@code HD2}) and skin ({@value #STANDARD_SKIN} for the default anims).</li>
+ *     ({@code HD} or {@code HD2}) and skin ({@value #STANDARD_SKIN} for the default anims);</li>
+ *     <li>{@value #SKIN_PREFIX}{@code <quality>/<skin>}: the HD skin of a quality ({@code HD} or {@code HD2}), {@value #STANDARD_SKIN} for
+ *     the default anims.</li>
  * </ul>
  */
 public final class ScrResourceKeys {
@@ -60,7 +62,11 @@ public final class ScrResourceKeys {
      */
     public static final @NotNull String TEXTURE_PREFIX = "texture/";
     /**
-     * The skin segment of a texture sheet key without a skin.
+     * The prefix of an HD skin key.
+     */
+    public static final @NotNull String SKIN_PREFIX = "skin/";
+    /**
+     * The skin segment of a texture sheet or skin key without a skin.
      */
     public static final @NotNull String STANDARD_SKIN = "standard";
 
@@ -155,6 +161,17 @@ public final class ScrResourceKeys {
     public static @NotNull ResourceKey ofTexture(AssetResolver.@NotNull AssetSet quality, @Nullable String skin, int imageId) {
         return ResourceKey.of(TEXTURE_PREFIX + quality.name() + ResourceKey.SEGMENT_SEPARATOR + (skin == null ? STANDARD_SKIN : skin) +
                               ResourceKey.SEGMENT_SEPARATOR + imageId);
+    }
+
+    /**
+     * Creates the key of an HD skin.
+     *
+     * @param quality the asset quality, {@link AssetResolver.AssetSet#HD} or {@link AssetResolver.AssetSet#HD2}
+     * @param skin    the skin folder name, or {@code null} for the default anims
+     * @return the key
+     */
+    public static @NotNull ResourceKey ofSkin(AssetResolver.@NotNull AssetSet quality, @Nullable String skin) {
+        return ResourceKey.of(SKIN_PREFIX + quality.name() + ResourceKey.SEGMENT_SEPARATOR + (skin == null ? STANDARD_SKIN : skin));
     }
 
     private ScrResourceKeys() {

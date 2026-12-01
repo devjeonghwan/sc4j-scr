@@ -159,7 +159,7 @@ public final class ScrCommandType<C> implements CommandType<C> {
      */
     @Override
     public void execute(org.fogofwarlabs.sc4j.engine.game.@NotNull Game game, @NotNull Player player, @NotNull C command) {
-        Game scrGame = game.getModSystem(Game.SYSTEM_KEY);
+        Game scrGame = game.getSystem(Game.SYSTEM_KEY);
         org.fogofwarlabs.sc4j.scr.game.player.Player record = scrGame.getPlayerTable().getPlayer(player.getIndex());
 
         if (record == null) {

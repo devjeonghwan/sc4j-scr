@@ -1,12 +1,12 @@
 package org.fogofwarlabs.sc4j.scr.game.unit.finder;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.movement.MovementFlags;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTypeFlags;
 import org.fogofwarlabs.sc4j.scr.game.map.ScrTerrainGrid;
+import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMovementFlags;
 import org.fogofwarlabs.sc4j.scr.game.order.OrderPool;
 import org.fogofwarlabs.sc4j.scr.game.path.PathPool;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
@@ -371,7 +371,7 @@ public final class UnitPositioning {
         if ((short) unit.getMovementDestinationX() != (short) horizontal || (short) unit.getMovementDestinationY() != (short) vertical) {
             unit.setMovementDestinationX(horizontal);
             unit.setMovementDestinationY(vertical);
-            unit.setMovementFlags(unit.getMovementFlags() & ~MovementFlags.BRAKING | MovementFlags.ORDERED);
+            unit.setMovementFlags(unit.getMovementFlags() & ~FlingyMovementFlags.BRAKING | FlingyMovementFlags.ORDERED);
             unit.setMovementWaypointX(unit.getMovementDestinationX());
             unit.setMovementWaypointY(unit.getMovementDestinationY());
             unit.setMovementTargetUnit(null);
@@ -383,9 +383,9 @@ public final class UnitPositioning {
         OrderPool.Order order = unit.getFirstOrder();
 
         if (order != null && this.game.requireGameData().getOrderTypes().getCanBeLifted(order.getOrderId()) == 0) {
-            unit.setMovementFlags(unit.getMovementFlags() | MovementFlags.PASSING_THROUGH);
+            unit.setMovementFlags(unit.getMovementFlags() | FlingyMovementFlags.PASSING_THROUGH);
         } else {
-            unit.setMovementFlags(unit.getMovementFlags() & ~MovementFlags.PASSING_THROUGH);
+            unit.setMovementFlags(unit.getMovementFlags() & ~FlingyMovementFlags.PASSING_THROUGH);
         }
 
         return true;

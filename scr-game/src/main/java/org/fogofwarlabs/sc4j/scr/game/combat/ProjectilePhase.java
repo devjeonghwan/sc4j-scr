@@ -2,9 +2,6 @@ package org.fogofwarlabs.sc4j.scr.game.combat;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.entity.Projectile;
-import org.fogofwarlabs.sc4j.engine.movement.MotionProfileProperties;
-import org.fogofwarlabs.sc4j.engine.movement.MovementFlags;
-import org.fogofwarlabs.sc4j.engine.movement.StandardMotionStep;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrWeaponIds;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayLimits;
@@ -14,7 +11,12 @@ import org.fogofwarlabs.sc4j.scr.data.type.ScrWeaponTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTypeFlags;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.WeaponBehaviors;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrSimulationPlugins;
+import org.fogofwarlabs.sc4j.scr.game.movement.FlingyEntity;
+import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMotion;
+import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMotionProperties;
 import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMotionUtils;
+import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMovementFlags;
+import org.fogofwarlabs.sc4j.scr.game.movement.StandardFlingyMotionStep;
 import org.fogofwarlabs.sc4j.scr.game.save.SaveReferences;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.sprite.script.IscriptExecutor;
@@ -682,7 +684,7 @@ public final class ProjectilePhase {
      * apart that reuse an entry. The generations are bookkeeping of the bullet table: no simulation rule reads them, the state hash and saved
      * games leave them out.
      */
-    public static final class Bullet extends Projectile {
+    public static final class Bullet extends Projectile implements FlingyEntity {
         final int index;
         int next;
         int previous;
@@ -708,6 +710,7 @@ public final class ProjectilePhase {
         int nearTargetIndex;
 
         int flingyType;
+        private final @NotNull FlingyMotion flingyMotion;
 
         Bullet(int index) {
             super(index + 1);
@@ -736,7 +739,8 @@ public final class ProjectilePhase {
             this.previousBounceTarget = null;
             this.nearTargetIndex      = 0;
 
-            this.flingyType = 0;
+            this.flingyType   = 0;
+            this.flingyMotion = new FlingyMotion();
         }
 
         /**
@@ -871,13 +875,21 @@ public final class ProjectilePhase {
         }
 
         /**
+         * @return the flingy motion state of the bullet
+         */
+        @Override
+        public @NotNull FlingyMotion getFlingyMotion() {
+            return this.flingyMotion;
+        }
+
+        /**
          * Sets the movement control, narrowed to its native BYTE.
          *
          * @param movementControl the movement control, truncated to eight bits
          */
         @Override
         public void setMovementControl(int movementControl) {
-            super.setMovementControl(movementControl & BYTE_MASK);
+            FlingyEntity.super.setMovementControl(movementControl & BYTE_MASK);
         }
 
         /**
@@ -887,7 +899,7 @@ public final class ProjectilePhase {
          */
         @Override
         public void setMovementFlags(int movementFlags) {
-            super.setMovementFlags(movementFlags & BYTE_MASK);
+            FlingyEntity.super.setMovementFlags(movementFlags & BYTE_MASK);
         }
 
         /**
@@ -897,7 +909,7 @@ public final class ProjectilePhase {
          */
         @Override
         public void setHeading(int heading) {
-            super.setHeading(heading & BYTE_MASK);
+            FlingyEntity.super.setHeading(heading & BYTE_MASK);
         }
 
         /**
@@ -907,7 +919,7 @@ public final class ProjectilePhase {
          */
         @Override
         public void setTargetHeading(int targetHeading) {
-            super.setTargetHeading(targetHeading & BYTE_MASK);
+            FlingyEntity.super.setTargetHeading(targetHeading & BYTE_MASK);
         }
 
         /**
@@ -917,7 +929,7 @@ public final class ProjectilePhase {
          */
         @Override
         public void setTurnRate(int turnRate) {
-            super.setTurnRate(turnRate & BYTE_MASK);
+            FlingyEntity.super.setTurnRate(turnRate & BYTE_MASK);
         }
 
         /**
@@ -927,7 +939,7 @@ public final class ProjectilePhase {
          */
         @Override
         public void setMovementDirection(int movementDirection) {
-            super.setMovementDirection(movementDirection & BYTE_MASK);
+            FlingyEntity.super.setMovementDirection(movementDirection & BYTE_MASK);
         }
 
         /**
@@ -937,7 +949,7 @@ public final class ProjectilePhase {
          */
         @Override
         public void setDesiredMovementDirection(int desiredMovementDirection) {
-            super.setDesiredMovementDirection(desiredMovementDirection & BYTE_MASK);
+            FlingyEntity.super.setDesiredMovementDirection(desiredMovementDirection & BYTE_MASK);
         }
 
         /**
@@ -947,7 +959,7 @@ public final class ProjectilePhase {
          */
         @Override
         public void setAcceleration(int acceleration) {
-            super.setAcceleration(acceleration & WORD_MASK);
+            FlingyEntity.super.setAcceleration(acceleration & WORD_MASK);
         }
 
         /**
@@ -957,7 +969,7 @@ public final class ProjectilePhase {
          */
         @Override
         public void setMovementDestinationX(int movementDestinationX) {
-            super.setMovementDestinationX(movementDestinationX & WORD_MASK);
+            FlingyEntity.super.setMovementDestinationX(movementDestinationX & WORD_MASK);
         }
 
         /**
@@ -967,7 +979,7 @@ public final class ProjectilePhase {
          */
         @Override
         public void setMovementDestinationY(int movementDestinationY) {
-            super.setMovementDestinationY(movementDestinationY & WORD_MASK);
+            FlingyEntity.super.setMovementDestinationY(movementDestinationY & WORD_MASK);
         }
 
         /**
@@ -977,7 +989,7 @@ public final class ProjectilePhase {
          */
         @Override
         public void setMovementWaypointX(int movementWaypointX) {
-            super.setMovementWaypointX(movementWaypointX & WORD_MASK);
+            FlingyEntity.super.setMovementWaypointX(movementWaypointX & WORD_MASK);
         }
 
         /**
@@ -987,7 +999,7 @@ public final class ProjectilePhase {
          */
         @Override
         public void setMovementWaypointY(int movementWaypointY) {
-            super.setMovementWaypointY(movementWaypointY & WORD_MASK);
+            FlingyEntity.super.setMovementWaypointY(movementWaypointY & WORD_MASK);
         }
 
         /**
@@ -997,7 +1009,7 @@ public final class ProjectilePhase {
          */
         @Override
         public void setDirectionTargetX(int directionTargetX) {
-            super.setDirectionTargetX(directionTargetX & WORD_MASK);
+            FlingyEntity.super.setDirectionTargetX(directionTargetX & WORD_MASK);
         }
 
         /**
@@ -1007,7 +1019,7 @@ public final class ProjectilePhase {
          */
         @Override
         public void setDirectionTargetY(int directionTargetY) {
-            super.setDirectionTargetY(directionTargetY & WORD_MASK);
+            FlingyEntity.super.setDirectionTargetY(directionTargetY & WORD_MASK);
         }
     }
 
@@ -1049,7 +1061,7 @@ public final class ProjectilePhase {
         bullet.setMovementDestinationY(positionY);
         bullet.setMovementWaypointX(positionX);
         bullet.setMovementWaypointY(positionY);
-        bullet.setMovementFlags(bullet.getMovementFlags() & ~MovementFlags.BRAKING | MovementFlags.ORDERED);
+        bullet.setMovementFlags(bullet.getMovementFlags() & ~FlingyMovementFlags.BRAKING | FlingyMovementFlags.ORDERED);
     }
 
     private static int clamp(int position, int limit) {
@@ -1076,8 +1088,8 @@ public final class ProjectilePhase {
 
     private final @NotNull Game game;
 
-    private final @NotNull MotionProfileProperties<Bullet> bulletFlingyProperties;
-    private final @NotNull StandardMotionStep motionStep;
+    private final @NotNull FlingyMotionProperties<Bullet> bulletFlingyProperties;
+    private final @NotNull StandardFlingyMotionStep motionStep;
 
     /**
      * Creates a {@link ProjectilePhase} instance for one game.
@@ -1087,7 +1099,7 @@ public final class ProjectilePhase {
     public ProjectilePhase(@NotNull Game game) {
         this.game = game;
 
-        this.bulletFlingyProperties = new MotionProfileProperties<>() {
+        this.bulletFlingyProperties = new FlingyMotionProperties<>() {
             /**
              * @param object the moving object
              * @return the top speed of the object's motion profile, fixed-point with eight fraction bits
@@ -1124,7 +1136,7 @@ public final class ProjectilePhase {
                 return game.requireGameData().getFlingyProperties().isAcceleratingTurn(object.flingyType);
             }
         };
-        this.motionStep             = new StandardMotionStep();
+        this.motionStep             = new StandardFlingyMotionStep();
     }
 
     /**
@@ -1465,7 +1477,7 @@ public final class ProjectilePhase {
 
         IscriptExecutor.applySpriteDirection(this.game, sprite, heading);
 
-        bullet.setMovementFlags(bullet.getMovementFlags() | MovementFlags.STARTING_ATTACK);
+        bullet.setMovementFlags(bullet.getMovementFlags() | FlingyMovementFlags.STARTING_ATTACK);
         bullet.orderState       = STATE_INIT;
         bullet.orderSignal      = 0;
         bullet.owner            = source.getOwnerIndex();
@@ -1900,7 +1912,7 @@ public final class ProjectilePhase {
                     Unit candidate = spatialIndex.getPlacementCandidate(index);
 
                     if (this.game.getUnitTargeting().canAttackTarget(source, candidate) &&
-                        this.game.getEngineGame().getCombat().isEnemy(source, candidate) &&
+                        this.game.getUnitTargeting().isEnemy(source, candidate) &&
                         candidate != target && candidate != bullet.previousBounceTarget) {
                         next = candidate;
 

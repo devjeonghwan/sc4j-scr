@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.modifier;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.content.modifier.Stat;
+import org.fogofwarlabs.sc4j.scr.content.ScrStats;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUpgradeIds;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerUpgrades;
@@ -9,7 +9,7 @@ import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Raises the maximum energy of a caster with its energy upgrade ({@link Stat#MAXIMUM_ENERGY}, with eight fraction bits) to
+ * Raises the maximum energy of a caster with its energy upgrade ({@link ScrStats#MAXIMUM_ENERGY}, with eight fraction bits) to
  * {@link #UPGRADED_MAXIMUM_ENERGY} when the owner has researched it: the reactors of the Terran casters, Gamete Meiosis, Metasynaptic Node, the
  * Argus upgrades and the Khaydarin upgrades.
  */
@@ -35,7 +35,7 @@ public final class ScrMaximumEnergyModifier extends ScrStatModifier {
      *
      * @param player          the player slot index of the owner
      * @param unitTypeIndex   the index of the unit type, its units.dat entry
-     * @param weaponTypeIndex unused, {@link org.fogofwarlabs.sc4j.engine.content.type.ContentType#NO_INDEX}
+     * @param weaponTypeIndex unused, {@link org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry#NO_INDEX}
      * @param value           the maximum energy before the upgrade, with eight fraction bits
      * @return the maximum energy with the upgrade
      * @throws IllegalStateException if the unit type has an energy upgrade and the player upgrade tables are not loaded

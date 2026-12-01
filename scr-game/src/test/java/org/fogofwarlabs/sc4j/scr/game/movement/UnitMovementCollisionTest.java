@@ -1,6 +1,5 @@
 package org.fogofwarlabs.sc4j.scr.game.movement;
 
-import org.fogofwarlabs.sc4j.engine.movement.MovementFlags;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
@@ -156,7 +155,7 @@ final class UnitMovementCollisionTest {
         unit.setMovementWaypointX(WAYPOINT_X);
         unit.setMovementWaypointY(UNIT_POSITION);
         unit.setPathRecalculationCountdown(SATURATED_PATH_COUNTDOWN);
-        blocker.setMovementFlags(MovementFlags.ACCELERATING);
+        blocker.setMovementFlags(FlingyMovementFlags.ACCELERATING);
         blocker.setTargetHeading(FlingyMotionUtils.DIRECTION_QUARTER_TURN);
 
         Assertions.assertFalse(game.getUnitMovementCollision().fix(unit, INSTRUCTION_LIMIT));

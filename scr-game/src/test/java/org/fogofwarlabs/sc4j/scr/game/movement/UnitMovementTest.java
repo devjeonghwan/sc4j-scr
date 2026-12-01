@@ -1,6 +1,5 @@
 package org.fogofwarlabs.sc4j.scr.game.movement;
 
-import org.fogofwarlabs.sc4j.engine.movement.MovementFlags;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
@@ -271,7 +270,7 @@ final class UnitMovementTest {
 
             unit.setUnitId(ScrUnitIds.PROTOSS_PROBE);
             unit.setStatus(UnitStatusFlags.COMPLETED | UnitStatusFlags.GROUND_UNIT | protectedStatus);
-            unit.setMovementFlags(protectedStatus == 0 ? MovementFlags.STARTING_ATTACK : 0);
+            unit.setMovementFlags(protectedStatus == 0 ? FlingyMovementFlags.STARTING_ATTACK : 0);
             unit.setMovementState(MovementStates.CHECK_ILLEGAL);
             unit.setPathCollisionFlags(UnitInitializer.GROUND_ELEVATION_PATH_FLAG | UnitInitializer.ILLEGAL_POSITION_PATH_FLAG |
                                        UnitInitializer.STOPPED_MOVING_TO_LEGAL_PATH_FLAG);
@@ -531,7 +530,7 @@ final class UnitMovementTest {
                                 UnitMemoryScenario.of(unit).writeMemoryWord(MOVEMENT_DESTINATION_Y_OFFSET, EDGE_POSITION_Y);
                                 UnitMemoryScenario.of(unit).writeMemoryInteger(MovementCheck.UNIT_STATUS_OFFSET, status);
                                 UnitMemoryScenario.of(unit).writeMemoryByte(MovementCheck.UNIT_PATH_COLLISION_FLAGS_OFFSET, retainedFlags);
-                                UnitMemoryScenario.of(unit).writeMemoryByte(MOVEMENT_FLAGS_OFFSET, MovementFlags.ORDERED);
+                                UnitMemoryScenario.of(unit).writeMemoryByte(MOVEMENT_FLAGS_OFFSET, FlingyMovementFlags.ORDERED);
                                 UnitMemoryScenario.of(unit).writeMemoryByte(PRIMARY_ORDER_OFFSET, ScrOrderIds.GUARD);
 
                                 game.getUnitMovement().initializeState(unit);
@@ -570,7 +569,7 @@ final class UnitMovementTest {
         UnitMemoryScenario.of(unit).writeMemoryWord(DIRECTION_TARGET_Y_OFFSET, WORKER_POSITION);
         UnitMemoryScenario.of(unit).writeMemoryWord(MovementCheck.UNIT_POSITION_X_OFFSET, WORKER_POSITION);
         UnitMemoryScenario.of(unit).writeMemoryWord(MovementCheck.UNIT_POSITION_Y_OFFSET, WORKER_POSITION);
-        UnitMemoryScenario.of(unit).writeMemoryByte(MOVEMENT_FLAGS_OFFSET, MovementFlags.ORDERED);
+        UnitMemoryScenario.of(unit).writeMemoryByte(MOVEMENT_FLAGS_OFFSET, FlingyMovementFlags.ORDERED);
         UnitMemoryScenario.of(unit).writeMemoryByte(PRIMARY_ORDER_OFFSET, ScrOrderIds.GUARD);
         UnitMemoryScenario.of(unit).writeMemoryInteger(MovementCheck.UNIT_STATUS_OFFSET,
                                                        UnitStatusFlags.COMPLETED | UnitStatusFlags.CAN_TURN | UnitStatusFlags.CAN_MOVE |
@@ -757,7 +756,7 @@ final class UnitMovementTest {
                             UnitMemoryScenario.of(unit).writeMemoryInteger(MovementCheck.UNIT_STATUS_OFFSET, status);
                             UnitMemoryScenario.of(unit).writeMemoryByte(MovementCheck.UNIT_PATH_COLLISION_FLAGS_OFFSET, retainedFlags);
                             UnitMemoryScenario.of(unit).writeMemoryByte(MOVEMENT_STATE_OFFSET, MovementStates.CHECK_ILLEGAL);
-                            UnitMemoryScenario.of(unit).writeMemoryByte(MOVEMENT_FLAGS_OFFSET, MovementFlags.ORDERED);
+                            UnitMemoryScenario.of(unit).writeMemoryByte(MOVEMENT_FLAGS_OFFSET, FlingyMovementFlags.ORDERED);
                             UnitMemoryScenario.of(unit).writeMemoryInteger(CURRENT_SPEED_OFFSET, currentSpeed);
 
                             for (int offset : new int[]{MOVEMENT_DESTINATION_X_OFFSET, MOVEMENT_WAYPOINT_X_OFFSET, DIRECTION_TARGET_X_OFFSET,

@@ -556,7 +556,7 @@ public final class ScrTriggerSystem implements TriggerSystem {
      * @throws IllegalStateException if the game's trigger system is not the SC:R one
      */
     public static @NotNull ScrTriggerSystem of(org.fogofwarlabs.sc4j.engine.game.@NotNull Game game) {
-        if (!(game.getTriggers() instanceof ScrTriggerSystem triggers)) {
+        if (!(game.getSystem(TriggerSystem.KEY) instanceof ScrTriggerSystem triggers)) {
             throw Exceptions.newIllegalStateException("The game has no SC:R trigger system.");
         }
 
@@ -598,7 +598,7 @@ public final class ScrTriggerSystem implements TriggerSystem {
      */
     @Override
     public void attach(org.fogofwarlabs.sc4j.engine.game.@NotNull Game game) {
-        this.game = game.getModSystem(Game.SYSTEM_KEY);
+        this.game = game.getSystem(Game.SYSTEM_KEY);
     }
 
     /**

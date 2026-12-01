@@ -176,7 +176,7 @@ public final class UnitCompletion {
             this.game.getUnitVisibility().show(unit, creation.isFoliageEnabled());
         }
 
-        this.game.getEngineGame().getUnitLifecycle().notifyCompleted(unit);
+        this.game.getHooks().notifyCompleted(unit);
 
         ScrSimulationPlugins simulation = this.game.getSimulationPlugins();
 

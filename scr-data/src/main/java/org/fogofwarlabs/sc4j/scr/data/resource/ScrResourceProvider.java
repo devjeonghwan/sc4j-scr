@@ -1,13 +1,13 @@
 package org.fogofwarlabs.sc4j.scr.data.resource;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.animation.AnimationLibrary;
+import org.fogofwarlabs.sc4j.engine.resource.RawFile;
+import org.fogofwarlabs.sc4j.engine.resource.ResourceFiles;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceKey;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceNotFoundException;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceProvider;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceType;
-import org.fogofwarlabs.sc4j.engine.resource.audio.SoundClip;
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogDefinition;
+import org.fogofwarlabs.sc4j.engine.resource.ResourceTypes;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.Palette;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.TextureSheet;
@@ -21,50 +21,34 @@ import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.DatTable;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.ImagesDat;
 import org.fogofwarlabs.sc4j.scr.data.format.image.AnimFile;
-import org.fogofwarlabs.sc4j.scr.data.format.image.DdsFile;
-import org.fogofwarlabs.sc4j.scr.data.format.image.GrpFile;
 import org.fogofwarlabs.sc4j.scr.data.format.text.TblFile;
+import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogFormat;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogImportUtils;
-import org.fogofwarlabs.sc4j.scr.data.resource.importer.*;
+import org.fogofwarlabs.sc4j.scr.data.resource.importer.AnimTextureUtils;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrImageTypeView;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 
 /**
- * Provides the resources of a StarCraft: Remastered installation as engine model objects: it reads the CASC storage and
- * imports GRP, PCX, {@code .wpe}, tileset, {@code .tbl}, font and interface files and the HD anims ({@link ScrResourceKeys}
- * names the keys). The SD, HD and HD2 qualities and the skins (such as Carbot) are resolved here: a texture sheet key names
- * the quality and skin, whose {@link ScrSkin} the provider keeps ({@link #loadSkin}). The animation library is the iscript of
- * the game data, imported by the {@link AnimationSource} the mod gives.
+ * Provides the resources of a StarCraft: Remastered installation as model objects: it reads the CASC storage and imports GRP, PCX,
+ * {@code .wpe}, tileset, {@code .tbl}, font and interface files and the HD anims ({@link ScrResourceKeys} names the keys) through the SC:R
+ * loaders ({@link ScrResourceLoaders}). It offers the engine types {@link ResourceTypes#SPRITE_SHEET}, {@link ResourceTypes#TEXTURE_SHEET},
+ * {@link ResourceTypes#PALETTE}, {@link ResourceTypes#TILE_GRAPHICS}, {@link ResourceTypes#STRING_TABLE}, {@link ResourceTypes#FONT} and
+ * {@link ResourceTypes#FILE} (the interface files, which the SC:R dialog format reads, {@link ScrDialogFormat}), and the SC:R type
+ * {@link ScrResourceTypes#SKIN}; sounds are not offered. The SD, HD and HD2 qualities and the skins (such as Carbot) are resolved here: a
+ * texture sheet key names the quality and skin, whose {@link ScrSkin} the provider keeps.
  * <p>
- * A provider either owns its storage, opened from the installation folder on the first load and closed by
- * {@link #close()}, or borrows an open storage that its owner closes. The provider may be shared by loader threads: the
- * loads are synchronized, except the texture sheet loads, which run in parallel on the thread-safe storage. Imported objects
- * are kept by key and returned again, except texture sheets (their blocks are uploaded once and dropped); sounds are not
- * offered.
+ * A provider either owns its storage, opened from the installation folder on the first load and closed by {@link #close()}, or borrows an open
+ * storage that its owner closes. The provider may be shared by loader threads: the loads are synchronized, except the texture sheet loads,
+ * which run in parallel on the thread-safe storage. Imported objects are kept by key and returned again, except texture sheets (their blocks
+ * are uploaded once and dropped).
  */
 public final class ScrResourceProvider implements ResourceProvider, AutoCloseable {
-    /**
-     * Imports the animation library of the game data.
-     */
-    public interface AnimationSource {
-        /**
-         * Imports the animation library.
-         *
-         * @param storage the open storage
-         * @return the animation library
-         * @throws IOException if the scripts cannot be read
-         */
-        @NotNull AnimationLibrary importAnimations(@NotNull CascStorage storage) throws IOException;
-    }
-
     private static final @NotNull String UNIT_FOLDER = "unit/";
     private static final @NotNull String TILESET_FOLDER = "tileset/";
     private static final @NotNull String FONT_FOLDER = "font/";
@@ -74,28 +58,87 @@ public final class ScrResourceProvider implements ResourceProvider, AutoCloseabl
      * The segments of a texture sheet key after its prefix: quality, skin and image.
      */
     private static final int TEXTURE_KEY_SEGMENTS = 3;
+    /**
+     * The segments of a skin key after its prefix: quality and skin.
+     */
+    private static final int SKIN_KEY_SEGMENTS = 2;
+
+    /**
+     * Loads the resource of one type under a key.
+     *
+     * @param <T> the model type
+     */
+    @FunctionalInterface
+    private interface KeyLoader<T> {
+        /**
+         * Loads a resource.
+         *
+         * @param key the key of the resource
+         * @return the resource
+         * @throws ResourceNotFoundException if the provider has no resource of the type under the key
+         * @throws IOException               if the resource cannot be read
+         */
+        @NotNull T load(@NotNull ResourceKey key) throws IOException;
+    }
+
+    /**
+     * Reads the files of the storage for the load of one resource: a missing file is a missing resource of its type and key.
+     */
+    private static final class KeyFiles implements ResourceFiles {
+        private final @NotNull CascStorage storage;
+        private final @NotNull ResourceType<?> type;
+        private final @NotNull ResourceKey key;
+
+        private KeyFiles(@NotNull CascStorage storage, @NotNull ResourceType<?> type, @NotNull ResourceKey key) {
+            this.storage = storage;
+            this.type    = type;
+            this.key     = key;
+        }
+
+        /**
+         * @return the location of the files, for diagnostics: the installation folder of the storage
+         */
+        @Override
+        public @NotNull String getLocation() {
+            return this.storage.getInstallRoot().toString();
+        }
+
+        /**
+         * Reads one file.
+         *
+         * @param path the path of the file
+         * @return the file contents
+         * @throws ResourceNotFoundException if the storage has no such file
+         * @throws IOException               if the file cannot be read
+         */
+        @Override
+        public byte @NotNull [] read(@NotNull String path) throws IOException {
+            if (!this.storage.hasFile(path)) {
+                throw ResourceNotFoundException.create(this.type, this.key);
+            }
+
+            return this.storage.readFile(path);
+        }
+    }
 
     /**
      * Creates a {@link ScrResourceProvider} instance that opens and owns the storage of an installation on the first load.
      *
      * @param installDirectory the StarCraft: Remastered installation folder
-     * @param animations       the importer of the animation library
      * @return the created {@link ScrResourceProvider} instance
      */
-    public static @NotNull ScrResourceProvider open(@NotNull Path installDirectory, @NotNull AnimationSource animations) {
-        return new ScrResourceProvider(installDirectory, null, animations);
+    public static @NotNull ScrResourceProvider open(@NotNull Path installDirectory) {
+        return new ScrResourceProvider(installDirectory, null);
     }
 
     /**
-     * Creates a {@link ScrResourceProvider} instance on a borrowed open storage, without an animation library.
+     * Creates a {@link ScrResourceProvider} instance on a borrowed open storage.
      *
      * @param storage the open storage; its owner closes it after the provider
      * @return the created {@link ScrResourceProvider} instance
      */
     public static @NotNull ScrResourceProvider borrow(@NotNull CascStorage storage) {
-        return new ScrResourceProvider(null, storage, unused -> {
-            throw ResourceNotFoundException.create(ResourceType.ANIMATION_LIBRARY, null);
-        });
+        return new ScrResourceProvider(null, storage);
     }
 
     /**
@@ -114,7 +157,7 @@ public final class ScrResourceProvider implements ResourceProvider, AutoCloseabl
         return provider;
     }
 
-    private static @NotNull String getPath(@NotNull ResourceKey key, @NotNull String prefix, @NotNull ResourceType type) throws ResourceNotFoundException {
+    private static @NotNull String getPath(@NotNull ResourceKey key, @NotNull String prefix, @NotNull ResourceType<?> type) throws ResourceNotFoundException {
         String name = key.getName();
 
         if (!name.startsWith(prefix) || name.length() == prefix.length()) {
@@ -124,41 +167,67 @@ public final class ScrResourceProvider implements ResourceProvider, AutoCloseabl
         return name.substring(prefix.length());
     }
 
+    /**
+     * Reads the image id of an image key: the number after its prefix.
+     *
+     * @param key the image key
+     * @return the {@code images.dat} entry the key names
+     * @throws ResourceNotFoundException if the key has another prefix or its name is not a number
+     */
+    private static int parseImageId(@NotNull ResourceKey key) throws ResourceNotFoundException {
+        try {
+            return Integer.parseInt(getPath(key, ScrResourceKeys.IMAGE_PREFIX, ResourceTypes.SPRITE_SHEET));
+        } catch (NumberFormatException exception) {
+            throw ResourceNotFoundException.create(ResourceTypes.SPRITE_SHEET, key);
+        }
+    }
+
+    private static @Nullable String toSkinName(@NotNull String segment) {
+        return ScrResourceKeys.STANDARD_SKIN.equals(segment) ? null : segment;
+    }
+
 
     private final @Nullable Path installDirectory;
     private @Nullable CascStorage storage;
-    private final @NotNull AnimationSource animations;
 
     private @Nullable ScrImageTypeView imageTypes;
     private @Nullable TblFile imageNames;
     private @NotNull ScrAddedGraphics addedGraphics;
+
+    private final @NotNull Map<@NotNull ResourceType<?>, @NotNull KeyLoader<?>> loaders;
 
     private final @NotNull Map<ResourceKey, SpriteSheet> spriteSheets;
     private final @NotNull Map<ResourceKey, Palette> palettes;
     private final @NotNull Map<ResourceKey, TileGraphics> tileGraphics;
     private final @NotNull Map<ResourceKey, StringTable> stringTables;
     private final @NotNull Map<ResourceKey, FontFace> fonts;
-    private final @NotNull Map<ResourceKey, DialogDefinition> dialogs;
-    private final @NotNull Map<String, ScrSkin> skins;
-    private @Nullable AnimationLibrary animationLibrary;
+    private final @NotNull Map<ResourceKey, RawFile> files;
+    private final @NotNull Map<ResourceKey, ScrSkin> skins;
 
-    private ScrResourceProvider(@Nullable Path installDirectory, @Nullable CascStorage storage, @NotNull AnimationSource animations) {
+    private ScrResourceProvider(@Nullable Path installDirectory, @Nullable CascStorage storage) {
         this.installDirectory = installDirectory;
         this.storage          = storage;
-        this.animations       = animations;
 
         this.imageTypes    = null;
         this.imageNames    = null;
         this.addedGraphics = new ScrAddedGraphics(0);
 
-        this.spriteSheets     = new HashMap<>();
-        this.palettes         = new HashMap<>();
-        this.tileGraphics     = new HashMap<>();
-        this.stringTables     = new HashMap<>();
-        this.fonts            = new HashMap<>();
-        this.dialogs          = new HashMap<>();
-        this.skins            = new HashMap<>();
-        this.animationLibrary = null;
+        this.loaders = Map.of(ResourceTypes.SPRITE_SHEET, this::loadSpriteSheet,
+                              ResourceTypes.TEXTURE_SHEET, this::loadTextureSheet,
+                              ResourceTypes.PALETTE, this::loadPalette,
+                              ResourceTypes.TILE_GRAPHICS, this::loadTileGraphics,
+                              ResourceTypes.STRING_TABLE, this::loadStringTable,
+                              ResourceTypes.FONT, this::loadFont,
+                              ResourceTypes.FILE, this::loadFile,
+                              ScrResourceTypes.SKIN, this::loadSkin);
+
+        this.spriteSheets = new HashMap<>();
+        this.palettes     = new HashMap<>();
+        this.tileGraphics = new HashMap<>();
+        this.stringTables = new HashMap<>();
+        this.fonts        = new HashMap<>();
+        this.files        = new HashMap<>();
+        this.skins        = new HashMap<>();
     }
 
     /**
@@ -203,6 +272,31 @@ public final class ScrResourceProvider implements ResourceProvider, AutoCloseabl
         this.addedGraphics = addedGraphics;
     }
 
+
+    /**
+     * Loads a resource.
+     * <p>
+     * The provider dispatches on the type to its loader of the type; a type it does not offer, such as {@link ResourceTypes#SOUND}, is a missing
+     * resource.
+     *
+     * @param <T>  the model type
+     * @param type the resource type
+     * @param key  the key of the resource
+     * @return the resource
+     * @throws ResourceNotFoundException if the provider has no resource of the type under the key, or does not offer the type
+     * @throws IOException               if the resource cannot be read
+     */
+    @Override
+    public <T> @NotNull T load(@NotNull ResourceType<T> type, @NotNull ResourceKey key) throws IOException {
+        KeyLoader<?> loader = this.loaders.get(type);
+
+        if (loader == null) {
+            throw ResourceNotFoundException.create(type, key);
+        }
+
+        return type.cast(loader.load(key));
+    }
+
     /**
      * Loads a sprite sheet: an image ({@link ScrResourceKeys#ofImage}, its SD GRP), a GRP file or an indexed PCX picture.
      *
@@ -211,8 +305,7 @@ public final class ScrResourceProvider implements ResourceProvider, AutoCloseabl
      * @throws ResourceNotFoundException if the key has another prefix, names no image or no file of the storage
      * @throws IOException               if the sprite sheet cannot be read
      */
-    @Override
-    public synchronized @NotNull SpriteSheet loadSpriteSheet(@NotNull ResourceKey key) throws IOException {
+    private synchronized @NotNull SpriteSheet loadSpriteSheet(@NotNull ResourceKey key) throws IOException {
         SpriteSheet sheet = this.spriteSheets.get(key);
 
         if (sheet != null) {
@@ -236,11 +329,11 @@ public final class ScrResourceProvider implements ResourceProvider, AutoCloseabl
                 throw Exceptions.newIOException(exception, "Image {0} names an invalid GRP path: {1}", key, path);
             }
         } else if (name.startsWith(ScrResourceKeys.GRP_PREFIX)) {
-            sheet = GrpSheetUtils.createSheet(GrpFile.parse(this.readFile(key, getPath(key, ScrResourceKeys.GRP_PREFIX, ResourceType.SPRITE_SHEET),
-                                                                          ResourceType.SPRITE_SHEET)));
+            sheet = ScrResourceLoaders.GRP_SHEET.load(this.createFiles(ResourceTypes.SPRITE_SHEET, key),
+                                                      getPath(key, ScrResourceKeys.GRP_PREFIX, ResourceTypes.SPRITE_SHEET));
         } else {
-            sheet = PcxSheetUtils.createSheet(this.readFile(key, getPath(key, ScrResourceKeys.PCX_PREFIX, ResourceType.SPRITE_SHEET),
-                                                            ResourceType.SPRITE_SHEET));
+            sheet = ScrResourceLoaders.PCX_SHEET.load(this.createFiles(ResourceTypes.SPRITE_SHEET, key),
+                                                      getPath(key, ScrResourceKeys.PCX_PREFIX, ResourceTypes.SPRITE_SHEET));
         }
 
         this.spriteSheets.put(key, sheet);
@@ -257,9 +350,8 @@ public final class ScrResourceProvider implements ResourceProvider, AutoCloseabl
      * @throws ResourceNotFoundException if the key is not a texture sheet key or the installation has no anim for the image
      * @throws IOException               if the skin or the anim cannot be read, or the anim is not a single-entry HD anim
      */
-    @Override
-    public @NotNull TextureSheet loadTextureSheet(@NotNull ResourceKey key) throws IOException {
-        String[] segments = getPath(key, ScrResourceKeys.TEXTURE_PREFIX, ResourceType.TEXTURE_SHEET)
+    private @NotNull TextureSheet loadTextureSheet(@NotNull ResourceKey key) throws IOException {
+        String[] segments = getPath(key, ScrResourceKeys.TEXTURE_PREFIX, ResourceTypes.TEXTURE_SHEET)
                 .split(String.valueOf(ResourceKey.SEGMENT_SEPARATOR));
         AssetResolver.AssetSet quality;
         int imageId;
@@ -268,11 +360,11 @@ public final class ScrResourceProvider implements ResourceProvider, AutoCloseabl
             quality = AssetResolver.AssetSet.valueOf(segments[0]);
             imageId = Integer.parseInt(segments[segments.length - 1]);
         } catch (IllegalArgumentException exception) {
-            throw ResourceNotFoundException.create(ResourceType.TEXTURE_SHEET, key);
+            throw ResourceNotFoundException.create(ResourceTypes.TEXTURE_SHEET, key);
         }
 
         if (segments.length != TEXTURE_KEY_SEGMENTS || !quality.isHd()) {
-            throw ResourceNotFoundException.create(ResourceType.TEXTURE_SHEET, key);
+            throw ResourceNotFoundException.create(ResourceTypes.TEXTURE_SHEET, key);
         }
 
         ScrAddedGraphics added = this.getAddedGraphics();
@@ -282,42 +374,56 @@ public final class ScrResourceProvider implements ResourceProvider, AutoCloseabl
             AnimFile animation = image.getGraphics() == null ? null : image.getGraphics().readAnimation(quality);
 
             return animation == null
-                   ? this.loadTextureSheet(ScrResourceKeys.ofTexture(quality, ScrResourceKeys.STANDARD_SKIN.equals(segments[1]) ? null : segments[1],
-                                                                     image.getBaseImage()))
+                   ? this.loadTextureSheet(ScrResourceKeys.ofTexture(quality, toSkinName(segments[1]), image.getBaseImage()))
                    : AnimTextureUtils.createSheet(animation);
         }
 
-        CascStorage opened = this.getStorage();
-        ScrSkin skin = this.loadSkin(quality, ScrResourceKeys.STANDARD_SKIN.equals(segments[1]) ? null : segments[1]);
-        String path = skin.findAnimationPath(opened, imageId);
+        ScrSkin skin = this.loadSkin(ScrResourceKeys.ofSkin(quality, toSkinName(segments[1])));
+        String path = skin.findAnimationPath(this.getStorage(), imageId);
 
         if (path == null) {
-            throw ResourceNotFoundException.create(ResourceType.TEXTURE_SHEET, key);
+            throw ResourceNotFoundException.create(ResourceTypes.TEXTURE_SHEET, key);
         }
 
         try {
-            return AnimTextureUtils.createSheet(AnimFile.parse(opened.readFile(path)));
+            return ScrResourceLoaders.ANIM_SHEET.load(this.createFiles(ResourceTypes.TEXTURE_SHEET, key), path);
+        } catch (ResourceNotFoundException exception) {
+            throw exception;
         } catch (IOException exception) {
             throw Exceptions.newIOException(exception, "{0}: {1}", path, exception.getMessage());
         }
     }
 
     /**
-     * Returns the HD skin of a quality and skin name, read once and kept.
+     * Loads the HD skin of a quality and skin name ({@link ScrResourceKeys#ofSkin}), read once and kept.
      *
-     * @param quality the asset quality, {@link AssetResolver.AssetSet#HD} or {@link AssetResolver.AssetSet#HD2}
-     * @param name    the skin folder name, or {@code null} for the default anims
+     * @param key the key of the skin
      * @return the skin
-     * @throws IOException if {@code images.rel} or the skin list is missing or malformed
+     * @throws ResourceNotFoundException if the key is not a skin key of an HD quality
+     * @throws IOException               if {@code images.rel} or the skin list is missing or malformed
      */
-    public synchronized @NotNull ScrSkin loadSkin(AssetResolver.@NotNull AssetSet quality, @Nullable String name) throws IOException {
-        String cacheKey = quality.name() + ResourceKey.SEGMENT_SEPARATOR + (name == null ? ScrResourceKeys.STANDARD_SKIN : name);
-        ScrSkin skin = this.skins.get(cacheKey);
+    private synchronized @NotNull ScrSkin loadSkin(@NotNull ResourceKey key) throws IOException {
+        ScrSkin skin = this.skins.get(key);
 
-        if (skin == null) {
-            skin = ScrSkin.create(this.getStorage(), quality, name);
-            this.skins.put(cacheKey, skin);
+        if (skin != null) {
+            return skin;
         }
+
+        String[] segments = getPath(key, ScrResourceKeys.SKIN_PREFIX, ScrResourceTypes.SKIN).split(String.valueOf(ResourceKey.SEGMENT_SEPARATOR));
+        AssetResolver.AssetSet quality;
+
+        try {
+            quality = AssetResolver.AssetSet.valueOf(segments[0]);
+        } catch (IllegalArgumentException exception) {
+            throw ResourceNotFoundException.create(ScrResourceTypes.SKIN, key);
+        }
+
+        if (segments.length != SKIN_KEY_SEGMENTS || !quality.isHd()) {
+            throw ResourceNotFoundException.create(ScrResourceTypes.SKIN, key);
+        }
+
+        skin = ScrSkin.create(this.getStorage(), quality, toSkinName(segments[1]));
+        this.skins.put(key, skin);
 
         return skin;
     }
@@ -330,13 +436,12 @@ public final class ScrResourceProvider implements ResourceProvider, AutoCloseabl
      * @throws ResourceNotFoundException if the key has another prefix or names no file of the storage
      * @throws IOException               if the palette cannot be read
      */
-    @Override
-    public synchronized @NotNull Palette loadPalette(@NotNull ResourceKey key) throws IOException {
+    private synchronized @NotNull Palette loadPalette(@NotNull ResourceKey key) throws IOException {
         Palette palette = this.palettes.get(key);
 
         if (palette == null) {
-            palette = TilesetGraphicsUtils.createPalette(this.readFile(key, getPath(key, ScrResourceKeys.PALETTE_PREFIX, ResourceType.PALETTE),
-                                                                       ResourceType.PALETTE));
+            palette = ScrResourceLoaders.PALETTE.load(this.createFiles(ResourceTypes.PALETTE, key),
+                                                      getPath(key, ScrResourceKeys.PALETTE_PREFIX, ResourceTypes.PALETTE));
             this.palettes.put(key, palette);
         }
 
@@ -351,50 +456,17 @@ public final class ScrResourceProvider implements ResourceProvider, AutoCloseabl
      * @throws ResourceNotFoundException if the key has another prefix or names no tileset of the storage
      * @throws IOException               if the tile graphics cannot be read
      */
-    @Override
-    public synchronized @NotNull TileGraphics loadTileGraphics(@NotNull ResourceKey key) throws IOException {
+    private synchronized @NotNull TileGraphics loadTileGraphics(@NotNull ResourceKey key) throws IOException {
         TileGraphics graphics = this.tileGraphics.get(key);
 
         if (graphics == null) {
-            String prefix = TILESET_FOLDER + getPath(key, ScrResourceKeys.TILESET_PREFIX, ResourceType.TILE_GRAPHICS);
+            String path = TILESET_FOLDER + getPath(key, ScrResourceKeys.TILESET_PREFIX, ResourceTypes.TILE_GRAPHICS);
 
-            graphics = TilesetGraphicsUtils.createTileGraphics(this.readFile(key, prefix + ".vx4ex", ResourceType.TILE_GRAPHICS),
-                                                               this.readFile(key, prefix + ".vr4", ResourceType.TILE_GRAPHICS));
+            graphics = ScrResourceLoaders.TILE_GRAPHICS.load(this.createFiles(ResourceTypes.TILE_GRAPHICS, key), path);
             this.tileGraphics.put(key, graphics);
         }
 
         return graphics;
-    }
-
-    /**
-     * Loads the animation library: the iscript of the game data, imported once by the mod's {@link AnimationSource}.
-     *
-     * @return the animation library
-     * @throws ResourceNotFoundException if the provider borrows its storage and has no animation source
-     * @throws IOException               if the animations cannot be read
-     */
-    @Override
-    public synchronized @NotNull AnimationLibrary loadAnimations() throws IOException {
-        AnimationLibrary library = this.animationLibrary;
-
-        if (library == null) {
-            library               = this.animations.importAnimations(this.getStorage());
-            this.animationLibrary = library;
-        }
-
-        return library;
-    }
-
-    /**
-     * Loads a sound clip.
-     *
-     * @param key the key of the sound
-     * @return the sound clip
-     * @throws ResourceNotFoundException always: the SC:R client plays its sounds from the storage
-     */
-    @Override
-    public @NotNull SoundClip loadSound(@NotNull ResourceKey key) throws IOException {
-        throw ResourceNotFoundException.create(ResourceType.SOUND, key);
     }
 
     /**
@@ -405,20 +477,12 @@ public final class ScrResourceProvider implements ResourceProvider, AutoCloseabl
      * @throws ResourceNotFoundException if the key has another prefix or names no file of the storage
      * @throws IOException               if the string table cannot be read
      */
-    @Override
-    public synchronized @NotNull StringTable loadStringTable(@NotNull ResourceKey key) throws IOException {
+    private synchronized @NotNull StringTable loadStringTable(@NotNull ResourceKey key) throws IOException {
         StringTable table = this.stringTables.get(key);
 
         if (table == null) {
-            TblFile file = TblFile.parse(this.readFile(key, getPath(key, ScrResourceKeys.TABLE_PREFIX, ResourceType.STRING_TABLE),
-                                                       ResourceType.STRING_TABLE));
-            List<String> strings = new ArrayList<>(file.getStringCount());
-
-            for (int index = 0; index < file.getStringCount(); index++) {
-                strings.add(file.getString(index));
-            }
-
-            table = new StringTable(strings);
+            table = ScrResourceLoaders.STRING_TABLE.load(this.createFiles(ResourceTypes.STRING_TABLE, key),
+                                                         getPath(key, ScrResourceKeys.TABLE_PREFIX, ResourceTypes.STRING_TABLE));
             this.stringTables.put(key, table);
         }
 
@@ -433,15 +497,12 @@ public final class ScrResourceProvider implements ResourceProvider, AutoCloseabl
      * @throws ResourceNotFoundException if the key has another prefix or names no font of the storage
      * @throws IOException               if the font cannot be read
      */
-    @Override
-    public synchronized @NotNull FontFace loadFont(@NotNull ResourceKey key) throws IOException {
+    private synchronized @NotNull FontFace loadFont(@NotNull ResourceKey key) throws IOException {
         FontFace font = this.fonts.get(key);
 
         if (font == null) {
-            String name = getPath(key, ScrResourceKeys.FONT_PREFIX, ResourceType.FONT);
-
-            font = FontFaceUtils.createFont(name, this.readFile(key, FONT_FOLDER + name + ".fnt", ResourceType.FONT),
-                                            DdsFile.parse(this.readFile(key, FONT_FOLDER + name + ".DDS", ResourceType.FONT)));
+            font = ScrResourceLoaders.FONT.load(this.createFiles(ResourceTypes.FONT, key),
+                                                FONT_FOLDER + getPath(key, ScrResourceKeys.FONT_PREFIX, ResourceTypes.FONT));
             this.fonts.put(key, font);
         }
 
@@ -449,42 +510,26 @@ public final class ScrResourceProvider implements ResourceProvider, AutoCloseabl
     }
 
     /**
-     * Loads a dialog definition: an interface file of {@code SD/rez}, with the running mod's overlay of it
-     * ({@link ScrDialogImportUtils#applyOverlay}).
+     * Loads a raw file: an interface file of {@code SD/rez} ({@link ScrResourceKeys#ofDialog}), whose location ends with
+     * {@value ScrDialogFormat#FILE_SUFFIX}, so a dialog format registry reads it with the SC:R dialog format ({@link ScrDialogFormat}), which
+     * applies the running mod's overlay.
      *
-     * @param key the key of the dialog ({@link ScrResourceKeys#ofDialog})
-     * @return the dialog definition
-     * @throws ResourceNotFoundException if the key has another prefix or names no interface file of the storage
-     * @throws IOException               if the dialog cannot be read
+     * @param key the key of the file
+     * @return the file
+     * @throws ResourceNotFoundException if the key is not a dialog key or names no interface file of the storage
+     * @throws IOException               if the file cannot be read
      */
-    @Override
-    public synchronized @NotNull DialogDefinition loadDialog(@NotNull ResourceKey key) throws IOException {
-        DialogDefinition dialog = this.dialogs.get(key);
+    private synchronized @NotNull RawFile loadFile(@NotNull ResourceKey key) throws IOException {
+        RawFile file = this.files.get(key);
 
-        if (dialog == null) {
-            String name = getPath(key, ScrResourceKeys.DIALOG_PREFIX, ResourceType.DIALOG);
-            DialogDefinition installed = ScrDialogImportUtils.parse(this.readFile(key, ScrDialogImportUtils.getPath(name), ResourceType.DIALOG), name);
+        if (file == null) {
+            String path = ScrDialogImportUtils.getPath(getPath(key, ScrResourceKeys.DIALOG_PREFIX, ResourceTypes.FILE));
 
-            dialog = ScrDialogImportUtils.applyOverlay(installed, name);
-            this.dialogs.put(key, dialog);
+            file = new RawFile(path, this.createFiles(ResourceTypes.FILE, key).read(path));
+            this.files.put(key, file);
         }
 
-        return dialog;
-    }
-
-    /**
-     * Reads the image id of an image key: the number after its prefix.
-     *
-     * @param key the image key
-     * @return the {@code images.dat} entry the key names
-     * @throws ResourceNotFoundException if the key has another prefix or its name is not a number
-     */
-    private static int parseImageId(@NotNull ResourceKey key) throws ResourceNotFoundException {
-        try {
-            return Integer.parseInt(getPath(key, ScrResourceKeys.IMAGE_PREFIX, ResourceType.SPRITE_SHEET));
-        } catch (NumberFormatException exception) {
-            throw ResourceNotFoundException.create(ResourceType.SPRITE_SHEET, key);
-        }
+        return file;
     }
 
     /**
@@ -512,26 +557,20 @@ public final class ScrResourceProvider implements ResourceProvider, AutoCloseabl
         }
 
         if (imageId < 0 || imageId >= types.getCount()) {
-            throw ResourceNotFoundException.create(ResourceType.SPRITE_SHEET, key);
+            throw ResourceNotFoundException.create(ResourceTypes.SPRITE_SHEET, key);
         }
 
         int stringIndex = types.getGraphicsFile(imageId) - 1;
 
         if (stringIndex < 0 || stringIndex >= names.getStringCount()) {
-            throw ResourceNotFoundException.create(ResourceType.SPRITE_SHEET, key);
+            throw ResourceNotFoundException.create(ResourceTypes.SPRITE_SHEET, key);
         }
 
         return UNIT_FOLDER + names.getString(stringIndex).replace('\\', '/');
     }
 
-    private byte @NotNull [] readFile(@NotNull ResourceKey key, @NotNull String path, @NotNull ResourceType type) throws IOException {
-        CascStorage opened = this.getStorage();
-
-        if (!opened.hasFile(path)) {
-            throw ResourceNotFoundException.create(type, key);
-        }
-
-        return opened.readFile(path);
+    private @NotNull ResourceFiles createFiles(@NotNull ResourceType<?> type, @NotNull ResourceKey key) throws IOException {
+        return new KeyFiles(this.getStorage(), type, key);
     }
 
 

@@ -6,8 +6,8 @@ import org.fogofwarlabs.sc4j.base.io.DigestUtils;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationLibrary;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationProgram;
 import org.fogofwarlabs.sc4j.engine.content.table.GameContent;
+import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
 import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
-import org.fogofwarlabs.sc4j.engine.spatial.SearchCounter;
 import org.fogofwarlabs.sc4j.scr.content.*;
 import org.fogofwarlabs.sc4j.scr.content.load.ScrContentImporter;
 import org.fogofwarlabs.sc4j.scr.content.table.ScrDatBindingUtils;
@@ -33,6 +33,7 @@ import org.fogofwarlabs.sc4j.scr.game.sprite.script.load.ScrIscriptOffsets;
 import org.fogofwarlabs.sc4j.scr.game.terrain.Foliage;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.NativeCodeConstants;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
+import org.fogofwarlabs.sc4j.scr.game.unit.finder.SearchCounter;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -363,7 +364,7 @@ public final class GameData implements AutoCloseable {
         this.iscript        = iscript;
         this.iscriptOffsets = ScrIscriptOffsets.create(iscript);
         this.iscriptLibrary = new ScrIscriptImporter(iscript, this.iscriptOffsets).importLibrary();
-        this.iscriptProgram = this.iscriptLibrary.getPrograms().getFirst();
+        this.iscriptProgram = this.iscriptLibrary.getPrograms().get(ScrIscriptImporter.PROGRAM_ID);
         this.imagesTbl      = imagesTbl;
         this.soundNames     = null;
         this.soundPaths     = null;
@@ -440,7 +441,7 @@ public final class GameData implements AutoCloseable {
         this.techTypes    = TechdataDat.createTypeTable(this.techdata);
         this.soundTypes   = SfxdataDat.createTypeTable(this.sfxdata);
 
-        this.flingyProperties = new ScrFlingyProperties(this.flingyTypes, content.getMotionProfiles());
+        this.flingyProperties = new ScrFlingyProperties(this.flingyTypes, content.getTable(MotionProfile.KIND));
 
         this.iscript        = base.iscript;
         this.iscriptOffsets = base.iscriptOffsets;
@@ -826,7 +827,7 @@ public final class GameData implements AutoCloseable {
         this.iscript        = scripts;
         this.iscriptOffsets = ScrIscriptOffsets.create(scripts);
         this.iscriptLibrary = new ScrIscriptImporter(scripts, this.iscriptOffsets).importLibrary();
-        this.iscriptProgram = this.iscriptLibrary.getPrograms().getFirst();
+        this.iscriptProgram = this.iscriptLibrary.getPrograms().get(ScrIscriptImporter.PROGRAM_ID);
     }
 
     /**

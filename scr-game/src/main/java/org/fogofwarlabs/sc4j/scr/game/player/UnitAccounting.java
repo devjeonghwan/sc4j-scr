@@ -1,11 +1,11 @@
 package org.fogofwarlabs.sc4j.scr.game.player;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.content.table.PlayerProgressTable;
-import org.fogofwarlabs.sc4j.engine.entity.column.ColumnKey;
-import org.fogofwarlabs.sc4j.engine.entity.column.ColumnReset;
-import org.fogofwarlabs.sc4j.engine.entity.column.ColumnTable;
-import org.fogofwarlabs.sc4j.engine.entity.column.IntColumn;
+import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
+import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
+import org.fogofwarlabs.sc4j.engine.column.ColumnTable;
+import org.fogofwarlabs.sc4j.engine.column.IntColumn;
+import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
@@ -28,7 +28,7 @@ import java.util.List;
  * Retains unit, building, production and supply counters.
  * <p>
  * Each counter has one semantic owner; saved snapshots are decoded outside the game runtime. The type counts and the completed type counts are the
- * unit counts of the engine {@link PlayerProgressTable}, the kill and death tables its SC:R extension columns ({@link PlayerScores}); the other
+ * unit counts of the engine unit type player table, the kill and death tables its SC:R per-player properties ({@link PlayerScores}); the other
  * counters are SC:R state of this class. The type counts, the completed type counts, the kill table and the death table lie back to back in the
  * game context, so a type count past its table (unit type {@code 228}) is a counter of the next table ({@link PlayerUnitCounts}).
  */
@@ -527,11 +527,13 @@ public final class UnitAccounting {
     private boolean supplyProvidedIgnored;
 
     /**
-     * Creates a {@link UnitAccounting} instance over a progress table with zeroed per-player state; game initialization establishes the supply caps.
+     * Creates a {@link UnitAccounting} instance over the unit type player table with zeroed per-player state; game initialization establishes
+     * the supply caps.
      *
-     * @param progress the progress table of the game: type counts, completed type counts and, in {@link PlayerProgressColumns}, the death and kill tables
+     * @param units the unit type player table of the game: type counts, completed type counts and, in {@link PlayerProgressColumns}, the death and
+     *              kill tables
      */
-    public UnitAccounting(@NotNull PlayerProgressTable progress) {
+    public UnitAccounting(@NotNull org.fogofwarlabs.sc4j.engine.content.table.PlayerTable<UnitType> units) {
         this.unitCounts           = new int[PlayerTable.PLAYER_SLOTS];
         this.completedUnitCounts  = new int[PlayerTable.PLAYER_SLOTS];
         this.producedUnitCounts   = new int[PlayerTable.PLAYER_SLOTS];
@@ -549,9 +551,9 @@ public final class UnitAccounting {
         this.supplyUsed     = new int[SUPPLY_COUNTERS];
         this.supplyCaps     = new int[SUPPLY_COUNTERS];
 
-        this.typeCounts          = PlayerUnitCounts.ofUnitCounts(progress);
-        this.completedTypeCounts = PlayerUnitCounts.ofCompletedUnitCounts(progress);
-        this.scores              = new PlayerScores(progress);
+        this.typeCounts          = PlayerUnitCounts.ofUnitCounts(units);
+        this.completedTypeCounts = PlayerUnitCounts.ofCompletedUnitCounts(units);
+        this.scores              = new PlayerScores(units);
 
         this.supplyProvidedIgnored = false;
 

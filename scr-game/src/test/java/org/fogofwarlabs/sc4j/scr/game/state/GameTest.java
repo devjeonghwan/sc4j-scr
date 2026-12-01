@@ -1,6 +1,14 @@
 package org.fogofwarlabs.sc4j.scr.game.state;
 
-import org.fogofwarlabs.sc4j.engine.game.EngineLimits;
+import org.fogofwarlabs.sc4j.engine.collision.CollisionSystem;
+import org.fogofwarlabs.sc4j.engine.combat.CombatSystem;
+import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
+import org.fogofwarlabs.sc4j.engine.entity.Projectile;
+import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
+import org.fogofwarlabs.sc4j.engine.path.PathfindingSystem;
+import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
+import org.fogofwarlabs.sc4j.engine.spatial.SpatialIndex;
+import org.fogofwarlabs.sc4j.engine.visibility.VisibilitySystem;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqArchive;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
@@ -72,30 +80,25 @@ final class GameTest {
 
         game.setCurrentFrame(FRAME);
 
-        Assertions.assertSame(game, engineGame.getModSystem(Game.SYSTEM_KEY));
+        Assertions.assertSame(game, engineGame.getSystem(Game.SYSTEM_KEY));
         Assertions.assertSame(game.getRandom(), engineGame.getRandom());
         Assertions.assertEquals(RANDOM_SEED, game.getRandom().getState());
         Assertions.assertEquals(FRAME, game.getCurrentFrame());
         Assertions.assertEquals(0, engineGame.getClock().getTick());
         Assertions.assertEquals(GameSpeed.FASTEST_DURATION, engineGame.getDefinition().getTickRate().getMilliseconds());
         Assertions.assertEquals(FRAME_STEP_COUNT, engineGame.getTickRunner().getPhases().getCount());
-        Assertions.assertEquals(0, engineGame.getUnits().getCapacity());
+        Assertions.assertEquals(0, engineGame.getPool(org.fogofwarlabs.sc4j.engine.entity.Unit.KIND).getCapacity());
         Assertions.assertNull(game.getUnitSystem().getUnitPool());
     }
 
     @Test
-    void create_should_size_the_pools_by_the_engine_limits_of_the_native_limits() {
+    void create_should_size_the_scr_pools_by_the_native_limits() {
         int[] limits = {IMAGES, SPRITES, SPRITE_EFFECTS, UNITS, BULLETS, ORDERS, SPRITE_EFFECTS};
         Game game = Game.create(new GameSetup.Builder(null, createMap(), 1).setLimits(limits).build());
-        EngineLimits engineLimits = game.getEngineGame().getLimits();
 
-        Assertions.assertEquals(UNITS, engineLimits.getUnits());
-        Assertions.assertEquals(SPRITES, engineLimits.getSprites());
-        Assertions.assertEquals(IMAGES, engineLimits.getImages());
-        Assertions.assertEquals(ORDERS, engineLimits.getOrders());
-        Assertions.assertEquals(BULLETS, engineLimits.getProjectiles());
         Assertions.assertEquals(UNITS, game.getUnitSystem().requireUnitPool().getCapacity());
-        Assertions.assertEquals(0, game.getEngineGame().getUnits().getCapacity());
+        Assertions.assertEquals(0, game.getEngineGame().getPool(org.fogofwarlabs.sc4j.engine.entity.Unit.KIND).getCapacity());
+        Assertions.assertEquals(0, game.getEngineGame().getPool(Projectile.KIND).getCapacity());
     }
 
     @Test
@@ -120,14 +123,14 @@ final class GameTest {
     void create_should_serve_the_engine_systems_with_views_of_the_scr_systems() {
         org.fogofwarlabs.sc4j.engine.game.Game engineGame = Game.create(null, createMap(), 1).getEngineGame();
 
-        Assertions.assertInstanceOf(ScrEconomySystem.class, engineGame.getEconomy());
-        Assertions.assertInstanceOf(ScrSpatialIndex.class, engineGame.getSpatialIndex());
-        Assertions.assertInstanceOf(ScrVisibilitySystem.class, engineGame.getVisibility());
-        Assertions.assertInstanceOf(ScrCollisionSystem.class, engineGame.getCollision());
-        Assertions.assertInstanceOf(ScrPathfindingSystem.class, engineGame.getPathfinding());
-        Assertions.assertInstanceOf(ScrMovementSystem.class, engineGame.getMovement());
-        Assertions.assertInstanceOf(ScrCombatSystem.class, engineGame.getCombat());
-        Assertions.assertInstanceOf(ScrProductionSystem.class, engineGame.getProduction());
+        Assertions.assertInstanceOf(ScrEconomySystem.class, engineGame.getSystem(EconomySystem.KEY));
+        Assertions.assertInstanceOf(ScrSpatialIndex.class, engineGame.getSystem(SpatialIndex.KEY));
+        Assertions.assertInstanceOf(ScrVisibilitySystem.class, engineGame.getSystem(VisibilitySystem.KEY));
+        Assertions.assertInstanceOf(ScrCollisionSystem.class, engineGame.getSystem(CollisionSystem.KEY));
+        Assertions.assertInstanceOf(ScrPathfindingSystem.class, engineGame.getSystem(PathfindingSystem.KEY));
+        Assertions.assertInstanceOf(ScrMovementSystem.class, engineGame.getSystem(MovementSystem.KEY));
+        Assertions.assertInstanceOf(ScrCombatSystem.class, engineGame.getSystem(CombatSystem.KEY));
+        Assertions.assertInstanceOf(ScrProductionSystem.class, engineGame.getSystem(ProductionSystem.KEY));
     }
 
     @Test

@@ -1,6 +1,5 @@
 package org.fogofwarlabs.sc4j.scr.game.movement;
 
-import org.fogofwarlabs.sc4j.engine.movement.MovementFlags;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrFlingyTypeView;
@@ -182,7 +181,7 @@ final class UnitSlidingTest {
             Assertions.assertEquals(SATURATED_PATH_COUNTDOWN, unit.getPathRecalculationCountdown());
             Assertions.assertEquals(UNIT_POSITION, unit.getPositionX());
             Assertions.assertEquals(UNIT_POSITION, unit.getPositionY());
-            Assertions.assertEquals(MovementFlags.ORDERED, unit.getMovementFlags() & MovementFlags.ORDERED);
+            Assertions.assertEquals(FlingyMovementFlags.ORDERED, unit.getMovementFlags() & FlingyMovementFlags.ORDERED);
             Assertions.assertEquals(0, game.getRandom().getTotalRandomCounts());
         }
     }

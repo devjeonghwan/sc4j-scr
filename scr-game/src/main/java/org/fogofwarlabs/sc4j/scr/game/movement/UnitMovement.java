@@ -1,8 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.movement;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.movement.MotionStep;
-import org.fogofwarlabs.sc4j.engine.movement.MovementFlags;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrFlingyTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
@@ -104,10 +102,10 @@ public final class UnitMovement {
                                                        BYTE_MASK;
 
     /**
-     * Owns prospective motion (the engine {@link MotionStep} of the flingy algorithm), previous positions and reusable avoidance state.
+     * Owns prospective motion (the engine {@link FlingyMotionStep} of the flingy algorithm), previous positions and reusable avoidance state.
      * Coordinates are signed WORD pixels; exact positions and speed use signed fixed-point values with eight fraction bits.
      */
-    public static final class Context implements MotionStep {
+    public static final class Context implements FlingyMotionStep {
         private int sourceByte;
         private int result;
 
@@ -431,7 +429,7 @@ public final class UnitMovement {
         /**
          * Sets the movement flags before the step.
          *
-         * @param movementFlags the flags ({@link MovementFlags})
+         * @param movementFlags the flags ({@link FlingyMovementFlags})
          */
         @Override
         public void setPreMovementFlags(int movementFlags) {
@@ -454,7 +452,7 @@ public final class UnitMovement {
         /**
          * Sets the movement flags after the step, applied when the step is committed.
          *
-         * @param movementFlags the flags ({@link MovementFlags})
+         * @param movementFlags the flags ({@link FlingyMovementFlags})
          */
         @Override
         public void setPostMovementFlags(int movementFlags) {
@@ -654,7 +652,7 @@ public final class UnitMovement {
                         (unit.getStatus() & UnitStatusFlags.ISCRIPT_NO_BREAK) == 0 &&
                         !unit.isDestroyed() &&
                         (unit.getStatus() & UnitStatusFlags.IN_BUNKER) == 0 &&
-                        ((unit.getMovementFlags() & MovementFlags.ACCELERATING) != 0 || !isSpriteAtMovementDestination(unit, hiddenSprite))) {
+                        ((unit.getMovementFlags() & FlingyMovementFlags.ACCELERATING) != 0 || !isSpriteAtMovementDestination(unit, hiddenSprite))) {
                         // Clear ground elevation and illegal position flags first so stopping does not convert a stale illegal position flag into the
                         // stopped flag.
                         unit.setPathCollisionFlags((unit.getPathCollisionFlags() & INITIAL_PATH_FLAGS_KEPT) |
@@ -698,7 +696,7 @@ public final class UnitMovement {
                     int directionError = (byte) (unit.getDesiredMovementDirection() - unit.getHeading());
 
                     if (directionError >= -TURRET_FACING_TOLERANCE && directionError <= TURRET_FACING_TOLERANCE) {
-                        unit.setMovementFlags(unit.getMovementFlags() & ~MovementFlags.ORDERED);
+                        unit.setMovementFlags(unit.getMovementFlags() & ~FlingyMovementFlags.ORDERED);
                     }
 
                     if ((unit.getStatus() & UnitStatusFlags.TURRET_FOLLOWS_BASE) != 0) {
@@ -751,8 +749,8 @@ public final class UnitMovement {
                     }
 
                     int movementFlags = unit.getMovementFlags();
-                    boolean calculateMotion = (movementFlags & MovementFlags.BRAKING) != 0 ||
-                                              (atTarget && (movementFlags & MovementFlags.ACCELERATING) != 0);
+                    boolean calculateMotion = (movementFlags & FlingyMovementFlags.BRAKING) != 0 ||
+                                              (atTarget && (movementFlags & FlingyMovementFlags.ACCELERATING) != 0);
 
                     if (atTarget &&
                         (unit.getDirectionTargetX() != (unit.getPositionX() & WORD_MASK) ||
@@ -785,7 +783,7 @@ public final class UnitMovement {
 
                     atTarget = isSpriteAtMovementDestination(unit, sprite);
 
-                    if (!atTarget && (unit.getMovementFlags() & MovementFlags.BRAKING) == 0) {
+                    if (!atTarget && (unit.getMovementFlags() & FlingyMovementFlags.BRAKING) == 0) {
                         unit.setMovementState(MovementStates.START_PATH);
                     } else if (calculateMotion) {
                         return;
@@ -830,7 +828,7 @@ public final class UnitMovement {
                     unit.setMovementWaypointX(unit.getMovementDestinationX());
                     unit.setMovementWaypointY(unit.getMovementDestinationY());
                     unit.setMovementState((unit.getStatus() & UnitStatusFlags.GROUND_UNIT) != 0 &&
-                                          (unit.getMovementFlags() & MovementFlags.BRAKING) == 0
+                                          (unit.getMovementFlags() & FlingyMovementFlags.BRAKING) == 0
                                           ? MovementStates.CHECK_ILLEGAL
                                           : MovementStates.AT_REST);
                 }
@@ -869,7 +867,7 @@ public final class UnitMovement {
                         if (outsideMap || blocker != null ||
                             !this.game.getUnitPositioning().isTerrainPlacementWalkable(unitType, positionX, positionY)) {
                             if ((unit.getStatus() & (UnitStatusFlags.ORDER_NOT_INTERRUPTIBLE | UnitStatusFlags.ISCRIPT_NO_BREAK)) != 0 ||
-                                (unit.getMovementFlags() & MovementFlags.STARTING_ATTACK) != 0) {
+                                (unit.getMovementFlags() & FlingyMovementFlags.STARTING_ATTACK) != 0) {
                                 unit.setStatus(unit.getStatus() | UnitStatusFlags.COLLISION);
                             } else {
                                 if (context.unstacking.findEscape(this.game, unit, blocker)) {
@@ -888,7 +886,7 @@ public final class UnitMovement {
 
                     boolean atTarget = (short) unit.getMovementDestinationX() == positionX && (short) unit.getMovementDestinationY() == positionY;
 
-                    unit.setMovementState(atTarget || (unit.getMovementFlags() & MovementFlags.BRAKING) != 0
+                    unit.setMovementState(atTarget || (unit.getMovementFlags() & FlingyMovementFlags.BRAKING) != 0
                                           ? MovementStates.AT_REST
                                           : MovementStates.ANOTHER_PATH);
                 }
@@ -903,7 +901,7 @@ public final class UnitMovement {
 
                     boolean atTarget = isSpriteAtMovementDestination(unit, sprite);
 
-                    if (atTarget && (unit.getMovementFlags() & MovementFlags.ACCELERATING) == 0) {
+                    if (atTarget && (unit.getMovementFlags() & FlingyMovementFlags.ACCELERATING) == 0) {
                         unit.setMovementState(MovementStates.LUMP);
 
                         continue;
@@ -1006,7 +1004,7 @@ public final class UnitMovement {
                         path.setConsideredCollisionUnit(collision);
                     }
 
-                    if (UnitTargetMovement.isAtMovementTarget(unit) || (unit.getMovementFlags() & MovementFlags.BRAKING) != 0) {
+                    if (UnitTargetMovement.isAtMovementTarget(unit) || (unit.getMovementFlags() & FlingyMovementFlags.BRAKING) != 0) {
                         unit.setMovementState(MovementStates.AT_MOVE_TARGET);
 
                         continue;
@@ -1027,7 +1025,7 @@ public final class UnitMovement {
                         continue;
                     }
 
-                    if (UnitTargetMovement.isAtMovementTarget(unit) || (unit.getMovementFlags() & MovementFlags.BRAKING) != 0) {
+                    if (UnitTargetMovement.isAtMovementTarget(unit) || (unit.getMovementFlags() & FlingyMovementFlags.BRAKING) != 0) {
                         unit.setMovementState(MovementStates.AT_MOVE_TARGET);
                     } else if (unit.getTargetHeading() ==
                                FlingyMotionUtils.calculateDirection(unit.getMovementWaypointX() - unit.getPositionX(),
@@ -1335,7 +1333,7 @@ public final class UnitMovement {
             unit.setMovementTargetUnit(null);
             unit.setMovementWaypointX(positionX);
             unit.setMovementWaypointY(positionY);
-            unit.setMovementFlags(unit.getMovementFlags() & ~MovementFlags.BRAKING | MovementFlags.ORDERED);
+            unit.setMovementFlags(unit.getMovementFlags() & ~FlingyMovementFlags.BRAKING | FlingyMovementFlags.ORDERED);
         }
 
         this.game.getUnitPointMovement().stop(unit);
@@ -1465,7 +1463,7 @@ public final class UnitMovement {
             nextState = subunit ? MovementStates.TURRET : MovementStates.BUILDING_TURRET;
         } else if ((pathCollisionFlags & UnitInitializer.GROUND_ELEVATION_PATH_FLAG) == 0) {
             nextState = MovementStates.LUMP;
-        } else if ((unit.getMovementFlags() & MovementFlags.ACCELERATING) != 0 || !isSpriteAtMovementDestination(unit, sprite)) {
+        } else if ((unit.getMovementFlags() & FlingyMovementFlags.ACCELERATING) != 0 || !isSpriteAtMovementDestination(unit, sprite)) {
             nextState = MovementStates.LUMP_WANNABE;
         } else {
             nextState = MovementStates.LUMP;
@@ -1504,7 +1502,7 @@ public final class UnitMovement {
             unit.setMovementDestinationY(targetY);
             unit.setMovementWaypointX(targetX);
             unit.setMovementWaypointY(targetY);
-            unit.setMovementFlags(unit.getMovementFlags() & ~MovementFlags.BRAKING | MovementFlags.ORDERED);
+            unit.setMovementFlags(unit.getMovementFlags() & ~FlingyMovementFlags.BRAKING | FlingyMovementFlags.ORDERED);
             unit.setMovementTargetUnit(null);
             unit.setStatus(unit.getStatus() | UnitStatusFlags.IMMOVABLE);
         }

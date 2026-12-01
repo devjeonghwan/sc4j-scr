@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.unit.finder;
 
-import org.fogofwarlabs.sc4j.engine.movement.StandardMotionStep;
 import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
+import org.fogofwarlabs.sc4j.scr.game.movement.StandardFlingyMotionStep;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.jetbrains.annotations.NotNull;
@@ -82,7 +82,7 @@ final class FlyerRepulsionTest {
         Assertions.assertThrows(IllegalStateException.class, () -> repulsion.updateCell(unit, random, false, CELL_SIZE, CELL_SIZE));
         Assertions.assertThrows(IllegalStateException.class, () -> repulsion.register(unit, random));
         Assertions.assertThrows(IllegalStateException.class, () -> repulsion.unregister(unit));
-        Assertions.assertThrows(IllegalStateException.class, () -> repulsion.apply(new StandardMotionStep(), unit, MAP_SIZE, MAP_SIZE));
+        Assertions.assertThrows(IllegalStateException.class, () -> repulsion.apply(new StandardFlingyMotionStep(), unit, MAP_SIZE, MAP_SIZE));
     }
 
     @Test

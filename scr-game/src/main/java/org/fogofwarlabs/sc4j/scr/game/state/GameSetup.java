@@ -7,7 +7,6 @@ import org.fogofwarlabs.sc4j.scr.core.GameSettings;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqArchive;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
-import org.fogofwarlabs.sc4j.scr.game.path.PathPool;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
@@ -289,24 +288,6 @@ public final class GameSetup {
         return new Builder(gameData, map, randomSeed).build();
     }
 
-    /**
-     * Creates an {@link EngineLimits} instance with the engine pool sizes of seven native pool limits: units, sprites, images, orders and
-     * bullets (the projectiles) from the limits, and the fixed path record count. The two sprite effect limits stay SC:R limits.
-     *
-     * @param limits the seven pool limits in native field order
-     * @return the created {@link EngineLimits} instance
-     * @throws IllegalArgumentException if a limit is outside the engine range
-     */
-    public static @NotNull EngineLimits createEngineLimits(int @NotNull [] limits) {
-        return new EngineLimits.Builder().setUnits(limits[UNIT_LIMIT])
-                                         .setSprites(limits[SPRITE_LIMIT])
-                                         .setImages(limits[IMAGE_LIMIT])
-                                         .setOrders(limits[ORDER_LIMIT])
-                                         .setPaths(PathPool.RECORD_COUNT)
-                                         .setProjectiles(limits[BULLET_LIMIT])
-                                         .build();
-    }
-
     private static @NotNull ControllerKind getControllerKind(int playerType) {
         return switch (playerType) {
             case PlayerTypes.HUMAN, PlayerTypes.EITHER_PREFER_HUMAN, PlayerTypes.OBSERVER, PlayerTypes.PLAYER_LEFT -> ControllerKind.HUMAN;
@@ -479,8 +460,8 @@ public final class GameSetup {
     /**
      * Creates an engine {@link org.fogofwarlabs.sc4j.engine.game.GameSetup} instance for the game created from this setup: a map
      * reference without name or digest (the SC:R map is this setup's {@link GameMap}), a player slot for every player record whose type
-     * is neither none nor closed, the random seed as its seed, the pool sizes of the limits
-     * ({@code null} when the game creates no pools) and this setup as the value of {@link #OPTION}.
+     * is neither none nor closed, the random seed as its seed, the
+     * {@link PlayerTable#PLAYER_SLOTS} player slots of the SC:R rules and this setup as the value of {@link #OPTION}.
      *
      * @return the created engine {@link org.fogofwarlabs.sc4j.engine.game.GameSetup} instance
      */
@@ -498,8 +479,7 @@ public final class GameSetup {
         }
 
         return setup.setSeed(this.randomSeed)
-                    .setLimits(
-this.limits == null ? null : createEngineLimits(this.limits))
+                    .setPlayerCount(PlayerTable.PLAYER_SLOTS)
                     .setOptions(new GameOptions.Builder().set(OPTION, this).build())
                     .build();
     }

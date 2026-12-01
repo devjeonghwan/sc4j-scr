@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger;
 
+import org.fogofwarlabs.sc4j.base.collection.FrozenSlotTable;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.trigger.TriggerRegistry;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
@@ -237,37 +237,37 @@ public final class TriggerConditions {
      * Creates the frozen condition registry with the built-in condition handlers, one slot per condition type. Types {@code 24} and above
      * do not hold.
      *
-     * @return the created {@link TriggerRegistry} instance
+     * @return the created {@link FrozenSlotTable} instance
      */
-    static @NotNull TriggerRegistry<ScrTriggerCondition> createRegistry() {
-        TriggerRegistry<ScrTriggerCondition> registry = new TriggerRegistry<>(TriggerConditionIds.COUNT);
+    static @NotNull FrozenSlotTable<ScrTriggerCondition> createRegistry() {
+        FrozenSlotTable<ScrTriggerCondition> registry = new FrozenSlotTable<>(TriggerConditionIds.COUNT);
         // Mission Briefing and Never share the return-zero handler.
         ScrTriggerCondition never = (context, condition) -> false;
         ScrTriggerCondition superlative = TriggerConditions::compareWithActivePlayers;
 
-        registry.register(TriggerConditionIds.COUNTDOWN_TIMER, TriggerConditions::testCountdownTimer);
-        registry.register(TriggerConditionIds.COMMAND, TriggerConditions::testCommand);
-        registry.register(TriggerConditionIds.BRING, TriggerConditions::testBring);
-        registry.register(TriggerConditionIds.ACCUMULATE, TriggerConditions::testAccumulate);
-        registry.register(TriggerConditionIds.KILL, TriggerConditions::testKill);
+        registry.set(TriggerConditionIds.COUNTDOWN_TIMER, TriggerConditions::testCountdownTimer);
+        registry.set(TriggerConditionIds.COMMAND, TriggerConditions::testCommand);
+        registry.set(TriggerConditionIds.BRING, TriggerConditions::testBring);
+        registry.set(TriggerConditionIds.ACCUMULATE, TriggerConditions::testAccumulate);
+        registry.set(TriggerConditionIds.KILL, TriggerConditions::testKill);
 
         for (int type = TriggerConditionIds.COMMAND_THE_MOST; type <= TriggerConditionIds.MOST_RESOURCES; type++) {
-            registry.register(type, superlative);
+            registry.set(type, superlative);
         }
 
-        registry.register(TriggerConditionIds.SWITCH, TriggerConditions::testSwitch);
-        registry.register(TriggerConditionIds.ELAPSED_TIME, TriggerConditions::testElapsedTime);
-        registry.register(TriggerConditionIds.MISSION_BRIEFING, never);
-        registry.register(TriggerConditionIds.OPPONENTS, TriggerConditions::testOpponents);
-        registry.register(TriggerConditionIds.DEATHS, TriggerConditions::testDeaths);
+        registry.set(TriggerConditionIds.SWITCH, TriggerConditions::testSwitch);
+        registry.set(TriggerConditionIds.ELAPSED_TIME, TriggerConditions::testElapsedTime);
+        registry.set(TriggerConditionIds.MISSION_BRIEFING, never);
+        registry.set(TriggerConditionIds.OPPONENTS, TriggerConditions::testOpponents);
+        registry.set(TriggerConditionIds.DEATHS, TriggerConditions::testDeaths);
 
         for (int type = TriggerConditionIds.COMMAND_THE_LEAST; type <= TriggerConditionIds.LEAST_RESOURCES; type++) {
-            registry.register(type, superlative);
+            registry.set(type, superlative);
         }
 
-        registry.register(TriggerConditionIds.SCORE, TriggerConditions::testScore);
-        registry.register(TriggerConditionIds.ALWAYS, (context, condition) -> true);
-        registry.register(TriggerConditionIds.NEVER, never);
+        registry.set(TriggerConditionIds.SCORE, TriggerConditions::testScore);
+        registry.set(TriggerConditionIds.ALWAYS, (context, condition) -> true);
+        registry.set(TriggerConditionIds.NEVER, never);
         registry.freeze();
 
         return registry;
@@ -299,16 +299,16 @@ public final class TriggerConditions {
                                          int comparison,
                                          int resourceType,
                                          int mask) {
-        TriggerRegistry<ScrTriggerCondition> registry = context.getConditionRegistry();
+        FrozenSlotTable<ScrTriggerCondition> registry = context.getConditionRegistry();
 
-        if (conditionType >= registry.getCount()) {
+        if (conditionType >= registry.getSlotCount()) {
             return false;
         }
 
         ScrTriggerCondition condition = registry.find(conditionType);
 
         if (condition == null) {
-            throw Exceptions.newIllegalStateException("Every condition below {0} is dispatched above: {1}", registry.getCount(), conditionType);
+            throw Exceptions.newIllegalStateException("Every condition below {0} is dispatched above: {1}", registry.getSlotCount(), conditionType);
         }
 
         TriggerConditionOperands operands = context.conditionOperands;

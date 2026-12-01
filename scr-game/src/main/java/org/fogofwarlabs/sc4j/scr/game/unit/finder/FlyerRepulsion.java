@@ -1,8 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.game.unit.finder;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.movement.MotionStep;
 import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
+import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMotionStep;
 import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMotionUtils;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.jetbrains.annotations.NotNull;
@@ -250,7 +250,7 @@ final class FlyerRepulsion {
      * @return {@code true} if crowding displaced the step, {@code false} otherwise
      * @throws IllegalStateException if the grid is not allocated or the unit's cell lies outside it
      */
-    boolean apply(@NotNull MotionStep step, @NotNull Unit unit, int mapWidth, int mapHeight) {
+    boolean apply(@NotNull FlingyMotionStep step, @NotNull Unit unit, int mapWidth, int mapHeight) {
         if (!this.rules.isRepulsionFlyer(unit) || this.rules.isRepulsionHeld(unit)) {
             return false;
         }

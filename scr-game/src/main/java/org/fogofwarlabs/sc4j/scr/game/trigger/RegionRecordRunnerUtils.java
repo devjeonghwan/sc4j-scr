@@ -1,6 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger;
 
-import org.fogofwarlabs.sc4j.engine.trigger.TriggerRegistry;
+import org.fogofwarlabs.sc4j.base.collection.FrozenSlotTable;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicAddressSpace;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicRegion;
 import org.jetbrains.annotations.NotNull;
@@ -325,11 +325,11 @@ final class RegionRecordRunnerUtils {
      * @return {@code true} if the actions can run in place, {@code false} otherwise
      */
     private static boolean canRunInPlace(@NotNull TriggerContext context, @NotNull ClassicRegion region, int offset, int first) {
-        TriggerRegistry<ScrTriggerAction> actions = context.getActionRegistry();
+        FrozenSlotTable<ScrTriggerAction> actions = context.getActionRegistry();
 
         if (actions.find(TriggerActionIds.SET_DEATHS) != TriggerActionsUtils.SET_DEATHS ||
             actions.find(TriggerActionIds.PRESERVE_TRIGGER) != TriggerActionsUtils.PRESERVE_TRIGGER ||
-            actions.getCount() != TriggerActionIds.FIRST_WITHOUT_HANDLER) {
+            actions.getSlotCount() != TriggerActionIds.FIRST_WITHOUT_HANDLER) {
             return false;
         }
 

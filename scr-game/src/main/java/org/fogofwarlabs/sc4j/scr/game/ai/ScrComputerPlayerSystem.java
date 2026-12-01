@@ -32,7 +32,7 @@ public final class ScrComputerPlayerSystem implements ComputerPlayerSystem {
      * @throws IllegalStateException if the game's computer player system is not the SC:R one
      */
     public static @NotNull ScrComputerPlayerSystem of(org.fogofwarlabs.sc4j.engine.game.@NotNull Game game) {
-        if (!(game.getComputerPlayers() instanceof ScrComputerPlayerSystem computerPlayers)) {
+        if (!(game.getSystem(ComputerPlayerSystem.KEY) instanceof ScrComputerPlayerSystem computerPlayers)) {
             throw Exceptions.newIllegalStateException("The game has no SC:R computer player system.");
         }
 
@@ -82,7 +82,7 @@ public final class ScrComputerPlayerSystem implements ComputerPlayerSystem {
      */
     @Override
     public void attach(org.fogofwarlabs.sc4j.engine.game.@NotNull Game game) {
-        this.game = game.getModSystem(Game.SYSTEM_KEY);
+        this.game = game.getSystem(Game.SYSTEM_KEY);
     }
 
     /**

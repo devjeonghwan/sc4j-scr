@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.content;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
+import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.content.type.UpgradeType;
 import org.jetbrains.annotations.NotNull;
 
@@ -17,7 +17,7 @@ public final class ScrUpgrades {
      */
     public static final int COUNT = 61;
     /**
-     * The upgrades.dat entry that names no upgrade type, stored as {@link ContentType#NO_INDEX} in the engine tables.
+     * The upgrades.dat entry that names no upgrade type, stored as {@link TypeRegistry#NO_INDEX} in the engine reference columns.
      */
     public static final int NATIVE_NONE = 61;
 
@@ -297,7 +297,7 @@ public final class ScrUpgrades {
     }
 
     private static @NotNull UpgradeType create(int nativeId, @NotNull String debugName) {
-        UpgradeType type = new UpgradeType(debugName);
+        UpgradeType type = new UpgradeType(ScrContentIds.of(debugName));
 
         TYPES[nativeId] = type;
 
