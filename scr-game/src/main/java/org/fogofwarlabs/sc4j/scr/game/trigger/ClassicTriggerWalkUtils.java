@@ -27,7 +27,7 @@ final class ClassicTriggerWalkUtils {
      * @param context the trigger context
      * @return the classic trigger lists, or {@code null} when the extended Deaths operations are not that address space (a supplied memory model walks the running-trigger lists instead)
      */
-    static @Nullable ClassicTriggerMirror getMirror(@NotNull TriggerContext context) {
+    static @Nullable ClassicTriggerMirror getMirror(@NotNull ScrTriggerContext context) {
         return ExtendedDeathsUtils.getExtendedDeathsOperations(context) instanceof ClassicAddressSpace ? context.triggerMirror : null;
     }
 
@@ -40,7 +40,7 @@ final class ClassicTriggerWalkUtils {
      * @param mirror  the classic trigger lists of the context ({@link #getMirror})
      * @param player  the list owner
      */
-    static void evaluateMirroredPlayer(@NotNull TriggerContext context, @NotNull ClassicTriggerMirror mirror, int player) {
+    static void evaluateMirroredPlayer(@NotNull ScrTriggerContext context, @NotNull ClassicTriggerMirror mirror, int player) {
         ClassicAddressSpace space = (ClassicAddressSpace) ExtendedDeathsUtils.getExtendedDeathsOperations(context);
         int link = mirror.getFirstLink(player);
         int recordIndex = 0;

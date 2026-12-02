@@ -1,5 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.game.combat;
 
+import org.fogofwarlabs.sc4j.engine.entity.Projectile;
+import org.fogofwarlabs.sc4j.engine.entity.pool.EntityAllocator;
+import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrWeaponIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
@@ -16,14 +19,17 @@ import org.fogofwarlabs.sc4j.scr.game.terrain.GameMapScenario;
 import org.fogofwarlabs.sc4j.scr.game.terrain.MapTileFlags;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
+import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.util.stream.IntStream;
 
 /**
  * Checks the projectile list updates, the Halo Rockets creation limit and the cover tile of the miss chance of {@link ProjectilePhase}, the
- * unsigned halt distance test of a fast bullet, the creation of a bullet with given target, flingy entry and heading, and its detonation.
+ * unsigned halt distance test of a fast bullet, the creation of a bullet with given target, flingy entry and heading, and its detonation, and
+ * the bullets as the slots of an engine projectile pool in the native free-list order.
  */
 final class ProjectilePhaseTest {
     /**
@@ -109,6 +115,13 @@ final class ProjectilePhaseTest {
     private static final int GIVEN_TARGET_Y = 260;
     private static final int GIVEN_HEADING = 96;
     private static final int DYING_STATE = 5;
+    /**
+     * A small bullet capacity, its native free-list order and the entries a free-list commit adds to it, with their order.
+     */
+    private static final int SMALL_BULLET_CAPACITY = 4;
+    private static final int @NotNull [] SMALL_FREE_ORDER = {0, 3, 2, 1};
+    private static final int ADDED_CHAIN_LENGTH = 2;
+    private static final int @NotNull [] ADDED_FREE_ORDER = {4, 6, 5};
 
     @Test
     void bullet_and_flingy_updates_require_established_lists_and_context() {
@@ -366,5 +379,34 @@ final class ProjectilePhaseTest {
 
             Assertions.assertEquals(damaged, target.getHitPoints(), "a dying bullet stays as it is");
         }
+    }
+
+    @Test
+    void the_bullets_are_the_slots_of_an_engine_projectile_pool_in_the_native_free_order() {
+        EntityAllocator<Projectile> allocator = BulletPoolLayout.createAllocator();
+        ProjectilePhase.Context context = new ProjectilePhase.Context(allocator, SMALL_BULLET_CAPACITY);
+        EntityPool<Projectile> pool = allocator.getPool();
+
+        Assertions.assertEquals(SMALL_BULLET_CAPACITY, pool.getCapacity());
+
+        for (int index = 0; index < SMALL_BULLET_CAPACITY; index++) {
+            Assertions.assertSame(pool.get(index), context.getBullet(index));
+            Assertions.assertEquals(index, context.getBullet(index).getIndex());
+        }
+
+        Assertions.assertArrayEquals(SMALL_FREE_ORDER, readFreeOrder(context));
+        Assertions.assertSame(pool.getFirstFree(), context.getBullet(context.getFirstFree()));
+
+        int first = context.expandFreeList(ADDED_CHAIN_LENGTH);
+
+        Assertions.assertEquals(SMALL_BULLET_CAPACITY, first);
+        Assertions.assertEquals(SMALL_BULLET_CAPACITY + ADDED_CHAIN_LENGTH + 1, pool.getCapacity());
+        Assertions.assertArrayEquals(ADDED_FREE_ORDER, readFreeOrder(context));
+        Assertions.assertSame(pool.getFirstFree(), context.getBullet(first));
+        Assertions.assertThrows(IllegalStateException.class, () -> new ProjectilePhase.Context(allocator, SMALL_BULLET_CAPACITY));
+    }
+
+    private static int @NotNull [] readFreeOrder(ProjectilePhase.@NotNull Context context) {
+        return IntStream.iterate(context.getFirstFree(), index -> index >= 0, context::getNext).toArray();
     }
 }

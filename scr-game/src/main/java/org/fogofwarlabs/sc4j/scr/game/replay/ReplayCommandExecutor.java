@@ -12,7 +12,7 @@ import org.fogofwarlabs.sc4j.scr.game.session.LiveGame;
 import org.fogofwarlabs.sc4j.scr.game.session.PauseNotice;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameEnd;
-import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerContext;
+import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -74,7 +74,7 @@ public final class ReplayCommandExecutor implements ReplayCommandHandler {
      * @throws IllegalStateException if the game has no trigger context, which holds the network session BYTE
      */
     public static void restartGame(@NotNull Game game) {
-        TriggerContext triggers = game.getTriggerContext();
+        ScrTriggerContext triggers = game.getTriggerContext();
 
         if (triggers == null) {
             throw Exceptions.newIllegalStateException("Restart Game requires the trigger context.");
@@ -477,7 +477,7 @@ public final class ReplayCommandExecutor implements ReplayCommandHandler {
      * @throws UnsupportedOperationException if the game is a multiplayer session
      */
     void pauseOrResume(@NotNull Game game, int slot, boolean pause) {
-        TriggerContext triggers = game.getTriggerContext();
+        ScrTriggerContext triggers = game.getTriggerContext();
 
         if (triggers == null) {
             throw Exceptions.newIllegalStateException("Pause commands require the trigger context.");

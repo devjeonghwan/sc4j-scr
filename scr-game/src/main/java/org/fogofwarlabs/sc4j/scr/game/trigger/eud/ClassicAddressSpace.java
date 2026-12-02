@@ -15,7 +15,7 @@ import org.fogofwarlabs.sc4j.scr.game.sprite.SpritePool;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerSystem;
-import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerContext;
+import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerModifiers;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.*;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.unit.ClassicSpriteTableRegion;
@@ -218,7 +218,7 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
         private final @Nullable PlayerUpgrades upgrades;
         private final @Nullable PlayerRelations relations;
         private final @Nullable UnitSelection selection;
-        private final @Nullable TriggerContext triggers;
+        private final @Nullable ScrTriggerContext triggers;
 
         private @Nullable GameMap map;
         private @Nullable LocalView view;
@@ -236,7 +236,7 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
          * @param relations  the player relations, or {@code null}
          * @param selection  the player selections, or {@code null}
          */
-        GameDataRegion(@Nullable TriggerContext triggers,
+        GameDataRegion(@Nullable ScrTriggerContext triggers,
                        @NotNull PlayerScores scores,
                        @Nullable UnitAccounting accounting,
                        @Nullable Player @Nullable [] players,
@@ -316,7 +316,7 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
                 return this.upgrades.readContextByte(offset);
             }
 
-            if (this.triggers != null && TriggerContext.hasGameDataOffset(offset)) {
+            if (this.triggers != null && ScrTriggerContext.hasGameDataOffset(offset)) {
                 return this.triggers.readGameDataByte(offset);
             }
 
@@ -362,7 +362,7 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
                 return;
             }
 
-            if (this.triggers != null && TriggerContext.hasGameDataOffset(offset)) {
+            if (this.triggers != null && ScrTriggerContext.hasGameDataOffset(offset)) {
                 this.triggers.writeGameDataByte(offset, value);
 
                 return;
@@ -400,7 +400,7 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
                 if (this.fields != null && GameContextFields.isRepresentedOffset(offset + index) ||
                     this.technology != null && PlayerTechnology.hasContextOffset(offset + index) ||
                     this.upgrades != null && PlayerUpgrades.hasContextOffset(offset + index) ||
-                    this.triggers != null && TriggerContext.hasGameDataOffset(offset + index) ||
+                    this.triggers != null && ScrTriggerContext.hasGameDataOffset(offset + index) ||
                     this.relations != null && PlayerRelations.hasContextOffset(offset + index) ||
                     this.selection != null && UnitSelection.hasContextOffset(offset + index) ||
                     this.players != null && offset + index >= VICTORY_STATE_OFFSET &&
@@ -741,7 +741,7 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
      * @param lines      the displayed message lines of the world
      * @return the created {@link ClassicAddressSpace} instance
      */
-    public static @NotNull ClassicAddressSpace create(@Nullable TriggerContext triggers,
+    public static @NotNull ClassicAddressSpace create(@Nullable ScrTriggerContext triggers,
                                                       @NotNull PlayerScores scores,
                                                       @Nullable UnitAccounting accounting,
                                                       @Nullable Player @Nullable [] players,
@@ -781,7 +781,7 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
      * @throws UnsupportedOperationException if the world has no unit accounting
      * @throws NullPointerException          if the world was built without game data
      */
-    public static @NotNull ClassicAddressSpace create(@Nullable TriggerContext triggers, @NotNull Game world) {
+    public static @NotNull ClassicAddressSpace create(@Nullable ScrTriggerContext triggers, @NotNull Game world) {
         Player[] players = new Player[PlayerTable.PLAYER_SLOTS];
 
         for (int player = 0; player < PlayerTable.PLAYER_SLOTS; player++) {

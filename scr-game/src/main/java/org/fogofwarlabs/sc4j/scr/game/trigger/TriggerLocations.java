@@ -126,7 +126,7 @@ public final class TriggerLocations {
      * rectangle to zero keeping its extent, and a right or bottom edge at or beyond the map pixel extent moves it back to
      * end at the last pixel. Move Location moves its destination location here.
      *
-     * @param location the location, one of the game's trigger locations ({@link TriggerContext#getLocation})
+     * @param location the location, one of the game's trigger locations ({@link ScrTriggerContext#getLocation})
      * @param centerX  the new horizontal center
      * @param centerY  the new vertical center
      */
@@ -181,7 +181,7 @@ public final class TriggerLocations {
      * @throws NullPointerException          if the world was built without game data
      * @throws IllegalStateException         if the terrain tileset cannot be read
      */
-    @Nullable Unit findLocationUnit(@NotNull TriggerContext context, int unitType, int selector, int location) {
+    @Nullable Unit findLocationUnit(@NotNull ScrTriggerContext context, int unitType, int selector, int location) {
         UnitSpatialIndex spatial = this.game.getUnitSystem().getUnitSpatialIndex();
 
         if (spatial == null) {
@@ -225,7 +225,7 @@ public final class TriggerLocations {
      * @param checkElevation {@code true} to apply the elevation filter
      * @return {@code true} if the unit, its powerup or a loaded unit matches, {@code false} otherwise
      */
-    private boolean matchesLocationSearch(@NotNull TriggerContext context,
+    private boolean matchesLocationSearch(@NotNull ScrTriggerContext context,
                                           @NotNull ScrUnitTypeView units,
                                           @NotNull TerrainTileset tileset,
                                           @NotNull Unit unit,
@@ -288,7 +288,7 @@ public final class TriggerLocations {
      * @throws UnsupportedOperationException if the game has no unit spatial index
      * @throws NullPointerException          if the world was built without game data
      */
-    int @NotNull [] findLocationUnits(@NotNull TriggerContext context, int location) {
+    int @NotNull [] findLocationUnits(@NotNull ScrTriggerContext context, int location) {
         UnitSpatialIndex spatial = this.game.getUnitSystem().getUnitSpatialIndex();
 
         if (spatial == null) {

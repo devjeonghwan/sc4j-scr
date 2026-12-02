@@ -22,7 +22,7 @@ import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameContext;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.trigger.TransmissionPortraitTimer;
-import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerContext;
+import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -718,7 +718,7 @@ public final class ReplayRuntime {
                 game.getInterfaceLink().getLocalInterface().setMouseButtons(0);
             }
 
-            TriggerContext triggers = this.startup.createTriggers(new byte[PlayerTable.PLAYABLE_PLAYER_SLOTS], 0);
+            ScrTriggerContext triggers = this.startup.createTriggers(new byte[PlayerTable.PLAYABLE_PLAYER_SLOTS], 0);
             ReplayFrameRunner frameRunner = new ReplayFrameRunner(game,
                                                                   frame,
                                                                   units,

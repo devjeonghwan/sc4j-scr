@@ -182,7 +182,7 @@ final class ClientSettingsTest {
 
         store.getEngineSettings().set(EngineSettings.VSYNC, "adaptive");
 
-        ClientOptions fromOptions = ClientOptions.parse(new String[0], layout, store);
+        ClientOptions fromOptions = ClientLaunchScenario.createOptions(layout, store);
 
         Assertions.assertEquals(GraphicsSettings.Vsync.ADAPTIVE, fromOptions.getGraphicsSettings().getVsync());
         Assertions.assertEquals(144, fromOptions.getGraphicsSettings().getFrameRateLimit());
@@ -192,10 +192,10 @@ final class ClientSettingsTest {
         Assertions.assertEquals("koKR", fromOptions.getLocale());
         Assertions.assertSame(store, fromOptions.getOptionStore());
 
-        ClientOptions overridden = ClientOptions.parse(new String[]{"--vsync", "off", "--max-fps", "60",
-                                                                    "--hd-skin", "default", "--renderer", "classic",
-                                                                    "--audio", "remastered",
-                                                                    "--locale", "enUS"}, layout, store);
+        ClientOptions overridden = ClientLaunchScenario.createOptions(layout, store, "--vsync", "off", "--max-fps", "60",
+                                                                      "--hd-skin", "default", "--renderer", "classic",
+                                                                      "--audio", "remastered",
+                                                                      "--locale", "enUS");
 
         Assertions.assertEquals(GraphicsSettings.Vsync.OFF, overridden.getGraphicsSettings().getVsync());
         Assertions.assertEquals(60, overridden.getGraphicsSettings().getFrameRateLimit());
@@ -204,7 +204,7 @@ final class ClientSettingsTest {
         Assertions.assertEquals(SoundPathResolver.AudioSet.REMASTERED, overridden.getAudioSet());
         Assertions.assertEquals("enUS", overridden.getLocale());
 
-        ClientOptions none = ClientOptions.parse(new String[0], layout, null);
+        ClientOptions none = ClientLaunchScenario.createOptions(layout, null);
 
         Assertions.assertNull(none.getHdSkin());
         Assertions.assertEquals(SoundPathResolver.AudioSet.REMASTERED, none.getAudioSet());
@@ -218,18 +218,18 @@ final class ClientSettingsTest {
 
         Assertions.assertEquals("games/SC", ClientSettings.load(store.getOptions()).getDataDirectory());
 
-        ClientOptions fromOptions = ClientOptions.parse(new String[0], layout, store);
+        ClientOptions fromOptions = ClientLaunchScenario.createOptions(layout, store);
 
         Assertions.assertEquals(fromOptions.getInstallLayout().getRoot().resolve("games").resolve("SC"), fromOptions.getGameDirectory());
         Assertions.assertEquals("option paths.data", fromOptions.getDataDirectory().getSource());
 
-        ClientOptions overridden = ClientOptions.parse(new String[]{"--data", "other"}, layout, store);
+        ClientOptions overridden = ClientLaunchScenario.createOptions(layout, store, "--data", "other");
 
         Assertions.assertEquals(overridden.getInstallLayout().getRoot().resolve("other"), overridden.getGameDirectory());
         Assertions.assertEquals("--data", overridden.getDataDirectory().getSource());
 
         // Without --data or paths.data: -Dsc4j.data (set by the build for tests) or <install root>/data.
-        ClientOptions none = ClientOptions.parse(new String[0], layout, null);
+        ClientOptions none = ClientLaunchScenario.createOptions(layout, null);
         String property = System.getProperty(InstallLayout.DATA_PROPERTY, "");
         Path expectedDirectory = property.isBlank() ? none.getInstallLayout().getRoot().resolve("data") : Path.of(property);
 

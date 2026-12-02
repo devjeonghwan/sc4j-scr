@@ -1,8 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.configuration;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.base.log.LogLevel;
-import org.fogofwarlabs.sc4j.scr.data.format.casc.SoundPathResolver;
 import org.fogofwarlabs.sc4j.scr.render.hd.HdRenderAssets;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -20,8 +18,6 @@ public final class ClientValuesUtils {
      * The highest frame rate limit; {@code 0} means no limit.
      */
     static final int MAXIMUM_FRAME_RATE_LIMIT = 1000;
-
-    private static final @NotNull String LOCALE_PATTERN = "[A-Za-z]{4}";
 
     /**
      * The message of a numeric option whose value is not a number: the option, then the value.
@@ -74,90 +70,6 @@ public final class ClientValuesUtils {
             case "carbot" -> "Carbot";
             default -> null;
         };
-    }
-
-    /**
-     * Parses the sound set from an option or settings value.
-     *
-     * @param name  the option or settings key reported for invalid input
-     * @param value the supplied value
-     * @return the sound set of {@code remastered} or {@code classic}
-     * @throws IllegalArgumentException if the value is not supported
-     */
-    static SoundPathResolver.@NotNull AudioSet parseAudioSet(@NotNull String name, @Nullable Object value) {
-        return parseChoice(name, value, "remastered", "classic").equals("classic")
-               ? SoundPathResolver.AudioSet.CLASSIC
-               : SoundPathResolver.AudioSet.REMASTERED;
-    }
-
-    /**
-     * Parses an {@code on}/{@code off} switch from an option or settings value.
-     *
-     * @param name  the option or settings key reported for invalid input
-     * @param value the supplied value
-     * @return {@code true} if the value is {@code on}, {@code false} otherwise
-     * @throws IllegalArgumentException if the value is not supported
-     */
-    static boolean parseOnOff(@NotNull String name, @Nullable Object value) {
-        return parseChoice(name, value, "on", "off").equals("on");
-    }
-
-    /**
-     * Parses the log threshold from an option or settings value.
-     *
-     * @param name  the option or settings key reported for invalid input
-     * @param value the supplied value
-     * @return the log threshold of {@code error}, {@code warn}, {@code info}, {@code debug}, {@code trace} or {@code off}
-     * @throws IllegalArgumentException if the value is not supported
-     */
-    static @NotNull LogLevel parseLogLevel(@NotNull String name, @Nullable Object value) {
-        LogLevel level = value instanceof String text ? LogLevel.parse(text) : null;
-
-        if (level == null) {
-            throw Exceptions.newIllegalArgumentException("{0} must be one of error, warn, info, debug, trace, off.", name);
-        }
-
-        return level;
-    }
-
-    /**
-     * Parses the game locale from an option or settings value.
-     *
-     * @param name  the option or settings key reported for invalid input
-     * @param value the supplied value
-     * @return the four-letter locale code, such as {@code koKR}
-     * @throws IllegalArgumentException if the value is not supported
-     */
-    static @NotNull String parseLocale(@NotNull String name, @Nullable Object value) {
-        if (!(value instanceof String text) || !text.matches(LOCALE_PATTERN)) {
-            throw Exceptions.newIllegalArgumentException("{0} must be a locale such as \"koKR\".", name);
-        }
-
-        return text;
-    }
-
-    /**
-     * Parses the frame rate limit from an option or settings value.
-     *
-     * @param name  the option or settings key reported for invalid input
-     * @param value the supplied value
-     * @return the frame rate limit, {@code 0} through {@link #MAXIMUM_FRAME_RATE_LIMIT}
-     * @throws IllegalArgumentException if the value is not supported
-     */
-    static int parseFrameRateLimit(@NotNull String name, @Nullable Object value) {
-        long limit;
-
-        try {
-            limit = value instanceof Long number ? number : value instanceof String text ? Long.parseLong(text.trim()) : -1;
-        } catch (NumberFormatException exception) {
-            limit = -1;
-        }
-
-        if (limit < 0 || limit > MAXIMUM_FRAME_RATE_LIMIT) {
-            throw Exceptions.newIllegalArgumentException("{0} must be a number from 0 to {1}.", name, MAXIMUM_FRAME_RATE_LIMIT);
-        }
-
-        return (int) limit;
     }
 
     /**

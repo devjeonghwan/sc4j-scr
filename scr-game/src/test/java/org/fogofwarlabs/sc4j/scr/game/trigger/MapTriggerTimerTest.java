@@ -86,10 +86,10 @@ final class MapTriggerTimerTest {
      * @param players   the initialized player slots
      * @return the initialized trigger context
      */
-    private static @NotNull TriggerContext createContext(@NotNull PlayerRelations relations,
-                                                         byte @NotNull [] records,
-                                                         @NotNull Player @NotNull [] players) {
-        TriggerContext context = new TriggerContext();
+    private static @NotNull ScrTriggerContext createContext(@NotNull PlayerRelations relations,
+                                                            byte @NotNull [] records,
+                                                            @NotNull Player @NotNull [] players) {
+        ScrTriggerContext context = new ScrTriggerContext();
 
         context.initializeClassicPlayerRecords(players);
         context.loadRecords(records);
@@ -134,7 +134,7 @@ final class MapTriggerTimerTest {
         expired.put(TriggerRecordCodec.OWNERS_OFFSET, (byte) 1);
 
         Player[] players = createPlayers(types);
-        TriggerContext context = createContext(new PlayerRelations(types, false, false, false), records, players);
+        ScrTriggerContext context = createContext(new PlayerRelations(types, false, false, false), records, players);
 
         ScrTriggerSystem.update(context, FRAME_DURATION, REPLAY_GAME, 0, 0);
         ScrTriggerSystem.update(context, FRAME_DURATION, REPLAY_GAME, 0, 0);
@@ -170,7 +170,7 @@ final class MapTriggerTimerTest {
         selectors.put(TriggerRecordCodec.OWNERS_OFFSET, (byte) 1);
 
         Player[] players = createPlayers(types);
-        TriggerContext context = createContext(relations, records, players);
+        ScrTriggerContext context = createContext(relations, records, players);
 
         ScrTriggerSystem.update(context, FRAME_DURATION, REPLAY_GAME, 0, 0);
         ScrTriggerSystem.update(context, FRAME_DURATION, REPLAY_GAME, 0, 0);
@@ -193,7 +193,7 @@ final class MapTriggerTimerTest {
         draw.put(TriggerRecordCodec.OWNERS_OFFSET, (byte) 1);
 
         Player[] players = createPlayers(types);
-        TriggerContext context = createContext(new PlayerRelations(types, false, false, false), records, players);
+        ScrTriggerContext context = createContext(new PlayerRelations(types, false, false, false), records, players);
 
         ScrTriggerSystem.update(context, FRAME_DURATION, REPLAY_GAME, 0, 0);
         ScrTriggerSystem.update(context, FRAME_DURATION, REPLAY_GAME, 0, 0);

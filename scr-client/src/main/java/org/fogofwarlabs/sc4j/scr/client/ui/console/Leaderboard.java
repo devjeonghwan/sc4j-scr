@@ -6,7 +6,7 @@ import org.fogofwarlabs.sc4j.scr.client.world.ScrPresentation;
 import org.fogofwarlabs.sc4j.scr.core.GameSettings;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
-import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerContext;
+import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -106,7 +106,7 @@ public final class Leaderboard {
      * @return {@code true} if the console creates a leaderboard dialog, {@code false} otherwise
      */
     public static boolean isCreated(@NotNull ScrGameView view, boolean replay) {
-        TriggerContext context = view.getTriggerContext();
+        ScrTriggerContext context = view.getTriggerContext();
         GameSettings settings = view.getGameSettings();
         boolean multiplayer = context != null && context.getMultiplayerSession() != 0;
 
@@ -239,7 +239,7 @@ public final class Leaderboard {
 
         this.due = false;
 
-        TriggerContext context = view.getTriggerContext();
+        ScrTriggerContext context = view.getTriggerContext();
         int type = context == null ? NO_LEADERBOARD : context.getLeaderboardType();
 
         if (type == NO_LEADERBOARD) {
@@ -268,7 +268,7 @@ public final class Leaderboard {
     /**
      * Updates each shown value row, then resolves its label.
      */
-    private void showValues(@NotNull ScrGameView view, @NotNull ScrPresentation presentation, @NotNull TriggerContext context, int type,
+    private void showValues(@NotNull ScrGameView view, @NotNull ScrPresentation presentation, @NotNull ScrTriggerContext context, int type,
                             @NotNull StatText text) {
         this.mode = Mode.VALUES;
 
@@ -301,7 +301,7 @@ public final class Leaderboard {
     /**
      * Updates minerals and gas for each shown row without a label.
      */
-    private void showGreed(@NotNull ScrGameView view, @NotNull TriggerContext context) {
+    private void showGreed(@NotNull ScrGameView view, @NotNull ScrTriggerContext context) {
         this.mode     = Mode.GREED;
         this.label    = null;
         this.mapLabel = false;

@@ -22,7 +22,7 @@ import org.fogofwarlabs.sc4j.scr.game.session.OutgoingTurnBuffer;
 import org.fogofwarlabs.sc4j.scr.game.session.SyncRing;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameEnd;
-import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerContext;
+import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -388,14 +388,14 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
 
     /**
      * Returns why the game ended before its last frame: a command ended it ({@link Game#getEnd()}), or a trigger accessed
-     * an EUD address the game does not serve ({@link TriggerContext#hasEudFailure()}). The last completed frame is the
+     * an EUD address the game does not serve ({@link ScrTriggerContext#hasEudFailure()}). The last completed frame is the
      * frame of the end.
      *
      * @return the end, or {@code null} while the game runs
      */
     public @Nullable GameEnd getEnd() {
         GameEnd end = this.game.getEnd();
-        TriggerContext triggers = this.game.getTriggerContext();
+        ScrTriggerContext triggers = this.game.getTriggerContext();
 
         if (end != null) {
             return end;

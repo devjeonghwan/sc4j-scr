@@ -8,7 +8,7 @@ import org.fogofwarlabs.sc4j.scr.game.player.UnitAccounting;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameContext;
 import org.fogofwarlabs.sc4j.scr.game.state.GameContextBytes;
-import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerContext;
+import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.ClassicContextTailRegion;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalView;
 import org.jetbrains.annotations.NotNull;
@@ -103,7 +103,7 @@ public final class GameStructureView implements GameContextBytes {
      * @param triggers the world's trigger context, or {@code null}
      * @throws IllegalStateException if the world has no unit accounting
      */
-    public GameStructureView(@NotNull Game world, @Nullable TriggerContext triggers) {
+    public GameStructureView(@NotNull Game world, @Nullable ScrTriggerContext triggers) {
         Player[] players = new Player[PlayerTable.PLAYER_SLOTS];
         UnitAccounting accounting = world.getPlayerTable().getUnitAccounting();
 

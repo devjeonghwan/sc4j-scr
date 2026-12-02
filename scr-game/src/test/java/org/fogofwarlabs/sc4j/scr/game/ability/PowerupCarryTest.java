@@ -16,7 +16,7 @@ import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
 import org.fogofwarlabs.sc4j.scr.game.test.RunningGameScenario;
-import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerContext;
+import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitStatusFlags;
@@ -66,7 +66,7 @@ final class PowerupCarryTest {
                 Assertions.assertTrue(runtime.step(STEP_HOST_TICKS, tick += STEP_HOST_TICKS));
             }
 
-            TriggerContext elapsedTriggers = game.getTriggerContext();
+            ScrTriggerContext elapsedTriggers = game.getTriggerContext();
 
             Assertions.assertNotNull(elapsedTriggers);
 
@@ -116,7 +116,7 @@ final class PowerupCarryTest {
             Assertions.assertNotNull(worker, "An enemy worker exists.");
 
             // The map's own triggers remove the Flags; they are not part of this test.
-            TriggerContext playerTriggers = game.getTriggerContext();
+            ScrTriggerContext playerTriggers = game.getTriggerContext();
 
             Assertions.assertNotNull(playerTriggers);
 

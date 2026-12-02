@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client;
 
+import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
+import org.fogofwarlabs.sc4j.scr.client.configuration.ClientLaunchScenario;
 import org.fogofwarlabs.sc4j.scr.client.configuration.ClientOptions;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -282,13 +284,13 @@ final class ReplayPlaybackTest {
     }
 
     @Test
-    void parse_should_read_speed_and_seek_options_and_reject_invalid_seek() {
-        ClientOptions options = ClientOptions.parse(new String[]{"--replay", "a.rep", "--speed", "x8", "--seek", "1200"});
+    void launch_options_give_the_speed_and_seek_target_and_refuse_an_invalid_seek() throws SettingValuesException {
+        ClientOptions options = ClientLaunchScenario.createOptions("--replay", "a.rep", "--speed", "x8", "--seek", "1200");
 
         Assertions.assertEquals(OPTION_SEEK_FRAME, options.getSeekFrame());
         Assertions.assertEquals("x8", new ReplayPlayback(options.getSpeedIndex()).getSpeedLabel());
-        Assertions.assertThrows(IllegalArgumentException.class, () -> ClientOptions.parse(new String[]{"--seek", "5"}));
-        Assertions.assertThrows(IllegalArgumentException.class, () -> ClientOptions.parse(new String[]{"--replay", "a.rep", "--seek", "-1"}));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> ClientLaunchScenario.createOptions("--seek", "5"));
+        Assertions.assertThrows(SettingValuesException.class, () -> ClientLaunchScenario.createOptions("--replay", "a.rep", "--seek", "-1"));
     }
 
     @Test

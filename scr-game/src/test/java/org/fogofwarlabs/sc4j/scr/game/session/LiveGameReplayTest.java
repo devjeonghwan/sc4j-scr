@@ -22,7 +22,7 @@ import org.fogofwarlabs.sc4j.scr.game.state.GameRulesVersion;
 import org.fogofwarlabs.sc4j.scr.game.terrain.MapTileFlags;
 import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
 import org.fogofwarlabs.sc4j.scr.game.test.RunningGameScenario;
-import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerContext;
+import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitRegistry;
@@ -193,7 +193,7 @@ final class LiveGameReplayTest {
             hash = hash * SIMULATION_HASH_MULTIPLIER + slotPlayer.getVictoryState();
         }
 
-        TriggerContext triggers = state.getTriggerContext();
+        ScrTriggerContext triggers = state.getTriggerContext();
 
         Assertions.assertNotNull(triggers);
 
@@ -264,7 +264,7 @@ final class LiveGameReplayTest {
         text.append(" players=").append(players);
         text.append(" trig=");
 
-        TriggerContext triggers = state.getTriggerContext();
+        ScrTriggerContext triggers = state.getTriggerContext();
 
         Assertions.assertNotNull(triggers);
 

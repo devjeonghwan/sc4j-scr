@@ -200,8 +200,8 @@ public final class TriggerRecordCodec {
     }
 
     /**
-     * Applies the per-record EUD scan: {@link TriggerContext#EXTENDED_DEATHS_CONDITION_MODE} for a Deaths condition and
-     * {@link TriggerContext#EXTENDED_SET_DEATHS_MODE} for a Set Deaths action, each with a valid comparison or modifier,
+     * Applies the per-record EUD scan: {@link ScrTriggerContext#EXTENDED_DEATHS_CONDITION_MODE} for a Deaths condition and
+     * {@link ScrTriggerContext#EXTENDED_SET_DEATHS_MODE} for a Set Deaths action, each with a valid comparison or modifier,
      * whose player operand is {@link PlayerTable#PLAYER_SLOTS} or above the player selectors (unsigned) or whose unit
      * operand is above the unit groups.
      *
@@ -219,7 +219,7 @@ public final class TriggerRecordCodec {
                 read(source, position + CONDITION_COMPARISON_FIELD, Byte.BYTES) < TriggerModifiers.COUNT &&
                 isExtendedOperand(read(source, position + CONDITION_PLAYER_FIELD, Integer.BYTES),
                                   read(source, position + CONDITION_UNIT_FIELD, Short.BYTES))) {
-                mode |= TriggerContext.EXTENDED_DEATHS_CONDITION_MODE;
+                mode |= ScrTriggerContext.EXTENDED_DEATHS_CONDITION_MODE;
 
                 break;
             }
@@ -232,7 +232,7 @@ public final class TriggerRecordCodec {
                 read(source, position + ACTION_MODIFIER_FIELD, Byte.BYTES) < TriggerModifiers.COUNT &&
                 isExtendedOperand(read(source, position + ACTION_PLAYER_FIELD, Integer.BYTES),
                                   read(source, position + ACTION_UNIT_FIELD, Short.BYTES))) {
-                mode |= TriggerContext.EXTENDED_SET_DEATHS_MODE;
+                mode |= ScrTriggerContext.EXTENDED_SET_DEATHS_MODE;
 
                 break;
             }

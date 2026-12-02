@@ -17,7 +17,7 @@ import org.fogofwarlabs.sc4j.scr.game.session.setup.PlayerSlots;
 import org.fogofwarlabs.sc4j.scr.game.state.RuntimeRandom;
 import org.fogofwarlabs.sc4j.scr.game.state.VictoryCondition;
 import org.fogofwarlabs.sc4j.scr.game.trigger.TransmissionPortraitTimer;
-import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerContext;
+import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitCreationContext;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.jetbrains.annotations.NotNull;
@@ -440,7 +440,7 @@ public final class ReplayInitialization {
      * Creates trigger controls for the fresh session and an established decoded state.
      *
      * @param decodedSessionState the established decoded session state
-     * @return the controls expected by {@link TriggerContext#initializeEvaluation}
+     * @return the controls expected by {@link ScrTriggerContext#initializeEvaluation}
      */
     public int @NotNull [] createTriggerEvaluationControls(int decodedSessionState) {
         return new int[]{0, decodedSessionState, this.multiplayerSession, 0, this.triggerLocalPlayer};

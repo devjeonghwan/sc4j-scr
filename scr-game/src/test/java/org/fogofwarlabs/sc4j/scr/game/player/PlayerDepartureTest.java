@@ -15,7 +15,7 @@ import org.fogofwarlabs.sc4j.scr.game.state.VictoryCondition;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
 import org.fogofwarlabs.sc4j.scr.game.test.RunningGameScenario;
-import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerContext;
+import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.fogofwarlabs.sc4j.scr.game.visibility.LocalVision;
@@ -463,7 +463,7 @@ final class PlayerDepartureTest {
             Assertions.assertNotNull(remainingPlayer);
             Assertions.assertEquals(0, remainingPlayer.getVictoryState());
 
-            TriggerContext triggers = state.getTriggerContext();
+            ScrTriggerContext triggers = state.getTriggerContext();
 
             Assertions.assertNotNull(triggers);
             Assertions.assertTrue(triggers.isInitiallyActive(VICTORY_REMAINING_SLOT));

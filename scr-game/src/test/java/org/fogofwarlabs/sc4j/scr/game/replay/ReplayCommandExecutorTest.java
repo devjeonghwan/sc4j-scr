@@ -22,7 +22,7 @@ import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
 import org.fogofwarlabs.sc4j.scr.game.test.PlayerProgressTestUtils;
 import org.fogofwarlabs.sc4j.scr.game.test.RunningGameScenario;
-import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerContext;
+import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.fogofwarlabs.sc4j.scr.game.unit.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -400,11 +400,11 @@ final class ReplayCommandExecutorTest {
 
         Assertions.assertFalse(executor.canExecute(state, restart), "the network session BYTE belongs to the trigger context");
 
-        TriggerContext triggers = new TriggerContext();
+        ScrTriggerContext triggers = new ScrTriggerContext();
         PlayerRelations relations = new PlayerRelations(new int[PlayerTable.PLAYER_SLOTS], false, false, false);
-        int[] controls = new int[TriggerContext.CONTROL_COUNT];
+        int[] controls = new int[ScrTriggerContext.CONTROL_COUNT];
 
-        controls[TriggerContext.CONTROL_MULTIPLAYER_SESSION] = 1;
+        controls[ScrTriggerContext.CONTROL_MULTIPLAYER_SESSION] = 1;
         triggers.initializeEvaluation(PlayerProgressTestUtils.createUnitAccounting(), relations, controls);
         state.setTriggerContext(triggers);
         executor.execute(state, restart);
@@ -412,7 +412,7 @@ final class ReplayCommandExecutorTest {
         Assertions.assertNull(state.getEnd(), "a network session ignores the command");
         Assertions.assertEquals(0, state.getCommandDispatchMarkerCount());
 
-        controls[TriggerContext.CONTROL_MULTIPLAYER_SESSION] = 0;
+        controls[ScrTriggerContext.CONTROL_MULTIPLAYER_SESSION] = 0;
         triggers.initializeEvaluation(PlayerProgressTestUtils.createUnitAccounting(), relations, controls);
         executor.execute(state, restart);
 
@@ -1066,7 +1066,7 @@ final class ReplayCommandExecutorTest {
 
         Assertions.assertFalse(executor.canExecute(state, pause), "the paused DWORD belongs to the trigger context");
 
-        TriggerContext triggers = new TriggerContext();
+        ScrTriggerContext triggers = new ScrTriggerContext();
 
         state.setTriggerContext(triggers);
 

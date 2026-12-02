@@ -25,7 +25,7 @@ import org.jetbrains.annotations.Nullable;
  * <p>
  * This is the game's engine {@link TriggerSystem}: its frame phase is the native trigger step of the frame, which runs
  * {@link #update} through the frame caller ({@link ReplayFrameRunner#updateTriggers()}); the conditions and actions are
- * the SC:R conditions and actions in the engine registries of the {@link TriggerContext}.
+ * the SC:R conditions and actions in the engine registries of the {@link ScrTriggerContext}.
  */
 public final class ScrTriggerSystem implements TriggerSystem, TickPhase {
     private static final int BYTE_MASK = 0xFF;
@@ -110,7 +110,7 @@ public final class ScrTriggerSystem implements TriggerSystem, TickPhase {
      * @param enabledWhileGated the trigger pause BYTE
      * @throws UnsupportedOperationException if trigger state is not retained, a result addresses an unrepresented local player, or an action or memory address is unsupported
      */
-    public static void update(@NotNull TriggerContext context, int frameDuration, int replayMode, int phaseGate, int enabledWhileGated) {
+    public static void update(@NotNull ScrTriggerContext context, int frameDuration, int replayMode, int phaseGate, int enabledWhileGated) {
         update(context, frameDuration, replayMode, phaseGate, enabledWhileGated, null, 0);
     }
 
@@ -118,11 +118,11 @@ public final class ScrTriggerSystem implements TriggerSystem, TickPhase {
      * Applies trigger evaluation with the world that trigger results act on.
      * <p>
      * Both modes share the scheduling and evaluation; a live game ({@code replayMode == 0}) first runs the victory countdown (see
-     * {@link TriggerContext#consumeOutcomeDisplay()}), and the local player then receives the presentation output of Play WAV, which
-     * is skipped while replaying. The presentation queue {@link TriggerContext#getEvents()} is cleared first. Earlier timer, action
+     * {@link ScrTriggerContext#consumeOutcomeDisplay()}), and the local player then receives the presentation output of Play WAV, which
+     * is skipped while replaying. The presentation queue {@link ScrTriggerContext#getEvents()} is cleared first. Earlier timer, action
      * and player mutations remain if an owner fails; evaluation does not roll them back.
      * <p>
-     * A plugin's request of Pause Game or Unpause Game ({@link TriggerContext#requestPauseGame()}) runs after the clocks of the step and before
+     * A plugin's request of Pause Game or Unpause Game ({@link ScrTriggerContext#requestPauseGame()}) runs after the clocks of the step and before
      * its triggers; a step that the Pause command keeps from running drops it.
      *
      * @param context           the initialized trigger state
@@ -134,7 +134,7 @@ public final class ScrTriggerSystem implements TriggerSystem, TickPhase {
      * @param instructionLimit  the order and animation script budget for player removal
      * @throws UnsupportedOperationException if trigger state is not retained, a result addresses an unrepresented local player, or an action or memory address is unsupported
      */
-    public static void update(@NotNull TriggerContext context,
+    public static void update(@NotNull ScrTriggerContext context,
                               int frameDuration,
                               int replayMode,
                               int phaseGate, int enabledWhileGated,
@@ -146,7 +146,7 @@ public final class ScrTriggerSystem implements TriggerSystem, TickPhase {
         context.triggersEnabledWhileGated = enabledWhileGated & BYTE_MASK;
 
         if (phaseGate != 0 && (enabledWhileGated & BYTE_MASK) == 0) {
-            context.pauseRequest = TriggerContext.NO_PAUSE_REQUEST;
+            context.pauseRequest = ScrTriggerContext.NO_PAUSE_REQUEST;
 
             return;
         }
@@ -181,7 +181,7 @@ public final class ScrTriggerSystem implements TriggerSystem, TickPhase {
             context.periodicCountdown = (previous - 1) & WORD_MASK;
 
             if (previous == 0) {
-                context.periodicCountdown = TriggerContext.PERIODIC_COUNTDOWN_RELOAD;
+                context.periodicCountdown = ScrTriggerContext.PERIODIC_COUNTDOWN_RELOAD;
 
                 TriggerLeaderboardUtils.computeLeaderboard(context);
             }
@@ -205,10 +205,10 @@ public final class ScrTriggerSystem implements TriggerSystem, TickPhase {
 
                     context.countdownDisplay = context.countdownTimer;
                 } else {
-                    context.countdownDisplay = TriggerContext.COUNTDOWN_HIDDEN;
+                    context.countdownDisplay = ScrTriggerContext.COUNTDOWN_HIDDEN;
                 }
 
-                context.clockCountdown = TriggerContext.CLOCK_COUNTDOWN_RELOAD;
+                context.clockCountdown = ScrTriggerContext.CLOCK_COUNTDOWN_RELOAD;
             }
         }
 
@@ -224,7 +224,7 @@ public final class ScrTriggerSystem implements TriggerSystem, TickPhase {
         }
 
         context.playerEvaluationFlags      = 0;
-        context.cycleCountdown             = TriggerContext.CYCLE_COUNTDOWN_RELOAD;
+        context.cycleCountdown             = ScrTriggerContext.CYCLE_COUNTDOWN_RELOAD;
         context.preparationFlag            = 0;
         context.evaluationStateInitialized = true;
 
@@ -235,7 +235,7 @@ public final class ScrTriggerSystem implements TriggerSystem, TickPhase {
         context.passRunning = true;
 
         try {
-            for (int player = context.getNextActivePlayer(TriggerContext.WALK_START); player < PlayerTable.PLAYABLE_PLAYER_SLOTS;
+            for (int player = context.getNextActivePlayer(ScrTriggerContext.WALK_START); player < PlayerTable.PLAYABLE_PLAYER_SLOTS;
                  player = context.getNextActivePlayer(player)) {
                 context.currentPlayer            = player;
                 context.currentPlayerInitialized = true;
@@ -336,7 +336,7 @@ public final class ScrTriggerSystem implements TriggerSystem, TickPhase {
      *
      * @param context the trigger context
      */
-    private static void updateVictoryCountdown(@NotNull TriggerContext context) {
+    private static void updateVictoryCountdown(@NotNull ScrTriggerContext context) {
         int previous = context.victoryCountdown;
 
         context.victoryCountdown = (previous - 1) & WORD_MASK;
@@ -345,7 +345,7 @@ public final class ScrTriggerSystem implements TriggerSystem, TickPhase {
             return;
         }
 
-        context.victoryCountdown = TriggerContext.VICTORY_COUNTDOWN_RELOAD;
+        context.victoryCountdown = ScrTriggerContext.VICTORY_COUNTDOWN_RELOAD;
 
         if (context.players == null) {
             return;
@@ -360,7 +360,7 @@ public final class ScrTriggerSystem implements TriggerSystem, TickPhase {
                 }
             }
 
-            context.outcomeDisplay = TriggerContext.OUTCOME_VICTORY_SCREEN;
+            context.outcomeDisplay = ScrTriggerContext.OUTCOME_VICTORY_SCREEN;
 
             return;
         }
@@ -368,9 +368,9 @@ public final class ScrTriggerSystem implements TriggerSystem, TickPhase {
         int outcome = context.players[localPlayer].getVictoryState();
 
         if (outcome == TriggerPlayerResults.DEFEAT) {
-            context.outcomeDisplay = TriggerContext.OUTCOME_DEFEAT_SCREEN;
+            context.outcomeDisplay = ScrTriggerContext.OUTCOME_DEFEAT_SCREEN;
         } else if (outcome == TriggerPlayerResults.VICTORY || outcome == TriggerPlayerResults.DRAW) {
-            context.outcomeDisplay = TriggerContext.OUTCOME_VICTORY_SCREEN;
+            context.outcomeDisplay = ScrTriggerContext.OUTCOME_VICTORY_SCREEN;
         }
     }
 
@@ -385,10 +385,10 @@ public final class ScrTriggerSystem implements TriggerSystem, TickPhase {
      * @param instructionLimit the order and animation script budget for player removal
      * @throws UnsupportedOperationException if a player is defeated without a world
      */
-    private static void propagateResults(@NotNull TriggerContext context, @Nullable Game world, int instructionLimit) {
+    private static void propagateResults(@NotNull ScrTriggerContext context, @Nullable Game world, int instructionLimit) {
         boolean winner = false;
 
-        for (int player = context.getNextActivePlayer(TriggerContext.WALK_START); player < PlayerTable.PLAYABLE_PLAYER_SLOTS;
+        for (int player = context.getNextActivePlayer(ScrTriggerContext.WALK_START); player < PlayerTable.PLAYABLE_PLAYER_SLOTS;
              player = context.getNextActivePlayer(player)) {
             if (context.getPlayerResult(player) >= TriggerPlayerResults.VICTORY) {
                 winner = true;
@@ -398,7 +398,7 @@ public final class ScrTriggerSystem implements TriggerSystem, TickPhase {
         }
 
         if (winner) {
-            for (int player = context.getNextActivePlayer(TriggerContext.WALK_START); player < PlayerTable.PLAYABLE_PLAYER_SLOTS;
+            for (int player = context.getNextActivePlayer(ScrTriggerContext.WALK_START); player < PlayerTable.PLAYABLE_PLAYER_SLOTS;
                  player = context.getNextActivePlayer(player)) {
                 if (context.getPlayerResult(player) != TriggerPlayerResults.NONE) {
                     continue;
@@ -407,7 +407,7 @@ public final class ScrTriggerSystem implements TriggerSystem, TickPhase {
                 context.setPlayerResult(player, TriggerPlayerResults.DEFEAT);
 
                 if (player == context.localPlayer) {
-                    context.victoryCountdown = TriggerContext.VICTORY_COUNTDOWN_RELOAD;
+                    context.victoryCountdown = ScrTriggerContext.VICTORY_COUNTDOWN_RELOAD;
                 }
             }
 
@@ -489,7 +489,7 @@ public final class ScrTriggerSystem implements TriggerSystem, TickPhase {
      * @param player  the player
      * @throws UnsupportedOperationException if the records or the evaluation controls are missing
      */
-    private static void evaluatePlayer(@NotNull TriggerContext context, int player) {
+    private static void evaluatePlayer(@NotNull ScrTriggerContext context, int player) {
         if (context.playerRecords == null || !context.evaluationControlsInitialized) {
             throw Exceptions.newUnsupportedOperationException("Native nonempty trigger records require their bodies and evaluation controls.");
         }
@@ -523,7 +523,7 @@ public final class ScrTriggerSystem implements TriggerSystem, TickPhase {
      * @param recordIndex the position of the record in the walk
      * @param conditions  the rows of the record's conditions when they are those of its definition, else {@code null}
      */
-    static void runRecord(@NotNull TriggerContext context,
+    static void runRecord(@NotNull ScrTriggerContext context,
                           @NotNull RunningTrigger record,
                           int player, int recordIndex,
                           @Nullable TriggerConditions.ConditionRows conditions) {
@@ -573,7 +573,7 @@ public final class ScrTriggerSystem implements TriggerSystem, TickPhase {
      * @return the world
      * @throws UnsupportedOperationException if the evaluation runs without a world
      */
-    static @NotNull Game requireWorld(@NotNull TriggerContext context, @NotNull String action) {
+    static @NotNull Game requireWorld(@NotNull ScrTriggerContext context, @NotNull String action) {
         if (context.world == null) {
             throw Exceptions.newUnsupportedOperationException("{0} requires the world state.", action);
         }

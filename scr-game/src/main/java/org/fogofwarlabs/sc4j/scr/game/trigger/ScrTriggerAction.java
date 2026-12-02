@@ -4,7 +4,7 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Executes one SC:R trigger action type for a running trigger ({@link RunningTrigger}, with its execution flags and action cursor) and one
- * action record ({@link TriggerDefinition.Action}). An action is registered by its type in the action table of a {@link TriggerContext};
+ * action record ({@link TriggerDefinition.Action}). An action is registered by its type in the action table of a {@link ScrTriggerContext};
  * the action loop calls it for every enabled action of a running trigger and keeps the action cursor when it fails, so that the trigger
  * resumes at that action. One instance may serve several types that share their behavior.
  */
@@ -18,5 +18,5 @@ public interface ScrTriggerAction {
      * @param action  the action record
      * @return {@code true} if the action is done, {@code false} if the trigger waits at it
      */
-    boolean execute(@NotNull TriggerContext context, @NotNull RunningTrigger trigger, TriggerDefinition.@NotNull Action action);
+    boolean execute(@NotNull ScrTriggerContext context, @NotNull RunningTrigger trigger, TriggerDefinition.@NotNull Action action);
 }

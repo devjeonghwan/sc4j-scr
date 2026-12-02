@@ -16,7 +16,7 @@ import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
 import org.fogofwarlabs.sc4j.scr.game.test.RunningGameScenario;
-import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerContext;
+import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitStatusFlags;
@@ -286,7 +286,7 @@ final class ReplayStartupTest {
 
             Assertions.assertNull(runtime.getFailure());
 
-            TriggerContext triggers = game.getTriggerContext();
+            ScrTriggerContext triggers = game.getTriggerContext();
 
             Assertions.assertNotNull(triggers);
             Assertions.assertTrue(triggers.getPlayerRecordCount(0) > 0, "The map TRIG records are registered.");

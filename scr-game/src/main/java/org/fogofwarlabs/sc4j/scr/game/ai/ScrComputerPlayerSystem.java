@@ -9,7 +9,7 @@ import org.fogofwarlabs.sc4j.scr.game.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
-import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerContext;
+import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -106,7 +106,7 @@ public final class ScrComputerPlayerSystem implements ComputerPlayerSystem {
      */
     public void update(@NotNull GameFrame frame) {
         Game attached = this.requireGame();
-        TriggerContext triggers = attached.getTriggerContext();
+        ScrTriggerContext triggers = attached.getTriggerContext();
 
         if (triggers == null && attached.hasInitializedWorldState()) {
             throw Exceptions.newUnsupportedOperationException("Regular game phases require the established trigger clock.");

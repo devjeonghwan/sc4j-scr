@@ -18,7 +18,7 @@ import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.state.VictoryCondition;
 import org.fogofwarlabs.sc4j.scr.game.test.RunningGameScenario;
-import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerContext;
+import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerRecordCodec;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
@@ -191,7 +191,7 @@ final class GameTypeSetupTest {
 
                 int records = gameData.readInstalledFile(triggers).length / TriggerRecordCodec.RECORD_SIZE;
 
-                TriggerContext liveTriggers = state.getTriggerContext();
+                ScrTriggerContext liveTriggers = state.getTriggerContext();
 
                 Assertions.assertNotNull(liveTriggers);
 
@@ -208,7 +208,7 @@ final class GameTypeSetupTest {
 
                 Assertions.assertNull(replay.getFailure(), name + " replay");
 
-                TriggerContext replayTriggers = replay.getGame().getTriggerContext();
+                ScrTriggerContext replayTriggers = replay.getGame().getTriggerContext();
 
                 Assertions.assertNotNull(replayTriggers);
 

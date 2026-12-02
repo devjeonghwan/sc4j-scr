@@ -141,7 +141,7 @@ final class MapTriggerUnitActionTest {
         }
 
         for (int bound = 0; bound < LOCATION_BOUND_COUNT; bound++) {
-            buffer.putInt(TriggerContext.LOCATION_RECORD_SIZE + bound * Integer.BYTES, second[bound]);
+            buffer.putInt(ScrTriggerContext.LOCATION_RECORD_SIZE + bound * Integer.BYTES, second[bound]);
         }
 
         return buffer.array();
@@ -218,7 +218,7 @@ final class MapTriggerUnitActionTest {
             int y = sourceSprite.getY();
             int mapWidth = game.getMap().getWidth() * TerrainTileset.TILE_SIZE;
             int targetX = x < mapWidth / 2 ? x + MOVE_DISTANCE : x - MOVE_DISTANCE;
-            TriggerContext context = game.getTriggerContext();
+            ScrTriggerContext context = game.getTriggerContext();
 
             Assertions.assertNotNull(context);
 
@@ -272,7 +272,7 @@ final class MapTriggerUnitActionTest {
 
             int x = anchorSprite.getX();
             int y = anchorSprite.getY();
-            TriggerContext context = game.getTriggerContext();
+            ScrTriggerContext context = game.getTriggerContext();
 
             Assertions.assertNotNull(context);
 
@@ -384,7 +384,7 @@ final class MapTriggerUnitActionTest {
                 }
             });
 
-            TriggerContext context = game.getTriggerContext();
+            ScrTriggerContext context = game.getTriggerContext();
 
             Assertions.assertNotNull(context);
 

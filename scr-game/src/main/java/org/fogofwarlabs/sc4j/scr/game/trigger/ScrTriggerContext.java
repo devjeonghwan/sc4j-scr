@@ -3,6 +3,9 @@ package org.fogofwarlabs.sc4j.scr.game.trigger;
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.collection.FrozenSlotTable;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.trigger.TriggerContext;
+import org.fogofwarlabs.sc4j.engine.trigger.TriggerMessages;
+import org.fogofwarlabs.sc4j.engine.trigger.TriggerTimers;
 import org.fogofwarlabs.sc4j.scr.game.ai.ComputerPlayerPhase;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.map.MapStringSection;
@@ -29,8 +32,11 @@ import java.util.List;
  * It is the context of the native trigger tables of the SC:R conditions and actions ({@link ScrTriggerCondition},
  * {@link ScrTriggerAction}), which it holds in its condition and action registries, and it holds the operands of the condition
  * under test ({@link TriggerConditionOperands}).
+ * <p>
+ * It is the engine trigger context of the game too: the engine conditions and actions run on it with the native countdown as the one timer in
+ * game seconds ({@link #findTimers}) and the trigger text of the local player as the messages ({@link #findMessages}).
  */
-public final class TriggerContext {
+public final class ScrTriggerContext implements TriggerContext {
     /**
      * The {@link #getCountdownDisplay()} value while the countdown text is hidden.
      */
@@ -272,7 +278,7 @@ public final class TriggerContext {
          */
         @Override
         public int getByNativeIndex(int index) {
-            TriggerContext context = TriggerContext.this;
+            ScrTriggerContext context = ScrTriggerContext.this;
 
             if (index == 0) {
                 return context.preparationFlag & BYTE_MASK |
@@ -299,7 +305,7 @@ public final class TriggerContext {
          */
         @Override
         public void setByNativeIndex(int index, int value) {
-            TriggerContext context = TriggerContext.this;
+            ScrTriggerContext context = ScrTriggerContext.this;
 
             if (index == 0) {
                 context.preparationFlag  = value & BYTE_MASK;
@@ -334,7 +340,7 @@ public final class TriggerContext {
         private int requirePair(int index) {
             int pair = (index - LEADERBOARD_PAIRS_DWORD) / LEADERBOARD_PAIR_SIZE;
 
-            if (pair >= TriggerContext.this.leaderboardValues.length) {
+            if (pair >= ScrTriggerContext.this.leaderboardValues.length) {
                 throw Exceptions.newUnsupportedOperationException("Count-cache DWORD {0} lies past the leaderboard pairs.", index);
             }
 
@@ -365,7 +371,7 @@ public final class TriggerContext {
      */
     private static int getGameDataFieldBase(int contextOffset) {
         if (!hasGameDataOffset(contextOffset)) {
-            throw Exceptions.newIllegalArgumentException("TriggerContext offset {0} is not trigger state.", String.format("0x%X", contextOffset));
+            throw Exceptions.newIllegalArgumentException("ScrTriggerContext offset {0} is not trigger state.", String.format("0x%X", contextOffset));
         }
 
         if (contextOffset >= LOCATIONS_OFFSET && contextOffset < COUNTDOWN_PAUSED_OFFSET) {
@@ -690,10 +696,13 @@ public final class TriggerContext {
     private final @NotNull FrozenSlotTable<ScrTriggerAction> actionRegistry;
     final @NotNull TriggerConditionOperands conditionOperands;
 
+    private final @NotNull TriggerTimers timers;
+    private final @NotNull TriggerMessages messages;
+
     /**
-     * Creates a {@link TriggerContext} instance with the wait and countdown values of a new game.
+     * Creates a {@link ScrTriggerContext} instance with the wait and countdown values of a new game.
      */
-    public TriggerContext() {
+    public ScrTriggerContext() {
         this.waitingPlayers    = new byte[PlayerTable.PLAYABLE_PLAYER_SLOTS];
         this.fallbackRecord    = new byte[(int) (GLOBAL_END - GLOBAL_PADDING)];
         this.waitTimers        = new int[PlayerTable.PLAYABLE_PLAYER_SLOTS];
@@ -781,12 +790,16 @@ public final class TriggerContext {
         this.conditionRegistry = TriggerConditions.createRegistry();
         this.actionRegistry    = TriggerActionsUtils.createRegistry();
         this.conditionOperands = new TriggerConditionOperands();
+
+        this.timers   = new ScrTriggerTimers(this);
+        this.messages = this::displayMessage;
     }
 
     /**
      * @return the game whose triggers run
      * @throws UnsupportedOperationException if the evaluation runs without the world state
      */
+    @Override
     public org.fogofwarlabs.sc4j.engine.game.@NotNull Game getGame() {
         Game current = this.world;
 
@@ -801,6 +814,7 @@ public final class TriggerContext {
      * @return the player of the current-player DWORD while the evaluation walk runs a playable player's triggers, {@code null} otherwise
      * @throws UnsupportedOperationException if the evaluation runs without the world state
      */
+    @Override
     public org.fogofwarlabs.sc4j.engine.player.@Nullable Player getCurrentPlayer() {
         int player = this.currentPlayer;
 
@@ -808,7 +822,46 @@ public final class TriggerContext {
             return null;
         }
 
-        return this.getGame().getPlayer(player);
+        org.fogofwarlabs.sc4j.engine.game.Game game = this.getGame();
+
+        return player < game.getPlayerCount() ? game.getPlayer(player) : null;
+    }
+
+    /**
+     * Finds the timers of the trigger system.
+     *
+     * @return the timers: the native countdown as one timer in game seconds, whose elapsed time is the native elapsed game seconds
+     */
+    @Override
+    public @NotNull TriggerTimers findTimers() {
+        return this.timers;
+    }
+
+    /**
+     * Finds where the messages of triggers go.
+     *
+     * @return the messages: a message for the local player is written as trigger text, as Display Text Message writes a map string; a message
+     *         for another player shows nowhere
+     */
+    @Override
+    public @NotNull TriggerMessages findMessages() {
+        return this.messages;
+    }
+
+    /**
+     * Displays the message of an engine trigger action: trigger text of the local player while the evaluation has its world, nothing otherwise.
+     *
+     * @param player the player the message is for
+     * @param text   the text
+     */
+    private void displayMessage(org.fogofwarlabs.sc4j.engine.player.@NotNull Player player, @NotNull String text) {
+        Game current = this.world;
+
+        if (current == null || player.getIndex() != this.localPlayer) {
+            return;
+        }
+
+        current.getInterfaceLink().getMessageLines().writeTriggerText(text.getBytes(StandardCharsets.UTF_8), false, 0);
     }
 
     /**
@@ -940,7 +993,7 @@ public final class TriggerContext {
      * <p>
      * While {@link #getExtendedDeathsMode()} is nonzero, Deaths and SetDeaths operands that are not player groups or unit
      * groups go through this address space. The caller must bind the provider to the same world's state. A {@code null}
-     * provider selects {@link ClassicAddressSpace#create(TriggerContext, Game)} over the world's counters and message
+     * provider selects {@link ClassicAddressSpace#create(ScrTriggerContext, Game)} over the world's counters and message
      * lines.
      *
      * @param extendedDeathsOperations the address operations, or {@code null} for the represented classic address space

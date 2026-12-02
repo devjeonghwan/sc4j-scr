@@ -21,7 +21,7 @@ import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.PlayerSlots;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.SavedGamePlayers;
 import org.fogofwarlabs.sc4j.scr.game.state.*;
-import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerContext;
+import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -748,7 +748,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      */
     public boolean isPaused() {
         Game game = this.game;
-        TriggerContext triggers = game == null ? null : game.getTriggerContext();
+        ScrTriggerContext triggers = game == null ? null : game.getTriggerContext();
 
         return triggers != null && triggers.getPhaseGate() != 0;
     }
@@ -1362,7 +1362,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      */
     private void executePause(int typeId, int slot) {
         Game game = this.game;
-        TriggerContext triggers = game == null ? null : game.getTriggerContext();
+        ScrTriggerContext triggers = game == null ? null : game.getTriggerContext();
 
         if (triggers == null) {
             return;
@@ -1416,7 +1416,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
         }
 
         Game game = this.game;
-        TriggerContext triggers = game == null ? null : game.getTriggerContext();
+        ScrTriggerContext triggers = game == null ? null : game.getTriggerContext();
 
         // A pause that ended otherwise (the Unpause Game trigger action) is no longer the command's.
         if (triggers == null || !this.isPaused()) {
@@ -2002,7 +2002,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      * @return the retained outcome: {@code 0} none, {@code 2} defeat screen, {@code 3} victory screen
      */
     public int updateOutcome(@NotNull Game game) {
-        TriggerContext triggers = game.getTriggerContext();
+        ScrTriggerContext triggers = game.getTriggerContext();
         int due = triggers == null ? 0 : triggers.consumeOutcomeDisplay();
 
         if (this.localOutcome == 0 && due != 0) {

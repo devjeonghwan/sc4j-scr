@@ -19,7 +19,7 @@ import org.fogofwarlabs.sc4j.scr.game.session.LiveGame;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
-import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerContext;
+import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerEvents;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicAddressSpace;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.*;
@@ -160,7 +160,7 @@ final class LanEudSessionMapsTest {
     }
 
     private static void collectNotices(@NotNull Game game, @NotNull List<String> notices) {
-        TriggerContext context = game.getTriggerContext();
+        ScrTriggerContext context = game.getTriggerContext();
 
         if (context == null) {
             return;
@@ -188,7 +188,7 @@ final class LanEudSessionMapsTest {
     }
 
     private static @NotNull ClassicAddressSpace createAddressSpace(@NotNull Game game) {
-        TriggerContext context = game.getTriggerContext();
+        ScrTriggerContext context = game.getTriggerContext();
 
         Assertions.assertNotNull(context);
 

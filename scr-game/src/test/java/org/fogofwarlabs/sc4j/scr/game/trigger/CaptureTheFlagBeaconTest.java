@@ -105,7 +105,7 @@ final class CaptureTheFlagBeaconTest {
 
             Assertions.assertTrue(beacons > 0, "The map has flag beacons executing CTFCOPInit.");
 
-            TriggerContext elapsedContext = game.getTriggerContext();
+            ScrTriggerContext elapsedContext = game.getTriggerContext();
 
             Assertions.assertNotNull(elapsedContext);
 

@@ -1,5 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.trigger.TriggerCondition;
+import org.fogofwarlabs.sc4j.engine.trigger.TriggerContext;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -22,8 +25,10 @@ public final class TriggerDefinition {
     /**
      * Retains the condition operands. Comparison, resource type and unit type are interpreted only by the supported
      * condition branch; the extension remains an opaque unsigned file WORD.
+     * <p>
+     * A condition is an engine trigger condition that runs on the SC:R trigger context only ({@link ScrTriggerContext}).
      */
-    static final class Condition {
+    static final class Condition implements TriggerCondition {
         private final int location;
         private final int playerSelector;
         private final int amount;
@@ -87,6 +92,33 @@ public final class TriggerDefinition {
          */
         boolean isMasked() {
             return this.extension == TriggerRecordCodec.MASK_MARKER;
+        }
+
+        /**
+         * Tests the condition for the player whose triggers run.
+         * <p>
+         * Runs the condition type's handler of the context's condition registry over the condition's fields; a type past the registry does not
+         * hold. The trigger walk skips a disabled condition and stops at No Condition before it tests one.
+         *
+         * @param context the context of the evaluation, the SC:R trigger context
+         * @return {@code true} if the condition holds, {@code false} otherwise
+         * @throws IllegalArgumentException if the context is not the SC:R trigger context
+         */
+        @Override
+        public boolean test(@NotNull TriggerContext context) {
+            if (!(context instanceof ScrTriggerContext scrContext)) {
+                throw Exceptions.newIllegalArgumentException("A CHK trigger condition runs on the SC:R trigger context, not {0}.", context);
+            }
+
+            return TriggerConditions.testCondition(scrContext,
+                                                   this.type,
+                                                   this.location,
+                                                   this.playerSelector,
+                                                   this.amount,
+                                                   this.unitType,
+                                                   this.comparison,
+                                                   this.resourceType,
+                                                   this.isMasked() ? this.location : -1);
         }
     }
 

@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.engine.mod.*;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingKey;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.fogofwarlabs.sc4j.scr.client.ScrClientScene;
+import org.fogofwarlabs.sc4j.scr.client.configuration.ScrLaunchOptions;
 import org.fogofwarlabs.sc4j.scr.client.configuration.ScrOptions;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrClientExtensionUtils;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrTextPresenter;
@@ -23,9 +24,7 @@ import org.jetbrains.annotations.Nullable;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.HexFormat;
-import java.util.List;
 
 /**
  * Enters the StarCraft: Remastered mod: it checks the user's StarCraft: Remastered installation, the folder of its setting
@@ -61,8 +60,6 @@ public final class ScrMod implements Mod {
     private static final @NotNull SettingKey<Path> GAME_FOLDER_KEY = SettingKey.of(GAME_FOLDER_SETTING, Path.class);
     private static final @NotNull SettingKey<String> LOCALE_KEY = SettingKey.of(LOCALE_SETTING, String.class);
     private static final @NotNull String BUILD_INFO_FILE = ".build.info";
-    private static final @NotNull String DATA_OPTION = "--data";
-    private static final @NotNull String LOCALE_OPTION = "--locale";
 
     /**
      * Describes the run's identity as the runtime's {@code IDENTITY} line does, with the full content and data digests.
@@ -129,14 +126,11 @@ public final class ScrMod implements Mod {
         ScrResourceProvider provider = ScrResourceProvider.open(installation);
         String requestedLocale = settings.hasValue(LOCALE_KEY) ? settings.get(LOCALE_KEY) : GameLocaleUtils.FALLBACK;
         String locale = GameLocaleUtils.selectInstalled(requestedLocale, installation);
-        List<String> clientArguments = new ArrayList<>(List.of(DATA_OPTION, installation.toString(), LOCALE_OPTION, locale));
         ScrTextPresenter textPresenter = ScrClientExtensionUtils.createTextPresenter(context);
 
         if (!locale.equals(requestedLocale)) {
             context.getLogger().info("SC:R LOCALE: {0} is not installed in {1}; using {2}.", requestedLocale, installation, locale);
         }
-
-        clientArguments.addAll(context.getArguments());
 
         this.resources = provider;
 
@@ -144,9 +138,10 @@ public final class ScrMod implements Mod {
         registration.registerResourceProvider(provider);
         Path clientRoot = context.getFiles().getStorageDirectory();
 
-        registration.registerClient(client -> ScrClientScene.create(client, clientRoot, clientArguments, provider, textPresenter,
+        registration.registerClient(client -> ScrClientScene.create(client, clientRoot, installation, locale, provider, textPresenter,
                                                                     describeBuild(client.getRun().getIdentity())));
         registration.registerOptions(ScrOptions.SCHEMA);
+        registration.registerLaunchOptions(ScrLaunchOptions.SCHEMA);
         Game.register(registration.getGameDefinition());
         registration.registerPlaybackGames(definition -> setup -> Game.create(setup.getOptions().get(GameSetup.OPTION)).getEngineGame());
         registration.registerReplayFormat(fileContext -> new ScrReplayFormat(fileContext.findResourceProvider()));

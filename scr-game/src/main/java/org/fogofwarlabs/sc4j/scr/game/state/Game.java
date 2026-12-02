@@ -11,6 +11,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
 import org.fogofwarlabs.sc4j.engine.entity.Projectile;
+import org.fogofwarlabs.sc4j.engine.entity.pool.EntityAllocator;
 import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
 import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
@@ -168,6 +169,7 @@ public final class Game implements GameSystem, StateHashContributor {
                        .setPoolCapacity(org.fogofwarlabs.sc4j.engine.entity.Unit.KIND, UnitPool.MAXIMUM_CAPACITY)
                        .setPoolLayout(org.fogofwarlabs.sc4j.engine.entity.Unit.KIND, UnitPoolLayout.INSTANCE)
                        .setPoolCapacity(Projectile.KIND, 0)
+                       .setPoolLayout(Projectile.KIND, BulletPoolLayout.INSTANCE)
                        .setUnitBounds(ScrGameUnitBounds.FACTORY)
                        .useSystem(SYSTEM_KEY, context -> new Game(context.getSetup().getOptions().get(GameSetup.OPTION)))
                        .useSystem(OrderSystem.KEY, context -> new ScrOrderSystem())
@@ -284,10 +286,11 @@ public final class Game implements GameSystem, StateHashContributor {
     private boolean replayPlayback;
     private @Nullable PlayerSlots playerSlots;
 
-    /* The engine game, attached after creation, the hook points the SC:R systems call,
+    /* The engine game, attached after creation, the allocator of its projectile pool, the hook points the SC:R systems call,
        the SC:R modifier of each stat, the plugins and memory sources of the mod's game extensions, the plugins of its simulation
        extensions and the mod sections of the replay written of this game. */
     private org.fogofwarlabs.sc4j.engine.game.@Nullable Game engineGame;
+    private @Nullable EntityAllocator<Projectile> bulletAllocator;
     private @Nullable ScrHooks hooks;
     private final @NotNull Map<Stat<?>, @NotNull ScrStatModifier> statModifiers;
     private @NotNull ScrGamePlugin @NotNull [] plugins;
@@ -321,7 +324,7 @@ public final class Game implements GameSystem, StateHashContributor {
     private @Nullable ResourceAreas resourceAreas;
     private @Nullable UnitStrengthTable unitStrengthTable;
     private @Nullable ComputerPlayerPhase computerPlayerPhase;
-    private @Nullable TriggerContext triggerContext;
+    private @Nullable ScrTriggerContext triggerContext;
 
     /* Rule state created with the game. */
     private final @NotNull UnitPsi psi;
@@ -485,6 +488,7 @@ public final class Game implements GameSystem, StateHashContributor {
         this.playerSlots    = null;
 
         this.engineGame        = null;
+        this.bulletAllocator   = null;
         this.hooks             = null;
         this.statModifiers     = new IdentityHashMap<>();
         this.plugins           = new ScrGamePlugin[0];
@@ -669,6 +673,22 @@ public final class Game implements GameSystem, StateHashContributor {
      */
     public @NotNull GameSetup getSetup() {
         return this.setup;
+    }
+
+    /**
+     * @return the allocator of the engine game's projectile pool ({@link BulletPoolLayout}), or {@code null} for a game without an engine game
+     */
+    public @Nullable EntityAllocator<Projectile> findBulletAllocator() {
+        return this.bulletAllocator;
+    }
+
+    /**
+     * Sets the allocator of the engine game's projectile pool, when the engine game creates the pool.
+     *
+     * @param bulletAllocator the allocator of the empty projectile pool
+     */
+    public void setBulletAllocator(@NotNull EntityAllocator<Projectile> bulletAllocator) {
+        this.bulletAllocator = bulletAllocator;
     }
 
     /**
@@ -1544,16 +1564,16 @@ public final class Game implements GameSystem, StateHashContributor {
     /**
      * @return the trigger scheduling context, or {@code null} before initialization
      */
-    public @Nullable TriggerContext getTriggerContext() {
+    public @Nullable ScrTriggerContext getTriggerContext() {
         return this.triggerContext;
     }
 
     /**
-     * Sets the trigger scheduling context and binds it to this world ({@link TriggerContext#setWorld}).
+     * Sets the trigger scheduling context and binds it to this world ({@link ScrTriggerContext#setWorld}).
      *
      * @param triggerContext the trigger scheduling and record state
      */
-    public void setTriggerContext(@NotNull TriggerContext triggerContext) {
+    public void setTriggerContext(@NotNull ScrTriggerContext triggerContext) {
         this.triggerContext = triggerContext;
 
         triggerContext.setWorld(this);

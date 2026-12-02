@@ -9,7 +9,7 @@ import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.frame.UnitPhase;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerSystem;
-import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerContext;
+import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -28,7 +28,7 @@ public final class ReplayFrameRunner {
     private final @NotNull Game game;
     private final @NotNull GameFrame frame;
     private final UnitPhase.@NotNull Context unitContext;
-    private final @NotNull TriggerContext triggerContext;
+    private final @NotNull ScrTriggerContext triggerContext;
 
     private final @NotNull GameSpeed timing;
     private final int recordedFrameDuration;
@@ -69,7 +69,7 @@ public final class ReplayFrameRunner {
     public ReplayFrameRunner(@NotNull Game game,
                              @NotNull GameFrame frame,
                              UnitPhase.@NotNull Context unitContext,
-                             @NotNull TriggerContext triggerContext,
+                             @NotNull ScrTriggerContext triggerContext,
                              @NotNull GameSpeed timing, int recordedSpeed,
                              boolean foliageEnabled,
                              int @NotNull [] viewport,

@@ -61,7 +61,7 @@ import org.fogofwarlabs.sc4j.scr.game.presentation.LocalDisplay;
 import org.fogofwarlabs.sc4j.scr.game.presentation.MessageLines;
 import org.fogofwarlabs.sc4j.scr.game.presentation.TimerTextUtils;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
-import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerContext;
+import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitStatusFlags;
 import org.fogofwarlabs.sc4j.scr.render.ui.*;
@@ -2492,7 +2492,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      * Draws the trigger countdown at the top-anchored resource control while its display value is visible.
      */
     private void drawCountdown(@NotNull ConsoleModel model, @NotNull ConsoleLayout console, @NotNull GameViewport viewport) {
-        TriggerContext context = model.getView().getTriggerContext();
+        ScrTriggerContext context = model.getView().getTriggerContext();
 
         if (context == null) {
             return;
@@ -2500,7 +2500,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
 
         int seconds = context.getCountdownDisplay();
 
-        if (seconds == TriggerContext.COUNTDOWN_HIDDEN) {
+        if (seconds == ScrTriggerContext.COUNTDOWN_HIDDEN) {
             return;
         }
 

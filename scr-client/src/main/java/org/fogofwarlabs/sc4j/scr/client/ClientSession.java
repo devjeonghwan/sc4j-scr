@@ -63,7 +63,7 @@ import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.state.GameEnd;
 import org.fogofwarlabs.sc4j.scr.game.state.GameLoader;
-import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerContext;
+import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.NativeCodeConstants;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalInterfaceState;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalView;
@@ -1883,13 +1883,13 @@ public final class ClientSession implements AutoCloseable {
 
 
     /**
-     * Lists the players of the active-player walk ({@link TriggerContext#getActivePlayers}) for the alliance and messaging dialogs: in a team network
+     * Lists the players of the active-player walk ({@link ScrTriggerContext#getActivePlayers}) for the alliance and messaging dialogs: in a team network
      * game the force leaders in force order, otherwise slots {@code 0}-{@code 7}, either way without players out of the game.
      *
      * @return the active player slots in walk order, empty before the game's triggers exist
      */
     public int @NotNull [] getActivePlayers() {
-        TriggerContext triggers = this.state.getTriggerContext();
+        ScrTriggerContext triggers = this.state.getTriggerContext();
 
         return triggers == null ? new int[0] : triggers.getActivePlayers();
     }
@@ -2133,9 +2133,9 @@ public final class ClientSession implements AutoCloseable {
             return false;
         }
 
-        TriggerContext triggers = this.state.getTriggerContext();
+        ScrTriggerContext triggers = this.state.getTriggerContext();
 
-        return triggers == null || (triggers.getExtendedDeathsMode() & TriggerContext.EXTENDED_SET_DEATHS_MODE) == 0;
+        return triggers == null || (triggers.getExtendedDeathsMode() & ScrTriggerContext.EXTENDED_SET_DEATHS_MODE) == 0;
     }
 
     /**
@@ -3628,7 +3628,7 @@ public final class ClientSession implements AutoCloseable {
             LOGGER.debug("SAVE GAME: no template names: " + exception.getMessage());
         }
 
-        TriggerContext triggers = this.state.getTriggerContext();
+        ScrTriggerContext triggers = this.state.getTriggerContext();
         Path mapPath = setup.getMapPath();
 
         return new SaveGameDescription(SaveGameDescription.CLIENT_VERSION,

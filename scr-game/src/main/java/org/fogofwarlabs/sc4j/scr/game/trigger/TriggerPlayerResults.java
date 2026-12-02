@@ -3,7 +3,7 @@ package org.fogofwarlabs.sc4j.scr.game.trigger;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
 
 /**
- * Names the pending trigger result bytes of the players ({@link TriggerContext#getPlayerResult}), which become the
+ * Names the pending trigger result bytes of the players ({@link ScrTriggerContext#getPlayerResult}), which become the
  * players' victory states when the results propagate.
  * <p>
  * A result is written unchanged as the player's victory state, so the results that reach a player share the victory

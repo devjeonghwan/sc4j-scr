@@ -4,7 +4,8 @@ import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.input.KeyModifier;
 import org.fogofwarlabs.sc4j.engine.client.platform.HeadlessPlatform;
-import org.fogofwarlabs.sc4j.scr.client.configuration.ClientOptions;
+import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
+import org.fogofwarlabs.sc4j.scr.client.configuration.ClientLaunchScenario;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -51,13 +52,14 @@ final class ClientKeyBindingsTest {
      * Creates a {@link Main} instance of a hidden client.
      *
      * @return the created {@link Main} instance
+     * @throws SettingValuesException if the launch options are invalid
      */
-    private static @NotNull Main createClient() {
-        return new Main(new HeadlessPlatform(), ClientOptions.parse(HIDDEN_CLIENT_ARGUMENTS), null);
+    private static @NotNull Main createClient() throws SettingValuesException {
+        return new Main(new HeadlessPlatform(), ClientLaunchScenario.createOptions(HIDDEN_CLIENT_ARGUMENTS), null);
     }
 
     @Test
-    void removed_client_keys_change_nothing() {
+    void removed_client_keys_change_nothing() throws SettingValuesException {
         Main client = createClient();
         GameClientState state = client.gameClientState;
         int consolePlayer = client.consolePlayer;
@@ -86,7 +88,7 @@ final class ClientKeyBindingsTest {
      * Checks that the commands reach what the keys did.
      */
     @Test
-    void prompt_commands_reach_former_key_features() {
+    void prompt_commands_reach_former_key_features() throws SettingValuesException {
         Main client = createClient();
 
         Assertions.assertEquals("Debug view shown.", client.runPromptCommand("/debug"));
@@ -102,7 +104,7 @@ final class ClientKeyBindingsTest {
      * Checks that the wheel zoom and the drag panning are off until {@code /zoom on} and {@code /pan on}.
      */
     @Test
-    void wheel_zoom_and_drag_pan_start_off_until_enabled_by_command() {
+    void wheel_zoom_and_drag_pan_start_off_until_enabled_by_command() throws SettingValuesException {
         Main client = createClient();
         GameClientState state = client.gameClientState;
 

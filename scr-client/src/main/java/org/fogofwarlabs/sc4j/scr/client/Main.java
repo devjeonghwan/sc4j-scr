@@ -41,6 +41,7 @@ import org.fogofwarlabs.sc4j.engine.replay.ReplayAutosave;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
 import org.fogofwarlabs.sc4j.engine.session.SimulationWatchdog;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition;
+import org.fogofwarlabs.sc4j.manifest.settings.value.SettingArgumentsUtils;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.fogofwarlabs.sc4j.scr.client.audio.*;
 import org.fogofwarlabs.sc4j.scr.client.configuration.*;
@@ -112,7 +113,7 @@ import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteImage;
 import org.fogofwarlabs.sc4j.scr.game.state.GameEnd;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.game.trigger.TransmissionPortraitTimer;
-import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerContext;
+import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerEvents;
 import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerPlayerResults;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalInterfaceState;
@@ -625,22 +626,24 @@ public final class Main {
      * @param beaconLink    the run's Beacon.Link, or {@code null} if the run offers none
      * @param textPresenter how the client shows map texts and the texts of other players
      * @param build         the run's build identity, which the desync dumps of network games name
-     * @param arguments     the launch options
+     * @param launchOptions the values of the launch options ({@link ScrLaunchOptions#SCHEMA})
+     * @param replay        the replay of the launch request, or {@code null} for none
      * @return the created {@link Main} instance
      * @throws IOException if the client folders cannot be prepared
      */
     static @NotNull Main create(@NotNull ClientPlatform platform, @NotNull ModRun run, @NotNull InstallLayout layout,
                                 @NotNull ScrResourceProvider resources, @Nullable BeaconLink beaconLink, @NotNull ScrTextPresenter textPresenter,
-                                @NotNull String build, @NotNull String @NotNull [] arguments) throws IOException {
+                                @NotNull String build, @NotNull SettingValues launchOptions, @Nullable Path replay) throws IOException {
         ConsoleOutputUtils.install();
 
         OptionStore store = new OptionStore(run.getOptions(), run.getContext().getSettings());
-        ClientOptions options = ClientOptions.parse(arguments, layout, store);
+        ClientOptions options = ClientOptions.create(launchOptions, replay, layout, store);
+        List<String> arguments = SettingArgumentsUtils.toArguments(ScrLaunchOptions.SCHEMA, launchOptions.toSavedValues());
 
         options.getInstallLayout().applyProcessProperties();
         Logging.setLevel(options.getLogLevel());
         installTextProbe(options.getInstallLayout());
-        LOGGER.info("CLIENT START: " + String.join(" ", arguments));
+        LOGGER.info("CLIENT START: {0} replay {1}", String.join(" ", arguments), replay);
 
         return new Main(platform, options, resources, beaconLink, textPresenter, build);
     }
@@ -1908,7 +1911,7 @@ public final class Main {
      * @return the next-scenario name, or {@code null} when none is present
      */
     private @Nullable String getNextScenario() {
-        TriggerContext context = this.requireSession().getView().getTriggerContext();
+        ScrTriggerContext context = this.requireSession().getView().getTriggerContext();
         MapStringSection strings = this.requireSession().getPresentation().getInterfaceLink().getMessageLines().getMapStringSection();
 
         if (context == null || strings == null || context.getNextScenarioString() == 0) {
@@ -2974,7 +2977,7 @@ public final class Main {
             return;
         }
 
-        TriggerContext triggers = this.requireSession().getView().getTriggerContext();
+        ScrTriggerContext triggers = this.requireSession().getView().getTriggerContext();
 
         if (this.requireSession().getEnd() == GameEnd.EUD_FAILURE && !this.sessionEndsWithNotice && triggers != null) {
             // A step that did not present its trigger events (a seek, a single step) ended the game: its notice shows now.
@@ -5616,11 +5619,11 @@ public final class Main {
     }
 
     /**
-     * Skips the running transmissions and waits of the local triggers ({@link TriggerContext#skipTransmissions}): a local input between frames, not
+     * Skips the running transmissions and waits of the local triggers ({@link ScrTriggerContext#skipTransmissions}): a local input between frames, not
      * recorded. Each {@link TriggerEvents#TRANSMISSION_SKIP} event hides the talking portrait; the transmission timer ends.
      */
     private void skipTransmissions() {
-        TriggerContext context = this.requireSession().getView().getTriggerContext();
+        ScrTriggerContext context = this.requireSession().getView().getTriggerContext();
 
         // A replay without a human player has no trigger local player (slot 8): there are no local triggers to skip.
         if (context == null || context.getLocalPlayer() < 0 || context.getLocalPlayer() >= PlayerTable.PLAYABLE_PLAYER_SLOTS) {
@@ -6009,7 +6012,7 @@ public final class Main {
     }
 
     private void drainTriggerEvents() {
-        TriggerContext context = this.requireSession().getView().getTriggerContext();
+        ScrTriggerContext context = this.requireSession().getView().getTriggerContext();
 
         if (context == null) {
             return;
@@ -7397,7 +7400,7 @@ public final class Main {
 
         if (this.endPhase != END_BOX && menu != null && menu.getPage() == GameMenu.Page.OBJECTIVES && menu.getDialog() != null) {
             // Objectives text (control 2): the local player's mission objectives map string.
-            TriggerContext context = this.requireSession().getView().getTriggerContext();
+            ScrTriggerContext context = this.requireSession().getView().getTriggerContext();
             int index = context == null ? 0 : context.getMissionObjectivesStringIndex(this.requireSession().getLocalPlayer());
 
             ScrControl objectives = menu.getDialog().findControl(OBJECTIVES_TEXT_CONTROL);

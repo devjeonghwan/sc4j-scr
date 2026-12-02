@@ -1,5 +1,15 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.trigger.Comparison;
+import org.fogofwarlabs.sc4j.engine.trigger.RunningTrigger;
+import org.fogofwarlabs.sc4j.engine.trigger.Trigger;
+import org.fogofwarlabs.sc4j.engine.trigger.TriggerCondition;
+import org.fogofwarlabs.sc4j.engine.trigger.TriggerContext;
+import org.fogofwarlabs.sc4j.engine.trigger.TriggerTimers;
+import org.fogofwarlabs.sc4j.engine.trigger.action.SetTimerAction;
+import org.fogofwarlabs.sc4j.engine.trigger.condition.TimerCondition;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
@@ -8,6 +18,7 @@ import org.fogofwarlabs.sc4j.scr.game.player.UnitAccounting;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicDynamicRegionsUtils;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicRegion;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -21,9 +32,13 @@ import java.util.List;
  * The layout of that memory is the contract: it is EUD-visible game-context state, where the count-cache state packs the
  * preparation flag and the prepared location ({@code flag | location << 8}), so the tests set and read those fields
  * directly. The list heads are EUD-visible as well, so the tests read their link DWORDs.
+ * <p>
+ * Also checks the context as the engine trigger context: the engine timer terms on the native countdown and the CHK conditions as engine
+ * conditions.
  */
-final class TriggerContextTest {
+final class ScrTriggerContextTest {
     private static final int EMPTY_TYPE = ScrUnitIds.NONE;
+    private static final int COUNTDOWN_SECONDS = 90;
 
     /**
      * The player whose all-units count of type {@code 228} is the count-cache state.
@@ -84,12 +99,12 @@ final class TriggerContextTest {
 
     @Test
     void get_next_active_player_should_walk_the_team_leaders_in_force_order() {
-        TriggerContext context = new TriggerContext();
+        ScrTriggerContext context = new ScrTriggerContext();
 
         context.setTeamLeaders(new int[]{FIRST_LEADER, SECOND_LEADER, NO_LEADER, FOURTH_LEADER});
         context.initializeClassicPlayerRecords(createHumans());
 
-        Assertions.assertEquals(FIRST_LEADER, context.getNextActivePlayer(TriggerContext.WALK_START));
+        Assertions.assertEquals(FIRST_LEADER, context.getNextActivePlayer(ScrTriggerContext.WALK_START));
         Assertions.assertEquals(SECOND_LEADER, context.getNextActivePlayer(FIRST_LEADER));
         Assertions.assertEquals(FOURTH_LEADER, context.getNextActivePlayer(SECOND_LEADER), "A force without a leader is skipped.");
         Assertions.assertEquals(WALK_END, context.getNextActivePlayer(FOURTH_LEADER));
@@ -98,8 +113,8 @@ final class TriggerContextTest {
     @Test
     void get_active_players_should_skip_players_out_of_the_game_with_and_without_team_leaders() {
         Player[] players = createHumans();
-        TriggerContext slots = new TriggerContext();
-        TriggerContext leaders = new TriggerContext();
+        ScrTriggerContext slots = new ScrTriggerContext();
+        ScrTriggerContext leaders = new ScrTriggerContext();
 
         players[DEFEATED_PLAYER].setVictoryState(Player.VICTORY_STATE_DEFEATED);
         slots.initializeClassicPlayerRecords(players);
@@ -112,7 +127,7 @@ final class TriggerContextTest {
 
     @Test
     void set_team_leaders_should_keep_a_repeated_slot_only_for_its_first_force() {
-        TriggerContext context = new TriggerContext();
+        ScrTriggerContext context = new ScrTriggerContext();
 
         context.setTeamLeaders(new int[]{FIRST_LEADER, FIRST_LEADER, SECOND_LEADER, FIRST_LEADER});
         context.initializeClassicPlayerRecords(createHumans());
@@ -122,7 +137,7 @@ final class TriggerContextTest {
 
     @Test
     void initialize_classic_player_records_should_take_the_initially_active_players_from_the_walk() {
-        TriggerContext context = new TriggerContext();
+        ScrTriggerContext context = new ScrTriggerContext();
 
         context.setTeamLeaders(new int[]{FIRST_LEADER, SECOND_LEADER, NO_LEADER, FOURTH_LEADER});
         context.initializeClassicPlayerRecords(createHumans());
@@ -137,7 +152,7 @@ final class TriggerContextTest {
     @Test
     void get_classic_trigger_regions_should_allocate_the_nodes_in_walk_order() {
         byte[] records = new byte[TriggerRecordCodec.RECORD_SIZE];
-        TriggerContext context = new TriggerContext();
+        ScrTriggerContext context = new ScrTriggerContext();
         int firstNodeBase = ClassicDynamicRegionsUtils.getFirstTriggerNodeBase(0);
 
         records[TriggerRecordCodec.OWNERS_OFFSET + FIRST_LEADER]  = 1;
@@ -157,7 +172,7 @@ final class TriggerContextTest {
 
     @Test
     void location_counts_of_type_228_write_the_count_cache_state_and_its_gap_bytes() {
-        TriggerContext context = new TriggerContext();
+        ScrTriggerContext context = new ScrTriggerContext();
         UnitAccounting.TriggerSnapshot counts = context.createAccountingSnapshot();
 
         context.preparationFlag  = PREPARATION_FLAG;
@@ -180,7 +195,7 @@ final class TriggerContextTest {
 
     @Test
     void clear_should_clear_an_all_units_count_that_a_completed_count_of_type_228_wrote() {
-        TriggerContext context = new TriggerContext();
+        ScrTriggerContext context = new ScrTriggerContext();
         UnitAccounting.TriggerSnapshot counts = context.createAccountingSnapshot();
 
         counts.addCompletedType(EMPTY_TYPE, MARINE_PLAYER, COMPLETED_COUNT);
@@ -190,5 +205,53 @@ final class TriggerContextTest {
         counts.clear();
 
         Assertions.assertEquals(0, counts.getCommandCount(MARINE_PLAYER, ScrUnitIds.TERRAN_MARINE, false));
+    }
+
+    @Test
+    void engine_timer_terms_compare_and_set_the_native_countdown_in_game_seconds() {
+        ScrTriggerContext context = new ScrTriggerContext();
+        RunningTrigger running = new RunningTrigger(new Trigger.Builder().addPlayer(0).build(), new org.fogofwarlabs.sc4j.engine.player.Player(0));
+        TriggerTimers timers = context.requireTimers();
+
+        context.modifyCountdownTimer(TriggerModifiers.SET_TO, COUNTDOWN_SECONDS);
+
+        Assertions.assertEquals(1, timers.getCount());
+        Assertions.assertTrue(new TimerCondition(0, Comparison.EXACTLY, COUNTDOWN_SECONDS).test(context));
+        Assertions.assertFalse(new TimerCondition(1, Comparison.AT_LEAST, 0).test(context));
+
+        timers.countDown(COUNTDOWN_SECONDS);
+
+        Assertions.assertEquals(COUNTDOWN_SECONDS, context.getCountdownTimer());
+        Assertions.assertTrue(new SetTimerAction(0, Integer.MAX_VALUE).execute(context, running));
+        Assertions.assertEquals(ScrTriggerContext.COUNTDOWN_MAXIMUM, context.getCountdownTimer());
+        Assertions.assertTrue(new SetTimerAction(0, -1).execute(context, running));
+        Assertions.assertEquals(0, context.getCountdownTimer());
+    }
+
+    @Test
+    void a_chk_condition_is_an_engine_condition_of_the_scr_trigger_context_only() {
+        ScrTriggerContext context = new ScrTriggerContext();
+        TriggerCondition always = new TriggerDefinition.Condition(0, 0, 0, 0, 0, TriggerConditionIds.ALWAYS, 0, 0, 0);
+        TriggerCondition countdown = new TriggerDefinition.Condition(0, 0, COUNTDOWN_SECONDS, 0, TriggerModifiers.EXACTLY,
+                                                                     TriggerConditionIds.COUNTDOWN_TIMER, 0, 0, 0);
+        TriggerContext other = new TriggerContext() {
+            @Override
+            public @NotNull Game getGame() {
+                throw Exceptions.newUnsupportedOperationException("A context without a game.");
+            }
+
+            @Override
+            public org.fogofwarlabs.sc4j.engine.player.@Nullable Player getCurrentPlayer() {
+                return null;
+            }
+        };
+
+        Assertions.assertTrue(always.test(context));
+        Assertions.assertFalse(countdown.test(context));
+
+        context.modifyCountdownTimer(TriggerModifiers.SET_TO, COUNTDOWN_SECONDS);
+
+        Assertions.assertTrue(countdown.test(context));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> always.test(other));
     }
 }

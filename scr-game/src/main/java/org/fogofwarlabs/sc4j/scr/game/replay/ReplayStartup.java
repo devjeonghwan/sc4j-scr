@@ -1,6 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.game.replay;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.entity.Projectile;
+import org.fogofwarlabs.sc4j.engine.entity.pool.EntityAllocator;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkSection;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
@@ -25,7 +27,7 @@ import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.state.GameSetup;
 import org.fogofwarlabs.sc4j.scr.game.state.VictoryCondition;
-import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerContext;
+import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.fogofwarlabs.sc4j.scr.game.visibility.MapVisibility;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -277,7 +279,10 @@ public final class ReplayStartup {
 
         this.visibility  = new MapVisibility(gameData.getTerrainTileset(this.game.getMap().getTileset()),
                                              initialization.createInitialMapVisibilityControls());
-        this.projectiles = new ProjectilePhase.Context(replay.getLimits().getEffectiveValues()[GameSetup.BULLET_LIMIT]);
+        int bulletLimit = replay.getLimits().getEffectiveValues()[GameSetup.BULLET_LIMIT];
+        EntityAllocator<Projectile> bulletAllocator = this.game.findBulletAllocator();
+
+        this.projectiles = bulletAllocator == null ? new ProjectilePhase.Context(bulletLimit) : new ProjectilePhase.Context(bulletAllocator, bulletLimit);
         this.projectiles.initializeEmptyLists();
         this.secondarySpriteEffects = new SpriteEffectPool(replay.getLimits().getEffectiveValues()[GameSetup.SECONDARY_SPRITE_EFFECT_LIMIT]);
 
@@ -332,24 +337,24 @@ public final class ReplayStartup {
     }
 
     /**
-     * Creates a {@link TriggerContext} instance with the classic triggers initialized from the established player outcomes,
+     * Creates a {@link ScrTriggerContext} instance with the classic triggers initialized from the established player outcomes,
      * map records and victory resources.
      *
      * @param playerOutcomes      the eight retained main-context outcome bytes
      * @param decodedSessionState the established decoded session state
-     * @return the created {@link TriggerContext} instance
+     * @return the created {@link ScrTriggerContext} instance
      * @throws IOException                   if the installed trigger resource cannot be read
      * @throws IllegalArgumentException      if the outcomes are not eight bytes
      * @throws IllegalStateException         if a playable player slot is empty
      * @throws NullPointerException          if the world was built without game data
      * @throws UnsupportedOperationException if the unit accounting or the player relations are not initialized
      */
-    public @NotNull TriggerContext createTriggers(byte @NotNull [] playerOutcomes, int decodedSessionState) throws IOException {
+    public @NotNull ScrTriggerContext createTriggers(byte @NotNull [] playerOutcomes, int decodedSessionState) throws IOException {
         if (playerOutcomes.length != PlayerTable.PLAYABLE_PLAYER_SLOTS) {
             throw Exceptions.newIllegalArgumentException("Replay trigger outcomes require eight players.");
         }
 
-        TriggerContext triggers = new TriggerContext();
+        ScrTriggerContext triggers = new ScrTriggerContext();
         Player[] triggerPlayers = new Player[PlayerTable.PLAYABLE_PLAYER_SLOTS];
 
         for (int player = 0; player < triggerPlayers.length; player++) {

@@ -17,7 +17,7 @@ import org.fogofwarlabs.sc4j.scr.game.player.ProductionStatistics;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.test.*;
-import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerContext;
+import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalView;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
@@ -388,7 +388,7 @@ final class ReplayRuntimeTest {
         SharedReplayRunScenario run = resources.getReplayRun(source);
 
         run.inspect(EUD_FAILURE_FRAME, game -> {
-            TriggerContext triggers = game.getTriggerContext();
+            ScrTriggerContext triggers = game.getTriggerContext();
 
             Assertions.assertNotNull(triggers);
             Assertions.assertArrayEquals(source.toAbsolutePath().normalize().toString().getBytes(SOURCE_PATH_CHARSET),
@@ -415,7 +415,7 @@ final class ReplayRuntimeTest {
         SharedReplayRunScenario run = resources.getReplayRun(GameTestResources.getPath(GameTestResources.REPLAY_EUD_COMPUTER_SHIELD_REPAIR_DESYNC));
 
         run.inspect(EUD_FAILURE_FRAME, game -> {
-            TriggerContext triggers = game.getTriggerContext();
+            ScrTriggerContext triggers = game.getTriggerContext();
 
             Assertions.assertNotNull(triggers);
             TriggerEventsAssert.assertEudFailureNotices(triggers.getEvents(), EUD_COMPUTER_FAILURE_CODE);

@@ -4,7 +4,7 @@ import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.game.player.*;
 import org.fogofwarlabs.sc4j.scr.game.presentation.MessageLines;
 import org.fogofwarlabs.sc4j.scr.game.test.PlayerProgressTestUtils;
-import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerContext;
+import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicAddressSpace.GameDataRegion;
 import org.fogofwarlabs.sc4j.scr.game.visibility.SightCoverage;
 import org.junit.jupiter.api.Assertions;
@@ -38,7 +38,7 @@ final class GameDataTriggerStateTest {
 
     @Test
     void locations_are_twenty_byte_records_with_their_string_word() {
-        TriggerContext context = new TriggerContext();
+        ScrTriggerContext context = new ScrTriggerContext();
         byte[] payload = new byte[LOCATION_COUNT * LOCATION_SIZE];
         int record = 3 * LOCATION_SIZE;
 
@@ -67,7 +67,7 @@ final class GameDataTriggerStateTest {
 
     @Test
     void switches_are_eight_dwords_of_bits() {
-        TriggerContext context = new TriggerContext();
+        ScrTriggerContext context = new ScrTriggerContext();
         ClassicAddressSpace space = ClassicAddressSpace.create(context, PlayerProgressTestUtils.createPlayerScores(), null, null, new MessageLines());
 
         space.writeDword(GAME_DATA + SWITCHES + Integer.BYTES, 1 << 3);
@@ -78,7 +78,7 @@ final class GameDataTriggerStateTest {
 
     @Test
     void mission_objectives_are_string_dwords_of_twelve_players() {
-        TriggerContext context = new TriggerContext();
+        ScrTriggerContext context = new ScrTriggerContext();
         ClassicAddressSpace space = ClassicAddressSpace.create(context, PlayerProgressTestUtils.createPlayerScores(), null, null, new MessageLines());
 
         space.writeDword(GAME_DATA + MISSION_OBJECTIVES + 2 * Integer.BYTES, 17);
@@ -163,7 +163,7 @@ final class GameDataTriggerStateTest {
 
     @Test
     void clocks_and_leaderboard_start_at_reset_values_and_store_writes() {
-        TriggerContext context = new TriggerContext();
+        ScrTriggerContext context = new ScrTriggerContext();
         ClassicAddressSpace space = ClassicAddressSpace.create(context, PlayerProgressTestUtils.createPlayerScores(), null, null, new MessageLines());
 
         Assertions.assertEquals(1, space.readDword(GAME_DATA + LEADERBOARD_COMPUTERS), "Leaderboards include computers.");

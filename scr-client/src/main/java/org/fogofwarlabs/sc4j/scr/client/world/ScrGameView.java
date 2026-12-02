@@ -56,7 +56,7 @@ import org.fogofwarlabs.sc4j.scr.game.state.GameContext;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.game.terrain.TerrainContours;
-import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerContext;
+import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.ClassicStatTextRegion;
 import org.fogofwarlabs.sc4j.scr.game.unit.*;
 import org.fogofwarlabs.sc4j.scr.game.visibility.LocalVision;
@@ -563,7 +563,7 @@ public final class ScrGameView implements GameView {
     /**
      * @return the trigger context of the game, or {@code null} for a game without triggers
      */
-    public @Nullable TriggerContext getTriggerContext() {
+    public @Nullable ScrTriggerContext getTriggerContext() {
         return this.game.getTriggerContext();
     }
 

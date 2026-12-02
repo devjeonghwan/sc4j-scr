@@ -3,6 +3,12 @@ package org.fogofwarlabs.sc4j.scr.client.configuration;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.log.LogLevel;
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.manifest.settings.BooleanSetting;
+import org.fogofwarlabs.sc4j.manifest.settings.DecimalSetting;
+import org.fogofwarlabs.sc4j.manifest.settings.IntegerSetting;
+import org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition;
+import org.fogofwarlabs.sc4j.manifest.settings.StringSetting;
+import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.fogofwarlabs.sc4j.scr.client.ReplayPlayback;
 import org.fogofwarlabs.sc4j.scr.client.audio.SoundSettings;
 import org.fogofwarlabs.sc4j.scr.client.ui.input.HotkeyProfile;
@@ -17,7 +23,8 @@ import java.nio.file.Path;
 import java.util.*;
 
 /**
- * Parses development client launch options.
+ * Holds the client's launch options ({@link ScrLaunchOptions}) over the run's options and engine display settings, and checks the rules between
+ * launch options.
  */
 public final class ClientOptions {
     private static final @NotNull Logger LOGGER = Logger.of(ClientOptions.class);
@@ -30,17 +37,11 @@ public final class ClientOptions {
     private static final int MINIMUM_WINDOW_HEIGHT = 240;
     private static final char WINDOW_SIZE_SEPARATOR = 'x';
 
-    private static final int MAXIMUM_PREVIEW_STEPS = 10000;
-    private static final int MAXIMUM_IMAGE_ANIMATION = 255;
-    private static final int MAXIMUM_IMAGE_STEPS = 10000;
     private static final int SMOKE_FRAME_LIMIT = 120;
 
     private static final char COORDINATE_SEPARATOR = ',';
-    private static final @NotNull String SEEK_TARGET_SEPARATOR = ",";
-    private static final @NotNull String SEEK_TARGETS_MESSAGE = "--seek must list nonnegative replay frames.";
-
     private static final @NotNull String CONSOLE_REPLAY_SUFFIX = ":replay";
-    private static final int MAXIMUM_CONSOLE_PLAYER = 7;
+    private static final @NotNull String HD_CONSOLE_CENTERED = "centered";
 
     /**
      * The launch command option, the prefix and the complete pattern of the launch-only {@code /wait N} command that holds the next launch
@@ -171,382 +172,126 @@ public final class ClientOptions {
     }
 
     /**
-     * Creates a {@link ClientOptions} instance of a client without a run by parsing the launch arguments and applying the explicit overrides. The
-     * client root is detected ({@link InstallLayout#detect()}).
+     * Creates a {@link ClientOptions} instance from the values of the launch options ({@link ScrLaunchOptions#SCHEMA}) and the replay of the
+     * launch request: the run's options and engine display settings first, then the launch options given, with relative paths and the client
+     * folders below a given root. A hidden run and {@code --help} read nothing of the run and keep nothing the menus choose.
      *
-     * @param arguments the launch arguments
+     * @param launchOptions the values of the launch options, of {@link ScrLaunchOptions#SCHEMA}
+     * @param replay        the replay of the launch request, or {@code null} for none
+     * @param layout        the client root and its folders
+     * @param run           the store of the run's options ({@link ScrOptions}) and engine settings (vertical sync, window mode) the client starts
+     *                      from and keeps the menus' choices in, or {@code null} for a client without a run
      * @return the created {@link ClientOptions} instance
-     * @throws IllegalArgumentException if an option or value is invalid
-     * @throws IllegalStateException    if an option listed as taking a value has no value parser
+     * @throws IllegalArgumentException if a launch option needs or excludes another one, or a value of a composite form is out of its range
      */
-    public static @NotNull ClientOptions parse(@NotNull String @NotNull [] arguments) {
-        return parse(arguments, InstallLayout.detect(), null);
-    }
+    public static @NotNull ClientOptions create(@NotNull SettingValues launchOptions, @Nullable Path replay, @NotNull InstallLayout layout,
+                                                @Nullable OptionStore run) {
+        boolean hidden = isSet(launchOptions, ScrLaunchOptions.HIDDEN);
+        boolean help = isSet(launchOptions, ScrLaunchOptions.HELP);
+        Integer frames = launchOptions.find(ScrLaunchOptions.FRAMES.getKey());
+        int frameLimit = frames != null ? frames : isSet(launchOptions, ScrLaunchOptions.SMOKE) ? SMOKE_FRAME_LIMIT : 0;
+        float contentScale = readScale(launchOptions, ScrLaunchOptions.CONTENT_SCALE, "--content-scale", 1);
 
-    /**
-     * Creates a {@link ClientOptions} instance by parsing the launch arguments, reading the run's options and engine display settings and applying
-     * the explicit overrides, with relative paths and the client folders below a given root. A hidden run and {@code --help} read nothing of the
-     * run and keep nothing the menus choose.
-     *
-     * @param arguments the launch arguments
-     * @param layout    the client root and its folders
-     * @param run       the store of the run's options ({@link ScrOptions}) and engine settings (vertical sync, window mode) the client starts
-     *                  from and keeps the menus' choices in, or {@code null} for a client without a run
-     * @return the created {@link ClientOptions} instance
-     * @throws IllegalArgumentException if an option or value is invalid
-     * @throws IllegalStateException    if an option listed as taking a value has no value parser
-     */
-    public static @NotNull ClientOptions parse(@NotNull String @NotNull [] arguments, @NotNull InstallLayout layout, @Nullable OptionStore run) {
-        InstallLayout.DataDirectory dataDirectory = null;
+        String data = launchOptions.find(ScrLaunchOptions.DATA.getKey());
+        InstallLayout.DataDirectory dataDirectory = data == null ? null : new InstallLayout.DataDirectory(layout.resolveUserPath(Path.of(data)), "--data");
         String dataDirectorySetting = null;
-        Path replayPath = null;
-        Path screenshotPath = null;
-        int frameLimit = 0;
+        Path replayPath = replay == null ? null : layout.resolveUserPath(replay);
+        String screenshot = launchOptions.find(ScrLaunchOptions.SCREENSHOT.getKey());
+        Path screenshotPath = screenshot == null ? null : layout.resolveUserPath(Path.of(screenshot));
 
-        int previewSteps = 0;
-        boolean previewStepsSpecified = false;
-        int focusUnit = -1;
-        int unitFrame = 0;
-        boolean unitFrameSpecified = false;
-        int imageAnimation = -1;
-        int imageSteps = 0;
-        boolean imageStepsSpecified = false;
-        boolean mirrorUnit = false;
-        boolean hidden = false;
-        float contentScale = 1;
-        boolean noGrab = false;
-        boolean mapCompatibility = false;
+        int previewSteps = readInteger(launchOptions, ScrLaunchOptions.PREVIEW_STEPS, 0);
+        int focusUnit = readInteger(launchOptions, ScrLaunchOptions.FOCUS_UNIT, -1);
+        int unitFrame = readInteger(launchOptions, ScrLaunchOptions.UNIT_FRAME, 0);
+        boolean mirrorUnit = isSet(launchOptions, ScrLaunchOptions.MIRROR_UNIT);
+        int imageAnimation = readInteger(launchOptions, ScrLaunchOptions.IMAGE_ANIMATION, -1);
+        int imageSteps = readInteger(launchOptions, ScrLaunchOptions.IMAGE_STEPS, 0);
+        boolean inspectMap = isSet(launchOptions, ScrLaunchOptions.INSPECT_MAP);
+        boolean noGrab = isSet(launchOptions, ScrLaunchOptions.NO_GRAB);
+        boolean mapCompatibility = isSet(launchOptions, ScrLaunchOptions.MAP_COMPATIBILITY);
 
-        String hotkeyProfile = HotkeyProfile.DEVICE;
-        Map<Integer, Integer> hotkeys = new HashMap<>();
-        SoundPathResolver.AudioSet audioSet = SoundPathResolver.AudioSet.REMASTERED;
-        boolean extendedUnitLimits = true;
-        boolean customHotkeys = true;
-        int gameSpeed = DEFAULT_GAME_SPEED;
-        Map<String, Object> createGame = Map.of();
+        boolean playRequested = isSet(launchOptions, ScrLaunchOptions.PLAY);
+        String speed = launchOptions.find(ScrLaunchOptions.SPEED.getKey());
+        int speedIndex = speed == null ? ReplayPlayback.getNormalSpeedIndex() : ReplayPlayback.parseSpeed(speed);
+        List<Integer> seekTargets = launchOptions.find(ScrLaunchOptions.SEEK.getKey());
+        long[] seekFrames = seekTargets == null ? new long[0] : seekTargets.stream().mapToLong(Integer::longValue).toArray();
+        long seekFrame = seekFrames.length == 0 ? -1 : seekFrames[0];
 
-        GraphicsSettings graphics = new GraphicsSettings();
-        SoundSettings sound = new SoundSettings();
-        InterfaceSettings interfaceSettings = new InterfaceSettings();
-        GraphicsSettings.Vsync requestedVsync = null;
-        Integer requestedFrameRateLimit = null;
-        Boolean requestedSmoothTurning = null;
-        Boolean requestedShadowStacking = null;
-        Boolean requestedEnvironmentEffects = null;
-        Integer requestedSdFilterMode = null;
-        Boolean requestedOriginalAspectRatio = null;
-        Integer requestedGamma = null;
-        LogLevel logLevel = LogLevel.INFO;
-        Boolean logFile = null;
-        boolean inspectMap = false;
-        boolean playRequested = false;
-        int speedIndex = ReplayPlayback.getNormalSpeedIndex();
-        long seekFrame = -1;
-        long[] seekFrames = new long[0];
-        boolean help = false;
+        String camera = launchOptions.find(ScrLaunchOptions.CAMERA.getKey());
+        float cameraX = camera == null ? Float.NaN : readCoordinate(camera, true, "--camera");
+        float cameraY = camera == null ? Float.NaN : readCoordinate(camera, false, "--camera");
+        float zoom = readScale(launchOptions, ScrLaunchOptions.ZOOM, "--zoom", Float.NaN);
 
-        float cameraX = Float.NaN;
-        float cameraY = Float.NaN;
-        float zoom = Float.NaN;
-        HdRenderAssets.Quality sceneQuality = GraphicsChoice.HD.getQuality();
-        boolean hdLighting = true;
-        String hdSkin = null;
-        int consolePlayer = -1;
-        boolean consoleReplayControls = false;
+        if (camera != null && (!Float.isFinite(cameraX) || !Float.isFinite(cameraY))) {
+            throw Exceptions.newIllegalArgumentException("--camera coordinates must be finite.");
+        }
 
-        float pointerX = Float.NaN;
-        float pointerY = Float.NaN;
-        String debugLayers = null;
-        int windowWidth = DEFAULT_WINDOW_WIDTH;
-        int windowHeight = DEFAULT_WINDOW_HEIGHT;
-        boolean hdConsoleCentered = false;
-        String locale = null;
-        List<String> commands = new ArrayList<>();
+        String console = launchOptions.find(ScrLaunchOptions.CONSOLE.getKey());
+        boolean consoleReplayControls = console != null && console.endsWith(CONSOLE_REPLAY_SUFFIX);
+        String consoleSlot = consoleReplayControls ? console.substring(0, console.length() - CONSOLE_REPLAY_SUFFIX.length()) : console;
+        int consolePlayer = consoleSlot == null ? -1 : ClientValuesUtils.parseInteger("--console", consoleSlot);
 
+        GraphicsChoice renderer = launchOptions.find(ScrLaunchOptions.RENDERER.getKey());
+        HdRenderAssets.Quality sceneQuality = (renderer == null ? GraphicsChoice.HD : renderer).getQuality();
+        boolean hdLighting = !Boolean.FALSE.equals(launchOptions.find(ScrLaunchOptions.HD_LIGHTING.getKey()));
+        String hdSkinChoice = launchOptions.find(ScrLaunchOptions.HD_SKIN.getKey());
+        String hdSkin = hdSkinChoice == null ? null : ClientValuesUtils.parseHdSkin("--hd-skin", hdSkinChoice);
+        SoundPathResolver.AudioSet requestedAudioSet = launchOptions.find(ScrLaunchOptions.AUDIO.getKey());
+        SoundPathResolver.AudioSet audioSet = requestedAudioSet == null ? SoundPathResolver.AudioSet.REMASTERED : requestedAudioSet;
+        LogLevel requestedLogLevel = launchOptions.find(ScrLaunchOptions.LOG_LEVEL.getKey());
+        LogLevel logLevel = requestedLogLevel == null ? LogLevel.INFO : requestedLogLevel;
+        String locale = launchOptions.find(ScrLaunchOptions.LOCALE.getKey());
+
+        String pointer = launchOptions.find(ScrLaunchOptions.POINTER.getKey());
+        float pointerX = pointer == null ? Float.NaN : readCoordinate(pointer, true, "--pointer");
+        float pointerY = pointer == null ? Float.NaN : readCoordinate(pointer, false, "--pointer");
+        String debugLayers = launchOptions.find(ScrLaunchOptions.DEBUG.getKey());
+        String window = launchOptions.find(ScrLaunchOptions.WINDOW.getKey());
+        int windowSeparator = window == null ? -1 : window.toLowerCase(Locale.ROOT).indexOf(WINDOW_SIZE_SEPARATOR);
+        int windowWidth = window == null ? DEFAULT_WINDOW_WIDTH : ClientValuesUtils.parseInteger("--window", window.substring(0, windowSeparator));
+        int windowHeight = window == null ? DEFAULT_WINDOW_HEIGHT : ClientValuesUtils.parseInteger("--window", window.substring(windowSeparator + 1));
+        List<String> requestedCommands = launchOptions.find(ScrLaunchOptions.COMMAND.getKey());
+        List<String> commands = requestedCommands == null ? List.of() : requestedCommands;
+
+        if (pointer != null && (!Float.isFinite(pointerX) || !Float.isFinite(pointerY) || pointerX < 0 || pointerY < 0)) {
+            throw Exceptions.newIllegalArgumentException("--pointer coordinates must be finite and not negative.");
+        }
+
+        if (windowWidth < MINIMUM_WINDOW_WIDTH || windowHeight < MINIMUM_WINDOW_HEIGHT) {
+            throw Exceptions.newIllegalArgumentException("--window must be at least 320x240.");
+        }
+
+        // The count of a launch wait is checked here, so the frame loop reads a valid count.
+        for (String command : commands) {
+            getLaunchWaitFrames(command);
+        }
+
+        String melee = launchOptions.find(ScrLaunchOptions.MELEE.getKey());
+        String ums = launchOptions.find(ScrLaunchOptions.UMS.getKey());
+        String campaign = launchOptions.find(ScrLaunchOptions.CAMPAIGN.getKey());
+        String save = launchOptions.find(ScrLaunchOptions.SAVE.getKey());
         Path meleeMap = null;
-        String meleeRace = DEFAULT_MELEE_RACE;
-        String meleeComputers = DEFAULT_MELEE_COMPUTERS;
-        int meleeSlot = 0;
-        int meleeSpeed = GameSpeed.FASTEST;
-        String meleeName = DEFAULT_PLAYER_NAME;
-        Path meleeSave = null;
-        String campaign = null;
-        boolean useMapSettings = false;
 
-        Set<String> specifiedOptions = new HashSet<>();
+        if ((melee != null ? 1 : 0) + (ums != null ? 1 : 0) + (campaign != null ? 1 : 0) > 1) {
+            throw Exceptions.newIllegalArgumentException("--melee, --ums and --campaign exclude each other.");
+        }
 
-        for (int argumentIndex = 0; argumentIndex < arguments.length; argumentIndex++) {
-            String argument = arguments[argumentIndex];
+        if (melee != null) {
+            meleeMap = layout.resolveUserPath(Path.of(melee));
+        }
 
-            specifiedOptions.add(argument);
+        if (ums != null) {
+            meleeMap = layout.resolveUserPath(Path.of(ums));
+        }
 
-            switch (argument) {
-                case "smoke", "--smoke" -> frameLimit = SMOKE_FRAME_LIMIT;
-                case "--hidden" -> hidden = true;
-                case "--no-grab" -> noGrab = true;
-                case "--map-compat" -> mapCompatibility = true;
-                case "--inspect-map" -> inspectMap = true;
-                case "--play" -> playRequested = true;
-                case "--mirror-unit" -> mirrorUnit = true;
-                case "--help", "-h" -> help = true;
-                case "--data",
-                     "--replay",
-                     "--screenshot",
-                     "--frames",
-                     "--preview-steps",
-                     "--focus-unit",
-                     "--unit-frame",
-                     "--image-animation",
-                     "--image-steps",
-                     "--camera",
-                     "--speed",
-                     "--seek",
-                     "--renderer",
-                     "--hd-lighting",
-                     "--audio",
-                     "--vsync",
-                     "--log-level",
-                     "--max-fps",
-                     "--smooth-turning",
-                     "--shadow-stacking",
-                     "--environment-effects",
-                     "--sd-filter",
-                     "--original-aspect-ratio",
-                     "--gamma",
-                     "--hd-skin",
-                     "--console",
-                     "--pointer",
-                     "--debug",
-                     "--window",
-                     "--hd-console",
-                     "--locale",
-                     "--command",
-                     "--melee",
-                     "--ums",
-                     "--campaign",
-                     "--race",
-                     "--computer",
-                     "--slot",
-                     "--game-speed",
-                     "--name",
-                     "--save",
-                     "--content-scale",
-                     "--zoom" -> {
-                    if (++argumentIndex == arguments.length) {
-                        throw Exceptions.newIllegalArgumentException("Missing value for {0}", argument);
-                    }
-
-                    String value = arguments[argumentIndex];
-
-                    switch (argument) {
-                        case "--data" -> dataDirectory = new InstallLayout.DataDirectory(layout.resolveUserPath(Path.of(value)), "--data");
-                        case "--replay" -> replayPath = layout.resolveUserPath(Path.of(value));
-                        case "--screenshot" -> screenshotPath = layout.resolveUserPath(Path.of(value));
-                        case "--frames" -> {
-                            frameLimit = ClientValuesUtils.parseInteger(argument, value);
-
-                            if (frameLimit < 1) {
-                                throw Exceptions.newIllegalArgumentException("--frames must be positive.");
-                            }
-                        }
-                        case "--preview-steps" -> {
-                            previewSteps          = ClientValuesUtils.parseInteger(argument, value);
-                            previewStepsSpecified = true;
-
-                            if (previewSteps < 0 || previewSteps > MAXIMUM_PREVIEW_STEPS) {
-                                throw Exceptions.newIllegalArgumentException("--preview-steps must be between 0 and 10000.");
-                            }
-                        }
-                        case "--focus-unit" -> {
-                            focusUnit = ClientValuesUtils.parseInteger(argument, value);
-
-                            if (focusUnit < 0) {
-                                throw Exceptions.newIllegalArgumentException("--focus-unit must be a nonnegative CHK placement index.");
-                            }
-                        }
-                        case "--unit-frame" -> {
-                            unitFrame          = ClientValuesUtils.parseInteger(argument, value);
-                            unitFrameSpecified = true;
-
-                            if (unitFrame < 0) {
-                                throw Exceptions.newIllegalArgumentException("--unit-frame must be a nonnegative GRP frame index.");
-                            }
-                        }
-                        case "--image-animation" -> {
-                            imageAnimation = ClientValuesUtils.parseInteger(argument, value);
-
-                            if (imageAnimation < 0 || imageAnimation > MAXIMUM_IMAGE_ANIMATION) {
-                                throw Exceptions.newIllegalArgumentException("--image-animation must be an unsigned byte index.");
-                            }
-                        }
-                        case "--image-steps" -> {
-                            imageSteps          = ClientValuesUtils.parseInteger(argument, value);
-                            imageStepsSpecified = true;
-
-                            if (imageSteps < 0 || imageSteps > MAXIMUM_IMAGE_STEPS) {
-                                throw Exceptions.newIllegalArgumentException("--image-steps must be between 0 and 10000.");
-                            }
-                        }
-                        case "--speed" -> speedIndex = ReplayPlayback.parseSpeed(value);
-                        case "--seek" -> {
-                            String[] targets = value.split(SEEK_TARGET_SEPARATOR);
-
-                            if (targets.length == 0) {
-                                throw Exceptions.newIllegalArgumentException(SEEK_TARGETS_MESSAGE);
-                            }
-
-                            seekFrames = new long[targets.length];
-
-                            for (int targetIndex = 0; targetIndex < targets.length; targetIndex++) {
-                                seekFrames[targetIndex] = ClientValuesUtils.parseLong(argument, targets[targetIndex].trim());
-
-                                if (seekFrames[targetIndex] < 0) {
-                                    throw Exceptions.newIllegalArgumentException(SEEK_TARGETS_MESSAGE);
-                                }
-                            }
-
-                            seekFrame = seekFrames[0];
-                        }
-                        case "--camera" -> {
-                            int separator = value.indexOf(COORDINATE_SEPARATOR);
-
-                            if (separator < 0) {
-                                throw Exceptions.newIllegalArgumentException("--camera requires horizontal,vertical world pixels.");
-                            }
-
-                            cameraX = ClientValuesUtils.parseFloat(argument, value.substring(0, separator));
-                            cameraY = ClientValuesUtils.parseFloat(argument, value.substring(separator + 1));
-
-                            if (!Float.isFinite(cameraX) || !Float.isFinite(cameraY)) {
-                                throw Exceptions.newIllegalArgumentException("--camera coordinates must be finite.");
-                            }
-                        }
-                        case "--zoom" -> {
-                            zoom = ClientValuesUtils.parseFloat(argument, value);
-
-                            if (!Float.isFinite(zoom) || zoom <= 0) {
-                                throw Exceptions.newIllegalArgumentException("--zoom must be a positive finite scale.");
-                            }
-                        }
-                        case "--content-scale" -> {
-                            contentScale = ClientValuesUtils.parseFloat(argument, value);
-
-                            if (!Float.isFinite(contentScale) || contentScale <= 0) {
-                                throw Exceptions.newIllegalArgumentException("--content-scale must be a positive finite scale.");
-                            }
-                        }
-                        case "--hd-skin" -> hdSkin = ClientValuesUtils.parseHdSkin(argument, value);
-                        case "--vsync" -> requestedVsync = ClientValuesUtils.parseVsync(argument, value);
-                        case "--max-fps" -> requestedFrameRateLimit = ClientValuesUtils.parseFrameRateLimit(argument, value);
-                        case "--smooth-turning" -> requestedSmoothTurning = ClientValuesUtils.parseOnOff(argument, value);
-                        case "--shadow-stacking" -> requestedShadowStacking = ClientValuesUtils.parseOnOff(argument, value);
-                        case "--environment-effects" -> requestedEnvironmentEffects = ClientValuesUtils.parseOnOff(argument, value);
-                        case "--sd-filter" -> {
-                            requestedSdFilterMode = ClientValuesUtils.parseInteger(argument, value);
-
-                            if (requestedSdFilterMode < 0 || requestedSdFilterMode > GraphicsSettings.MAXIMUM_SD_FILTER_MODE) {
-                                throw Exceptions.newIllegalArgumentException("--sd-filter must be 0 through 3.");
-                            }
-                        }
-                        case "--original-aspect-ratio" -> requestedOriginalAspectRatio = ClientValuesUtils.parseOnOff(argument, value);
-                        case "--gamma" -> {
-                            requestedGamma = ClientValuesUtils.parseInteger(argument, value);
-
-                            if (requestedGamma < GraphicsSettings.MINIMUM_GAMMA || requestedGamma > GraphicsSettings.MAXIMUM_GAMMA) {
-                                throw Exceptions.newIllegalArgumentException("--gamma must be {0} through {1}.",
-                                                                             GraphicsSettings.MINIMUM_GAMMA,
-                                                                             GraphicsSettings.MAXIMUM_GAMMA);
-                            }
-                        }
-                        case "--log-level" -> logLevel = ClientValuesUtils.parseLogLevel(argument, value);
-                        case "--audio" -> audioSet = ClientValuesUtils.parseAudioSet(argument, value);
-                        case "--hd-lighting" -> hdLighting = ClientValuesUtils.parseOnOff(argument, value);
-                        case "--renderer" -> sceneQuality = ClientValuesUtils.parseRenderer(argument, value);
-                        case "--console" -> {
-                            consoleReplayControls = value.endsWith(CONSOLE_REPLAY_SUFFIX);
-
-                            String slot = consoleReplayControls ? value.substring(0, value.length() - CONSOLE_REPLAY_SUFFIX.length()) : value;
-
-                            consolePlayer = ClientValuesUtils.parseInteger(argument, slot);
-
-                            if (consolePlayer < 0 || consolePlayer > MAXIMUM_CONSOLE_PLAYER) {
-                                throw Exceptions.newIllegalArgumentException("--console requires a player slot from 0 through 7, " +
-                                                                             "optionally followed by :replay.");
-                            }
-                        }
-                        case "--debug" -> debugLayers = value;
-                        case "--window" -> {
-                            int separator = value.toLowerCase(Locale.ROOT).indexOf(WINDOW_SIZE_SEPARATOR);
-
-                            if (separator < 0) {
-                                throw Exceptions.newIllegalArgumentException("--window requires WIDTHxHEIGHT.");
-                            }
-
-                            windowWidth  = ClientValuesUtils.parseInteger(argument, value.substring(0, separator));
-                            windowHeight = ClientValuesUtils.parseInteger(argument, value.substring(separator + 1));
-
-                            if (windowWidth < MINIMUM_WINDOW_WIDTH || windowHeight < MINIMUM_WINDOW_HEIGHT) {
-                                throw Exceptions.newIllegalArgumentException("--window must be at least 320x240.");
-                            }
-                        }
-                        case "--hd-console" -> hdConsoleCentered = switch (value) {
-                            case "wide" -> false;
-                            case "centered" -> true;
-                            default -> throw Exceptions.newIllegalArgumentException("--hd-console must be wide or centered.");
-                        };
-                        case "--locale" -> locale = ClientValuesUtils.parseLocale(argument, value);
-                        case "--command" -> {
-                            // The count of a launch wait is checked here, so the frame loop reads a valid count.
-                            getLaunchWaitFrames(value);
-                            commands.add(value);
-                        }
-                        case "--melee" -> meleeMap = layout.resolveUserPath(Path.of(value));
-                        case "--ums" -> {
-                            meleeMap       = layout.resolveUserPath(Path.of(value));
-                            useMapSettings = true;
-                        }
-                        case "--campaign" -> {
-                            meleeMap = Path.of(value);
-                            campaign = value;
-                        }
-                        case "--race" -> meleeRace = value;
-                        case "--computer" -> meleeComputers = value;
-                        case "--slot" -> meleeSlot = ClientValuesUtils.parseInteger(argument, value);
-                        case "--game-speed" -> {
-                            meleeSpeed = ClientValuesUtils.parseInteger(argument, value);
-
-                            if (meleeSpeed < 0 || meleeSpeed > GameSpeed.FASTEST) {
-                                throw Exceptions.newIllegalArgumentException("--game-speed must be 0..6.");
-                            }
-                        }
-                        case "--name" -> meleeName = value;
-                        case "--save" -> meleeSave = layout.resolveUserPath(Path.of(value));
-                        case "--pointer" -> {
-                            int separator = value.indexOf(COORDINATE_SEPARATOR);
-
-                            if (separator < 0) {
-                                throw Exceptions.newIllegalArgumentException("--pointer requires horizontal,vertical framebuffer pixels.");
-                            }
-
-                            pointerX = ClientValuesUtils.parseFloat(argument, value.substring(0, separator));
-                            pointerY = ClientValuesUtils.parseFloat(argument, value.substring(separator + 1));
-
-                            if (!Float.isFinite(pointerX) || !Float.isFinite(pointerY) || pointerX < 0 || pointerY < 0) {
-                                throw Exceptions.newIllegalArgumentException("--pointer coordinates must be finite and not negative.");
-                            }
-                        }
-                        default -> throw Exceptions.newIllegalStateException(argument);
-                    }
-                }
-                default -> throw Exceptions.newIllegalArgumentException("Unknown client option: {0}", argument);
-            }
+        if (campaign != null) {
+            meleeMap = Path.of(campaign);
         }
 
         if (hidden && frameLimit == 0 && !help) {
             throw Exceptions.newIllegalArgumentException("--hidden requires --smoke or --frames to ensure the client exits.");
         }
 
-        if (specifiedOptions.contains("--content-scale") && !hidden && !help) {
+        if (isGiven(launchOptions, ScrLaunchOptions.CONTENT_SCALE) && !hidden && !help) {
             throw Exceptions.newIllegalArgumentException("--content-scale requires --hidden.");
         }
 
@@ -562,20 +307,20 @@ public final class ClientOptions {
             throw Exceptions.newIllegalArgumentException("--play requires --replay without map or unit inspection.");
         }
 
-        if (previewStepsSpecified && replayPath == null && !help) {
+        if (isGiven(launchOptions, ScrLaunchOptions.PREVIEW_STEPS) && replayPath == null && !help) {
             throw Exceptions.newIllegalArgumentException("--preview-steps requires --replay.");
         }
 
-        if ((unitFrameSpecified || mirrorUnit) && focusUnit < 0 && !help) {
+        if ((isGiven(launchOptions, ScrLaunchOptions.UNIT_FRAME) || mirrorUnit) && focusUnit < 0 && !help) {
             throw Exceptions.newIllegalArgumentException("--unit-frame and --mirror-unit require --focus-unit.");
         }
 
-        if (imageAnimation >= 0 && (focusUnit < 0 || unitFrameSpecified || mirrorUnit) && !help) {
+        if (imageAnimation >= 0 && (focusUnit < 0 || isGiven(launchOptions, ScrLaunchOptions.UNIT_FRAME) || mirrorUnit) && !help) {
             throw Exceptions.newIllegalArgumentException("--image-animation requires --focus-unit and cannot combine with manual frame or " +
                                                          "mirror options.");
         }
 
-        if (imageStepsSpecified && imageAnimation < 0 && !help) {
+        if (isGiven(launchOptions, ScrLaunchOptions.IMAGE_STEPS) && imageAnimation < 0 && !help) {
             throw Exceptions.newIllegalArgumentException("--image-steps requires --image-animation.");
         }
 
@@ -590,6 +335,18 @@ public final class ClientOptions {
         if (!Float.isNaN(pointerX) && replayPath == null && meleeMap == null && !help) {
             throw Exceptions.newIllegalArgumentException("--pointer requires --replay, --melee, --ums or --campaign.");
         }
+
+        String hotkeyProfile = HotkeyProfile.DEVICE;
+        Map<Integer, Integer> hotkeys = new HashMap<>();
+        boolean extendedUnitLimits = true;
+        boolean customHotkeys = true;
+        int gameSpeed = DEFAULT_GAME_SPEED;
+        Map<String, Object> createGame = Map.of();
+        Boolean logFile = null;
+
+        GraphicsSettings graphics = new GraphicsSettings();
+        SoundSettings sound = new SoundSettings();
+        InterfaceSettings interfaceSettings = new InterfaceSettings();
 
         // A hidden run opens no tips at a mission start unless its options ask for them, as it writes no log file unless asked.
         if (hidden) {
@@ -610,19 +367,19 @@ public final class ClientOptions {
                 settings.applyTo(sound);
                 settings.applyTo(interfaceSettings);
 
-                if (settings.hasRenderer() && !specifiedOptions.contains("--renderer")) {
+                if (settings.hasRenderer() && !isGiven(launchOptions, ScrLaunchOptions.RENDERER)) {
                     sceneQuality = settings.getRendererQuality();
                 }
 
-                if (settings.hasHdSkin() && !specifiedOptions.contains("--hd-skin")) {
+                if (settings.hasHdSkin() && !isGiven(launchOptions, ScrLaunchOptions.HD_SKIN)) {
                     hdSkin = settings.getHdSkin();
                 }
 
-                if (settings.getHdLighting() != null && !specifiedOptions.contains("--hd-lighting")) {
+                if (settings.getHdLighting() != null && !isGiven(launchOptions, ScrLaunchOptions.HD_LIGHTING)) {
                     hdLighting = settings.getHdLighting();
                 }
 
-                if (settings.getAudioSet() != null && !specifiedOptions.contains("--audio")) {
+                if (settings.getAudioSet() != null && !isGiven(launchOptions, ScrLaunchOptions.AUDIO)) {
                     audioSet = settings.getAudioSet();
                 }
 
@@ -640,11 +397,11 @@ public final class ClientOptions {
 
                 createGame = settings.getCreateGame();
 
-                if (settings.getMouseConfine() != null && !specifiedOptions.contains("--no-grab")) {
+                if (settings.getMouseConfine() != null && !isGiven(launchOptions, ScrLaunchOptions.NO_GRAB)) {
                     noGrab = !settings.getMouseConfine();
                 }
 
-                if (settings.getMapCompatibility() != null && !specifiedOptions.contains("--map-compat")) {
+                if (settings.getMapCompatibility() != null && !isGiven(launchOptions, ScrLaunchOptions.MAP_COMPATIBILITY)) {
                     mapCompatibility = settings.getMapCompatibility();
                 }
 
@@ -654,15 +411,15 @@ public final class ClientOptions {
 
                 hotkeys.putAll(settings.getHotkeys());
 
-                if (settings.getSpeedIndex() != null && !specifiedOptions.contains("--speed")) {
+                if (settings.getSpeedIndex() != null && !isGiven(launchOptions, ScrLaunchOptions.SPEED)) {
                     speedIndex = settings.getSpeedIndex();
                 }
 
-                if (settings.getLocale() != null && !specifiedOptions.contains("--locale")) {
+                if (settings.getLocale() != null && !isGiven(launchOptions, ScrLaunchOptions.LOCALE)) {
                     locale = settings.getLocale();
                 }
 
-                if (settings.getLogLevel() != null && !specifiedOptions.contains("--log-level")) {
+                if (settings.getLogLevel() != null && !isGiven(launchOptions, ScrLaunchOptions.LOG_LEVEL)) {
                     logLevel = settings.getLogLevel();
                 }
 
@@ -678,9 +435,18 @@ public final class ClientOptions {
         }
 
         // A window size on the command line and the hidden runs keep a window.
-        if (hidden || specifiedOptions.contains("--window")) {
+        if (hidden || window != null) {
             graphics.setWindowMode(GraphicsSettings.WINDOWED);
         }
+
+        GraphicsSettings.Vsync requestedVsync = launchOptions.find(ScrLaunchOptions.VSYNC.getKey());
+        Boolean requestedSmoothTurning = launchOptions.find(ScrLaunchOptions.SMOOTH_TURNING.getKey());
+        Boolean requestedShadowStacking = launchOptions.find(ScrLaunchOptions.SHADOW_STACKING.getKey());
+        Boolean requestedEnvironmentEffects = launchOptions.find(ScrLaunchOptions.ENVIRONMENT_EFFECTS.getKey());
+        Integer requestedSdFilterMode = launchOptions.find(ScrLaunchOptions.SD_FILTER.getKey());
+        Boolean requestedOriginalAspectRatio = launchOptions.find(ScrLaunchOptions.ORIGINAL_ASPECT_RATIO.getKey());
+        Integer requestedGamma = launchOptions.find(ScrLaunchOptions.GAMMA.getKey());
+        Integer requestedFrameRateLimit = launchOptions.find(ScrLaunchOptions.MAXIMUM_FPS.getKey());
 
         if (requestedVsync != null) {
             graphics.setVsync(requestedVsync);
@@ -719,11 +485,20 @@ public final class ClientOptions {
             dataDirectory = layout.resolveDataDirectory(dataDirectorySetting);
         }
 
+        String hdConsole = launchOptions.find(ScrLaunchOptions.HD_CONSOLE.getKey());
+
         // --hd-console overrides the options' Mini-Map Position (consoleSplit: the wide layout is the split one).
-        if (specifiedOptions.contains("--hd-console")) {
-            interfaceSettings.setConsoleSplit(!hdConsoleCentered);
+        if (hdConsole != null) {
+            interfaceSettings.setConsoleSplit(!HD_CONSOLE_CENTERED.equals(hdConsole));
         }
 
+        Melee meleeGame = meleeMap == null ? null : new Melee(meleeMap, campaign, ums != null,
+                                                              readText(launchOptions, ScrLaunchOptions.NAME, DEFAULT_PLAYER_NAME),
+                                                              readText(launchOptions, ScrLaunchOptions.RACE, DEFAULT_MELEE_RACE),
+                                                              readInteger(launchOptions, ScrLaunchOptions.SLOT, 0),
+                                                              readText(launchOptions, ScrLaunchOptions.COMPUTER, DEFAULT_MELEE_COMPUTERS),
+                                                              readInteger(launchOptions, ScrLaunchOptions.GAME_SPEED, GameSpeed.FASTEST),
+                                                              save == null ? null : layout.resolveUserPath(Path.of(save)));
         ClientOptions created = new ClientOptions(layout,
                                                   dataDirectory,
                                                   replayPath,
@@ -748,13 +523,7 @@ public final class ClientOptions {
                                                   windowWidth, windowHeight,
                                                   locale,
                                                   commands,
-                                                  meleeMap == null
-                                                  ? null
-                                                  : new Melee(meleeMap, campaign, useMapSettings,
-                                                              meleeName, meleeRace, meleeSlot,
-                                                              meleeComputers,
-                                                              meleeSpeed,
-                                                              meleeSave));
+                                                  meleeGame);
 
         created.contentScale       = contentScale;
         created.noGrab             = noGrab;
@@ -777,6 +546,55 @@ public final class ClientOptions {
         created.logFile  = logFile != null ? logFile : !hidden;
 
         return created;
+    }
+
+
+    private static boolean isSet(@NotNull SettingValues launchOptions, @NotNull BooleanSetting option) {
+        return Boolean.TRUE.equals(launchOptions.find(option.getKey()));
+    }
+
+    private static boolean isGiven(@NotNull SettingValues launchOptions, @NotNull SettingDefinition<?> option) {
+        return launchOptions.hasValue(option.getKey());
+    }
+
+    private static int readInteger(@NotNull SettingValues launchOptions, @NotNull IntegerSetting option, int absent) {
+        Integer value = launchOptions.find(option.getKey());
+
+        return value == null ? absent : value;
+    }
+
+    private static @NotNull String readText(@NotNull SettingValues launchOptions, @NotNull StringSetting option, @NotNull String absent) {
+        String value = launchOptions.find(option.getKey());
+
+        return value == null ? absent : value;
+    }
+
+    /**
+     * Reads a positive finite scale of a launch option, as a {@code float}.
+     */
+    private static float readScale(@NotNull SettingValues launchOptions, @NotNull DecimalSetting option, @NotNull String name, float absent) {
+        Double value = launchOptions.find(option.getKey());
+
+        if (value == null) {
+            return absent;
+        }
+
+        float scale = value.floatValue();
+
+        if (!Float.isFinite(scale) || scale <= 0) {
+            throw Exceptions.newIllegalArgumentException("{0} must be a positive finite scale.", name);
+        }
+
+        return scale;
+    }
+
+    /**
+     * Reads the horizontal or the vertical coordinate of a launch option of the form {@code X,Y}.
+     */
+    private static float readCoordinate(@NotNull String value, boolean horizontal, @NotNull String name) {
+        int separator = value.indexOf(COORDINATE_SEPARATOR);
+
+        return ClientValuesUtils.parseFloat(name, horizontal ? value.substring(0, separator) : value.substring(separator + 1));
     }
 
     /**

@@ -134,7 +134,7 @@ final class RegionRecordRunnerUtils {
      * @param player      the player whose walk runs the record
      * @param recordIndex the position of the record in the walk
      */
-    static void runRegionRecord(@NotNull TriggerContext context, @NotNull ClassicRegion region, int offset, int player, int recordIndex) {
+    static void runRegionRecord(@NotNull ScrTriggerContext context, @NotNull ClassicRegion region, int offset, int player, int recordIndex) {
         if (!region.isPlainMemory()) {
             executeDecoded(context, region, offset, player, recordIndex, WHOLE_RECORD);
 
@@ -180,7 +180,7 @@ final class RegionRecordRunnerUtils {
      * @param recordIndex the position of the record in the walk
      * @param first       the first action to run, or {@code -1} to run the whole record
      */
-    static void executeDecoded(@NotNull TriggerContext context, @NotNull ClassicRegion region, int offset, int player, int recordIndex, int first) {
+    static void executeDecoded(@NotNull ScrTriggerContext context, @NotNull ClassicRegion region, int offset, int player, int recordIndex, int first) {
         DecodedRecordCache.DecodedRecord decoded = context.decodedRecords.findCurrent(region, offset);
         // One execution and view serve every record run in place (records do not run inside each other); a run while the
         // pair is taken gets its own.
@@ -273,7 +273,7 @@ final class RegionRecordRunnerUtils {
      * @param previousCursor the action cursor before the run
      * @param first          the first action to run
      */
-    private static void executeInPlace(@NotNull TriggerContext context,
+    private static void executeInPlace(@NotNull ScrTriggerContext context,
                                        @NotNull ClassicRegion region, int offset,
                                        int previousFlags,
                                        int previousCursor,
@@ -324,7 +324,7 @@ final class RegionRecordRunnerUtils {
      * @param first   the first action the run executes
      * @return {@code true} if the actions can run in place, {@code false} otherwise
      */
-    private static boolean canRunInPlace(@NotNull TriggerContext context, @NotNull ClassicRegion region, int offset, int first) {
+    private static boolean canRunInPlace(@NotNull ScrTriggerContext context, @NotNull ClassicRegion region, int offset, int first) {
         FrozenSlotTable<ScrTriggerAction> actions = context.getActionRegistry();
 
         if (actions.find(TriggerActionIds.SET_DEATHS) != TriggerActionsUtils.SET_DEATHS ||
@@ -369,7 +369,7 @@ final class RegionRecordRunnerUtils {
      * @param action  the action offset in the region
      * @return {@link #ACTION_RAN}, {@link #ACTION_SKIPPED}, {@link #ACTION_END} or {@link #ACTION_PRESERVE}
      */
-    private static int executeActionInPlace(@NotNull TriggerContext context, @NotNull ClassicRegion region, int action) {
+    private static int executeActionInPlace(@NotNull ScrTriggerContext context, @NotNull ClassicRegion region, int action) {
         if ((region.readByte(action + TriggerRecordCodec.ACTION_FLAGS_FIELD) & TriggerFlags.ACTION_DISABLED) != 0) {
             return ACTION_SKIPPED;
         }

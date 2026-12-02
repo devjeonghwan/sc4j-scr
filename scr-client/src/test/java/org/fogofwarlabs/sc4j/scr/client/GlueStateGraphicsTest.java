@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.scr.client;
 import org.fogofwarlabs.sc4j.manifest.settings.EngineSettings;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
+import org.fogofwarlabs.sc4j.scr.client.configuration.ClientLaunchScenario;
 import org.fogofwarlabs.sc4j.scr.client.configuration.ClientOptions;
 import org.fogofwarlabs.sc4j.scr.client.configuration.GraphicsChoice;
 import org.fogofwarlabs.sc4j.scr.client.configuration.InstallLayout;
@@ -73,14 +74,14 @@ final class GlueStateGraphicsTest {
         OptionStore store = createStore();
 
         Assertions.assertTrue(store.getOptions().toSavedValues().isEmpty());
-        Assertions.assertEquals(HdRenderAssets.Quality.HD, ClientOptions.parse(new String[0], layout, store).getSceneQuality());
+        Assertions.assertEquals(HdRenderAssets.Quality.HD, ClientLaunchScenario.createOptions(layout, store).getSceneQuality());
     }
 
     @Test
     void f5_selects_the_next_graphics_and_keeps_them_at_once() throws SettingValuesException {
         InstallLayout layout = this.createLayout();
         OptionStore store = createStore();
-        ClientOptions options = ClientOptions.parse(new String[0], layout, store);
+        ClientOptions options = ClientLaunchScenario.createOptions(layout, store);
         RecordingSelection selection = new RecordingSelection(options.getSceneQuality());
         GlueState glueState = new GlueState(options, selection);
 
@@ -92,7 +93,7 @@ final class GlueStateGraphicsTest {
 
             Assertions.assertEquals(expected.getName(), store.getOptions().toSavedValues().get(RENDERER));
             Assertions.assertTrue(store.getOptions().getChangeCount() > changes);
-            Assertions.assertEquals(expected.getQuality(), ClientOptions.parse(new String[0], layout, store).getSceneQuality());
+            Assertions.assertEquals(expected.getQuality(), ClientLaunchScenario.createOptions(layout, store).getSceneQuality());
         }
 
         Assertions.assertEquals(List.of(GraphicsChoice.CLASSIC, GraphicsChoice.HD2, GraphicsChoice.HD), selection.selected);

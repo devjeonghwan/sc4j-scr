@@ -7,7 +7,7 @@ import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplaySession;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameEnd;
-import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerContext;
+import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -220,7 +220,7 @@ public final class ReplayRunScenario {
         ReplaySession session = this.runtime.getSession();
         int lastCompletedFrame = session == null ? -1 : session.getLastCompletedFrame();
         GameEnd end = session == null ? null : session.getEnd();
-        TriggerContext triggers = game.getTriggerContext();
+        ScrTriggerContext triggers = game.getTriggerContext();
         LcgRandom random = game.getRandom();
 
         values.put(COMPLETED_FRAMES_KEY, lastCompletedFrame);

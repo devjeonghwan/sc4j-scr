@@ -33,7 +33,7 @@ import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
 import org.fogofwarlabs.sc4j.scr.game.test.ReplayFileScenario;
 import org.fogofwarlabs.sc4j.scr.game.test.RunningGameScenario;
-import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerContext;
+import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.fogofwarlabs.sc4j.scr.game.visibility.MapVisibility;
 import org.jetbrains.annotations.NotNull;
@@ -289,7 +289,7 @@ final class ReplaySessionTest {
         GameFrame frame = new GameFrame(units, new UnitMovement.Context(0, 0), new ProjectilePhase.Context(),
                                         new SpriteEffectPool(1), new MapVisibility(terrain, new int[MAP_VISIBILITY_CONTROL_COUNT]));
 
-        return new ReplayFrameRunner(state, frame, units, new TriggerContext(), GameSpeed.createPristineReplay(),
+        return new ReplayFrameRunner(state, frame, units, new ScrTriggerContext(), GameSpeed.createPristineReplay(),
                                      GameSpeed.FASTEST, false,
                                      new int[]{0, 0, RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT},
                                      FRAME_RUNNER_INSTRUCTION_LIMIT, 1, 0, 0);

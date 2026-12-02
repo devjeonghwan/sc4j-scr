@@ -11,7 +11,7 @@ import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.test.RunningGameScenario;
-import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerContext;
+import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -69,7 +69,7 @@ final class LiveGamePauseTest {
         long currentFrame = state.getCurrentFrame();
         int randomState = state.getRandom().getState();
         int totalRandomCounts = state.getRandom().getTotalRandomCounts();
-        TriggerContext triggers = state.getTriggerContext();
+        ScrTriggerContext triggers = state.getTriggerContext();
 
         Assertions.assertNotNull(triggers);
 
@@ -174,7 +174,7 @@ final class LiveGamePauseTest {
                 game.exchangeTurn(state.getCurrentFrame());
 
                 long before = state.getCurrentFrame();
-                TriggerContext triggersBeforeStep = state.getTriggerContext();
+                ScrTriggerContext triggersBeforeStep = state.getTriggerContext();
 
                 Assertions.assertNotNull(triggersBeforeStep);
 
@@ -197,7 +197,7 @@ final class LiveGamePauseTest {
                                   pausedIterations <= WAIT_MILLISECONDS / triggerUpdateMilliseconds + PAUSED_ITERATION_TOLERANCE,
                                   "paused iterations " + pausedIterations);
 
-            TriggerContext triggersAfterPause = state.getTriggerContext();
+            ScrTriggerContext triggersAfterPause = state.getTriggerContext();
 
             Assertions.assertNotNull(triggersAfterPause);
             Assertions.assertEquals(0, triggersAfterPause.getPhaseGate());

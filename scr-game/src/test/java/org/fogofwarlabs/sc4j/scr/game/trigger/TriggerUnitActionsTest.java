@@ -137,7 +137,7 @@ final class TriggerUnitActionsTest {
             unit.setPrimaryOrder(order);
             unit.setSprite(SpriteScenario.createSprite(0, 0, 0, 0));
 
-            Assertions.assertTrue(game.getTriggerUnitActions().acceptsMoveUnit(new TriggerContext(), units, gameData.getTerrainTileset(0),
+            Assertions.assertTrue(game.getTriggerUnitActions().acceptsMoveUnit(new ScrTriggerContext(), units, gameData.getTerrainTileset(0),
                                                                                unit, 0, TriggerUnitGroups.ANY_UNIT, 0));
         }
     }
