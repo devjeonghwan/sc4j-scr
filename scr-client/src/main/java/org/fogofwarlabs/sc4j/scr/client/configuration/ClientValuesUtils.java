@@ -10,7 +10,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Locale;
 
 /**
- * Parses the values shared by the settings file ({@link ClientSettings}) and the launch options ({@link ClientOptions}).
+ * Parses the values shared by the options ({@link ClientSettings}) and the launch options ({@link ClientOptions}).
  * <p>
  * Both accept the same spellings, case-insensitively, and report an invalid value with the same message: {@code "<name> must be one of <values>."},
  * where the name is the settings key ({@code graphics.renderer}) or the option ({@code --renderer}).

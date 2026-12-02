@@ -1591,7 +1591,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     }
 
     /**
-     * Sets the active hotkey profile ({@code input.hotkeyProfile} and {@code input.hotkeys} of the settings file).
+     * Sets the active hotkey profile ({@code input.hotkeyProfile} and {@code input.hotkeys} of the options).
      *
      * @param name      {@link HotkeyProfile#DEVICE} or {@link HotkeyProfile#NO_HOTKEYS}
      * @param overrides the keys by {@code stat_txt} id

@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
 import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
 import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogBuilder;
 import org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogDefinition;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlType;
@@ -17,8 +18,8 @@ import java.util.List;
 import java.util.function.Function;
 
 /**
- * Runs one SC:R dialog on the engine {@link UiLayer}: its widgets are {@link ScrControl}s, one per control record of the loaded dialog,
- * that hold the native state, and the engine keeps the hovered, pressed and focused control. The native rules replace the engine's where they differ: pointer hit
+ * Runs one SC:R dialog on the engine {@link UiLayer}: its widgets are {@link ScrControl}s, one per control record of the loaded dialog, built
+ * by the engine dialog builder from the native control kinds ({@link ScrControlFactory}), that hold the native state, and the engine keeps the hovered, pressed and focused control. The native rules replace the engine's where they differ: pointer hit
  * tests select the last matching top-level control ({@link #findControlAt}: visible, enabled and pressable; {@link #findHoverAt}:
  * visible, disabled ones too), a press does not move the focus, keyboard tests select the first enabled matching control, and
  * Esc and Enter are offered to the dialog's procedure first ({@link #escape(Activator)}, {@link #enter(Activator)}). The dialog procedures
@@ -48,6 +49,11 @@ public final class ScrDialog extends UiLayer {
 
     private static final @NotNull String ESCAPE_FLAG = "CTRL_ESCAPE";
     private static final @NotNull String ENTER_FLAG = "CTRL_ENTER";
+
+    /**
+     * Builds the native controls of every dialog: no context and no pictures, the controls draw through their procedures.
+     */
+    private static final @NotNull DialogBuilder BUILDER = new DialogBuilder(null, ScrControlFactory.createRegistry(), null);
 
     /**
      * Draws the plain controls of a dialog natively: the dialog's procedure (the glue screen's per-type draw), which holds the
@@ -101,7 +107,7 @@ public final class ScrDialog extends UiLayer {
 
     /**
      * Creates a {@link ScrDialog} instance at the loaded dialog's rectangle with a {@link ScrControl} for every control record of the
-     * definition.
+     * definition, built by the engine dialog builder; each control is shown when its record has the {@code WS_VISIBLE} flag.
      *
      * @param definition the loaded dialog
      */
@@ -115,10 +121,15 @@ public final class ScrDialog extends UiLayer {
         this.defaultButtonFocus = false;
         this.painter            = null;
 
-        this.setBounds(definition.getX(), definition.getY(), definition.getWidth(), definition.getHeight());
+        try {
+            BUILDER.fill(this, definition);
+        } catch (IOException exception) {
+            throw Exceptions.newUncheckedIOException(exception);
+        }
 
-        for (ControlDefinition control : definition.getControls()) {
-            this.add(new ScrControl(control));
+        // The builder shows every control without the common hidden property; a native control is shown by its record's flag.
+        for (ScrControl control : this.getControls()) {
+            control.showByRecord();
         }
     }
 

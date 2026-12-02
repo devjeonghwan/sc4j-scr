@@ -45,7 +45,7 @@ final class ScrGameViewTest {
             Assertions.assertSame(owner, view.getLocalPlayer());
             Assertions.assertEquals(game.getCurrentFrame(), view.getGameTime());
             Assertions.assertEquals(game.getEngineGame().getPlayerCount(), view.getPlayers().size());
-            Assertions.assertSame(game.getTerrain(), view.getTerrain());
+            Assertions.assertEquals(game.getTerrain().getWidth(), view.getTerrain().getTileGrid().getColumnCount());
             Assertions.assertTrue(view.getUnits().contains(worker));
 
             ScrGameView.ScrUnitView workerView = view.getUnitView(worker);
@@ -75,7 +75,8 @@ final class ScrGameViewTest {
 
             Assertions.assertNotNull(slot);
             slot.setColor(BLUE_COLOR_INDEX);
-            Assertions.assertEquals(BLUE, view.getTeamColor(owner), "the colour chosen for the game");
+            Assertions.assertEquals(BLUE, view.getPlayerView(owner).getColor(), "the colour chosen for the game");
+            Assertions.assertEquals(BLUE_COLOR_INDEX, view.getPlayerView(owner).getColorIndex());
         }
     }
 }

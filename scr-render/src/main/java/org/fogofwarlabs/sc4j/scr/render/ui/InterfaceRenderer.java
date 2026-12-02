@@ -18,7 +18,6 @@ public final class InterfaceRenderer implements DeviceCanvas {
     private final @NotNull DeviceCanvas canvas;
 
     private @Nullable InterfaceFonts textFonts;
-    private @Nullable RenderTarget frameTarget;
 
     /**
      * Creates an {@link InterfaceRenderer} instance on a graphics device. Its developer text uses the client's game fonts once shared
@@ -30,8 +29,7 @@ public final class InterfaceRenderer implements DeviceCanvas {
         this.device = device;
         this.canvas = device.createCanvas();
 
-        this.textFonts   = null;
-        this.frameTarget = null;
+        this.textFonts = null;
     }
 
     /**
@@ -39,16 +37,6 @@ public final class InterfaceRenderer implements DeviceCanvas {
      */
     public @NotNull GraphicsDevice getDevice() {
         return this.device;
-    }
-
-    /**
-     * Sets the target that the drawing over the whole window goes into ({@link #begin(int, int)}): a target of the window's size that the client
-     * shows afterwards.
-     *
-     * @param frameTarget the target, or {@code null} for the window
-     */
-    public void setFrameTarget(@Nullable RenderTarget frameTarget) {
-        this.frameTarget = frameTarget;
     }
 
     /**
@@ -144,21 +132,13 @@ public final class InterfaceRenderer implements DeviceCanvas {
 
     /**
      * Begins drawing over the whole window, in window pixel coordinates.
-     * <p>
-     * With a frame target ({@link #setFrameTarget}) the drawing goes into that target instead, in the same coordinates.
      *
      * @param width  the window framebuffer width in pixels
      * @param height the window framebuffer height in pixels
      */
     @Override
     public void begin(int width, int height) {
-        RenderTarget target = this.frameTarget;
-
-        if (target != null) {
-            this.canvas.begin(target, width, height);
-        } else {
-            this.canvas.begin(width, height);
-        }
+        this.canvas.begin(width, height);
     }
 
     /**

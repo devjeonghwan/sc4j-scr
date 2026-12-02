@@ -5,7 +5,10 @@ import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.base.log.Logging;
 import org.fogofwarlabs.sc4j.beaconlink.api.BeaconLink;
+import org.fogofwarlabs.sc4j.engine.app.ClientDisplay;
+import org.fogofwarlabs.sc4j.engine.app.FrameContext;
 import org.fogofwarlabs.sc4j.engine.app.SceneClient;
+import org.fogofwarlabs.sc4j.engine.mod.ModRun;
 import org.fogofwarlabs.sc4j.engine.client.audio.MasterFade;
 import org.fogofwarlabs.sc4j.engine.client.audio.PlayingSound;
 import org.fogofwarlabs.sc4j.engine.client.camera.CameraScroll;
@@ -23,13 +26,10 @@ import org.fogofwarlabs.sc4j.engine.client.host.DisplayMode;
 import org.fogofwarlabs.sc4j.engine.client.input.*;
 import org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform;
 import org.fogofwarlabs.sc4j.engine.client.platform.GammaControl;
-import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice;
 import org.fogofwarlabs.sc4j.engine.client.render.RenderTarget;
 import org.fogofwarlabs.sc4j.engine.client.render.SharedGraphicsContext;
 import org.fogofwarlabs.sc4j.engine.client.render.Texture;
-import org.fogofwarlabs.sc4j.engine.client.render.TextureFormat;
-import org.fogofwarlabs.sc4j.engine.client.render.TextureSampling;
 import org.fogofwarlabs.sc4j.engine.client.scene.LoadingService;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiKey;
 import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
@@ -406,6 +406,7 @@ public final class Main {
      * The default presentation limit outside the game screen.
      */
     private static final int NATIVE_MENU_FPS_LIMIT = 100;
+    private static final int NO_FRAME_LIMIT = 0;
 
     /**
      * Test harness: a live game runs unpaced up to this frame ({@code -Dsc4j.fastForwardTo}), or {@code -1}.
@@ -433,9 +434,9 @@ public final class Main {
      */
     private static final int MAXIMUM_INTERFACE_TICKS = 4;
     /**
-     * The colour target of the frame target that holds the drawn frame.
+     * The colour target of the window's target, which holds the drawn frame.
      */
-    private static final int FRAME_COLOR_TARGET = 0;
+    private static final int WINDOW_COLOR_TARGET = 0;
     private static final double NANOSECONDS_PER_SECOND = 1_000_000_000.0;
     private static final int LAUNCH_COMMAND_READY_FRAME = 5;
 
@@ -593,11 +594,39 @@ public final class Main {
     private static final int TIMELINE_CLICK_HEIGHT = 18;
 
     /**
-     * Creates the client of a run below a given root: relative launch paths, the settings file and the client folders (maps, replays, saves,
-     * characters, cache) resolve there. The SC:R mod entry creates the client this way with the mod's storage folder as the root; the engine
-     * client shell runs it ({@link ScrClientScene}). The log is the runtime's: the client opens no log file of its own.
+     * What the frame of the last pass shows ({@link #render}).
+     */
+    private enum FramePlan {
+        /**
+         * Nothing: the framebuffer has no size.
+         */
+        NONE,
+        /**
+         * No frame yet: the next pass runs at once.
+         */
+        NEXT_PASS,
+        /**
+         * The loading caption of a pending replay.
+         */
+        CAPTION,
+        /**
+         * A loading frame of the shared loading mechanism.
+         */
+        LOADING,
+        /**
+         * The menus' or the game's frame.
+         */
+        FULL
+    }
+
+    /**
+     * Creates the client of a run below a given root: relative launch paths and the client folders (maps, replays, saves, characters, cache)
+     * resolve there, and the client starts from the run's options and keeps the menus' choices in them. The SC:R mod entry creates the client
+     * this way with the mod's storage folder as the root; the engine client shell runs it ({@link ScrClientScene}). The log is the runtime's: the
+     * client opens no log file of its own.
      *
      * @param platform      the client platform the client runs on
+     * @param run           the run of the client
      * @param layout        the client root and its folders
      * @param resources     the mod's resource provider, which the client context reads and closes
      * @param beaconLink    the run's Beacon.Link, or {@code null} if the run offers none
@@ -607,12 +636,13 @@ public final class Main {
      * @return the created {@link Main} instance
      * @throws IOException if the client folders cannot be prepared
      */
-    static @NotNull Main create(@NotNull ClientPlatform platform, @NotNull InstallLayout layout, @NotNull ScrResourceProvider resources,
-                                @Nullable BeaconLink beaconLink, @NotNull ScrTextPresenter textPresenter,
+    static @NotNull Main create(@NotNull ClientPlatform platform, @NotNull ModRun run, @NotNull InstallLayout layout,
+                                @NotNull ScrResourceProvider resources, @Nullable BeaconLink beaconLink, @NotNull ScrTextPresenter textPresenter,
                                 @NotNull String build, @NotNull String @NotNull [] arguments) throws IOException {
         ConsoleOutputUtils.install();
 
-        ClientOptions options = ClientOptions.parse(arguments, layout);
+        OptionStore store = new OptionStore(run.getOptions(), run.getContext().getSettings(), run::saveSettings);
+        ClientOptions options = ClientOptions.parse(arguments, layout, store);
 
         options.getInstallLayout().applyProcessProperties();
         Logging.setLevel(options.getLogLevel());
@@ -860,13 +890,6 @@ public final class Main {
      * The client window of the engine client, or {@code null} before the client is open.
      */
     private @Nullable HostWindow hostWindow;
-
-    /**
-     * The target the frame is drawn into, of the framebuffer's size, and its colour texture, which the engine client's canvas shows
-     * ({@link #draw}); {@code null} before the first frame.
-     */
-    private @Nullable RenderTarget frameTarget;
-    private @Nullable Texture frameTexture;
 
     /**
      * The system clipboard of the client window; without the window it holds nothing.
@@ -1134,10 +1157,6 @@ public final class Main {
      */
     private int fullscreenMode;
     private int appliedGamma;
-    /**
-     * The vertical sync last set on the window, or {@code null} before the first frame.
-     */
-    private @Nullable VsyncMode appliedVsync;
 
     private final @NotNull SteppedScrollRate scrollRate;
     private final @NotNull CameraScroll cameraScroll;
@@ -1241,9 +1260,10 @@ public final class Main {
 
     private @Nullable Path pendingReplay;
     /**
-     * Whether the frame before the load of the pending replay showed its loading caption.
+     * What the frame of the last pass shows, and the loading caption of a pending replay.
      */
-    private boolean replayLoadingShown;
+    private @NotNull FramePlan framePlan;
+    private @NotNull String loadingCaption;
 
     int framebufferWidth;
     int framebufferHeight;
@@ -1314,10 +1334,8 @@ public final class Main {
 
         this.sceneClient = null;
 
-        this.hostWindow   = null;
-        this.frameTarget  = null;
-        this.frameTexture = null;
-        this.clipboard    = new WindowClipboard(() -> this.hostWindow);
+        this.hostWindow = null;
+        this.clipboard  = new WindowClipboard(() -> this.hostWindow);
 
         this.uploadContext = null;
 
@@ -1458,7 +1476,6 @@ public final class Main {
 
         this.fullscreenMode = GraphicsSettings.WINDOWED_FULLSCREEN;
         this.appliedGamma   = GraphicsSettings.DEFAULT_GAMMA;
-        this.appliedVsync   = null;
 
         ScrollStepTable scrollSteps = new ScrScrollStepTable(this::readLocalInterface);
 
@@ -1541,8 +1558,9 @@ public final class Main {
 
         this.appliedGameSpeedOption = options.getGameSpeed();
 
-        this.pendingReplay      = options.getMelee() != null ? options.getMelee().getMap() : options.getReplayPath();
-        this.replayLoadingShown = false;
+        this.pendingReplay  = options.getMelee() != null ? options.getMelee().getMap() : options.getReplayPath();
+        this.framePlan      = FramePlan.NONE;
+        this.loadingCaption = "";
 
         this.framebufferWidth  = options.getWindowWidth();
         this.framebufferHeight = options.getWindowHeight();
@@ -2131,7 +2149,7 @@ public final class Main {
     /**
      * Opens the client on the engine client: takes its window, its graphics device and its pointer, creates the world renderer, the shared
      * upload context and the frame timing, and installs the text input and the file drop of the window. The engine client shell runs the frames
-     * ({@link #update}, {@link #draw}) and presents them.
+     * ({@link #update}, {@link #render}) and presents them.
      *
      * @param client the engine client
      * @throws IOException if the world renderer cannot be created
@@ -2149,7 +2167,7 @@ public final class Main {
         this.sceneClient = client;
         this.hostWindow  = mainWindow;
 
-        this.applyVsync();
+        this.applyDisplayPacing();
 
         // A graphics context that shares the window's objects: the HD image set uploads its load there on a thread of its own, overlapping
         // the render thread's work (null if it cannot be created: uploads stay here).
@@ -2168,16 +2186,30 @@ public final class Main {
     }
 
     /**
-     * Runs one frame of the client: input, loading, simulation, drawing into the frame target and screenshots; the engine client shell
-     * presents the frame afterwards.
+     * Runs the passes of one client frame: input, loading and simulation. A pass whose frame is not drawn (a live game under its draw throttle
+     * before the next drawn frame, a graphics load the pass started) is followed by the next pass at once; the engine client then renders the
+     * frame of the last pass ({@link #render}) and presents it. A pending replay shows its loading caption on a frame of its own
+     * ({@link SceneClient#presentFrame}) before it loads.
      *
-     * @return {@code true} for the frame that ends the run, {@code false} otherwise
-     * @throws IOException if a screenshot cannot be written or a bounded replay load fails
+     * @throws IOException if the loading caption cannot be drawn or a bounded replay load fails
      */
-    boolean update() throws IOException {
+    void update() throws IOException {
+        do {
+            this.runPass();
+        } while (this.framePlan == FramePlan.NEXT_PASS);
+    }
+
+    /**
+     * Runs one pass of the client: input, loading and simulation, and chooses what the frame shows ({@link #framePlan}).
+     *
+     * @throws IOException if the loading caption cannot be drawn or a bounded replay load fails
+     */
+    private void runPass() throws IOException {
         if (this.frameTiming != null && !this.presentSkipped) {
             this.frameTiming.beginFrame();
         }
+
+        this.framePlan = FramePlan.NONE;
 
         this.refreshPointer();
 
@@ -2194,7 +2226,7 @@ public final class Main {
         this.presentThrottle.setActive(this.session != null && !this.isGlueActive() && this.requireSession().isDrawThrottled(),
                                        UiClockUtils.getHostTimeMilliseconds());
         this.presentSkipped = false;
-        this.applyVsync();
+        this.applyDisplayPacing();
         this.applyGameSpeedOption();
         this.updateDimensions();
         // The screen geometry of this pass, before input reads it (edge scroll, minimap, camera jumps).
@@ -2203,20 +2235,16 @@ public final class Main {
         this.requireRenderer().setShadowStacking(this.options.getGraphicsSettings().isShadowStacking());
         this.renderer.setSdFilterMode(this.options.getGraphicsSettings().getSdFilterMode());
 
-        if (this.pendingReplay != null && !this.replayLoadingShown) {
-            // The frame before the load shows the loading caption; the next frame loads.
-            this.drawFrame("Loading " + this.pendingReplay.getFileName());
-            this.presentFrame();
-            this.replayLoadingShown = true;
-
-            return false;
-        }
-
         if (this.pendingReplay != null) {
             Path replayPath = this.pendingReplay;
 
-            this.pendingReplay      = null;
-            this.replayLoadingShown = false;
+            // A frame of its own shows the loading caption before the load.
+            this.loadingCaption = "Loading " + replayPath.getFileName();
+            this.framePlan      = FramePlan.CAPTION;
+            this.requireSceneClient().presentFrame();
+
+            this.framePlan     = FramePlan.NONE;
+            this.pendingReplay = null;
             // A game started before the image set of the selected graphics was loaded (--ums, --replay): its load is queued now and runs on the
             // loading screen after the map loads below, with the images the game data's mods add.
             this.ensureImageSet();
@@ -2235,14 +2263,11 @@ public final class Main {
             this.previousFrameTime = this.getHostSeconds();
         }
 
-        if (this.updateLoading()) {
-            if (this.frameTiming != null) {
-                this.frameTiming.endFrame(this.session == null ? -1 : (int) this.requireSession().getLastCompletedFrame());
-            }
-
+        if (this.advanceLoading()) {
+            this.framePlan         = FramePlan.LOADING;
             this.previousFrameTime = this.getHostSeconds();
 
-            return false;
+            return;
         }
 
         double currentTime = this.getHostSeconds();
@@ -2267,21 +2292,59 @@ public final class Main {
         }
 
         if (this.framebufferWidth == 0 || this.framebufferHeight == 0) {
-            return false;
+            return;
         }
 
         if (this.loading.isLoading()) {
-            // A graphics change during this frame's input (F5, the options, /graphics) started a load: the next iteration draws its first
-            // loading frame instead of building the HD scene on a set still loading.
-            return false;
+            // A graphics change during this pass's input (F5, the options, /graphics) started a load: the next pass draws its first loading
+            // frame instead of building the HD scene on a set still loading.
+            this.framePlan = FramePlan.NEXT_PASS;
+
+            return;
         }
 
         if (!this.presentThrottle.takePresentDue(UiClockUtils.getHostTimeMilliseconds())) {
+            this.framePlan      = FramePlan.NEXT_PASS;
             this.presentSkipped = true;
 
-            return false;
+            return;
         }
 
+        this.framePlan = FramePlan.FULL;
+    }
+
+    /**
+     * Renders the frame of the last pass into the window's target: the loading caption of a pending replay, a loading frame, or the menus' or
+     * game's frame with the screenshots due on it, completed with the status overlay and the cursor ({@link #completeFrame}); the engine
+     * client presents it afterwards.
+     *
+     * @return {@code true} for the frame that ends the run, {@code false} otherwise
+     * @throws IOException if a screenshot cannot be written
+     */
+    boolean render() throws IOException {
+        switch (this.framePlan) {
+            case CAPTION -> {
+                this.drawFrame(this.loadingCaption);
+                this.completeFrame();
+            }
+            case LOADING -> this.renderLoadingFrame();
+            case FULL -> {
+                return this.renderFullFrame();
+            }
+            case NONE, NEXT_PASS -> {
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Renders the menus' or game's frame with the screenshots due on it and advances the command-line seek sequence.
+     *
+     * @return {@code true} for the frame that ends the run, {@code false} otherwise
+     * @throws IOException if a screenshot cannot be written
+     */
+    private boolean renderFullFrame() throws IOException {
         this.drawFrame(null);
         this.renderedFrames++;
 
@@ -2300,7 +2363,7 @@ public final class Main {
             this.captureScreenshot(this.resolveScreenshotPath(this.options.getScreenshotPath()));
         }
 
-        this.presentFrame();
+        this.completeFrame();
 
         ClientSession presentedSession = this.session;
 
@@ -2315,19 +2378,6 @@ public final class Main {
 
         // The shell paces after the timing record and before the next frame, so the wait is in no measured phase.
         return lastFrame;
-    }
-
-    /**
-     * Shows the frame drawn into the frame target on the engine client's canvas, over the whole surface.
-     *
-     * @param canvas the engine client's canvas, begun on the window
-     */
-    void draw(@NotNull Canvas canvas) {
-        Texture texture = this.frameTexture;
-
-        if (texture != null) {
-            canvas.drawTexture(texture, 0, 0, canvas.getWidth(), canvas.getHeight(), OPAQUE_WHITE_COLOR);
-        }
     }
 
     /**
@@ -2417,8 +2467,6 @@ public final class Main {
                 this::closeConsole,
                 () -> closeResource(this.clientContext),
                 () -> closeResource(this.renderer),
-                () -> closeResource(this.frameTarget),
-                () -> closeResource(this.frameTexture),
                 () -> closeResource(this.uploadContext),
                 () -> closeResource(this.session)
         );
@@ -2638,44 +2686,6 @@ public final class Main {
                                       : InputEvent.createButtonReleased(button, event.getModifiers(), this.pointerHorizontal, this.pointerVertical));
     }
 
-    /**
-     * Creates the frame target of the framebuffer's size when the size changed, and hands it to the renderers: every drawing of the frame
-     * that went to the window goes into it.
-     */
-    private void updateFrameTarget() {
-        Texture texture = this.frameTexture;
-
-        if (this.framebufferWidth <= 0 || this.framebufferHeight <= 0 ||
-            texture != null && texture.getWidth() == this.framebufferWidth && texture.getHeight() == this.framebufferHeight) {
-            return;
-        }
-
-        GraphicsDevice device = this.requireHostWindow().getGraphicsDevice();
-        RenderTarget target = this.frameTarget;
-
-        if (target == null) {
-            target           = device.createRenderTarget();
-            this.frameTarget = target;
-        }
-
-        Texture created = device.createTexture(this.framebufferWidth, this.framebufferHeight, TextureFormat.RGBA8, TextureSampling.NEAREST);
-
-        target.setColorTarget(FRAME_COLOR_TARGET, created);
-
-        if (texture != null) {
-            texture.close();
-        }
-
-        this.frameTexture = created;
-        this.requireRenderer().setFrameTarget(target);
-
-        InterfaceRenderer interfaceRenderer = this.getInterfaceRenderer();
-
-        if (interfaceRenderer != null) {
-            interfaceRenderer.setFrameTarget(target);
-        }
-    }
-
     private void updateDimensions() {
         HostWindow window = this.requireHostWindow();
 
@@ -2686,7 +2696,6 @@ public final class Main {
         this.framebufferWidth           = this.framebufferWidthResult[0];
         this.framebufferHeight          = this.framebufferHeightResult[0];
 
-        this.updateFrameTarget();
         this.updateViewSize();
     }
 
@@ -4008,48 +4017,51 @@ public final class Main {
     }
 
     /**
-     * Sets the window's vertical sync from {@link GraphicsSettings} when it changed, at window creation and on every frame after, so that the
-     * options' VSync applies at once: hidden windows never wait for the display; adaptive falls back to on where the display cannot tear
-     * ({@link HostWindow#setVsync}). A throttled live game turns VSync off until its throttle ends ({@link #presentThrottle}); the option itself
-     * keeps its value. The frame limit the engine client paces the presented frames to follows {@link #getFrameRateLimit}.
+     * Applies the display pacing of the graphics options ({@link GraphicsSettings}) through the engine client's display, at window creation and on
+     * every pass after, so that the options apply at once. The options' VSync is the display's saved vertical sync (adaptive falls back to on
+     * where the display cannot tear). The frame limits of the menus and of a game are the display's saved limits of the frame contexts, which the
+     * scene's frame context chooses between ({@link #isGameFrame}): the frame rate limit of the {@code --max-fps} option ({@code FPSLimit}), else
+     * the native {@value #NATIVE_MENU_FPS_LIMIT} and {@value #NATIVE_GAME_FPS_LIMIT} frames per second, none while VSync paces the frames. Only
+     * presentation is paced: the simulation advances from host time, so game speed does not depend on the limit. A hidden client and a throttled
+     * live game turn VSync off by an override until they end, and the throttle keeps the frame limit itself ({@link #presentThrottle}) by an
+     * override of no limit; the options keep their values.
      */
-    private void applyVsync() {
-        VsyncMode mode = this.options.isHidden() || this.presentThrottle.isActive() ? VsyncMode.OFF : this.options.getGraphicsSettings().getVsyncMode();
+    private void applyDisplayPacing() {
+        ClientDisplay display = this.requireSceneClient().getDisplay();
+        GraphicsSettings graphics = this.options.getGraphicsSettings();
+        VsyncMode vsync = graphics.getVsyncMode();
+        int limit = graphics.getEffectiveFrameRateLimit();
+        int menuLimit = vsync != VsyncMode.OFF ? NO_FRAME_LIMIT : limit > 0 ? limit : NATIVE_MENU_FPS_LIMIT;
+        int gameLimit = vsync != VsyncMode.OFF ? NO_FRAME_LIMIT : limit > 0 ? limit : NATIVE_GAME_FPS_LIMIT;
+        VsyncMode vsyncOverride = this.options.isHidden() || this.presentThrottle.isActive() ? VsyncMode.OFF : null;
+        Integer frameLimitOverride = this.presentThrottle.isActive() ? NO_FRAME_LIMIT : null;
 
-        if (mode != this.appliedVsync) {
-            this.requireHostWindow().setVsync(mode);
-            this.appliedVsync = mode;
+        if (display.getVsync() != vsync) {
+            display.setVsync(vsync);
         }
 
-        SceneClient client = this.sceneClient;
-        int frameRateLimit = this.getFrameRateLimit();
+        if (display.getFrameLimit(FrameContext.MENU) != menuLimit) {
+            display.setFrameLimit(FrameContext.MENU, menuLimit);
+        }
 
-        if (client != null && !Integer.valueOf(frameRateLimit).equals(client.getDisplay().getFrameLimitOverride())) {
-            client.getDisplay().setFrameLimitOverride(frameRateLimit);
+        if (display.getFrameLimit(FrameContext.GAME) != gameLimit) {
+            display.setFrameLimit(FrameContext.GAME, gameLimit);
+        }
+
+        if (!Objects.equals(display.getVsyncOverride(), vsyncOverride)) {
+            display.setVsyncOverride(vsyncOverride);
+        }
+
+        if (!Objects.equals(display.getFrameLimitOverride(), frameLimitOverride)) {
+            display.setFrameLimitOverride(frameLimitOverride);
         }
     }
 
     /**
-     * Returns the frame rate limit of the {@code --max-fps} option ({@code FPSLimit}) that the host paces presented frames to. Only presentation is
-     * paced: the simulation advances from host time, so game speed does not depend on the limit. While the draw throttle of a live game is active
-     * the throttle keeps the limit instead ({@link #presentThrottle}), so that the passes between two drawn frames still run their frames.
-     *
-     * @return the frames per second, or {@code 0} while VSync or the draw throttle of a live game paces the frames
+     * @return {@code true} if the client shows a game's screen, whose frame limit is the game's, {@code false} while it shows the menus
      */
-    private int getFrameRateLimit() {
-        GraphicsSettings graphics = this.options.getGraphicsSettings();
-
-        if (this.presentThrottle.isActive() || graphics.getVsyncMode() != VsyncMode.OFF) {
-            return 0;
-        }
-
-        int limit = graphics.getEffectiveFrameRateLimit();
-
-        if (limit <= 0) {
-            limit = this.session != null && !this.isGlueActive() ? NATIVE_GAME_FPS_LIMIT : NATIVE_MENU_FPS_LIMIT;
-        }
-
-        return limit;
+    boolean isGameFrame() {
+        return this.session != null && !this.isGlueActive();
     }
 
     /**
@@ -4268,13 +4280,13 @@ public final class Main {
     }
 
     /**
-     * Runs the shared loading mechanism for one frame: makes sure the image set of the selected graphics is loaded (at startup and after a graphics
-     * change) and creates the HD scene of a new game (its map terrain loads with it), and while a task runs advances it and draws the loading screen
-     * instead of the glue or the game, whose input and simulation wait.
+     * Runs the shared loading mechanism for one pass: makes sure the image set of the selected graphics is loaded (at startup and after a graphics
+     * change) and creates the HD scene of a new game (its map terrain loads with it), and while a task runs advances it; the frame then shows the
+     * loading screen ({@link #renderLoadingFrame}) instead of the glue or the game, whose input and simulation wait.
      *
-     * @return {@code true} if this frame was a loading frame, {@code false} otherwise
+     * @return {@code true} if this pass was a loading pass, {@code false} otherwise
      */
-    private boolean updateLoading() {
+    private boolean advanceLoading() {
         if (this.framebufferWidth <= 0 || this.framebufferHeight <= 0) {
             return false;
         }
@@ -4295,6 +4307,15 @@ public final class Main {
         }
 
         this.loading.advance(LOADING_BUDGET_NANOSECONDS);
+
+        return true;
+    }
+
+    /**
+     * Renders a loading frame with the screenshots due on it: the first loading frame after {@code /graphics <quality> <file>} and an input
+     * script's next shot.
+     */
+    private void renderLoadingFrame() {
         this.drawLoadingScreen();
 
         if (this.pendingLoadingShot != null) {
@@ -4319,9 +4340,11 @@ public final class Main {
             this.pendingShot = null;
         }
 
-        this.presentFrame();
+        this.completeFrame();
 
-        return true;
+        if (this.frameTiming != null) {
+            this.frameTiming.endFrame(this.session == null ? -1 : (int) this.requireSession().getLastCompletedFrame());
+        }
     }
 
     /**
@@ -8383,9 +8406,10 @@ public final class Main {
     }
 
     /**
-     * Presents the drawn frame of every screen: composes it ({@link #composeFrame}), counts the present for the frame rate and swaps the buffers.
+     * Completes the drawn frame of every screen before the engine client presents it: composes it ({@link #composeFrame}) and counts the present for
+     * the frame rate.
      */
-    private void presentFrame() {
+    private void completeFrame() {
         this.composeFrame();
         this.statusOverlay.recordPresent(System.nanoTime());
 
@@ -8477,13 +8501,9 @@ public final class Main {
                 Math.multiplyExact(Math.multiplyExact(this.framebufferWidth, this.framebufferHeight), OverlayPass.RGBA_BYTES)
         );
 
-        RenderTarget target = this.frameTarget;
+        RenderTarget target = this.requireRenderer().getDevice().getWindowTarget();
 
-        if (target == null) {
-            throw Exceptions.newIOException("No frame is drawn yet: {0}", path);
-        }
-
-        target.readPixels(FRAME_COLOR_TARGET, 0, 0, this.framebufferWidth, this.framebufferHeight, pixels);
+        target.readPixels(WINDOW_COLOR_TARGET, 0, 0, this.framebufferWidth, this.framebufferHeight, pixels);
 
         BufferedImage image = new BufferedImage(this.framebufferWidth, this.framebufferHeight, BufferedImage.TYPE_INT_ARGB);
 

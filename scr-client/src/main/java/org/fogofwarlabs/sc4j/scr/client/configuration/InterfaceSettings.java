@@ -5,7 +5,7 @@ import org.fogofwarlabs.sc4j.scr.client.cursor.PointerSpeed;
 import org.fogofwarlabs.sc4j.scr.client.ui.observer.ApmAlert;
 
 /**
- * Stores the live client interface options for scrolling, display indicators, portraits, APM alerts and pointer behavior. The settings file
+ * Stores the live client interface options for scrolling, display indicators, portraits, APM alerts and pointer behavior. The run's options
  * initializes them, and the options popup and accelerators update the same values.
  */
 public final class InterfaceSettings {

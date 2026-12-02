@@ -14,7 +14,7 @@ import java.security.CodeSource;
 import java.util.List;
 
 /**
- * Resolves client data, settings, game-content and cache paths relative to the install root or an explicitly configured data directory. An explicit
+ * Resolves client data, game-content and cache paths relative to the install root or an explicitly configured data directory. An explicit
  * root takes precedence over installed jars and the development working directory.
  */
 public final class InstallLayout {
@@ -22,11 +22,6 @@ public final class InstallLayout {
      * Default data directory name.
      */
     public static final @NotNull String DATA_FOLDER = "data";
-
-    /**
-     * The client settings file name.
-     */
-    public static final @NotNull String SETTINGS_FILE = "sc4j-settings.json";
 
     /**
      * Map folder name.
@@ -82,7 +77,7 @@ public final class InstallLayout {
     private static final @NotNull String DATA_PACK_CONTENT_FOLDER = "data";
 
     private static final @NotNull String DEFAULT_SOURCE = "default";
-    private static final @NotNull String SETTINGS_SOURCE_PREFIX = "paths.data in ";
+    private static final @NotNull String OPTION_SOURCE = "option paths.data";
     private static final @NotNull String PROPERTY_SOURCE_PREFIX = "-D";
 
     private static final @NotNull String LIBRARY_FOLDER = "lib";
@@ -151,7 +146,7 @@ public final class InstallLayout {
             return "StarCraft: Remastered data not found at " + this.path.toAbsolutePath() + " (" + this.source + "). " +
                    "Copy the game's data (the folder holding .build.info and Data) to " +
                    (this.source.equals(DEFAULT_SOURCE) ? "that folder" : "the default folder next to the executable") +
-                   ", or point to it with --data <folder> or \"paths\": {\"data\": \"<folder>\"} in " + SETTINGS_FILE + ".";
+                   ", or point to it with --data <folder> or the option paths.data.";
         }
     }
 
@@ -257,13 +252,6 @@ public final class InstallLayout {
     }
 
     /**
-     * @return {@code <root>/sc4j-settings.json}
-     */
-    public @NotNull Path getSettingsFile() {
-        return this.root.resolve(SETTINGS_FILE);
-    }
-
-    /**
      * @return {@code <root>/data}, the data directory used when none is given explicitly
      */
     public @NotNull Path getDefaultDataDirectory() {
@@ -365,16 +353,16 @@ public final class InstallLayout {
     }
 
     /**
-     * Resolves the data directory from the settings file value, else the JVM property {@value #DATA_PROPERTY}, else {@code <root>/data}. Relative
-     * settings and property values resolve under the selected root. {@code --data} takes precedence over all of them and is handled by the launch
+     * Resolves the data directory from the option value, else the JVM property {@value #DATA_PROPERTY}, else {@code <root>/data}. Relative
+     * option and property values resolve under the selected root. {@code --data} takes precedence over all of them and is handled by the launch
      * options.
      *
-     * @param configured the settings file's {@code paths.data}, or {@code null}
+     * @param configured the option {@code paths.data}, or {@code null}
      * @return the data directory and where it came from
      */
     public @NotNull DataDirectory resolveDataDirectory(@Nullable String configured) {
         if (configured != null) {
-            return new DataDirectory(this.resolveUserPath(Path.of(configured)), SETTINGS_SOURCE_PREFIX + this.getSettingsFile().getFileName());
+            return new DataDirectory(this.resolveUserPath(Path.of(configured)), OPTION_SOURCE);
         }
 
         String property = System.getProperty(DATA_PROPERTY, "");

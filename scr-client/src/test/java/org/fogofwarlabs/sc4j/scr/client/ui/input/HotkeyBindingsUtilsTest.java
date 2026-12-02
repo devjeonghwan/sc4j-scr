@@ -107,7 +107,7 @@ final class HotkeyBindingsUtilsTest {
 
         Assertions.assertEquals(NATIVE_RECORD_COUNT, text.split("\n").length);
         Assertions.assertEquals(keys, HotkeyBindingsUtils.parse(text));
-        // The settings file holds the string as UTF-8 text.
+        // The options hold the string as UTF-8 text.
         Assertions.assertEquals(text, new String(text.getBytes(StandardCharsets.UTF_8), StandardCharsets.UTF_8));
     }
 

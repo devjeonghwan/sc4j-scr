@@ -8,7 +8,7 @@ import java.util.Map;
 
 /**
  * Stores menu choices across starts and applies option changes immediately.
- * The client persists game type, subtype, speed and option values in its settings file.
+ * The client persists game type, subtype, speed and option values in the run's options.
  */
 public interface GlueSettings {
     /**
@@ -17,15 +17,15 @@ public interface GlueSettings {
     int NONE = -1;
 
     /**
-     * The create screens' "Game Subtype" (the settings file's {@code createGame.subtype}).
+     * The create screens' "Game Subtype" (the option {@code createGame.subtype}).
      */
     @NotNull String SUBTYPE = "subtype";
     /**
-     * The create screens' "Game Speed" (the settings file's {@code createGame.speed}).
+     * The create screens' "Game Speed" (the option {@code createGame.speed}).
      */
     @NotNull String SPEED = "speed";
     /**
-     * The create screens' turn rate (the settings file's {@code createGame.turnRate}).
+     * The create screens' turn rate (the option {@code createGame.turnRate}).
      */
     @NotNull String TURN_RATE = "turnRate";
 
@@ -99,7 +99,7 @@ public interface GlueSettings {
             }
 
             /**
-             * Returns the current value of a client option, by its settings file key.
+             * Returns the current value of a client option, by its option name.
              *
              * @param key the key as {@code group.key}, for example {@code graphics.vsync}
              * @return the value ({@link Boolean}, {@link Integer} or {@link String}), or {@code null} when no value is stored
@@ -159,7 +159,7 @@ public interface GlueSettings {
     }
 
     /**
-     * Returns the current value of a client option, by its settings file key.
+     * Returns the current value of a client option, by its option name.
      *
      * @param key the key as {@code group.key}, for example {@code graphics.vsync}
      * @return the value ({@link Boolean}, {@link Integer} or {@link String}), or {@code null} when the client does not have the option

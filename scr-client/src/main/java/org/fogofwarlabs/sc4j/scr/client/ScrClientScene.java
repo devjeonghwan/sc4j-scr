@@ -4,9 +4,13 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.beaconlink.api.BeaconLink;
 import org.fogofwarlabs.sc4j.engine.app.ClientScene;
+import org.fogofwarlabs.sc4j.engine.app.FrameContext;
+import org.fogofwarlabs.sc4j.engine.app.FrameRenderer;
 import org.fogofwarlabs.sc4j.engine.app.SceneClient;
+import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
+import org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice;
 import org.fogofwarlabs.sc4j.engine.mod.LaunchRequest;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
 import org.fogofwarlabs.sc4j.engine.mod.ReplayRequest;
@@ -23,7 +27,8 @@ import java.util.List;
 
 /**
  * Runs the SC:R client as the one scene of the engine client shell: the shell owns the window, polls its events, runs the frames and presents
- * them; the scene runs the client's frame ({@link Main#update}) into its frame target and shows that frame on the shell's canvas.
+ * them; the scene runs the client's passes ({@link Main#update}) and renders their frame with the client's own passes straight into the window's
+ * target ({@link #findFrameRenderer}).
  */
 public final class ScrClientScene implements ClientScene {
     private static final @NotNull Logger LOGGER = Logger.of(ScrClientScene.class);
@@ -66,7 +71,7 @@ public final class ScrClientScene implements ClientScene {
         Main main;
 
         try {
-            main = Main.create(client.getPlatform(), InstallLayout.of(clientRoot), resources, beaconLink, textPresenter, build,
+            main = Main.create(client.getPlatform(), client.getRun(), InstallLayout.of(clientRoot), resources, beaconLink, textPresenter, build,
                                launchArguments.toArray(String[]::new));
         } catch (IOException exception) {
             throw ModException.create(exception, "The SC:R client cannot prepare its folders below {0}: {1}", clientRoot, exception.getMessage());
@@ -77,13 +82,40 @@ public final class ScrClientScene implements ClientScene {
 
 
     private final @NotNull Main main;
+    private final @NotNull FrameRenderer frameRenderer;
 
     private @Nullable SceneClient client;
 
     private ScrClientScene(@NotNull Main main) {
-        this.main = main;
+        this.main          = main;
+        this.frameRenderer = this::render;
 
         this.client = null;
+    }
+
+    /**
+     * Returns what the scene shows, which chooses the frame limit of the run's engine settings while it is current. The default is
+     * {@link FrameContext#MENU}.
+     *
+     * @return the frame context of the scene
+     * @implSpec {@link FrameContext#GAME} while the SC:R client shows a game's screen ({@link Main#isGameFrame}), {@link FrameContext#MENU} in the
+     *         menus.
+     */
+    @Override
+    public @NotNull FrameContext getFrameContext() {
+        return this.main.isGameFrame() ? FrameContext.GAME : FrameContext.MENU;
+    }
+
+    /**
+     * Finds the renderer of the scene's own render passes, which renders each frame into the window's target before the canvas drawing. The
+     * default is none: the client draws a black background and then the scene on the canvas.
+     *
+     * @return the renderer, or {@code null} if the scene draws only on the canvas
+     * @implSpec Renders the frame of the SC:R client's last pass ({@link Main#render}); its last frame asks the engine client to end.
+     */
+    @Override
+    public @NotNull FrameRenderer findFrameRenderer() {
+        return this.frameRenderer;
     }
 
     /**
@@ -103,22 +135,14 @@ public final class ScrClientScene implements ClientScene {
      * Updates the scene at the supplied time.
      *
      * @param time the client time in milliseconds
-     * @implSpec Runs the SC:R client's frame ({@link Main#update}); its last frame asks the engine client to end.
+     * @implSpec Runs the SC:R client's passes of the frame ({@link Main#update}).
      */
     @Override
     public void update(long time) {
-        boolean last;
-
         try {
-            last = this.main.update();
+            this.main.update();
         } catch (IOException exception) {
             throw Exceptions.newUncheckedIOException(exception);
-        }
-
-        SceneClient current = this.client;
-
-        if (last && current != null) {
-            current.requestQuit();
         }
     }
 
@@ -126,11 +150,10 @@ public final class ScrClientScene implements ClientScene {
      * Draws the scene.
      *
      * @param surface the surface
-     * @implSpec Shows the frame the SC:R client drew this frame ({@link Main#draw}).
+     * @implSpec Draws nothing: the SC:R client renders its whole frame with its own passes ({@link #findFrameRenderer}).
      */
     @Override
     public void draw(@NotNull Canvas surface) {
-        this.main.draw(surface);
     }
 
     /**
@@ -163,5 +186,13 @@ public final class ScrClientScene implements ClientScene {
 
         this.main.close();
         LOGGER.info("CLIENT END");
+    }
+
+    private void render(@NotNull GraphicsDevice device, @NotNull UiSurface surface) throws IOException {
+        SceneClient current = this.client;
+
+        if (this.main.render() && current != null) {
+            current.requestQuit();
+        }
     }
 }

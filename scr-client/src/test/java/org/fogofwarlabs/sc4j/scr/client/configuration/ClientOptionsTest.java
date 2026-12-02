@@ -1,5 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.client.configuration;
 
+import org.fogofwarlabs.sc4j.manifest.settings.EngineSettings;
+import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
+import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.SoundPathResolver;
 import org.fogofwarlabs.sc4j.scr.render.hd.HdRenderAssets;
 import org.jetbrains.annotations.NotNull;
@@ -8,9 +11,8 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Map;
 
 /**
  * Verifies launch option validation, the replay camera, audio set, renderer and seek options, the startup tips of hidden runs, and file paths
@@ -58,15 +60,21 @@ final class ClientOptionsTest {
     }
 
     @Test
-    void parse_should_turn_the_startup_tips_off_for_a_hidden_run_unless_its_settings_turn_them_on(@TempDir @NotNull Path root) throws IOException {
-        Path settings = root.resolve("tips.json");
+    void parse_should_turn_the_startup_tips_off_for_a_hidden_run_and_read_no_options() throws SettingValuesException {
+        SettingValues options = SettingValues.resolve(ScrOptions.SCHEMA, Map.of("game.showTips", true, "game.tipNumber", 7L));
+        OptionStore store = new OptionStore(options, SettingValues.ofDefaults(EngineSettings.SCHEMA), () -> {
+        });
+        InstallLayout layout = InstallLayout.detect();
 
-        Files.writeString(settings, "{\"game\":{\"showTips\":true}}");
-
-        Assertions.assertTrue(ClientOptions.parse(new String[]{"--replay", "test.rep", "--settings", "none"}).getInterfaceSettings().isTipsShown());
+        Assertions.assertTrue(ClientOptions.parse(new String[]{"--replay", "test.rep"}).getInterfaceSettings().isTipsShown());
         Assertions.assertFalse(ClientOptions.parse(new String[]{"--hidden", "--frames", "3"}).getInterfaceSettings().isTipsShown());
-        Assertions.assertTrue(ClientOptions.parse(new String[]{"--hidden", "--frames", "3", "--settings", settings.toString()})
-                                           .getInterfaceSettings().isTipsShown());
+
+        ClientOptions hidden = ClientOptions.parse(new String[]{"--hidden", "--frames", "3"}, layout, store);
+
+        Assertions.assertFalse(hidden.getInterfaceSettings().isTipsShown());
+        Assertions.assertEquals(0, hidden.getInterfaceSettings().getTipNumber());
+        Assertions.assertNull(hidden.getOptionStore());
+        Assertions.assertEquals(7, ClientOptions.parse(new String[0], layout, store).getInterfaceSettings().getTipNumber());
     }
 
     @Test
@@ -169,14 +177,14 @@ final class ClientOptionsTest {
         try {
             System.setProperty(ROOT_PROPERTY, root.toString());
 
-            ClientOptions options = ClientOptions.parse(new String[]{"--settings", "none", "--data", "game data",
+            ClientOptions options = ClientOptions.parse(new String[]{"--data", "game data",
                                                                      "--replay", "recordings/game.rep", "--screenshot", "captures/frame.png"});
 
             Assertions.assertEquals(root.resolve("game data"), options.getGameDirectory());
             Assertions.assertEquals(root.resolve("recordings/game.rep"), options.getReplayPath());
             Assertions.assertEquals(root.resolve("captures/frame.png"), options.getScreenshotPath());
 
-            ClientOptions absolute = ClientOptions.parse(new String[]{"--settings", "none", "--replay", absoluteReplay.toString()});
+            ClientOptions absolute = ClientOptions.parse(new String[]{"--replay", absoluteReplay.toString()});
 
             Assertions.assertEquals(absoluteReplay, absolute.getReplayPath());
         } finally {
@@ -185,39 +193,34 @@ final class ClientOptionsTest {
     }
 
     @Test
-    void parse_should_place_paths_and_settings_under_a_given_root(@TempDir @NotNull Path root) {
+    void parse_should_place_paths_under_a_given_root(@TempDir @NotNull Path root) {
         InstallLayout layout = InstallLayout.of(root.resolve("userdata").resolve("mods").resolve("scr"));
-        ClientOptions options = ClientOptions.parse(new String[]{"--data", "game data", "--melee", "maps/game.scm"}, layout);
+        ClientOptions options = ClientOptions.parse(new String[]{"--data", "game data", "--melee", "maps/game.scm"}, layout, null);
         ClientOptions.Melee melee = options.getMelee();
 
         Assertions.assertSame(layout, options.getInstallLayout());
         Assertions.assertEquals(layout.getRoot().resolve("game data"), options.getGameDirectory());
-        Assertions.assertEquals(layout.getSettingsFile(), options.getSettingsFile());
+        Assertions.assertNull(options.getOptionStore());
         Assertions.assertNotNull(melee);
         Assertions.assertEquals(layout.getMapDirectory().resolve("game.scm"), melee.getMap());
     }
 
     @Test
-    void parse_should_read_and_write_selected_settings_and_resolve_map_and_save_paths(@TempDir @NotNull Path root) throws IOException {
+    void parse_should_resolve_map_and_save_paths_under_the_detected_root(@TempDir @NotNull Path root) {
         String previous = System.getProperty(ROOT_PROPERTY);
-        Path settings = root.resolve("selected settings.json");
-
-        Files.writeString(settings, "{\"paths\":{\"data\":\"game data\"}}");
 
         try {
             System.setProperty(ROOT_PROPERTY, root.toString());
 
-            ClientOptions options = ClientOptions.parse(new String[]{"--settings", settings.getFileName().toString(),
-                                                                     "--ums", "maps/game.scx", "--save", "replays/game.rep"});
+            ClientOptions options = ClientOptions.parse(new String[]{"--data", "game data", "--ums", "maps/game.scx", "--save", "replays/game.rep"});
             ClientOptions.Melee melee = options.getMelee();
 
-            Assertions.assertEquals(settings, options.getSettingsFile());
             Assertions.assertEquals(root.resolve("game data"), options.getGameDirectory());
             Assertions.assertNotNull(melee);
             Assertions.assertEquals(root.resolve("maps/game.scx"), melee.getMap());
             Assertions.assertEquals(root.resolve("replays/game.rep"), melee.getSave());
 
-            ClientOptions campaign = ClientOptions.parse(new String[]{"--settings", "none", "--campaign", "bw-terran-1"});
+            ClientOptions campaign = ClientOptions.parse(new String[]{"--campaign", "bw-terran-1"});
             ClientOptions.Melee campaignGame = campaign.getMelee();
 
             Assertions.assertNotNull(campaignGame);
@@ -268,7 +271,7 @@ final class ClientOptionsTest {
 
     @Test
     void parse_should_select_renderer_quality_and_reject_unknown_renderer() {
-        Assertions.assertEquals(HdRenderAssets.Quality.HD, ClientOptions.parse(new String[]{"--settings", "none"}).getSceneQuality());
+        Assertions.assertEquals(HdRenderAssets.Quality.HD, ClientOptions.parse(new String[0]).getSceneQuality());
         Assertions.assertNull(ClientOptions.parse(new String[]{"--renderer", "classic"}).getSceneQuality());
         Assertions.assertEquals(HdRenderAssets.Quality.HD2, ClientOptions.parse(new String[]{"--renderer", "hd2"}).getSceneQuality());
         Assertions.assertEquals(HdRenderAssets.Quality.HD, ClientOptions.parse(new String[]{"--renderer", "hd"}).getSceneQuality());

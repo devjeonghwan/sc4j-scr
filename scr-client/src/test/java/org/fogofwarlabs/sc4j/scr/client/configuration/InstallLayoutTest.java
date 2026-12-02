@@ -62,7 +62,6 @@ final class InstallLayoutTest {
         Path root = Path.of("install").toAbsolutePath();
         InstallLayout layout = InstallLayout.of(root);
 
-        Assertions.assertEquals(root.resolve("sc4j-settings.json"), layout.getSettingsFile());
         Assertions.assertEquals(root.resolve("data"), layout.getDefaultDataDirectory());
         Assertions.assertEquals(root.resolve("maps"), layout.getMapDirectory());
         Assertions.assertEquals(root.resolve("replays"), layout.getReplayDirectory());
@@ -114,7 +113,7 @@ final class InstallLayoutTest {
         String message = directory.describeMissing();
 
         Assertions.assertTrue(message.contains(data.toAbsolutePath().toString()), message);
-        Assertions.assertTrue(message.contains("--data") && message.contains("paths") && message.contains("sc4j-settings.json"), message);
+        Assertions.assertTrue(message.contains("--data") && message.contains("paths.data"), message);
 
         Files.createDirectories(data.resolve("Data").resolve("data"));
         Files.writeString(data.resolve(".build.info"), "Branch!STRING:0\n");

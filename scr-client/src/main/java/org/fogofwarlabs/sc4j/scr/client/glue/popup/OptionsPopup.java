@@ -4,7 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
 import org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogDefinition;
 import org.fogofwarlabs.sc4j.scr.client.audio.SoundSettings;
-import org.fogofwarlabs.sc4j.scr.client.configuration.ClientSettings;
+import org.fogofwarlabs.sc4j.scr.client.configuration.ScrOptions;
 import org.fogofwarlabs.sc4j.scr.client.configuration.GraphicsSettings;
 import org.fogofwarlabs.sc4j.scr.client.configuration.InterfaceSettings;
 import org.fogofwarlabs.sc4j.scr.client.cursor.PointerSpeed;
@@ -793,7 +793,7 @@ public final class OptionsPopup extends GluePopup {
         videoChecks.addCheckBox(PREFIX + "video_label_smoothAnimations", "graphics.smoothTurning", true);
         videoChecks.addCheckBox(PREFIX + "video_label_shadowStacking", "graphics.shadowStacking", true);
         // The aspect-ratio option controls pillarboxing.
-        videoChecks.addCheckBox(PREFIX + "video_label_aspect_ratio_letterbox", ClientSettings.ORIGINAL_ASPECT_RATIO_KEY, false);
+        videoChecks.addCheckBox(PREFIX + "video_label_aspect_ratio_letterbox", ScrOptions.ORIGINAL_ASPECT_RATIO, false);
         this.finishColumn(video);
         this.finishColumn(videoChecks);
 

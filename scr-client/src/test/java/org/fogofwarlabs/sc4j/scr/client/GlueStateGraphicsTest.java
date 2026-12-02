@@ -1,10 +1,13 @@
 package org.fogofwarlabs.sc4j.scr.client;
 
+import org.fogofwarlabs.sc4j.manifest.settings.EngineSettings;
+import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
+import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
 import org.fogofwarlabs.sc4j.scr.client.configuration.ClientOptions;
 import org.fogofwarlabs.sc4j.scr.client.configuration.GraphicsChoice;
 import org.fogofwarlabs.sc4j.scr.client.configuration.InstallLayout;
-import org.fogofwarlabs.sc4j.scr.client.configuration.SettingsFile;
-import org.fogofwarlabs.sc4j.scr.client.configuration.SettingsFileGroup;
+import org.fogofwarlabs.sc4j.scr.client.configuration.OptionStore;
+import org.fogofwarlabs.sc4j.scr.client.configuration.ScrOptions;
 import org.fogofwarlabs.sc4j.scr.render.hd.HdRenderAssets;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -12,19 +15,16 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Verifies the graphics setting on a fresh install: HD by default, and every F5 press selects the next graphics and writes them to the mod's
- * settings file at once, under the key the options popup writes ({@code graphics.renderer}), so that the next start reads them.
+ * Verifies the graphics option on a fresh install: HD by default, and every F5 press selects the next graphics and keeps them in the run's options
+ * at once, saved under the option the options popup writes ({@code graphics.renderer}), so that the next start reads them.
  */
 final class GlueStateGraphicsTest {
-    private static final @NotNull String GRAPHICS_GROUP = "graphics";
-    private static final @NotNull String RENDERER = "renderer";
+    private static final @NotNull String RENDERER = "graphics.renderer";
 
     /**
      * The client's graphics as {@code Main} keeps them, recording every selection.
@@ -63,18 +63,27 @@ final class GlueStateGraphicsTest {
         return InstallLayout.of(directory);
     }
 
-    @Test
-    void fresh_install_defaults_to_hd() {
-        InstallLayout layout = this.createLayout();
+    private static @NotNull OptionStore createStore(@NotNull List<SettingValues> saves) throws SettingValuesException {
+        SettingValues options = SettingValues.ofDefaults(ScrOptions.SCHEMA);
 
-        Assertions.assertFalse(Files.exists(layout.getSettingsFile()));
-        Assertions.assertEquals(HdRenderAssets.Quality.HD, ClientOptions.parse(new String[0], layout).getSceneQuality());
+        return new OptionStore(options, SettingValues.ofDefaults(EngineSettings.SCHEMA), () -> saves.add(options));
     }
 
     @Test
-    void f5_selects_the_next_graphics_and_writes_them_at_once() throws IOException {
+    void fresh_install_defaults_to_hd() throws SettingValuesException {
         InstallLayout layout = this.createLayout();
-        ClientOptions options = ClientOptions.parse(new String[0], layout);
+        OptionStore store = createStore(new ArrayList<>());
+
+        Assertions.assertTrue(store.getOptions().toSavedValues().isEmpty());
+        Assertions.assertEquals(HdRenderAssets.Quality.HD, ClientOptions.parse(new String[0], layout, store).getSceneQuality());
+    }
+
+    @Test
+    void f5_selects_the_next_graphics_and_keeps_them_at_once() throws SettingValuesException {
+        InstallLayout layout = this.createLayout();
+        List<SettingValues> saves = new ArrayList<>();
+        OptionStore store = createStore(saves);
+        ClientOptions options = ClientOptions.parse(new String[0], layout, store);
         RecordingSelection selection = new RecordingSelection(options.getSceneQuality());
         GlueState glueState = new GlueState(options, selection);
 
@@ -82,11 +91,9 @@ final class GlueStateGraphicsTest {
             Assertions.assertEquals(expected, glueState.cycleGraphics());
             Assertions.assertEquals(expected, selection.selected.getLast());
 
-            SettingsFileGroup graphics = SettingsFile.read(layout.getSettingsFile()).getGroup(GRAPHICS_GROUP);
-
-            Assertions.assertNotNull(graphics);
-            Assertions.assertEquals(expected.getName(), graphics.getString(RENDERER));
-            Assertions.assertEquals(expected.getQuality(), ClientOptions.parse(new String[0], layout).getSceneQuality());
+            Assertions.assertEquals(expected.getName(), store.getOptions().toSavedValues().get(RENDERER));
+            Assertions.assertSame(store.getOptions(), saves.getLast());
+            Assertions.assertEquals(expected.getQuality(), ClientOptions.parse(new String[0], layout, store).getSceneQuality());
         }
 
         Assertions.assertEquals(List.of(GraphicsChoice.CLASSIC, GraphicsChoice.HD2, GraphicsChoice.HD), selection.selected);

@@ -10,7 +10,7 @@ import org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher;
 import org.fogofwarlabs.sc4j.engine.client.ui.model.TextEditOperation;
 import org.fogofwarlabs.sc4j.scr.client.ClientContext;
 import org.fogofwarlabs.sc4j.scr.client.TextTables;
-import org.fogofwarlabs.sc4j.scr.client.configuration.ClientSettings;
+import org.fogofwarlabs.sc4j.scr.client.configuration.ScrOptions;
 import org.fogofwarlabs.sc4j.scr.client.cursor.GameCursor;
 import org.fogofwarlabs.sc4j.scr.client.glue.campaign.*;
 import org.fogofwarlabs.sc4j.scr.client.glue.menu.MainMenuScreen;
@@ -672,7 +672,7 @@ public final class GlueInterface implements AutoCloseable {
 
         this.canvas.setClip(0, 0, GlueCanvas.NO_CLIP_SIZE, GlueCanvas.NO_CLIP_SIZE);
         this.canvas.setViewport(this.qualityPrefix, surface,
-                                Boolean.TRUE.equals(this.context.getSettings().getOption(ClientSettings.ORIGINAL_ASPECT_RATIO_KEY)));
+                                Boolean.TRUE.equals(this.context.getSettings().getOption(ScrOptions.ORIGINAL_ASPECT_RATIO)));
 
         if (!this.overGame) {
             this.canvas.clear();

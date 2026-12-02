@@ -8,7 +8,6 @@ import org.fogofwarlabs.sc4j.engine.client.render.RenderTarget;
 import org.fogofwarlabs.sc4j.engine.client.ui.model.TextEditOperation;
 import org.fogofwarlabs.sc4j.scr.client.audio.SoundSettings;
 import org.fogofwarlabs.sc4j.scr.client.configuration.*;
-import org.fogofwarlabs.sc4j.scr.client.configuration.SettingsFile;
 import org.fogofwarlabs.sc4j.scr.client.glue.*;
 import org.fogofwarlabs.sc4j.scr.client.glue.popup.GlueLoadPopup;
 import org.fogofwarlabs.sc4j.scr.client.glue.popup.GlueSavePopup;
@@ -21,7 +20,6 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
-import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -69,8 +67,8 @@ final class GlueState implements InputListener {
     }
 
     /**
-     * The menu choices of the settings file, written back through the one writer {@link SettingsFile#write} when the user changes them (never when
-     * writing is off): the create screen's {@code createGame} group and the options popup's values under their launch option keys. The options start
+     * The menu choices kept in the run's options and engine settings, written through the run's {@link OptionStore} when the user changes them
+     * (never when nothing is kept): the create screen's {@code createGame} group and the options popup's values under their option keys. The options start
      * from the effective launch values; the display pacing ({@code graphics.vsync}, {@code graphics.fpsLimitEnabled}, {@code graphics.fpsLimit}), the
      * unit turning ({@code graphics.smoothTurning}), the shadow stacking ({@code graphics.shadowStacking}), the environment effects
      * ({@code graphics.environmentEffects}), the SD filter ({@code graphics.sdFilterMode}), the original aspect ratio
@@ -80,8 +78,8 @@ final class GlueState implements InputListener {
      * ({@code game.gameTimer}) and the sound settings ({@code audio.*} other than {@code audio.set}, held by {@link SoundSettings}, which the client
      * applies every frame) apply at once, the others at the next start (the audio set and the locale are read at start).
      */
-    private static final class FileSettings implements GlueSettings {
-        private static final @NotNull String GROUP = "createGame";
+    private static final class OptionSettings implements GlueSettings {
+        private static final @NotNull String GROUP_PREFIX = "createGame.";
         private static final @NotNull String TYPE = "type";
 
         /**
@@ -93,7 +91,7 @@ final class GlueState implements InputListener {
          */
         private static final @NotNull String LOCALE = "game.locale";
 
-        private static final @NotNull String VSYNC = "graphics.vsync";
+        private static final @NotNull String VSYNC = OptionStore.VSYNC;
         private static final @NotNull String FRAME_RATE_LIMIT_ENABLED = "graphics.fpsLimitEnabled";
         private static final @NotNull String FRAME_RATE_LIMIT = "graphics.fpsLimit";
 
@@ -117,7 +115,7 @@ final class GlueState implements InputListener {
         private static final @NotNull String EXTENDED_UNIT_LIMITS = "game.extendedUnitLimits";
 
         private static final @NotNull String RENDERER = "graphics.renderer";
-        private static final @NotNull String WINDOW_MODE = "graphics.windowMode";
+        private static final @NotNull String WINDOW_MODE = OptionStore.WINDOW_MODE;
         private static final @NotNull String HD_LIGHTING = "graphics.hdLighting";
 
         private static final @NotNull String MUSIC_VOLUME = "audio.musicVolume";
@@ -160,7 +158,7 @@ final class GlueState implements InputListener {
 
         /**
          * The latency of the running game: {@link #getOption} reads it through the latency access and {@link #setOption} stages it for the game,
-         * never writing it to the settings file.
+         * never keeping it in the options.
          */
         private static final @NotNull String LATENCY = "network.latency";
 
@@ -183,7 +181,7 @@ final class GlueState implements InputListener {
 
         private final @NotNull GraphicsSelection selection;
 
-        private final @Nullable Path file;
+        private final @Nullable OptionStore store;
         private final @NotNull GraphicsSettings graphics;
         private final @NotNull SoundSettings sound;
         private final @NotNull InterfaceSettings interfaceSettings;
@@ -198,17 +196,17 @@ final class GlueState implements InputListener {
         private @NotNull IntConsumer latencyStage;
 
         /**
-         * Creates a {@link FileSettings} instance.
+         * Creates an {@link OptionSettings} instance.
          *
          * @param options   the effective launch options
          * @param selection the client graphics selection
          */
-        private FileSettings(@NotNull ClientOptions options, @NotNull GraphicsSelection selection) {
+        private OptionSettings(@NotNull ClientOptions options, @NotNull GraphicsSelection selection) {
             this.createGame = new HashMap<>();
 
             this.selection = selection;
 
-            this.file              = options.getSettingsFile();
+            this.store             = options.getOptionStore();
             this.graphics          = options.getGraphicsSettings();
             this.sound             = options.getSoundSettings();
             this.interfaceSettings = options.getInterfaceSettings();
@@ -240,7 +238,7 @@ final class GlueState implements InputListener {
         }
 
         /**
-         * Returns the current value of a client option, by its settings file key.
+         * Returns the current value of a client option, by its option name.
          *
          * @param key the key as {@code group.key}, for example {@code graphics.vsync}
          * @return the value ({@link Boolean}, {@link Integer} or {@link String}), or {@code null} when the client does not have the option
@@ -255,7 +253,7 @@ final class GlueState implements InputListener {
                 case SHADOW_STACKING -> this.graphics.isShadowStacking();
                 case ENVIRONMENT_EFFECTS -> this.graphics.isEnvironmentEffects();
                 case SD_FILTER_MODE -> this.graphics.getSdFilterMode();
-                case ClientSettings.ORIGINAL_ASPECT_RATIO_KEY -> this.graphics.isOriginalAspectRatio();
+                case ScrOptions.ORIGINAL_ASPECT_RATIO -> this.graphics.isOriginalAspectRatio();
                 case GAMMA -> this.graphics.getGamma();
                 case WINDOW_MODE -> this.graphics.getWindowMode();
                 case RENDERER -> GraphicsChoice.of(this.selection.getQuality()).getName();
@@ -321,7 +319,7 @@ final class GlueState implements InputListener {
                 case SHADOW_STACKING -> this.graphics.setShadowStacking((Boolean) value);
                 case ENVIRONMENT_EFFECTS -> this.graphics.setEnvironmentEffects((Boolean) value);
                 case SD_FILTER_MODE -> this.graphics.setSdFilterMode((Integer) value);
-                case ClientSettings.ORIGINAL_ASPECT_RATIO_KEY -> this.graphics.setOriginalAspectRatio((Boolean) value);
+                case ScrOptions.ORIGINAL_ASPECT_RATIO -> this.graphics.setOriginalAspectRatio((Boolean) value);
                 case GAMMA -> this.graphics.setGamma((Integer) value);
                 // A changed display mode is applied on the next client frame.
                 case WINDOW_MODE -> this.graphics.setWindowMode((Integer) value);
@@ -392,17 +390,7 @@ final class GlueState implements InputListener {
                 }
             }
 
-            if (this.file == null) {
-                return;
-            }
-
-            int separator = key.indexOf('.');
-
-            try {
-                SettingsFile.write(this.file, key.substring(0, separator), Map.of(key.substring(separator + 1), value));
-            } catch (IOException | RuntimeException exception) {
-                LOGGER.warning("SETTINGS NOT WRITTEN: " + this.file + ": " + exception.getMessage());
-            }
+            this.write(key, value);
         }
 
         /**
@@ -442,11 +430,7 @@ final class GlueState implements InputListener {
 
             this.gameType = gameType;
 
-            if (this.file == null) {
-                return;
-            }
-
-            this.writeCreateGame(this.file, TYPE, gameType);
+            this.write(GROUP_PREFIX + TYPE, gameType);
         }
 
         /**
@@ -470,11 +454,11 @@ final class GlueState implements InputListener {
         public void setCreateGameValue(@NotNull String key, int value) {
             Integer previous = this.createGame.put(key, value);
 
-            if (previous != null && previous == value || this.file == null) {
+            if (previous != null && previous == value) {
                 return;
             }
 
-            this.writeCreateGame(this.file, key, value);
+            this.write(GROUP_PREFIX + key, value);
         }
 
         /**
@@ -498,23 +482,28 @@ final class GlueState implements InputListener {
         }
 
         /**
-         * Writes one value of the settings file's {@code createGame} group; a failed write is logged.
+         * Keeps one chosen value in the run when it keeps the menus' choices; a value the option refuses is logged.
          *
-         * @param file  the settings file
-         * @param key   the key in the group
+         * @param key   the key as {@code group.key}
          * @param value the value
          */
-        private void writeCreateGame(@NotNull Path file, @NotNull String key, int value) {
+        private void write(@NotNull String key, @NotNull Object value) {
+            OptionStore current = this.store;
+
+            if (current == null) {
+                return;
+            }
+
             try {
-                SettingsFile.write(file, GROUP, Map.of(key, value));
-            } catch (IOException | RuntimeException exception) {
-                LOGGER.warning("SETTINGS NOT WRITTEN: " + file + ": " + exception.getMessage());
+                current.write(key, value);
+            } catch (IllegalArgumentException exception) {
+                LOGGER.warning("OPTION NOT KEPT: " + key + ": " + exception.getMessage());
             }
         }
     }
 
     private final @NotNull ClientOptions options;
-    private final @NotNull FileSettings settings;
+    private final @NotNull OptionSettings settings;
 
     private @Nullable GlueInterface glue;
     private boolean unavailable;
@@ -531,7 +520,7 @@ final class GlueState implements InputListener {
      */
     GlueState(@NotNull ClientOptions options, @NotNull GraphicsSelection graphics) {
         this.options  = options;
-        this.settings = new FileSettings(options, graphics);
+        this.settings = new OptionSettings(options, graphics);
 
         this.glue        = null;
         this.unavailable = false;
@@ -575,7 +564,7 @@ final class GlueState implements InputListener {
      * @param windowMode the selected display mode
      */
     void setWindowMode(int windowMode) {
-        this.settings.setOption(FileSettings.WINDOW_MODE, windowMode);
+        this.settings.setOption(OptionSettings.WINDOW_MODE, windowMode);
     }
 
     /**
@@ -584,7 +573,7 @@ final class GlueState implements InputListener {
      * @param choice the graphics
      */
     void selectGraphics(@NotNull GraphicsChoice choice) {
-        this.settings.setOption(FileSettings.RENDERER, choice.getName());
+        this.settings.setOption(OptionSettings.RENDERER, choice.getName());
     }
 
     /**
@@ -799,7 +788,7 @@ final class GlueState implements InputListener {
     boolean toggleMusicEnabled() {
         boolean enabled = !this.options.getSoundSettings().isMusicEnabled();
 
-        this.settings.setOption(FileSettings.MUSIC_ENABLED, enabled);
+        this.settings.setOption(OptionSettings.MUSIC_ENABLED, enabled);
 
         return enabled;
     }
@@ -812,7 +801,7 @@ final class GlueState implements InputListener {
     boolean toggleSoundEffectsEnabled() {
         boolean enabled = !this.options.getSoundSettings().isSoundEffectsEnabled();
 
-        this.settings.setOption(FileSettings.SOUND_EFFECTS_ENABLED, enabled);
+        this.settings.setOption(OptionSettings.SOUND_EFFECTS_ENABLED, enabled);
 
         return enabled;
     }
@@ -825,7 +814,7 @@ final class GlueState implements InputListener {
     boolean toggleMouseConfine() {
         boolean confined = this.options.isNoGrab();
 
-        this.settings.setOption(FileSettings.MOUSE_CONFINE, confined);
+        this.settings.setOption(OptionSettings.MOUSE_CONFINE, confined);
 
         return confined;
     }
@@ -838,7 +827,7 @@ final class GlueState implements InputListener {
     boolean toggleShowFrameRate() {
         boolean shown = !this.options.getInterfaceSettings().isFrameRateShown();
 
-        this.settings.setOption(FileSettings.SHOW_FRAME_RATE, shown);
+        this.settings.setOption(OptionSettings.SHOW_FRAME_RATE, shown);
 
         return shown;
     }
@@ -851,7 +840,7 @@ final class GlueState implements InputListener {
     boolean toggleShowTurnRate() {
         boolean shown = !this.options.getInterfaceSettings().isTurnRateShown();
 
-        this.settings.setOption(FileSettings.SHOW_TURN_RATE, shown);
+        this.settings.setOption(OptionSettings.SHOW_TURN_RATE, shown);
 
         return shown;
     }
@@ -864,11 +853,11 @@ final class GlueState implements InputListener {
      */
     void storeTips(int tipNumber, boolean showTips) {
         if (tipNumber != this.options.getInterfaceSettings().getTipNumber()) {
-            this.settings.setOption(FileSettings.TIP_NUMBER, tipNumber);
+            this.settings.setOption(OptionSettings.TIP_NUMBER, tipNumber);
         }
 
         if (showTips != this.options.getInterfaceSettings().isTipsShown()) {
-            this.settings.setOption(FileSettings.SHOW_TIPS, showTips);
+            this.settings.setOption(OptionSettings.SHOW_TIPS, showTips);
         }
     }
 

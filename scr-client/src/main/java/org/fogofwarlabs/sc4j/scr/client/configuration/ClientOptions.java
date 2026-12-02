@@ -42,8 +42,6 @@ public final class ClientOptions {
     private static final @NotNull String CONSOLE_REPLAY_SUFFIX = ":replay";
     private static final int MAXIMUM_CONSOLE_PLAYER = 7;
 
-    private static final @NotNull String NO_SETTINGS_FILE = "none";
-
     /**
      * The launch command option, the prefix and the complete pattern of the launch-only {@code /wait N} command that holds the next launch
      * commands for game frames, and the frame count reported for any other command.
@@ -173,8 +171,8 @@ public final class ClientOptions {
     }
 
     /**
-     * Creates a {@link ClientOptions} instance by parsing the launch arguments, loading the optional settings and applying the explicit overrides.
-     * The client root is detected ({@link InstallLayout#detect()}).
+     * Creates a {@link ClientOptions} instance of a client without a run by parsing the launch arguments and applying the explicit overrides. The
+     * client root is detected ({@link InstallLayout#detect()}).
      *
      * @param arguments the launch arguments
      * @return the created {@link ClientOptions} instance
@@ -182,20 +180,23 @@ public final class ClientOptions {
      * @throws IllegalStateException    if an option listed as taking a value has no value parser
      */
     public static @NotNull ClientOptions parse(@NotNull String @NotNull [] arguments) {
-        return parse(arguments, InstallLayout.detect());
+        return parse(arguments, InstallLayout.detect(), null);
     }
 
     /**
-     * Creates a {@link ClientOptions} instance by parsing the launch arguments, loading the optional settings and applying the explicit overrides,
-     * with relative paths, the settings file and the client folders below a given root.
+     * Creates a {@link ClientOptions} instance by parsing the launch arguments, reading the run's options and engine display settings and applying
+     * the explicit overrides, with relative paths and the client folders below a given root. A hidden run and {@code --help} read nothing of the
+     * run and keep nothing the menus choose.
      *
      * @param arguments the launch arguments
      * @param layout    the client root and its folders
+     * @param run       the store of the run's options ({@link ScrOptions}) and engine settings (vertical sync, window mode) the client starts
+     *                  from and keeps the menus' choices in, or {@code null} for a client without a run
      * @return the created {@link ClientOptions} instance
      * @throws IllegalArgumentException if an option or value is invalid
      * @throws IllegalStateException    if an option listed as taking a value has no value parser
      */
-    public static @NotNull ClientOptions parse(@NotNull String @NotNull [] arguments, @NotNull InstallLayout layout) {
+    public static @NotNull ClientOptions parse(@NotNull String @NotNull [] arguments, @NotNull InstallLayout layout, @Nullable OptionStore run) {
         InstallLayout.DataDirectory dataDirectory = null;
         String dataDirectorySetting = null;
         Path replayPath = null;
@@ -235,7 +236,6 @@ public final class ClientOptions {
         Integer requestedSdFilterMode = null;
         Boolean requestedOriginalAspectRatio = null;
         Integer requestedGamma = null;
-        String settingsArgument = null;
         LogLevel logLevel = LogLevel.INFO;
         Boolean logFile = null;
         boolean inspectMap = false;
@@ -305,7 +305,6 @@ public final class ClientOptions {
                      "--hd-lighting",
                      "--audio",
                      "--vsync",
-                     "--settings",
                      "--log-level",
                      "--max-fps",
                      "--smooth-turning",
@@ -459,7 +458,6 @@ public final class ClientOptions {
                                                                              GraphicsSettings.MAXIMUM_GAMMA);
                             }
                         }
-                        case "--settings" -> settingsArgument = value;
                         case "--log-level" -> logLevel = ClientValuesUtils.parseLogLevel(argument, value);
                         case "--audio" -> audioSet = ClientValuesUtils.parseAudioSet(argument, value);
                         case "--hd-lighting" -> hdLighting = ClientValuesUtils.parseOnOff(argument, value);
@@ -593,20 +591,20 @@ public final class ClientOptions {
             throw Exceptions.newIllegalArgumentException("--pointer requires --replay, --melee, --ums or --campaign.");
         }
 
-        // A hidden run opens no tips at a mission start unless its settings file asks for them, as it writes no log file unless asked.
+        // A hidden run opens no tips at a mission start unless its options ask for them, as it writes no log file unless asked.
         if (hidden) {
             interfaceSettings.setTipsShown(false);
         }
 
-        // The client's own settings file first (--settings path, else the shared root's default file for visible windows), then only the launch
-        // options actually given.
-        Path settingsPath = settingsArgument == null
-                            ? (hidden ? null : ClientSettings.findDefault(layout))
-                            : settingsArgument.equals(NO_SETTINGS_FILE) ? null : layout.resolveUserPath(Path.of(settingsArgument));
+        // The run's options and engine display settings first (visible windows only), then only the launch options actually given.
+        OptionStore store = hidden || help ? null : run;
 
-        if (settingsPath != null && !help) {
+        if (store != null) {
+            graphics.setVsync(OptionStore.readVsync(store.getEngineSettings()));
+            graphics.setWindowMode(OptionStore.readWindowMode(store.getEngineSettings()));
+
             try {
-                ClientSettings settings = ClientSettings.load(settingsPath);
+                ClientSettings settings = ClientSettings.load(store.getOptions());
 
                 settings.applyTo(graphics);
                 settings.applyTo(sound);
@@ -674,11 +672,8 @@ public final class ClientOptions {
 
                 dataDirectorySetting = settings.getDataDirectory();
 
-                LOGGER.info("SETTINGS: {0}{1}",
-                            settingsPath,
-                            settings.getIgnored().isEmpty() ? "" : " (unknown keys ignored: " + String.join(", ", settings.getIgnored()) + ")");
-            } catch (IOException | RuntimeException exception) {
-                LOGGER.warning("SETTINGS: {0} ignored: {1}", settingsPath, exception.getMessage());
+            } catch (RuntimeException exception) {
+                LOGGER.warning("OPTIONS IGNORED: {0}", exception.getMessage());
             }
         }
 
@@ -724,7 +719,7 @@ public final class ClientOptions {
             dataDirectory = layout.resolveDataDirectory(dataDirectorySetting);
         }
 
-        // --hd-console overrides the settings file's Mini-Map Position (consoleSplit: the wide layout is the split one).
+        // --hd-console overrides the options' Mini-Map Position (consoleSplit: the wide layout is the split one).
         if (specifiedOptions.contains("--hd-console")) {
             interfaceSettings.setConsoleSplit(!hdConsoleCentered);
         }
@@ -771,9 +766,8 @@ public final class ClientOptions {
         created.customHotkeys      = customHotkeys;
         created.gameSpeed          = gameSpeed;
         created.createGame         = Map.copyOf(createGame);
-        // The file the client writes the menus' choices to: the one it reads, or the install's default file even when it does not exist yet; none
-        // with --settings none, in hidden runs and for --help.
-        created.settingsFile = help ? null : settingsArgument == null ? (hidden ? null : layout.getSettingsFile()) : settingsPath;
+        // The menus' choices are kept in the run; not in hidden runs and for --help.
+        created.optionStore = store;
 
         created.graphics          = graphics;
         created.sound             = sound;
@@ -810,7 +804,7 @@ public final class ClientOptions {
     private boolean customHotkeys;
     private int gameSpeed;
     private @NotNull Map<String, Object> createGame;
-    private @Nullable Path settingsFile;
+    private @Nullable OptionStore optionStore;
 
     private @NotNull GraphicsSettings graphics;
     private @NotNull SoundSettings sound;
@@ -938,7 +932,7 @@ public final class ClientOptions {
         this.customHotkeys      = true;
         this.gameSpeed          = DEFAULT_GAME_SPEED;
         this.createGame         = Map.of();
-        this.settingsFile       = null;
+        this.optionStore        = null;
 
         this.graphics          = new GraphicsSettings();
         this.sound             = new SoundSettings();
@@ -1269,7 +1263,7 @@ public final class ClientOptions {
     }
 
     /**
-     * @return the hotkey overrides of the settings file by {@code stat_txt} identifier ({@code input.hotkeys})
+     * @return the hotkey overrides of the options by {@code stat_txt} identifier ({@code input.hotkeys})
      */
     public @NotNull Map<Integer, Integer> getHotkeys() {
         return this.hotkeys;
@@ -1347,28 +1341,28 @@ public final class ClientOptions {
     }
 
     /**
-     * @return the create screen values read from the settings file's {@code createGame} group ({@link ClientSettings#getCreateGame})
+     * @return the create screen values read from the options' {@code createGame} group ({@link ClientSettings#getCreateGame})
      */
     public @NotNull Map<String, Object> getCreateGame() {
         return this.createGame;
     }
 
     /**
-     * @return the settings file the client writes the menus' choices to ({@link SettingsFile#write}), or {@code null} when writing is off ({@code --settings none}, hidden runs)
+     * @return the store of the run that keeps the menus' choices ({@link OptionStore#write}), or {@code null} when nothing is kept (no run, hidden runs, {@code --help})
      */
-    public @Nullable Path getSettingsFile() {
-        return this.settingsFile;
+    public @Nullable OptionStore getOptionStore() {
+        return this.optionStore;
     }
 
     /**
-     * @return the log threshold: {@code --log-level}, else the settings file's {@code logging.level}, else {@link LogLevel#INFO}
+     * @return the log threshold: {@code --log-level}, else the options' {@code logging.level}, else {@link LogLevel#INFO}
      */
     public @NotNull LogLevel getLogLevel() {
         return this.logLevel;
     }
 
     /**
-     * Returns whether the rolling log file is written. The settings file's {@code logging.file} selects it, defaulting to {@code true} for visible
+     * Returns whether the rolling log file is written. The options' {@code logging.file} selects it, defaulting to {@code true} for visible
      * windows and {@code false} for {@code --hidden} runs.
      *
      * @return {@code true} if the rolling log file under {@code logs/} is written, {@code false} otherwise
@@ -1392,7 +1386,7 @@ public final class ClientOptions {
     }
 
     /**
-     * @return the in-game interface settings (scroll speeds, frame rate and turn rate display), from the settings file or the native defaults
+     * @return the in-game interface settings (scroll speeds, frame rate and turn rate display), from the options or the native defaults
      */
     public @NotNull InterfaceSettings getInterfaceSettings() {
         return this.interfaceSettings;

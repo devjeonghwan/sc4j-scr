@@ -3,119 +3,56 @@ package org.fogofwarlabs.sc4j.scr.client.configuration;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.log.LogLevel;
 import org.fogofwarlabs.sc4j.scr.client.ReplayPlayback;
+import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.fogofwarlabs.sc4j.scr.client.audio.SoundSettings;
 import org.fogofwarlabs.sc4j.scr.client.ui.input.HotkeyBindingsUtils;
 import org.fogofwarlabs.sc4j.scr.client.ui.input.HotkeyProfile;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.SoundPathResolver;
-import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.render.hd.HdRenderAssets;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
-import java.util.*;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 /**
- * Reads the client's settings file through the engine {@link SettingsFile} and applies only present values to the live option objects: the SC:R
- * keys, their validation and the unknown keys it reports. Launch options take precedence. The client writes chosen values with
- * {@link SettingsFile#write}, which keeps unknown groups and keys.
+ * Reads the client's options from the run's options ({@link ScrOptions#SCHEMA}) and applies only the values they hold to the live option objects:
+ * the SC:R keys and what they mean. The schema checks each value's type and range. Launch options take precedence. The client writes chosen
+ * values with {@link ScrOptions#set} and saves them with the run's settings.
  */
 public final class ClientSettings {
-    /**
-     * The settings key of the original aspect ratio option, which keeps the {@code 4:3} game screen and also sets the glue width.
-     */
-    public static final @NotNull String ORIGINAL_ASPECT_RATIO_KEY = "graphics.originalAspectRatio";
-
     private static final @NotNull String NO_HOTKEYS_CHOICE = "$nohotkeys";
+    private static final @NotNull String GROUP_SEPARATOR = ".";
 
     /**
-     * Finds the settings file of an install layout.
+     * Creates a {@link ClientSettings} instance from the values the options hold.
      *
-     * @param layout the install layout
-     * @return the layout's settings file when it exists, or {@code null} otherwise
-     */
-    static @Nullable Path findDefault(@NotNull InstallLayout layout) {
-        Path path = layout.getSettingsFile();
-
-        return Files.isRegularFile(path) ? path : null;
-    }
-
-    /**
-     * Creates a {@link ClientSettings} instance from the values present in a settings file.
-     *
-     * @param path the settings file
+     * @param options the options of the run, of {@link ScrOptions#SCHEMA}
      * @return the created {@link ClientSettings} instance
-     * @throws IOException              if the file cannot be read or is not a JSON object
-     * @throws IllegalArgumentException if a known key has an invalid value
+     * @throws IllegalArgumentException if a value has no meaning to the client (a hotkey line, a playback speed or a folder path)
      */
-    static @NotNull ClientSettings load(@NotNull Path path) throws IOException {
-        SettingsFile store = SettingsFile.read(path);
+    static @NotNull ClientSettings load(@NotNull SettingValues options) {
         ClientSettings settings = new ClientSettings();
 
-        for (String groupName : store.getGroupNames()) {
-            SettingsFileGroup group = store.getGroup(groupName);
-
-            if (group == null) {
-                settings.ignored.add(groupName);
-
-                continue;
-            }
-
-            for (String key : group.getKeys()) {
-                settings.read(group, key);
-            }
+        for (Map.Entry<String, Object> entry : ScrOptions.readValues(options).entrySet()) {
+            settings.read(entry.getKey(), entry.getValue());
         }
 
         return settings;
     }
 
-    /**
-     * Parses a scroll-speed settings value.
-     *
-     * @param name  the settings key reported for invalid input, as {@code group.key}
-     * @param value the supplied value
-     * @return the validated scroll-speed index
-     * @throws IllegalArgumentException if the value has an unsupported type or range
-     */
-    private static int parseScrollSpeed(@NotNull String name, @Nullable Object value) {
-        if (value instanceof Long number && number >= InterfaceSettings.MINIMUM_SCROLL_SPEED && number <= InterfaceSettings.MAXIMUM_SCROLL_SPEED) {
-            return number.intValue();
-        }
-
-        throw Exceptions.newIllegalArgumentException("{0} must be a scroll speed from {1} to {2}.",
-                                                     name,
-                                                     InterfaceSettings.MINIMUM_SCROLL_SPEED,
-                                                     InterfaceSettings.MAXIMUM_SCROLL_SPEED);
-    }
-
-    /**
-     * Parses a sound-volume settings value.
-     *
-     * @param name  the settings key reported for invalid input, as {@code group.key}
-     * @param value the supplied value
-     * @return the validated volume
-     * @throws IllegalArgumentException if the value has an unsupported type or range
-     */
-    private static int parseVolume(@NotNull String name, @Nullable Object value) {
-        if (value instanceof Long number && number >= 0 && number <= SoundSettings.MAXIMUM_VOLUME) {
-            return number.intValue();
-        }
-
-        throw Exceptions.newIllegalArgumentException("{0} must be a volume from 0 to {1}.", name, SoundSettings.MAXIMUM_VOLUME);
-    }
 
     private @Nullable String renderer;
     private @Nullable HdRenderAssets.Quality rendererQuality;
-    private @Nullable GraphicsSettings.Vsync vsync;
     private @Nullable Boolean frameRateLimitEnabled;
     private @Nullable Boolean smoothTurning;
     private @Nullable Boolean shadowStacking;
     private @Nullable Boolean environmentEffects;
     private @Nullable Integer sdFilterMode;
-    private @Nullable Integer windowMode;
     private @Nullable Boolean originalAspectRatio;
     private @Nullable Integer gamma;
     private @Nullable Integer frameRateLimit;
@@ -178,21 +115,17 @@ public final class ClientSettings {
     private @Nullable LogLevel logLevel;
     private @Nullable Boolean logFile;
 
-    private final @NotNull List<String> ignored;
-
     /**
      * Creates a {@link ClientSettings} instance.
      */
     private ClientSettings() {
         this.renderer              = null;
         this.rendererQuality       = null;
-        this.vsync                 = null;
         this.frameRateLimitEnabled = null;
         this.smoothTurning         = null;
         this.shadowStacking        = null;
         this.environmentEffects    = null;
         this.sdFilterMode          = null;
-        this.windowMode            = null;
         this.originalAspectRatio   = null;
         this.gamma                 = null;
         this.frameRateLimit        = null;
@@ -254,8 +187,6 @@ public final class ClientSettings {
 
         this.logLevel = null;
         this.logFile  = null;
-
-        this.ignored = new ArrayList<>();
     }
 
     /**
@@ -395,22 +326,11 @@ public final class ClientSettings {
     }
 
     /**
-     * @return the unknown groups and keys, in file order
-     */
-    @NotNull List<String> getIgnored() {
-        return this.ignored;
-    }
-
-    /**
-     * Copies the display pacing, rendering, gamma and window values present in the file.
+     * Copies the display pacing, rendering and gamma values the options hold.
      *
      * @param graphics the settings to fill
      */
     void applyTo(@NotNull GraphicsSettings graphics) {
-        if (this.vsync != null) {
-            graphics.setVsync(this.vsync);
-        }
-
         if (this.frameRateLimitEnabled != null) {
             graphics.setFrameRateLimitEnabled(this.frameRateLimitEnabled);
         }
@@ -442,14 +362,10 @@ public final class ClientSettings {
         if (this.gamma != null) {
             graphics.setGamma(this.gamma);
         }
-
-        if (this.windowMode != null) {
-            graphics.setWindowMode(this.windowMode);
-        }
     }
 
     /**
-     * Copies the interface values present in the file.
+     * Copies the interface values the options hold.
      *
      * @param settings the settings to fill
      */
@@ -532,7 +448,7 @@ public final class ClientSettings {
     }
 
     /**
-     * Copies the sound values present in the file.
+     * Copies the sound values the options hold.
      *
      * @param sound the settings to fill
      */
@@ -587,135 +503,81 @@ public final class ClientSettings {
     }
 
     /**
-     * Reads one settings entry and records unknown entries without applying them.
+     * Reads one option value.
      *
-     * @param group the settings group
-     * @param key   the settings key
-     * @throws IllegalArgumentException if a recognized entry has an invalid value
+     * @param name  the option name, {@code group.key}
+     * @param value the value, of the option's type
+     * @throws IllegalArgumentException if the value has no meaning to the client
      */
-    private void read(@NotNull SettingsFileGroup group, @NotNull String key) {
-        String name = group.getQualifiedName(key);
-        Object value = group.getValue(key);
-
+    private void read(@NotNull String name, @NotNull Object value) {
         switch (name) {
             case "graphics.renderer" -> {
-                this.rendererQuality = ClientValuesUtils.parseRenderer(name, value);
-                this.renderer        = (String) value;
-            }
-            case "graphics.vsync" -> this.vsync = ClientValuesUtils.parseVsync(name, value);
-            case "graphics.fpsLimitEnabled" -> this.frameRateLimitEnabled = group.getBoolean(key);
-            case "graphics.smoothTurning" -> this.smoothTurning = group.getBoolean(key);
-            case "graphics.shadowStacking" -> this.shadowStacking = group.getBoolean(key);
-            case "graphics.environmentEffects" -> this.environmentEffects = group.getBoolean(key);
-            case "graphics.sdFilterMode" -> this.sdFilterMode = group.getInteger(key, 0, GraphicsSettings.MAXIMUM_SD_FILTER_MODE);
-            case ORIGINAL_ASPECT_RATIO_KEY -> this.originalAspectRatio = group.getBoolean(key);
-            // Display mode identifiers cover windowed, desktop fullscreen and fullscreen video modes.
-            case "graphics.windowMode" -> this.windowMode = group.getInteger(key, GraphicsSettings.WINDOWED, GraphicsSettings.FULLSCREEN);
-            case "graphics.gamma" -> this.gamma = group.getInteger(key, GraphicsSettings.MINIMUM_GAMMA, GraphicsSettings.MAXIMUM_GAMMA);
-            case "graphics.fpsLimit" -> {
-                if (!(value instanceof Long)) {
-                    throw Exceptions.newIllegalArgumentException("{0} must be a number from 0 to {1}.", name,
-                                                                 ClientValuesUtils.MAXIMUM_FRAME_RATE_LIMIT);
-                }
+                GraphicsChoice choice = (GraphicsChoice) value;
 
-                this.frameRateLimit = ClientValuesUtils.parseFrameRateLimit(name, value);
+                this.rendererQuality = choice.getQuality();
+                this.renderer        = choice.getName();
             }
+            case "graphics.fpsLimitEnabled" -> this.frameRateLimitEnabled = (Boolean) value;
+            case "graphics.smoothTurning" -> this.smoothTurning = (Boolean) value;
+            case "graphics.shadowStacking" -> this.shadowStacking = (Boolean) value;
+            case "graphics.environmentEffects" -> this.environmentEffects = (Boolean) value;
+            case "graphics.sdFilterMode" -> this.sdFilterMode = (Integer) value;
+            case ScrOptions.ORIGINAL_ASPECT_RATIO -> this.originalAspectRatio = (Boolean) value;
+            case "graphics.gamma" -> this.gamma = (Integer) value;
+            case "graphics.fpsLimit" -> this.frameRateLimit = (Integer) value;
             case "graphics.hdSkin" -> {
                 this.hdSkin    = ClientValuesUtils.parseHdSkin(name, value);
                 this.hdSkinSet = true;
             }
-            case "graphics.hdLighting" -> this.hdLighting = group.getBoolean(key);
-            case "audio.set" -> this.audioSet = ClientValuesUtils.parseAudioSet(name, value);
-            case "audio.musicVolume" -> this.musicVolume = parseVolume(name, value);
-            case "audio.musicEnabled" -> this.musicEnabled = group.getBoolean(key);
-            case "audio.sfxVolume" -> this.soundEffectsVolume = parseVolume(name, value);
-            case "audio.sfxEnabled" -> this.soundEffectsEnabled = group.getBoolean(key);
-            case "audio.unitSpeech" -> this.unitSpeech = group.getBoolean(key);
-            case "audio.unitAcknowledgments" -> this.unitAcknowledgments = group.getBoolean(key);
-            case "audio.buildingSounds" -> this.buildingSounds = group.getBoolean(key);
-            case "audio.soundInBackground" -> this.soundInBackground = group.getBoolean(key);
-            case "audio.gameSubtitles" -> this.gameSubtitles = group.getBoolean(key);
-            case "audio.cinematicSubtitles" -> this.cinematicSubtitles = group.getBoolean(key);
-            case "audio.originalUnitVoices" -> this.originalUnitVoices = group.getBoolean(key);
-            case "audio.originalCampaign" -> this.originalCampaign = group.getBoolean(key);
-            case "input.mouseConfine" -> this.mouseConfine = group.getBoolean(key);
-            case "input.useMouseSensitivity" -> this.mouseSensitivityEnabled = group.getBoolean(key);
-            case "input.mouseSensitivity" -> this.mouseSensitivity = group.getInteger(key, 0, InterfaceSettings.MAXIMUM_MOUSE_SENSITIVITY);
-            case "input.mouseScaling" -> this.mouseScaling = group.getBoolean(key);
-            case "input.hardwareCursor" -> this.hardwareCursor = group.getBoolean(key);
-            case "input.keyScroll" -> this.keyScroll = parseScrollSpeed(name, value);
-            case "input.mouseScroll" -> this.mouseScroll = parseScrollSpeed(name, value);
-            // Canonical profile spellings are restored after case-insensitive validation.
-            case "input.hotkeyProfile" -> {
-                String profile = ClientValuesUtils.parseChoice(name, value, HotkeyProfile.DEVICE, NO_HOTKEYS_CHOICE);
-
-                this.hotkeyProfile = profile.equals(NO_HOTKEYS_CHOICE) ? HotkeyProfile.NO_HOTKEYS : HotkeyProfile.DEVICE;
+            case "graphics.hdLighting" -> this.hdLighting = (Boolean) value;
+            case "audio.set" -> this.audioSet = (SoundPathResolver.AudioSet) value;
+            case "audio.musicVolume" -> this.musicVolume = (Integer) value;
+            case "audio.musicEnabled" -> this.musicEnabled = (Boolean) value;
+            case "audio.sfxVolume" -> this.soundEffectsVolume = (Integer) value;
+            case "audio.sfxEnabled" -> this.soundEffectsEnabled = (Boolean) value;
+            case "audio.unitSpeech" -> this.unitSpeech = (Boolean) value;
+            case "audio.unitAcknowledgments" -> this.unitAcknowledgments = (Boolean) value;
+            case "audio.buildingSounds" -> this.buildingSounds = (Boolean) value;
+            case "audio.soundInBackground" -> this.soundInBackground = (Boolean) value;
+            case "audio.gameSubtitles" -> this.gameSubtitles = (Boolean) value;
+            case "audio.cinematicSubtitles" -> this.cinematicSubtitles = (Boolean) value;
+            case "audio.originalUnitVoices" -> this.originalUnitVoices = (Boolean) value;
+            case "audio.originalCampaign" -> this.originalCampaign = (Boolean) value;
+            case "input.mouseConfine" -> this.mouseConfine = (Boolean) value;
+            case "input.useMouseSensitivity" -> this.mouseSensitivityEnabled = (Boolean) value;
+            case "input.mouseSensitivity" -> this.mouseSensitivity = (Integer) value;
+            case "input.mouseScaling" -> this.mouseScaling = (Boolean) value;
+            case "input.hardwareCursor" -> this.hardwareCursor = (Boolean) value;
+            case "input.keyScroll" -> this.keyScroll = (Integer) value;
+            case "input.mouseScroll" -> this.mouseScroll = (Integer) value;
+            // The profile choices are kept in lower case; the canonical spellings are restored here.
+            case "input.hotkeyProfile" -> this.hotkeyProfile = value.equals(NO_HOTKEYS_CHOICE) ? HotkeyProfile.NO_HOTKEYS : HotkeyProfile.DEVICE;
+            case "input.hotkeys" -> this.hotkeys.putAll(HotkeyBindingsUtils.parse((String) value));
+            case "game.speed" -> this.speedIndex = ReplayPlayback.parseSpeed((String) value);
+            case "game.gameSpeed" -> this.gameSpeed = (Integer) value;
+            case "game.locale" -> this.locale = (String) value;
+            case "game.extendedUnitLimits" -> this.extendedUnitLimits = (Boolean) value;
+            case "game.customHotkeys" -> this.customHotkeys = (Boolean) value;
+            case "game.showFps" -> this.frameRateShown = (Boolean) value;
+            case "game.showTurnRate" -> this.turnRateShown = (Boolean) value;
+            case "game.gameTimer" -> this.gameTimer = (Boolean) value;
+            case "game.tipNumber" -> this.tipNumber = (Integer) value;
+            case "game.showTips" -> this.tipsShown = (Boolean) value;
+            case "game.colorCycling" -> this.colorCycling = (Boolean) value;
+            case "game.unitPortraits" -> this.unitPortraits = (Integer) value;
+            case "game.consoleSplit" -> this.consoleSplit = (Boolean) value;
+            case "game.showApm" -> this.actionsPerMinuteShown = (Boolean) value;
+            case "game.apmAlert" -> this.actionsPerMinuteAlertEnabled = (Boolean) value;
+            case "game.apmAlertValue" -> this.actionsPerMinuteAlertThreshold = (Integer) value;
+            case "game.apmAlertColor" -> this.actionsPerMinuteAlertColorEnabled = (Boolean) value;
+            case "game.apmAlertSound" -> this.actionsPerMinuteAlertSoundEnabled = (Boolean) value;
+            case "createGame.type", "createGame.subtype", "createGame.customType", "createGame.speed", "createGame.turnRate", "createGame.name" -> {
+                this.createGame.put(name.substring(name.indexOf(GROUP_SEPARATOR) + 1), value);
             }
-            case "input.hotkeys" -> {
-                if (!(value instanceof String text)) {
-                    throw Exceptions.newIllegalArgumentException("{0} must be SC:R's hotkey string of \"NAME=k\" lines.", name);
-                }
-
-                this.hotkeys.putAll(HotkeyBindingsUtils.parse(text));
-            }
-            case "game.speed" -> {
-                if (!(value instanceof String text)) {
-                    throw Exceptions.newIllegalArgumentException("{0} must be a playback speed such as \"x1\".", name);
-                }
-
-                this.speedIndex = ReplayPlayback.parseSpeed(text);
-            }
-            case "game.gameSpeed" -> {
-                if (!(value instanceof Long number) || number < 0 || number > GameSpeed.FASTEST) {
-                    throw Exceptions.newIllegalArgumentException("{0} must be a game speed from 0 to 6.", name);
-                }
-
-                this.gameSpeed = number.intValue();
-            }
-            case "game.locale" -> this.locale = ClientValuesUtils.parseLocale(name, value);
-            case "game.extendedUnitLimits" -> this.extendedUnitLimits = group.getBoolean(key);
-            case "game.customHotkeys" -> this.customHotkeys = group.getBoolean(key);
-            case "game.showFps" -> this.frameRateShown = group.getBoolean(key);
-            case "game.showTurnRate" -> this.turnRateShown = group.getBoolean(key);
-            case "game.gameTimer" -> this.gameTimer = group.getBoolean(key);
-            case "game.tipNumber" -> {
-                if (!(value instanceof Long number) || number < 0 || number > Integer.MAX_VALUE) {
-                    throw Exceptions.newIllegalArgumentException("{0} must be a whole number.", name);
-                }
-
-                this.tipNumber = number.intValue();
-            }
-            case "game.showTips" -> this.tipsShown = group.getBoolean(key);
-            case "game.colorCycling" -> this.colorCycling = group.getBoolean(key);
-            case "game.unitPortraits" -> {
-                if (!(value instanceof Long number) || number < InterfaceSettings.NO_PORTRAITS || number > InterfaceSettings.ANIMATED_PORTRAITS) {
-                    throw Exceptions.newIllegalArgumentException("{0} must be 0 (none), 1 (still) or 2 (animated).", name);
-                }
-
-                this.unitPortraits = number.intValue();
-            }
-            case "game.consoleSplit" -> this.consoleSplit = group.getBoolean(key);
-            case "game.showApm" -> this.actionsPerMinuteShown = group.getBoolean(key);
-            case "game.apmAlert" -> this.actionsPerMinuteAlertEnabled = group.getBoolean(key);
-            case "game.apmAlertValue" -> {
-                this.actionsPerMinuteAlertThreshold = group.getInteger(key, 0, InterfaceSettings.MAXIMUM_ACTIONS_PER_MINUTE_ALERT_THRESHOLD);
-            }
-            case "game.apmAlertColor" -> this.actionsPerMinuteAlertColorEnabled = group.getBoolean(key);
-            case "game.apmAlertSound" -> this.actionsPerMinuteAlertSoundEnabled = group.getBoolean(key);
-            case "createGame.type", "createGame.subtype", "createGame.customType", "createGame.speed", "createGame.turnRate" -> {
-                if (!(value instanceof Long number) || number < 0 || number > Integer.MAX_VALUE) {
-                    throw Exceptions.newIllegalArgumentException("{0} must be a whole number.", name);
-                }
-
-                this.createGame.put(key, number.intValue());
-            }
-            case "createGame.name" -> this.createGame.put(key, group.getString(key));
-            case "logging.level" -> this.logLevel = ClientValuesUtils.parseLogLevel(name, value);
-            case "logging.file" -> this.logFile = group.getBoolean(key);
+            case "logging.level" -> this.logLevel = (LogLevel) value;
+            case "logging.file" -> this.logFile = (Boolean) value;
             case "paths.data" -> {
-                if (!(value instanceof String text) || text.isBlank()) {
-                    throw Exceptions.newIllegalArgumentException("{0} must be a folder path such as \"data\".", name);
-                }
+                String text = (String) value;
 
                 try {
                     Path.of(text);
@@ -725,8 +587,9 @@ public final class ClientSettings {
 
                 this.dataDirectory = text;
             }
-            case "maps.compatibility" -> this.mapCompatibility = group.getBoolean(key);
-            default -> this.ignored.add(name);
+            case "maps.compatibility" -> this.mapCompatibility = (Boolean) value;
+            default -> {
+            }
         }
     }
 }

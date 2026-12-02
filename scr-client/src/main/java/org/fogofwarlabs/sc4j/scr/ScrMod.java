@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.engine.mod.*;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingKey;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.fogofwarlabs.sc4j.scr.client.ScrClientScene;
+import org.fogofwarlabs.sc4j.scr.client.configuration.ScrOptions;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrClientExtensionUtils;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrTextPresenter;
 import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
@@ -32,9 +33,9 @@ import java.util.List;
  * ({@link Game#register}): its random generator ({@link LcgRandom}), its pools and its game system, and its formats: the native replay format
  * ({@link ScrReplayFormat}), in which the runtime finds a {@code --replay} file, and the native saved games of every kind ({@link ScrSaveFormat}).
  * <p>
- * The client runs on the client platform of the run with the mod's storage folder as its root, so its in-game options ({@code sc4j-settings.json}),
- * maps (the only folder the map list shows), replays, desync dumps ({@code desyncs}), saved games, single player IDs ({@code characters}) and caches
- * live in {@code <install>/userdata/mods/scr/}, while the log is the runtime's. The installation's build version is added to the mod identity. The
+ * The client runs on the client platform of the run with the mod's storage folder as its root, so its maps (the only folder the map list shows),
+ * replays, desync dumps ({@code desyncs}), saved games, single player IDs ({@code characters}) and caches live in
+ * {@code <install>/userdata/mods/scr/}, while its in-game options are the run's options ({@link ScrOptions}) and the log is the runtime's. The installation's build version is added to the mod identity. The
  * text language is the setting {@value #LOCALE_SETTING} when the installation has it, English otherwise. The client shows map texts and the texts of
  * other players as the client extensions of the mod's jar choose ({@link ScrClientExtensionUtils}).
  */
@@ -93,8 +94,8 @@ public final class ScrMod implements Mod {
      * @throws ModException if the mod refuses the run, for example for unsupported external data
      * @implSpec Reads the {@code .build.info} of the installation and refuses every build other than {@value #SUPPORTED_BUILD}; then adds the
      *         installation's build version to the identity, registers the installation's resource provider (it opens the storage on the first
-     *         load), the client scene with the text presenter of the mod's client extensions, the SC:R simulation, the native replay
-     *         format and the native save format of each {@link SaveGameKind}.
+     *         load), the client scene with the text presenter of the mod's client extensions, the client's options ({@link ScrOptions}), the
+     *         SC:R simulation, the native replay format and the native save format of each {@link SaveGameKind}.
      */
     @Override
     public void load(@NotNull ModContext context, @NotNull ModRegistration registration) throws ModException {
@@ -142,6 +143,7 @@ public final class ScrMod implements Mod {
 
         registration.registerClient(client -> ScrClientScene.create(client, clientRoot, clientArguments, provider, textPresenter,
                                                                     describeBuild(client.getRun().getIdentity())));
+        registration.registerOptions(ScrOptions.SCHEMA);
         Game.register(registration.getGameDefinition());
         registration.registerReplayFormat(identity -> new ScrReplayFormat());
 
