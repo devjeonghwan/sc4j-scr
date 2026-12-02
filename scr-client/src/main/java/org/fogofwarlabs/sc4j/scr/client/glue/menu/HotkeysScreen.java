@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client.glue.menu;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.manifest.settings.KeyBindings;
 import org.fogofwarlabs.sc4j.scr.client.glue.*;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.WebPanelStyleUtils;
 import org.fogofwarlabs.sc4j.scr.client.ui.input.HotkeyBindingsUtils;
@@ -420,7 +421,7 @@ public final class HotkeysScreen extends GlueScreen {
         GlueCanvas canvas = glueContext.getCanvas();
         StatText strings = StatText.load(canvas.getStorage(), canvas.getLocale());
         Object stored = glueContext.getSettings().getOption(HOTKEYS_KEY);
-        Map<Integer, Integer> overrides = stored instanceof String bindingsText ? HotkeyBindingsUtils.parse(bindingsText) : Map.of();
+        Map<Integer, Integer> overrides = stored instanceof KeyBindings bindings ? HotkeyBindingsUtils.fromBindings(bindings) : Map.of();
         HotkeyProfile device = new HotkeyProfile(strings, HotkeyProfile.DEVICE, overrides);
         HotkeyProfile defaults = new HotkeyProfile(strings, HotkeyProfile.DEFAULT, Map.of());
         Map<Integer, Integer> pageDevice = new HashMap<>();
@@ -665,7 +666,7 @@ public final class HotkeysScreen extends GlueScreen {
         GlueSettings settings = this.getContext().getSettings();
 
         settings.setOption(HOTKEY_PROFILE_KEY, HotkeyProfile.DEVICE);
-        settings.setOption(HOTKEYS_KEY, HotkeyBindingsUtils.format(keys));
+        settings.setOption(HOTKEYS_KEY, HotkeyBindingsUtils.toBindings(keys));
         this.end();
     }
 

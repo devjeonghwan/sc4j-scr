@@ -1,15 +1,20 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.input;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.manifest.settings.KeyBindings;
+import org.fogofwarlabs.sc4j.manifest.settings.KeyStroke;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
- * Parses and formats command-button hotkey overrides using the fixed identifier and name table.
- * Formatting writes nonzero valid code points in table order. Parsing keeps recognized names and normalizes their first value code point.
+ * Converts command-button hotkey overrides to and from the key bindings of the options, using the fixed identifier and name table: each record's
+ * name is an action bound to the character key of its hotkey. Converting to bindings binds the printable keys in table order; converting from
+ * bindings keeps the character keys of recognized names and normalizes them.
  */
 public final class HotkeyBindingsUtils {
     /**
@@ -26,8 +31,7 @@ public final class HotkeyBindingsUtils {
      */
     static final int ASCII_LIMIT = 0x80;
 
-    private static final char SEPARATOR = '=';
-    private static final char LINE_END = '\n';
+    private static final int NO_MODIFIERS = 0;
 
     /**
      * The command-button string identifiers and hotkey names in their fixed table order.
@@ -109,9 +113,10 @@ public final class HotkeyBindingsUtils {
     };
 
     /**
-     * The fixed hotkey identifiers by name.
+     * The fixed hotkey identifiers by name, and the names in table order.
      */
     private static final @NotNull Map<String, Integer> IDENTIFIERS = new HashMap<>();
+    private static final @NotNull List<@NotNull String> NAMES;
 
     /**
      * One record of the table.
@@ -131,9 +136,14 @@ public final class HotkeyBindingsUtils {
             throw Exceptions.newIllegalStateException("The hotkey table has {0} records instead of {1}.", RECORDS.length, COUNT);
         }
 
+        List<String> names = new ArrayList<>(COUNT);
+
         for (Record record : RECORDS) {
             IDENTIFIERS.put(record.name, record.identifier);
+            names.add(record.name);
         }
+
+        NAMES = List.copyOf(names);
     }
 
     /**
@@ -153,6 +163,13 @@ public final class HotkeyBindingsUtils {
     }
 
     /**
+     * @return the names of the records in table order, the actions of the options' key bindings
+     */
+    public static @NotNull List<@NotNull String> getNames() {
+        return NAMES;
+    }
+
+    /**
      * Normalizes an ASCII-range key to lowercase.
      *
      * @param key the key code point
@@ -163,59 +180,58 @@ public final class HotkeyBindingsUtils {
     }
 
     /**
-     * Writes the settings string of a profile's keys.
+     * Creates the key bindings of the options from a profile's keys: each record whose key is a printable character is bound to that character
+     * key without modifiers, in table order.
      *
-     * @param keys the keys by {@code stat_txt} id; ids outside the table, missing ids and zero keys are not written
-     * @return the settings string
+     * @param keys the keys by {@code stat_txt} id; ids outside the table, missing ids, zero keys and keys of no printable character are not bound
+     * @return the created {@link KeyBindings} instance
      */
-    public static @NotNull String format(@NotNull Map<Integer, Integer> keys) {
-        StringBuilder text = new StringBuilder();
+    public static @NotNull KeyBindings toBindings(@NotNull Map<Integer, Integer> keys) {
+        Map<String, KeyStroke> bindings = new LinkedHashMap<>();
 
         for (Record record : RECORDS) {
             int key = keys.getOrDefault(record.identifier, 0);
 
-            if (key == 0 || !Character.isValidCodePoint(key) || Character.getType(key) == Character.SURROGATE) {
+            if (key == 0 || !isPrintable(key)) {
                 continue;
             }
 
-            text.append(record.name).append(SEPARATOR).appendCodePoint(key).append(LINE_END);
+            bindings.put(record.name, KeyStroke.ofCharacter(key, NO_MODIFIERS));
         }
 
-        return text.toString();
+        return KeyBindings.of(bindings);
     }
 
     /**
-     * Reads a settings string.
+     * Reads the key bindings of the options.
      *
-     * @param text the settings string
-     * @return the keys it sets by {@code stat_txt} id, in line order
+     * @param bindings the key bindings
+     * @return the keys they bind by {@code stat_txt} id, in binding order: the normalized character of each recognized name bound to a character
+     *         key without modifiers, other than {@link #REPLACEMENT_CHARACTER}
      */
-    public static @NotNull Map<Integer, Integer> parse(@NotNull String text) {
+    public static @NotNull Map<Integer, Integer> fromBindings(@NotNull KeyBindings bindings) {
         Map<Integer, Integer> keys = new LinkedHashMap<>();
-        int lineStart = 0;
 
-        while (lineStart < text.length()) {
-            int lineEnd = text.indexOf(LINE_END, lineStart);
+        for (Map.Entry<String, KeyStroke> binding : bindings.getBindings().entrySet()) {
+            Integer identifier = IDENTIFIERS.get(binding.getKey());
+            KeyStroke stroke = binding.getValue();
 
-            if (lineEnd < 0) {
-                lineEnd = text.length();
+            if (identifier != null && stroke.isCharacter() && stroke.getModifiers() == NO_MODIFIERS && stroke.getCharacter() != REPLACEMENT_CHARACTER) {
+                keys.put(identifier, normalize(stroke.getCharacter()));
             }
-
-            int separator = text.indexOf(SEPARATOR, lineStart);
-
-            if (separator >= 0 && separator + 1 < lineEnd) {
-                Integer identifier = IDENTIFIERS.get(text.substring(lineStart, separator));
-                int key = text.codePointAt(separator + 1);
-
-                if (identifier != null && key != REPLACEMENT_CHARACTER) {
-                    keys.put(identifier, normalize(key));
-                }
-            }
-
-            lineStart = lineEnd + 1;
         }
 
         return keys;
+    }
+
+    private static boolean isPrintable(int key) {
+        if (!Character.isValidCodePoint(key) || Character.isISOControl(key)) {
+            return false;
+        }
+
+        int type = Character.getType(key);
+
+        return type != Character.SURROGATE && type != Character.UNASSIGNED;
     }
 
     private HotkeyBindingsUtils() {

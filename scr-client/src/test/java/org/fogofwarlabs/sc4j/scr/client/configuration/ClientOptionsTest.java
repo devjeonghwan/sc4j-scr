@@ -62,8 +62,7 @@ final class ClientOptionsTest {
     @Test
     void parse_should_turn_the_startup_tips_off_for_a_hidden_run_and_read_no_options() throws SettingValuesException {
         SettingValues options = SettingValues.resolve(ScrOptions.SCHEMA, Map.of("game.showTips", true, "game.tipNumber", 7L));
-        OptionStore store = new OptionStore(options, SettingValues.ofDefaults(EngineSettings.SCHEMA), () -> {
-        });
+        OptionStore store = new OptionStore(options, SettingValues.ofDefaults(EngineSettings.SCHEMA));
         InstallLayout layout = InstallLayout.detect();
 
         Assertions.assertTrue(ClientOptions.parse(new String[]{"--replay", "test.rep"}).getInterfaceSettings().isTipsShown());

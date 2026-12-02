@@ -63,6 +63,51 @@ public final class ReplayStartup {
         return settings.getVictoryCondition() != 0 || settings.getCreateInitialUnits() != 0 || settings.getTournamentMode() != 0;
     }
 
+    /**
+     * Checks that a replay's game can start: its victory condition has a trigger resource for the subtype value, and a map-settings game's map
+     * has triggers.
+     *
+     * @return the victory condition of the replay
+     * @throws UnsupportedOperationException if the game start fails
+     */
+    private static @NotNull VictoryCondition checkStart(@NotNull ReplayFile replay, @NotNull ChkFile mapFile) {
+        ReplaySettings settings = replay.getHeader().getSettings();
+        VictoryCondition victory = VictoryCondition.of(settings.getVictoryCondition());
+
+        if (!victory.acceptsSubtypeValue(settings.getSubtypeValue())) {
+            throw Exceptions.newUnsupportedOperationException("Game start fails: {0} has no trigger resource for subtype value {1}.",
+                                                              victory,
+                                                              settings.getSubtypeValue());
+        }
+
+        if (settings.usesMapSettings() && mapFile.getSections(ChkFile.TRIGGER_SECTION).isEmpty()) {
+            throw Exceptions.newUnsupportedOperationException("Map-settings loading requires the TRIG section.");
+        }
+
+        return victory;
+    }
+
+    /**
+     * Creates the world of a replay's start once the start passes its checks ({@link #checkStart}).
+     *
+     * @throws IOException                   if a required installed resource cannot be read
+     * @throws UnsupportedOperationException if the game start fails or the game mode is not represented
+     */
+    private static @NotNull Game createWorld(@NotNull ReplayFile replay,
+                                             @NotNull ChkFile mapFile,
+                                             @NotNull GameData gameData,
+                                             @NotNull ReplayInitialization initialization,
+                                             int viewportWidth, int viewportHeight,
+                                             int instructionLimit) throws IOException {
+        checkStart(replay, mapFile);
+
+        return ReplayLoaderUtils.createInitializedReplayWorld(initialization,
+                                                              replay, mapFile,
+                                                              gameData,
+                                                              viewportWidth, viewportHeight,
+                                                              instructionLimit);
+    }
+
     private final @NotNull ReplayInitialization initialization;
     /**
      * The trigger resource of the victory condition ({@link VictoryCondition#getTriggerFile}), or {@code null}.
@@ -102,16 +147,34 @@ public final class ReplayStartup {
                          @NotNull ReplayInitialization initialization,
                          int viewportWidth, int viewportHeight,
                          int instructionLimit) throws IOException {
+        this(replay, mapFile, gameData, initialization,
+             createWorld(replay, mapFile, gameData, initialization, viewportWidth, viewportHeight, instructionLimit),
+             instructionLimit);
+    }
+
+    /**
+     * Creates a {@link ReplayStartup} instance over the world of the replay created from the session's setup
+     * ({@link ReplayLoaderUtils#createReplaySetup}) with the session's player relations and settings ({@link ReplayLoaderUtils#finishReplayWorld}).
+     *
+     * @param replay           the accepted expansion Melee replay
+     * @param mapFile          the embedded map in original section order
+     * @param gameData         the installed resources
+     * @param initialization   the established fresh offline lifecycle the setup was created with
+     * @param game             the world created from the session's setup, before its startup
+     * @param instructionLimit the interpreter and movement budget
+     * @throws IOException                   if a required installed resource cannot be read
+     * @throws UnsupportedOperationException if the game type, the map triggers or the start locations are not supported, or required state is not initialized
+     */
+    public ReplayStartup(@NotNull ReplayFile replay,
+                         @NotNull ChkFile mapFile,
+                         @NotNull GameData gameData,
+                         @NotNull ReplayInitialization initialization,
+                         @NotNull Game game,
+                         int instructionLimit) throws IOException {
         this.initialization = initialization;
 
         ReplaySettings settings = replay.getHeader().getSettings();
-        VictoryCondition victory = VictoryCondition.of(settings.getVictoryCondition());
-
-        if (!victory.acceptsSubtypeValue(settings.getSubtypeValue())) {
-            throw Exceptions.newUnsupportedOperationException("Game start fails: {0} has no trigger resource for subtype value {1}.",
-                                                              victory,
-                                                              settings.getSubtypeValue());
-        }
+        VictoryCondition victory = checkStart(replay, mapFile);
 
         this.victoryTriggers = victory.getTriggerFile(settings.getSubtypeValue());
         this.teamLeaders     = ReplayLoaderUtils.getTeamLeaders(replay.getHeader());
@@ -123,10 +186,6 @@ public final class ReplayStartup {
         if (settings.usesMapSettings()) {
             for (ChkSection section : mapFile.getSections(ChkFile.TRIGGER_SECTION)) {
                 mapTriggers.add(section.getPayload());
-            }
-
-            if (mapTriggers.isEmpty()) {
-                throw Exceptions.newUnsupportedOperationException("Map-settings loading requires the TRIG section.");
             }
 
             for (ChkSection section : mapFile.getSections(ChkFile.LOCATION_SECTION)) {
@@ -142,11 +201,7 @@ public final class ReplayStartup {
         this.mapLocations      = mapLocations;
         this.mapUnitProperties = mapUnitProperties;
 
-        this.game = ReplayLoaderUtils.createInitializedReplayWorld(initialization,
-                                                                   replay, mapFile,
-                                                                   gameData,
-                                                                   viewportWidth, viewportHeight,
-                                                                   instructionLimit);
+        this.game = game;
 
         MessageLines messageLines = this.game.getInterfaceLink().getMessageLines();
 

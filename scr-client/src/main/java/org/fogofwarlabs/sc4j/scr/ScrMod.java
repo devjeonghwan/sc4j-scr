@@ -16,6 +16,7 @@ import org.fogofwarlabs.sc4j.scr.game.replay.ScrReplayFormat;
 import org.fogofwarlabs.sc4j.scr.game.save.SaveGameKind;
 import org.fogofwarlabs.sc4j.scr.game.save.ScrSaveFormat;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
+import org.fogofwarlabs.sc4j.scr.game.state.GameSetup;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -30,8 +31,10 @@ import java.util.List;
  * Enters the StarCraft: Remastered mod: it checks the user's StarCraft: Remastered installation, the folder of its setting
  * {@value #GAME_FOLDER_SETTING}, and refuses every build other than {@value #SUPPORTED_BUILD}; then it registers the SC:R client as the mod's client
  * ({@link ScrClientScene} on the engine client shell), the installation's resources ({@link ScrResourceProvider}), the SC:R simulation
- * ({@link Game#register}): its random generator ({@link LcgRandom}), its pools and its game system, and its formats: the native replay format
- * ({@link ScrReplayFormat}), in which the runtime finds a {@code --replay} file, and the native saved games of every kind ({@link ScrSaveFormat}).
+ * ({@link Game#register}): its random generator ({@link LcgRandom}), its pools and its game system, the games of its replays, which the engine's
+ * {@code play-replay} task plays back ({@link ModRegistration#registerPlaybackGames}: the SC:R game of the setup a replay holds,
+ * {@link GameSetup#OPTION}), and its formats: the native replay format ({@link ScrReplayFormat}), in which the runtime finds a {@code --replay}
+ * file and which plays it back over the installation's data, and the native saved games of every kind ({@link ScrSaveFormat}).
  * <p>
  * The client runs on the client platform of the run with the mod's storage folder as its root, so its maps (the only folder the map list shows),
  * replays, desync dumps ({@code desyncs}), saved games, single player IDs ({@code characters}) and caches live in
@@ -145,7 +148,8 @@ public final class ScrMod implements Mod {
                                                                     describeBuild(client.getRun().getIdentity())));
         registration.registerOptions(ScrOptions.SCHEMA);
         Game.register(registration.getGameDefinition());
-        registration.registerReplayFormat(identity -> new ScrReplayFormat());
+        registration.registerPlaybackGames(definition -> setup -> Game.create(setup.getOptions().get(GameSetup.OPTION)).getEngineGame());
+        registration.registerReplayFormat(fileContext -> new ScrReplayFormat(fileContext.findResourceProvider()));
 
         for (SaveGameKind kind : SaveGameKind.values()) {
             registration.registerSaveFormat(identity -> new ScrSaveFormat(kind));

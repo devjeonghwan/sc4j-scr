@@ -6,12 +6,15 @@ import org.fogofwarlabs.sc4j.manifest.settings.BooleanSetting;
 import org.fogofwarlabs.sc4j.manifest.settings.ChoiceSetting;
 import org.fogofwarlabs.sc4j.manifest.settings.EnumSetting;
 import org.fogofwarlabs.sc4j.manifest.settings.IntegerSetting;
+import org.fogofwarlabs.sc4j.manifest.settings.KeyBindingSetting;
+import org.fogofwarlabs.sc4j.manifest.settings.KeyBindings;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema;
 import org.fogofwarlabs.sc4j.manifest.settings.StringSetting;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.fogofwarlabs.sc4j.manifest.text.LocalizedText;
 import org.fogofwarlabs.sc4j.scr.client.audio.SoundSettings;
+import org.fogofwarlabs.sc4j.scr.client.ui.input.HotkeyBindingsUtils;
 import org.fogofwarlabs.sc4j.scr.client.ui.input.HotkeyProfile;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.SoundPathResolver;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
@@ -84,7 +87,7 @@ public final class ScrOptions {
             number("input.keyScroll", "Key scroll speed", InterfaceSettings.MINIMUM_SCROLL_SPEED, InterfaceSettings.MAXIMUM_SCROLL_SPEED),
             number("input.mouseScroll", "Mouse scroll speed", InterfaceSettings.MINIMUM_SCROLL_SPEED, InterfaceSettings.MAXIMUM_SCROLL_SPEED),
             choice("input.hotkeyProfile", "Hotkey profile", HOTKEY_PROFILES),
-            text("input.hotkeys", "Hotkeys", null),
+            new KeyBindingSetting("input.hotkeys", label("Hotkeys"), null, false, null, null, HotkeyBindingsUtils.getNames(), true),
             text("game.speed", "Replay speed", SPEED_PATTERN),
             number("game.gameSpeed", "Game speed", 0, GameSpeed.FASTEST),
             text("game.locale", "Language", LOCALE_PATTERN),
@@ -140,7 +143,8 @@ public final class ScrOptions {
      *
      * @param options the options of the run, of {@link #SCHEMA}
      * @param name    the option name, {@code group.key}
-     * @param value   the value: {@link Boolean}, {@link Integer} or {@link String} (an enumeration or choice option by its name in any case)
+     * @param value   the value: {@link Boolean}, {@link Integer}, {@link String} (an enumeration or choice option by its name in any case) or
+     *                {@link KeyBindings}
      * @return {@code true} if the option was set, {@code false} if the client has no option of the name
      * @throws IllegalArgumentException if the value does not fit the option
      */
@@ -160,6 +164,7 @@ public final class ScrOptions {
         Object json = switch (value) {
             case Integer number -> number.longValue();
             case String text when definition instanceof EnumSetting<?> || definition instanceof ChoiceSetting -> text.toLowerCase(Locale.ROOT);
+            case KeyBindings bindings when definition instanceof KeyBindingSetting setting -> setting.toJson(bindings);
             default -> value;
         };
         T converted = definition.convert(json);

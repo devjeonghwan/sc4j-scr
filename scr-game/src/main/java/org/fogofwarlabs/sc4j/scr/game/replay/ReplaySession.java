@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.game.replay;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
+import org.fogofwarlabs.sc4j.engine.file.PlaybackInputs;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.session.ReplayEnd;
 import org.fogofwarlabs.sc4j.engine.session.ReplayPlayer;
@@ -34,7 +35,8 @@ import java.util.List;
 import java.util.function.IntSupplier;
 
 /**
- * Plays a replay against a simulation state: the native game loop of a replay or live game as the inputs ({@link TickInputs}), the end
+ * Plays a replay against a simulation state: the native game loop of a replay or live game as the inputs ({@link TickInputs}, the
+ * {@link PlaybackInputs} of an engine playback, without state hash checkpoints), the end
  * ({@link ReplayEnd}) and a tick listener ({@link TickListener}) of the engine replay player that runs the game's simulation
  * ({@link #createPlayer}). Each game loop is one engine tick: its command point runs the native turn and command rules below, then prepares the
  * tick's frame ({@link ReplayFrameRunner#prepareFrame}), or makes the tick run none ({@link ReplayFrameRunner#skipFrame}); the tick's phases
@@ -76,7 +78,7 @@ import java.util.function.IntSupplier;
  * {@link RecordedCommandType} command whose player is the engine player of the record its issuer resolves to (the neutral player for an issuer
  * without one); the command handler runs each record as it is. A command that fails fails the engine tick, so the game runs no further tick.
  */
-public final class ReplaySession implements TickInputs, ReplayEnd, TickListener {
+public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListener {
     /**
      * The block frame when no block is loaded.
      */
@@ -464,6 +466,16 @@ public final class ReplaySession implements TickInputs, ReplayEnd, TickListener 
         simulation.addTickListener(this);
 
         return player;
+    }
+
+    /**
+     * @return the checkpoints the replayed game did not reach so far: it runs differently from the recorded game, {@code 0} for a format without
+     *         checkpoints
+     * @implSpec {@code 0}: a {@code .rep} file records no state hash checkpoints.
+     */
+    @Override
+    public int getMismatchCount() {
+        return 0;
     }
 
     /**

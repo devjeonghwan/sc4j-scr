@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.InputListener;
 import org.fogofwarlabs.sc4j.engine.client.render.RenderTarget;
 import org.fogofwarlabs.sc4j.engine.client.ui.model.TextEditOperation;
+import org.fogofwarlabs.sc4j.manifest.settings.KeyBindings;
 import org.fogofwarlabs.sc4j.scr.client.audio.SoundSettings;
 import org.fogofwarlabs.sc4j.scr.client.configuration.*;
 import org.fogofwarlabs.sc4j.scr.client.glue.*;
@@ -298,7 +299,7 @@ final class GlueState implements InputListener {
                 case ACTIONS_PER_MINUTE_ALERT_COLOR -> this.interfaceSettings.isActionsPerMinuteAlertColorEnabled();
                 case ACTIONS_PER_MINUTE_ALERT_SOUND -> this.interfaceSettings.isActionsPerMinuteAlertSoundEnabled();
                 case HOTKEY_PROFILE -> this.launch.getHotkeyProfile();
-                case HOTKEYS -> HotkeyBindingsUtils.format(this.launch.getHotkeys());
+                case HOTKEYS -> HotkeyBindingsUtils.toBindings(this.launch.getHotkeys());
                 default -> this.options.get(key);
             };
         }
@@ -371,7 +372,7 @@ final class GlueState implements InputListener {
                 case ACTIONS_PER_MINUTE_ALERT_SOUND -> this.interfaceSettings.setActionsPerMinuteAlertSoundEnabled((Boolean) value);
                 // The next game builds its hotkey profile from these (Main, at the session start).
                 case HOTKEY_PROFILE -> this.launch.setHotkeys((String) value, this.launch.getHotkeys());
-                case HOTKEYS -> this.launch.setHotkeys(this.launch.getHotkeyProfile(), HotkeyBindingsUtils.parse((String) value));
+                case HOTKEYS -> this.launch.setHotkeys(this.launch.getHotkeyProfile(), HotkeyBindingsUtils.fromBindings((KeyBindings) value));
                 // Rebuild the selected image set when real-time lighting changes, as a graphics selection does.
                 case HD_LIGHTING -> {
                     this.options.put(key, value);

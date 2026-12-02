@@ -110,7 +110,7 @@ public final class BeaconLinkProvider implements NetworkProvider {
 
         private GameLink(@NotNull LinkNetwork network,
                          @NotNull DatagramLink<@NotNull LinkParticipant> stormPort, @NotNull DatagramLink<@NotNull LinkParticipant> roomPort) {
-            this.directory = new LinkRoomDirectory(network, BeaconLinkProvider.this::admit);
+            this.directory = new LinkRoomDirectory(network, new MemberAdmission());
             this.mesh      = new MeshCheck<>(network.getReachability());
 
             this.stormPort = stormPort;
@@ -220,6 +220,70 @@ public final class BeaconLinkProvider implements NetworkProvider {
                     this.held.addLast(new HeldDatagram(address, Arrays.copyOf(buffer.array(), buffer.position())));
                 }
             }
+        }
+    }
+
+    /**
+     * Admits the members of the hosted room: the room takes at most {@link StormRoomMessage#MAXIMUM_MEMBERS} members and no new member once its
+     * game started, and gives each new member a free Storm address ({@link StormAddressBook#findFreeAddress}), which it records before the room's
+     * directory adds the member to the overlay and frees again when the overlay cannot take the member.
+     */
+    private final class MemberAdmission implements LinkAdmission {
+        /**
+         * Decides on a participant whose join a published room accepted. A game that assigns data to its members assigns it here, before it
+         * admits the participant.
+         *
+         * @param room    the published room the participant joined
+         * @param channel the participant's open channel, naming the participant ({@link ParticipantChannel#getPeer})
+         * @return {@code true} to admit the participant, {@code false} to refuse it
+         * @implSpec Admits a member that joins again; records a new member with a free Storm address, or refuses it past the member cap, in a
+         *         started game or without a free address.
+         */
+        @Override
+        public boolean admit(@NotNull HostedRoom room, @NotNull ParticipantChannel channel) {
+            BeaconLinkProvider provider = BeaconLinkProvider.this;
+            LinkParticipant peer = channel.getPeer();
+
+            if (provider.members.contains(peer)) {
+                return true;
+            }
+
+            // A started game takes no new member.
+            InetSocketAddress address = provider.gameRunning ? null
+                                                             : provider.book.findFreeAddress(peer, getAddress(provider.session.getParticipant()));
+            LinkParticipant holder = address == null ? null : provider.book.findParticipant(address);
+
+            if (provider.members.size() >= StormRoomMessage.MAXIMUM_MEMBERS || address == null || holder != null && !holder.equals(peer)) {
+                return false;
+            }
+
+            LOGGER.info("BEACON.LINK MEMBER JOINED: " + peer);
+            provider.book.put(peer, address);
+            provider.members.add(peer);
+
+            provider.membersAdmitted = true;
+
+            return true;
+        }
+
+        /**
+         * Called when a participant this admission admitted cannot join the overlay, for example because the session holds the most channels it
+         * allows: the directory has closed its channel. A game that assigned data to the participant in {@link #admit} releases it here. The
+         * default does nothing.
+         *
+         * @param room    the published room the participant joined
+         * @param channel the participant's closed channel
+         * @param failure why the overlay did not take the participant
+         * @implSpec Takes the participant out of the members and frees its Storm address.
+         */
+        @Override
+        public void onAdmissionFailed(@NotNull HostedRoom room, @NotNull ParticipantChannel channel, @NotNull RuntimeException failure) {
+            BeaconLinkProvider provider = BeaconLinkProvider.this;
+            LinkParticipant peer = channel.getPeer();
+
+            LOGGER.warning("BEACON.LINK MEMBER NOT ADDED: " + peer + ": " + failure.getMessage());
+            provider.members.remove(peer);
+            provider.book.remove(peer);
         }
     }
 
@@ -574,7 +638,7 @@ public final class BeaconLinkProvider implements NetworkProvider {
      * @return the opened socket
      * @throws IOException if the socket cannot be opened
      * @implSpec Opens the Storm and room ports of the session's network; the port is not used. The game's room directory publishes the hosted
-     *         room, admits its members ({@link #admit}) and joins a listed room; its mesh check keeps the members' reports. The socket's local port
+     *         room, admits its members ({@link MemberAdmission}) and joins a listed room; its mesh check keeps the members' reports. The socket's local port
      *         is the session participant's.
      */
     @Override
@@ -835,11 +899,7 @@ public final class BeaconLinkProvider implements NetworkProvider {
 
         this.membersAdmitted = false;
 
-        try {
-            game.directory.poll();
-        } catch (IllegalArgumentException | IllegalStateException exception) {
-            LOGGER.warning("BEACON.LINK MEMBER NOT ADDED: " + exception.getMessage());
-        }
+        game.directory.poll();
 
         changed |= this.membersAdmitted;
 
@@ -849,39 +909,6 @@ public final class BeaconLinkProvider implements NetworkProvider {
             this.announceTime = now;
             this.announce(game);
         }
-    }
-
-    /**
-     * Decides on a participant whose join the hosted room accepted: the room takes at most {@link StormRoomMessage#MAXIMUM_MEMBERS} members and no
-     * new member once its game started, and gives each new member a free Storm address ({@link StormAddressBook#findFreeAddress}), which it
-     * records before the room's directory adds the member to the overlay. A member that joins again stays.
-     *
-     * @param room    the hosted room
-     * @param channel the participant's open channel
-     * @return {@code true} if the participant is a member of the room, {@code false} if the room refuses it
-     */
-    private boolean admit(@NotNull HostedRoom room, @NotNull ParticipantChannel channel) {
-        LinkParticipant peer = channel.getPeer();
-
-        if (this.members.contains(peer)) {
-            return true;
-        }
-
-        // A started game takes no new member.
-        InetSocketAddress address = this.gameRunning ? null : this.book.findFreeAddress(peer, getAddress(this.session.getParticipant()));
-        LinkParticipant holder = address == null ? null : this.book.findParticipant(address);
-
-        if (this.members.size() >= StormRoomMessage.MAXIMUM_MEMBERS || address == null || holder != null && !holder.equals(peer)) {
-            return false;
-        }
-
-        LOGGER.info("BEACON.LINK MEMBER JOINED: " + peer);
-        this.book.put(peer, address);
-        this.members.add(peer);
-
-        this.membersAdmitted = true;
-
-        return true;
     }
 
     /**

@@ -595,8 +595,8 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
 
     /**
      * Sets the native owner BYTE and the engine owner: the game's player of the slot, or {@code null} for a BYTE the game has no player
-     * for ({@link UnitPool#getPlayer(int)}). A unit in the engine unit lifecycle that gets a player changes its owner there
-     * ({@link UnitPool#transferOwner}).
+     * for ({@link UnitPool#getPlayer(int)}). A unit in the engine unit lifecycle changes its owner there ({@link UnitPool#transferOwner}), also to
+     * no player.
      *
      * @param value the owner player slot, truncated to a BYTE
      */
@@ -605,7 +605,7 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
 
         Player player = this.pool.getPlayer(this.owner);
 
-        if (player != null && this.isInGame()) {
+        if (this.isInGame()) {
             this.pool.transferOwner(this, player);
         } else {
             this.setOwner(player);
@@ -1075,15 +1075,21 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
      * Sets all {@code 32} status flag bits without validating their combination.
      * <p>
      * This assignment does not update movement, visibility or accounting, and does not retire the unit. A unit under construction in the engine
-     * unit lifecycle whose status gains {@link UnitStatusFlags#COMPLETED} is completed there ({@link UnitPool#completeConstruction}).
+     * unit lifecycle whose status gains {@link UnitStatusFlags#COMPLETED} is completed there ({@link UnitPool#completeConstruction}); a complete
+     * unit whose status loses it, a morph or a rebuilt structure, is under construction there again ({@link UnitPool#restartConstruction}).
      *
      * @param value the complete status flag word
      */
     public void setStatus(int value) {
         this.status = value;
 
-        if ((value & UnitStatusFlags.COMPLETED) != 0 && this.getLifecycleState() == UnitLifecycleState.UNDER_CONSTRUCTION) {
+        boolean completed = (value & UnitStatusFlags.COMPLETED) != 0;
+        UnitLifecycleState state = this.getLifecycleState();
+
+        if (completed && state == UnitLifecycleState.UNDER_CONSTRUCTION) {
             this.pool.completeConstruction(this);
+        } else if (!completed && state == UnitLifecycleState.COMPLETE) {
+            this.pool.restartConstruction(this);
         }
     }
 

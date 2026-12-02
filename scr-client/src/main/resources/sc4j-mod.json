@@ -17,6 +17,7 @@
   ],
   "website": "https://github.com/fogofwarlabs/sc4j",
   "images": {"icon": "meta/icon.png", "banner": "meta/banner.png"},
+  "engineDefaults": {"gameFrameLimit": 300, "menuFrameLimit": 100},
   "settings": [
     {
       "key": "gameFolder",

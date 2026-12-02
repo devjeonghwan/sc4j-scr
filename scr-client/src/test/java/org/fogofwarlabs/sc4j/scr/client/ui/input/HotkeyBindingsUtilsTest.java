@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.input;
 
+import org.fogofwarlabs.sc4j.manifest.settings.KeyBindings;
+import org.fogofwarlabs.sc4j.manifest.settings.KeyStroke;
 import org.fogofwarlabs.sc4j.scr.client.ClientSession;
 import org.fogofwarlabs.sc4j.scr.client.ClientSessionScenario;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.CommandCard;
@@ -22,19 +24,21 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
- * Checks hotkey serialization order, parsing rules and custom command-card strings and keys, which in a live game reach
- * the training command.
+ * Checks the hotkey bindings' table order, their reading rules and custom command-card strings and keys, which in a live game reach the training
+ * command.
  */
 final class HotkeyBindingsUtilsTest {
     private static final int RESEARCH_STIM = 324;
     private static final int MOVE = 664;
     private static final int STOP = 665;
     private static final int TRAIN_SCV = 592;
+    private static final int BURROW = 372;
     private static final int LAST_RECORD = 1293;
     private static final int NATIVE_RECORD_COUNT = 230;
     private static final int LETTER_COUNT = 26;
@@ -81,19 +85,24 @@ final class HotkeyBindingsUtilsTest {
     }
 
     @Test
-    void format_should_write_table_order_and_skip_missing_keys() {
+    void to_bindings_should_bind_table_order_and_skip_missing_and_unprintable_keys() {
         Map<Integer, Integer> keys = new HashMap<>();
 
         keys.put(STOP, (int) 's');
         keys.put(MOVE, (int) 'm');
         keys.put(RESEARCH_STIM, 0);
         keys.put(TRAIN_SCV, (int) 'ㅅ');
+        keys.put(BURROW, (int) '\t');
 
-        Assertions.assertEquals("STR_MAKE_T_SCV=ㅅ\nSTR_MOVE=m\nSTR_STOP=s\n", HotkeyBindingsUtils.format(keys));
+        KeyBindings bindings = HotkeyBindingsUtils.toBindings(keys);
+
+        Assertions.assertEquals(List.of("STR_MAKE_T_SCV", "STR_MOVE", "STR_STOP"), List.copyOf(bindings.getBindings().keySet()));
+        Assertions.assertEquals(KeyStroke.ofCharacter('ㅅ', 0), bindings.find("STR_MAKE_T_SCV"));
+        Assertions.assertEquals("'s'", String.valueOf(bindings.find("STR_STOP")));
     }
 
     @Test
-    void parse_should_round_trip_every_formatted_record() {
+    void from_bindings_should_round_trip_every_bound_record() {
         Map<Integer, Integer> keys = new HashMap<>();
 
         for (int index = 0; index < HotkeyBindingsUtils.COUNT; index++) {
@@ -103,22 +112,26 @@ final class HotkeyBindingsUtilsTest {
         keys.put(MOVE, (int) ';');
         keys.put(STOP, (int) 'é');
 
-        String text = HotkeyBindingsUtils.format(keys);
+        KeyBindings bindings = HotkeyBindingsUtils.toBindings(keys);
 
-        Assertions.assertEquals(NATIVE_RECORD_COUNT, text.split("\n").length);
-        Assertions.assertEquals(keys, HotkeyBindingsUtils.parse(text));
-        // The options hold the string as UTF-8 text.
-        Assertions.assertEquals(text, new String(text.getBytes(StandardCharsets.UTF_8), StandardCharsets.UTF_8));
+        Assertions.assertEquals(NATIVE_RECORD_COUNT, bindings.getBindings().size());
+        Assertions.assertEquals(HotkeyBindingsUtils.getNames(), List.copyOf(bindings.getBindings().keySet()));
+        Assertions.assertEquals(keys, HotkeyBindingsUtils.fromBindings(bindings));
     }
 
     @Test
-    void parse_should_lower_case_ascii_and_skip_empty_unknown_and_malformed_lines() {
-        Map<Integer, Integer> keys = HotkeyBindingsUtils.parse("STR_MOVE=Q\nSTR_STOP=\nSTR_UNKNOWN=x\nno separator\n" +
-                                                               "STR_MAKE_T_SCV=�\nSTR_RSRCH_STIM=k=j");
+    void from_bindings_should_lower_case_ascii_and_skip_unknown_names_and_other_keys() {
+        Map<String, KeyStroke> strokes = new LinkedHashMap<>();
 
-        // Upper-case ASCII is stored lower-cased; an empty value, an unknown name, a line without '=' and
-        // U+FFFD are skipped; the value's first code point is the key.
-        Assertions.assertEquals(Map.of(MOVE, (int) 'q', RESEARCH_STIM, (int) 'k'), keys);
+        strokes.put("STR_MOVE", KeyStroke.ofCharacter('Q', 0));
+        strokes.put("STR_STOP", KeyStroke.of("LEFT", 0));
+        strokes.put("STR_UNKNOWN", KeyStroke.ofCharacter('x', 0));
+        strokes.put("STR_HOLD", KeyStroke.ofCharacter('h', KeyStroke.CONTROL));
+        strokes.put("STR_MAKE_T_SCV", KeyStroke.ofCharacter(0xFFFD, 0));
+        strokes.put("STR_RSRCH_STIM", KeyStroke.ofCharacter('k', 0));
+
+        // Upper-case ASCII is stored lower-cased; a named key, an unknown name, a stroke with modifiers and U+FFFD are skipped.
+        Assertions.assertEquals(Map.of(MOVE, (int) 'q', RESEARCH_STIM, (int) 'k'), HotkeyBindingsUtils.fromBindings(KeyBindings.of(strokes)));
         Assertions.assertEquals(NON_ASCII_KEY, HotkeyBindingsUtils.normalize(NON_ASCII_KEY));
         Assertions.assertEquals('a', HotkeyBindingsUtils.normalize('A'));
     }
@@ -130,7 +143,7 @@ final class HotkeyBindingsUtilsTest {
             case STOP -> "s\\u0007\\u0003S\\u0001top";
             default -> "";
         });
-        Map<Integer, Integer> overrides = HotkeyBindingsUtils.parse(HotkeyBindingsUtils.format(Map.of(MOVE, (int) ';')));
+        Map<Integer, Integer> overrides = HotkeyBindingsUtils.fromBindings(HotkeyBindingsUtils.toBindings(Map.of(MOVE, (int) ';')));
         HotkeyProfile profile = new HotkeyProfile(text, HotkeyProfile.DEVICE, overrides);
 
         Assertions.assertEquals(';', profile.getHotkey(MOVE));
@@ -161,7 +174,7 @@ final class HotkeyBindingsUtilsTest {
             ConsoleModel console = new ConsoleModel(new ScrGameView(game), new ScrPresentation(game));
             WorldInterface world = new WorldInterface(console, (owner, opcode, payload) -> session.submitLocalCommand(owner, opcode, payload), true);
             CommandInput input = world.getCommandInput();
-            Map<Integer, Integer> overrides = HotkeyBindingsUtils.parse("STR_MAKE_T_SCV=;\n");
+            Map<Integer, Integer> overrides = HotkeyBindingsUtils.fromBindings(KeyBindings.of(Map.of("STR_MAKE_T_SCV", KeyStroke.ofCharacter(';', 0))));
             HotkeyProfile profile = new HotkeyProfile(StatText.load(session.getStorage(), "enUS"), HotkeyProfile.DEVICE, overrides);
 
             console.update(player, CommandCard.Perspective.PLAYER, true, GAME_SPEED_SETTING, REPLAY_SPEED);

@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.game.player;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.column.IntColumn;
+import org.fogofwarlabs.sc4j.engine.content.definition.PlayerProperties;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.scr.content.ScrAddedUnitTypes;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnits;
@@ -173,25 +174,25 @@ public abstract class PlayerUnitCounts implements ContextDwordTable {
     }
 
     /**
-     * Creates a {@link PlayerUnitCounts} instance over the native unit counts of the unit type player table ({@link PlayerProgressColumns#UNIT_COUNT}),
+     * Creates a {@link PlayerUnitCounts} instance over the native unit counts of the unit type player table ({@link PlayerProperties#UNIT_COUNT}),
      * every unit complete or not.
      *
      * @param units the unit type player table
      * @return the created {@link PlayerUnitCounts} instance
      */
     public static @NotNull PlayerUnitCounts ofUnitCounts(@NotNull org.fogofwarlabs.sc4j.engine.content.table.PlayerTable<UnitType> units) {
-        return new ProgressUnitCounts(units.getColumn(PlayerProgressColumns.UNIT_COUNT), units.getTypeCount());
+        return new ProgressUnitCounts(units.getColumn(PlayerProperties.UNIT_COUNT), units.getTypeCount());
     }
 
     /**
      * Creates a {@link PlayerUnitCounts} instance over the native completed unit counts of the unit type player table
-     * ({@link PlayerProgressColumns#COMPLETED_UNIT_COUNT}).
+     * ({@link PlayerProperties#COMPLETED_UNIT_COUNT}).
      *
      * @param units the unit type player table
      * @return the created {@link PlayerUnitCounts} instance
      */
     public static @NotNull PlayerUnitCounts ofCompletedUnitCounts(@NotNull org.fogofwarlabs.sc4j.engine.content.table.PlayerTable<UnitType> units) {
-        return new ProgressUnitCounts(units.getColumn(PlayerProgressColumns.COMPLETED_UNIT_COUNT), units.getTypeCount());
+        return new ProgressUnitCounts(units.getColumn(PlayerProperties.COMPLETED_UNIT_COUNT), units.getTypeCount());
     }
 
     /**

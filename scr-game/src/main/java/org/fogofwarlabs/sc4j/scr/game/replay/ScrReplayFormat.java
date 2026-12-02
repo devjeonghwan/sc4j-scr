@@ -1,11 +1,18 @@
 package org.fogofwarlabs.sc4j.scr.game.replay;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
 import org.fogofwarlabs.sc4j.engine.file.GameFileSummary;
+import org.fogofwarlabs.sc4j.engine.file.GamePlayback;
+import org.fogofwarlabs.sc4j.engine.resource.ResourceProvider;
+import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayHeader;
+import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
+import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 
@@ -13,7 +20,8 @@ import java.io.IOException;
  * Describes the {@code .rep} replay files of StarCraft: Remastered, the SC:R mod's replay {@link GameFileFormat}: {@link ReplayFile} reads them,
  * {@link org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayWriter} writes them (the live game's replay,
  * {@link org.fogofwarlabs.sc4j.scr.game.session.LiveGame#writeReplay}) with the native bytes, and the replay runtime plays them back with the
- * native command dispatcher. The SC:R mod records no engine replay: its replays stay the native files.
+ * native command dispatcher, also for the engine's playback ({@link #readPlayback}, {@link ScrReplayPlayback}) over the installed data of the
+ * run's resources. The SC:R mod records no engine replay: its replays stay the native files.
  */
 public final class ScrReplayFormat implements GameFileFormat<GameFileSummary> {
     /**
@@ -25,10 +33,20 @@ public final class ScrReplayFormat implements GameFileFormat<GameFileSummary> {
      */
     public static final @NotNull String FILE_EXTENSION = "rep";
 
+    private final @Nullable ResourceProvider resources;
+
+    private @Nullable GameData gameData;
+
     /**
      * Creates a {@link ScrReplayFormat} instance.
+     *
+     * @param resources the run's resources ({@link org.fogofwarlabs.sc4j.engine.file.GameFileContext#findResourceProvider()}), whose installed
+     *                  data the playback reads, or {@code null} for a format that plays no replay back
      */
-    public ScrReplayFormat() {
+    public ScrReplayFormat(@Nullable ResourceProvider resources) {
+        this.resources = resources;
+
+        this.gameData = null;
     }
 
     /**
@@ -80,5 +98,46 @@ public final class ScrReplayFormat implements GameFileFormat<GameFileSummary> {
         }
 
         return new GameFileSummary(header.getMap(), (int) Math.min(header.getFrames(), Integer.MAX_VALUE), playerCount);
+    }
+
+    /**
+     * Reads a replay file for playback; a format that records no games, such as a saved game format, plays none back.
+     *
+     * @param contents the file contents
+     * @return the created playback, or {@code null} if the format plays no games back
+     * @throws IOException if the contents are no readable replay of this format for the running mod
+     * @implSpec A fresh replay session of the file over the installed data of the run's SC:R resources ({@link ScrReplayPlayback}), loaded at
+     *         the first playback; none without SC:R resources.
+     */
+    @Override
+    public @Nullable GamePlayback readPlayback(byte @NotNull [] contents) throws IOException {
+        if (!(this.resources instanceof ScrResourceProvider provider)) {
+            return null;
+        }
+
+        ReplayFile replay = ReplayFile.parse(contents);
+        byte[] mapData = replay.getMapData();
+
+        if (mapData == null) {
+            throw Exceptions.newIOException("The replay holds no map.");
+        }
+
+        try {
+            return new ScrReplayPlayback(replay, ChkFile.parseTolerant(mapData), this.loadGameData(provider));
+        } catch (UnsupportedOperationException exception) {
+            throw Exceptions.newIOException(exception, "The replay cannot be played back: {0}", exception.getMessage());
+        }
+    }
+
+
+    private synchronized @NotNull GameData loadGameData(@NotNull ScrResourceProvider provider) throws IOException {
+        GameData loaded = this.gameData;
+
+        if (loaded == null) {
+            loaded        = GameData.load(provider.getStorage());
+            this.gameData = loaded;
+        }
+
+        return loaded;
     }
 }

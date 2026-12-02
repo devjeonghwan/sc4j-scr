@@ -205,13 +205,89 @@ public final class ReplayRuntime {
         return new ReplayRuntime(replay,
                                  mapFile,
                                  gameData,
-                                 localPlayer,
-                                 localSelectionSlot,
-                                 networkGame,
-                                 teamSlotRaces,
-                                 musicRotation,
+                                 createInitialization(replay, localPlayer, localSelectionSlot, networkGame, teamSlotRaces, musicRotation,
+                                                      viewportWidth, viewportHeight, instructionLimit),
+                                 null,
                                  viewportWidth, viewportHeight,
                                  instructionLimit);
+    }
+
+    /**
+     * Creates a {@link ReplayRuntime} instance over the world of a fresh replay session created from the session's setup
+     * ({@link ReplayLoaderUtils#createReplaySetup}) with the session's player relations and settings ({@link ReplayLoaderUtils#finishReplayWorld}),
+     * for a game the engine created from that setup.
+     *
+     * @param replay           the accepted expansion Melee replay
+     * @param mapFile          the embedded map retaining section order
+     * @param gameData         the installed game resources
+     * @param initialization   the fresh session input producers the setup was created with
+     * @param game             the world created from the session's setup, before its startup
+     * @param viewportWidth    the viewport width in pixels
+     * @param viewportHeight   the viewport height in pixels
+     * @param instructionLimit the per-invocation script and movement budget
+     * @return the created {@link ReplayRuntime} instance
+     * @throws IOException                   if a required installed resource cannot be loaded
+     * @throws IllegalArgumentException      if a viewport dimension or the instruction budget is not positive
+     * @throws UnsupportedOperationException if the replay stream skipped unknown command blocks
+     */
+    public static @NotNull ReplayRuntime createPlayback(@NotNull ReplayFile replay,
+                                                        @NotNull ChkFile mapFile,
+                                                        @NotNull GameData gameData,
+                                                        @NotNull ReplayInitialization initialization,
+                                                        @NotNull Game game,
+                                                        int viewportWidth, int viewportHeight,
+                                                        int instructionLimit) throws IOException {
+        checkInputs(replay, viewportWidth, viewportHeight, instructionLimit);
+
+        return new ReplayRuntime(replay, mapFile, gameData, initialization, game, viewportWidth, viewportHeight, instructionLimit);
+    }
+
+    /**
+     * Checks the inputs of a runtime.
+     *
+     * @throws IllegalArgumentException      if a viewport dimension or the instruction budget is not positive
+     * @throws UnsupportedOperationException if the replay stream skipped unknown command blocks
+     */
+    private static void checkInputs(@NotNull ReplayFile replay, int viewportWidth, int viewportHeight, int instructionLimit) {
+        if (viewportWidth <= 0 || viewportHeight <= 0 || instructionLimit <= 0) {
+            throw Exceptions.newIllegalArgumentException("Replay execution requires positive viewport dimensions and instruction budget.");
+        }
+
+        if (replay.getUnknownTypeCount() != 0) {
+            throw Exceptions.newUnsupportedOperationException("Replay execution cannot consume a stream with skipped unknown command blocks.");
+        }
+    }
+
+    /**
+     * Creates the session's initialization of a runtime once its inputs pass their checks ({@link #checkInputs}): a fresh replay's for no live
+     * local player, else a live game's with the local selection slot.
+     *
+     * @throws IllegalArgumentException      if a viewport dimension or the instruction budget is not positive
+     * @throws UnsupportedOperationException if the replay stream skipped unknown command blocks
+     */
+    private static @NotNull ReplayInitialization createInitialization(@NotNull ReplayFile replay,
+                                                                      int liveLocalPlayer,
+                                                                      int localSelectionSlot,
+                                                                      boolean networkGame,
+                                                                      int @Nullable [] teamSlotRaces,
+                                                                      @NotNull MusicRotation musicRotation,
+                                                                      int viewportWidth, int viewportHeight,
+                                                                      int instructionLimit) {
+        checkInputs(replay, viewportWidth, viewportHeight, instructionLimit);
+
+        ReplayInitialization initialization = liveLocalPlayer < 0
+                                              ? ReplayInitialization.createFreshReplay(replay.getHeader(), replay.getSpeedOverrideIndex(),
+                                                                                       musicRotation)
+                                              : ReplayInitialization.createLiveGame(replay.getHeader(), liveLocalPlayer, networkGame,
+                                                                                    replay.getSpeedOverrideIndex(), musicRotation);
+
+        initialization.setTeamSlotRaces(teamSlotRaces);
+
+        if (liveLocalPlayer >= 0) {
+            initialization.setLocalSelectionSlot(localSelectionSlot);
+        }
+
+        return initialization;
     }
 
 
@@ -286,40 +362,40 @@ public final class ReplayRuntime {
                          @NotNull MusicRotation musicRotation,
                          int viewportWidth, int viewportHeight,
                          int instructionLimit) throws IOException {
-        this(replay, mapFile, gameData, -1, -1, false, null, musicRotation, viewportWidth, viewportHeight, instructionLimit);
+        this(replay, mapFile, gameData,
+             createInitialization(replay, -1, -1, false, null, musicRotation, viewportWidth, viewportHeight, instructionLimit),
+             null,
+             viewportWidth, viewportHeight,
+             instructionLimit);
     }
 
+    /**
+     * Creates a {@link ReplayRuntime} instance over a session's initialization: over its world created from the session's setup, or over a
+     * world it creates for the session.
+     *
+     * @param replay           the accepted expansion Melee replay
+     * @param mapFile          the embedded map retaining section order
+     * @param gameData         the installed game resources
+     * @param initialization   the session's initialization, its inputs checked
+     * @param game             the world created from the session's setup, or {@code null} to create it
+     * @param viewportWidth    the viewport width in pixels
+     * @param viewportHeight   the viewport height in pixels
+     * @param instructionLimit the per-invocation script and movement budget
+     * @throws IOException if a required installed resource cannot be loaded
+     */
     private ReplayRuntime(@NotNull ReplayFile replay,
                           @NotNull ChkFile mapFile,
                           @NotNull GameData gameData,
-                          int liveLocalPlayer,
-                          int localSelectionSlot,
-                          boolean networkGame,
-                          int @Nullable [] teamSlotRaces,
-                          @NotNull MusicRotation musicRotation,
+                          @NotNull ReplayInitialization initialization,
+                          @Nullable Game game,
                           int viewportWidth, int viewportHeight,
                           int instructionLimit) throws IOException {
-        if (viewportWidth <= 0 || viewportHeight <= 0 || instructionLimit <= 0) {
-            throw Exceptions.newIllegalArgumentException("Replay execution requires positive viewport dimensions and instruction budget.");
-        }
-
-        if (replay.getUnknownTypeCount() != 0) {
-            throw Exceptions.newUnsupportedOperationException("Replay execution cannot consume a stream with skipped unknown command blocks.");
-        }
-
         this.replay         = replay;
         this.gameData       = gameData;
-        this.initialization = liveLocalPlayer < 0
-                              ? ReplayInitialization.createFreshReplay(replay.getHeader(), replay.getSpeedOverrideIndex(), musicRotation)
-                              : ReplayInitialization.createLiveGame(replay.getHeader(), liveLocalPlayer, networkGame, replay.getSpeedOverrideIndex(),
-                                                                    musicRotation);
-        this.initialization.setTeamSlotRaces(teamSlotRaces);
-
-        if (liveLocalPlayer >= 0) {
-            this.initialization.setLocalSelectionSlot(localSelectionSlot);
-        }
-
-        this.startup = new ReplayStartup(replay, mapFile, gameData, this.initialization, viewportWidth, viewportHeight, instructionLimit);
+        this.initialization = initialization;
+        this.startup        = game == null
+                              ? new ReplayStartup(replay, mapFile, gameData, initialization, viewportWidth, viewportHeight, instructionLimit)
+                              : new ReplayStartup(replay, mapFile, gameData, initialization, game, instructionLimit);
 
         this.viewport         = new int[]{0, 0, viewportWidth, viewportHeight};
         this.instructionLimit = instructionLimit;

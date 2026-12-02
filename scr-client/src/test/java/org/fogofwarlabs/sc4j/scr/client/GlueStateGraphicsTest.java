@@ -63,16 +63,14 @@ final class GlueStateGraphicsTest {
         return InstallLayout.of(directory);
     }
 
-    private static @NotNull OptionStore createStore(@NotNull List<SettingValues> saves) throws SettingValuesException {
-        SettingValues options = SettingValues.ofDefaults(ScrOptions.SCHEMA);
-
-        return new OptionStore(options, SettingValues.ofDefaults(EngineSettings.SCHEMA), () -> saves.add(options));
+    private static @NotNull OptionStore createStore() throws SettingValuesException {
+        return new OptionStore(SettingValues.ofDefaults(ScrOptions.SCHEMA), SettingValues.ofDefaults(EngineSettings.SCHEMA));
     }
 
     @Test
     void fresh_install_defaults_to_hd() throws SettingValuesException {
         InstallLayout layout = this.createLayout();
-        OptionStore store = createStore(new ArrayList<>());
+        OptionStore store = createStore();
 
         Assertions.assertTrue(store.getOptions().toSavedValues().isEmpty());
         Assertions.assertEquals(HdRenderAssets.Quality.HD, ClientOptions.parse(new String[0], layout, store).getSceneQuality());
@@ -81,18 +79,19 @@ final class GlueStateGraphicsTest {
     @Test
     void f5_selects_the_next_graphics_and_keeps_them_at_once() throws SettingValuesException {
         InstallLayout layout = this.createLayout();
-        List<SettingValues> saves = new ArrayList<>();
-        OptionStore store = createStore(saves);
+        OptionStore store = createStore();
         ClientOptions options = ClientOptions.parse(new String[0], layout, store);
         RecordingSelection selection = new RecordingSelection(options.getSceneQuality());
         GlueState glueState = new GlueState(options, selection);
 
         for (GraphicsChoice expected : List.of(GraphicsChoice.CLASSIC, GraphicsChoice.HD2, GraphicsChoice.HD)) {
+            long changes = store.getOptions().getChangeCount();
+
             Assertions.assertEquals(expected, glueState.cycleGraphics());
             Assertions.assertEquals(expected, selection.selected.getLast());
 
             Assertions.assertEquals(expected.getName(), store.getOptions().toSavedValues().get(RENDERER));
-            Assertions.assertSame(store.getOptions(), saves.getLast());
+            Assertions.assertTrue(store.getOptions().getChangeCount() > changes);
             Assertions.assertEquals(expected.getQuality(), ClientOptions.parse(new String[0], layout, store).getSceneQuality());
         }
 

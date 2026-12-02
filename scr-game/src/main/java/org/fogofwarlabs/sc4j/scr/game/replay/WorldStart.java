@@ -1,6 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.game.replay;
 
 import org.fogofwarlabs.sc4j.engine.game.GameInitializer;
+import org.fogofwarlabs.sc4j.engine.map.MapModel;
+import org.fogofwarlabs.sc4j.engine.map.MapPopulator;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
@@ -15,15 +17,21 @@ import java.io.UncheckedIOException;
 /**
  * Holds the inputs of the ordered world initialization of a replay or live game that are not part of the rest of its setup: the unit creation
  * context, the replay and its embedded map, the shared vision and the local comparison mask, the replay flags, the team slot races, the viewport
- * and the script budget. A setup that has one ({@link GameSetup#getWorldStart()}) starts its world inside the game's creation, through the
- * initializer of the SC:R definition ({@link #INITIALIZER}), so the map objects and starting units the world start creates, and the random
- * values it draws for them, come from the game's own generator, created from the setup's random seed.
+ * and the script budget. A setup that has one ({@link GameSetup#getWorldStart()}) starts its world inside the game's creation: the initializer of
+ * the SC:R definition ({@link #INITIALIZER}) builds the world and its terrain and attaches the map to the engine game, and the definition's map
+ * populator ({@link #POPULATOR}), which the engine game runs right after it, creates the map objects and starting units. The random values they
+ * draw come from the game's own generator, created from the setup's random seed.
  */
 public final class WorldStart {
     /**
      * Runs the world initialization of a created SC:R game whose setup has a world start; a game without one is left as it is.
      */
     public static final @NotNull GameInitializer INITIALIZER = WorldStart::initialize;
+    /**
+     * Creates the map objects of a created SC:R game whose setup has a world start, after its world initialization; a game without one is left
+     * as it is.
+     */
+    public static final @NotNull MapPopulator POPULATOR = WorldStart::populate;
 
     private final @NotNull UnitCreationContext context;
     private final @NotNull ReplayFile replay;
@@ -91,6 +99,23 @@ public final class WorldStart {
         } catch (IOException exception) {
             throw new UncheckedIOException(exception);
         }
+    }
+
+    /**
+     * Creates the map objects of a created engine game whose SC:R setup has a world start ({@link ReplayLoaderUtils#populateWorld}).
+     *
+     * @param engineGame the created engine game, its map attached by the world initialization
+     * @param map        the attached map
+     */
+    private static void populate(org.fogofwarlabs.sc4j.engine.game.@NotNull Game engineGame, @NotNull MapModel map) {
+        Game game = engineGame.getSystem(Game.SYSTEM_KEY);
+        WorldStart start = game.getSetup().getWorldStart();
+
+        if (start == null) {
+            return;
+        }
+
+        ReplayLoaderUtils.populateWorld(game, start);
     }
 
     /**

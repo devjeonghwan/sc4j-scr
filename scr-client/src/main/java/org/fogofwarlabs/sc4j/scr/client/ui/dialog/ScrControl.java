@@ -89,7 +89,7 @@ public class ScrControl extends Widget {
         this.setId(definition.getId());
         this.setName(definition.getName());
         this.setBounds(definition.getX(), definition.getY(), definition.getWidth(), definition.getHeight());
-        this.showByRecord();
+        this.setVisible(ScrDialogControlUtils.hasFlag(definition, VISIBLE_FLAG));
         this.setEnabled(true);
     }
 
@@ -105,13 +105,6 @@ public class ScrControl extends Widget {
      */
     public final @NotNull ScrControlType getType() {
         return this.type;
-    }
-
-    /**
-     * Shows the control when its loaded record has the {@code WS_VISIBLE} flag and hides it otherwise, as a built dialog starts.
-     */
-    final void showByRecord() {
-        this.setVisible(ScrDialogControlUtils.hasFlag(this.definition, VISIBLE_FLAG));
     }
 
     /**

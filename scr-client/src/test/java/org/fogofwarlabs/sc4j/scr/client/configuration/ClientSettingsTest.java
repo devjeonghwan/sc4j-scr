@@ -13,7 +13,6 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -74,15 +73,14 @@ final class ClientSettingsTest {
     }
 
     /**
-     * Creates an option store over options of saved values and the default engine settings, which counts its saves.
+     * Creates an option store over options of saved values and the default engine settings.
      *
      * @param saved the saved option values by name
-     * @param saves receives one element per save
      * @return the store
      * @throws SettingValuesException if a value does not pass the schema
      */
-    private static @NotNull OptionStore createStore(@NotNull Map<String, ?> saved, @NotNull List<String> saves) throws SettingValuesException {
-        return new OptionStore(readOptions(saved), SettingValues.ofDefaults(EngineSettings.SCHEMA), () -> saves.add("saved"));
+    private static @NotNull OptionStore createStore(@NotNull Map<String, ?> saved) throws SettingValuesException {
+        return new OptionStore(readOptions(saved), SettingValues.ofDefaults(EngineSettings.SCHEMA));
     }
 
     @Test
@@ -107,9 +105,8 @@ final class ClientSettingsTest {
     }
 
     @Test
-    void write_should_keep_the_chosen_values_and_save_them() throws SettingValuesException {
-        List<String> saves = new ArrayList<>();
-        OptionStore store = createStore(Map.of(), saves);
+    void write_should_keep_the_chosen_values_as_changes_of_the_run() throws SettingValuesException {
+        OptionStore store = createStore(Map.of());
 
         store.write("createGame.type", WRITTEN_GAME_TYPE);
         store.write("createGame.speed", WRITTEN_GAME_SPEED);
@@ -126,7 +123,8 @@ final class ClientSettingsTest {
         store.write(OptionStore.WINDOW_MODE, GraphicsSettings.WINDOWED_FULLSCREEN);
         store.write("network.latency", 1);
 
-        Assertions.assertEquals(13, saves.size(), "every kept value is saved at once, a value the run keeps nothing for is not");
+        Assertions.assertEquals(13, store.getOptions().getChangeCount() + store.getEngineSettings().getChangeCount(),
+                                "every kept value is a change the engine saves, a value the run keeps nothing for is not");
         Assertions.assertEquals("adaptive", store.getEngineSettings().get(EngineSettings.VSYNC));
         Assertions.assertEquals("borderless", store.getEngineSettings().get(EngineSettings.WINDOW_MODE));
         Assertions.assertEquals(GraphicsSettings.Vsync.ADAPTIVE, OptionStore.readVsync(store.getEngineSettings()));
@@ -157,7 +155,7 @@ final class ClientSettingsTest {
 
     @Test
     void write_should_refuse_a_value_that_does_not_fit_the_option() throws SettingValuesException {
-        OptionStore store = createStore(Map.of(), new ArrayList<>());
+        OptionStore store = createStore(Map.of());
 
         Assertions.assertThrows(IllegalArgumentException.class, () -> store.write("graphics.fpsLimit", 5000));
         Assertions.assertThrows(IllegalArgumentException.class, () -> store.write("audio.set", "hd"));
@@ -179,7 +177,7 @@ final class ClientSettingsTest {
 
     @Test
     void launch_options_override_the_options() throws SettingValuesException {
-        OptionStore store = createStore(SAVED_OPTIONS, new ArrayList<>());
+        OptionStore store = createStore(SAVED_OPTIONS);
         InstallLayout layout = InstallLayout.detect();
 
         store.getEngineSettings().set(EngineSettings.VSYNC, "adaptive");
@@ -215,7 +213,7 @@ final class ClientSettingsTest {
 
     @Test
     void data_directory_option_is_read_and_overridden_by_data_option() throws SettingValuesException {
-        OptionStore store = createStore(Map.of("paths.data", "games/SC"), new ArrayList<>());
+        OptionStore store = createStore(Map.of("paths.data", "games/SC"));
         InstallLayout layout = InstallLayout.detect();
 
         Assertions.assertEquals("games/SC", ClientSettings.load(store.getOptions()).getDataDirectory());
@@ -286,7 +284,7 @@ final class ClientSettingsTest {
 
     @Test
     void saved_hotkey_bindings_round_trip_through_the_options() throws SettingValuesException {
-        OptionStore store = createStore(Map.of("input.mouseConfine", false), new ArrayList<>());
+        OptionStore store = createStore(Map.of("input.mouseConfine", false));
         Map<Integer, Integer> keys = new LinkedHashMap<>();
 
         keys.put(MOVE, (int) ';');
@@ -294,11 +292,11 @@ final class ClientSettingsTest {
         keys.put(TRAIN_SCV, (int) 'ㅅ');
 
         store.write("input.hotkeyProfile", HotkeyProfile.DEVICE);
-        store.write("input.hotkeys", HotkeyBindingsUtils.format(keys));
+        store.write("input.hotkeys", HotkeyBindingsUtils.toBindings(keys));
 
         Object saved = store.getOptions().toSavedValues().get("input.hotkeys");
 
-        Assertions.assertEquals("STR_MAKE_T_SCV=ㅅ\nSTR_MOVE=;\nSTR_STOP=s\n", saved);
+        Assertions.assertEquals(Map.of("STR_MAKE_T_SCV", "'ㅅ'", "STR_MOVE", "';'", "STR_STOP", "'s'"), saved);
 
         ClientSettings settings = ClientSettings.load(readOptions(store.getOptions().toSavedValues()));
 

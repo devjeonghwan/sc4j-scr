@@ -40,6 +40,8 @@ import org.fogofwarlabs.sc4j.engine.client.video.VideoClipDecoder;
 import org.fogofwarlabs.sc4j.engine.replay.ReplayAutosave;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
 import org.fogofwarlabs.sc4j.engine.session.SimulationWatchdog;
+import org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition;
+import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.fogofwarlabs.sc4j.scr.client.audio.*;
 import org.fogofwarlabs.sc4j.scr.client.configuration.*;
 import org.fogofwarlabs.sc4j.scr.client.cursor.GameCursor;
@@ -397,15 +399,6 @@ public final class Main {
      */
     private static final boolean DISCONNECTED_BOX_VICTORY = false;
 
-    /**
-     * The default presentation limit while a game screen runs.
-     */
-    private static final int NATIVE_GAME_FPS_LIMIT = 300;
-
-    /**
-     * The default presentation limit outside the game screen.
-     */
-    private static final int NATIVE_MENU_FPS_LIMIT = 100;
     private static final int NO_FRAME_LIMIT = 0;
 
     /**
@@ -602,7 +595,7 @@ public final class Main {
          */
         NONE,
         /**
-         * No frame yet: the next pass runs at once.
+         * No frame: the engine client skips the drawing and the present of the frame and runs the next one at once.
          */
         NEXT_PASS,
         /**
@@ -641,7 +634,7 @@ public final class Main {
                                 @NotNull String build, @NotNull String @NotNull [] arguments) throws IOException {
         ConsoleOutputUtils.install();
 
-        OptionStore store = new OptionStore(run.getOptions(), run.getContext().getSettings(), run::saveSettings);
+        OptionStore store = new OptionStore(run.getOptions(), run.getContext().getSettings());
         ClientOptions options = ClientOptions.parse(arguments, layout, store);
 
         options.getInstallLayout().applyProcessProperties();
@@ -1295,6 +1288,11 @@ public final class Main {
      */
     private final @NotNull PresentThrottle presentThrottle;
     private boolean presentSkipped;
+    /**
+     * The frame rate limit of the graphics options last written into the display's frame limits ({@link #applyDisplayPacing}), {@code 0} while
+     * the options set none.
+     */
+    private int appliedFrameRateLimit;
 
     private final @NotNull WorldSkin worldSkin;
 
@@ -1650,8 +1648,9 @@ public final class Main {
         this.pacedFrames = 0;
         this.pacedResult = FRAME_RAN;
 
-        this.presentThrottle = new PresentThrottle(GameSpeed.THROTTLED_DRAW_INTERVAL);
-        this.presentSkipped  = false;
+        this.presentThrottle       = new PresentThrottle(GameSpeed.THROTTLED_DRAW_INTERVAL);
+        this.presentSkipped        = false;
+        this.appliedFrameRateLimit = NO_FRAME_LIMIT;
 
         this.placementLayer.setPass(this.worldPass);
 
@@ -2186,17 +2185,19 @@ public final class Main {
     }
 
     /**
-     * Runs the passes of one client frame: input, loading and simulation. A pass whose frame is not drawn (a live game under its draw throttle
-     * before the next drawn frame, a graphics load the pass started) is followed by the next pass at once; the engine client then renders the
-     * frame of the last pass ({@link #render}) and presents it. A pending replay shows its loading caption on a frame of its own
-     * ({@link SceneClient#presentFrame}) before it loads.
+     * Runs the pass of one client frame: input, loading and simulation. A pass whose frame is not drawn (a live game under its draw throttle
+     * before the next drawn frame, a graphics load the pass started) skips the frame ({@link SceneClient#skipFrame}): the engine client neither
+     * draws nor presents it and runs the next frame at once. Otherwise the engine client renders the frame of the pass ({@link #render}) and
+     * presents it. A pending replay shows its loading caption on a frame of its own ({@link SceneClient#presentFrame}) before it loads.
      *
      * @throws IOException if the loading caption cannot be drawn or a bounded replay load fails
      */
     void update() throws IOException {
-        do {
-            this.runPass();
-        } while (this.framePlan == FramePlan.NEXT_PASS);
+        this.runPass();
+
+        if (this.framePlan == FramePlan.NEXT_PASS) {
+            this.requireSceneClient().skipFrame();
+        }
     }
 
     /**
@@ -4020,32 +4021,29 @@ public final class Main {
      * Applies the display pacing of the graphics options ({@link GraphicsSettings}) through the engine client's display, at window creation and on
      * every pass after, so that the options apply at once. The options' VSync is the display's saved vertical sync (adaptive falls back to on
      * where the display cannot tear). The frame limits of the menus and of a game are the display's saved limits of the frame contexts, which the
-     * scene's frame context chooses between ({@link #isGameFrame}): the frame rate limit of the {@code --max-fps} option ({@code FPSLimit}), else
-     * the native {@value #NATIVE_MENU_FPS_LIMIT} and {@value #NATIVE_GAME_FPS_LIMIT} frames per second, none while VSync paces the frames. Only
-     * presentation is paced: the simulation advances from host time, so game speed does not depend on the limit. A hidden client and a throttled
-     * live game turn VSync off by an override until they end, and the throttle keeps the frame limit itself ({@link #presentThrottle}) by an
-     * override of no limit; the options keep their values.
+     * scene's frame context chooses between ({@link #isGameFrame}); their defaults are the mod's native limits (the manifest's engine defaults).
+     * A change of the frame rate limit of the {@code --max-fps} option ({@code FPSLimit}) writes it into both, and turning it off returns both to
+     * their defaults. Only presentation is paced: the simulation advances from host time, so game speed does not depend on the limit. While
+     * VSync paces the frames, an override lifts the frame limit. A hidden client and a throttled live game turn VSync off by an override until they
+     * end, and the throttle keeps the frame limit itself ({@link #presentThrottle}) by an override of no limit; the options keep their values.
      */
     private void applyDisplayPacing() {
         ClientDisplay display = this.requireSceneClient().getDisplay();
         GraphicsSettings graphics = this.options.getGraphicsSettings();
         VsyncMode vsync = graphics.getVsyncMode();
         int limit = graphics.getEffectiveFrameRateLimit();
-        int menuLimit = vsync != VsyncMode.OFF ? NO_FRAME_LIMIT : limit > 0 ? limit : NATIVE_MENU_FPS_LIMIT;
-        int gameLimit = vsync != VsyncMode.OFF ? NO_FRAME_LIMIT : limit > 0 ? limit : NATIVE_GAME_FPS_LIMIT;
         VsyncMode vsyncOverride = this.options.isHidden() || this.presentThrottle.isActive() ? VsyncMode.OFF : null;
-        Integer frameLimitOverride = this.presentThrottle.isActive() ? NO_FRAME_LIMIT : null;
+        Integer frameLimitOverride = vsync != VsyncMode.OFF || this.presentThrottle.isActive() ? NO_FRAME_LIMIT : null;
 
         if (display.getVsync() != vsync) {
             display.setVsync(vsync);
         }
 
-        if (display.getFrameLimit(FrameContext.MENU) != menuLimit) {
-            display.setFrameLimit(FrameContext.MENU, menuLimit);
-        }
+        if (limit != this.appliedFrameRateLimit) {
+            this.applyFrameRateLimit(display, FrameContext.MENU, limit);
+            this.applyFrameRateLimit(display, FrameContext.GAME, limit);
 
-        if (display.getFrameLimit(FrameContext.GAME) != gameLimit) {
-            display.setFrameLimit(FrameContext.GAME, gameLimit);
+            this.appliedFrameRateLimit = limit;
         }
 
         if (!Objects.equals(display.getVsyncOverride(), vsyncOverride)) {
@@ -4054,6 +4052,24 @@ public final class Main {
 
         if (!Objects.equals(display.getFrameLimitOverride(), frameLimitOverride)) {
             display.setFrameLimitOverride(frameLimitOverride);
+        }
+    }
+
+    /**
+     * Writes the frame rate limit of the graphics options into the display's saved frame limit of a frame context, or returns the limit to its
+     * default when the options set none.
+     *
+     * @param display the engine client's display
+     * @param context the frame context
+     * @param limit   the frame rate limit of the options, {@code 0} for none
+     */
+    private void applyFrameRateLimit(@NotNull ClientDisplay display, @NotNull FrameContext context, int limit) {
+        SettingValues settings = this.requireSceneClient().getRun().getContext().getSettings();
+        SettingDefinition<Integer> definition = settings.getSchema().findDefinition(context.getFrameLimitKey());
+        Integer frameLimit = limit > 0 || definition == null ? Integer.valueOf(limit) : definition.getDefaultValue();
+
+        if (frameLimit != null && display.getFrameLimit(context) != frameLimit) {
+            display.setFrameLimit(context, frameLimit);
         }
     }
 

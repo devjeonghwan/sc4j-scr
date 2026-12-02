@@ -1056,12 +1056,21 @@ public final class UnitPool {
     }
 
     /**
+     * Returns a complete unit to construction in the engine unit lifecycle; its status lost the completed flag ({@link Unit#setStatus}).
+     *
+     * @param unit the unit, complete in the engine lifecycle
+     */
+    void restartConstruction(@NotNull Unit unit) {
+        this.requireLifecycle().restartConstruction(unit);
+    }
+
+    /**
      * Gives a unit in the engine unit lifecycle another owner there ({@link Unit#setOwnerIndex}).
      *
      * @param unit  the unit, in the game
-     * @param owner the new owner
+     * @param owner the new owner, or {@code null} for an owner BYTE the game has no player for
      */
-    void transferOwner(@NotNull Unit unit, @NotNull Player owner) {
+    void transferOwner(@NotNull Unit unit, @Nullable Player owner) {
         this.requireLifecycle().transfer(unit, owner);
     }
 
@@ -1681,19 +1690,18 @@ public final class UnitPool {
     }
 
     /**
-     * Announces a committed unit to the engine unit lifecycle when the pool has one and the unit has an engine owner and type, then completes it
-     * with the completed status or begins its construction.
+     * Announces a committed unit to the engine unit lifecycle when the pool has one and the unit has an engine type, with its owner or without
+     * one for an owner BYTE the game has no player for, then completes it with the completed status or begins its construction.
      */
     private void announceSpawn(@NotNull Unit unit) {
         org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle units = this.lifecycle;
-        Player owner = unit.getOwner();
         UnitType type = unit.getType();
 
-        if (units == null || owner == null || type == null) {
+        if (units == null || type == null) {
             return;
         }
 
-        units.announceSpawn(unit, owner, type);
+        units.announceSpawn(unit, unit.getOwner(), type);
 
         if ((unit.getStatus() & UnitStatusFlags.COMPLETED) != 0) {
             units.complete(unit);

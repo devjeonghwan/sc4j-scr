@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.client.ui.dialog;
 
 import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
 import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlProperties;
 import org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogBuilder;
 import org.fogofwarlabs.sc4j.engine.client.ui.definition.WidgetFactory;
 import org.fogofwarlabs.sc4j.engine.client.ui.definition.WidgetFactoryRegistry;
@@ -11,7 +12,8 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Creates the widget of every native control kind ({@link ScrControlKinds}): a {@link ScrControl} over its loaded record, which keeps the
- * record's content text, flags and part records (the hot box) itself, so the dialog builder applies no text and builds no children.
+ * record's content text, flags and part records (the hot box) itself and is shown by the record's {@code WS_VISIBLE} flag, so the dialog builder
+ * applies no text, builds no children and sets no shown or enabled state.
  */
 public final class ScrControlFactory implements WidgetFactory {
     /**
@@ -73,6 +75,19 @@ public final class ScrControlFactory implements WidgetFactory {
      */
     @Override
     public boolean buildsChildren() {
+        return true;
+    }
+
+    /**
+     * Tells whether the factory's widgets take their shown and enabled state themselves, in {@link #createWidget}, for example from a visible
+     * flag of a game's control record. The builder then applies neither the definition's {@link ControlProperties#HIDDEN} nor its
+     * {@link ControlProperties#DISABLED} property. The default is {@code false}.
+     *
+     * @return {@code true} if the factory sets the shown and enabled state, {@code false} if the builder applies the definition's properties
+     * @implSpec {@code true}: a native control is shown by its record's {@code WS_VISIBLE} flag and starts enabled.
+     */
+    @Override
+    public boolean appliesState() {
         return true;
     }
 }

@@ -15,7 +15,6 @@ import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
 import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
-import org.fogofwarlabs.sc4j.engine.map.MapModel;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
 import org.fogofwarlabs.sc4j.engine.path.PathfindingSystem;
@@ -140,7 +139,8 @@ public final class Game implements GameSystem, StateHashContributor {
     /**
      * Registers the SC:R simulation on a game definition: the SC:R stats after the engine stats ({@link ScrStats}), the SC:R upgrade effects as
      * engine stat modifiers ({@link ScrStatModifierUtils}), the SC:R random generator ({@link LcgRandom#FACTORY}), the tick rate of the fastest game
-     * speed ({@link GameSpeed#getTickRate(int)}), the SC:R unit pool as the engine unit pool ({@link UnitPoolLayout},
+     * speed ({@link GameSpeed#getTickRate(int)}), no unit counts of the engine unit lifecycle (the native accounting writes the engine count
+     * properties), the SC:R unit pool as the engine unit pool ({@link UnitPoolLayout},
      * {@link UnitPool#MAXIMUM_CAPACITY} slots unless the setup's unit limit sets them), no engine projectile pool (the SC:R game system keeps its own
      * sprite, image and bullet stores), the SC:R unit bounds ({@link ScrGameUnitBounds#FACTORY}), the SC:R game system, which a setup's
      * {@link GameSetup#OPTION} creates, the SC:R order system ({@link ScrOrderSystem}, the game's {@link OrderSystem}), the SC:R requirement system
@@ -149,7 +149,7 @@ public final class Game implements GameSystem, StateHashContributor {
      * ({@link ScrTriggerSystem}, the game's {@link TriggerSystem}), the SC:R computer player system ({@link ScrComputerPlayerSystem}, the game's
      * {@link ComputerPlayerSystem}), the SC:R hooks ({@link ScrHooks#register}), the tick phases in native order: the steps of its
      * {@link FrameSequence} with the trigger system's phase between the foliage and the display clock steps, and the world start of a setup that has
-     * one ({@link WorldStart#INITIALIZER}).
+     * one: the world initialization, which attaches the map ({@link WorldStart#INITIALIZER}), and the map objects ({@link WorldStart#POPULATOR}).
      *
      * @param definition the open definition builder
      * @return the definition builder
@@ -164,6 +164,7 @@ public final class Game implements GameSystem, StateHashContributor {
 
         return ScrHooks.register(definition).setRandomFactory(LcgRandom.FACTORY)
                        .setTickRate(GameSpeed.getTickRate(GameSpeed.FASTEST))
+                       .setCountingUnits(false)
                        .setPoolCapacity(org.fogofwarlabs.sc4j.engine.entity.Unit.KIND, UnitPool.MAXIMUM_CAPACITY)
                        .setPoolLayout(org.fogofwarlabs.sc4j.engine.entity.Unit.KIND, UnitPoolLayout.INSTANCE)
                        .setPoolCapacity(Projectile.KIND, 0)
@@ -188,7 +189,8 @@ public final class Game implements GameSystem, StateHashContributor {
                        .addTickPhase(SYSTEM_KEY, game -> game.frameSequence.getPhase(FrameSequence.Step.FOLIAGE))
                        .addTickPhase(TriggerSystem.KEY)
                        .addTickPhase(SYSTEM_KEY, game -> game.frameSequence.getPhase(FrameSequence.Step.DISPLAY_CLOCK))
-                       .addInitializer(WorldStart.INITIALIZER);
+                       .addInitializer(WorldStart.INITIALIZER)
+                       .setMapPopulator(WorldStart.POPULATOR);
     }
 
     /**
@@ -274,7 +276,6 @@ public final class Game implements GameSystem, StateHashContributor {
     private @Nullable GameData gameData;
     private final @NotNull GameMap map;
     private final @NotNull ScrTerrainGrid terrain;
-    private @Nullable MapModel mapModel;
     private @Nullable LcgRandom random;
     private final @NotNull RuntimeRandom runtimeRandom;
     private @NotNull GameRulesVersion rulesVersion;
@@ -475,7 +476,6 @@ public final class Game implements GameSystem, StateHashContributor {
         this.gameData       = gameData;
         this.map            = map;
         this.terrain        = new ScrTerrainGrid(this);
-        this.mapModel       = null;
         this.random         = null;
         this.runtimeRandom  = setup.getRuntimeRandom();
         this.rulesVersion   = setup.getRulesVersion();
@@ -843,22 +843,6 @@ public final class Game implements GameSystem, StateHashContributor {
      */
     public @NotNull ScrTerrainGrid getTerrain() {
         return this.terrain;
-    }
-
-    /**
-     * @return the engine map model of the game's map, or {@code null} for a world not created from a map file
-     */
-    public @Nullable MapModel getMapModel() {
-        return this.mapModel;
-    }
-
-    /**
-     * Sets the engine map model of the game's map.
-     *
-     * @param mapModel the map model
-     */
-    public void setMapModel(@NotNull MapModel mapModel) {
-        this.mapModel = mapModel;
     }
 
     /**

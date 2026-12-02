@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.scr.client.configuration;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.log.LogLevel;
 import org.fogofwarlabs.sc4j.scr.client.ReplayPlayback;
+import org.fogofwarlabs.sc4j.manifest.settings.KeyBindings;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.fogofwarlabs.sc4j.scr.client.audio.SoundSettings;
 import org.fogofwarlabs.sc4j.scr.client.ui.input.HotkeyBindingsUtils;
@@ -246,7 +247,7 @@ public final class ClientSettings {
     }
 
     /**
-     * @return the key code points of {@code input.hotkeys} by {@code stat_txt} identifier ({@link HotkeyBindingsUtils#parse})
+     * @return the key code points of {@code input.hotkeys} by {@code stat_txt} identifier ({@link HotkeyBindingsUtils#fromBindings})
      */
     @NotNull Map<Integer, Integer> getHotkeys() {
         return this.hotkeys;
@@ -552,7 +553,7 @@ public final class ClientSettings {
             case "input.mouseScroll" -> this.mouseScroll = (Integer) value;
             // The profile choices are kept in lower case; the canonical spellings are restored here.
             case "input.hotkeyProfile" -> this.hotkeyProfile = value.equals(NO_HOTKEYS_CHOICE) ? HotkeyProfile.NO_HOTKEYS : HotkeyProfile.DEVICE;
-            case "input.hotkeys" -> this.hotkeys.putAll(HotkeyBindingsUtils.parse((String) value));
+            case "input.hotkeys" -> this.hotkeys.putAll(HotkeyBindingsUtils.fromBindings((KeyBindings) value));
             case "game.speed" -> this.speedIndex = ReplayPlayback.parseSpeed((String) value);
             case "game.gameSpeed" -> this.gameSpeed = (Integer) value;
             case "game.locale" -> this.locale = (String) value;

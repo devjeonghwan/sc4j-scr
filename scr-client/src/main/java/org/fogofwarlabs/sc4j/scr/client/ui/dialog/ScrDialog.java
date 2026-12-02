@@ -126,11 +126,6 @@ public final class ScrDialog extends UiLayer {
         } catch (IOException exception) {
             throw Exceptions.newUncheckedIOException(exception);
         }
-
-        // The builder shows every control without the common hidden property; a native control is shown by its record's flag.
-        for (ScrControl control : this.getControls()) {
-            control.showByRecord();
-        }
     }
 
     /**
