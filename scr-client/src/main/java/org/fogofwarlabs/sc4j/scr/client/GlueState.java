@@ -13,7 +13,7 @@ import org.fogofwarlabs.sc4j.scr.client.glue.*;
 import org.fogofwarlabs.sc4j.scr.client.glue.popup.GlueLoadPopup;
 import org.fogofwarlabs.sc4j.scr.client.glue.popup.GlueSavePopup;
 import org.fogofwarlabs.sc4j.scr.client.glue.score.GlueResume;
-import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrDialogLayer;
+import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrDialog;
 import org.fogofwarlabs.sc4j.scr.client.ui.input.HotkeyBindingsUtils;
 import org.fogofwarlabs.sc4j.scr.render.hd.HdRenderAssets;
 import org.fogofwarlabs.sc4j.scr.render.ui.InterfaceFonts;
@@ -648,9 +648,9 @@ final class GlueState implements InputListener {
     }
 
     /**
-     * @return the open glue popups, bottom first, as modal layers of the client's dialog list (none when the glue is closed)
+     * @return the dialogs of the open glue popups, bottom first, modal layers of the client's dialog stack (none when the glue is closed)
      */
-    @NotNull List<ScrDialogLayer> getPopupLayers() {
+    @NotNull List<ScrDialog> getPopupLayers() {
         return this.glue == null ? List.of() : this.glue.getPopupLayers();
     }
 

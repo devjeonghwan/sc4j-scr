@@ -3,6 +3,10 @@ package org.fogofwarlabs.sc4j.scr.client;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.engine.client.host.PointerClip;
 import org.fogofwarlabs.sc4j.engine.client.input.*;
+import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
+import org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack;
+import org.fogofwarlabs.sc4j.engine.client.ui.UiPointerTarget;
+import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
 import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
 import org.fogofwarlabs.sc4j.engine.client.ui.model.TextEditKey;
 import org.fogofwarlabs.sc4j.engine.client.ui.model.TextEditOperation;
@@ -11,8 +15,6 @@ import org.fogofwarlabs.sc4j.scr.client.ui.command.CommandInput;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.HotkeyPress;
 import org.fogofwarlabs.sc4j.scr.client.ui.console.*;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrDialog;
-import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrDialogLayer;
-import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrDialogStack;
 import org.fogofwarlabs.sc4j.scr.client.ui.input.GameAccelerators;
 import org.fogofwarlabs.sc4j.scr.client.ui.input.VirtualKeys;
 import org.fogofwarlabs.sc4j.scr.client.ui.input.WorldInterface;
@@ -35,7 +37,9 @@ import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Routes window input through the running game, replay or loading interface. The client owns the session and interface resources used by this state.
@@ -137,9 +141,13 @@ final class GameClientState implements InputListener {
 
 
     /**
-     * The in-game dialogs this state put into the client's dialog list.
+     * The in-game dialogs this state put on the client's dialog stack, bottom first.
      */
-    private final @NotNull List<ScrDialogLayer> gameDialogLayers;
+    private final @NotNull List<ScrDialog> gameDialogLayers;
+    /**
+     * The console dialog of each console dialog among {@link #gameDialogLayers}.
+     */
+    private final @NotNull Map<ScrDialog, ConsoleDialog> consoleDialogs;
 
     private final @NotNull Main main;
     private final @NotNull UnitInspection inspection;
@@ -184,6 +192,7 @@ final class GameClientState implements InputListener {
      */
     GameClientState(@NotNull Main main) {
         this.gameDialogLayers = new ArrayList<>();
+        this.consoleDialogs   = new IdentityHashMap<>();
 
         this.main        = main;
         this.inspection  = new UnitInspection();
@@ -740,18 +749,19 @@ final class GameClientState implements InputListener {
     }
 
     /**
-     * Takes this state's dialogs out of the client's dialog list (the console closes).
+     * Takes this state's dialogs off the client's dialog stack (the console closes).
      */
     void closeDialogs() {
         ClientContext context = this.main.clientContext;
 
         if (context != null) {
-            for (ScrDialogLayer layer : this.gameDialogLayers) {
-                context.getDialogStack().remove(layer);
+            for (ScrDialog layer : this.gameDialogLayers) {
+                context.closeDialog(layer);
             }
         }
 
         this.gameDialogLayers.clear();
+        this.consoleDialogs.clear();
     }
 
     /**
@@ -1106,57 +1116,84 @@ final class GameClientState implements InputListener {
     }
 
     /**
-     * Refreshes the dialog stack in drawing order, placing open game and glue popups above the console layers; a modal layer in the stack cancels
-     * the running drag.
+     * Refreshes the in-game dialogs on the client's dialog stack in drawing order, placing open game and glue popups above the console dialogs:
+     * the dialogs no longer open are closed, the open ones move to the top in order and keep their press and hover; a modal dialog on the stack
+     * cancels the running drag.
      *
-     * @return the current dialog stack, or {@code null} when the client context is absent
+     * @return the client's context, whose dialog stack is current, or {@code null} when the client context is absent
      * @throws IOException if a dialog asset cannot be loaded
      */
-    private @Nullable ScrDialogStack syncGameDialogs() throws IOException {
-        if (this.main.clientContext == null) {
+    private @Nullable ClientContext syncGameDialogs() throws IOException {
+        ClientContext context = this.main.clientContext;
+
+        if (context == null) {
             return null;
         }
 
-        ScrDialogStack stack = this.main.clientContext.getDialogStack();
-
-        for (ScrDialogLayer layer : this.gameDialogLayers) {
-            stack.remove(layer);
-        }
+        List<ScrDialog> previous = List.copyOf(this.gameDialogLayers);
 
         this.gameDialogLayers.clear();
+        this.consoleDialogs.clear();
 
         ConsoleLayout layout = this.main.consoleView == null ? null : this.main.consoleView.getLayout();
 
-        if (layout == null) {
-            return stack;
+        if (layout != null) {
+            this.collectGameDialogs(layout);
         }
 
-        // A replay's hidden panes take their console dialogs out of the list (ReplaySideBar).
-        for (ConsoleDialog dialog : layout.getDialogs()) {
-            if (this.main.consoleView.isConsoleDialogShown(dialog.getLayout())) {
-                this.gameDialogLayers.add(dialog);
+        for (ScrDialog layer : previous) {
+            if (!this.gameDialogLayers.contains(layer)) {
+                context.closeDialog(layer);
             }
         }
 
-        ScrDialogLayer textBox = this.main.consoleView.getTextBoxLayer(this.chatPrompt.isOpen());
-
-        if (textBox != null) {
-            this.gameDialogLayers.add(textBox);
+        for (ScrDialog layer : this.gameDialogLayers) {
+            context.openDialog(layer);
         }
 
-        ScrDialogLayer vision = this.main.consoleView.getVisionLayer();
+        // A modal dialog over the game (a popup, the network wait dialog, a glue popup) ends the running drag; a button still held does not
+        // resume it.
+        if (context.getDialogStack().hasModal()) {
+            this.capture.cancel();
+        }
+
+        return context;
+    }
+
+    /**
+     * Lists the open in-game dialogs, bottom first: the shown console dialogs, the text box, the replay vision, alliance and Messaging dialogs,
+     * the game popup, the network wait dialog and the glue's popups over the game.
+     *
+     * @param layout the console's layout
+     * @throws IOException if a dialog asset cannot be loaded
+     */
+    private void collectGameDialogs(@NotNull ConsoleLayout layout) throws IOException {
+        // A replay's hidden panes take their console dialogs out of the list (ReplaySideBar).
+        for (ConsoleDialog dialog : layout.getDialogs()) {
+            if (this.main.consoleView.isConsoleDialogShown(dialog.getLayout())) {
+                this.addConsoleDialog(dialog);
+            }
+        }
+
+        ConsoleDialog textBox = this.main.consoleView.getTextBoxLayer(this.chatPrompt.isOpen());
+
+        if (textBox != null) {
+            this.addConsoleDialog(textBox);
+        }
+
+        ScrDialog vision = this.main.consoleView.getVisionLayer();
 
         if (vision != null) {
             this.gameDialogLayers.add(vision);
         }
 
-        ScrDialogLayer alliance = this.main.consoleView.getAllianceLayer();
+        ScrDialog alliance = this.main.consoleView.getAllianceLayer();
 
         if (alliance != null) {
             this.gameDialogLayers.add(alliance);
         }
 
-        ScrDialogLayer messaging = this.main.consoleView.getMessagingLayer();
+        ScrDialog messaging = this.main.consoleView.getMessagingLayer();
 
         if (messaging != null) {
             this.gameDialogLayers.add(messaging);
@@ -1177,38 +1214,31 @@ final class GameClientState implements InputListener {
 
         // The glue's popups over the game (the options popup and its confirmations), modal dialogs on top.
         this.gameDialogLayers.addAll(this.main.getGluePopupLayers());
+    }
 
-        for (ScrDialogLayer layer : this.gameDialogLayers) {
-            stack.push(layer);
-        }
-
-        // A modal dialog over the game (a popup, the network wait dialog, a glue popup) ends the running drag; a button still held does not
-        // resume it.
-        if (stack.getModal() != null) {
-            this.capture.cancel();
-        }
-
-        return stack;
+    private void addConsoleDialog(@NotNull ConsoleDialog dialog) {
+        this.gameDialogLayers.add(dialog.getDialog());
+        this.consoleDialogs.put(dialog.getDialog(), dialog);
     }
 
     /**
-     * Stores the hovered control of the open dialogs ({@link ScrDialogStack#updateHover}) for the pointer, and the hovered command card slot (statbtn
-     * controls {@code 1..9}) whose tooltip shows.
+     * Stores the hovered control of the open dialogs ({@link ClientContext#hoverDialogs}) for the pointer, and the hovered command card slot
+     * (statbtn controls {@code 1..9}) whose tooltip shows.
      */
     void updateDialogHover() {
         ConsoleLayout layout = this.main.requireConsoleView().getLayout();
         boolean inView = this.isPointerInView();
-        ScrDialogStack stack;
+        ClientContext context;
 
         try {
-            stack = layout == null || this.main.worldInterface == null || !this.main.isConsoleShown() ? null : this.syncGameDialogs();
+            context = layout == null || this.main.worldInterface == null || !this.main.isConsoleShown() ? null : this.syncGameDialogs();
         } catch (IOException exception) {
             this.main.setAssetWarning(DIALOGS_WARNING_PREFIX + exception.getMessage());
 
-            stack = null;
+            context = null;
         }
 
-        if (stack == null) {
+        if (context == null) {
             this.main.consoleView.setHoveredSlot(-1);
 
             return;
@@ -1216,12 +1246,14 @@ final class GameClientState implements InputListener {
 
         float interfaceX = inView ? layout.toInterfaceX(this.main.pointerHorizontal) : Float.NaN;
         float interfaceY = layout.toInterfaceY(this.main.pointerVertical);
-        ScrDialogStack.Target target = stack.updateHover(interfaceX, interfaceY);
+        ScrDialog target = context.hoverDialogs(interfaceX, interfaceY);
+        Widget control = target == null ? null : target.getHovered();
+        ConsoleDialog console = target == null ? null : this.consoleDialogs.get(target);
         int slot = -1;
 
-        if (target != null && target.getLayer() instanceof ConsoleDialog console && console.getLayout() == layout.getCommandButtons() &&
-            target.getControl() != null && target.getControl().getId() >= 1 && target.getControl().getId() <= CommandCard.SLOT_COUNT) {
-            slot = target.getControl().getId() - 1;
+        if (console != null && console.getLayout() == layout.getCommandButtons() && control != null && control.getId() >= 1 &&
+            control.getId() <= CommandCard.SLOT_COUNT) {
+            slot = control.getId() - 1;
         }
 
         this.main.consoleView.setHoveredSlot(slot);
@@ -1242,21 +1274,23 @@ final class GameClientState implements InputListener {
             return null;
         }
 
-        ScrDialogStack stack;
-        ScrDialogLayer vision;
+        ClientContext context;
+        ScrDialog vision;
 
         try {
-            stack  = this.syncGameDialogs();
-            vision = this.main.consoleView.getVisionLayer();
+            context = this.syncGameDialogs();
+            vision  = this.main.consoleView.getVisionLayer();
         } catch (IOException exception) {
             this.main.setAssetWarning(DIALOGS_WARNING_PREFIX + exception.getMessage());
 
             return null;
         }
 
-        if (stack == null) {
+        if (context == null) {
             return null;
         }
+
+        UiLayerStack stack = context.getDialogStack();
 
         float interfaceX = layout.toInterfaceX(this.main.pointerHorizontal);
         float interfaceY = layout.toInterfaceY(this.main.pointerVertical);
@@ -1275,16 +1309,20 @@ final class GameClientState implements InputListener {
                 return null;
             }
 
-            // Marks the dialog control under the pointer.
-            ScrDialogStack.Target target = stack.press(interfaceX, interfaceY);
+            // Marks the dialog control under the pointer, in the dialog the press goes to.
+            UiPointerTarget target = context.findDialogTarget(InputEvent.Type.BUTTON_PRESSED, interfaceX, interfaceY);
 
             if (target == null) {
                 return null;
             }
 
-            ControlDefinition pressedControl = target.getControl();
+            UiLayer pressedLayer = target.getLayer();
+            Widget pressedControl = pressedLayer.findWidgetAt(target.getX(), target.getY());
+            ConsoleDialog console = this.consoleDialogs.get(pressedLayer);
 
-            if (pressedControl != null && target.getLayer() instanceof ConsoleDialog console) {
+            pressedLayer.press(pressedControl, target.getX(), target.getY());
+
+            if (pressedControl != null && console != null) {
                 if (console.getLayout() == layout.getCommandButtons()) {
                     // A command button marks its press and acts on release.
                     this.main.consoleView.getHotkeyPress().pressMouse(this.main.requireConsoleModel().getCommandCard()::getPressCancellations,
@@ -1333,13 +1371,14 @@ final class GameClientState implements InputListener {
             return true;
         }
 
-        // Applies released dialog controls.
-        ScrDialogStack.Target released = stack.release(interfaceX, interfaceY);
+        // Applies released dialog controls: the dialog holding the press releases it.
+        UiPointerTarget released = context.findDialogTarget(InputEvent.Type.BUTTON_RELEASED, interfaceX, interfaceY);
+        Widget releasedControl = released == null ? null : released.getLayer().release(released.getX(), released.getY());
+        ConsoleDialog releasedConsole = released == null ? null : this.consoleDialogs.get(released.getLayer());
 
-        if (released != null && released.getLayer() instanceof ConsoleDialog console && console.getLayout() == layout.getCommandButtons()) {
+        if (releasedConsole != null && releasedConsole.getLayout() == layout.getCommandButtons()) {
             // A command action requires a retained press and the pointer over its control; Shift is read on release.
             HotkeyPress press = this.main.consoleView.getHotkeyPress();
-            ControlDefinition releasedControl = released.getControl();
 
             if (releasedControl != null &&
                 press.isMousePressKept(this.main.requireConsoleModel().getCommandCard()::getPressCancellations, releasedControl.getId() - 1)) {
@@ -1355,18 +1394,16 @@ final class GameClientState implements InputListener {
         }
 
         if (released != null) {
-            ControlDefinition releasedControl = released.getControl();
-
             if (releasedControl != null) {
-                ScrDialogLayer layer = released.getLayer();
+                UiLayer layer = released.getLayer();
                 int control = releasedControl.getId();
 
-                if (layer instanceof ConsoleDialog console) {
-                    if (console.getLayout() == layout.getMenu()) {
+                if (releasedConsole != null) {
+                    if (releasedConsole.getLayout() == layout.getMenu()) {
                         if (control == CONSOLE_MENU_BUTTON && this.main.gameMenu != null && this.main.session != null) {
                             this.main.gameMenu.toggle();
                         }
-                    } else if (console.getLayout() == layout.getMinimap()) {
+                    } else if (releasedConsole.getLayout() == layout.getMinimap()) {
                         if (control == MINIMAP_TERRAIN_BUTTON) {
                             this.main.consoleView.toggleMinimapTerrain();
                         } else if (control == MINIMAP_DIPLOMACY_BUTTON && !this.main.consoleReplayControls) {
@@ -1420,7 +1457,7 @@ final class GameClientState implements InputListener {
 
                 NetworkWaitDialog waiting = this.main.networkWaitDialog;
 
-                if (waiting != null && waiting.getOpenDialog() != null && layer.getDialog() == waiting.getOpenDialog()) {
+                if (waiting != null && waiting.getOpenDialog() != null && layer == waiting.getOpenDialog()) {
                     // Drop Players drops the waiting players through the active session; the other controls go to the game's plugins.
                     if (this.main.session != null) {
                         waiting.press(control, this.main.requireSession().getView().getPlugins(), this.main.getNetworkRequester());
@@ -1443,7 +1480,7 @@ final class GameClientState implements InputListener {
             return true;
         }
 
-        return stack.getModal() != null ? Boolean.TRUE : null;
+        return stack.hasModal() ? Boolean.TRUE : null;
     }
 
     /**

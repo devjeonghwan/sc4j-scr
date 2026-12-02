@@ -7,6 +7,8 @@ import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerCapture;
 import org.fogofwarlabs.sc4j.engine.client.render.RenderTarget;
 import org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher;
+import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
+import org.fogofwarlabs.sc4j.engine.client.ui.UiPointerTarget;
 import org.fogofwarlabs.sc4j.engine.client.ui.model.TextEditOperation;
 import org.fogofwarlabs.sc4j.scr.client.ClientContext;
 import org.fogofwarlabs.sc4j.scr.client.TextTables;
@@ -23,8 +25,7 @@ import org.fogofwarlabs.sc4j.scr.client.glue.popup.OptionsPopup;
 import org.fogofwarlabs.sc4j.scr.client.glue.score.GlueResume;
 import org.fogofwarlabs.sc4j.scr.client.glue.score.GlueScoreScreen;
 import org.fogofwarlabs.sc4j.scr.client.glue.score.ScoreScreen;
-import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrDialogLayer;
-import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrDialogStack;
+import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrDialog;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.GluText;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.CampaignMissions;
@@ -100,10 +101,10 @@ public final class GlueInterface implements AutoCloseable {
         @Override
         public void onSwitched(@Nullable GlueScreen previous, @NotNull GlueScreen next) {
             if (previous != null) {
-                GlueInterface.this.context.getDialogStack().remove(previous.getLayer());
+                GlueInterface.this.context.closeDialog(previous.getLayer());
             }
 
-            GlueInterface.this.context.getDialogStack().push(next.getLayer());
+            GlueInterface.this.context.openDialog(next.getLayer());
             next.restoreTextInput();
 
             GlueInterface.this.gluePalette = getPaletteIdentifier(next);
@@ -442,10 +443,10 @@ public final class GlueInterface implements AutoCloseable {
     }
 
     /**
-     * @return the open modal popup layers, ordered from bottom to top
+     * @return the dialogs of the open modal popups, ordered from bottom to top
      */
-    public @NotNull List<ScrDialogLayer> getPopupLayers() {
-        List<ScrDialogLayer> layers = new ArrayList<>();
+    public @NotNull List<ScrDialog> getPopupLayers() {
+        List<ScrDialog> layers = new ArrayList<>();
 
         for (GlueScreen popup = this.getScreen().getPopup(); popup != null; popup = popup.getPopup()) {
             layers.add(popup.getLayer());
@@ -832,7 +833,7 @@ public final class GlueInterface implements AutoCloseable {
     }
 
     /**
-     * Finds the screen or popup that takes a pointer event through the client's dialog list: the modal popup on top,
+     * Finds the screen or popup that takes a pointer event through the client's dialog stack, where a press would go: the modal popup on top,
      * else the top glue dialog with a control under the pointer, else the screen.
      *
      * @param x the interface x
@@ -840,20 +841,34 @@ public final class GlueInterface implements AutoCloseable {
      * @return the screen or popup that takes the event
      */
     private @NotNull GlueScreen findPointerTarget(float x, float y) {
-        ScrDialogStack.Target target = this.context.getDialogStack().findPointerTarget(x, y);
+        UiPointerTarget target = this.context.findDialogTarget(InputEvent.Type.BUTTON_PRESSED, x, y);
 
-        return target != null && target.getLayer() instanceof GlueScreen.ScreenLayer layer ? layer.getScreen() : this.getScreen();
+        return target != null ? this.findScreen(target.getLayer()) : this.getScreen();
     }
 
     /**
-     * Finds the screen or popup that takes a key through the client's dialog list: the modal popup on top, else the screen.
+     * Finds the screen or popup that takes a key through the client's dialog stack: the modal popup on top, else the screen.
      *
      * @return the screen or popup that takes the key
      */
     private @NotNull GlueScreen findKeyTarget() {
-        ScrDialogLayer target = this.context.getDialogStack().findKeyTarget();
+        ScrDialog target = this.context.findKeyDialog();
 
-        return target instanceof GlueScreen.ScreenLayer layer ? layer.getScreen() : this.getScreen();
+        return target != null ? this.findScreen(target) : this.getScreen();
+    }
+
+    /**
+     * Finds the screen or popup whose dialog a layer of the dialog stack is: the current screen or one of its popups, else the current screen
+     * for a dialog of the game's console.
+     */
+    private @NotNull GlueScreen findScreen(@NotNull UiLayer layer) {
+        for (GlueScreen screen = this.getScreen(); screen != null; screen = screen.getPopup()) {
+            if (screen.getLayer() == layer) {
+                return screen;
+            }
+        }
+
+        return this.getScreen();
     }
 
 
@@ -1097,7 +1112,7 @@ public final class GlueInterface implements AutoCloseable {
         }
 
         this.stack.close();
-        this.context.getDialogStack().remove(current.getLayer());
+        this.context.closeDialog(current.getLayer());
 
         this.audio.close();
         this.canvas.close();

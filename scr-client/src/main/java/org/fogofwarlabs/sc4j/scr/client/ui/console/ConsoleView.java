@@ -927,7 +927,6 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     private int portraitMode;
     private int portraitStillPortrait;
     private final @NotNull Map<ScrDialog, DialogLayout> popupLayouts;
-    private final @NotNull Map<ScrDialog, ScrDialogLayer> popupLayers;
     private final @NotNull Map<String, DialogLayout> placedDialogs;
     private final @NotNull VisionDialog visionDialog;
     private final @NotNull AllianceDialog allianceDialog;
@@ -1116,7 +1115,6 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         this.portraitMode          = PORTRAITS_ANIMATED;
         this.portraitStillPortrait = -1;
         this.popupLayouts          = new IdentityHashMap<>();
-        this.popupLayers           = new IdentityHashMap<>();
         this.placedDialogs         = new HashMap<>();
         this.visionDialog          = new VisionDialog();
         this.allianceDialog        = new AllianceDialog();
@@ -1646,7 +1644,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      * @return the dialog, or {@code null} before the console is laid out
      * @throws IOException if the dialog file is missing
      */
-    public @Nullable ScrDialogLayer getTextBoxLayer(boolean chatOpen) throws IOException {
+    public @Nullable ConsoleDialog getTextBoxLayer(boolean chatOpen) throws IOException {
         ConsoleLayout console = this.layout;
 
         if (console == null) {
@@ -1794,49 +1792,32 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     }
 
     /**
-     * Returns a cached modal layer whose position follows the current console placement.
+     * Returns a popup as an open dialog of the client's dialog stack, placed at the current console placement ({@link ScrDialog#setAnchor}).
      *
-     * @param dialog the popup
-     * @return its layer, cached per dialog
+     * @param dialog the popup, a modal dialog
+     * @return the popup
      */
-    public @NotNull ScrDialogLayer getPopupLayer(@NotNull ScrDialog dialog) {
-        return this.popupLayers.computeIfAbsent(dialog, key -> new ScrDialogLayer() {
-            /**
-             * @return the dialog's runtime state
-             */
-            @Override
-            public @NotNull ScrDialog getDialog() {
-                return key;
-            }
+    public @NotNull ScrDialog getPopupLayer(@NotNull ScrDialog dialog) {
+        if (dialog.findAnchor() == null) {
+            dialog.setAnchor(this::placePopupDialog);
+        }
 
-            /**
-             * @return the dialog's left edge in interface pixels
-             */
-            @Override
-            public float getLeft() {
-                ConsoleLayout console = ConsoleView.this.layout;
+        return dialog;
+    }
 
-                return console == null ? key.getDefinition().getX() : ConsoleView.this.getPopupLayout(key, console).getX();
-            }
+    /**
+     * Moves a popup to its place at the current console placement, or to its dialog rectangle before the console is laid out.
+     */
+    private void placePopupDialog(@NotNull ScrDialog dialog) {
+        ConsoleLayout console = this.layout;
 
-            /**
-             * @return the dialog's top edge in interface pixels
-             */
-            @Override
-            public float getTop() {
-                ConsoleLayout console = ConsoleView.this.layout;
+        if (console == null) {
+            dialog.setPosition(dialog.getDefinition().getX(), dialog.getDefinition().getY());
+        } else {
+            DialogLayout placed = this.getPopupLayout(dialog, console);
 
-                return console == null ? key.getDefinition().getY() : ConsoleView.this.getPopupLayout(key, console).getY();
-            }
-
-            /**
-             * @return {@code true} if the dialog takes all input while open, {@code false} otherwise
-             */
-            @Override
-            public boolean isModal() {
-                return true;
-            }
-        });
+            dialog.setPosition(placed.getX(), placed.getY());
+        }
     }
 
     /**
@@ -1882,7 +1863,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      * @return the open alliance dialog ({@code allyfltr} in a game) as an open dialog, or {@code null}
      * @throws IOException if the dialog cannot be loaded
      */
-    public @Nullable ScrDialogLayer getAllianceLayer() throws IOException {
+    public @Nullable ScrDialog getAllianceLayer() throws IOException {
         return this.allianceDialog.isOpen() ? this.getPopupLayer(this.getAlliancePopup()) : null;
     }
 
@@ -1890,7 +1871,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      * @return the open Messaging dialog ({@code msgfltr}) as an open dialog, or {@code null}
      * @throws IOException if the dialog cannot be loaded
      */
-    public @Nullable ScrDialogLayer getMessagingLayer() throws IOException {
+    public @Nullable ScrDialog getMessagingLayer() throws IOException {
         return this.messagingDialog.isOpen() ? this.getPopupLayer(this.getMessagingPopup()) : null;
     }
 
@@ -1898,7 +1879,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      * @return the replay vision dialog ({@code allyfltr}) as an open dialog, or {@code null} when it is closed
      * @throws IOException if the dialog cannot be loaded
      */
-    public @Nullable ScrDialogLayer getVisionLayer() throws IOException {
+    public @Nullable ScrDialog getVisionLayer() throws IOException {
         return this.visionDialog.isOpen() ? this.getPopupLayer(this.getVisionPopup()) : null;
     }
 
@@ -3333,7 +3314,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         ScrDialog dialog = this.visionPopup;
 
         if (dialog == null) {
-            dialog           = new ScrDialog(ScrDialogImportUtils.load(this.storage, "allyfltr"));
+            dialog           = new ScrDialog(ScrDialogImportUtils.load(this.storage, "allyfltr"), true);
             this.visionPopup = dialog;
 
             // The default OK button shows its focus outline while no control has focus.
@@ -3583,7 +3564,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         ScrDialog dialog = this.alliancePopup;
 
         if (dialog == null) {
-            dialog             = new ScrDialog(ScrDialogImportUtils.load(this.storage, "allyfltr"));
+            dialog             = new ScrDialog(ScrDialogImportUtils.load(this.storage, "allyfltr"), true);
             this.alliancePopup = dialog;
 
             // OK (DEFPUSHBUTTON -2) shows the focus outline while no control has the focus.
@@ -3622,7 +3603,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         if (dialog == null) {
             DialogDefinition definition = ScrDialogImportUtils.load(this.storage, "msgfltr");
 
-            dialog              = new ScrDialog(definition);
+            dialog              = new ScrDialog(definition, true);
             this.messagingPopup = dialog;
 
             ControlDefinition list = ScrDialogControlUtils.findControl(definition, MessagingDialog.LIST);

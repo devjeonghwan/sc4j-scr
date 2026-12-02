@@ -37,7 +37,6 @@ import org.fogofwarlabs.sc4j.scr.client.glue.GlueFolders;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueInterface;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueNavigator;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrDialog;
-import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrDialogLayer;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.jetbrains.annotations.NotNull;
@@ -45,7 +44,6 @@ import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
@@ -387,20 +385,14 @@ public final class BeaconLinkGlueScenario implements AutoCloseable {
      * @return the dialogs of the open popups, the one over the screen first
      */
     public @NotNull List<ScrDialog> getPopupDialogs() {
-        List<ScrDialog> dialogs = new ArrayList<>();
-
-        for (ScrDialogLayer layer : this.glue.getPopupLayers()) {
-            dialogs.add(layer.getDialog());
-        }
-
-        return dialogs;
+        return this.glue.getPopupLayers();
     }
 
     /**
      * @return the dialog of the shown screen, under its popups
      */
     public @NotNull ScrDialog getScreenDialog() {
-        return this.client.getDialogStack().getLayers().getLast().getDialog();
+        return (ScrDialog) this.client.getDialogStack().getLayers().getLast();
     }
 
     /**

@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.game.TickRate;
 import org.fogofwarlabs.sc4j.engine.session.ReplayPlayer;
+import org.fogofwarlabs.sc4j.engine.session.ReplayStart;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
@@ -215,7 +216,8 @@ public final class ReplayRuntime {
     /**
      * Creates a {@link ReplayRuntime} instance over the world of a fresh replay session created from the session's setup
      * ({@link ReplayLoaderUtils#createReplaySetup}) with the session's player relations and settings ({@link ReplayLoaderUtils#finishReplayWorld}),
-     * for a game the engine created from that setup.
+     * for a game the engine created from that setup. The engine's replay player runs the started session ({@link #createStart}); the runtime
+     * runs no player of its own.
      *
      * @param replay           the accepted expansion Melee replay
      * @param mapFile          the embedded map retaining section order
@@ -309,10 +311,16 @@ public final class ReplayRuntime {
     private @Nullable ReplayCommandObserver commandObserver;
     private ReplayCommandExecutor.@Nullable PlaybackControl playbackControl;
 
+    /**
+     * Whether the engine's replay player runs the started session ({@link #createStart}) instead of a player of the runtime.
+     */
+    private final boolean playback;
+
     private @NotNull String phase;
     private boolean started;
     private @Nullable Exception failure;
 
+    private @Nullable Simulation simulation;
     private @Nullable ReplaySession session;
     private @Nullable ReplayPlayer player;
     private @Nullable ReplayFrameRunner frameRunner;
@@ -407,10 +415,13 @@ public final class ReplayRuntime {
         this.commandObserver = null;
         this.playbackControl = null;
 
+        this.playback = game != null;
+
         this.phase   = "constructed";
         this.started = false;
         this.failure = null;
 
+        this.simulation      = null;
         this.session         = null;
         this.player          = null;
         this.frameRunner     = null;
@@ -476,7 +487,8 @@ public final class ReplayRuntime {
 
     /**
      * @return the engine replay player that runs the session's game loops as ticks of the game's simulation, or {@code null} until all
-     *         startup effects complete; its pacer runs at the game's current frame duration ({@link GameSpeed#getTickRate()})
+     *         startup effects complete and for a runtime whose session the engine's replay player runs ({@link #createStart}); its pacer runs at
+     *         the game's current frame duration ({@link GameSpeed#getTickRate()})
      */
     public @Nullable ReplayPlayer getPlayer() {
         return this.player;
@@ -753,9 +765,14 @@ public final class ReplayRuntime {
 
             replaySession.setPlaybackControl(this.playbackControl);
             game.markWorldInitialized();
-            this.player  = replaySession.createPlayer(simulation);
-            this.session = replaySession;
-            this.phase   = "running";
+
+            if (!this.playback) {
+                this.player = replaySession.createPlayer(simulation);
+            }
+
+            this.simulation = simulation;
+            this.session    = replaySession;
+            this.phase      = "running";
 
             this.updateTickRate();
         } catch (IOException | RuntimeException exception) {
@@ -763,6 +780,28 @@ public final class ReplayRuntime {
         } finally {
             game.getRandom().setEnabled(0);
         }
+    }
+
+    /**
+     * Creates the start of the engine's replay player over the started session ({@link ReplaySession#createStart}): the simulation of the game
+     * after the startup phases, which ran as its setup ticks, with the session as its inputs and its end.
+     *
+     * @return the created start
+     * @throws IllegalStateException if the runtime runs a player of its own, or startup is incomplete or failed
+     */
+    public @NotNull ReplayStart createStart() {
+        ReplaySession current = this.session;
+        Simulation started = this.simulation;
+
+        if (!this.playback) {
+            throw Exceptions.newIllegalStateException("The replay runtime runs a player of its own.");
+        }
+
+        if (current == null || started == null || this.failure != null) {
+            throw Exceptions.newIllegalStateException("Replay execution requires successfully completed startup.");
+        }
+
+        return current.createStart(started);
     }
 
     /**

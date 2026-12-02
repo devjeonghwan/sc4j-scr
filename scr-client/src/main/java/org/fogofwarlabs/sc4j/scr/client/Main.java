@@ -21,6 +21,7 @@ import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry;
 import org.fogofwarlabs.sc4j.engine.client.cursor.CursorSurface;
 import org.fogofwarlabs.sc4j.engine.client.display.DisplayScale;
 import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
+import org.fogofwarlabs.sc4j.engine.client.game.ScreenInput;
 import org.fogofwarlabs.sc4j.engine.client.host.*;
 import org.fogofwarlabs.sc4j.engine.client.host.DisplayMode;
 import org.fogofwarlabs.sc4j.engine.client.input.*;
@@ -1212,6 +1213,11 @@ public final class Main {
      * The running game accelerator handler.
      */
     final @NotNull GameAcceleratorHandler acceleratorHandler;
+    /**
+     * The route of the client's input: the display keys ({@link #handleDisplayKey}), the pointer ({@link #handlePointerInput}), then the active
+     * client state, which takes the rest.
+     */
+    private final @NotNull ScreenInput input;
 
     /**
      * The game state the multiplayer game menu pages read ({@link GameMenu#refresh}).
@@ -1536,6 +1542,15 @@ public final class Main {
         this.glueState.setLatencyAccess(this::getShownLatency, latency -> this.pendingLatency = latency);
 
         this.acceleratorHandler = new GameAcceleratorHandler(this);
+        this.input              = new ScreenInput();
+
+        this.input.addHandler(this::handleDisplayKey);
+        this.input.addHandler(this::handlePointerInput);
+        this.input.addHandler(event -> {
+            this.getActiveState().onInput(event);
+
+            return true;
+        });
 
         this.menuContext = this.createMenuContext();
 
@@ -1882,7 +1897,7 @@ public final class Main {
     /**
      * @return the glue's open popups over the game, bottom first, as modal dialog layers (none without a popup)
      */
-    @NotNull List<ScrDialogLayer> getGluePopupLayers() {
+    @NotNull List<ScrDialog> getGluePopupLayers() {
         return this.glueState.isOverGame() ? this.glueState.getPopupLayers() : List.of();
     }
 
@@ -2402,7 +2417,7 @@ public final class Main {
             routed = event.createAt(event.getX() * scaleX, event.getY() * scaleY);
         }
 
-        this.dispatchInput(routed);
+        this.input.handleInput(routed);
     }
 
     /**
@@ -2539,7 +2554,7 @@ public final class Main {
              */
             @Override
             public void onKeyEvent(@NotNull InputEvent event) {
-                Main.this.dispatchKey(event);
+                Main.this.input.handleInput(event);
             }
 
             /**
@@ -2549,37 +2564,47 @@ public final class Main {
              */
             @Override
             public void onCharacterTyped(int codePoint) {
-                Main.this.getActiveState().onInput(InputEvent.createCharacterTyped(codePoint));
+                Main.this.input.handleInput(InputEvent.createCharacterTyped(codePoint));
             }
         });
         this.requireHostWindow().setFileDropListener(files -> this.pendingReplay = files.getFirst());
     }
 
     /**
-     * Routes one input event of the window: keys through {@link #dispatchKey}, pointer movements (unless the pointer is fixed) through
-     * {@link #dispatchPointer}, buttons through {@link #dispatchButton}, typed characters and the wheel to the active client state.
+     * Takes the pointer input of the window: a pointer movement (unless the pointer is fixed) through {@link #dispatchPointer}, a button through
+     * {@link #dispatchButton}.
      *
      * @param event the event
+     * @return {@code true} if the event is a pointer movement or a button, {@code false} otherwise
      */
-    private void dispatchInput(@NotNull InputEvent event) {
+    private boolean handlePointerInput(@NotNull InputEvent event) {
         switch (event.getType()) {
-            case KEY_PRESSED, KEY_REPEATED, KEY_RELEASED -> this.dispatchKey(event);
             case POINTER_MOVED -> {
                 if (!this.pointerFixed) {
                     this.dispatchPointer(event.getX(), event.getY());
                 }
             }
             case BUTTON_PRESSED, BUTTON_RELEASED -> this.dispatchButton(event);
-            case CHARACTER_TYPED, WHEEL_SCROLLED -> this.getActiveState().onInput(event);
+            default -> {
+                return false;
+            }
         }
+
+        return true;
     }
 
     /**
-     * Routes a window or scripted key through global display actions and the active client state.
+     * Takes the global display keys of a window or scripted key before the active client state: Alt+Enter, F5 in the glue, the status toggles
+     * and the game popup's accelerators.
      *
-     * @param event the key event
+     * @param event the event
+     * @return {@code true} if the event is a display key that ran, {@code false} otherwise
      */
-    private void dispatchKey(@NotNull InputEvent event) {
+    private boolean handleDisplayKey(@NotNull InputEvent event) {
+        if (!event.isKeyEvent()) {
+            return false;
+        }
+
         Key key = event.getKey();
         InputEvent.Type type = event.getType();
         int modifiers = event.getModifiers();
@@ -2588,13 +2613,13 @@ public final class Main {
         if (type == InputEvent.Type.KEY_PRESSED && (key == Key.ENTER || key == Key.KEYPAD_ENTER) && held == KeyModifier.ALT.getMask()) {
             this.toggleWindowMode();
 
-            return;
+            return true;
         }
 
         if (this.isGlueActive() && type == InputEvent.Type.KEY_PRESSED && key == Key.F5 && held == 0) {
             this.cycleSceneQuality();
 
-            return;
+            return true;
         }
 
         // The status toggles work on every screen, ahead of the screen's own keys: in a session with the game's active accelerator table (the popup
@@ -2607,23 +2632,19 @@ public final class Main {
         if (toggle == GameAccelerators.SHOW_FPS) {
             this.toggleShowFrameRate();
 
-            return;
+            return true;
         }
 
         if (toggle == GameAccelerators.SHOW_TURN_RATE) {
             this.toggleShowTurnRate();
 
-            return;
+            return true;
         }
 
         // The menus' popup over a game is a game popup: the popup table's accelerators run before it sees the key (its edit operations go to the
         // popup's focused edit).
-        if (this.isGluePopupOverGame() && type != InputEvent.Type.KEY_RELEASED &&
-            this.acceleratorHandler.handle(key, modifiers, type == InputEvent.Type.KEY_REPEATED)) {
-            return;
-        }
-
-        this.getActiveState().onInput(event);
+        return this.isGluePopupOverGame() && type != InputEvent.Type.KEY_RELEASED &&
+               this.acceleratorHandler.handle(key, modifiers, type == InputEvent.Type.KEY_REPEATED);
     }
 
     /**

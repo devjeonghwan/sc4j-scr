@@ -19,6 +19,7 @@ import org.fogofwarlabs.sc4j.scr.game.creep.CreepField;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrContentExtensionUtils;
 import org.fogofwarlabs.sc4j.scr.game.map.MapSettingsLoaderUtils;
 import org.fogofwarlabs.sc4j.scr.game.map.ScrMapModelUtils;
+import org.fogofwarlabs.sc4j.scr.game.map.ScrTerrainLayers;
 import org.fogofwarlabs.sc4j.scr.game.map.StartingUnitLoader;
 import org.fogofwarlabs.sc4j.scr.game.path.LocalPathSearch;
 import org.fogofwarlabs.sc4j.scr.game.path.PathPool;
@@ -351,8 +352,9 @@ public final class ReplayLoaderUtils {
 
     /**
      * Initializes the world of a created game from its world start, inside the game's creation ({@link WorldStart#INITIALIZER}), up to its map
-     * objects, then attaches the engine map model of the map with its terrain ({@link ScrMapModelUtils#create}); the map populator creates the map
-     * objects next ({@link #populateWorld}). The replay flag and the local comparison mask are set before the map objects are created.
+     * objects, then attaches the engine map model of the map with its terrain ({@link ScrMapModelUtils#create}), whose layers in the tile flags
+     * hear the game's writes from then on ({@link ScrTerrainLayers#reportChanges}); the map populator creates the map objects next
+     * ({@link #populateWorld}). The replay flag and the local comparison mask are set before the map objects are created.
      *
      * @param game  the created game, whose setup holds the world start
      * @param start the world start of the game's setup
@@ -429,6 +431,7 @@ public final class ReplayLoaderUtils {
         vision.setComparisonMask(start.getComparisonMask());
         game.setCreepField(new CreepField(map, terrain, MapVisibility.createGraphicsCache(map, terrain)));
         game.getEngineGame().attachMap(ScrMapModelUtils.create(mapFile, game.getTerrain()));
+        ScrTerrainLayers.reportChanges(game);
     }
 
     /**

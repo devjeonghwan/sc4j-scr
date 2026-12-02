@@ -291,7 +291,7 @@ public final class GameMenu {
                                                    @NotNull DialogDefinition definition,
                                                    @NotNull Mode mode,
                                                    @NotNull Function<String, String> controlTexts) {
-        ScrDialog dialog = new ScrDialog(definition);
+        ScrDialog dialog = new ScrDialog(definition, true);
 
         // The pages are game popups: their default button has the focus (the return button's outline).
         dialog.setDefaultButtonFocus(true);

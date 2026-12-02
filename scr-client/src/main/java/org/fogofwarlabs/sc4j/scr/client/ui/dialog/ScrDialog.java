@@ -28,6 +28,10 @@ import java.util.function.Function;
  * <p>
  * A screen turns a built control into a widget ({@link ListBox}, {@link ComboBox}, {@link Slider}, {@link EditControl}, a flic
  * button) with {@link #attach}, and draws the plain controls through its procedure painter ({@link #setPainter}).
+ * <p>
+ * An open dialog is a layer of the client's dialog stack, an engine {@link org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack} in the
+ * interface space, which routes the pointer by its order and modality; the screen that shows the dialog places it there
+ * ({@link #setAnchor}).
  */
 public final class ScrDialog extends UiLayer {
     /**
@@ -72,6 +76,20 @@ public final class ScrDialog extends UiLayer {
     }
 
     /**
+     * Places an open dialog where the screen that shows it puts it now, in interface pixels ({@link UiLayer#setPosition}): the glue centres
+     * its screens on the interface width, the console follows the console's placement.
+     */
+    @FunctionalInterface
+    public interface Anchor {
+        /**
+         * Moves a dialog to its current position.
+         *
+         * @param dialog the dialog
+         */
+        void place(@NotNull ScrDialog dialog);
+    }
+
+    /**
      * Receives the activation of a control, or of {@link #ESCAPE_REQUEST} / {@link #ENTER_REQUEST}.
      */
     public interface Activator {
@@ -104,22 +122,35 @@ public final class ScrDialog extends UiLayer {
 
     private boolean defaultButtonFocus;
     private @Nullable Painter painter;
+    private @Nullable Anchor anchor;
+
+    /**
+     * Creates a {@link ScrDialog} instance that is not modal, at the loaded dialog's rectangle with a {@link ScrControl} for every control
+     * record of the definition, built by the engine dialog builder; each control is shown when its record has the {@code WS_VISIBLE} flag.
+     *
+     * @param definition the loaded dialog
+     */
+    public ScrDialog(@NotNull DialogDefinition definition) {
+        this(definition, false);
+    }
 
     /**
      * Creates a {@link ScrDialog} instance at the loaded dialog's rectangle with a {@link ScrControl} for every control record of the
      * definition, built by the engine dialog builder; each control is shown when its record has the {@code WS_VISIBLE} flag.
      *
      * @param definition the loaded dialog
+     * @param modal      {@code true} if the dialog takes all input while it is open, as a popup does, {@code false} otherwise
      */
     // The constructor adds the controls through the final engine container method only.
     @SuppressWarnings("this-escape")
-    public ScrDialog(@NotNull DialogDefinition definition) {
-        super(definition.getName(), Theme.EMPTY, false);
+    public ScrDialog(@NotNull DialogDefinition definition, boolean modal) {
+        super(definition.getName(), Theme.EMPTY, modal);
 
         this.definition = definition;
 
         this.defaultButtonFocus = false;
         this.painter            = null;
+        this.anchor             = null;
 
         try {
             BUILDER.fill(this, definition);
@@ -231,6 +262,22 @@ public final class ScrDialog extends UiLayer {
         }
 
         return this.replaceWidget(built, widget);
+    }
+
+    /**
+     * @return what places the open dialog, or {@code null} if the dialog keeps its position
+     */
+    public @Nullable Anchor findAnchor() {
+        return this.anchor;
+    }
+
+    /**
+     * Sets what places the open dialog before the dialog stack routes the pointer ({@link #moveToAnchor}).
+     *
+     * @param anchor the anchor, or {@code null} to keep the dialog's position
+     */
+    public void setAnchor(@Nullable Anchor anchor) {
+        this.anchor = anchor;
     }
 
     /**
@@ -349,6 +396,17 @@ public final class ScrDialog extends UiLayer {
         return focused == button || this.defaultButtonFocus && focused == null && button.getType() == ScrControlType.DEFPUSHBUTTON;
     }
 
+
+    /**
+     * Moves the dialog to the position its anchor gives now; a dialog without anchor keeps its position.
+     */
+    public void moveToAnchor() {
+        Anchor current = this.anchor;
+
+        if (current != null) {
+            current.place(this);
+        }
+    }
 
     /**
      * Finds the widget a press at a point goes to.

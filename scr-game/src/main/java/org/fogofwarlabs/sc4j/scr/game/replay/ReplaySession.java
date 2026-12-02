@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.engine.file.PlaybackInputs;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.session.ReplayEnd;
 import org.fogofwarlabs.sc4j.engine.session.ReplayPlayer;
+import org.fogofwarlabs.sc4j.engine.session.ReplayStart;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.simulation.TickInputs;
 import org.fogofwarlabs.sc4j.engine.simulation.TickListener;
@@ -457,15 +458,29 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
      * @throws IllegalStateException    if the simulation has inputs or ran a regular tick
      */
     public @NotNull ReplayPlayer createPlayer(@NotNull Simulation simulation) {
+        ReplayStart start = this.createStart(simulation);
+
+        return new ReplayPlayer(start.getSimulation(), start.getInputs(), start.getEnd(), ReplayPlayer.PauseMode.PAUSED_TICKS,
+                                ReplayPlayer.DEFAULT_SNAPSHOT_INTERVAL);
+    }
+
+    /**
+     * Creates the start of an engine replay player over this session's game: the simulation with this session as its inputs and its end, for a
+     * player whose pause runs held paused ticks ({@link ReplayPlayer.PauseMode#PAUSED_TICKS}). The session listens to the simulation's ticks
+     * for the last completed frame.
+     *
+     * @param simulation the simulation of the game that ran the startup phases as setup ticks, without inputs yet
+     * @return the created start
+     * @throws IllegalArgumentException if the simulation runs another game
+     */
+    public @NotNull ReplayStart createStart(@NotNull Simulation simulation) {
         if (simulation.getGame() != this.game.getEngineGame()) {
             throw Exceptions.newIllegalArgumentException("The simulation runs another game than the replay session.");
         }
 
-        ReplayPlayer player = new ReplayPlayer(simulation, this, this, ReplayPlayer.PauseMode.PAUSED_TICKS, ReplayPlayer.DEFAULT_SNAPSHOT_INTERVAL);
-
         simulation.addTickListener(this);
 
-        return player;
+        return new ReplayStart(simulation, this, this);
     }
 
     /**

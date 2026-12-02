@@ -2,6 +2,8 @@ package org.fogofwarlabs.sc4j.scr.client.glue;
 
 import org.fogofwarlabs.sc4j.beaconlink.chat.ChannelChat;
 import org.fogofwarlabs.sc4j.engine.client.host.HostWindow;
+import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
+import org.fogofwarlabs.sc4j.engine.client.ui.UiPointerTarget;
 import org.fogofwarlabs.sc4j.engine.client.ui.model.TextClipboard;
 import org.fogofwarlabs.sc4j.scr.client.BeaconLinkAccess;
 import org.fogofwarlabs.sc4j.scr.client.ClientContext;
@@ -12,7 +14,7 @@ import org.fogofwarlabs.sc4j.scr.client.extension.ScrTextPresenter;
 import org.fogofwarlabs.sc4j.scr.client.glue.campaign.CampaignMissionNames;
 import org.fogofwarlabs.sc4j.scr.client.glue.lobby.ChannelChatTexts;
 import org.fogofwarlabs.sc4j.scr.client.glue.lobby.RoomFilter;
-import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrDialogStack;
+import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrDialog;
 import org.fogofwarlabs.sc4j.scr.client.ui.portrait.PortraitTables;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.GluText;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.ShownTextUtils;
@@ -138,10 +140,52 @@ public final class GlueContext {
     }
 
     /**
-     * @return the client's one list of open dialogs: the glue screen and its popups, and over a game the console dialogs
+     * Opens a dialog over the others on the client's one dialog stack: the glue screen and its popups, and over a game the console dialogs
+     * ({@link ClientContext#openDialog}).
+     *
+     * @param dialog the dialog
      */
-    public @NotNull ScrDialogStack getDialogStack() {
-        return this.client.getDialogStack();
+    public void openDialog(@NotNull ScrDialog dialog) {
+        this.client.openDialog(dialog);
+    }
+
+    /**
+     * Closes a dialog of the client's dialog stack ({@link ClientContext#closeDialog}).
+     *
+     * @param dialog the dialog
+     */
+    public void closeDialog(@NotNull ScrDialog dialog) {
+        this.client.closeDialog(dialog);
+    }
+
+    /**
+     * Finds where a pointer event goes among the client's open dialogs ({@link ClientContext#findDialogTarget}).
+     *
+     * @param type the type of the pointer event: a button press or release, or a wheel movement
+     * @param x    the interface x
+     * @param y    the interface y
+     * @return the dialog, its control and the point in the dialog's coordinates, or {@code null} if the event belongs to what lies under the
+     *         dialogs
+     */
+    public @Nullable UiPointerTarget findDialogTarget(InputEvent.@NotNull Type type, float x, float y) {
+        return this.client.findDialogTarget(type, x, y);
+    }
+
+    /**
+     * Moves the hover over the client's open dialogs by the native rule ({@link ClientContext#hoverDialogs}).
+     *
+     * @param x the interface x
+     * @param y the interface y
+     */
+    public void hoverDialogs(float x, float y) {
+        this.client.hoverDialogs(x, y);
+    }
+
+    /**
+     * @return the dialog that takes the keys: the top modal dialog, else the top dialog, or {@code null} without dialogs
+     */
+    public @Nullable ScrDialog findKeyDialog() {
+        return this.client.findKeyDialog();
     }
 
     /**

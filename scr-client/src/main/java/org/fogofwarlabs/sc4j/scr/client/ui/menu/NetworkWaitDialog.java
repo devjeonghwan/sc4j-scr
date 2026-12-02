@@ -82,7 +82,7 @@ public final class NetworkWaitDialog {
      * @param definition the {@code timeout} dialog
      */
     NetworkWaitDialog(@NotNull DialogDefinition definition) {
-        this.dialog = new ScrDialog(definition);
+        this.dialog = new ScrDialog(definition, true);
         this.open   = false;
     }
 

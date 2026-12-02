@@ -3,8 +3,14 @@ package org.fogofwarlabs.sc4j.scr.client;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.engine.client.host.HostWindow;
+import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform;
 import org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice;
+import org.fogofwarlabs.sc4j.engine.client.ui.ScaledUiSpace;
+import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
+import org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack;
+import org.fogofwarlabs.sc4j.engine.client.ui.UiPointerTarget;
+import org.fogofwarlabs.sc4j.engine.client.ui.UiSpace;
 import org.fogofwarlabs.sc4j.engine.client.ui.model.TextClipboard;
 import org.fogofwarlabs.sc4j.engine.client.ui.model.WindowClipboard;
 import org.fogofwarlabs.sc4j.scr.client.audio.ClientAudio;
@@ -13,7 +19,8 @@ import org.fogofwarlabs.sc4j.scr.client.audio.SoundTable;
 import org.fogofwarlabs.sc4j.scr.client.configuration.InstallLayout;
 import org.fogofwarlabs.sc4j.scr.client.cursor.GameCursor;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrTextPresenter;
-import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrDialogStack;
+import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrControl;
+import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrDialog;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.SheetFrameRecords;
 import org.fogofwarlabs.sc4j.scr.client.ui.observer.ObserverProduction;
 import org.fogofwarlabs.sc4j.scr.client.ui.portrait.PortraitTables;
@@ -28,6 +35,7 @@ import org.fogofwarlabs.sc4j.scr.game.presentation.MusicRotation;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.render.hd.HdImageSet;
 import org.fogofwarlabs.sc4j.scr.render.hd.HdRenderAssets;
+import org.fogofwarlabs.sc4j.scr.render.ui.InterfaceTransform;
 import org.fogofwarlabs.sc4j.scr.render.ui.InterfaceAssets;
 import org.fogofwarlabs.sc4j.scr.render.ui.InterfaceFonts;
 import org.fogofwarlabs.sc4j.scr.render.ui.InterfaceRenderer;
@@ -152,7 +160,12 @@ public final class ClientContext implements AutoCloseable {
     private final @NotNull GameCursor cursor;
 
     private final @NotNull InterfaceTimers timers;
-    private final @NotNull ScrDialogStack dialogs;
+    private final @NotNull UiLayerStack dialogs;
+    /**
+     * The space of the open dialogs: the interface pixels, which the glue and the console map the window into themselves, so at the scale
+     * {@code 1} over the stack's surface.
+     */
+    private final @NotNull ScaledUiSpace dialogSpace;
     private final @NotNull SheetFrameRecords sheetFrameRecords;
 
     private final @Nullable ClientAudio audio;
@@ -252,7 +265,8 @@ public final class ClientContext implements AutoCloseable {
         this.cursor = cursor;
 
         this.timers            = new InterfaceTimers();
-        this.dialogs           = new ScrDialogStack();
+        this.dialogs           = new UiLayerStack();
+        this.dialogSpace       = new ScaledUiSpace(InterfaceTransform.ORIGINAL_WIDTH, InterfaceTransform.INTERFACE_HEIGHT);
         this.sheetFrameRecords = new SheetFrameRecords(storage);
 
         this.audio         = audio;
@@ -380,10 +394,110 @@ public final class ClientContext implements AutoCloseable {
     }
 
     /**
-     * @return the shared list of open menu and in-game dialogs
+     * @return the open menu and in-game dialogs ({@link ScrDialog}), top first: the engine layer stack whose order and modality route the
+     *         pointer to them; positions are interface pixels
      */
-    public @NotNull ScrDialogStack getDialogStack() {
+    public @NotNull UiLayerStack getDialogStack() {
         return this.dialogs;
+    }
+
+    /**
+     * Opens a dialog over the others in the dialog space; a dialog already open moves to the top and keeps its press and hover.
+     *
+     * @param dialog the dialog
+     */
+    public void openDialog(@NotNull ScrDialog dialog) {
+        dialog.setSpace(this.dialogSpace);
+        this.dialogs.push(dialog);
+    }
+
+    /**
+     * Closes a dialog; it gives up its hover and press.
+     *
+     * @param dialog the dialog
+     */
+    public void closeDialog(@NotNull ScrDialog dialog) {
+        this.dialogs.remove(dialog);
+    }
+
+    /**
+     * Finds where a pointer event goes among the open dialogs by the dialog stack's routing and modality
+     * ({@link UiLayerStack#findPointerTarget}), after every dialog moved to its anchor ({@link ScrDialog#moveToAnchor}): a press or the wheel goes
+     * to the first dialog, top first, with an enabled control under the pointer or that is modal; a release goes only to the dialog that holds a
+     * press.
+     *
+     * @param type the type of the pointer event: a button press or release, or a wheel movement
+     * @param x    the interface x
+     * @param y    the interface y
+     * @return the dialog, its control under the pointer or holding the press and the point in the dialog's coordinates, or {@code null} if the
+     *         event belongs to what lies under the dialogs
+     */
+    public @Nullable UiPointerTarget findDialogTarget(InputEvent.@NotNull Type type, float x, float y) {
+        this.placeDialogs();
+
+        UiPointerTarget target = this.dialogs.findPointerTarget(type, x, y);
+
+        if (target == null || type == InputEvent.Type.BUTTON_RELEASED && !target.getLayer().hasPressedWidget()) {
+            return null;
+        }
+
+        return target;
+    }
+
+    /**
+     * Moves the hover over the open dialogs by the native rule, after every dialog moved to its anchor: the first dialog, top first, with a
+     * visible control under the pointer that takes presses or hits (a disabled one too), or the first modal dialog on the way, hovers that
+     * control; every other dialog hovers nothing.
+     *
+     * @param x the interface x, or {@link Float#NaN} when the pointer is outside
+     * @param y the interface y
+     * @return the hovering dialog (its control is {@link ScrDialog#getHovered()}), or {@code null}
+     */
+    public @Nullable ScrDialog hoverDialogs(float x, float y) {
+        this.placeDialogs();
+
+        ScrDialog target = null;
+        ScrControl control = null;
+
+        if (!Float.isNaN(x)) {
+            for (UiLayer layer : this.dialogs.getLayers()) {
+                ScrDialog dialog = (ScrDialog) layer;
+                UiSpace space = dialog.findSpace();
+                float spaceX = space != null ? space.toSpaceX(x) : x;
+                float spaceY = space != null ? space.toSpaceY(y) : y;
+
+                control = dialog.findHoverAt(spaceX - dialog.getX(), spaceY - dialog.getY());
+
+                if (control != null || dialog.isModal()) {
+                    target = dialog;
+
+                    break;
+                }
+            }
+        }
+
+        for (UiLayer layer : this.dialogs.getLayers()) {
+            layer.setHovered(layer == target ? control : null);
+        }
+
+        return target;
+    }
+
+    /**
+     * @return the dialog that takes the keys: the top modal dialog, else the top dialog, or {@code null} without dialogs
+     */
+    public @Nullable ScrDialog findKeyDialog() {
+        UiLayer modal = this.dialogs.getModal();
+
+        return (ScrDialog) (modal != null ? modal : this.dialogs.getTop());
+    }
+
+    private void placeDialogs() {
+        List<UiLayer> layers = this.dialogs.getLayers();
+
+        for (int index = 0; index < layers.size(); index++) {
+            ((ScrDialog) layers.get(index)).moveToAnchor();
+        }
     }
 
     /**

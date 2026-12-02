@@ -90,7 +90,7 @@ public final class OutcomeBox {
                                            boolean victory, boolean draw,
                                            boolean multiplayer, boolean disconnected,
                                            @NotNull Function<String, String> controlTexts) throws IOException {
-        ScrDialog dialog = new ScrDialog(ScrDialogImportUtils.load(storage, victory ? VICTORY_DIALOG : DEFEAT_DIALOG));
+        ScrDialog dialog = new ScrDialog(ScrDialogImportUtils.load(storage, victory ? VICTORY_DIALOG : DEFEAT_DIALOG), true);
 
         apply(dialog, victory, draw, multiplayer, disconnected, controlTexts);
 
@@ -107,7 +107,7 @@ public final class OutcomeBox {
      */
     public static @NotNull OutcomeBox openReplayFinished(@NotNull CascStorage storage,
                                                          @NotNull Function<String, String> glueText) throws IOException {
-        ScrDialog dialog = new ScrDialog(ScrDialogImportUtils.load(storage, VICTORY_DIALOG));
+        ScrDialog dialog = new ScrDialog(ScrDialogImportUtils.load(storage, VICTORY_DIALOG), true);
 
         applyReplayFinished(dialog, glueText);
 

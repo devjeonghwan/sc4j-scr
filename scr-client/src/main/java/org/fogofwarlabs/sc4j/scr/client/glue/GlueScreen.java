@@ -6,13 +6,14 @@ import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.input.KeyModifier;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
 import org.fogofwarlabs.sc4j.engine.client.scene.Scene;
+import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
+import org.fogofwarlabs.sc4j.engine.client.ui.UiPointerTarget;
 import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
 import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
 import org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogDefinition;
 import org.fogofwarlabs.sc4j.engine.client.ui.model.TextEditKey;
 import org.fogofwarlabs.sc4j.engine.client.ui.model.TextEditOperation;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.*;
-import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrDialogStack;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlKinds;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlType;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogControlUtils;
@@ -172,57 +173,6 @@ public abstract class GlueScreen implements Scene<GlueContext, GlueCanvas> {
     private static final int BOX_SIDES = 2;
 
     /**
-     * Exposes a screen or popup as a dialog layer, with each popup modal over its owner.
-     */
-    static final class ScreenLayer implements ScrDialogLayer {
-        private final @NotNull GlueScreen screen;
-
-        private ScreenLayer(@NotNull GlueScreen screen) {
-            this.screen = screen;
-        }
-
-        /**
-         * @return the dialog's runtime state
-         * @throws IllegalStateException if the screen is not open
-         */
-        @Override
-        public @NotNull ScrDialog getDialog() {
-            return this.screen.requireDialogState();
-        }
-
-        /**
-         * @return the dialog's left edge in interface pixels
-         */
-        @Override
-        public float getLeft() {
-            return this.screen.getDialogLeft();
-        }
-
-        /**
-         * @return the dialog's top edge in interface pixels
-         */
-        @Override
-        public float getTop() {
-            return this.screen.getDialogTop();
-        }
-
-        /**
-         * @return {@code true} if the dialog takes all input while open (the screen is a popup with an owner), {@code false} otherwise
-         */
-        @Override
-        public boolean isModal() {
-            return this.screen.owner != null;
-        }
-
-        /**
-         * @return the screen or popup
-         */
-        @NotNull GlueScreen getScreen() {
-            return this.screen;
-        }
-    }
-
-    /**
      * Returns the background image path for a screen palette folder.
      *
      * @param paletteFolder the palette folder of the screen, for example {@code glue/palcs}
@@ -341,7 +291,6 @@ public abstract class GlueScreen implements Scene<GlueContext, GlueCanvas> {
 
     private @Nullable GlueScreen popup;
     private @Nullable GlueScreen owner;
-    private final @NotNull ScreenLayer layer;
 
     private final @NotNull GlueSwish swish;
     private int @Nullable [] pendingSwish;
@@ -396,7 +345,6 @@ public abstract class GlueScreen implements Scene<GlueContext, GlueCanvas> {
 
         this.popup = null;
         this.owner = null;
-        this.layer = new ScreenLayer(this);
 
         this.swish                = new GlueSwish();
         this.pendingSwish         = null;
@@ -687,7 +635,7 @@ public abstract class GlueScreen implements Scene<GlueContext, GlueCanvas> {
      * @throws IllegalStateException if the screen is not open
      */
     private boolean takesPointer() {
-        return this.isInteractive() && this.openComboBox == null && this.getContext().getDialogStack().findKeyTarget() == this.layer &&
+        return this.isInteractive() && this.openComboBox == null && this.getContext().findKeyDialog() == this.runtime &&
                this.getContext().isPointerInside();
     }
 
@@ -740,10 +688,11 @@ public abstract class GlueScreen implements Scene<GlueContext, GlueCanvas> {
     }
 
     /**
-     * @return the screen as a dialog of the client's dialog list
+     * @return the screen's dialog on the client's dialog stack: modal for a popup over its owner, placed where the screen draws it
+     * @throws IllegalStateException if the screen is not open
      */
-    final @NotNull ScreenLayer getLayer() {
-        return this.layer;
+    final @NotNull ScrDialog getLayer() {
+        return this.requireDialogState();
     }
 
     /**
@@ -887,10 +836,11 @@ public abstract class GlueScreen implements Scene<GlueContext, GlueCanvas> {
         this.context     = glueContext;
         this.dialog      = this.loadDialog(glueContext);
         this.swishSounds = glueContext.getAudio()::play;
-        this.runtime     = new ScrDialog(this.dialog);
+        this.runtime     = new ScrDialog(this.dialog, this.owner != null);
         this.palette     = this.loadPalette(glueContext);
 
         this.runtime.setPainter((control, x, y) -> this.drawControl(this.getContext().getCanvas(), control.getDefinition(), x, y));
+        this.runtime.setAnchor(placed -> placed.setPosition(this.getDialogLeft(), this.getDialogTop()));
 
         for (ControlDefinition control : this.dialog.getControls()) {
             if (ScrDialogControlUtils.getType(control) != ScrControlType.FLCBTN) {
@@ -1173,19 +1123,23 @@ public abstract class GlueScreen implements Scene<GlueContext, GlueCanvas> {
      * @throws IllegalStateException if the popup's dialog, palette or assets cannot be read
      */
     protected final void showPopup(@NotNull GlueScreen screen) {
+        // The owner makes the popup's dialog modal when it opens.
+        screen.owner = this;
+
         try {
             screen.open(this.getContext());
         } catch (IOException exception) {
+            screen.owner = null;
+
             throw Exceptions.newIllegalStateException(exception, "Glue popup {0}: {1}", screen.dialogName, exception.getMessage());
         }
 
         this.closePopup();
 
-        this.popup   = screen;
-        screen.owner = this;
+        this.popup = screen;
 
         this.getContext().getNavigator().addPopup(screen);
-        this.getContext().getDialogStack().push(screen.layer);
+        this.getContext().openDialog(screen.getLayer());
     }
 
     /**
@@ -1230,7 +1184,7 @@ public abstract class GlueScreen implements Scene<GlueContext, GlueCanvas> {
         this.popup = null;
         this.getContext().getNavigator().closePopup(closed);
         closed.owner = null;
-        this.getContext().getDialogStack().remove(closed.layer);
+        this.getContext().closeDialog(closed.getLayer());
 
         // A popup that took text turned the text input off; this screen's focused edit takes it again.
         this.restoreTextInput();
@@ -1888,7 +1842,7 @@ public abstract class GlueScreen implements Scene<GlueContext, GlueCanvas> {
 
         // Update hover on the top matching dialog, including disabled controls.
         if (this.isInteractive()) {
-            this.getContext().getDialogStack().updateHover(x, y);
+            this.getContext().hoverDialogs(x, y);
         } else {
             this.requireDialogState().setHovered(null);
         }
@@ -1963,8 +1917,14 @@ public abstract class GlueScreen implements Scene<GlueContext, GlueCanvas> {
             return;
         }
 
-        // Mark the control under the pointer as pressed.
-        this.getContext().getDialogStack().press(x, y);
+        // Mark the control under the pointer as pressed, in the dialog the press goes to.
+        UiPointerTarget target = this.getContext().findDialogTarget(InputEvent.Type.BUTTON_PRESSED, x, y);
+
+        if (target != null) {
+            UiLayer layer = target.getLayer();
+
+            layer.press(layer.findWidgetAt(target.getX(), target.getY()), target.getX(), target.getY());
+        }
 
         if (this.requireDialogState().getPressedId() >= 0 && this.requireDialogState().getPressed() instanceof GlueFlicButton) {
             this.playMouseOver();
@@ -2102,15 +2062,15 @@ public abstract class GlueScreen implements Scene<GlueContext, GlueCanvas> {
             this.requireDialogState().cancelPress();
         }
 
-        // Release through the dialog stack; sliders handle value changes separately.
-        ScrDialogStack.Target released = this.getContext().getDialogStack().release(x, y);
+        // Release through the dialog stack: the dialog holding the press releases it; sliders handle value changes separately.
+        UiPointerTarget released = this.getContext().findDialogTarget(InputEvent.Type.BUTTON_RELEASED, x, y);
+        Widget control = released == null ? null : released.getLayer().release(released.getX(), released.getY());
 
-        if (released == null || released.getLayer() != this.layer || released.getControl() == null ||
-            this.requireDialogState().requireControl(released.getControl()) instanceof Slider) {
+        if (released == null || released.getLayer() != this.runtime || control == null || control instanceof Slider) {
             return;
         }
 
-        this.onActivate(released.getControl().getId());
+        this.onActivate(control.getId());
     }
 
     /**
