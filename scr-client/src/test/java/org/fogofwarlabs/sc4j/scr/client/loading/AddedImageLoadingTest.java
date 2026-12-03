@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client.loading;
 
 import org.fogofwarlabs.sc4j.base.version.Sc4jVersion;
+import org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition;
 import org.fogofwarlabs.sc4j.engine.client.host.ClientHost;
 import org.fogofwarlabs.sc4j.engine.client.host.HostWindow;
 import org.fogofwarlabs.sc4j.engine.client.host.WindowSettings;
@@ -12,6 +13,7 @@ import org.fogofwarlabs.sc4j.scr.client.BeaconLinkAccess;
 import org.fogofwarlabs.sc4j.scr.client.ClientContext;
 import org.fogofwarlabs.sc4j.scr.client.ReleaseState;
 import org.fogofwarlabs.sc4j.scr.client.ReleaseStatus;
+import org.fogofwarlabs.sc4j.scr.client.ScrInstallation;
 import org.fogofwarlabs.sc4j.scr.client.configuration.InstallLayout;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrTextPresenter;
 import org.fogofwarlabs.sc4j.scr.client.world.ScrGameView;
@@ -21,7 +23,6 @@ import org.fogofwarlabs.sc4j.scr.content.ScrAddedGraphics;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.ImagesDat;
-import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
@@ -109,26 +110,26 @@ final class AddedImageLoadingTest {
 
         ClientPlatform platform = new LwjglPlatform(VideoDecoder.NONE);
 
-        try (ClientHost host = platform.createHost()) {
+        try (ClientHost host = platform.createHost(); ScrInstallation installation = ScrInstallation.open(ExternalInput.INSTALLATION.getPath())) {
             HostWindow window = host.createWindow(WindowSettings.builder(AddedImageLoadingTest.class.getSimpleName(), FRAME_SIZE, FRAME_SIZE).build());
+            // As in a mod run: a mod's content extension registers the images it adds when the installation is opened, so the game data and its
+            // added images are complete before the client opens.
+            GameData gameData = installation.getGameData();
+            AddedGraphicsScenario added = AddedGraphicsScenario.register(gameData);
+            ScrAddedGraphics graphics = gameData.getAddedGraphics();
 
             try (ClientContext client = ClientContext.open(platform, window.getGraphicsDevice(),
                                                            InstallLayout.of(root),
-                                                           ScrResourceProvider.open(ExternalInput.INSTALLATION.getPath()),
+                                                           installation,
                                                            LOCALE, null, BeaconLinkAccess.NONE, ScrTextPresenter.UNCHANGED,
                                                            ReleaseStatus.of(Sc4jVersion.CURRENT, ReleaseState.UNKNOWN, null))) {
-                // As at the client start: the image set's task is created before the game data registers the images a mod adds (a mod's content
-                // extension registers them while the client data task loads the game data) and runs after the client data task.
+                // As at the client start: the image set's task runs after the client data task.
                 HdImageSet images = new HdImageSet(HdAnimations.load(client.getResources(), HdRenderAssets.Quality.HD2, null), false,
                                                    window.getGraphicsDevice());
                 HdImageSetLoadTask imageTask = new HdImageSetLoadTask(images);
                 LoadingService loading = new LoadingService();
 
                 client.setHdImages(images);
-
-                GameData gameData = client.getGameData();
-                AddedGraphicsScenario added = AddedGraphicsScenario.register(gameData);
-                ScrAddedGraphics graphics = gameData.getAddedGraphics();
 
                 loading.enqueue(new ClientDataLoadTask(client));
                 loading.enqueue(imageTask);
@@ -145,6 +146,7 @@ final class AddedImageLoadingTest {
                 ReplayRuntime runtime = RunningGameScenario.start(gameData);
                 Game game = runtime.getGame();
                 GameMap map = game.getMap();
+                ContentDefinition content = gameData.getGameDefinition().getContentDefinition();
                 int[] tiles = new int[map.getWidth() * map.getHeight()];
 
                 for (int index = 0; index < tiles.length; index++) {
@@ -155,7 +157,7 @@ final class AddedImageLoadingTest {
                     WorldSkin skin = new WorldSkin(HdRenderAssets.Quality.HD2);
 
                     try {
-                        world.loadMap(ScrResourceProvider.borrow(client.getStorage(), graphics), map.getTileset(), map.getWidth(), map.getHeight(), tiles);
+                        world.loadMap(client.getResources(), content, map.getTileset(), map.getWidth(), map.getHeight(), tiles);
                         skin.openHdScene(world, client.getHdTilesetAssets(map.getTileset()), images, map, false, true);
                         world.setRenderScaleLimit(HdRenderAssets.Quality.HD2.getScale());
 

@@ -4,11 +4,9 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
 import org.fogofwarlabs.sc4j.engine.file.GameFileSummary;
 import org.fogofwarlabs.sc4j.engine.file.GamePlayback;
-import org.fogofwarlabs.sc4j.engine.resource.ResourceProvider;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayHeader;
-import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.jetbrains.annotations.NotNull;
@@ -21,7 +19,7 @@ import java.io.IOException;
  * {@link org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayWriter} writes them (the live game's replay,
  * {@link org.fogofwarlabs.sc4j.scr.game.session.LiveGame#writeReplay}) with the native bytes, and the replay runtime plays them back with the
  * native command dispatcher, also for the engine's playback ({@link #readPlayback}, {@link ScrReplayPlayback}) over the installed data of the
- * run's resources. The SC:R mod records no engine replay: its replays stay the native files.
+ * run. The SC:R mod records no engine replay: its replays stay the native files.
  */
 public final class ScrReplayFormat implements GameFileFormat<GameFileSummary> {
     /**
@@ -33,20 +31,16 @@ public final class ScrReplayFormat implements GameFileFormat<GameFileSummary> {
      */
     public static final @NotNull String FILE_EXTENSION = "rep";
 
-    private final @Nullable ResourceProvider resources;
-
-    private @Nullable GameData gameData;
+    private final @Nullable GameData installed;
 
     /**
      * Creates a {@link ScrReplayFormat} instance.
      *
-     * @param resources the run's resources ({@link org.fogofwarlabs.sc4j.engine.file.GameFileContext#findResourceProvider()}), whose installed
-     *                  data the playback reads, or {@code null} for a format that plays no replay back
+     * @param installed the installed data of the run, whose games use the run's definition ({@link GameData#setGameDefinition}) and which the
+     *                  playback reads, or {@code null} for a format that plays no replay back
      */
-    public ScrReplayFormat(@Nullable ResourceProvider resources) {
-        this.resources = resources;
-
-        this.gameData = null;
+    public ScrReplayFormat(@Nullable GameData installed) {
+        this.installed = installed;
     }
 
     /**
@@ -106,12 +100,13 @@ public final class ScrReplayFormat implements GameFileFormat<GameFileSummary> {
      * @param contents the file contents
      * @return the created playback, or {@code null} if the format plays no games back
      * @throws IOException if the contents are no readable replay of this format for the running mod
-     * @implSpec A fresh replay session of the file over the installed data of the run's SC:R resources ({@link ScrReplayPlayback}), loaded at
-     *         the first playback; none without SC:R resources.
+     * @implSpec A fresh replay session of the file over the installed data of the run ({@link ScrReplayPlayback}); none without installed data.
      */
     @Override
     public @Nullable GamePlayback readPlayback(byte @NotNull [] contents) throws IOException {
-        if (!(this.resources instanceof ScrResourceProvider provider)) {
+        GameData data = this.installed;
+
+        if (data == null) {
             return null;
         }
 
@@ -123,21 +118,9 @@ public final class ScrReplayFormat implements GameFileFormat<GameFileSummary> {
         }
 
         try {
-            return new ScrReplayPlayback(replay, ChkFile.parseTolerant(mapData), this.loadGameData(provider));
+            return new ScrReplayPlayback(replay, ChkFile.parseTolerant(mapData), data);
         } catch (UnsupportedOperationException exception) {
             throw Exceptions.newIOException(exception, "The replay cannot be played back: {0}", exception.getMessage());
         }
-    }
-
-
-    private synchronized @NotNull GameData loadGameData(@NotNull ScrResourceProvider provider) throws IOException {
-        GameData loaded = this.gameData;
-
-        if (loaded == null) {
-            loaded        = GameData.load(provider.getStorage());
-            this.gameData = loaded;
-        }
-
-        return loaded;
     }
 }

@@ -13,6 +13,7 @@ import org.fogofwarlabs.sc4j.engine.client.ui.UiPointerTarget;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiSpace;
 import org.fogofwarlabs.sc4j.engine.client.ui.model.TextClipboard;
 import org.fogofwarlabs.sc4j.engine.client.ui.model.WindowClipboard;
+import org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition;
 import org.fogofwarlabs.sc4j.scr.client.audio.ClientAudio;
 import org.fogofwarlabs.sc4j.scr.client.audio.Music;
 import org.fogofwarlabs.sc4j.scr.client.audio.SoundTable;
@@ -49,18 +50,18 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Owns the storage, renderer, fonts, cursor and shared resource caches for the client run. Creation and use require the window's OpenGL context.
+ * Owns the installation, renderer, fonts, cursor and shared resource caches for the client run. Creation and use require the window's OpenGL
+ * context.
  */
 public final class ClientContext implements AutoCloseable {
     /**
-     * The table steps of {@link #loadClientData}: the game data, the sound table, the portrait tables, the production panel tables. One step per
-     * added image follows them ({@link #getClientDataStepCount()}).
+     * The table steps of {@link #loadClientData}: the sound table, the portrait tables, the production panel tables. One step per added image
+     * follows them ({@link #getClientDataStepCount()}).
      */
-    private static final int TABLE_STEP_COUNT = 4;
-    private static final int GAME_DATA_STEP = 0;
-    private static final int SOUND_TABLE_STEP = 1;
-    private static final int PORTRAIT_TABLES_STEP = 2;
-    private static final int OBSERVER_PRODUCTION_STEP = 3;
+    private static final int TABLE_STEP_COUNT = 3;
+    private static final int SOUND_TABLE_STEP = 0;
+    private static final int PORTRAIT_TABLES_STEP = 1;
+    private static final int OBSERVER_PRODUCTION_STEP = 2;
 
     private static final int NO_HD_TILESET = -1;
 
@@ -77,39 +78,27 @@ public final class ClientContext implements AutoCloseable {
 
     /**
      * Creates a {@link ClientContext} instance with the acquired client resources, the run's Beacon.Link, its text presenter and its release
-     * status. The context closes the provider and the audio when it is closed or when the creation fails.
+     * status. The context closes the installation and the audio when it is closed or when the creation fails.
      *
      * @param platform      the client platform the client runs on
      * @param device        the graphics device of the client window, which the interface renderer draws with
      * @param installLayout the selected client directories
-     * @param resources     the resource provider of the StarCraft: Remastered installation
+     * @param installation  the opened StarCraft: Remastered installation
      * @param locale        the text locale, for example {@code koKR}
      * @param audio         the client audio, or {@code null} to play no sound
      * @param beaconLink    the Beacon.Link sessions of the multiplayer screens
      * @param textPresenter how the client shows map texts and the texts of other players
      * @param releaseStatus the running SC4J version and how it stands against the latest SC4J release
      * @return the created {@link ClientContext} instance
-     * @throws IOException if the storage, the renderer or the fonts cannot be loaded
+     * @throws IOException if the renderer or the fonts cannot be loaded
      */
     public static @NotNull ClientContext open(@NotNull ClientPlatform platform, @NotNull GraphicsDevice device,
-                                              @NotNull InstallLayout installLayout, @NotNull ScrResourceProvider resources,
+                                              @NotNull InstallLayout installLayout, @NotNull ScrInstallation installation,
                                               @NotNull String locale, @Nullable ClientAudio audio,
                                               @NotNull BeaconLinkAccess beaconLink, @NotNull ScrTextPresenter textPresenter,
                                               @NotNull ReleaseStatus releaseStatus) throws IOException {
-        CascStorage storage;
-
-        try {
-            storage = resources.getStorage();
-        } catch (IOException | RuntimeException exception) {
-            resources.close();
-
-            if (audio != null) {
-                audio.close();
-            }
-
-            throw exception;
-        }
-
+        ScrResourceProvider resources = installation.getResources();
+        CascStorage storage = installation.getStorage();
         InterfaceRenderer renderer = null;
         InterfaceFonts gameFonts = null;
         InterfaceFonts glueFonts = null;
@@ -121,7 +110,7 @@ public final class ClientContext implements AutoCloseable {
 
             renderer.setTextFonts(gameFonts);
 
-            return new ClientContext(platform, installLayout, resources, storage, renderer, gameFonts, glueFonts, new GameCursor(storage, renderer),
+            return new ClientContext(platform, installLayout, installation, renderer, gameFonts, glueFonts, new GameCursor(storage, renderer),
                                      audio, beaconLink, textPresenter, releaseStatus);
         } catch (IOException | RuntimeException exception) {
             if (glueFonts != null) {
@@ -136,7 +125,7 @@ public final class ClientContext implements AutoCloseable {
                 renderer.close();
             }
 
-            resources.close();
+            installation.close();
 
             if (audio != null) {
                 audio.close();
@@ -151,8 +140,7 @@ public final class ClientContext implements AutoCloseable {
 
     private final @NotNull Map<Integer, InterfaceAssets> tilesetAssets;
 
-    private final @NotNull ScrResourceProvider resources;
-    private final @NotNull CascStorage storage;
+    private final @NotNull ScrInstallation installation;
     private final @NotNull InterfaceRenderer interfaceRenderer;
     private final @NotNull InterfaceFonts gameFonts;
     private final @NotNull InterfaceFonts glueFonts;
@@ -222,18 +210,13 @@ public final class ClientContext implements AutoCloseable {
      * The icon tables of the replay production panel ({@code ObserverPanel2}), loaded at the client start.
      */
     private @Nullable ObserverProduction observerProduction;
-    /**
-     * The game data (the DAT tables, iscript, {@code images.tbl}), loaded at the client start; every game copies its DATs.
-     */
-    private @Nullable GameData gameData;
 
     /**
      * Creates a {@link ClientContext} instance for the acquired client resources.
      *
      * @param platform          the client platform the client runs on
      * @param installLayout     the selected client directories
-     * @param resources         the resource provider, which owns the storage
-     * @param storage           the game storage of the provider
+     * @param installation      the opened installation
      * @param interfaceRenderer the shared interface renderer
      * @param gameFonts         the game font set
      * @param glueFonts         the menu font set
@@ -244,7 +227,7 @@ public final class ClientContext implements AutoCloseable {
      * @param releaseStatus     the running SC4J version and how it stands against the latest SC4J release
      */
     private ClientContext(@NotNull ClientPlatform platform, @NotNull InstallLayout installLayout,
-                          @NotNull ScrResourceProvider resources, @NotNull CascStorage storage,
+                          @NotNull ScrInstallation installation,
                           @NotNull InterfaceRenderer interfaceRenderer,
                           @NotNull InterfaceFonts gameFonts, @NotNull InterfaceFonts glueFonts,
                           @NotNull GameCursor cursor,
@@ -256,8 +239,7 @@ public final class ClientContext implements AutoCloseable {
 
         this.tilesetAssets = new HashMap<>();
 
-        this.resources         = resources;
-        this.storage           = storage;
+        this.installation      = installation;
         this.interfaceRenderer = interfaceRenderer;
         this.gameFonts         = gameFonts;
         this.glueFonts         = glueFonts;
@@ -267,14 +249,14 @@ public final class ClientContext implements AutoCloseable {
         this.timers            = new InterfaceTimers();
         this.dialogs           = new UiLayerStack();
         this.dialogSpace       = new ScaledUiSpace(InterfaceTransform.ORIGINAL_WIDTH, InterfaceTransform.INTERFACE_HEIGHT);
-        this.sheetFrameRecords = new SheetFrameRecords(storage);
+        this.sheetFrameRecords = new SheetFrameRecords(installation.getStorage());
 
         this.audio         = audio;
         this.beaconLink    = beaconLink;
         this.textPresenter = textPresenter;
         this.releaseStatus = releaseStatus;
         this.player        = ClientPlayer.of(beaconLink.getAccount());
-        this.music         = new Music(storage, audio);
+        this.music         = new Music(installation.getStorage(), audio);
         this.musicRotation = new MusicRotation();
 
         this.globalRandom = new LcgRandom(GLOBAL_RANDOM_SEED);
@@ -291,7 +273,6 @@ public final class ClientContext implements AutoCloseable {
         this.soundTable         = null;
         this.portraitTables     = null;
         this.observerProduction = null;
-        this.gameData           = null;
     }
 
     /**
@@ -348,14 +329,14 @@ public final class ClientContext implements AutoCloseable {
      * @return the resource provider of the installation, open for the whole run
      */
     public @NotNull ScrResourceProvider getResources() {
-        return this.resources;
+        return this.installation.getResources();
     }
 
     /**
      * @return the game storage, open for the whole run
      */
     public @NotNull CascStorage getStorage() {
-        return this.storage;
+        return this.installation.getStorage();
     }
 
     /**
@@ -605,7 +586,7 @@ public final class ClientContext implements AutoCloseable {
         TextTables tables = this.textTables;
 
         if (tables == null || !tables.getLocale().equals(locale)) {
-            tables          = TextTables.load(this.storage, locale);
+            tables          = TextTables.load(this.getStorage(), locale);
             this.textTables = tables;
         }
 
@@ -613,23 +594,12 @@ public final class ClientContext implements AutoCloseable {
     }
 
     /**
-     * Loads and retains the storage's game data. Games use their own copy through {@link GameData#createGameCopy}.
+     * Returns the game data of the installation. Games use their own copy through {@link GameData#createGameCopy}.
      *
      * @return the game data
-     * @throws IOException if a table cannot be read
      */
-    public @NotNull GameData getGameData() throws IOException {
-        GameData data = this.gameData;
-
-        if (data == null) {
-            data          = GameData.load(this.storage);
-            this.gameData = data;
-
-            // The provider reads the frames of the images the mods add (the HD image set, the interface art) from the game data's registration.
-            this.resources.setAddedGraphics(data.getAddedGraphics());
-        }
-
-        return data;
+    public @NotNull GameData getGameData() {
+        return this.installation.getGameData();
     }
 
     /**
@@ -643,7 +613,7 @@ public final class ClientContext implements AutoCloseable {
         SoundTable table = this.soundTable;
 
         if (table == null) {
-            table           = SoundTable.load(this.storage);
+            table           = SoundTable.load(this.getStorage());
             this.soundTable = table;
         }
 
@@ -660,7 +630,7 @@ public final class ClientContext implements AutoCloseable {
         PortraitTables tables = this.portraitTables;
 
         if (tables == null) {
-            tables              = PortraitTables.load(this.storage);
+            tables              = PortraitTables.load(this.getStorage());
             this.portraitTables = tables;
         }
 
@@ -677,7 +647,7 @@ public final class ClientContext implements AutoCloseable {
         ObserverProduction production = this.observerProduction;
 
         if (production == null) {
-            production              = ObserverProduction.load(this.storage);
+            production              = ObserverProduction.load(this.getStorage());
             this.observerProduction = production;
         }
 
@@ -702,8 +672,10 @@ public final class ClientContext implements AutoCloseable {
         HdRenderAssets assets = this.hdTilesetAssets;
 
         if (assets == null || this.hdTileset != tileset || assets.getAnimations() != images.getAnimations()) {
+            ContentDefinition content = this.getGameData().getGameDefinition().getContentDefinition();
+
             this.hdTilesetAssets = null;
-            assets               = HdRenderAssets.load(tileset, images.getAnimations());
+            assets               = HdRenderAssets.load(content, tileset, images.getAnimations());
             this.hdTilesetAssets = assets;
             this.hdTileset       = tileset;
         }
@@ -723,7 +695,7 @@ public final class ClientContext implements AutoCloseable {
         InterfaceAssets assets = this.tilesetAssets.get(tileset);
 
         if (assets == null) {
-            assets = InterfaceAssets.load(this.resources, tileset);
+            assets = InterfaceAssets.load(this.getResources(), tileset);
             this.tilesetAssets.put(tileset, assets);
         }
 
@@ -732,21 +704,18 @@ public final class ClientContext implements AutoCloseable {
 
 
     /**
-     * Returns the number of steps of {@link #loadClientData}: the four tables, then one per image the mods add, counted once the game data (the
-     * first step) is loaded.
+     * Returns the number of steps of {@link #loadClientData}: the three tables, then one per image the mods add.
      *
      * @return the number of steps
      */
     public int getClientDataStepCount() {
-        GameData data = this.gameData;
-
-        return TABLE_STEP_COUNT + (data == null ? 0 : data.getAddedGraphics().getImages().size());
+        return TABLE_STEP_COUNT + this.getGameData().getAddedGraphics().getImages().size();
     }
 
     /**
      * Loads one step of the client's locale-independent game data ({@link org.fogofwarlabs.sc4j.scr.client.loading.ClientDataLoadTask} at the
-     * client start); a loaded step is kept. The steps are {@code 0} the game data, {@code 1} the sound table, {@code 2} the portrait tables,
-     * {@code 3} the production panel, then the SD frames of the added images in id order ({@link #getClientDataStepCount()}).
+     * client start); a loaded step is kept. The steps are {@code 0} the sound table, {@code 1} the portrait tables, {@code 2} the production
+     * panel, then the SD frames of the added images in id order ({@link #getClientDataStepCount()}).
      *
      * @param step the step
      * @throws IOException              if the table or the frames are missing or malformed
@@ -754,7 +723,6 @@ public final class ClientContext implements AutoCloseable {
      */
     public void loadClientData(int step) throws IOException {
         switch (step) {
-            case GAME_DATA_STEP -> this.getGameData();
             case SOUND_TABLE_STEP -> this.getSoundTable();
             case PORTRAIT_TABLES_STEP -> this.getPortraitTables();
             case OBSERVER_PRODUCTION_STEP -> this.getObserverProduction();
@@ -831,8 +799,8 @@ public final class ClientContext implements AutoCloseable {
      *         <p>
      *         However, implementers of this interface are strongly encouraged
      *         to make their {@code close} methods idempotent.
-     * @implSpec Closes the music, the audio, image set, cursor, fonts, renderer and resource provider (with its storage) in their existing order. Earlier
-     *         close failures propagate and prevent subsequent cleanup; a storage close failure is logged.
+     * @implSpec Closes the music, the audio, image set, cursor, fonts, renderer and installation (its data and storage) in their existing order.
+     *         Earlier close failures propagate and prevent subsequent cleanup; a storage close failure is logged.
      */
     @Override
     public void close() {
@@ -850,7 +818,7 @@ public final class ClientContext implements AutoCloseable {
         this.interfaceRenderer.close();
 
         try {
-            this.resources.close();
+            this.installation.close();
         } catch (RuntimeException exception) {
             LOGGER.warning("CLIENT STORAGE CLOSE FAILED: " + exception.getMessage());
         }

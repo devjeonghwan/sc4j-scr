@@ -15,6 +15,7 @@ import org.fogofwarlabs.sc4j.scr.content.ScrAddedUnitTypes;
 import org.fogofwarlabs.sc4j.scr.content.ScrContentIds;
 import org.fogofwarlabs.sc4j.scr.content.load.ScrContentImporter;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.*;
+import org.fogofwarlabs.sc4j.scr.data.format.text.TblFile;
 import org.fogofwarlabs.sc4j.scr.game.player.*;
 import org.fogofwarlabs.sc4j.scr.game.state.ContextExpansion;
 import org.fogofwarlabs.sc4j.scr.game.state.GameContextBytes;
@@ -37,6 +38,10 @@ public final class PlayerProgressTestUtils {
     private static final @NotNull AnimationLibrary ANIMATIONS = new AnimationLibrary(
             List.of(), List.of(), List.of(new AnimationSet.Builder(ContentId.of(ScrContentIds.NAMESPACE, "empty")).build())
     );
+    /**
+     * An {@code images.tbl} without strings: its string count only.
+     */
+    private static final byte @NotNull [] EMPTY_IMAGE_NAMES = new byte[Short.BYTES];
     /**
      * The definition of the per-player tables, built once from zeroed DAT tables.
      */
@@ -140,7 +145,8 @@ public final class PlayerProgressTestUtils {
                                    createTable(ImagesDat.createSchema()), createTable(OrdersDat.createSchema()),
                                    createTable(UpgradesDat.createSchema()), createTable(TechdataDat.createSchema()),
                                    createTable(SfxdataDat.createSchema()),
-                                   ANIMATIONS, new ScrAddedUnitTypes(), new ScrAddedGraphics(ANIMATIONS.getSets().getCount()))
+                                   ANIMATIONS, TblFile.parse(EMPTY_IMAGE_NAMES), new ScrAddedUnitTypes(),
+                                   new ScrAddedGraphics(ANIMATIONS.getSets().getCount()))
                     .register(registry);
         } catch (IOException exception) {
             throw Exceptions.newUncheckedIOException(exception);

@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.scr;
 
+import org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition;
+import org.fogofwarlabs.sc4j.engine.content.type.VisualType;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
 import org.fogofwarlabs.sc4j.engine.mod.ModRun;
 import org.fogofwarlabs.sc4j.engine.mod.host.InstanceModSource;
@@ -16,6 +18,9 @@ import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
 import org.fogofwarlabs.sc4j.manifest.version.EngineVersion;
 import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
+import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
+import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.data.format.dat.ImagesDat;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.game.save.SaveGameKind;
 import org.jetbrains.annotations.NotNull;
@@ -34,7 +39,7 @@ import java.util.Map;
 
 /**
  * Tests the SC:R mod's manifest and its installation check, booted by the engine's mod host as the runtime boots it: only the supported
- * StarCraft: Remastered build runs.
+ * StarCraft: Remastered build runs, and the installed data is the content of the run.
  */
 final class ScrModTest {
     private static final @NotNull String BUILD_INFO_HEADER = "Branch!STRING:0|Active!DEC:1|Build Key!HEX:16|Version!STRING:0\n";
@@ -103,27 +108,32 @@ final class ScrModTest {
     void load_should_refuse_unsupported_and_unreadable_installations(@TempDir @NotNull Path directory) throws Exception {
         Path older = createInstallation(directory.resolve("older"), "1.23.9.10756");
         Path unreadable = createInstallation(directory.resolve("unreadable"), "1.23.10.13515");
+        Path empty = createInstallation(directory.resolve("empty"), ScrMod.SUPPORTED_BUILD);
 
         Files.writeString(unreadable.resolve(".build.info"), "Branch!STRING:0\n");
 
         ModException olderFailure = Assertions.assertThrows(ModException.class, () -> openHost(older, directory).close());
         ModException unreadableFailure = Assertions.assertThrows(ModException.class, () -> openHost(unreadable, directory).close());
+        ModException emptyFailure = Assertions.assertThrows(ModException.class, () -> openHost(empty, directory).close());
 
         Assertions.assertTrue(olderFailure.getMessage().contains("1.23.9.10756 in " + older + " is not supported"), olderFailure.getMessage());
         Assertions.assertTrue(unreadableFailure.getMessage().contains("has no readable .build.info"), unreadableFailure.getMessage());
+        Assertions.assertTrue(emptyFailure.getMessage().contains("installation " + empty + " cannot be read"), emptyFailure.getMessage());
     }
 
     @Test
-    void load_should_add_the_build_to_the_identity_and_register_the_client_and_resources(@TempDir @NotNull Path directory) throws Exception {
-        Path installation = createInstallation(directory.resolve("StarCraft"), ScrMod.SUPPORTED_BUILD);
+    @RequiresInstallation
+    void load_should_register_the_build_identity_the_installed_content_the_client_and_resources(@TempDir @NotNull Path directory) throws Exception {
         byte[] buildData = ScrMod.SUPPORTED_BUILD.getBytes(StandardCharsets.UTF_8);
 
-        try (ModHost host = openHost(installation, directory)) {
+        try (ModHost host = openHost(ExternalInput.INSTALLATION.getPath(), directory)) {
             ModRun run = host.getRun();
             ModIdentity expected = ModIdentity.create(EngineVersion.CURRENT, readManifest(), new byte[0], List.of(buildData));
+            ContentDefinition content = run.getGameDefinition().getContentDefinition();
 
             Assertions.assertNotNull(host.findClient(), "the client");
             Assertions.assertArrayEquals(expected.getDataDigest(), run.getIdentity().getDataDigest(), "the build is the identity data");
+            Assertions.assertEquals(ImagesDat.IMAGE_COUNT, content.getTypes(VisualType.KIND).getCount(), "the installed images are the content");
             Assertions.assertInstanceOf(ScrResourceProvider.class, run.getResourceProvider());
             Assertions.assertInstanceOf(LcgRandom.class, run.getGameDefinition().getRandomFactory().create(1L));
             Assertions.assertEquals(1, run.getReplayFormats().size());

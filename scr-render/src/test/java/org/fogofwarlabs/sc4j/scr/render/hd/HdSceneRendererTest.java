@@ -8,8 +8,8 @@ import org.fogofwarlabs.sc4j.scr.data.format.dat.ImagesDat;
 import org.fogofwarlabs.sc4j.scr.data.format.image.AnimFile;
 import org.fogofwarlabs.sc4j.scr.data.format.image.GrpFile;
 import org.fogofwarlabs.sc4j.scr.data.format.text.TblFile;
-import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.render.HiddenContextScenario;
+import org.fogofwarlabs.sc4j.scr.render.RenderInstallationTestUtils;
 import org.fogofwarlabs.sc4j.scr.render.SceneRenderer;
 import org.fogofwarlabs.sc4j.scr.render.WorldRenderer;
 import org.jetbrains.annotations.NotNull;
@@ -145,11 +145,11 @@ final class HdSceneRendererTest {
             Arrays.fill(tiles, TILE);
 
             try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath()); WorldRenderer world = new WorldRenderer(device)) {
-                world.loadMap(ScrResourceProvider.borrow(storage), JUNGLE_TILESET, MAP_TILES, MAP_TILES, tiles);
+                RenderInstallationTestUtils.loadMap(world, storage, JUNGLE_TILESET, MAP_TILES, MAP_TILES, tiles);
                 world.setRenderScaleLimit(HdRenderAssets.Quality.HD2.getScale());
 
-                HdSceneRenderer scene = new HdSceneRenderer(world, HdRenderAssets.load(ScrResourceProvider.borrow(storage), JUNGLE_TILESET,
-                                                                                       HdRenderAssets.Quality.HD2));
+                HdSceneRenderer scene = new HdSceneRenderer(world, RenderInstallationTestUtils.loadHdAssets(storage, JUNGLE_TILESET,
+                                                                                                            HdRenderAssets.Quality.HD2));
 
                 try {
                     Assertions.assertThrows(IOException.class,
@@ -189,11 +189,11 @@ final class HdSceneRendererTest {
             Arrays.fill(tiles, TILE);
 
             try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath()); WorldRenderer world = new WorldRenderer(device)) {
-                world.loadMap(ScrResourceProvider.borrow(storage), JUNGLE_TILESET, MAP_TILES, MAP_TILES, tiles);
+                RenderInstallationTestUtils.loadMap(world, storage, JUNGLE_TILESET, MAP_TILES, MAP_TILES, tiles);
                 world.setRenderScaleLimit(HdRenderAssets.Quality.HD2.getScale());
 
-                HdSceneRenderer scene = new HdSceneRenderer(world, HdRenderAssets.load(ScrResourceProvider.borrow(storage), JUNGLE_TILESET,
-                                                                                       HdRenderAssets.Quality.HD2));
+                HdSceneRenderer scene = new HdSceneRenderer(world, RenderInstallationTestUtils.loadHdAssets(storage, JUNGLE_TILESET,
+                                                                                                            HdRenderAssets.Quality.HD2));
 
                 try {
                     scene.setStreaming(true);
@@ -230,11 +230,11 @@ final class HdSceneRendererTest {
             Arrays.fill(tiles, TILE);
 
             try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath()); WorldRenderer world = new WorldRenderer(device)) {
-                world.loadMap(ScrResourceProvider.borrow(storage), JUNGLE_TILESET, MAP_TILES, MAP_TILES, tiles);
+                RenderInstallationTestUtils.loadMap(world, storage, JUNGLE_TILESET, MAP_TILES, MAP_TILES, tiles);
                 world.setRenderScaleLimit(HdRenderAssets.Quality.HD2.getScale());
 
-                HdSceneRenderer scene = new HdSceneRenderer(world, HdRenderAssets.load(ScrResourceProvider.borrow(storage), JUNGLE_TILESET,
-                                                                                       HdRenderAssets.Quality.HD2));
+                HdSceneRenderer scene = new HdSceneRenderer(world, RenderInstallationTestUtils.loadHdAssets(storage, JUNGLE_TILESET,
+                                                                                                            HdRenderAssets.Quality.HD2));
 
                 scene.close();
 

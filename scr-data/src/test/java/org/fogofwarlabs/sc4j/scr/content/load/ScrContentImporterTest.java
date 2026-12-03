@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.engine.column.IntColumn;
 import org.fogofwarlabs.sc4j.engine.content.definition.MotionProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.UpgradeProperties;
+import org.fogofwarlabs.sc4j.engine.content.definition.VisualProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.WeaponProperties;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentRegistry;
@@ -22,6 +23,7 @@ import org.fogofwarlabs.sc4j.scr.content.table.ScrContentProperties;
 import org.fogofwarlabs.sc4j.scr.content.table.ScrDatBindingUtils;
 import org.fogofwarlabs.sc4j.scr.content.table.ScrDatKind;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.*;
+import org.fogofwarlabs.sc4j.scr.data.format.text.TblFile;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrFlingyTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrImageTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrSpriteTypeView;
@@ -33,7 +35,9 @@ import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Set;
 
@@ -69,6 +73,9 @@ final class ScrContentImporterTest {
     private static final int UPGRADE_MINERALS = 100;
     private static final int UPGRADE_MINERAL_FACTOR = 75;
     private static final int UPGRADE_TIME = 4000;
+    private static final int NAMED_IMAGE = 3;
+    private static final @NotNull String IMAGE_GRP = "zerg\\avenger.grp";
+    private static final @NotNull String IMAGE_SHEET = "grp/unit/zerg/avenger.grp";
     /**
      * The animation library of the empty DAT tables: one set without animations, which every image entry {@code 0} names.
      */
@@ -79,13 +86,40 @@ final class ScrContentImporterTest {
         return schema.parse(new byte[schema.getExpectedSize()]);
     }
 
+    /**
+     * Creates an {@code images.tbl} of strings: the string count, the offset of each string and the strings, each ending with a zero byte.
+     */
+    private static @NotNull TblFile createImageNames(@NotNull String @NotNull ... names) throws IOException {
+        ByteArrayOutputStream strings = new ByteArrayOutputStream();
+        ByteArrayOutputStream file = new ByteArrayOutputStream();
+        int offset = Short.BYTES + names.length * Short.BYTES;
+
+        file.write(names.length);
+        file.write(names.length >>> Byte.SIZE);
+
+        for (String name : names) {
+            byte[] bytes = name.getBytes(StandardCharsets.ISO_8859_1);
+
+            file.write(offset);
+            file.write(offset >>> Byte.SIZE);
+            strings.writeBytes(bytes);
+            strings.write(0);
+
+            offset += bytes.length + 1;
+        }
+
+        file.writeBytes(strings.toByteArray());
+
+        return TblFile.parse(file.toByteArray());
+    }
+
     private static @NotNull ContentDefinition importContent(@NotNull DatTable units, @NotNull DatTable weapons, @NotNull DatTable upgrades) throws IOException {
         ContentRegistry registry = new ContentRegistry();
 
         new ScrContentImporter(units, weapons, createTable(FlingyDat.createSchema()), createTable(SpritesDat.createSchema()),
                                createTable(ImagesDat.createSchema()), createOrders(), upgrades, createTable(TechdataDat.createSchema()),
-                               createTable(SfxdataDat.createSchema()), ANIMATIONS, new ScrAddedUnitTypes(),
-                               new ScrAddedGraphics(ANIMATIONS.getSets().getCount()))
+                               createTable(SfxdataDat.createSchema()), ANIMATIONS, createImageNames(),
+                               new ScrAddedUnitTypes(), new ScrAddedGraphics(ANIMATIONS.getSets().getCount()))
                 .register(registry);
 
         return registry.build();
@@ -263,8 +297,8 @@ final class ScrContentImporterTest {
 
         new ScrContentImporter(createTable(UnitsDat.createSchema()), createTable(WeaponsDat.createSchema()), createTable(FlingyDat.createSchema()),
                                sprites, createTable(ImagesDat.createSchema()), createOrders(), createTable(UpgradesDat.createSchema()),
-                               createTable(TechdataDat.createSchema()), createTable(SfxdataDat.createSchema()), ANIMATIONS, new ScrAddedUnitTypes(),
-                               new ScrAddedGraphics(ANIMATIONS.getSets().getCount()))
+                               createTable(TechdataDat.createSchema()), createTable(SfxdataDat.createSchema()), ANIMATIONS, createImageNames(),
+                               new ScrAddedUnitTypes(), new ScrAddedGraphics(ANIMATIONS.getSets().getCount()))
                 .register(registry);
 
         GameContent game = GameContent.create(registry.build(), ScrContentImporter.PLAYER_COUNT);
@@ -285,6 +319,30 @@ final class ScrContentImporterTest {
 
         Assertions.assertThrows(IllegalArgumentException.class, () -> importContent(units, createTable(WeaponsDat.createSchema()),
                                                                                     createTable(UpgradesDat.createSchema())));
+    }
+
+    @Test
+    void register_should_name_the_grp_of_an_image_and_of_the_base_image_of_an_added_image_as_the_sprite_sheet() throws IOException {
+        DatTable images = createTable(ImagesDat.createSchema());
+        ScrAddedGraphics graphics = new ScrAddedGraphics(ANIMATIONS.getSets().getCount());
+        VisualType imageType = new VisualType(ScrContentIds.of("added image"));
+
+        images.set(ImagesDat.GRAPHICS_FILE, NAMED_IMAGE, 1);
+        graphics.addImage(new ScrAddedImage.Builder(imageType, NAMED_IMAGE, images).build());
+
+        ContentRegistry registry = new ContentRegistry();
+
+        new ScrContentImporter(createTable(UnitsDat.createSchema()), createTable(WeaponsDat.createSchema()), createTable(FlingyDat.createSchema()),
+                               createTable(SpritesDat.createSchema()), images, createOrders(), createTable(UpgradesDat.createSchema()),
+                               createTable(TechdataDat.createSchema()), createTable(SfxdataDat.createSchema()), ANIMATIONS,
+                               createImageNames(IMAGE_GRP), new ScrAddedUnitTypes(), graphics)
+                .register(registry);
+
+        ContentDefinition content = registry.build();
+
+        Assertions.assertEquals(IMAGE_SHEET, content.getDefinition(VisualType.KIND, NAMED_IMAGE).get(VisualProperties.SPRITE_SHEET));
+        Assertions.assertEquals("", content.getDefinition(VisualType.KIND, 0).get(VisualProperties.SPRITE_SHEET));
+        Assertions.assertEquals(IMAGE_SHEET, content.getDefinition(imageType).get(VisualProperties.SPRITE_SHEET));
     }
 
     @Test
@@ -309,7 +367,7 @@ final class ScrContentImporterTest {
 
         new ScrContentImporter(createTable(UnitsDat.createSchema()), createTable(WeaponsDat.createSchema()), flingy, sprites, images, createOrders(),
                                createTable(UpgradesDat.createSchema()), createTable(TechdataDat.createSchema()), createTable(SfxdataDat.createSchema()),
-                               ANIMATIONS, new ScrAddedUnitTypes(), graphics)
+                               ANIMATIONS, createImageNames(), new ScrAddedUnitTypes(), graphics)
                 .register(registry);
 
         ContentDefinition content = registry.build();
@@ -361,8 +419,8 @@ final class ScrContentImporterTest {
 
         new ScrContentImporter(units, weapons, createTable(FlingyDat.createSchema()), createTable(SpritesDat.createSchema()),
                                createTable(ImagesDat.createSchema()), createOrders(), createTable(UpgradesDat.createSchema()),
-                               createTable(TechdataDat.createSchema()), createTable(SfxdataDat.createSchema()), ANIMATIONS, added,
-                               new ScrAddedGraphics(ANIMATIONS.getSets().getCount()))
+                               createTable(TechdataDat.createSchema()), createTable(SfxdataDat.createSchema()), ANIMATIONS, createImageNames(),
+                               added, new ScrAddedGraphics(ANIMATIONS.getSets().getCount()))
                 .register(registry);
 
         ContentDefinition content = registry.build();

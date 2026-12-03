@@ -30,7 +30,8 @@ import java.nio.ByteBuffer;
 
 /**
  * Tests the installation's resources as engine model objects: every unit GRP sheet against its decoded frames, the tileset
- * megatiles, the game fonts and every interface file.
+ * megatiles, the game fonts, every interface file, the files of the storage and the assets of a quality and locale, read and checked without a
+ * raw file copy.
  */
 @RequiresInstallation
 final class ScrResourceProviderTest {
@@ -46,13 +47,16 @@ final class ScrResourceProviderTest {
     private static final int MARINE_IMAGE = 239;
     private static final @NotNull String MARINE_IMAGE_FILE = "239";
     private static final @NotNull String CARBOT_SKIN = "Carbot";
+    private static final @NotNull String IMAGES_DAT = "arr/images.dat";
+    private static final @NotNull String ARROW_CURSOR = "cursor/arrow.dds.grp";
+    private static final @NotNull String ASSET_LOCALE = "enUS";
+    private static final @NotNull String KOREAN_LOCALE = "koKR";
 
     @Test
-    void grp_sheets_match_the_decoded_frames_of_every_unit_grp_and_every_image_has_one() throws IOException {
+    void grp_sheets_match_the_decoded_frames_of_every_unit_grp() throws IOException {
         try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath())) {
             ScrResourceProvider provider = ScrResourceProvider.borrow(storage);
             int grpFiles = 0;
-            int images = 0;
 
             for (String path : storage.getFileNames()) {
                 if (path.startsWith("unit/") && path.endsWith(".grp") && !path.endsWith(".dds.grp") && storage.isLocallyAvailable(path)) {
@@ -61,17 +65,61 @@ final class ScrResourceProviderTest {
                 }
             }
 
-            for (int image = 0; image < ImagesDat.IMAGE_COUNT; image++) {
-                SpriteSheet sheet = provider.load(ResourceTypes.SPRITE_SHEET, ScrResourceKeys.ofImage(image));
-
-                Assertions.assertTrue(sheet.getFrameCount() > 0, "image " + image);
-                images++;
-            }
-
             Assertions.assertTrue(grpFiles > 500, "GRP files " + grpFiles);
-            Assertions.assertEquals(ImagesDat.IMAGE_COUNT, images);
             Assertions.assertThrows(ResourceNotFoundException.class,
                                     () -> provider.load(ResourceTypes.SPRITE_SHEET, ScrResourceKeys.ofImage(ImagesDat.IMAGE_COUNT)));
+            Assertions.assertThrows(ResourceNotFoundException.class, () -> provider.load(ResourceTypes.SPRITE_SHEET, ScrResourceKeys.ofImage(0)));
+        }
+    }
+
+    @Test
+    void files_read_the_storage_and_assets_the_first_available_candidate_of_their_quality() throws IOException {
+        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath())) {
+            ScrResourceProvider provider = ScrResourceProvider.borrow(storage);
+            RawFile images = provider.load(ResourceTypes.FILE, ScrResourceKeys.ofFile(IMAGES_DAT));
+            RawFile cursor = provider.load(ResourceTypes.FILE, ScrResourceKeys.ofAsset(AssetResolver.AssetSet.SD, null, ARROW_CURSOR));
+            ResourceKey missingAsset = ScrResourceKeys.ofAsset(AssetResolver.AssetSet.HD, null, "cursor/none.dds");
+            AssetResolver resolver = new AssetResolver(storage, AssetResolver.AssetSet.SD, "", ASSET_LOCALE);
+
+            Assertions.assertArrayEquals(storage.readFile(IMAGES_DAT), images.getContents());
+            Assertions.assertArrayEquals(storage.readFile(IMAGES_DAT), provider.readFile(IMAGES_DAT));
+            Assertions.assertEquals(IMAGES_DAT, images.getLocation());
+            Assertions.assertArrayEquals(resolver.read(ARROW_CURSOR), cursor.getContents());
+            Assertions.assertEquals(resolver.resolve(ARROW_CURSOR), cursor.getLocation());
+            Assertions.assertThrows(ResourceNotFoundException.class, () -> provider.load(ResourceTypes.FILE, ScrResourceKeys.ofFile("arr/none.dat")));
+            Assertions.assertThrows(ResourceNotFoundException.class, () -> provider.load(ResourceTypes.FILE, missingAsset));
+        }
+    }
+
+    @Test
+    void file_reads_and_checks_match_the_raw_files_without_reading_missing_ones() throws IOException {
+        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath())) {
+            ScrResourceProvider provider = ScrResourceProvider.borrow(storage);
+            ResourceKey cursor = ScrResourceKeys.ofAsset(AssetResolver.AssetSet.SD, null, ARROW_CURSOR);
+            ResourceKey localizedCursor = ScrResourceKeys.ofAsset(AssetResolver.AssetSet.SD, null, KOREAN_LOCALE, ARROW_CURSOR);
+            ResourceKey missingFile = ScrResourceKeys.ofFile("arr/none.dat");
+            ResourceKey missingAsset = ScrResourceKeys.ofAsset(AssetResolver.AssetSet.HD, null, "cursor/none.dds");
+            AssetResolver localized = new AssetResolver(storage, AssetResolver.AssetSet.SD, "", KOREAN_LOCALE);
+            String encodedPath = storage.getFileNames().stream()
+                                        .filter(path -> path.indexOf('(') >= 0 && storage.isLocallyAvailable(path))
+                                        .findFirst()
+                                        .orElseThrow();
+            ResourceKey encodedFile = ScrResourceKeys.ofFile(encodedPath);
+
+            Assertions.assertTrue(provider.containsFile(IMAGES_DAT));
+            Assertions.assertTrue(provider.containsFile(cursor));
+            Assertions.assertFalse(provider.containsFile(missingFile));
+            Assertions.assertFalse(provider.containsFile(missingAsset));
+            Assertions.assertFalse(provider.containsFile(ScrResourceKeys.ofImage(0)));
+            Assertions.assertArrayEquals(provider.load(ResourceTypes.FILE, cursor).getContents(), provider.readFile(cursor));
+            Assertions.assertArrayEquals(provider.readFile(cursor), provider.findFile(cursor));
+            Assertions.assertArrayEquals(localized.readLocalized(ARROW_CURSOR), provider.readFile(localizedCursor));
+            Assertions.assertArrayEquals(storage.readFile(encodedPath), provider.readFile(encodedFile), encodedPath);
+            Assertions.assertEquals(encodedPath, provider.load(ResourceTypes.FILE, encodedFile).getLocation());
+            Assertions.assertNull(provider.findFile(missingFile));
+            Assertions.assertNull(provider.findFile(missingAsset));
+            Assertions.assertThrows(ResourceNotFoundException.class, () -> provider.readFile(missingFile));
+            Assertions.assertThrows(ResourceNotFoundException.class, () -> provider.readFile(missingAsset));
         }
     }
 

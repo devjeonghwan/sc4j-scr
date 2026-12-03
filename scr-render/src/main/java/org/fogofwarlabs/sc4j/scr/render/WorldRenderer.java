@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.scr.render;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.engine.client.render.*;
+import org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
 import org.fogofwarlabs.sc4j.scr.content.ScrAddedGraphics;
 import org.fogofwarlabs.sc4j.scr.data.format.image.AnimFile;
@@ -1443,18 +1444,20 @@ public final class WorldRenderer implements AutoCloseable {
      * A failed asset decode leaves no partially rendered map. The caller retains ownership of the provider.
      *
      * @param resources       the resource provider of the installation, kept open while this map is displayed
+     * @param content         the content definition of the map's game, whose image and unit types the renderer draws
      * @param tileset         the tileset index
      * @param width           the map width in terrain tiles
      * @param height          the map height in terrain tiles
      * @param tileIdentifiers the row-major {@code MTXM} values
      * @throws IOException if a required asset or tile reference is invalid
      */
-    public void loadMap(@NotNull ScrResourceProvider resources, int tileset, int width, int height, int @NotNull [] tileIdentifiers) throws IOException {
+    public void loadMap(@NotNull ScrResourceProvider resources, @NotNull ContentDefinition content,
+                        int tileset, int width, int height, int @NotNull [] tileIdentifiers) throws IOException {
         if (width <= 0 || height <= 0 || (long) width * height > tileIdentifiers.length) {
             throw Exceptions.newIOException("Terrain dimensions exceed the supplied map tiles.");
         }
 
-        RenderAssets loadedAssets = RenderAssets.load(resources, tileset);
+        RenderAssets loadedAssets = RenderAssets.load(resources, content, tileset);
 
         this.flush();
         this.clearMap();

@@ -198,16 +198,20 @@ public final class GameData implements AutoCloseable {
      */
     private final @Nullable GameData installed;
     /**
-     * The definition of the games of the installed data, built on first use ({@link #getGameDefinition()}); always
-     * {@code null} in a game copy.
+     * The definition of the games of the installed data: the run's definition ({@link #setGameDefinition}), or the one built on first use
+     * ({@link #getGameDefinition()}); always {@code null} in a game copy.
      */
     private @Nullable GameDefinition gameDefinition;
     /**
-     * The unit types a mod adds after the native ones, open until the game definition is built; a game copy shares the installed data's.
+     * Whether the content of the installed data is registered in a game definition ({@link #registerContent}).
+     */
+    private boolean contentRegistered;
+    /**
+     * The unit types a mod adds after the native ones, open until the content is registered; a game copy shares the installed data's.
      */
     private final @NotNull ScrAddedUnitTypes addedUnitTypes;
     /**
-     * The images, sprites, flingy entries and scripts a mod adds after the native ones, open until the game definition is built; a game copy
+     * The images, sprites, flingy entries and scripts a mod adds after the native ones, open until the content is registered; a game copy
      * shares the installed data's.
      */
     private final @NotNull ScrAddedGraphics addedGraphics;
@@ -333,11 +337,12 @@ public final class GameData implements AutoCloseable {
                      @NotNull DatTable sfxdata,
                      @NotNull IscriptFile iscript,
                      @NotNull TblFile imagesTbl) {
-        this.storage        = storage;
-        this.installed      = null;
-        this.gameDefinition = null;
-        this.addedUnitTypes = new ScrAddedUnitTypes();
-        this.addedGraphics  = ScrAddedGraphics.create(iscript);
+        this.storage           = storage;
+        this.installed         = null;
+        this.gameDefinition    = null;
+        this.contentRegistered = false;
+        this.addedUnitTypes    = new ScrAddedUnitTypes();
+        this.addedGraphics     = ScrAddedGraphics.create(iscript);
 
         this.units    = units;
         this.weapons  = weapons;
@@ -403,11 +408,12 @@ public final class GameData implements AutoCloseable {
     private GameData(@NotNull GameData base, @NotNull GameContent content) {
         GameData installedData = base.installed == null ? base : base.installed;
 
-        this.storage        = base.storage;
-        this.installed      = installedData;
-        this.gameDefinition = null;
-        this.addedUnitTypes = installedData.addedUnitTypes;
-        this.addedGraphics  = installedData.addedGraphics;
+        this.storage           = base.storage;
+        this.installed         = installedData;
+        this.gameDefinition    = null;
+        this.contentRegistered = false;
+        this.addedUnitTypes    = installedData.addedUnitTypes;
+        this.addedGraphics     = installedData.addedGraphics;
 
         this.units    = ScrDatBindingUtils.bind(ScrDatKind.UNITS, content, installedData.units);
         this.weapons  = ScrDatBindingUtils.bind(ScrDatKind.WEAPONS, content, installedData.weapons);
@@ -538,9 +544,9 @@ public final class GameData implements AutoCloseable {
     }
 
     /**
-     * Returns the unit types a mod adds after the native {@code units.dat} entries. The registration is open until the game definition is built
-     * ({@link #getGameDefinition()}), so a mod adds its types right after loading the data; a game copy returns the installed data's types. A
-     * game copy's unit type table ({@link #getUnitTypes()}) reads them from the ids {@link ScrAddedUnitTypes#FIRST_ID} on.
+     * Returns the unit types a mod adds after the native {@code units.dat} entries. The registration is open until the content is registered
+     * ({@link #registerContent}, {@link #getGameDefinition()}), so a mod adds its types right after loading the data; a game copy returns the
+     * installed data's types. A game copy's unit type table ({@link #getUnitTypes()}) reads them from the ids {@link ScrAddedUnitTypes#FIRST_ID} on.
      *
      * @return the added unit types
      */
@@ -549,10 +555,10 @@ public final class GameData implements AutoCloseable {
     }
 
     /**
-     * Returns the images, sprites, flingy entries and iscript scripts a mod adds after the native ones. The registration is open until the game
-     * definition is built ({@link #getGameDefinition()}), so a mod adds its entries right after loading the data, as it adds its unit types; a game
-     * copy returns the installed data's entries. A game copy's image, sprite and flingy tables read them from the first added id on, and the
-     * iscript of the games ({@link #getIscript()}) holds the added scripts once the definition is built.
+     * Returns the images, sprites, flingy entries and iscript scripts a mod adds after the native ones. The registration is open until the content
+     * is registered ({@link #registerContent}, {@link #getGameDefinition()}), so a mod adds its entries right after loading the data, as it adds
+     * its unit types; a game copy returns the installed data's entries. A game copy's image, sprite and flingy tables read them from the first
+     * added id on, and the iscript of the games ({@link #getIscript()}) holds the added scripts once the content is registered.
      *
      * @return the added graphics
      */
@@ -752,6 +758,13 @@ public final class GameData implements AutoCloseable {
     }
 
     /**
+     * @return the image file names ({@code images.tbl}), the GRP and overlay paths the {@code images.dat} entries name
+     */
+    public @NotNull TblFile getImageNames() {
+        return this.imagesTbl;
+    }
+
+    /**
      * @return the one program of the iscript library
      */
     public @NotNull AnimationProgram getIscriptProgram() {
@@ -775,13 +788,12 @@ public final class GameData implements AutoCloseable {
     }
 
     /**
-     * Returns the definition of the games of the installed data: the SC:R simulation ({@link Game#register}) and the
-     * content imported from the installed DAT tables, the added unit types ({@link #getAddedUnitTypes()}) and the added graphics
-     * ({@link #getAddedGraphics()}), both closed by the build. The installed data builds it once, on first use, after its requirement indices are
-     * built, and first replaces its iscript with the one holding the added scripts; its game copies return the same instance.
+     * Returns the definition of the games of the installed data: the SC:R simulation ({@link Game#register}) and the content of the data
+     * ({@link #registerContent}). It is the run's definition when one is set ({@link #setGameDefinition}); otherwise the installed data builds
+     * one on first use, after its requirement indices are built. Its game copies return the same instance.
      *
      * @return the game definition
-     * @throws IllegalStateException if the added scripts cannot be assembled
+     * @throws IllegalStateException if the content is registered in a definition that is not set yet, or the added scripts cannot be assembled
      */
     public @NotNull GameDefinition getGameDefinition() {
         GameData source = this.installed;
@@ -794,15 +806,71 @@ public final class GameData implements AutoCloseable {
             GameDefinition definition = this.gameDefinition;
 
             if (definition == null) {
-                this.applyAddedScripts();
+                if (this.contentRegistered) {
+                    throw Exceptions.newIllegalStateException("The content is registered in a game definition that is not set yet.");
+                }
 
-                definition = Game.createDefinition(this);
-
+                definition          = Game.createDefinition(this);
                 this.gameDefinition = definition;
             }
 
             return definition;
         }
+    }
+
+    /**
+     * Registers the content of the installed data in an open game definition: the content imported from the installed DAT tables, the added
+     * unit types ({@link #getAddedUnitTypes()}) and the added graphics ({@link #getAddedGraphics()}), both closed by the registration, and the
+     * SC:R per-player and damage layer content ({@link Game#registerContent}). The installed data first replaces its iscript with the one
+     * holding the added scripts. Its games use the definition built from the builder once it is set ({@link #setGameDefinition}).
+     *
+     * @param definition the open definition of the run, with the SC:R simulation registered ({@link Game#register})
+     * @throws IllegalStateException if this is a game copy, the content is registered already, or the added scripts cannot be assembled
+     */
+    public synchronized void registerContent(GameDefinition.@NotNull Builder definition) {
+        if (this.installed != null) {
+            throw Exceptions.newIllegalStateException("A game copy registers no content.");
+        }
+
+        if (this.contentRegistered) {
+            throw Exceptions.newIllegalStateException("The content is registered already.");
+        }
+
+        this.applyAddedScripts();
+
+        Game.registerContent(this, definition.getContent());
+
+        this.contentRegistered = true;
+    }
+
+    /**
+     * Sets the definition of the games of the installed data: the run's definition built from the builder the content was registered in
+     * ({@link #registerContent}). Setting the same definition again changes nothing.
+     *
+     * @param definition the built definition of the run
+     * @throws IllegalStateException    if this is a game copy, or the content is not registered or the games use another definition
+     * @throws IllegalArgumentException if the definition does not hold the animations of the registered content
+     */
+    public synchronized void setGameDefinition(@NotNull GameDefinition definition) {
+        if (this.installed != null) {
+            throw Exceptions.newIllegalStateException("A game copy takes the installed data's definition.");
+        }
+
+        GameDefinition current = this.gameDefinition;
+
+        if (current == definition) {
+            return;
+        }
+
+        if (current != null || !this.contentRegistered) {
+            throw Exceptions.newIllegalStateException("The definition is not built from the registered content of the data.");
+        }
+
+        if (definition.getContentDefinition().getAnimations() != this.iscriptLibrary) {
+            throw Exceptions.newIllegalArgumentException("The definition does not hold the animations of the registered content.");
+        }
+
+        this.gameDefinition = definition;
     }
 
     /**

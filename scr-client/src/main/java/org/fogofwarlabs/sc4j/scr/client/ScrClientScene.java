@@ -19,7 +19,6 @@ import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
 import org.fogofwarlabs.sc4j.scr.client.configuration.InstallLayout;
 import org.fogofwarlabs.sc4j.scr.client.configuration.ScrLaunchOptions;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrTextPresenter;
-import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -43,18 +42,16 @@ public final class ScrClientScene implements ClientScene {
      *
      * @param client        the engine client
      * @param clientRoot    the client root: the mod's storage folder
-     * @param installation  the StarCraft: Remastered installation of the mod's settings
+     * @param installation  the opened StarCraft: Remastered installation of the mod's settings, which the client context reads and closes
      * @param locale        the installed locale the mod's settings chose
-     * @param resources     the mod's resource provider
      * @param textPresenter how the client shows map texts and the texts of other players
      * @param build         the run's build identity, which the desync dumps of network games name
      * @return the created {@link ScrClientScene} instance
      * @throws ModException if the launch request names a game to join (the SC:R client joins games from its multiplayer menus), the
      *                      installation or the locale is no value of its launch option, or the client folders cannot be prepared
      */
-    public static @NotNull ScrClientScene create(@NotNull SceneClient client, @NotNull Path clientRoot, @NotNull Path installation,
-                                                 @NotNull String locale, @NotNull ScrResourceProvider resources,
-                                                 @NotNull ScrTextPresenter textPresenter, @NotNull String build) throws ModException {
+    public static @NotNull ScrClientScene create(@NotNull SceneClient client, @NotNull Path clientRoot, @NotNull ScrInstallation installation,
+                                                 @NotNull String locale, @NotNull ScrTextPresenter textPresenter, @NotNull String build) throws ModException {
         LaunchRequest request = client.getLaunchRequest();
 
         if (request.getJoin() != null) {
@@ -65,7 +62,7 @@ public final class ScrClientScene implements ClientScene {
         Map<String, Object> savedValues = new LinkedHashMap<>();
         SettingValues launchOptions;
 
-        savedValues.put(ScrLaunchOptions.DATA.getName(), installation.toString());
+        savedValues.put(ScrLaunchOptions.DATA.getName(), installation.getDirectory().toString());
         savedValues.put(ScrLaunchOptions.LOCALE.getName(), locale);
         savedValues.putAll(request.getOptions().toSavedValues());
 
@@ -80,7 +77,7 @@ public final class ScrClientScene implements ClientScene {
         Main main;
 
         try {
-            main = Main.create(client.getPlatform(), client.getRun(), InstallLayout.of(clientRoot), resources, beaconLink, textPresenter, build,
+            main = Main.create(client.getPlatform(), client.getRun(), InstallLayout.of(clientRoot), installation, beaconLink, textPresenter, build,
                                launchOptions, replay == null ? null : replay.getFile());
         } catch (IOException exception) {
             throw ModException.create(exception, "The SC:R client cannot prepare its folders below {0}: {1}", clientRoot, exception.getMessage());

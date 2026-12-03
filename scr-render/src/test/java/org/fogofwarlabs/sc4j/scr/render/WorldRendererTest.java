@@ -5,7 +5,6 @@ import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
-import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Assumptions;
@@ -114,9 +113,9 @@ final class WorldRendererTest {
                 Assertions.assertThrows(IllegalStateException.class, () -> renderer.getUnitImageIndex(marine));
                 Assertions.assertThrows(IllegalStateException.class, () -> renderer.getUnitFrameCount(marine));
 
-                RenderAssets assets = RenderAssets.load(ScrResourceProvider.borrow(storage), BADLANDS_TILESET);
+                RenderAssets assets = RenderInstallationTestUtils.loadAssets(storage, BADLANDS_TILESET);
 
-                renderer.loadMap(ScrResourceProvider.borrow(storage), BADLANDS_TILESET, 1, 1, new int[]{TILE});
+                RenderInstallationTestUtils.loadMap(renderer, storage, BADLANDS_TILESET, 1, 1, new int[]{TILE});
 
                 int marineImageIndex = assets.getUnitImage(marine);
                 int marineFrameCount = assets.getImageFrameCount(marineImageIndex);
@@ -148,7 +147,7 @@ final class WorldRendererTest {
 
                 Assertions.assertFalse(renderer.isPaletteGrayscale(), "no gray before a map is loaded");
 
-                renderer.loadMap(ScrResourceProvider.borrow(storage), BADLANDS_TILESET, 1, 1, new int[]{TILE});
+                RenderInstallationTestUtils.loadMap(renderer, storage, BADLANDS_TILESET, 1, 1, new int[]{TILE});
                 renderer.setRenderScaleLimit(HD_SCALE_LIMIT);
                 renderer.setPaletteGrayscale(true);
 
@@ -162,7 +161,7 @@ final class WorldRendererTest {
                 Assertions.assertFalse(renderer.isPaletteGrayscale(), "the resume clears the gray");
 
                 renderer.setPaletteGrayscale(true);
-                renderer.loadMap(ScrResourceProvider.borrow(storage), JUNGLE_TILESET, 1, 1, new int[]{TILE});
+                RenderInstallationTestUtils.loadMap(renderer, storage, JUNGLE_TILESET, 1, 1, new int[]{TILE});
 
                 Assertions.assertFalse(renderer.isPaletteGrayscale(), "a new map starts without the gray");
             }
@@ -176,12 +175,12 @@ final class WorldRendererTest {
 
         HiddenContextScenario.run(SIZE, SIZE, "Frozen image verification", device -> {
             try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath()); WorldRenderer renderer = new WorldRenderer(device)) {
-                RenderAssets assets = RenderAssets.load(ScrResourceProvider.borrow(storage), BADLANDS_TILESET);
+                RenderAssets assets = RenderInstallationTestUtils.loadAssets(storage, BADLANDS_TILESET);
                 int[] tiles = new int[MAP_TILES * MAP_TILES];
 
                 Arrays.fill(tiles, TILE);
                 Assertions.assertThrows(IllegalStateException.class, () -> renderer.getFrozenCenterY(0, 0, UNLOADED_FROZEN_TOP));
-                renderer.loadMap(ScrResourceProvider.borrow(storage), BADLANDS_TILESET, MAP_TILES, MAP_TILES, tiles);
+                RenderInstallationTestUtils.loadMap(renderer, storage, BADLANDS_TILESET, MAP_TILES, MAP_TILES, tiles);
 
                 int image = assets.getUnitImage(ScrUnitIds.TERRAN_MARINE);
 
@@ -235,7 +234,7 @@ final class WorldRendererTest {
             try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath()); WorldRenderer renderer = new WorldRenderer(device)) {
                 int center = TerrainTileset.TILE_SIZE / 2;
 
-                renderer.loadMap(ScrResourceProvider.borrow(storage), JUNGLE_TILESET, 1, 1, new int[]{TILE});
+                RenderInstallationTestUtils.loadMap(renderer, storage, JUNGLE_TILESET, 1, 1, new int[]{TILE});
                 renderer.beginFrame(SIZE, SIZE, TerrainTileset.TILE_SIZE, TerrainTileset.TILE_SIZE, 0, 0, 1);
                 Assertions.assertThrows(IOException.class,
                                         () -> renderer.drawGlowImage(UNLIT_IMAGE, 0, center, center, false),
@@ -253,7 +252,7 @@ final class WorldRendererTest {
 
         HiddenContextScenario.run(WIDTH, HEIGHT, "Shadow stacking verification", device -> {
             try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath()); WorldRenderer renderer = new WorldRenderer(device)) {
-                renderer.loadMap(ScrResourceProvider.borrow(storage), JUNGLE_TILESET, 1, 1, new int[]{TILE});
+                RenderInstallationTestUtils.loadMap(renderer, storage, JUNGLE_TILESET, 1, 1, new int[]{TILE});
 
                 // An EUD map plays frames 425 + 17n on the Kakaru image.
                 int frames = renderer.getImageFrameCount(KAKARU);

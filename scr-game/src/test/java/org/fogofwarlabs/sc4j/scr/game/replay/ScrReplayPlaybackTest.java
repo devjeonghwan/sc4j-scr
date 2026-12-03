@@ -5,8 +5,8 @@ import org.fogofwarlabs.sc4j.engine.game.GameFactory;
 import org.fogofwarlabs.sc4j.engine.session.ReplayPlayer;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.core.test.golden.GoldenValues;
-import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
+import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.state.GameSetup;
 import org.fogofwarlabs.sc4j.scr.game.test.GameResourcesExtension;
 import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
@@ -42,8 +42,8 @@ final class ScrReplayPlaybackTest {
      */
     private static final @NotNull GameFactory GAMES = setup -> Game.create(setup.getOptions().get(GameSetup.OPTION)).getEngineGame();
 
-    private static @NotNull GamePlayback readPlayback(@NotNull ScrResourceProvider provider, @NotNull Path source) throws Exception {
-        GamePlayback playback = new ScrReplayFormat(provider).readPlayback(Files.readAllBytes(source));
+    private static @NotNull GamePlayback readPlayback(@NotNull GameData installed, @NotNull Path source) throws Exception {
+        GamePlayback playback = new ScrReplayFormat(installed).readPlayback(Files.readAllBytes(source));
 
         Assertions.assertNotNull(playback);
 
@@ -72,19 +72,17 @@ final class ScrReplayPlaybackTest {
         Path source = GameTestResources.getPath(GameTestResources.REPLAY_PVP_FORTRESS);
         GoldenValues expected = resources.getReplayRun(source).getEndValues();
 
-        try (ScrResourceProvider provider = ScrResourceProvider.open(resources.getGamePath())) {
-            GamePlayback playback = readPlayback(provider, source);
-            ReplayPlayer first = playback.createPlayer(GAMES, ReplayPlayer.DEFAULT_SNAPSHOT_INTERVAL);
-            ReplayPlayer second = playback.createPlayer(GAMES, ReplayPlayer.DEFAULT_SNAPSHOT_INTERVAL);
+        GamePlayback playback = readPlayback(resources.getGameData(), source);
+        ReplayPlayer first = playback.createPlayer(GAMES, ReplayPlayer.DEFAULT_SNAPSHOT_INTERVAL);
+        ReplayPlayer second = playback.createPlayer(GAMES, ReplayPlayer.DEFAULT_SNAPSHOT_INTERVAL);
 
-            Assertions.assertNotSame(first.getSimulation().getGame(), second.getSimulation().getGame());
+        Assertions.assertNotSame(first.getSimulation().getGame(), second.getSimulation().getGame());
 
-            playToEnd(first);
-            assertEndValues(expected, first);
+        playToEnd(first);
+        assertEndValues(expected, first);
 
-            playToEnd(second);
-            assertEndValues(expected, second);
-        }
+        playToEnd(second);
+        assertEndValues(expected, second);
     }
 
     @ExtendWith(GameResourcesExtension.class)
@@ -93,31 +91,29 @@ final class ScrReplayPlaybackTest {
         Path source = GameTestResources.getPath(GameTestResources.REPLAY_PVP_FORTRESS);
         GoldenValues expected = resources.getReplayRun(source).getEndValues();
 
-        try (ScrResourceProvider provider = ScrResourceProvider.open(resources.getGamePath())) {
-            ReplayPlayer player = readPlayback(provider, source).createPlayer(GAMES, ReplayPlayer.DEFAULT_SNAPSHOT_INTERVAL);
-            List<org.fogofwarlabs.sc4j.engine.game.Game> previousGames = new ArrayList<>();
+        ReplayPlayer player = readPlayback(resources.getGameData(), source).createPlayer(GAMES, ReplayPlayer.DEFAULT_SNAPSHOT_INTERVAL);
+        List<org.fogofwarlabs.sc4j.engine.game.Game> previousGames = new ArrayList<>();
 
-            player.addListener(new ReplayPlayer.Listener() {
-                @Override
-                public void onRestarted(@NotNull ReplayPlayer restarted, org.fogofwarlabs.sc4j.engine.game.@NotNull Game previousGame) {
-                    previousGames.add(previousGame);
-                }
-            });
+        player.addListener(new ReplayPlayer.Listener() {
+            @Override
+            public void onRestarted(@NotNull ReplayPlayer restarted, org.fogofwarlabs.sc4j.engine.game.@NotNull Game previousGame) {
+                previousGames.add(previousGame);
+            }
+        });
 
-            Assertions.assertTrue(player.canSeekBack());
+        Assertions.assertTrue(player.canSeekBack());
 
-            player.seek(SEEK_FROM_TICK);
+        player.seek(SEEK_FROM_TICK);
 
-            org.fogofwarlabs.sc4j.engine.game.Game firstGame = player.getSimulation().getGame();
+        org.fogofwarlabs.sc4j.engine.game.Game firstGame = player.getSimulation().getGame();
 
-            player.seek(SEEK_TO_TICK);
+        player.seek(SEEK_TO_TICK);
 
-            Assertions.assertEquals(List.of(firstGame), previousGames);
-            Assertions.assertNotSame(firstGame, player.getSimulation().getGame());
-            Assertions.assertEquals(SEEK_TO_TICK, player.getTick());
+        Assertions.assertEquals(List.of(firstGame), previousGames);
+        Assertions.assertNotSame(firstGame, player.getSimulation().getGame());
+        Assertions.assertEquals(SEEK_TO_TICK, player.getTick());
 
-            playToEnd(player);
-            assertEndValues(expected, player);
-        }
+        playToEnd(player);
+        assertEndValues(expected, player);
     }
 }

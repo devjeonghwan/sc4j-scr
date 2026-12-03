@@ -6,7 +6,7 @@ import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.engine.client.render.Texture;
 import org.fogofwarlabs.sc4j.engine.client.text.GlyphAtlas;
 import org.fogofwarlabs.sc4j.engine.client.text.TextColorHook;
-import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
+import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.render.OverlayPass;
 import org.fogofwarlabs.sc4j.scr.render.RenderAssets;
 import org.fogofwarlabs.sc4j.scr.render.WorldRenderer;
@@ -637,24 +637,25 @@ public final class TrueTypeText implements AutoCloseable {
     /**
      * Creates a {@link TrueTypeText} instance with the face chains of the four font slots of the game set.
      *
-     * @param storage  the installed game storage
-     * @param renderer the interface renderer that owns glyph textures
+     * @param resources the resource provider of the installation, which the faces and the {@code .fnt} files are read from
+     * @param renderer  the interface renderer that owns glyph textures
      * @throws IOException if a Latin font is missing or malformed
      */
-    public TrueTypeText(@NotNull CascStorage storage, @NotNull InterfaceRenderer renderer) throws IOException {
-        this(storage, renderer, false, List.of());
+    public TrueTypeText(@NotNull ScrResourceProvider resources, @NotNull InterfaceRenderer renderer) throws IOException {
+        this(resources, renderer, false, List.of());
     }
 
     /**
      * Creates a {@link TrueTypeText} instance with the face chains of the four font slots of the game set or the glue set.
      *
-     * @param storage         the installed game storage
+     * @param resources       the resource provider of the installation, which the faces and the {@code .fnt} files are read from
      * @param renderer        the interface renderer that owns glyph textures
      * @param glue            whether the glue (menu) set is loaded
      * @param fontDirectories the permitted machine-wide font directories in search order
      * @throws IOException if a Latin font is missing or malformed
      */
-    public TrueTypeText(@NotNull CascStorage storage, @NotNull InterfaceRenderer renderer, boolean glue, @NotNull List<Path> fontDirectories) throws IOException {
+    public TrueTypeText(@NotNull ScrResourceProvider resources, @NotNull InterfaceRenderer renderer, boolean glue,
+                        @NotNull List<Path> fontDirectories) throws IOException {
         this.renderer = renderer;
 
         this.atlas  = new GlyphAtlas(renderer.getDevice());
@@ -678,10 +679,10 @@ public final class TrueTypeText implements AutoCloseable {
 
         // A face that cannot be loaded closes the text, which releases the faces loaded before it.
         try {
-            this.loadChains(storage, glue);
+            this.loadChains(resources, glue);
 
             if (glue) {
-                this.loadWebFaces(storage, List.copyOf(fontDirectories));
+                this.loadWebFaces(resources, List.copyOf(fontDirectories));
             }
         } catch (IOException | RuntimeException exception) {
             this.close();
@@ -1354,14 +1355,14 @@ public final class TrueTypeText implements AutoCloseable {
     }
 
 
-    private void loadChains(@NotNull CascStorage storage, boolean glue) throws IOException {
+    private void loadChains(@NotNull ScrResourceProvider resources, boolean glue) throws IOException {
         Map<String, Face> loaded = new HashMap<>();
         String[] fonts = glue ? GLUE_FNT : GAME_FNT;
         int[][] points = glue ? GLUE_POINTS : GAME_POINTS;
 
         for (int slot = 0; slot < FONT_SLOT_COUNT; slot++) {
             Entry[] chain = new Entry[FILES.length];
-            byte[] fontData = storage.readFile("font/" + fonts[slot] + ".fnt");
+            byte[] fontData = resources.readFile("font/" + fonts[slot] + ".fnt");
             int maximumHeight = fontData.length > InterfaceFont.MAXIMUM_HEIGHT_OFFSET ? fontData[InterfaceFont.MAXIMUM_HEIGHT_OFFSET] & BYTE_MASK : 0;
 
             for (int language = 0; language < FILES.length; language++) {
@@ -1370,7 +1371,7 @@ public final class TrueTypeText implements AutoCloseable {
                 Face face = loaded.get(file);
 
                 if (face == null) {
-                    if (!storage.hasFile(file)) {
+                    if (!resources.containsFile(file)) {
                         if (language == LATIN) {
                             throw Exceptions.newIOException("Missing font {0}", file);
                         }
@@ -1378,7 +1379,7 @@ public final class TrueTypeText implements AutoCloseable {
                         continue;
                     }
 
-                    face = new Face(storage.readFile(file));
+                    face = new Face(resources.readFile(file));
                     loaded.put(file, face);
                     this.faces.add(face);
                 }
@@ -1393,15 +1394,15 @@ public final class TrueTypeText implements AutoCloseable {
         }
     }
 
-    private void loadWebFaces(@NotNull CascStorage storage, @NotNull List<Path> fontDirectories) throws IOException {
+    private void loadWebFaces(@NotNull ScrResourceProvider resources, @NotNull List<Path> fontDirectories) throws IOException {
         String[] webFiles = {WEB_REGULAR, WEB_EXTENDED};
 
         for (int index = 0; index < webFiles.length; index++) {
-            if (!storage.hasFile(webFiles[index])) {
+            if (!resources.containsFile(webFiles[index])) {
                 continue;
             }
 
-            this.webFaces[index] = new Face(storage.readFile(webFiles[index]));
+            this.webFaces[index] = new Face(resources.readFile(webFiles[index]));
             this.faces.add(this.webFaces[index]);
         }
 
@@ -1409,8 +1410,8 @@ public final class TrueTypeText implements AutoCloseable {
 
         if (system != null) {
             this.webFaces[WEB_HANGUL_FACE] = new Face(Files.readAllBytes(system));
-        } else if (storage.hasFile(WEB_GLOBAL)) {
-            this.webFaces[WEB_HANGUL_FACE] = new Face(storage.readFile(WEB_GLOBAL));
+        } else if (resources.containsFile(WEB_GLOBAL)) {
+            this.webFaces[WEB_HANGUL_FACE] = new Face(resources.readFile(WEB_GLOBAL));
         }
 
         if (this.webFaces[WEB_HANGUL_FACE] != null) {
