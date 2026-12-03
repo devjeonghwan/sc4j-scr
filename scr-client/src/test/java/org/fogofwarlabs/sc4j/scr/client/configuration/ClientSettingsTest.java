@@ -55,7 +55,7 @@ final class ClientSettingsTest {
             "maps.compatibility", true
     );
 
-    private static final int WRITTEN_FRAME_RATE_LIMIT = 300;
+    private static final int WRITTEN_FRAME_RATE_LIMIT = 240;
     private static final int WRITTEN_TIP_NUMBER = 101;
     private static final int WRITTEN_SOUND_EFFECTS_VOLUME = 35;
     private static final int WRITTEN_GAME_SPEED = 6;
@@ -110,7 +110,8 @@ final class ClientSettingsTest {
         Assertions.assertEquals(DOUBLE_SPEED_INDEX, settings.getSpeedIndex());
         Assertions.assertEquals("koKR", settings.getLocale());
         Assertions.assertEquals(Boolean.TRUE, settings.getMapCompatibility());
-        Assertions.assertNull(settings.getGameSpeed(), "an option without a value keeps the client's default");
+        Assertions.assertEquals(ClientOptions.DEFAULT_GAME_SPEED, settings.getGameSpeed(), "an option without a saved value has its default");
+        Assertions.assertNull(settings.getCreateGame().get("type"), "an option without a default holds no value until one is chosen");
     }
 
     @Test
@@ -119,13 +120,13 @@ final class ClientSettingsTest {
 
         store.write("createGame.type", WRITTEN_GAME_TYPE);
         store.write("createGame.speed", WRITTEN_GAME_SPEED);
-        store.write("graphics.renderer", "hd");
-        store.write("graphics.hdLighting", true);
+        store.write("graphics.renderer", "hd2");
+        store.write("graphics.hdLighting", false);
         store.write("graphics.fpsLimit", WRITTEN_FRAME_RATE_LIMIT);
         store.write("game.gameSpeed", WRITTEN_GAME_SPEED);
         store.write("game.tipNumber", WRITTEN_TIP_NUMBER);
-        store.write("game.consoleSplit", true);
-        store.write("audio.set", "remastered");
+        store.write("game.consoleSplit", false);
+        store.write("audio.set", "classic");
         store.write("audio.sfxVolume", WRITTEN_SOUND_EFFECTS_VOLUME);
         store.write("audio.musicEnabled", false);
         store.write(OptionStore.VSYNC, "adaptive");
@@ -149,13 +150,13 @@ final class ClientSettingsTest {
         settings.applyTo(interfaceSettings);
         settings.applyTo(sound);
 
-        Assertions.assertEquals(HdRenderAssets.Quality.HD, settings.getRendererQuality());
-        Assertions.assertEquals(Boolean.TRUE, settings.getHdLighting());
+        Assertions.assertEquals(HdRenderAssets.Quality.HD2, settings.getRendererQuality());
+        Assertions.assertEquals(Boolean.FALSE, settings.getHdLighting());
         Assertions.assertEquals(WRITTEN_FRAME_RATE_LIMIT, graphics.getFrameRateLimit());
         Assertions.assertEquals(WRITTEN_GAME_SPEED, settings.getGameSpeed());
         Assertions.assertEquals(WRITTEN_TIP_NUMBER, interfaceSettings.getTipNumber());
-        Assertions.assertTrue(interfaceSettings.isConsoleSplit());
-        Assertions.assertEquals(SoundPathResolver.AudioSet.REMASTERED, settings.getAudioSet());
+        Assertions.assertFalse(interfaceSettings.isConsoleSplit());
+        Assertions.assertEquals(SoundPathResolver.AudioSet.CLASSIC, settings.getAudioSet());
         Assertions.assertEquals(WRITTEN_SOUND_EFFECTS_VOLUME, sound.getSoundEffectsVolume());
         Assertions.assertFalse(sound.isMusicEnabled());
         Assertions.assertEquals(WRITTEN_GAME_TYPE, settings.getCreateGame().get("type"));

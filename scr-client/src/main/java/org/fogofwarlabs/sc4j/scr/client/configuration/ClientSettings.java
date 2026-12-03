@@ -21,9 +21,12 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Reads the client's options from the run's options ({@link ScrOptions#SCHEMA}) and applies only the values they hold to the live option objects:
- * the SC:R keys and what they mean. The schema checks each value's type and range. Launch options take precedence. The client writes chosen
- * values with {@link ScrOptions#set} and saves them with the run's settings.
+ * Reads the client's options from the run's options ({@link ScrOptions#SCHEMA}) and applies only the values they hold, saved or their defaults,
+ * to the live option objects: the SC:R keys and what they mean. The schema checks each value's type and range. Launch options take precedence.
+ * The client writes chosen values with {@link ScrOptions#set} and saves them with the run's settings.
+ * <p>
+ * An option is absent when the options hold no value of it: an option without a default until one is chosen, or an option whose value was
+ * removed ({@link SettingValues#set} with {@code null}). The client then keeps the value it starts from.
  */
 public final class ClientSettings {
     private static final @NotNull String NO_HOTKEYS_CHOICE = "$nohotkeys";

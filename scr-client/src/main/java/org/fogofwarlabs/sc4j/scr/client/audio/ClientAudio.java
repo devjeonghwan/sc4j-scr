@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.audio;
 
+import org.fogofwarlabs.sc4j.engine.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.client.audio.AudioBus;
 import org.fogofwarlabs.sc4j.engine.client.audio.AudioMixer;
 import org.fogofwarlabs.sc4j.engine.client.audio.SoundDecoder;
@@ -8,7 +9,8 @@ import org.jetbrains.annotations.NotNull;
 /**
  * Holds the SC:R mixer groups on the engine client's {@link AudioMixer}: the master bus (every sound; cinematic audio plays on it alone), the music
  * bus and the sound effects bus (game, interface, glue and trigger sounds). Percentage volumes become linear gains within a group. The mixer is the
- * engine client's ({@code SceneClient.getAudio()}), one device for the engine and the client, which the client shell closes.
+ * engine client's ({@link SceneClient#getAudio()}), one device for the engine and the client, which the client shell closes; the engine client
+ * sets the master gain from its sound volume and the audio fade the client sets ({@link SceneClient#setAudioFade}).
  * <p>
  * The group gains follow the client's {@link SoundSettings} from the start: the audio opens at the saved sound effect gain and the music
  * created on it at the saved music volume, before any sound plays.
@@ -76,7 +78,8 @@ public final class ClientAudio {
     }
 
     /**
-     * @return the master bus: every sound, and alone the cinematic audio
+     * @return the master bus: every sound, and alone the cinematic audio; the engine client sets its gain (the sound volume times the audio
+     *         fade)
      */
     public @NotNull AudioBus getMasterBus() {
         return this.mixer.getMasterBus();
