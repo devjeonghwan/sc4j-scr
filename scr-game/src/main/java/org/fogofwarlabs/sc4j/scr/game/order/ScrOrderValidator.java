@@ -2,33 +2,62 @@ package org.fogofwarlabs.sc4j.scr.game.order;
 
 import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
+import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
+import org.fogofwarlabs.sc4j.engine.order.OrderResolver;
 import org.fogofwarlabs.sc4j.engine.order.OrderTarget;
 import org.fogofwarlabs.sc4j.engine.order.OrderValidator;
 import org.fogofwarlabs.sc4j.scr.content.ScrNativeIds;
-import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
-import org.fogofwarlabs.sc4j.scr.content.ScrTechIds;
-import org.fogofwarlabs.sc4j.scr.data.type.ScrOrderTypeView;
-import org.fogofwarlabs.sc4j.scr.game.production.ScrRequirementResult;
-import org.fogofwarlabs.sc4j.scr.game.production.ScrRequirementSystem;
+import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandIds;
+import org.fogofwarlabs.sc4j.scr.game.replay.ScrCommandType;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * The SC:R order validator ({@link OrderValidator}): the refusals of the native explicit order command ({@link UnitCommands#order}) for one
- * unit, in the order the command tests them. A target point outside the map and an order the command excludes (Die, the construction and
- * harvest steps and the other orders the game gives its units itself) are refused for every unit. The requirement script for the unit's owner
- * refuses with its requirement result: the technology-use script of an order that uses a technology
- * ({@link ScrRequirementSystem#checkTechnologyUse}), otherwise the order's script ({@link ScrRequirementSystem#checkOrder}). A unit target that
- * is the unit itself is refused unless the order may target its own unit ({@link UnitOrderEligibility#canTargetSelf}), a unit that launches a
- * nuke takes no order, and a unit without a right-click action takes only the rally point orders, Recharge Shields and the bunker pickup. A
- * queued order must be one {@code orders.dat} lets queue.
+ * The SC:R order validator ({@link OrderValidator}): the refusals of the native command that carries an order, in the order the command tests
+ * them. The native commands test their units by different rules, so the validator tells them apart by the command of the request
+ * ({@link ActionRequest#findCommand()}, an {@link ScrCommandType}) and applies the command's rules for one unit ({@link UnitCommands}), for the
+ * request's player.
  * <p>
- * The order the command gives a unit for the requested one (a Medic's heal-move, the attack order of {@code AttackDefault}) and the group
- * destination of a point order are the command's choices, not checks of this validator.
+ * A command request carries the order the command requests, and the validator chooses each unit's order from it as the command does, so a preview
+ * of the command with its requested order ({@link OrderResolver#REQUESTED}) gets the verdict the command gives the unit:
+ * <ul>
+ *     <li>The explicit order command refuses a target point outside the map and an order the command excludes for every unit
+ *     ({@link UnitCommands#checkCommandTarget}), then tests the unit for the requested order ({@link UnitCommands#checkExplicitOrder}): a
+ *     destroyed unit, the requirement or technology-use script, an own unit target, a nuke launch, a unit without a right-click action, and
+ *     {@code AttackDefault} for a unit type without attack order. The command gives an order that {@code orders.dat} does not let queue without
+ *     queueing it.</li>
+ *     <li>Stop runs no requirement script ({@link UnitCommands#checkStop}).</li>
+ *     <li>Hold Position and Return Cargo test the order the command gives the unit for the requested one: the hold-position order of its base type
+ *     ({@link UnitCommands#checkHoldPosition}) and the return order of its load ({@link UnitCommands#checkReturnCargo}). Nothing runs the
+ *     requirement script alone ({@link UnitCommands#checkNothing}).</li>
+ *     <li>The right click chooses each unit's order from its right-click class before it tests the unit, so its check takes the order given as
+ *     the unit's order ({@link UnitCommands#checkRightClickOrder}).</li>
+ *     <li>Any other request, such as a computer player's action without command, gets the native order rules ({@link #checkNative}).</li>
+ * </ul>
+ * <p>
+ * An order target's operand must be a unit type: the target unit type of the order ({@link ScrOrderSystem#findOrderOperand}). The group
+ * destination of a point order is the command's choice, not a check of this validator.
  */
 public final class ScrOrderValidator implements OrderValidator {
+    /**
+     * The command id of a request that no native command carries.
+     */
+    private static final int NO_NATIVE_COMMAND = -1;
+
+    /**
+     * Returns the type byte of the native command that carries a request.
+     *
+     * @param request the request
+     * @return the command type byte, or {@link #NO_NATIVE_COMMAND} if no native command carries the request
+     */
+    private static int findNativeCommandId(@NotNull ActionRequest request) {
+        return request.findCommand() instanceof ScrCommandType<?> command ? command.getId() : NO_NATIVE_COMMAND;
+    }
+
+
     private final @NotNull Game game;
 
     /**
@@ -43,27 +72,49 @@ public final class ScrOrderValidator implements OrderValidator {
     /**
      * Checks whether a unit may take an order now.
      * <p>
-     * The native order rules decide ({@link #checkNative}); they are the same for every request, so a preview, a command and an action the game
-     * takes for the player get the same verdict.
+     * The rules of the native command that carries the request decide, for the request's player (see the class description); a request without
+     * native command gets the native order rules ({@link #checkNative}). An operand of another kind than a unit type is refused.
      *
      * @param request   the request of the order: the issuing player, the command that carries it and whether it is a preview
      * @param unit      the unit
-     * @param orderType the order type
+     * @param orderType the order type, for a command request the order the command requests
      * @param target    what the order is aimed at, with its operand
      * @param queued    whether the order is appended after the unit's orders instead of replacing them
-     * @return {@link ActionVerdict#ALLOWED} if the unit may take the order, else the refusal of the native order rules ({@link #checkNative})
-     * @throws IllegalArgumentException if a unit is not an SC:R unit
+     * @return {@link ActionVerdict#ALLOWED} if the unit may take the order, {@link ActionVerdict#INVALID_TARGET} for an operand that is not a unit
+     *         type, else the refusal of the command's rules
+     * @throws IllegalArgumentException if a unit is not an SC:R unit or the base type of a unit is no unit type
      * @throws NullPointerException     if the world was built without game data
      */
     @Override
     public @NotNull ActionVerdict check(@NotNull ActionRequest request, org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit,
                                         @NotNull OrderType orderType, @NotNull OrderTarget target, boolean queued) {
-        return this.checkNative(unit, orderType, target, queued);
+        ContentType operand = target.getOperand();
+
+        if (operand != null && operand.getKind() != UnitType.KIND) {
+            return ActionVerdict.INVALID_TARGET;
+        }
+
+        UnitCommands commands = this.game.getUnitCommands();
+        Unit scrUnit = Unit.of(unit);
+        int owner = request.getPlayer().getIndex();
+        int orderId = ScrNativeIds.toNative(this.game.getEngineGame().getContent().getDefinition(), orderType);
+
+        return switch (findNativeCommandId(request)) {
+            case ReplayCommandIds.TARGETED_ORDER, ReplayCommandIds.TARGETED_ORDER_121 -> this.checkOrderCommand(scrUnit, orderId, owner, target);
+            case ReplayCommandIds.STOP -> commands.checkStop(scrUnit, owner);
+            case ReplayCommandIds.HOLD_POSITION -> commands.checkHoldPosition(scrUnit, owner);
+            case ReplayCommandIds.ORDER_NOTHING -> commands.checkNothing(scrUnit, owner);
+            case ReplayCommandIds.RETURN_CARGO -> commands.checkReturnCargo(scrUnit, owner);
+            case ReplayCommandIds.RIGHT_CLICK, ReplayCommandIds.RIGHT_CLICK_121 ->
+                    commands.checkRightClickOrder(scrUnit, orderId, owner, target.getUnit());
+            default -> this.checkNative(unit, orderType, target, queued);
+        };
     }
 
     /**
      * Checks the native order rules of an order for a unit, whatever player or command requests it: the refusals of the native explicit order
-     * command in the order the command tests them.
+     * command for every unit ({@link UnitCommands#checkCommandTarget}), its order rules for the unit's owner ({@link UnitCommands#checkOrderRules}),
+     * and the queueable flag of a queued order.
      *
      * @param unit      the unit
      * @param orderType the order type
@@ -79,44 +130,45 @@ public final class ScrOrderValidator implements OrderValidator {
     public @NotNull ActionVerdict checkNative(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit, @NotNull OrderType orderType,
                                               @NotNull OrderTarget target, boolean queued) {
         UnitCommands commands = this.game.getUnitCommands();
-
-        if (target.hasPoint() && commands.isOutsideMap(target.getX(), target.getY())) {
-            return ActionVerdict.INVALID_TARGET;
-        }
-
         int orderId = ScrNativeIds.toNative(this.game.getEngineGame().getContent().getDefinition(), orderType);
+        ActionVerdict verdict = commands.checkCommandTarget(orderId, target);
 
-        if (UnitCommands.isExcludedOrder(orderId)) {
-            return ActionVerdict.UNSUPPORTED;
+        if (verdict != ActionVerdict.ALLOWED) {
+            return verdict;
         }
 
         Unit scrUnit = Unit.of(unit);
-        ScrOrderTypeView orderTypes = this.game.requireGameData().getOrderTypes();
-        ScrRequirementSystem requirements = this.game.getRequirements();
-        int technology = orderTypes.getTechnology(orderId);
-        int requirement = technology == ScrTechIds.NONE ? requirements.checkOrder(scrUnit, orderId, scrUnit.getOwnerIndex())
-                                                        : requirements.checkTechnologyUse(scrUnit, technology, scrUnit.getOwnerIndex());
 
-        if (requirement != 0) {
-            return ActionVerdict.ofRequirement(ScrRequirementResult.of(requirement));
+        verdict = commands.checkOrderRules(scrUnit, orderId, scrUnit.getOwnerIndex(), target.getUnit());
+
+        if (verdict != ActionVerdict.ALLOWED) {
+            return verdict;
         }
 
-        if (target.getUnit() == unit && !this.game.getUnitOrderEligibility().canTargetSelf(scrUnit, orderId)) {
-            return ActionVerdict.INVALID_TARGET;
-        }
-
-        if (scrUnit.getPrimaryOrder() == ScrOrderIds.NUKE_LAUNCH) {
-            return ActionVerdict.BUSY;
-        }
-
-        if (!commands.canTakeOrderByDefaultAction(scrUnit, orderId)) {
-            return ActionVerdict.UNSUPPORTED;
-        }
-
-        if (queued && orderTypes.getCanBeQueued(orderId) == 0) {
+        if (queued && this.game.requireGameData().getOrderTypes().getCanBeQueued(orderId) == 0) {
             return ActionVerdict.NOT_QUEUEABLE;
         }
 
         return ActionVerdict.ALLOWED;
+    }
+
+
+    /**
+     * Checks a unit for the explicit order command and the requested order: the refusals for every unit ({@link UnitCommands#checkCommandTarget}),
+     * then the command's rules for the unit ({@link UnitCommands#checkExplicitOrder}). The command gives an order {@code orders.dat} does not let
+     * queue without queueing it, so the queue flag is not checked.
+     *
+     * @param unit    the unit
+     * @param orderId the requested order
+     * @param owner   the command player
+     * @param target  what the order is aimed at
+     * @return {@link ActionVerdict#ALLOWED} if the command gives the unit an order for the requested one, else why not
+     * @throws NullPointerException if the world was built without game data
+     */
+    private @NotNull ActionVerdict checkOrderCommand(@NotNull Unit unit, int orderId, int owner, @NotNull OrderTarget target) {
+        UnitCommands commands = this.game.getUnitCommands();
+        ActionVerdict verdict = commands.checkCommandTarget(orderId, target);
+
+        return verdict != ActionVerdict.ALLOWED ? verdict : commands.checkExplicitOrder(unit, orderId, owner, target.getUnit());
     }
 }

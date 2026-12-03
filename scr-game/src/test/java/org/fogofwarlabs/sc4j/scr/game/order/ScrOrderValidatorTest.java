@@ -5,16 +5,25 @@ import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
 import org.fogofwarlabs.sc4j.engine.order.OrderTarget;
+import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrders;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandCodec;
+import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandCodecs;
+import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandIds;
+import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayTargetCommand;
+import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayValueCommand;
 import org.fogofwarlabs.sc4j.scr.game.ability.TwoUnitGameScenario;
+import org.fogofwarlabs.sc4j.scr.game.replay.ScrCommandType;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
+import org.fogofwarlabs.sc4j.scr.game.unit.UnitStatusFlags;
+import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -22,7 +31,8 @@ import java.io.IOException;
 
 /**
  * Checks that the order checks of the engine order path apply the refusals of the native explicit order command: target points outside the map,
- * excluded orders, the requirement and technology-use scripts, own unit targets, a nuke launch, units without a right-click action and queueing.
+ * excluded orders, the requirement and technology-use scripts, own unit targets, a nuke launch, units without a right-click action and queueing;
+ * and the rules of the native command that carries a request.
  */
 @RequiresInstallation
 final class ScrOrderValidatorTest {
@@ -34,6 +44,12 @@ final class ScrOrderValidatorTest {
      * A coordinate past the right and bottom edges of the scenario's map.
      */
     private static final int OUTSIDE_COORDINATE = 2000;
+
+    private static <C> @NotNull ScrCommandType<C> createCommandType(int id, @NotNull ReplayCommandCodec<C> codec) {
+        return ScrCommandType.ofRequest(id, codec, ScrCommandType.Dispatch.SELECTION, (game, request, command) -> {
+        });
+    }
+
 
     @Test
     void check_should_refuse_an_own_unit_target_unless_the_order_may_target_its_unit() throws IOException {
@@ -116,6 +132,55 @@ final class ScrOrderValidatorTest {
 
             Assertions.assertSame(ActionVerdict.UNSUPPORTED, orders.checkOrder(preview, spawningPool, stop, OrderTarget.NONE, false));
             Assertions.assertSame(ActionVerdict.ALLOWED, orders.checkOrder(preview, spawningPool, rallyPoint, point, false));
+        }
+    }
+
+    @Test
+    void check_should_apply_the_rules_of_the_native_command_that_carries_the_request() throws IOException {
+        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+            Game game = TwoUnitGameScenario.createGame(data, ScrUnitIds.ZERG_DEFILER, ScrUnitIds.ZERG_ZERGLING);
+            Unit defiler = game.getUnitSystem().requireUnitPool().getUnit(TwoUnitGameScenario.CASTER_INDEX);
+            OrderSystem orders = game.getEngineGame().getSystem(OrderSystem.KEY);
+            Player player = game.getEngineGame().getPlayer(TwoUnitGameScenario.PLAYER);
+            Player otherPlayer = game.getEngineGame().getPlayer(TwoUnitGameScenario.OTHER_PLAYER);
+
+            ScrCommandType<ReplayTargetCommand> orderCommandType = createCommandType(ReplayCommandIds.TARGETED_ORDER,
+                                                                                     ReplayCommandCodecs.TARGETED_ORDER);
+            ScrCommandType<ReplayValueCommand> stopCommandType = createCommandType(ReplayCommandIds.STOP, ReplayCommandCodecs.STOP);
+            ScrCommandType<ReplayValueCommand> holdPositionCommandType = createCommandType(ReplayCommandIds.HOLD_POSITION,
+                                                                                            ReplayCommandCodecs.HOLD_POSITION);
+            ScrCommandType<ReplayValueCommand> returnCargoCommandType = createCommandType(ReplayCommandIds.RETURN_CARGO,
+                                                                                           ReplayCommandCodecs.RETURN_CARGO);
+
+            ActionRequest preview = ActionRequest.of(player).getPreview();
+            ActionRequest orderPreview = ActionRequest.ofCommand(player, orderCommandType).getPreview();
+            ActionRequest stopPreview = ActionRequest.ofCommand(player, stopCommandType).getPreview();
+            ActionRequest otherStopPreview = ActionRequest.ofCommand(otherPlayer, stopCommandType).getPreview();
+            ActionRequest holdPositionPreview = ActionRequest.ofCommand(player, holdPositionCommandType).getPreview();
+            ActionRequest returnCargoPreview = ActionRequest.ofCommand(player, returnCargoCommandType).getPreview();
+
+            OrderType nothing = ScrOrders.get(ScrOrderIds.NOTHING);
+            OrderType stop = ScrOrders.get(ScrOrderIds.STOP);
+            OrderType holdPosition = ScrOrders.get(ScrOrderIds.HOLD_POSITION);
+            OrderType returnMinerals = ScrOrders.get(ScrOrderIds.RETURN_MINERALS);
+
+            // The explicit order command gives an order that cannot be queued without queueing it.
+            Assertions.assertSame(ActionVerdict.NOT_QUEUEABLE, orders.checkOrder(preview, defiler, nothing, OrderTarget.NONE, true));
+            Assertions.assertSame(ActionVerdict.ALLOWED, orders.checkOrder(orderPreview, defiler, nothing, OrderTarget.NONE, true));
+
+            // Hold Position and Return Cargo test the order they give the unit; a unit without load gets no return order.
+            Assertions.assertSame(ActionVerdict.ALLOWED, orders.checkOrder(holdPositionPreview, defiler, holdPosition, OrderTarget.NONE, false));
+            Assertions.assertSame(ActionVerdict.UNSUPPORTED, orders.checkOrder(returnCargoPreview, defiler, returnMinerals, OrderTarget.NONE, false));
+
+            // The command player decides the owner test.
+            Assertions.assertSame(ActionVerdict.NOT_OWNED, orders.checkOrder(otherStopPreview, defiler, stop, OrderTarget.NONE, false));
+
+            defiler.setStatus(defiler.getStatus() & ~UnitStatusFlags.COMPLETED);
+
+            // Stop runs no requirement script.
+            Assertions.assertSame(ActionVerdict.Reason.MISSING_REQUIREMENT,
+                                  orders.checkOrder(preview, defiler, stop, OrderTarget.NONE, false).getReason());
+            Assertions.assertSame(ActionVerdict.NOT_COMPLETE, orders.checkOrder(stopPreview, defiler, stop, OrderTarget.NONE, false));
         }
     }
 }

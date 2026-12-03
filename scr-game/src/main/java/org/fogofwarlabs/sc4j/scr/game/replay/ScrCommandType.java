@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.replay;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.engine.command.CommandInput;
 import org.fogofwarlabs.sc4j.engine.command.CommandOutput;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
@@ -15,7 +16,8 @@ import java.io.IOException;
  * Serves one native command type, a type byte of the command stream, as an engine {@link CommandType}: the payload codec of the type and its
  * case of the native command dispatcher ({@link ReplayCommandExecutor}), run for the command player of the issuing record. A case that needs the
  * issuing record itself ({@link IssuerAction}) receives it besides the command player: in a team game the command player of every member is the
- * team's leader, while the issuing record is the member's own record.
+ * team's leader, while the issuing record is the member's own record. A case that acts through the player actions ({@link RequestAction})
+ * receives the request of the command player with the command type.
  * <p>
  * The dispatcher runs a type in one of three ways ({@link Dispatch}): a keep-alive marker, a session command outside the current selection, or a
  * command of the issuer's current selection.
@@ -78,6 +80,40 @@ public final class ScrCommandType<C> implements CommandType<C> {
         void execute(@NotNull Game game, org.fogofwarlabs.sc4j.scr.game.player.@NotNull Player issuer, int commandPlayer, @NotNull C command);
     }
 
+    /**
+     * Runs the dispatcher case of a command type that acts through the player actions with the command's request.
+     *
+     * @param <C> the command class
+     */
+    @FunctionalInterface
+    public interface RequestAction<C> {
+        /**
+         * Runs a command.
+         *
+         * @param game    the SC:R game
+         * @param request the request of the command: the game's player of the command player DWORD of the issuing record and the command type
+         * @param command the command
+         */
+        void execute(@NotNull Game game, @NotNull ActionRequest request, @NotNull C command);
+    }
+
+    /**
+     * Creates a {@link ScrCommandType} instance whose case acts with the command's request: the request of the game's player of the command player
+     * with the created type as its command ({@link ActionRequest#ofCommand}).
+     *
+     * @param <C>      the command class
+     * @param id       the command type byte
+     * @param codec    the payload codec
+     * @param dispatch how the dispatcher runs the type
+     * @param action   the dispatcher case
+     * @return the created {@link ScrCommandType} instance
+     */
+    public static <C> @NotNull ScrCommandType<C> ofRequest(int id, @NotNull ReplayCommandCodec<C> codec, @NotNull Dispatch dispatch,
+                                                           @NotNull RequestAction<C> action) {
+        return new ScrCommandType<>(id, codec, dispatch, action);
+    }
+
+
     private final int id;
     private final @NotNull ReplayCommandCodec<C> codec;
     private final @NotNull Dispatch dispatch;
@@ -93,6 +129,22 @@ public final class ScrCommandType<C> implements CommandType<C> {
      */
     public ScrCommandType(int id, @NotNull ReplayCommandCodec<C> codec, @NotNull Dispatch dispatch, @NotNull Action<C> action) {
         this(id, codec, dispatch, (game, issuer, commandPlayer, command) -> action.execute(game, commandPlayer, command));
+    }
+
+    /**
+     * Creates a {@link ScrCommandType} instance whose case acts with the command's request ({@link #ofRequest}).
+     *
+     * @param id       the command type byte
+     * @param codec    the payload codec
+     * @param dispatch how the dispatcher runs the type
+     * @param action   the dispatcher case
+     */
+    private ScrCommandType(int id, @NotNull ReplayCommandCodec<C> codec, @NotNull Dispatch dispatch, @NotNull RequestAction<C> action) {
+        this.id       = id;
+        this.codec    = codec;
+        this.dispatch = dispatch;
+        this.action   = (game, issuer, commandPlayer, command) ->
+                action.execute(game, ActionRequest.ofCommand(game.getEngineGame().getPlayer(commandPlayer), this), command);
     }
 
     /**

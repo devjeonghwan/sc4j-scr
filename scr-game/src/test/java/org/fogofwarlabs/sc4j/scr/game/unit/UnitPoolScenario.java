@@ -35,6 +35,18 @@ public final class UnitPoolScenario {
     }
 
     /**
+     * Commits the initialized units of the pool slots {@code 1} through a last slot, in slot order, so that they enter the game with their owners.
+     *
+     * @param pool          the unit pool
+     * @param lastPoolIndex the last committed pool index
+     */
+    public static void commitInitializedUnits(@NotNull UnitPool pool, int lastPoolIndex) {
+        for (int poolIndex = 1; poolIndex <= lastPoolIndex; poolIndex++) {
+            pool.commitInitializedUnit(pool.getUnit(poolIndex));
+        }
+    }
+
+    /**
      * Sets a free slot's generation through the pool lifecycle used by construction.
      *
      * @param pool       the unit pool

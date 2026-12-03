@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.combat;
 
+import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrWeaponIds;
@@ -12,6 +13,7 @@ import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
+import org.fogofwarlabs.sc4j.scr.game.unit.UnitPoolScenario;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitStatusFlags;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -76,7 +78,11 @@ final class UnitAttackTest {
     private static @NotNull Game createDuelGame(int firstUnitType, int secondUnitType) {
         Assertions.assertNotNull(gameData);
 
-        return CombatGameScenario.createDuelGame(gameData, firstUnitType, secondUnitType);
+        Game game = CombatGameScenario.createDuelGame(gameData, firstUnitType, secondUnitType);
+
+        UnitPoolScenario.commitInitializedUnits(game.getUnitSystem().requireUnitPool(), CombatGameScenario.SECOND_UNIT_INDEX);
+
+        return game;
     }
 
 
@@ -93,7 +99,7 @@ final class UnitAttackTest {
         Unit attacker = unitPool.getUnit(CombatGameScenario.FIRST_UNIT_INDEX);
         Unit target = unitPool.getUnit(CombatGameScenario.SECOND_UNIT_INDEX);
 
-        Assertions.assertTrue(commands.order(0,
+        Assertions.assertTrue(commands.order(ActionRequest.of(game.getEngineGame().getPlayer(0)),
                                              ScrOrderIds.ATTACK_DEFAULT,
                                              NEAR_POSITION, NEAR_POSITION,
                                              target,
@@ -136,7 +142,7 @@ final class UnitAttackTest {
 
         Unit unit = unitPool.getUnit(CombatGameScenario.FIRST_UNIT_INDEX);
 
-        Assertions.assertTrue(game.getUnitCommands().holdPosition(0, false, INSTRUCTION_LIMIT));
+        Assertions.assertTrue(game.getUnitCommands().holdPosition(ActionRequest.of(game.getEngineGame().getPlayer(0)), false, INSTRUCTION_LIMIT));
 
         unit.setPrimaryOrderCountdown(0);
         game.getUnitOrders().updatePrimary(unit, PlayerTypes.HUMAN, INSTRUCTION_LIMIT);

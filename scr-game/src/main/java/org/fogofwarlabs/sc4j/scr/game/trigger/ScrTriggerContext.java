@@ -7,6 +7,7 @@ import org.fogofwarlabs.sc4j.engine.trigger.RunningTriggerFactory;
 import org.fogofwarlabs.sc4j.engine.trigger.Trigger;
 import org.fogofwarlabs.sc4j.engine.trigger.TriggerContext;
 import org.fogofwarlabs.sc4j.engine.trigger.TriggerMessages;
+import org.fogofwarlabs.sc4j.engine.trigger.TriggerRegions;
 import org.fogofwarlabs.sc4j.engine.trigger.TriggerTimers;
 import org.fogofwarlabs.sc4j.engine.trigger.TriggerWait;
 import org.fogofwarlabs.sc4j.scr.game.ai.ComputerPlayerPhase;
@@ -38,9 +39,9 @@ import java.util.List;
  * under test ({@link TriggerConditionOperands}).
  * <p>
  * It is the engine trigger context of the game too: the engine conditions and actions run on it with the native countdown as the one timer in
- * game seconds ({@link #findTimers}) and the trigger text of the local player as the messages ({@link #findMessages}). Its running triggers
- * are the native executions of the players' trigger lists ({@link ScrRunningTrigger}), which it hands out as the engine running triggers of their
- * engine triggers ({@link #getTriggers()}, {@link #create}).
+ * game seconds ({@link #findTimers}), the trigger text of the local player as the messages ({@link #findMessages}) and the game's locations as
+ * the regions ({@link #findRegions}). Its running triggers are the native executions of the players' trigger lists ({@link ScrRunningTrigger}),
+ * which it hands out as the engine running triggers of their engine triggers ({@link #getTriggers()}, {@link #create}).
  */
 public final class ScrTriggerContext implements TriggerContext, RunningTriggerFactory {
     /**
@@ -460,6 +461,23 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     }
 
     /**
+     * Tests whether a game-context offset starts a bound DWORD of a location (its left, top, right or bottom bound), which an EUD DWORD write
+     * stores whole ({@link #writeLocationBound}).
+     *
+     * @param contextOffset a game-context offset
+     * @return {@code true} if the offset starts a bound of a location, {@code false} otherwise
+     */
+    public static boolean isLocationBoundOffset(int contextOffset) {
+        if (contextOffset < LOCATIONS_OFFSET || contextOffset >= COUNTDOWN_PAUSED_OFFSET) {
+            return false;
+        }
+
+        int field = (contextOffset - LOCATIONS_OFFSET) % LOCATION_RECORD_SIZE;
+
+        return field < LOCATION_STRING_OFFSET && (field & ClassicRegion.DWORD_OFFSET_MASK) == 0;
+    }
+
+    /**
      * Returns the game-context offset of the trigger state field that holds a byte: the DWORD, the location WORD or the
      * leaderboard BYTE or WORD.
      *
@@ -868,7 +886,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         this.locations              = new TriggerLocation[LOCATION_COUNT];
 
         for (int index = 0; index < LOCATION_COUNT; index++) {
-            this.locations[index] = new TriggerLocation();
+            this.locations[index] = new TriggerLocation(index);
         }
 
         this.preparedLocation         = 0;
@@ -971,6 +989,19 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     @Override
     public @NotNull TriggerMessages findMessages() {
         return this.messages;
+    }
+
+    /**
+     * Finds the regions the triggers move.
+     *
+     * @return the locations of the world ({@link Game#getTriggerLocations()}): every location resolves to the game's location of its index, which
+     *         Move Location and {@link TriggerRegions#move} move with the native clamp; {@code null} before the context has its world
+     */
+    @Override
+    public @Nullable TriggerRegions findRegions() {
+        Game current = this.world;
+
+        return current != null ? current.getTriggerLocations() : null;
     }
 
     /**
@@ -2389,6 +2420,22 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     }
 
     /**
+     * Writes a bound DWORD of a location by its game-context offset, as an EUD DWORD write of the game-data block: the bound changes at once, so
+     * the region listeners hear one change with the whole new bound instead of one for each byte.
+     *
+     * @param contextOffset an offset accepted by {@link #isLocationBoundOffset(int)}
+     * @param value         the bound DWORD
+     * @throws IllegalArgumentException if the offset does not start a bound of a location
+     */
+    public void writeLocationBound(int contextOffset, int value) {
+        if (!isLocationBoundOffset(contextOffset)) {
+            throw Exceptions.newIllegalArgumentException("ScrTriggerContext offset {0} is no location bound.", String.format("0x%X", contextOffset));
+        }
+
+        this.writeGameDataField(contextOffset, value);
+    }
+
+    /**
      * Reads the trigger state field at a field offset.
      *
      * @param base the game-context offset of the field ({@link #getGameDataFieldBase})
@@ -2439,13 +2486,23 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         if (base >= LOCATIONS_OFFSET && base < COUNTDOWN_PAUSED_OFFSET) {
             TriggerLocation location = this.locations[(base - LOCATIONS_OFFSET) / LOCATION_RECORD_SIZE];
 
-            switch ((base - LOCATIONS_OFFSET) % LOCATION_RECORD_SIZE) {
+            int field = (base - LOCATIONS_OFFSET) % LOCATION_RECORD_SIZE;
+            int previous = this.readGameDataField(base);
+
+            switch (field) {
                 case LOCATION_LEFT_OFFSET -> location.setLeft(value);
                 case LOCATION_TOP_OFFSET -> location.setTop(value);
                 case LOCATION_RIGHT_OFFSET -> location.setRight(value);
                 case LOCATION_BOTTOM_OFFSET -> location.setBottom(value);
                 case LOCATION_STRING_OFFSET -> location.setStringIndex(value);
                 default -> location.setElevationFlags(value & WORD_MASK);
+            }
+
+            Game current = this.world;
+
+            // A changed bound moves the location.
+            if (field < LOCATION_STRING_OFFSET && previous != value && current != null) {
+                current.getTriggerLocations().notifyChanged(location);
             }
 
             return;

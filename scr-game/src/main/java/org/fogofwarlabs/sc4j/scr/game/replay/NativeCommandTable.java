@@ -34,6 +34,17 @@ final class NativeCommandTable {
         }
     }
 
+    private static <C> void registerWithRequest(@NotNull CommandRegistry<ScrCommandType<?>> registry,
+                                                @NotNull ReplayCommandCodec<C> codec,
+                                                ScrCommandType.@NotNull Dispatch dispatch,
+                                                ScrCommandType.@NotNull RequestAction<C> action,
+                                                int @NotNull ... ids) {
+        for (int id : ids) {
+            requireOwnCodec(codec, id);
+            registry.register(ScrCommandType.ofRequest(id, codec, dispatch, action));
+        }
+    }
+
     private static <C> void registerWithIssuer(@NotNull CommandRegistry<ScrCommandType<?>> registry,
                                                @NotNull ReplayCommandCodec<C> codec,
                                                ScrCommandType.@NotNull Dispatch dispatch,
@@ -46,22 +57,6 @@ final class NativeCommandTable {
     private static void requireOwnCodec(@NotNull ReplayCommandCodec<?> codec, int id) {
         if (ReplayCommandCodecs.find(id) != codec) {
             throw Exceptions.newIllegalStateException("The command type {0} is registered with another codec than its own.", id);
-        }
-    }
-
-    private static void registerTargets(@NotNull CommandRegistry<ScrCommandType<?>> registry,
-                                        ScrCommandType.@NotNull Action<ReplayTargetCommand> action,
-                                        int @NotNull ... ids) {
-        for (int id : ids) {
-            ReplayCommandCodec<ReplayTargetCommand> codec = switch (id) {
-                case ReplayCommandIds.RIGHT_CLICK -> ReplayCommandCodecs.RIGHT_CLICK;
-                case ReplayCommandIds.RIGHT_CLICK_121 -> ReplayCommandCodecs.RIGHT_CLICK_121;
-                case ReplayCommandIds.TARGETED_ORDER -> ReplayCommandCodecs.TARGETED_ORDER;
-                case ReplayCommandIds.TARGETED_ORDER_121 -> ReplayCommandCodecs.TARGETED_ORDER_121;
-                default -> throw Exceptions.newIllegalArgumentException("The command type {0} is no target command.", id);
-            };
-
-            register(registry, codec, ScrCommandType.Dispatch.SELECTION, action, id);
         }
     }
 
@@ -258,11 +253,11 @@ final class NativeCommandTable {
         ReplayCommandCodec<ReplayRawCommand> raw = ReplayRawCommand.CODEC;
         ScrCommandType.Dispatch dispatch = ScrCommandType.Dispatch.SELECTION;
 
-        register(registry,
-                 raw,
-                 dispatch,
-                 (game, commandPlayer, command) -> game.getUnitCommands().orderNothing(commandPlayer, this.instructionLimit),
-                 ReplayCommandIds.ORDER_NOTHING);
+        registerWithRequest(registry,
+                            raw,
+                            dispatch,
+                            (game, request, command) -> game.getUnitCommands().orderNothing(request, this.instructionLimit),
+                            ReplayCommandIds.ORDER_NOTHING);
         register(registry,
                  raw,
                  dispatch,
@@ -336,38 +331,43 @@ final class NativeCommandTable {
                  dispatch,
                  (game, commandPlayer, command) -> game.getUnitHangar().stop(commandPlayer, ScrOrderIds.REAVER_STOP, this.instructionLimit),
                  ReplayCommandIds.REAVER_STOP);
-        register(registry,
-                 ReplayValueCommand.BYTE,
-                 dispatch,
-                 (game, commandPlayer, command) -> game.getUnitCommands().returnCargo(commandPlayer, command.isSet(), this.instructionLimit),
-                 ReplayCommandIds.RETURN_CARGO);
-        register(registry,
-                 ReplayValueCommand.BYTE,
-                 dispatch,
-                 (game, commandPlayer, command) -> game.getUnitCommands().holdPosition(commandPlayer, command.isSet(), this.instructionLimit),
-                 ReplayCommandIds.HOLD_POSITION);
-        register(registry,
-                 ReplayValueCommand.BYTE,
-                 dispatch,
-                 (game, commandPlayer, command) -> game.getUnitCommands().stop(commandPlayer, command.isSet(), this.instructionLimit),
-                 ReplayCommandIds.STOP);
-        registerTargets(registry, (game, commandPlayer, command) ->
-                                game.getUnitCommands().order(commandPlayer,
-                                                             command.getOrderIdentifier(),
-                                                             command.getX(), command.getY(),
-                                                             game.getUnitSystem().requireUnitPool().resolveHandle((int) command.getTargetHandle()),
-                                                             command.getUnitTypeIdentifier(),
-                                                             command.getQueueFlags() != 0,
-                                                             this.instructionLimit),
-                        ReplayCommandIds.TARGETED_ORDER, ReplayCommandIds.TARGETED_ORDER_121);
-        registerTargets(registry, (game, commandPlayer, command) ->
-                                game.getUnitCommands().rightClick(commandPlayer,
-                                                                  command.getX(), command.getY(),
-                                                                  game.getUnitSystem().requireUnitPool().resolveHandle((int) command.getTargetHandle()),
-                                                                  command.getUnitTypeIdentifier(),
-                                                                  command.getQueueFlags() != 0,
-                                                                  this.instructionLimit),
-                        ReplayCommandIds.RIGHT_CLICK, ReplayCommandIds.RIGHT_CLICK_121);
+        registerWithRequest(registry,
+                            ReplayValueCommand.BYTE,
+                            dispatch,
+                            (game, request, command) -> game.getUnitCommands().returnCargo(request, command.isSet(), this.instructionLimit),
+                            ReplayCommandIds.RETURN_CARGO);
+        registerWithRequest(registry,
+                            ReplayValueCommand.BYTE,
+                            dispatch,
+                            (game, request, command) -> game.getUnitCommands().holdPosition(request, command.isSet(), this.instructionLimit),
+                            ReplayCommandIds.HOLD_POSITION);
+        registerWithRequest(registry,
+                            ReplayValueCommand.BYTE,
+                            dispatch,
+                            (game, request, command) -> game.getUnitCommands().stop(request, command.isSet(), this.instructionLimit),
+                            ReplayCommandIds.STOP);
+
+        ScrCommandType.RequestAction<ReplayTargetCommand> order = (game, request, command) ->
+                game.getUnitCommands().order(request,
+                                             command.getOrderIdentifier(),
+                                             command.getX(), command.getY(),
+                                             game.getUnitSystem().requireUnitPool().resolveHandle((int) command.getTargetHandle()),
+                                             command.getUnitTypeIdentifier(),
+                                             command.getQueueFlags() != 0,
+                                             this.instructionLimit);
+
+        ScrCommandType.Action<ReplayTargetCommand> rightClick = (game, commandPlayer, command) ->
+                game.getUnitCommands().rightClick(commandPlayer,
+                                                  command.getX(), command.getY(),
+                                                  game.getUnitSystem().requireUnitPool().resolveHandle((int) command.getTargetHandle()),
+                                                  command.getUnitTypeIdentifier(),
+                                                  command.getQueueFlags() != 0,
+                                                  this.instructionLimit);
+
+        registerWithRequest(registry, ReplayCommandCodecs.TARGETED_ORDER, dispatch, order, ReplayCommandIds.TARGETED_ORDER);
+        registerWithRequest(registry, ReplayCommandCodecs.TARGETED_ORDER_121, dispatch, order, ReplayCommandIds.TARGETED_ORDER_121);
+        register(registry, ReplayCommandCodecs.RIGHT_CLICK, dispatch, rightClick, ReplayCommandIds.RIGHT_CLICK);
+        register(registry, ReplayCommandCodecs.RIGHT_CLICK_121, dispatch, rightClick, ReplayCommandIds.RIGHT_CLICK_121);
     }
 
     private void registerSelection(@NotNull CommandRegistry<ScrCommandType<?>> registry) {
