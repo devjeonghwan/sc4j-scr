@@ -6,7 +6,6 @@ import org.fogofwarlabs.sc4j.scr.client.world.ClientCamera;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
-import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.SoundPathResolver;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkUnit;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.*;
@@ -545,10 +544,9 @@ final class ClientSessionTest {
     }
 
     /**
-     * Loads a saved game with the borrowed assets and captures each resumed observable-state digest.
+     * Loads a saved game with the borrowed installation and captures each resumed observable-state digest.
      *
-     * @param storage               the borrowed installed storage
-     * @param gameData              the borrowed installed data
+     * @param installation          the borrowed installation
      * @param installationDirectory the installed data directory
      * @param file                  the saved game path
      * @param savedFrame            the expected saved frame
@@ -556,15 +554,14 @@ final class ClientSessionTest {
      * @return the ordered resumed observable-state digests
      * @throws IOException if the saved game cannot be loaded
      */
-    private static @NotNull List<Long> loadAndContinue(@NotNull CascStorage storage,
-                                                       @NotNull GameData gameData,
+    private static @NotNull List<Long> loadAndContinue(@NotNull ScrInstallation installation,
                                                        @NotNull Path installationDirectory,
                                                        @NotNull Path file,
                                                        int savedFrame,
                                                        int frames) throws IOException {
         List<Long> stateDigests = new ArrayList<>();
 
-        try (ClientSession loaded = ClientSession.startSavedGame(installationDirectory, storage, gameData, file, null)) {
+        try (ClientSession loaded = ClientSession.startSavedGame(installationDirectory, installation, file, null)) {
             loaded.getCamera().setViewportSize(RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT);
             loaded.startReplay();
 
@@ -1432,12 +1429,12 @@ final class ClientSessionTest {
 
         MeleeGameSetup setup = MeleeGameSetup.load(map, MELEE_PLAYER_NAME, SAVED_GAME_PLAYER_RACE, COMPUTER_RACE, 0, FASTEST_SPEED);
 
-        try (CascStorage storage = CascStorage.open(gameDirectory); GameData gameData = GameData.load(storage)) {
+        try (ScrInstallation installation = ScrInstallation.open(gameDirectory)) {
             List<Long> stateDigests = new ArrayList<>();
             int savedFrame;
             Path file = folder.resolve(SAVE_NAME + SaveGameKind.of(setup.isExpansion(), false).getExtension());
 
-            try (ClientSession live = ClientSession.startMelee(gameDirectory, storage, gameData, map, setup, ClientSessionScenario.GAME_SEED, null)) {
+            try (ClientSession live = ClientSession.startMelee(gameDirectory, installation, map, setup, ClientSessionScenario.GAME_SEED, null)) {
                 live.setSaveDirectory(folder);
                 live.getCamera().setViewportSize(RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT);
                 live.startReplay();
@@ -1472,8 +1469,8 @@ final class ClientSessionTest {
                 }
             }
 
-            List<Long> loadedStateDigests = loadAndContinue(storage, gameData, gameDirectory, file, savedFrame, stateDigests.size());
-            List<Long> reloadedStateDigests = loadAndContinue(storage, gameData, gameDirectory, file, savedFrame, stateDigests.size());
+            List<Long> loadedStateDigests = loadAndContinue(installation, gameDirectory, file, savedFrame, stateDigests.size());
+            List<Long> reloadedStateDigests = loadAndContinue(installation, gameDirectory, file, savedFrame, stateDigests.size());
 
             Assertions.assertEquals(loadedStateDigests, reloadedStateDigests, "two loads of the file continue alike");
 

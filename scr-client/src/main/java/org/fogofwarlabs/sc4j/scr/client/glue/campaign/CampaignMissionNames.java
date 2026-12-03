@@ -3,7 +3,8 @@ package org.fogofwarlabs.sc4j.scr.client.glue.campaign;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.json.JsonReader;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.StatText;
-import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
+import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceKeys;
+import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
@@ -24,13 +25,14 @@ public final class CampaignMissionNames {
     /**
      * Loads the names of a locale.
      *
-     * @param storage the installed game storage
-     * @param locale  the locale such as {@code enUS}
-     * @return the loaded names, shared by every caller with the same storage
+     * @param resources the resource provider of the installation
+     * @param locale    the locale such as {@code enUS}
+     * @return the loaded names, shared by every caller over the same storage
      * @throws IOException if the file is missing or malformed
      */
-    public static @NotNull CampaignMissionNames load(@NotNull CascStorage storage, @NotNull String locale) throws IOException {
-        return storage.readParsed(LOCALES_FOLDER + locale + LOCALE_REZ_FOLDER + NAMES_FILE, CampaignMissionNames.class, CampaignMissionNames::parse);
+    public static @NotNull CampaignMissionNames load(@NotNull ScrResourceProvider resources, @NotNull String locale) throws IOException {
+        return resources.readParsed(ScrResourceKeys.ofFile(LOCALES_FOLDER + locale + LOCALE_REZ_FOLDER + NAMES_FILE),
+                                    CampaignMissionNames.class, CampaignMissionNames::parse);
     }
 
     private static @NotNull CampaignMissionNames parse(byte @NotNull [] contents) throws IOException {

@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.scr.client.ui.text.GluText;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
+import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlKinds;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlType;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogControlUtils;
@@ -49,8 +50,9 @@ final class ScrControlHotkeyTest {
         Assertions.assertNotNull(installationPath);
 
         try (CascStorage storage = CascStorage.open(installationPath)) {
-            GluText english = GluText.load(storage, "enUS");
-            GluText korean = GluText.load(storage, "koKR");
+            ScrResourceProvider resources = ScrResourceProvider.borrow(storage);
+            GluText english = GluText.load(resources, "enUS");
+            GluText korean = GluText.load(resources, "koKR");
 
             Assertions.assertEquals("\u0004L\u0001ow", getDrawnString(english, LOW_KEY));
             Assertions.assertEquals("\u0004H\u0001igh", getDrawnString(english, HIGH_KEY));

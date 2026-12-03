@@ -28,7 +28,6 @@ import org.fogofwarlabs.sc4j.scr.client.ui.portrait.PortraitTables;
 import org.fogofwarlabs.sc4j.scr.content.ScrAddedGraphics;
 import org.fogofwarlabs.sc4j.scr.content.ScrAddedImage;
 import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
-import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrModGraphics;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.game.presentation.InterfaceTimers;
@@ -264,14 +263,14 @@ public final class ClientContext implements AutoCloseable {
         this.consoleSpace = new ScaledUiSpace(InterfaceTransform.ORIGINAL_WIDTH, InterfaceTransform.INTERFACE_HEIGHT);
 
         this.timers            = new InterfaceTimers();
-        this.sheetFrameRecords = new SheetFrameRecords(installation.getStorage());
+        this.sheetFrameRecords = new SheetFrameRecords(installation.getResources());
 
         this.audio         = audio;
         this.beaconLink    = beaconLink;
         this.textPresenter = textPresenter;
         this.releaseStatus = releaseStatus;
         this.player        = ClientPlayer.of(beaconLink.getAccount());
-        this.music         = new Music(installation.getStorage(), audio);
+        this.music         = new Music(installation.getResources(), audio);
         this.musicRotation = new MusicRotation();
 
         this.globalRandom = new LcgRandom(GLOBAL_RANDOM_SEED);
@@ -348,10 +347,10 @@ public final class ClientContext implements AutoCloseable {
     }
 
     /**
-     * @return the game storage, open for the whole run
+     * @return the opened installation, open for the whole run
      */
-    public @NotNull CascStorage getStorage() {
-        return this.installation.getStorage();
+    public @NotNull ScrInstallation getInstallation() {
+        return this.installation;
     }
 
     /**
@@ -626,7 +625,7 @@ public final class ClientContext implements AutoCloseable {
         TextTables tables = this.textTables;
 
         if (tables == null || !tables.getLocale().equals(locale)) {
-            tables          = TextTables.load(this.getStorage(), locale);
+            tables          = TextTables.load(this.getResources(), locale);
             this.textTables = tables;
         }
 
@@ -653,7 +652,7 @@ public final class ClientContext implements AutoCloseable {
         SoundTable table = this.soundTable;
 
         if (table == null) {
-            table           = SoundTable.load(this.getStorage());
+            table           = SoundTable.load(this.getResources());
             this.soundTable = table;
         }
 

@@ -68,10 +68,10 @@ public final class ScrInstallation implements AutoCloseable {
     }
 
     /**
-     * @return the CASC storage of the installation, open until the installation is closed
+     * @return the build version of the installation, for example {@code "1.23.10.13515"}
      */
-    public @NotNull CascStorage getStorage() {
-        return this.storage;
+    public @NotNull String getBuildVersion() {
+        return this.storage.getBuildVersion();
     }
 
     /**

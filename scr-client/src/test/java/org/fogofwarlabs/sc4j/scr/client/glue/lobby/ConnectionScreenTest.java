@@ -13,6 +13,7 @@ import org.fogofwarlabs.sc4j.scr.client.ui.text.GluText;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
+import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -172,8 +173,10 @@ final class ConnectionScreenTest {
     @Test
     void beacon_link_shows_its_plain_name_and_a_requirements_line_as_the_installed_ones() throws IOException {
         try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath())) {
+            ScrResourceProvider resources = ScrResourceProvider.borrow(storage);
+
             for (String locale : TEXT_LOCALES) {
-                GluText text = GluText.load(storage, locale);
+                GluText text = GluText.load(resources, locale);
                 String installed = text.get(LAN_REQUIREMENTS_KEY);
                 String label = installed.substring(0, installed.indexOf(LABEL_END) + 1);
 

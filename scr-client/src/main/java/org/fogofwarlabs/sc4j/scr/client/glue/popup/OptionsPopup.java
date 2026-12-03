@@ -817,7 +817,7 @@ public final class OptionsPopup extends GluePopup {
         List<Object> locales = new ArrayList<>();
 
         for (String locale : LOCALES) {
-            if (!glueContext.getCanvas().getStorage().hasFile(LOCALE_FOLDER + locale + LOCALE_TEXT_FILE)) {
+            if (!glueContext.getCanvas().getResources().containsFile(LOCALE_FOLDER + locale + LOCALE_TEXT_FILE)) {
                 continue;
             }
 

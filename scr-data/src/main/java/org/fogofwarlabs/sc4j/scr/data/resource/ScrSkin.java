@@ -24,32 +24,57 @@ public final class ScrSkin {
     /**
      * Creates the skin of a quality and skin name ({@link ScrResourceTypes#SKIN}).
      *
+     * @param storage  the open storage
+     * @param quality  the asset quality, {@link AssetResolver.AssetSet#HD} or {@link AssetResolver.AssetSet#HD2}
+     * @param name     the skin folder name, or {@code null} for the default anims
+     * @param listPath the storage path of the named skin's {@code skin.json} ({@link #findListPath}), or {@code null} for the default anims
+     * @return the created {@link ScrSkin} instance
+     * @throws IOException if {@code images.rel} is missing, or {@code images.rel} or the skin list is malformed
+     */
+    static @NotNull ScrSkin create(@NotNull CascStorage storage, AssetResolver.@NotNull AssetSet quality,
+                                   @Nullable String name, @Nullable String listPath) throws IOException {
+        return new ScrSkin(quality, name, ImageRelations.parse(storage.readFile("images.rel")), readSkinImages(storage, listPath));
+    }
+
+    /**
+     * Checks whether a storage has a skin of a quality, without reading it: the default anims always, a named skin when the storage has its
+     * {@code skin.json}.
+     *
      * @param storage the open storage
      * @param quality the asset quality, {@link AssetResolver.AssetSet#HD} or {@link AssetResolver.AssetSet#HD2}
      * @param name    the skin folder name, or {@code null} for the default anims
-     * @return the created {@link ScrSkin} instance
-     * @throws IOException if {@code images.rel} or the skin list is missing or malformed
+     * @return {@code true} if the storage has the skin, {@code false} otherwise
      */
-    static @NotNull ScrSkin create(@NotNull CascStorage storage, AssetResolver.@NotNull AssetSet quality, @Nullable String name) throws IOException {
-        return new ScrSkin(quality, name, ImageRelations.parse(storage.readFile("images.rel")), readSkinImages(storage, quality, name));
+    static boolean exists(@NotNull CascStorage storage, AssetResolver.@NotNull AssetSet quality, @Nullable String name) {
+        return name == null || findListPath(storage, quality, name) != null;
     }
 
-    private static boolean @NotNull [] readSkinImages(@NotNull CascStorage storage, AssetResolver.@NotNull AssetSet quality, @Nullable String name) throws IOException {
-        if (name == null) {
+    /**
+     * Finds the {@code skin.json} of a named skin: the quality's, else the HD one.
+     *
+     * @param storage the open storage
+     * @param quality the asset quality
+     * @param name    the skin folder name
+     * @return the storage path of the skin list, or {@code null} if the storage has none
+     */
+    static @Nullable String findListPath(@NotNull CascStorage storage, AssetResolver.@NotNull AssetSet quality, @NotNull String name) {
+        String path = quality.getPrefix() + "anim/" + name + "/skin.json";
+
+        if (storage.hasFile(path)) {
+            return path;
+        }
+
+        path = "anim/" + name + "/skin.json";
+
+        return storage.hasFile(path) ? path : null;
+    }
+
+    private static boolean @NotNull [] readSkinImages(@NotNull CascStorage storage, @Nullable String listPath) throws IOException {
+        if (listPath == null) {
             return new boolean[ImagesDat.IMAGE_COUNT];
         }
 
-        String path = quality.getPrefix() + "anim/" + name + "/skin.json";
-
-        if (!storage.hasFile(path)) {
-            path = "anim/" + name + "/skin.json";
-        }
-
-        if (!storage.hasFile(path)) {
-            throw Exceptions.newIOException("Unknown HD skin: {0}", name);
-        }
-
-        return parseSkinImages(storage.readFile(path), path);
+        return parseSkinImages(storage.readFile(listPath), listPath);
     }
 
     /**

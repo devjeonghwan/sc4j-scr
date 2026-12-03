@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.game.test;
 
 import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
+import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.player.UnitAccounting;
@@ -59,9 +60,10 @@ public final class CampaignMissionScenario {
      */
     public static void run(@NotNull Path gamePath, @NotNull String mission, boolean expansion, @NotNull MissionBody body) throws IOException {
         try (CascStorage storage = CascStorage.open(gamePath); GameData gameData = GameData.load(storage)) {
-            CampaignMissions missions = CampaignMissions.load(storage);
+            ScrResourceProvider resources = ScrResourceProvider.borrow(storage);
+            CampaignMissions missions = CampaignMissions.load(resources);
             int missionIndex = missions.resolve(mission);
-            byte[] mapData = missions.readScenario(storage, missionIndex, null);
+            byte[] mapData = missions.readScenario(resources, missionIndex, null);
             LiveGame game = new LiveGame(MeleeGameSetup.createCampaign(mapData, PLAYER_NAME, missionIndex, GameSpeed.FASTEST, expansion), GAME_SEED);
             ReplayRuntime live = ReplayRuntime.createLiveGame(game.getReplay(),
                                                               ChkFile.parseTolerant(mapData),

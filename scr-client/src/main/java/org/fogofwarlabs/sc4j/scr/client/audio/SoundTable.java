@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client.audio;
 
 import org.fogofwarlabs.sc4j.base.json.JsonReader;
-import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
+import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
@@ -37,15 +37,15 @@ public final class SoundTable {
     /**
      * Creates a {@link SoundTable} instance from {@code rez/sfx.json}.
      *
-     * @param storage the installed game storage
+     * @param resources the resource provider of the installation
      * @return the created {@link SoundTable} instance
      * @throws IOException if {@code rez/sfx.json} cannot be read
      */
-    public static @NotNull SoundTable load(@NotNull CascStorage storage) throws IOException {
+    public static @NotNull SoundTable load(@NotNull ScrResourceProvider resources) throws IOException {
         SoundTable table = new SoundTable();
         int index = 0;
 
-        if (JsonReader.parse(storage.readFile(SOUND_TABLE_PATH)) instanceof Map<?, ?> root &&
+        if (JsonReader.parse(resources.readFile(SOUND_TABLE_PATH)) instanceof Map<?, ?> root &&
             root.get(SOUND_EFFECTS_KEY) instanceof Map<?, ?> soundEffects &&
             soundEffects.get(ORIGINAL_KEY) instanceof Map<?, ?> original) {
             for (Object category : original.values()) {

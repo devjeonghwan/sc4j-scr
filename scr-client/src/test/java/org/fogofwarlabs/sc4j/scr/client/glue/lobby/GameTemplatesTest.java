@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.scr.client.ui.text.GluText;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
+import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -34,7 +35,8 @@ final class GameTemplatesTest {
         Assertions.assertNotNull(installationPath);
 
         try (CascStorage storage = CascStorage.open(installationPath)) {
-            GluText strings = GluText.load(storage, LOCALE);
+            ScrResourceProvider resources = ScrResourceProvider.borrow(storage);
+            GluText strings = GluText.load(resources, LOCALE);
 
             Assertions.assertEquals(MELEE_NAME, GameTemplates.getTypeName(strings, MELEE));
             Assertions.assertEquals(TOP_VS_BOTTOM_NAME, GameTemplates.getTypeName(strings, TOP_VS_BOTTOM));

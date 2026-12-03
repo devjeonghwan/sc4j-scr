@@ -419,7 +419,7 @@ public final class HotkeysScreen extends GlueScreen {
     @Override
     protected void onOpen(@NotNull GlueContext glueContext) throws IOException {
         GlueCanvas canvas = glueContext.getCanvas();
-        StatText strings = StatText.load(canvas.getStorage(), canvas.getLocale());
+        StatText strings = StatText.load(canvas.getResources(), canvas.getLocale());
         Object stored = glueContext.getSettings().getOption(HOTKEYS_KEY);
         Map<Integer, Integer> overrides = stored instanceof KeyBindings bindings ? HotkeyBindingsUtils.fromBindings(bindings) : Map.of();
         HotkeyProfile device = new HotkeyProfile(strings, HotkeyProfile.DEVICE, overrides);

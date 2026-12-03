@@ -33,7 +33,7 @@ final class ProductionGateTest {
     void production_gate_reports_mineral_shortage_and_failure_texts() throws IOException {
         try (ClientSession session = ClientReplayScenario.start(REPLAY, REPLAY_START_FRAME)) {
             Game game = session.getGame();
-            StatText text = StatText.load(session.getStorage(), "enUS");
+            StatText text = StatText.load(session.getResources(), "enUS");
 
             Assertions.assertEquals("Supply limit exceeded.", text.getString(ProductionGate.Failure.SUPPLY_LIMIT.getTextIdentifier(TERRAN)));
             Assertions.assertEquals("Psi limit exceeded.", text.getString(ProductionGate.Failure.SUPPLY_LIMIT.getTextIdentifier(PROTOSS)));

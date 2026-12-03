@@ -14,7 +14,6 @@ import org.fogofwarlabs.sc4j.scr.client.ui.text.GluText;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlKinds;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlType;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogControlUtils;
-import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogImportUtils;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.save.SaveGameKind;
 import org.fogofwarlabs.sc4j.scr.game.save.ScrSaveFormat;
@@ -536,7 +535,7 @@ public final class CreateGameScreen extends FileBrowserScreen {
             return createLanDialog(super.loadDialog(glueContext));
         }
 
-        DialogDefinition file = ScrDialogImportUtils.load(glueContext.getCanvas().getStorage(), BEACON_LINK_DIALOG);
+        DialogDefinition file = glueContext.getCanvas().getResources().readDialog(BEACON_LINK_DIALOG);
         ControlDefinition form = ScrDialogControlUtils.findControl(file, FORM_PAGE);
         ControlDefinition browser = ScrDialogControlUtils.findControl(file, BROWSER_PAGE);
         ControlDefinition chatPage = ScrDialogControlUtils.findControl(file, CHAT_PAGE);
@@ -625,7 +624,7 @@ public final class CreateGameScreen extends FileBrowserScreen {
         this.bindControl(SLOT_PANEL).setVisible(false);
         this.bindControl(CHAT_PANEL).setVisible(beaconLink);
 
-        this.templates = GameTemplates.loadOrCreateDefaults(glueContext.getCanvas().getStorage(), LOGGER);
+        this.templates = GameTemplates.loadOrCreateDefaults(glueContext.getCanvas().getResources(), LOGGER);
         this.typeIds   = GameTemplates.getTypeIds(this.templates, template -> true);
 
         // Restore game type, subtype, speed and turn rate choices before restoring the selected map.

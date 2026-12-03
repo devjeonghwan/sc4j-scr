@@ -403,7 +403,7 @@ public final class RoomListScreen extends GlueScreen {
         this.bindControl(PLAYERS_LABEL).setReplacedText(text.get("searchGameScreen_maxPlayerCount"));
         this.setSwish(SWISH, SWISH_DELAY_MILLISECONDS);
 
-        this.templates = GameTemplates.loadOrCreateDefaults(glueContext.getCanvas().getStorage(), LOGGER);
+        this.templates = GameTemplates.loadOrCreateDefaults(glueContext.getCanvas().getResources(), LOGGER);
         this.filter.copy(glueContext.getRoomFilter());
 
         ComboBox types = this.addComboBox(TYPE_CHOICE);

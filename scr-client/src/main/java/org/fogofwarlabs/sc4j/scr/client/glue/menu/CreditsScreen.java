@@ -273,7 +273,7 @@ public final class CreditsScreen extends GlueScreen {
         }
 
         try {
-            parseEntries(new String(glueContext.getCanvas().getStorage().readFile(PAGE_SCRIPT), StandardCharsets.UTF_8), this.names, this.styles);
+            parseEntries(new String(glueContext.getCanvas().getResources().readFile(PAGE_SCRIPT), StandardCharsets.UTF_8), this.names, this.styles);
         } catch (IOException exception) {
             LOGGER.warning("CREDITS UNAVAILABLE: " + exception.getMessage());
         }

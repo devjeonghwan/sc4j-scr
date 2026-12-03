@@ -20,6 +20,7 @@ import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
+import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.button.ButtonAction;
 import org.fogofwarlabs.sc4j.scr.data.type.button.ButtonCondition;
@@ -637,8 +638,9 @@ final class CommandCardTest {
             console.update(hatchery.getOwnerIndex(), CommandCard.Perspective.PLAYER, true, GAME_SPEED_SETTING, REPLAY_SPEED);
 
             CommandCard card = console.getCommandCard();
-            StatText english = StatText.load(storage, ENGLISH_LOCALE);
-            StatText korean = StatText.load(storage, KOREAN_LOCALE);
+            ScrResourceProvider resources = ScrResourceProvider.borrow(storage);
+            StatText english = StatText.load(resources, ENGLISH_LOCALE);
+            StatText korean = StatText.load(resources, KOREAN_LOCALE);
             int openSlot = MORPH_BUTTON_POSITION - 1;
             int lockedSlot = LOCKED_BUTTON_POSITION - 1;
 

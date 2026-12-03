@@ -218,14 +218,14 @@ final class InterfaceDataTest {
     @Test
     void installed_interface_definitions_load_stat_text_and_console_layouts() throws IOException {
         try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath())) {
-            StatText text = StatText.load(storage, "enUS");
+            ScrResourceProvider resources = ScrResourceProvider.borrow(storage);
+            StatText text = StatText.load(resources, "enUS");
 
             Assertions.assertEquals(INSTALLED_ENTRIES, text.getCount());
             Assertions.assertEquals("Move", text.getButtonText(MOVE_STRING));
             Assertions.assertEquals("Pause", text.getButtonText(PAUSE_STRING));
             Assertions.assertEquals("Private", text.getRank(SECOND_RANK));
 
-            ScrResourceProvider resources = ScrResourceProvider.borrow(storage);
             ConsoleLayout zerg = ConsoleLayout.load(resources, ZERG_RACE);
 
             Assertions.assertEquals(ZERG_COMMAND_CARD_X, zerg.getCommandButtons().getControl(FIRST_CONTROL).getX());

@@ -6,8 +6,9 @@ import org.fogofwarlabs.sc4j.engine.client.text.NameSubstitution;
 import org.fogofwarlabs.sc4j.engine.client.text.TextSubstitutionHook;
 import org.fogofwarlabs.sc4j.scr.client.world.ScrGameView;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.AssetResolver;
-import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
 import org.fogofwarlabs.sc4j.scr.data.format.text.LegacyTextUtils;
+import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceKeys;
+import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.game.state.GameContext;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -51,6 +52,11 @@ public final class StatText {
      */
     public static final @NotNull TextSubstitutionHook PRODUCT_NAME_SUBSTITUTION = text -> NAME_SUBSTITUTION.substitute(REGISTERED_NAME_SUBSTITUTION.substitute(text));
 
+    /**
+     * The asset path of the installed strings, below the folder of their locale.
+     */
+    private static final @NotNull String STAT_TEXT_FILE = "rez/stat_txt.json";
+
     private static final int BUTTON_PREFIX_LENGTH = 2;
     /**
      * The first character that is not a control character.
@@ -63,14 +69,14 @@ public final class StatText {
     /**
      * Creates a {@link StatText} instance from the installed strings of a locale.
      *
-     * @param storage the installed game storage
-     * @param locale  the locale folder, for example {@code enUS} or {@code koKR}
+     * @param resources the resource provider of the installation
+     * @param locale    the locale folder, for example {@code enUS} or {@code koKR}
      * @return the created {@link StatText} instance
      * @throws IOException if the file is missing or malformed
      */
-    public static @NotNull StatText load(@NotNull CascStorage storage, @NotNull String locale) throws IOException {
-        // The localized resolver: the locale, then enUS, then the unlocalized file.
-        return parse(new AssetResolver(storage, AssetResolver.AssetSet.HD, "", locale).readLocalized("rez/stat_txt.json"), locale);
+    public static @NotNull StatText load(@NotNull ScrResourceProvider resources, @NotNull String locale) throws IOException {
+        // The localized asset: the locale, then enUS, then the unlocalized file.
+        return parse(resources.readFile(ScrResourceKeys.ofAsset(AssetResolver.AssetSet.HD, null, locale, STAT_TEXT_FILE)), locale);
     }
 
     /**

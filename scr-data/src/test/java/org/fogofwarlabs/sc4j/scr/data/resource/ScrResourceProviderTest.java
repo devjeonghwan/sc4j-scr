@@ -34,7 +34,7 @@ import java.util.List;
 /**
  * Tests the installation's resources as engine model objects: every unit GRP sheet against its decoded frames, the tileset
  * megatiles, the game fonts, every interface file and its dialog import, the files of the storage and the assets of a quality and locale, read
- * and checked without a raw file copy.
+ * and checked without a raw file copy, and the resources the provider tells it has without reading them.
  */
 @RequiresInstallation
 final class ScrResourceProviderTest {
@@ -50,6 +50,10 @@ final class ScrResourceProviderTest {
     private static final int MARINE_IMAGE = 239;
     private static final @NotNull String MARINE_IMAGE_FILE = "239";
     private static final @NotNull String CARBOT_SKIN = "Carbot";
+    private static final @NotNull String UNKNOWN_SKIN = "NoSuchSkin";
+    private static final @NotNull String MARINE_GRP = "unit/terran/marine.grp";
+    private static final @NotNull String JUNGLE_TILESET = "jungle";
+    private static final @NotNull String MISSION_TABLE = "arr/mapdata.tbl";
     private static final @NotNull String IMAGES_DAT = "arr/images.dat";
     private static final @NotNull String ARROW_CURSOR = "cursor/arrow.dds.grp";
     private static final @NotNull String ASSET_LOCALE = "enUS";
@@ -87,10 +91,10 @@ final class ScrResourceProviderTest {
             ResourceKey missingAsset = ScrResourceKeys.ofAsset(AssetResolver.AssetSet.HD, null, "cursor/none.dds");
             AssetResolver resolver = new AssetResolver(storage, AssetResolver.AssetSet.SD, "", ASSET_LOCALE);
 
-            Assertions.assertArrayEquals(storage.readFile(IMAGES_DAT), images.getContents());
+            Assertions.assertEquals(ByteBuffer.wrap(storage.readFile(IMAGES_DAT)), images.getContentBuffer());
             Assertions.assertArrayEquals(storage.readFile(IMAGES_DAT), provider.readFile(IMAGES_DAT));
             Assertions.assertEquals(IMAGES_DAT, images.getLocation());
-            Assertions.assertArrayEquals(resolver.read(ARROW_CURSOR), cursor.getContents());
+            Assertions.assertEquals(ByteBuffer.wrap(resolver.read(ARROW_CURSOR)), cursor.getContentBuffer());
             Assertions.assertEquals(resolver.resolve(ARROW_CURSOR), cursor.getLocation());
             Assertions.assertThrows(ResourceNotFoundException.class, () -> provider.load(ResourceTypes.FILE, ScrResourceKeys.ofFile("arr/none.dat")));
             Assertions.assertThrows(ResourceNotFoundException.class, () -> provider.load(ResourceTypes.FILE, missingAsset));
@@ -117,7 +121,7 @@ final class ScrResourceProviderTest {
             Assertions.assertFalse(provider.containsFile(missingFile));
             Assertions.assertFalse(provider.containsFile(missingAsset));
             Assertions.assertFalse(provider.containsFile(ScrResourceKeys.ofImage(0)));
-            Assertions.assertArrayEquals(provider.load(ResourceTypes.FILE, cursor).getContents(), provider.readFile(cursor));
+            Assertions.assertEquals(ByteBuffer.wrap(provider.readFile(cursor)), provider.load(ResourceTypes.FILE, cursor).getContentBuffer());
             Assertions.assertArrayEquals(provider.readFile(cursor), provider.findFile(cursor));
             Assertions.assertArrayEquals(localized.readLocalized(ARROW_CURSOR), provider.readFile(localizedCursor));
             Assertions.assertArrayEquals(storage.readFile(encodedPath), provider.readFile(encodedFile), encodedPath);
@@ -126,6 +130,49 @@ final class ScrResourceProviderTest {
             Assertions.assertNull(provider.findFile(missingAsset));
             Assertions.assertThrows(ResourceNotFoundException.class, () -> provider.readFile(missingFile));
             Assertions.assertThrows(ResourceNotFoundException.class, () -> provider.readFile(missingAsset));
+        }
+    }
+
+    @Test
+    void contains_should_answer_from_the_index_for_the_keys_that_load_has() throws IOException {
+        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath())) {
+            ScrResourceProvider provider = ScrResourceProvider.borrow(storage);
+            ResourceKey unknownSkinTexture = ScrResourceKeys.ofTexture(AssetResolver.AssetSet.HD, UNKNOWN_SKIN, MARINE_IMAGE);
+
+            Assertions.assertTrue(provider.contains(ResourceTypes.SPRITE_SHEET, ScrResourceKeys.ofGrp(MARINE_GRP)));
+            Assertions.assertTrue(provider.contains(ResourceTypes.TEXTURE_SHEET,
+                                                    ScrResourceKeys.ofTexture(AssetResolver.AssetSet.HD, null, MARINE_IMAGE)));
+            Assertions.assertTrue(provider.contains(ResourceTypes.TEXTURE_SHEET,
+                                                    ScrResourceKeys.ofTexture(AssetResolver.AssetSet.HD2, null, MARINE_IMAGE)));
+            Assertions.assertTrue(provider.contains(ResourceTypes.TEXTURE_SHEET,
+                                                    ScrResourceKeys.ofTexture(AssetResolver.AssetSet.HD, CARBOT_SKIN, MARINE_IMAGE)));
+            Assertions.assertTrue(provider.contains(ResourceTypes.PALETTE, ScrResourceKeys.ofPalette("tileset/" + JUNGLE_TILESET + ".wpe")));
+            Assertions.assertTrue(provider.contains(ResourceTypes.TILE_GRAPHICS, ScrResourceKeys.ofTileset(JUNGLE_TILESET)));
+            Assertions.assertTrue(provider.contains(ResourceTypes.STRING_TABLE, ScrResourceKeys.ofTable(MISSION_TABLE)));
+            Assertions.assertTrue(provider.contains(ResourceTypes.FONT, ScrResourceKeys.ofFont(FONTS[0])));
+            Assertions.assertTrue(provider.contains(ResourceTypes.FILE, ScrResourceKeys.ofFile(IMAGES_DAT)));
+            Assertions.assertTrue(provider.contains(ResourceTypes.FILE, ScrResourceKeys.ofAsset(AssetResolver.AssetSet.SD, null, ARROW_CURSOR)));
+            Assertions.assertTrue(provider.contains(ResourceTypes.FILE, ScrResourceKeys.ofDialog(CONSOLE_DIALOGS[0])));
+            Assertions.assertTrue(provider.contains(ScrResourceTypes.SKIN, ScrResourceKeys.ofSkin(AssetResolver.AssetSet.HD, null)));
+            Assertions.assertTrue(provider.contains(ScrResourceTypes.SKIN, ScrResourceKeys.ofSkin(AssetResolver.AssetSet.HD, CARBOT_SKIN)));
+
+            Assertions.assertFalse(provider.contains(ResourceTypes.SPRITE_SHEET, ScrResourceKeys.ofImage(0)));
+            Assertions.assertFalse(provider.contains(ResourceTypes.SPRITE_SHEET, ScrResourceKeys.ofGrp("unit/terran/none.grp")));
+            Assertions.assertFalse(provider.contains(ResourceTypes.TEXTURE_SHEET,
+                                                     ScrResourceKeys.ofTexture(AssetResolver.AssetSet.HD, null, ImagesDat.IMAGE_COUNT + 1)));
+            Assertions.assertFalse(provider.contains(ResourceTypes.TEXTURE_SHEET, unknownSkinTexture));
+            Assertions.assertFalse(provider.contains(ResourceTypes.TEXTURE_SHEET, ScrResourceKeys.ofImage(MARINE_IMAGE)));
+            Assertions.assertFalse(provider.contains(ResourceTypes.PALETTE, ScrResourceKeys.ofPalette("tileset/none.wpe")));
+            Assertions.assertFalse(provider.contains(ResourceTypes.TILE_GRAPHICS, ScrResourceKeys.ofTileset("none")));
+            Assertions.assertFalse(provider.contains(ResourceTypes.STRING_TABLE, ScrResourceKeys.ofTable("arr/none.tbl")));
+            Assertions.assertFalse(provider.contains(ResourceTypes.FONT, ScrResourceKeys.ofFont("none")));
+            Assertions.assertFalse(provider.contains(ResourceTypes.FILE, ScrResourceKeys.ofDialog("noSuchDialog")));
+            Assertions.assertFalse(provider.contains(ScrResourceTypes.SKIN, ScrResourceKeys.ofSkin(AssetResolver.AssetSet.SD, null)));
+            Assertions.assertFalse(provider.contains(ScrResourceTypes.SKIN, ScrResourceKeys.ofSkin(AssetResolver.AssetSet.HD, UNKNOWN_SKIN)));
+            Assertions.assertFalse(provider.contains(ResourceTypes.SOUND, ScrResourceKeys.ofFile(IMAGES_DAT)));
+            Assertions.assertThrows(ResourceNotFoundException.class, () -> provider.load(ResourceTypes.TEXTURE_SHEET, unknownSkinTexture));
+            Assertions.assertThrows(ResourceNotFoundException.class,
+                                    () -> provider.load(ScrResourceTypes.SKIN, ScrResourceKeys.ofSkin(AssetResolver.AssetSet.HD, UNKNOWN_SKIN)));
         }
     }
 
@@ -181,12 +228,14 @@ final class ScrResourceProviderTest {
     }
 
     @Test
-    void read_dialog_should_return_the_same_definition_as_the_storage_import() throws IOException {
+    void read_dialog_should_return_the_same_definition_as_the_format_reads_from_the_storage() throws IOException {
         try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath())) {
             ScrResourceProvider provider = ScrResourceProvider.borrow(storage);
 
             for (String name : CONSOLE_DIALOGS) {
-                DialogDefinition stored = ScrDialogImportUtils.load(storage, name);
+                String path = ScrDialogImportUtils.getPath(name);
+                RawFile file = RawFile.ofOwnedContents(path, storage.readFile(path));
+                DialogDefinition stored = new ScrDialogFormat().read(file, name, ScrControlKinds.createRegistry());
                 DialogDefinition provided = provider.readDialog(name);
 
                 Assertions.assertEquals(stored.getName(), provided.getName(), name);

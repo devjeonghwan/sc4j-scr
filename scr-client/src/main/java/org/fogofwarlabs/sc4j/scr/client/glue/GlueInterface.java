@@ -26,7 +26,7 @@ import org.fogofwarlabs.sc4j.scr.client.glue.score.GlueScoreScreen;
 import org.fogofwarlabs.sc4j.scr.client.glue.score.ScoreScreen;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrDialog;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.GluText;
-import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
+import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.CampaignMissions;
 import org.fogofwarlabs.sc4j.scr.render.ui.InterfaceFonts;
 import org.fogofwarlabs.sc4j.scr.render.ui.InterfaceRenderer;
@@ -185,7 +185,7 @@ public final class GlueInterface implements AutoCloseable {
      * Creates a {@link GlueInterface} instance that opens the glue on the client's resources; {@link #start} shows its first screen, the
      * title screen. Needs the window's OpenGL context.
      *
-     * @param client       the client resources (storage, interface renderer, fonts, cursor), which stay open after the glue
+     * @param client       the client resources (resource provider, interface renderer, fonts, cursor), which stay open after the glue
      * @param locale       the text locale, for example {@code enUS}
      * @param folders      the install folders of IDs, maps and replays
      * @param resume       the screen to continue at after a game, or {@code null} to start at the title screen
@@ -220,18 +220,18 @@ public final class GlueInterface implements AutoCloseable {
                                               @Nullable GlueResume resume,
                                               @NotNull GlueSettings settings,
                                               @NotNull GlueScreenSwitch screenSwitch) throws IOException {
-        CascStorage storage = client.getStorage();
+        ScrResourceProvider resources = client.getResources();
         GlueCanvas canvas = null;
         GlueAudio audio = null;
 
         try {
-            canvas = new GlueCanvas(client.getResources(), storage,
+            canvas = new GlueCanvas(resources,
                                     client.getInterfaceRenderer(),
                                     client.getPlatform().getVideoDecoder(),
                                     locale,
                                     client.getGlueFonts(), client.getGameFonts(),
                                     client.getSheetFrameRecords());
-            audio  = new GlueAudio(storage, client.getMusic(), client.getAudio());
+            audio  = new GlueAudio(resources, client.getMusic(), client.getAudio());
 
             TextTables text = client.getTextTables(locale);
 
@@ -240,8 +240,8 @@ public final class GlueInterface implements AutoCloseable {
                                      audio,
                                      locale,
                                      text.getControl(), text.getGluText(), text.getNetwork(),
-                                     CampaignMissionNames.load(storage, locale),
-                                     loadFlicLayout(storage),
+                                     CampaignMissionNames.load(resources, locale),
+                                     loadFlicLayout(resources),
                                      folders,
                                      resume,
                                      settings,
@@ -259,9 +259,9 @@ public final class GlueInterface implements AutoCloseable {
         }
     }
 
-    private static @NotNull GlueFlicLayout loadFlicLayout(@NotNull CascStorage storage) {
+    private static @NotNull GlueFlicLayout loadFlicLayout(@NotNull ScrResourceProvider resources) {
         try {
-            return GlueFlicLayout.load(storage);
+            return GlueFlicLayout.load(resources);
         } catch (IOException exception) {
             LOGGER.warning("GLUE VIDEO PLACEMENTS UNAVAILABLE: " + exception.getMessage());
 
@@ -1042,7 +1042,7 @@ public final class GlueInterface implements AutoCloseable {
         }
 
         try {
-            CampaignEpisodes.Entry named = CampaignEpisodes.findScenario(scenario, CampaignMissions.load(this.canvas.getStorage()));
+            CampaignEpisodes.Entry named = CampaignEpisodes.findScenario(scenario, CampaignMissions.load(this.canvas.getResources()));
 
             return named == null ? played : named;
         } catch (IOException exception) {
