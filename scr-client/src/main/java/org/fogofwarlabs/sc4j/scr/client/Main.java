@@ -14,11 +14,9 @@ import org.fogofwarlabs.sc4j.engine.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.mod.ModRun;
 import org.fogofwarlabs.sc4j.engine.client.audio.MasterFade;
 import org.fogofwarlabs.sc4j.engine.client.audio.PlayingSound;
-import org.fogofwarlabs.sc4j.engine.client.camera.CameraScroll;
 import org.fogofwarlabs.sc4j.engine.client.camera.ViewJumps;
 import org.fogofwarlabs.sc4j.engine.client.camera.scripted.CameraTargetScroll;
 import org.fogofwarlabs.sc4j.engine.client.camera.scripted.ScrollStepTable;
-import org.fogofwarlabs.sc4j.engine.client.camera.scripted.SteppedScrollRate;
 import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommand;
 import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry;
 import org.fogofwarlabs.sc4j.engine.client.cursor.CursorContext;
@@ -535,12 +533,6 @@ public final class Main {
     private static final int LATENCY_NOTICE_LATENCY_INDEX = 1;
     private static final int START_SCREEN_X_INDEX = 0;
     private static final int START_SCREEN_Y_INDEX = 1;
-    private static final int KEYBOARD_DIRECTION_X_INDEX = 0;
-    private static final int KEYBOARD_DIRECTION_Y_INDEX = 1;
-    /**
-     * The width of the camera scroll edge band in interface pixels.
-     */
-    private static final int SCROLL_EDGE_WIDTH = 2;
     /**
      * The alignment of a center view target in pixels.
      */
@@ -1172,8 +1164,7 @@ public final class Main {
     private int fullscreenMode;
     private int appliedGamma;
 
-    private final @NotNull SteppedScrollRate scrollRate;
-    private final @NotNull CameraScroll cameraScroll;
+    private final @NotNull ScrCameraDriver cameraDriver;
 
     private @NotNull PointerMode pointerMode;
     /**
@@ -1511,8 +1502,7 @@ public final class Main {
 
         ScrollStepTable scrollSteps = new ScrScrollStepTable(this::readLocalInterface);
 
-        this.scrollRate   = new SteppedScrollRate(scrollSteps);
-        this.cameraScroll = new CameraScroll(SCROLL_EDGE_WIDTH, this.scrollRate);
+        this.cameraDriver = new ScrCameraDriver(this.gameViewport, scrollSteps, this.createCameraDriverHost());
 
         this.pointerMode   = PointerMode.NORMAL;
         this.pointerClip   = null;
@@ -1876,16 +1866,13 @@ public final class Main {
     }
 
     /**
-     * Creates the game screen's camera of the edge and key scroll and the jumps: a session's camera, its range ending at the play view rows.
+     * Creates the play view camera of a session: its camera as the game screen's camera, its range ending at the play view rows.
      *
      * @param session the session
      * @return the created {@link GameScreenCamera} instance
      */
     private @NotNull GameScreenCamera createPlayViewCamera(@NotNull ClientSession session) {
-        GameMap map = session.getView().getMap();
-
-        return GameScreenCamera.ofPlayView(session.getCamera(), this.gameViewport, map.getWidth() * TerrainTileset.TILE_SIZE,
-                                           map.getHeight() * TerrainTileset.TILE_SIZE);
+        return GameScreenCamera.ofPlayView(session.getCamera(), this.gameViewport);
     }
 
     /**
@@ -1895,6 +1882,60 @@ public final class Main {
      */
     private @NotNull LocalInterfaceState readLocalInterface() {
         return this.requireSession().getPresentation().getInterfaceLink().getLocalInterface();
+    }
+
+    /**
+     * Creates the {@link ScrCameraDriver.Host} instance that the camera driver reads the running game through.
+     *
+     * @return the created {@link ScrCameraDriver.Host} instance
+     */
+    private ScrCameraDriver.@NotNull Host createCameraDriverHost() {
+        return new ScrCameraDriver.Host() {
+            /**
+             * @return the camera of the running game
+             */
+            @Override
+            public @NotNull ClientCamera getClientCamera() {
+                return Main.this.requireSession().getCamera();
+            }
+
+            /**
+             * @return {@code true} if the scroll pauses: no console layout, a popup over a live game, a center view scroll or a confined pointer,
+             *         {@code false} otherwise
+             */
+            @Override
+            public boolean isScrollPaused() {
+                ConsoleLayout layout = Main.this.consoleView == null ? null : Main.this.consoleView.getLayout();
+
+                return layout == null || Main.this.requireSession().isLive() && Main.this.isGamePopupOpen() ||
+                       Main.this.centerViewScroll.isActive() || Main.this.gameClientState.isPointerConfined();
+            }
+
+            /**
+             * @param key a scroll key
+             * @return {@code true} if the window holds the key down and the key scrolls (Home only in a live game), {@code false} otherwise
+             */
+            @Override
+            public boolean isScrollKeyDown(@NotNull Key key) {
+                return (Main.this.requireSession().isLive() || key != Key.HOME) && Main.this.isKeyDown(key);
+            }
+
+            /**
+             * @return the key scroll speed of the options
+             */
+            @Override
+            public int getKeyScrollSpeed() {
+                return Main.this.options.getInterfaceSettings().getKeyScroll();
+            }
+
+            /**
+             * @return the mouse scroll speed of the options
+             */
+            @Override
+            public int getEdgeScrollSpeed() {
+                return Main.this.options.getInterfaceSettings().getMouseScroll();
+            }
+        };
     }
 
     /**
@@ -5386,7 +5427,7 @@ public final class Main {
              */
             @Override
             public @Nullable CursorContext findScrollContext() {
-                return CursorContext.ofScroll(Main.this.cameraScroll.getEdgeX(), Main.this.cameraScroll.getEdgeY());
+                return CursorContext.ofScroll(Main.this.cameraDriver.getScrollEdgeX(), Main.this.cameraDriver.getScrollEdgeY());
             }
 
             /**
@@ -6232,10 +6273,7 @@ public final class Main {
     }
 
     private void tickCenterView() {
-        GameMap map = this.requireSession().getView().getMap();
-
-        this.centerViewScroll.tick(GameScreenCamera.ofWholeView(this.requireSession().getCamera(), this.gameViewport,
-                                                                map.getWidth() * TerrainTileset.TILE_SIZE, map.getHeight() * TerrainTileset.TILE_SIZE));
+        this.centerViewScroll.tick(GameScreenCamera.ofWholeView(this.requireSession().getCamera(), this.gameViewport));
     }
 
     /**
@@ -7799,7 +7837,7 @@ public final class Main {
         this.centerViewScroll.reset();
         this.transmissionTimer.cancel();
 
-        this.cameraScroll.reset();
+        this.cameraDriver.reset();
 
         this.unitSpeech       = null;
         this.unitSpeechOutput = null;
@@ -8233,19 +8271,7 @@ public final class Main {
     }
 
     private void tickCameraScroll() {
-        ConsoleLayout layout = this.consoleView == null ? null : this.consoleView.getLayout();
-
-        if (layout == null || this.requireSession().isLive() && this.isGamePopupOpen() || this.centerViewScroll.isActive() ||
-            this.gameClientState.isPointerConfined()) {
-            this.cameraScroll.clearEdge();
-
-            return;
-        }
-
-        boolean live = this.requireSession().isLive();
-
-        int[] keys = CameraScroll.getKeyboardDirection(key -> (live || key != Key.HOME) && this.isKeyDown(key));
-        GameScreenCamera camera = this.createPlayViewCamera(this.requireSession());
+        ClientCamera camera = this.requireSession().getCamera();
         float startX = camera.getX();
         float startY = camera.getY();
         // An input script drives the pointer of a hidden window, which never has the focus. No edge scroll from a position never reported, or from a
@@ -8254,23 +8280,14 @@ public final class Main {
                            (this.pointerFixed || this.isWindowFocused()) &&
                            this.pointerHorizontal >= 0 && this.pointerVertical >= 0 && this.pointerHorizontal < this.viewWidth &&
                            this.pointerVertical < this.viewHeight;
-        int pointerX = (int) Math.floor(this.gameViewport.toInterfaceX(this.pointerHorizontal));
-        // The edge zones lie at the game view's top and bottom edges (GameViewport.toEdgeInterfaceY).
-        int pointerY = (int) Math.floor(this.gameViewport.toEdgeInterfaceY(this.pointerVertical));
+        float pointerX = inWindow ? this.pointerHorizontal : ScrCameraDriver.NO_POINTER;
+        float pointerY = inWindow ? this.pointerVertical : ScrCameraDriver.NO_POINTER;
 
-        this.scrollRate.setKeySpeed(this.options.getInterfaceSettings().getKeyScroll());
-        this.scrollRate.setEdgeSpeed(this.options.getInterfaceSettings().getMouseScroll());
-        // The stepped rate takes one step per interface tick, whatever the time.
-        this.cameraScroll.update(camera,
-                                 keys[KEYBOARD_DIRECTION_X_INDEX], keys[KEYBOARD_DIRECTION_Y_INDEX],
-                                 pointerX, pointerY,
-                                 inWindow,
-                                 this.gameViewport.getInterfaceWidth(), ConsoleLayout.INTERFACE_HEIGHT,
-                                 0);
+        this.cameraDriver.updateTick(pointerX, pointerY, false);
         LOGGER.debug(() -> "CAMERA SCROLL: " + startX + "," + startY + " -> " + camera.getX() + "," + camera.getY() +
-                           " keys " + keys[KEYBOARD_DIRECTION_X_INDEX] + "," + keys[KEYBOARD_DIRECTION_Y_INDEX] +
+                           " edge " + this.cameraDriver.getScrollEdgeX() + "," + this.cameraDriver.getScrollEdgeY() +
                            " pointer " + this.pointerHorizontal + "," + this.pointerVertical +
-                           " interface " + pointerX + "," + pointerY + " inWindow " + inWindow + " known " + this.pointerKnown +
+                           " inWindow " + inWindow + " known " + this.pointerKnown +
                            " fixed " + this.pointerFixed +
                            " focused " + this.isWindowFocused() +
                            " view " + this.viewWidth + "x" + this.viewHeight);
