@@ -20,8 +20,11 @@ import org.fogofwarlabs.sc4j.engine.session.SimulationPacer;
 import org.fogofwarlabs.sc4j.engine.session.SimulationWatchdog;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.simulation.SimulationDriver;
+import org.fogofwarlabs.sc4j.engine.simulation.TickEffects;
 import org.fogofwarlabs.sc4j.scr.client.audio.ClientAudio;
 import org.fogofwarlabs.sc4j.scr.client.audio.ClientSoundPlayback;
+import org.fogofwarlabs.sc4j.scr.client.audio.ScrSoundEffectListener;
+import org.fogofwarlabs.sc4j.scr.client.audio.ScrSoundPlayer;
 import org.fogofwarlabs.sc4j.scr.client.glue.lobby.FileBrowserScreen;
 import org.fogofwarlabs.sc4j.scr.client.glue.lobby.GameTemplates;
 import org.fogofwarlabs.sc4j.scr.client.glue.popup.GlueSavePopup;
@@ -262,16 +265,26 @@ public final class ClientSession implements AutoCloseable {
     private static final @NotNull Logger LOGGER = Logger.of(ClientSession.class);
 
     /**
-     * Presents the game loops that the session's frame steps run ({@link #setFramePresenter}).
+     * Presents the game loops that the session's frame steps run ({@link #setFramePresenter}). The paused loops of a replay and the loops of a
+     * seek are not presented.
      */
-    @FunctionalInterface
     public interface FramePresenter {
         /**
-         * Presents a game loop that a frame step ran, after the session followed the loop and outside the loop's tick.
+         * Submits the presentation effects of a game loop that a frame step runs, when the session follows the loop, outside the loop's tick
+         * and after the loop's sounds: each an effect of the loop's tick that takes the values it shows now and plays at the session's play
+         * step right after it ({@link TickEffects#play()}). A failure of the submit or of an effect stops the playback as a failed step
+         * ({@link #getStatus()}).
          *
+         * @param effects   the tick effect journal of the game's simulation
+         * @param tick      the tick of the loop
          * @param completed whether the loop completed its frame: it ran one and did not end the game
          */
-        void presentFrame(boolean completed);
+        void submitEffects(@NotNull TickEffects effects, int tick, boolean completed);
+
+        /**
+         * Presents a game loop that a frame step ran, after the session followed the loop and played its effects, outside the loop's tick.
+         */
+        void presentFrame();
     }
 
     /**
@@ -934,15 +947,26 @@ public final class ClientSession implements AutoCloseable {
     private int pausedMode;
     private boolean waitingForTurns;
     /**
-     * Whether the simulation ran a game loop that the session did not follow yet ({@link #onTick}, {@link #followLoop}), and whether that loop
-     * completed its frame.
+     * Whether the simulation ran a game loop that the session did not follow yet ({@link #onTick}, {@link #followLoop}), its tick, and whether
+     * that loop completed its frame.
      */
     private boolean loopPending;
+    private int loopTick;
     private boolean loopCompleted;
+    /**
+     * Whether the game loops that run now are presented ({@link #stepFrame(boolean)}).
+     */
+    private boolean loopPresented;
     /**
      * The presenter of the game loops that the frame steps run ({@link #setFramePresenter}), or {@code null} for none.
      */
     private @Nullable FramePresenter framePresenter;
+    /**
+     * The tick effect journal of the started game's simulation, which the session plays after each loop ({@link #followLoop}), and the
+     * listener that submits the loops' sounds to it; {@code null} before the game started.
+     */
+    private @Nullable TickEffects tickEffects;
+    private @Nullable ScrSoundEffectListener soundEffectListener;
     /**
      * The pacing of the live game's frames and turn waits, which a network game reports once a second ({@link #reportLivePacing()}).
      */
@@ -1059,31 +1083,35 @@ public final class ClientSession implements AutoCloseable {
                                                   this.state.getMap().getHeight() * TerrainTileset.TILE_SIZE);
         this.selectedPlacement = null;
 
-        this.closed             = false;
-        this.runtime            = null;
-        this.gameSession        = null;
-        this.hostTickClock      = new MonotonicHostTickClock();
-        this.interfaceClock     = () -> System.nanoTime() / NANOSECONDS_PER_MILLISECOND;
-        this.soundDecoder       = SoundDecoder.WAVE;
-        this.hostTiming         = null;
-        this.watchdog           = null;
-        this.playbackFailure    = null;
-        this.failureBoundary    = null;
-        this.playbackRequested  = false;
-        this.liveGame           = null;
-        this.interactiveReplay  = false;
-        this.replaySpeedSetting = GameSpeed.PRISTINE_SPEED;
-        this.musicRotation      = new MusicRotation();
-        this.screenWidth        = StartScreenUtils.DEFAULT_SCREEN_WIDTH;
-        this.screenHeight       = StartScreenUtils.DEFAULT_SCREEN_HEIGHT;
-        this.replayPaused       = false;
-        this.pausedMode         = PLAYING_TIMING_MODE;
-        this.waitingForTurns    = false;
-        this.loopPending        = false;
-        this.loopCompleted      = false;
-        this.framePresenter     = null;
-        this.pacingStatistics   = new LivePacingStatistics(System.nanoTime());
-        this.turnListener       = null;
+        this.closed              = false;
+        this.runtime             = null;
+        this.gameSession         = null;
+        this.hostTickClock       = new MonotonicHostTickClock();
+        this.interfaceClock      = () -> System.nanoTime() / NANOSECONDS_PER_MILLISECOND;
+        this.soundDecoder        = SoundDecoder.WAVE;
+        this.hostTiming          = null;
+        this.watchdog            = null;
+        this.playbackFailure     = null;
+        this.failureBoundary     = null;
+        this.playbackRequested   = false;
+        this.liveGame            = null;
+        this.interactiveReplay   = false;
+        this.replaySpeedSetting  = GameSpeed.PRISTINE_SPEED;
+        this.musicRotation       = new MusicRotation();
+        this.screenWidth         = StartScreenUtils.DEFAULT_SCREEN_WIDTH;
+        this.screenHeight        = StartScreenUtils.DEFAULT_SCREEN_HEIGHT;
+        this.replayPaused        = false;
+        this.pausedMode          = PLAYING_TIMING_MODE;
+        this.waitingForTurns     = false;
+        this.loopPending         = false;
+        this.loopTick            = 0;
+        this.loopCompleted       = false;
+        this.loopPresented       = false;
+        this.framePresenter      = null;
+        this.tickEffects         = null;
+        this.soundEffectListener = null;
+        this.pacingStatistics    = new LivePacingStatistics(System.nanoTime());
+        this.turnListener        = null;
 
         this.locale              = GameLocaleUtils.FALLBACK;
         this.audioSet            = SoundPathResolver.AudioSet.REMASTERED;
@@ -1760,8 +1788,8 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * Sets the presenter of the game loops that the frame steps run ({@link #stepFrame(boolean)}): it hears each such loop after the session
-     * followed it, outside the loop's tick, also after a replay restart.
+     * Sets the presenter of the game loops that the frame steps run ({@link #stepFrame(boolean)}): it submits each such loop's effects while the
+     * session follows the loop and hears the loop after the session followed it, both outside the loop's tick, also after a replay restart.
      *
      * @param framePresenter the presenter, or {@code null} for none
      */
@@ -1795,20 +1823,6 @@ public final class ClientSession implements AutoCloseable {
      */
     private @NotNull ReplayRuntime requireRuntime() {
         ReplayRuntime current = this.runtime;
-
-        if (current == null) {
-            throw Exceptions.newIllegalStateException("The session has not started.");
-        }
-
-        return current;
-    }
-
-    /**
-     * @return the sound playback of the started session
-     * @throws IllegalStateException if the session has not started
-     */
-    private @NotNull ClientSoundPlayback requireSoundPlayback() {
-        ClientSoundPlayback current = this.soundPlayback;
 
         if (current == null) {
             throw Exceptions.newIllegalStateException("The session has not started.");
@@ -2438,11 +2452,20 @@ public final class ClientSession implements AutoCloseable {
             CommandRegistry<ScrCommandType<?>> commandTypes = this.runtime.getCommandTypes();
 
             if (player != null && commandTypes != null) {
-                this.gameSession = this.createGameSession(new FrameDriver(player), commandTypes);
-                player.getSimulation().addTickListener(this::onTick);
-            }
+                Simulation simulation = player.getSimulation();
+                ScrSoundPlayer soundPlayer = new ScrSoundPlayer(this.state.getEngineGame().getContent().getDefinition(),
+                                                                this.soundPlayback,
+                                                                this.view, this.presentation, this.camera);
 
-            this.soundPlayback.drain(this.view, this.presentation, this.camera);
+                this.gameSession         = this.createGameSession(new FrameDriver(player), commandTypes);
+                this.tickEffects         = simulation.getEffects();
+                this.soundEffectListener = new ScrSoundEffectListener(this.tickEffects, this.state.getInterfaceLink().getSoundEvents(), soundPlayer);
+
+                simulation.addTickListener(this.soundEffectListener);
+                simulation.addTickListener(this::onTick);
+
+                this.soundEffectListener.playHeld();
+            }
 
             // The viewer's speed setting is the replay's speed and the speed its trigger Waits count down with.
             if (this.liveGame == null && this.interactiveReplay && this.runtime.getFailure() == null) {
@@ -2683,10 +2706,11 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * Executes one replay frame, optionally discarding its sound events, as when running unpaced: the next tick of the engine game
-     * session ({@link GameSession#runTick()}). After the tick the session follows the loop it ran ({@link #followLoop}), then the presenter
-     * hears the loop ({@link #setFramePresenter}); an exception of the presenter reaches the caller and is no step failure. A stopped or finished
-     * game and a missing network player's turn do not complete a frame ({@link #isWaitingForTurns()}).
+     * Executes one replay frame, optionally without its sounds, as when running unpaced: the next tick of the engine game session
+     * ({@link GameSession#runTick()}). After the loop's tick the session follows the loop ({@link #followLoop}), where the presenter submits the
+     * loop's effects ({@link FramePresenter#submitEffects}) and the session plays them, then the presenter hears the loop
+     * ({@link #setFramePresenter}); an exception of {@link FramePresenter#presentFrame()} reaches the caller and is no step failure. A stopped
+     * or finished game and a missing network player's turn do not complete a frame ({@link #isWaitingForTurns()}).
      *
      * @param audible whether the frame's sound events are played
      * @return {@code true} if a frame completed, {@code false} otherwise
@@ -2703,19 +2727,22 @@ public final class ClientSession implements AutoCloseable {
         boolean completed;
         boolean followed;
 
-        this.loopPending = false;
+        this.loopPending   = false;
+        this.loopPresented = true;
+        this.setLoopsAudible(audible);
 
         try {
             completed = current.runTick();
-            followed  = this.followLoop(audible);
+            followed  = this.followLoop();
         } finally {
+            this.loopPresented = false;
             this.refreshPendingCommand();
         }
 
         FramePresenter presenter = this.framePresenter;
 
         if (followed && presenter != null) {
-            presenter.presentFrame(completed);
+            presenter.presentFrame();
         }
 
         return followed && completed;
@@ -2825,7 +2852,7 @@ public final class ClientSession implements AutoCloseable {
                 loopWatchdog.end();
             }
 
-            this.followLoop(audible);
+            this.followLoop();
 
             boolean runs = this.playbackFailure == null && tickGate.getAsBoolean();
 
@@ -2837,6 +2864,7 @@ public final class ClientSession implements AutoCloseable {
         };
 
         this.loopPending = false;
+        this.setLoopsAudible(audible);
 
         try {
             return this.requireRuntime().update(elapsedMilliseconds, gate);
@@ -2849,8 +2877,19 @@ public final class ClientSession implements AutoCloseable {
                 loopWatchdog.end();
             }
 
-            this.followLoop(audible);
+            this.followLoop();
             this.refreshPendingCommand();
+        }
+    }
+
+    /**
+     * Sets whether the game loops that run next play their sounds ({@link ScrSoundEffectListener#setAudible}).
+     *
+     * @param audible whether the loops' sounds play
+     */
+    private void setLoopsAudible(boolean audible) {
+        if (this.soundEffectListener != null) {
+            this.soundEffectListener.setAudible(audible);
         }
     }
 
@@ -2900,8 +2939,8 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * Notes a game loop that the simulation ran and whether it completed its frame (it ran one and did not end the game), which the session
-     * follows after the loop's tick ({@link #followLoop}). The listener only reads the game.
+     * Notes a game loop that the simulation ran, its tick and whether it completed its frame (it ran one and did not end the game), which the
+     * session follows after the loop's tick ({@link #followLoop}). The listener only reads the game.
      *
      * @param game the engine game after the loop
      * @param tick the tick of the loop
@@ -2910,18 +2949,20 @@ public final class ClientSession implements AutoCloseable {
         ReplaySession replaySession = this.runtime == null ? null : this.runtime.getSession();
 
         this.loopPending   = true;
+        this.loopTick      = tick;
         this.loopCompleted = replaySession != null && replaySession.isFrameRunning() && this.state.getEnd() == null;
     }
 
     /**
-     * Follows the game loop that the simulation ran last ({@link #onTick}), after the loop's tick: a loop that completed its frame counts as a
-     * simulation tick of the phase timing and updates a live game's outcome, the loop's sound events play when audible and are discarded
-     * otherwise, and the minimap pings it executed are collected ({@link #takeMinimapPings()}). A failure is retained as the stopping reason.
+     * Follows the game loop that the simulation ran last ({@link #onTick}), after the loop's tick and outside it: the minimap pings the loop
+     * executed are collected ({@link #takeMinimapPings()}), a loop that completed its frame counts as a simulation tick of the phase timing and
+     * updates a live game's outcome, the presenter submits the presentation effects of a loop that a frame step presents
+     * ({@link FramePresenter#submitEffects}), then the loop's effects play ({@link TickEffects#play()}): its sounds when it was audible and its
+     * presentation effects. A failure, also one of an effect, is retained as the stopping reason.
      *
-     * @param audible whether the loop's sound events are played
      * @return {@code true} if the session followed a loop, {@code false} if no loop ran or following it failed
      */
-    private boolean followLoop(boolean audible) {
+    private boolean followLoop() {
         if (!this.loopPending) {
             return false;
         }
@@ -2929,6 +2970,8 @@ public final class ClientSession implements AutoCloseable {
         this.loopPending = false;
 
         try {
+            this.receiveMinimapPings();
+
             if (this.loopCompleted && this.phaseTiming != null) {
                 this.phaseTiming.addSimulationTick();
             }
@@ -2937,10 +2980,15 @@ public final class ClientSession implements AutoCloseable {
                 this.liveGame.updateOutcome(this.state);
             }
 
-            if (audible) {
-                this.requireSoundPlayback().drain(this.view, this.presentation, this.camera);
-            } else {
-                this.state.getInterfaceLink().getSoundEvents().clear();
+            FramePresenter presenter = this.framePresenter;
+            TickEffects effects = this.tickEffects;
+
+            if (this.loopPresented && presenter != null && effects != null) {
+                presenter.submitEffects(effects, this.loopTick, this.loopCompleted);
+            }
+
+            if (effects != null) {
+                effects.play();
             }
 
             return true;
@@ -2948,8 +2996,6 @@ public final class ClientSession implements AutoCloseable {
             this.retainStepFailure(exception);
 
             return false;
-        } finally {
-            this.receiveMinimapPings();
         }
     }
 
@@ -3056,12 +3102,14 @@ public final class ClientSession implements AutoCloseable {
 
         this.attachCodeConstants(initialState);
 
-        this.runtime           = null;
-        this.gameSession       = null;
-        this.hostTiming        = null;
-        this.playbackFailure   = null;
-        this.failureBoundary   = null;
-        this.playbackRequested = false;
+        this.runtime             = null;
+        this.gameSession         = null;
+        this.tickEffects         = null;
+        this.soundEffectListener = null;
+        this.hostTiming          = null;
+        this.playbackFailure     = null;
+        this.failureBoundary     = null;
+        this.playbackRequested   = false;
 
         if (restartPlayback) {
             this.startReplay(previousVision);

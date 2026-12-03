@@ -1099,8 +1099,8 @@ public final class Game implements GameSystem, StateHashContributor {
      * @param currentFrame the new current frame
      */
     public void setCurrentFrame(int currentFrame) {
-        // Sound events are not cleared here: the commands of a frame play their sounds at once, and only
-        // the client drains sound events, so a consumer draining after the step sees both.
+        // Sound events are not cleared here: the commands of a frame play their sounds at once, and the replay
+        // session clears them before each loop's commands, so a client that reads them after the loop sees both.
         if (this.currentFrame != currentFrame) {
             this.interfaceLink.getAttackAlertEvents().clear();
         }

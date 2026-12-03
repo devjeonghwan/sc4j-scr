@@ -391,7 +391,7 @@ final class ClientSessionTest {
      *
      * @param session the playback session
      * @param frame   the target completed frame
-     * @param audible whether to drain audio while stepping
+     * @param audible whether the stepped loops play their sounds
      */
     private static void advanceToFrame(@NotNull ClientSession session, long frame, boolean audible) {
         while (session.getLastCompletedFrame() < frame && session.stepFrame(audible)) {

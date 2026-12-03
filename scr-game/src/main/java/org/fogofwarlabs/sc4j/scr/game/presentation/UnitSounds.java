@@ -1,6 +1,5 @@
 package org.fogofwarlabs.sc4j.scr.game.presentation;
 
-import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitGroupFlags;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
@@ -74,7 +73,8 @@ public final class UnitSounds {
 
     /**
      * Plays a sound at a unit the local view sees: in a replay or observer view a player of the replay vision mask sees its sprite, in a game the
-     * local player owns it or a player of the comparison mask sees its sprite. A unit without a sprite plays at the map origin.
+     * local player owns it or a player of the comparison mask sees its sprite. A unit without a sprite plays at the map origin. The unit is the
+     * sound's source, and its type the voice of a speech sound.
      *
      * @param soundId the sound table index
      * @param unit    the source unit
@@ -86,20 +86,19 @@ public final class UnitSounds {
             return;
         }
 
-        this.game.getInterfaceLink().getSoundEvents().add(soundId,
-                                                          sprite == null ? 0 : sprite.getX(), sprite == null ? 0 : sprite.getY(),
-                                                          unit.getUnitId());
+        this.game.getInterfaceLink().getSoundEvents().add(soundId, unit, sprite == null ? 0 : sprite.getX(), sprite == null ? 0 : sprite.getY());
     }
 
     /**
      * Plays a sound at a map position inside the map that the local view does not hide ({@link LocalVision#isTileHidden}). Sound {@code 0} plays
-     * nothing.
+     * nothing. The sound has no voice: its source is the sprite that raised it, not a unit.
      *
      * @param soundId   the sound table index
+     * @param source    the sprite that raised the sound
      * @param positionX the horizontal position WORD in pixels
      * @param positionY the vertical position WORD in pixels
      */
-    public void playAt(int soundId, int positionX, int positionY) {
+    public void playAt(int soundId, @NotNull Sprite source, int positionX, int positionY) {
         GameMap map = this.game.getMap();
 
         if (soundId == 0
@@ -112,7 +111,7 @@ public final class UnitSounds {
             return;
         }
 
-        this.game.getInterfaceLink().getSoundEvents().add(soundId, positionX, positionY, ScrUnitIds.NONE);
+        this.game.getInterfaceLink().getSoundEvents().add(soundId, source, positionX, positionY);
     }
 
     private boolean isSeen(@NotNull Unit unit, @NotNull Sprite sprite) {

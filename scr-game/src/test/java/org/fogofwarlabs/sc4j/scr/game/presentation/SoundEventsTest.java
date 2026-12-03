@@ -1,7 +1,10 @@
 package org.fogofwarlabs.sc4j.scr.game.presentation;
 
+import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
+import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteScenario;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
@@ -35,9 +38,9 @@ final class SoundEventsTest {
      */
     private static final int RANDOM_SEED = 1;
     /**
-     * The source unit type of a sound without a unit.
+     * The sprite type of the sprite that raises the sounds, which the sound events do not depend on.
      */
-    private static final int NO_UNIT_TYPE = 228;
+    private static final int SPRITE_TYPE = 0;
     /**
      * The count of the added sound events.
      */
@@ -76,15 +79,18 @@ final class SoundEventsTest {
                                 new GameMap(SOUND_EVENT_MAP_DIMENSION, SOUND_EVENT_MAP_DIMENSION, TILESET, new int[SOUND_EVENT_MAP_TILE_COUNT]),
                                 RANDOM_SEED);
         SoundEvents events = game.getInterfaceLink().getSoundEvents();
+        Sprite source = SpriteScenario.createSprite(SPRITE_TYPE, 0, 0, 0);
 
         for (int index = 0; index < EVENT_COUNT; index++) {
-            events.add(index, index + POSITION_X_DISTANCE, index + POSITION_Y_DISTANCE, NO_UNIT_TYPE);
+            events.add(index, source, index + POSITION_X_DISTANCE, index + POSITION_Y_DISTANCE);
         }
 
         Assertions.assertEquals(EVENT_COUNT, events.getCount());
 
         for (int index = 0; index < EVENT_COUNT; index++) {
             Assertions.assertEquals(index, events.getSoundId(index));
+            Assertions.assertSame(source, events.getSource(index));
+            Assertions.assertEquals(ScrUnitIds.NONE, events.getVoice(index));
             Assertions.assertEquals(index + POSITION_X_DISTANCE, events.getPositionX(index));
             Assertions.assertEquals(index + POSITION_Y_DISTANCE, events.getPositionY(index));
         }

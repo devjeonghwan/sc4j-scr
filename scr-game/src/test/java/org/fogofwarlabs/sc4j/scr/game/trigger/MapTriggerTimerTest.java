@@ -1,10 +1,14 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger;
 
+import org.fogofwarlabs.sc4j.engine.game.GameOutcome;
+import org.fogofwarlabs.sc4j.engine.game.PlayerOutcome;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerRelations;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
+import org.fogofwarlabs.sc4j.scr.game.state.Game;
+import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.game.test.PlayerProgressTestUtils;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -182,7 +186,7 @@ final class MapTriggerTimerTest {
     }
 
     @Test
-    void draw_stores_result_five_for_the_player() {
+    void draw_stores_result_five_and_decides_a_draw_for_the_player() {
         int[] types = {PlayerTypes.HUMAN, PlayerTypes.NONE, PlayerTypes.NONE, PlayerTypes.NONE, PlayerTypes.NONE, PlayerTypes.NONE,
                        PlayerTypes.NONE, PlayerTypes.NONE, PlayerTypes.NONE, PlayerTypes.NONE, PlayerTypes.NONE, PlayerTypes.NONE};
         byte[] records = new byte[TriggerRecordCodec.RECORD_SIZE];
@@ -194,11 +198,15 @@ final class MapTriggerTimerTest {
 
         Player[] players = createPlayers(types);
         ScrTriggerContext context = createContext(new PlayerRelations(types, false, false, false), records, players);
+        Game world = Game.create(null, new GameMap(1, 1, 0, new int[1]), 0);
+        GameOutcome outcome = world.getEngineGame().getOutcome();
 
-        ScrTriggerSystem.update(context, FRAME_DURATION, REPLAY_GAME, 0, 0);
-        ScrTriggerSystem.update(context, FRAME_DURATION, REPLAY_GAME, 0, 0);
+        ScrTriggerSystem.update(context, FRAME_DURATION, REPLAY_GAME, 0, 0, world, 0);
+        ScrTriggerSystem.update(context, FRAME_DURATION, REPLAY_GAME, 0, 0, world, 0);
 
         Assertions.assertEquals(DRAW_RESULT, context.getPlayerResult(0), "Draw stores result 5.");
         Assertions.assertEquals(DRAW_RESULT, players[0].getVictoryState());
+        Assertions.assertEquals(PlayerOutcome.DRAW, outcome.getOutcome(world.getEngineGame().getPlayer(0)));
+        Assertions.assertEquals(PlayerOutcome.PLAYING, outcome.getOutcome(world.getEngineGame().getPlayer(1)), "Only the drawing player is decided.");
     }
 }

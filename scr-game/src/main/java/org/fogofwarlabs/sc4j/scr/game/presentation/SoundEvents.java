@@ -1,22 +1,26 @@
 package org.fogofwarlabs.sc4j.scr.game.presentation;
 
+import org.fogofwarlabs.sc4j.engine.entity.Entity;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.SfxdataDat;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrGamePlugin;
+import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
+import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Retains presentation sound events until the client consumes them, so the sounds of commands and of the frame both reach it. A sound id
- * names a sound of the sound table; the ids from {@value SfxdataDat#SOUND_COUNT} up name sounds of the game plugins
- * ({@link ScrGamePlugin#findSoundFile}).
+ * Retains the sound events of a game loop, so the sounds of commands and of the frame both reach the client. A sound id names a sound of the
+ * sound table; the ids from {@value SfxdataDat#SOUND_COUNT} up name sounds of the game plugins ({@link ScrGamePlugin#findSoundFile}). Each event
+ * keeps the entity that raised it: the {@link Unit} of a unit sound or the {@link Sprite} of a sound at a position. The voice of a unit sound,
+ * which the speech channel rule compares, is the unit's type when the sound is raised; a sound at a position has no voice.
  * <p>
- * Lifecycle: game code fills the queue while commands and frames run; the game never clears it. The client drains and clears it after each played
- * loop iteration ({@code ClientSoundPlayback.drain}), or clears it unplayed when the session is not audible ({@code ClientSession}) and in the image
- * preview ({@link ImageScriptPreview}). Several simulated frames between two drains therefore accumulate their sounds.
+ * Lifecycle: game code fills the queue while commands and frames run; the replay session clears it before each loop's commands, and the image
+ * preview ({@link ImageScriptPreview}) after each of its steps. The client reads the sounds of each audible loop after the loop's tick and plays
+ * them at its play step.
  */
 public final class SoundEvents {
     /**
-     * The initial number of reusable event slots.
+     * The initial event capacity.
      */
     private static final int INITIAL_CAPACITY = 16;
 
@@ -24,26 +28,37 @@ public final class SoundEvents {
      * One sound event.
      */
     private static final class Event {
-        private int soundId;
-        private int positionX;
-        private int positionY;
-        private int sourceUnitType;
+        private final int soundId;
+        private final @NotNull Entity source;
+        private final int voice;
+        private final int positionX;
+        private final int positionY;
 
-        private Event() {
-            this.soundId        = 0;
-            this.positionX      = 0;
-            this.positionY      = 0;
-            this.sourceUnitType = 0;
+        /**
+         * Creates an {@link Event} instance for a raised sound.
+         *
+         * @param soundId   the sound id
+         * @param source    the entity that raised the sound
+         * @param voice     the type of the source unit when the sound was raised, or {@link ScrUnitIds#NONE} for a source that is no unit
+         * @param positionX the source horizontal coordinate
+         * @param positionY the source vertical coordinate
+         */
+        private Event(int soundId, @NotNull Entity source, int voice, int positionX, int positionY) {
+            this.soundId   = soundId;
+            this.source    = source;
+            this.voice     = voice;
+            this.positionX = positionX;
+            this.positionY = positionY;
         }
     }
 
     private final @NotNull FrameEventBuffer<Event> events;
 
     /**
-     * Creates a {@link SoundEvents} instance with reusable event storage.
+     * Creates a {@link SoundEvents} instance with event storage.
      */
     public SoundEvents() {
-        this.events = FrameEventBuffer.createReusing(Event::new, INITIAL_CAPACITY);
+        this.events = FrameEventBuffer.createAppending(INITIAL_CAPACITY);
     }
 
     /**
@@ -63,6 +78,23 @@ public final class SoundEvents {
 
     /**
      * @param index the event position
+     * @return the entity that raised the sound: a unit for a unit sound, a sprite for a sound at a position
+     */
+    public @NotNull Entity getSource(int index) {
+        return this.events.get(index).source;
+    }
+
+    /**
+     * @param index the event position
+     * @return the voice of the sound: the type of the source unit when the sound was raised, or {@link ScrUnitIds#NONE} for a source that is
+     *         no unit
+     */
+    public int getVoice(int index) {
+        return this.events.get(index).voice;
+    }
+
+    /**
+     * @param index the event position
      * @return the source horizontal coordinate
      */
     public int getPositionX(int index) {
@@ -77,34 +109,23 @@ public final class SoundEvents {
         return this.events.get(index).positionY;
     }
 
-    /**
-     * @param index the event position
-     * @return the source unit type, or {@link ScrUnitIds#NONE} without a unit source
-     */
-    public int getSourceUnitType(int index) {
-        return this.events.get(index).sourceUnitType;
-    }
-
 
     /**
-     * Records a sound for subsequent playback.
+     * Records a sound for subsequent playback, with the type of a source unit as its voice.
      *
-     * @param soundId        the sound id
-     * @param positionX      the source horizontal coordinate
-     * @param positionY      the source vertical coordinate
-     * @param sourceUnitType the optional source type, or {@link ScrUnitIds#NONE} for none
+     * @param soundId   the sound id
+     * @param source    the entity that raised the sound: a unit for a unit sound, a sprite for a sound at a position
+     * @param positionX the source horizontal coordinate
+     * @param positionY the source vertical coordinate
      */
-    public void add(int soundId, int positionX, int positionY, int sourceUnitType) {
-        Event event = this.events.next();
+    public void add(int soundId, @NotNull Entity source, int positionX, int positionY) {
+        int voice = source instanceof Unit unit ? unit.getUnitId() : ScrUnitIds.NONE;
 
-        event.soundId        = soundId;
-        event.positionX      = positionX;
-        event.positionY      = positionY;
-        event.sourceUnitType = sourceUnitType;
+        this.events.add(new Event(soundId, source, voice, positionX, positionY));
     }
 
     /**
-     * Clears events while retaining allocated storage for subsequent frames.
+     * Clears the retained events.
      */
     public void clear() {
         this.events.clear();

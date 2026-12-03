@@ -675,9 +675,9 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
 
         this.executedCount = 0;
 
-        // Sounds of the previous iteration were drained (or discarded); this iteration's commands and frame raise new ones.
+        // The client took the previous iteration's sounds after its tick; this iteration's commands and frame raise new ones.
         this.game.getInterfaceLink().getSoundEvents().clear();
-        // Command errors of the previous iteration were drained; this iteration's commands and frame raise new ones.
+        // The client took the previous iteration's command errors after its tick; this iteration's commands and frame raise new ones.
         this.game.getInterfaceLink().getCommandErrorEvents().clear();
         this.game.getInterfaceLink().getNotificationEvents().clear();
         this.frameRunner.prepareCommands();

@@ -1185,6 +1185,7 @@ public final class UnitSpells {
                               unit.requireSprite().getElevationLevel() + 1,
                               instructionLimit);
             this.game.getUnitSounds().playAt(SoundIds.ARBITER_RECALL_CAST + this.game.getRandom().next(RECALL_CAST_SOUND_RANDOM_SOURCE) % RECALL_SOUND_VARIANTS,
+                                             unit.requireSprite(),
                                              (short) unit.getOrderTargetX(), (short) unit.getOrderTargetY());
             unit.setOrderTimer(RECALL_DELAY);
             unit.setPrimaryOrderState(RECALL_STATE_TELEPORTING);
