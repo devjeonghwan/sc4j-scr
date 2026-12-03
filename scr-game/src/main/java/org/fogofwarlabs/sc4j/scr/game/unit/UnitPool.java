@@ -14,6 +14,7 @@ import org.fogofwarlabs.sc4j.engine.entity.pool.SlotList;
 import org.fogofwarlabs.sc4j.engine.entity.pool.SlotPolicy;
 import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.scr.content.ScrNativeIds;
 import org.fogofwarlabs.sc4j.scr.game.ability.UnitBuildingFlight;
 import org.fogofwarlabs.sc4j.scr.game.ability.UnitHangar;
 import org.fogofwarlabs.sc4j.scr.game.ability.UnitNuclear;
@@ -46,11 +47,12 @@ import java.util.stream.Stream;
  * {@link UnitTerranConstruction#REPAIR_COLUMNS}, {@link UnitHangar#HANGAR_COLUMNS} and {@link UnitNuclear#SILO_COLUMNS}); {@link Unit} reads and
  * writes them through its accessors.
  * <p>
- * In a game with game data the units also live in the engine unit lifecycle ({@link #setLifecycle}): a committed unit with an engine owner and
- * type is announced ({@link org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle#announceSpawn}) and completed or put under construction by its
- * completed status; it follows its owner, type and completed status changes ({@link Unit#setOwnerIndex}, {@link Unit#setUnitId},
- * {@link Unit#setStatus}); when it joins the dead list it is removed until released and its slot is retired, and recycling releases it. A unit
- * the lifecycle does not hold stays allocated until it is recycled. A retired slot counts as allocated here ({@link #isAllocated},
+ * In a game with game data the units also live in the engine unit lifecycle ({@link #setLifecycle}): a committed unit of a units.dat entry is
+ * announced with the type of its entry and the player of its owner BYTE
+ * ({@link org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle#announceSpawn}) and completed or put under construction by its completed status;
+ * it follows its owner, type and completed status changes ({@link Unit#setOwnerIndex}, {@link Unit#setUnitId}, {@link Unit#setStatus}); when it
+ * joins the dead list it is removed until released and its slot is retired, and recycling releases it. A unit the lifecycle does not hold stays
+ * allocated until it is recycled. A retired slot counts as allocated here ({@link #isAllocated},
  * {@link #getAllocatedCount()}), as the native pool counts a dying unit.
  */
 public final class UnitPool {
@@ -430,7 +432,7 @@ public final class UnitPool {
     }
 
     /**
-     * Sets the players of the game and the engine owner of every slot from its native owner BYTE.
+     * Sets the players of the game and the engine owner of every unit in the engine unit lifecycle from its native owner BYTE.
      *
      * @param players the players of the game by slot index, kept
      */
@@ -1025,7 +1027,8 @@ public final class UnitPool {
 
     /**
      * Removes the free head after storage initialization succeeds, relinking both neighbors and clearing the slot's links, then announces the
-     * unit to the engine unit lifecycle when it has an engine owner and type: complete with the completed status, otherwise under construction.
+     * unit to the engine unit lifecycle when its type WORD is a units.dat entry, with the type of the entry and the player of its owner BYTE (none
+     * for a BYTE without a player): complete with the completed status, otherwise under construction.
      * <p>
      * This operation does not advance generation: the construction pipeline already advanced this pool generation before its later effects.
      *
@@ -1690,18 +1693,19 @@ public final class UnitPool {
     }
 
     /**
-     * Announces a committed unit to the engine unit lifecycle when the pool has one and the unit has an engine type, with its owner or without
-     * one for an owner BYTE the game has no player for, then completes it with the completed status or begins its construction.
+     * Announces a committed unit to the engine unit lifecycle when the pool has one and the unit's type WORD is a units.dat entry: with the type
+     * of the entry and the player of its owner BYTE, or without owner for a BYTE the game has no player for, then completes it with the completed
+     * status or begins its construction.
      */
     private void announceSpawn(@NotNull Unit unit) {
         org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle units = this.lifecycle;
-        UnitType type = unit.getType();
+        UnitType type = ScrNativeIds.unitOf(unit.getUnitId());
 
         if (units == null || type == null) {
             return;
         }
 
-        units.announceSpawn(unit, unit.getOwner(), type);
+        units.announceSpawn(unit, this.getPlayer(unit.getOwnerIndex()), type);
 
         if ((unit.getStatus() & UnitStatusFlags.COMPLETED) != 0) {
             units.complete(unit);

@@ -2,7 +2,6 @@ package org.fogofwarlabs.sc4j.scr.game.unit;
 
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
-import org.fogofwarlabs.sc4j.scr.content.ScrUnits;
 import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMotionUtils;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
@@ -76,7 +75,7 @@ final class UnitTest {
     private static final int FILL_WORD = 0xA5A5;
 
     @Test
-    void native_setters_write_the_engine_type_owner_and_position() {
+    void native_setters_write_the_position_and_leave_the_engine_type_and_owner_to_the_lifecycle() {
         Unit unit = UnitTestUtils.createUnit(1);
 
         unit.setUnitId(ScrUnitIds.TERRAN_MARINE);
@@ -84,15 +83,12 @@ final class UnitTest {
         unit.setPositionX(TRUNCATED_POSITION);
         unit.setPositionY(-1);
 
-        Assertions.assertSame(ScrUnits.TERRAN_MARINE, unit.getType());
+        Assertions.assertEquals(ScrUnitIds.TERRAN_MARINE, unit.getUnitId());
+        Assertions.assertNull(unit.getType(), "A unit outside the engine unit lifecycle gets its engine type when it is announced.");
         Assertions.assertEquals(OWNER_WITHOUT_PLAYER, unit.getOwnerIndex());
         Assertions.assertNull(unit.getOwner());
         Assertions.assertEquals((short) TRUNCATED_POSITION, unit.getPositionX());
         Assertions.assertEquals(-1, unit.getPositionY());
-
-        unit.setUnitId(ScrUnits.COUNT);
-
-        Assertions.assertNull(unit.getType());
     }
 
     @Test
@@ -104,11 +100,12 @@ final class UnitTest {
         unit.setOwnerIndex(1);
         pool.setPlayers(players);
 
-        Assertions.assertSame(players[1], unit.getOwner());
+        Assertions.assertSame(players[1], pool.getPlayer(unit.getOwnerIndex()));
 
         unit.setOwnerIndex(0);
 
-        Assertions.assertSame(players[0], unit.getOwner());
+        Assertions.assertSame(players[0], pool.getPlayer(unit.getOwnerIndex()));
+        Assertions.assertNull(pool.getPlayer(OWNER_WITHOUT_PLAYER));
         Assertions.assertSame(unit, Unit.of(unit));
         Assertions.assertThrows(IllegalArgumentException.class, () -> Unit.of(new org.fogofwarlabs.sc4j.engine.entity.Unit(1)));
     }

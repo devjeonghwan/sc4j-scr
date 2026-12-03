@@ -244,6 +244,20 @@ public final class UnitHarvesting {
                target.getOwnerIndex() == worker.getOwnerIndex();
     }
 
+    /**
+     * Checks whether a worker is within the mining reach of a resource: the pixel distance between its bounds and the resource's bounds at
+     * which a worker moving to minerals stops and starts mining.
+     *
+     * @param worker the worker
+     * @param target the resource
+     * @return {@code true} if the worker is within the mining reach of the resource, {@code false} otherwise
+     * @throws NullPointerException  if the world was built without game data
+     * @throws IllegalStateException if the worker's main unit or the resource has no sprite
+     */
+    public boolean isInMiningReach(@NotNull Unit worker, @NotNull Unit target) {
+        return this.game.getUnitTargetMovement().isTargetInRange(worker, target, MINERAL_REACH);
+    }
+
 
     /**
      * Moves toward a selected or searched mineral field and enters its gathering queue.
@@ -300,7 +314,7 @@ public final class UnitHarvesting {
         }
 
         if (worker.getPrimaryOrderState() == STATE_MOVING) {
-            if (!this.game.getUnitTargetMovement().isTargetInRange(worker, target, MINERAL_REACH) &&
+            if (!this.isInMiningReach(worker, target) &&
                 !this.game.getEngineGame().getSystem(MovementSystem.KEY).isAtDestination(worker)) {
                 return;
             }

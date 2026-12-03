@@ -2,10 +2,8 @@ package org.fogofwarlabs.sc4j.scr.game.unit;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
-import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState;
-import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.scr.content.ScrNativeIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
@@ -569,8 +567,9 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
     }
 
     /**
-     * Sets the native unit type WORD and the engine unit type: the SC:R identity of the entry, or {@code null} for a value outside
-     * units.dat. A unit in the engine unit lifecycle that gets a units.dat entry changes its type there ({@link UnitPool#changeType}).
+     * Sets the native unit type WORD. A unit in the engine unit lifecycle that gets a units.dat entry changes its engine type there
+     * ({@link UnitPool#changeType}) and keeps it for a value outside units.dat; a unit outside the lifecycle gets the engine type of its entry
+     * when the pool announces it ({@link UnitPool#commitInitializedUnit}).
      *
      * @param value the unit type, truncated to a WORD
      */
@@ -581,8 +580,6 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
 
         if (type != null && this.isInGame()) {
             this.pool.changeType(this, type);
-        } else {
-            this.setType(type, type != null ? this.unitId : TypeRegistry.NO_INDEX);
         }
     }
 
@@ -594,21 +591,17 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
     }
 
     /**
-     * Sets the native owner BYTE and the engine owner: the game's player of the slot, or {@code null} for a BYTE the game has no player
-     * for ({@link UnitPool#getPlayer(int)}). A unit in the engine unit lifecycle changes its owner there ({@link UnitPool#transferOwner}), also to
-     * no player.
+     * Sets the native owner BYTE. A unit in the engine unit lifecycle changes its engine owner there ({@link UnitPool#transferOwner}) to the
+     * game's player of the slot, or to no player for a BYTE the game has no player for ({@link UnitPool#getPlayer(int)}); a unit outside the
+     * lifecycle gets its engine owner when the pool announces it ({@link UnitPool#commitInitializedUnit}).
      *
      * @param value the owner player slot, truncated to a BYTE
      */
     public void setOwnerIndex(int value) {
         this.owner = value & BYTE_MASK;
 
-        Player player = this.pool.getPlayer(this.owner);
-
         if (this.isInGame()) {
-            this.pool.transferOwner(this, player);
-        } else {
-            this.setOwner(player);
+            this.pool.transferOwner(this, this.pool.getPlayer(this.owner));
         }
     }
 

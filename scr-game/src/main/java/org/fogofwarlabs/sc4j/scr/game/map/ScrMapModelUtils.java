@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.map;
 
+import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.map.MapDataKey;
 import org.fogofwarlabs.sc4j.engine.map.MapModel;
@@ -11,6 +12,7 @@ import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkUnit;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
+import org.fogofwarlabs.sc4j.scr.game.resource.ScrHarvestSystem;
 import org.jetbrains.annotations.NotNull;
 
 import java.nio.ByteBuffer;
@@ -19,12 +21,15 @@ import java.util.List;
 
 /**
  * Fills the engine map model ({@link MapModel}) from a parsed CHK map: the scenario name of the SPRP section, a snapshot of the game's terrain
- * ({@link ScrTerrainGrid#createTerrainGrid()}), the start locations and the preplaced units of the UNIT section, and the SC:R map data: the CHK
- * file itself ({@link #CHK}: triggers, locations, strings, the SC:R unit properties and the rest of its sections) and the tileset name of the
- * ERA section ({@link #TILESET_NAME}).
+ * ({@link ScrTerrainGrid#createTerrainGrid()}), the start locations and the preplaced units of the UNIT section, the neutral slot
+ * ({@link PlayerTable#NEUTRAL_PLAYER_ID}), the owner of the resource containers, and the SC:R map data: the CHK file itself ({@link #CHK}:
+ * triggers, locations, strings, the SC:R unit properties and the rest of its sections) and the tileset name of the ERA section
+ * ({@link #TILESET_NAME}).
  * <p>
  * A start location record of a playable slot ({@code 0} through {@code 7}) is a start location; every other record of a unit type of the content
- * is a preplaced unit, before the game's preplacement filters (map settings, melee restrictions) the SC:R loader applies.
+ * is a preplaced unit, before the game's preplacement filters (map settings, melee restrictions) the SC:R loader applies. A record of a resource
+ * container ({@link ScrHarvestSystem#findContainerKind}) whose resource amount is valid holds the low WORD of its amount, as the loader sets it;
+ * a container without one, or with none left, keeps the amount of its type.
  */
 public final class ScrMapModelUtils {
     /**
@@ -37,7 +42,7 @@ public final class ScrMapModelUtils {
     public static final @NotNull MapDataKey<String> TILESET_NAME = MapDataKey.of("scr:tileset-name", String.class);
 
     /**
-     * The mask of an unsigned WORD: a CHK unit type or coordinate.
+     * The mask of an unsigned WORD: a CHK unit type, coordinate or resource amount.
      */
     private static final int WORD_MASK = 0xFFFF;
     /**
@@ -62,6 +67,8 @@ public final class ScrMapModelUtils {
     public static @NotNull MapModel create(@NotNull ChkFile mapFile, @NotNull ScrTerrainGrid terrain) {
         MapModel.Builder model = new MapModel.Builder(readScenarioName(mapFile), terrain.createTerrainGrid());
 
+        model.addNeutralSlot(PlayerTable.NEUTRAL_PLAYER_ID);
+
         for (ChkUnit record : mapFile.getUnits()) {
             int unitType = record.getUnitId() & WORD_MASK;
             int owner = record.getOwner() & BYTE_MASK;
@@ -78,7 +85,16 @@ public final class ScrMapModelUtils {
 
             UnitType type = ScrNativeIds.unitOf(unitType);
 
-            if (type != null) {
+            if (type == null) {
+                continue;
+            }
+
+            ResourceKind resourceKind = ScrHarvestSystem.findContainerKind(unitType);
+            int resourceAmount = (int) record.getResourceAmount() & WORD_MASK;
+
+            if (resourceKind != null && (record.getValidElementsFlags() & ChkUnit.ELEMENT_RESOURCE_AMOUNT) != 0 && resourceAmount != 0) {
+                model.addPreplacedUnit(new PreplacedUnit(type, owner, positionX, positionY, resourceKind, resourceAmount));
+            } else {
                 model.addPreplacedUnit(new PreplacedUnit(type, owner, positionX, positionY));
             }
         }

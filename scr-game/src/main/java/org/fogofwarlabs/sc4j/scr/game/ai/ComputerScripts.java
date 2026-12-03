@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.ai;
 
+import org.fogofwarlabs.sc4j.base.collection.FrozenSlotTable;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.scr.content.*;
 import org.fogofwarlabs.sc4j.scr.game.player.*;
@@ -18,9 +19,9 @@ import java.nio.ByteBuffer;
 /**
  * Interprets {@code 100} script records in their intrusive active/free order.
  * <p>
- * The engine instruction registry holds the instruction of every opcode BYTE {@code 0x00..0x70} (see {@link ComputerScriptOpcodes}); the
- * interpreter finds the opcode it reads there and executes it with its one {@link ScrComputerScriptContext}. Operand reads check the
- * following byte before advancing the program counter.
+ * The instruction table ({@link FrozenSlotTable}) holds the instruction of every opcode BYTE {@code 0x00..0x70} (see
+ * {@link ComputerScriptOpcodes}); the interpreter finds the opcode it reads there and executes it with its one {@link ScrComputerScriptContext}.
+ * Operand reads check the following byte before advancing the program counter.
  * <p>
  * Each record holds a program counter, a wait, an owner, a rectangle, its center, a town and flags. Flag bit
  * {@link #FLAG_EXPANSION} selects the expansion program and bit {@link #FLAG_RELEASE} requests release.
@@ -184,7 +185,7 @@ final class ComputerScripts {
     private final @NotNull Game game;
 
     private final @NotNull ComputerScriptProgram program;
-    private final @NotNull ComputerInstructionRegistry<ComputerScriptInstruction> instructions;
+    private final @NotNull FrozenSlotTable<ComputerScriptInstruction> instructions;
     private final @NotNull ScrComputerScriptContext context;
 
     private final int @NotNull [] next;
@@ -624,154 +625,154 @@ final class ComputerScripts {
     }
 
     /**
-     * Creates the instruction registry: the instruction of every supported opcode, frozen.
+     * Creates the instruction table: the instruction of every supported opcode, frozen.
      */
-    private @NotNull ComputerInstructionRegistry<ComputerScriptInstruction> createInstructions() {
-        ComputerInstructionRegistry<ComputerScriptInstruction> instructions = new ComputerInstructionRegistry<>(ComputerScriptOpcodes.COUNT);
+    private @NotNull FrozenSlotTable<ComputerScriptInstruction> createInstructions() {
+        FrozenSlotTable<ComputerScriptInstruction> instructions = new FrozenSlotTable<>(ComputerScriptOpcodes.COUNT);
 
-        instructions.register(ComputerScriptOpcodes.GOTO, this::executeGoto);
-        instructions.register(ComputerScriptOpcodes.WAIT, this::executeWait);
+        instructions.set(ComputerScriptOpcodes.GOTO, this::executeGoto);
+        instructions.set(ComputerScriptOpcodes.WAIT, this::executeWait);
 
         ComputerScriptInstruction startTown = this::executeStartTown;
 
-        instructions.register(ComputerScriptOpcodes.START_TOWN, startTown);
-        instructions.register(ComputerScriptOpcodes.START_AREATOWN, startTown);
-        instructions.register(ComputerScriptOpcodes.BUILD, this::executeBuild);
+        instructions.set(ComputerScriptOpcodes.START_TOWN, startTown);
+        instructions.set(ComputerScriptOpcodes.START_AREATOWN, startTown);
+        instructions.set(ComputerScriptOpcodes.BUILD, this::executeBuild);
 
         ComputerScriptInstruction waitBuild = this::executeWaitBuild;
 
-        instructions.register(ComputerScriptOpcodes.WAIT_BUILD, waitBuild);
-        instructions.register(ComputerScriptOpcodes.WAIT_BUILDSTART, waitBuild);
-        instructions.register(ComputerScriptOpcodes.STOP, this::executeStop);
+        instructions.set(ComputerScriptOpcodes.WAIT_BUILD, waitBuild);
+        instructions.set(ComputerScriptOpcodes.WAIT_BUILDSTART, waitBuild);
+        instructions.set(ComputerScriptOpcodes.STOP, this::executeStop);
 
         ComputerScriptInstruction defenseRequests = this::executeDefenseRequests;
 
-        instructions.register(ComputerScriptOpcodes.DEFENSEBUILD_GG, defenseRequests);
-        instructions.register(ComputerScriptOpcodes.DEFENSEBUILD_AG, defenseRequests);
-        instructions.register(ComputerScriptOpcodes.DEFENSEBUILD_GA, defenseRequests);
-        instructions.register(ComputerScriptOpcodes.DEFENSEBUILD_AA, defenseRequests);
-        instructions.register(ComputerScriptOpcodes.DEFENSEUSE_GG, defenseRequests);
-        instructions.register(ComputerScriptOpcodes.DEFENSEUSE_AG, defenseRequests);
-        instructions.register(ComputerScriptOpcodes.DEFENSEUSE_GA, defenseRequests);
-        instructions.register(ComputerScriptOpcodes.DEFENSEUSE_AA, defenseRequests);
+        instructions.set(ComputerScriptOpcodes.DEFENSEBUILD_GG, defenseRequests);
+        instructions.set(ComputerScriptOpcodes.DEFENSEBUILD_AG, defenseRequests);
+        instructions.set(ComputerScriptOpcodes.DEFENSEBUILD_GA, defenseRequests);
+        instructions.set(ComputerScriptOpcodes.DEFENSEBUILD_AA, defenseRequests);
+        instructions.set(ComputerScriptOpcodes.DEFENSEUSE_GG, defenseRequests);
+        instructions.set(ComputerScriptOpcodes.DEFENSEUSE_AG, defenseRequests);
+        instructions.set(ComputerScriptOpcodes.DEFENSEUSE_GA, defenseRequests);
+        instructions.set(ComputerScriptOpcodes.DEFENSEUSE_AA, defenseRequests);
 
         ComputerScriptInstruction clearDefenseRequests = this::executeClearDefenseRequests;
 
-        instructions.register(ComputerScriptOpcodes.DEFENSECLEAR_GG, clearDefenseRequests);
-        instructions.register(ComputerScriptOpcodes.DEFENSECLEAR_AG, clearDefenseRequests);
-        instructions.register(ComputerScriptOpcodes.DEFENSECLEAR_GA, clearDefenseRequests);
-        instructions.register(ComputerScriptOpcodes.DEFENSECLEAR_AA, clearDefenseRequests);
+        instructions.set(ComputerScriptOpcodes.DEFENSECLEAR_GG, clearDefenseRequests);
+        instructions.set(ComputerScriptOpcodes.DEFENSECLEAR_AG, clearDefenseRequests);
+        instructions.set(ComputerScriptOpcodes.DEFENSECLEAR_GA, clearDefenseRequests);
+        instructions.set(ComputerScriptOpcodes.DEFENSECLEAR_AA, clearDefenseRequests);
 
         ComputerScriptInstruction transportsOff = this::executeTransportsOff;
 
-        instructions.register(ComputerScriptOpcodes.TRANSPORTS_OFF, transportsOff);
-        instructions.register(ComputerScriptOpcodes.CHECK_TRANSPORTS, transportsOff);
-        instructions.register(ComputerScriptOpcodes.RANDOM_JUMP, this::executeRandomJump);
+        instructions.set(ComputerScriptOpcodes.TRANSPORTS_OFF, transportsOff);
+        instructions.set(ComputerScriptOpcodes.CHECK_TRANSPORTS, transportsOff);
+        instructions.set(ComputerScriptOpcodes.RANDOM_JUMP, this::executeRandomJump);
 
         ComputerScriptInstruction farmTiming = this::executeSetFarmTiming;
 
-        instructions.register(ComputerScriptOpcodes.FARMS_NOTIMING, farmTiming);
-        instructions.register(ComputerScriptOpcodes.FARMS_TIMING, farmTiming);
-        instructions.register(ComputerScriptOpcodes.VALUE_AREA, this::executeValueArea);
-        instructions.register(ComputerScriptOpcodes.START_CAMPAIGN, this::executeStartCampaign);
-        instructions.register(ComputerScriptOpcodes.DEFAULTBUILD_OFF, this::executeDisableDefaultBuild);
-        instructions.register(ComputerScriptOpcodes.DEFAULT_MIN, this::executeDefaultMin);
-        instructions.register(ComputerScriptOpcodes.GET_OLDPEONS, this::executeTransferWorkers);
-        instructions.register(ComputerScriptOpcodes.GIVE_MONEY, this::executeGiveMoney);
-        instructions.register(ComputerScriptOpcodes.SEND_SUICIDE, this::executeSendSuicide);
-        instructions.register(ComputerScriptOpcodes.ENTER_BUNKER, this::executeEnterBunker);
-        instructions.register(ComputerScriptOpcodes.NUKE_RATE, this::executeNukeRate);
-        instructions.register(ComputerScriptOpcodes.MAX_FORCE, this::executeMaxForce);
-        instructions.register(ComputerScriptOpcodes.FAKE_NUKE, this::executeFakeNuke);
-        instructions.register(ComputerScriptOpcodes.RACE_JUMP, this::executeRaceJump);
-        instructions.register(ComputerScriptOpcodes.GROUNDMAP_JUMP, this::executeGroundMapJump);
+        instructions.set(ComputerScriptOpcodes.FARMS_NOTIMING, farmTiming);
+        instructions.set(ComputerScriptOpcodes.FARMS_TIMING, farmTiming);
+        instructions.set(ComputerScriptOpcodes.VALUE_AREA, this::executeValueArea);
+        instructions.set(ComputerScriptOpcodes.START_CAMPAIGN, this::executeStartCampaign);
+        instructions.set(ComputerScriptOpcodes.DEFAULTBUILD_OFF, this::executeDisableDefaultBuild);
+        instructions.set(ComputerScriptOpcodes.DEFAULT_MIN, this::executeDefaultMin);
+        instructions.set(ComputerScriptOpcodes.GET_OLDPEONS, this::executeTransferWorkers);
+        instructions.set(ComputerScriptOpcodes.GIVE_MONEY, this::executeGiveMoney);
+        instructions.set(ComputerScriptOpcodes.SEND_SUICIDE, this::executeSendSuicide);
+        instructions.set(ComputerScriptOpcodes.ENTER_BUNKER, this::executeEnterBunker);
+        instructions.set(ComputerScriptOpcodes.NUKE_RATE, this::executeNukeRate);
+        instructions.set(ComputerScriptOpcodes.MAX_FORCE, this::executeMaxForce);
+        instructions.set(ComputerScriptOpcodes.FAKE_NUKE, this::executeFakeNuke);
+        instructions.set(ComputerScriptOpcodes.RACE_JUMP, this::executeRaceJump);
+        instructions.set(ComputerScriptOpcodes.GROUNDMAP_JUMP, this::executeGroundMapJump);
 
         ComputerScriptInstruction sharedVision = this::executeSetSharedVision;
 
-        instructions.register(ComputerScriptOpcodes.SHAREDVISION_ON, sharedVision);
-        instructions.register(ComputerScriptOpcodes.SHAREDVISION_OFF, sharedVision);
-        instructions.register(ComputerScriptOpcodes.NOTOWNS_JUMP, this::executeNoTownUnitsJump);
-        instructions.register(ComputerScriptOpcodes.CALL, this::executeCall);
-        instructions.register(ComputerScriptOpcodes.RETURN, this::executeReturn);
-        instructions.register(ComputerScriptOpcodes.CREEP, this::executeCreep);
+        instructions.set(ComputerScriptOpcodes.SHAREDVISION_ON, sharedVision);
+        instructions.set(ComputerScriptOpcodes.SHAREDVISION_OFF, sharedVision);
+        instructions.set(ComputerScriptOpcodes.NOTOWNS_JUMP, this::executeNoTownUnitsJump);
+        instructions.set(ComputerScriptOpcodes.CALL, this::executeCall);
+        instructions.set(ComputerScriptOpcodes.RETURN, this::executeReturn);
+        instructions.set(ComputerScriptOpcodes.CREEP, this::executeCreep);
 
         ComputerScriptInstruction doMorph = this::executeDoMorph;
 
-        instructions.register(ComputerScriptOpcodes.DO_MORPH, doMorph);
-        instructions.register(ComputerScriptOpcodes.TRAIN, doMorph);
-        instructions.register(ComputerScriptOpcodes.WAIT_FORCE, doMorph);
-        instructions.register(ComputerScriptOpcodes.RESOURCES_JUMP, this::executeResourcesJump);
-        instructions.register(ComputerScriptOpcodes.IF_OWNED, this::executeIfOwned);
-        instructions.register(ComputerScriptOpcodes.MULTIRUN, this::executeMultirun);
-        instructions.register(ComputerScriptOpcodes.WAIT_TRAIN, this::executeWaitTrain);
-        instructions.register(ComputerScriptOpcodes.UPGRADE, this::executeUpgrade);
-        instructions.register(ComputerScriptOpcodes.TECH, this::executeTech);
-        instructions.register(ComputerScriptOpcodes.PANIC, this::executePanic);
-        instructions.register(ComputerScriptOpcodes.ATTACK_CLEAR, this::executeAttackClear);
-        instructions.register(ComputerScriptOpcodes.ATTACK_ADD, this::executeAttackAdd);
-        instructions.register(ComputerScriptOpcodes.ATTACK_PREPARE, this::executeAttackPrepare);
-        instructions.register(ComputerScriptOpcodes.ATTACK_DO, this::executeAttackDo);
-        instructions.register(ComputerScriptOpcodes.PLAYER_NEED, this::executePlayerNeed);
-        instructions.register(ComputerScriptOpcodes.EXPAND, this::executeExpand);
-        instructions.register(ComputerScriptOpcodes.CAPT_EXPAND, this::executeCaptureExpansions);
-        instructions.register(ComputerScriptOpcodes.ENEMYOWNS_JUMP, this::executeEnemyOwnsJump);
-        instructions.register(ComputerScriptOpcodes.GUARD_RESOURCES, this::executeGuardResources);
-        instructions.register(ComputerScriptOpcodes.PLACE_GUARD, this::executePlaceGuard);
-        instructions.register(ComputerScriptOpcodes.DEFINE_MAX, this::executeDefineMax);
-        instructions.register(ComputerScriptOpcodes.WAIT_SECURE, this::executeWaitSecure);
-        instructions.register(ComputerScriptOpcodes.BUILD_BUNKERS, this::executeBuildBunkers);
-        instructions.register(ComputerScriptOpcodes.BUILD_TURRETS, this::executeBuildTurrets);
+        instructions.set(ComputerScriptOpcodes.DO_MORPH, doMorph);
+        instructions.set(ComputerScriptOpcodes.TRAIN, doMorph);
+        instructions.set(ComputerScriptOpcodes.WAIT_FORCE, doMorph);
+        instructions.set(ComputerScriptOpcodes.RESOURCES_JUMP, this::executeResourcesJump);
+        instructions.set(ComputerScriptOpcodes.IF_OWNED, this::executeIfOwned);
+        instructions.set(ComputerScriptOpcodes.MULTIRUN, this::executeMultirun);
+        instructions.set(ComputerScriptOpcodes.WAIT_TRAIN, this::executeWaitTrain);
+        instructions.set(ComputerScriptOpcodes.UPGRADE, this::executeUpgrade);
+        instructions.set(ComputerScriptOpcodes.TECH, this::executeTech);
+        instructions.set(ComputerScriptOpcodes.PANIC, this::executePanic);
+        instructions.set(ComputerScriptOpcodes.ATTACK_CLEAR, this::executeAttackClear);
+        instructions.set(ComputerScriptOpcodes.ATTACK_ADD, this::executeAttackAdd);
+        instructions.set(ComputerScriptOpcodes.ATTACK_PREPARE, this::executeAttackPrepare);
+        instructions.set(ComputerScriptOpcodes.ATTACK_DO, this::executeAttackDo);
+        instructions.set(ComputerScriptOpcodes.PLAYER_NEED, this::executePlayerNeed);
+        instructions.set(ComputerScriptOpcodes.EXPAND, this::executeExpand);
+        instructions.set(ComputerScriptOpcodes.CAPT_EXPAND, this::executeCaptureExpansions);
+        instructions.set(ComputerScriptOpcodes.ENEMYOWNS_JUMP, this::executeEnemyOwnsJump);
+        instructions.set(ComputerScriptOpcodes.GUARD_RESOURCES, this::executeGuardResources);
+        instructions.set(ComputerScriptOpcodes.PLACE_GUARD, this::executePlaceGuard);
+        instructions.set(ComputerScriptOpcodes.DEFINE_MAX, this::executeDefineMax);
+        instructions.set(ComputerScriptOpcodes.WAIT_SECURE, this::executeWaitSecure);
+        instructions.set(ComputerScriptOpcodes.BUILD_BUNKERS, this::executeBuildBunkers);
+        instructions.set(ComputerScriptOpcodes.BUILD_TURRETS, this::executeBuildTurrets);
 
         ComputerScriptInstruction waitBunkers = this::executeWaitBunkers;
 
-        instructions.register(ComputerScriptOpcodes.WAIT_BUNKERS, waitBunkers);
-        instructions.register(ComputerScriptOpcodes.WAIT_TURRETS, waitBunkers);
+        instructions.set(ComputerScriptOpcodes.WAIT_BUNKERS, waitBunkers);
+        instructions.set(ComputerScriptOpcodes.WAIT_TURRETS, waitBunkers);
 
         ComputerScriptInstruction playerEnemy = this::executePlayerEnemy;
 
-        instructions.register(ComputerScriptOpcodes.PLAYER_ENEMY, playerEnemy);
-        instructions.register(ComputerScriptOpcodes.PLAYER_ALLY, playerEnemy);
-        instructions.register(ComputerScriptOpcodes.SWITCH_RESCUE, this::executeSwitchRescue);
-        instructions.register(ComputerScriptOpcodes.MOVE_DT, this::executeMoveDarkTemplars);
-        instructions.register(ComputerScriptOpcodes.DEBUG, this::executeDebug);
-        instructions.register(ComputerScriptOpcodes.FATAL_ERROR, this::executeFatalError);
-        instructions.register(ComputerScriptOpcodes.CLEAR_COMBATDATA, this::executeClearCombatData);
-        instructions.register(ComputerScriptOpcodes.TIME_JUMP, this::executeTimeJump);
-        instructions.register(ComputerScriptOpcodes.DEFAULT_BUILD, this::executeEnableDefaultBuild);
-        instructions.register(ComputerScriptOpcodes.HARASS_FACTOR, this::executeHarassFactor);
-        instructions.register(ComputerScriptOpcodes.REGION_SIZE, this::executeRegionSize);
-        instructions.register(ComputerScriptOpcodes.EVAL_HARASS, this::executeEvalHarass);
-        instructions.register(ComputerScriptOpcodes.WAIT_UPGRADES, this::executeWaitUpgrades);
-        instructions.register(ComputerScriptOpcodes.RUSH, this::executeRush);
-        instructions.register(ComputerScriptOpcodes.SCOUT_WITH, this::executeScoutWith);
-        instructions.register(ComputerScriptOpcodes.TARGET_EXPANSION, this::executeTargetExpansion);
-        instructions.register(ComputerScriptOpcodes.SET_ATTACKS, this::executeSetAttacks);
-        instructions.register(ComputerScriptOpcodes.SET_GENCMD, this::executeSetGeneralCommand);
-        instructions.register(ComputerScriptOpcodes.MAKE_PATROL, this::executeMakePatrol);
-        instructions.register(ComputerScriptOpcodes.PREP_DOWN, this::executePrepDown);
-        instructions.register(ComputerScriptOpcodes.ENTER_TRANSPORT, this::executeEnterTransport);
-        instructions.register(ComputerScriptOpcodes.EXIT_TRANSPORT, this::executeExitTransport);
-        instructions.register(ComputerScriptOpcodes.NUKE_LOCATION, this::executeNuclearStrikeAtLocation);
-        instructions.register(ComputerScriptOpcodes.NUKE_POS, this::executeNuclearStrikeAtPosition);
-        instructions.register(ComputerScriptOpcodes.HARASS_LOCATION, this::executeHarassLocation);
-        instructions.register(ComputerScriptOpcodes.IMPLODE, this::executeImplode);
-        instructions.register(ComputerScriptOpcodes.GUARD_ALL, this::executeGuardAll);
-        instructions.register(ComputerScriptOpcodes.ENEMYRESOURCES_JUMP, this::executeEnemyResourcesJump);
-        instructions.register(ComputerScriptOpcodes.IF_DIF, this::executeDifficultyJump);
-        instructions.register(ComputerScriptOpcodes.EASY_ATTACK, this::executeEasyAttack);
-        instructions.register(ComputerScriptOpcodes.KILL_THREAD, this::executeKillThread);
-        instructions.register(ComputerScriptOpcodes.KILLABLE, this::executeKillable);
-        instructions.register(ComputerScriptOpcodes.WAIT_FINISHATTACK, this::executeWaitForAttackCompletion);
-        instructions.register(ComputerScriptOpcodes.QUICK_ATTACK, this::executeQuickAttack);
-        instructions.register(ComputerScriptOpcodes.JUNKYARD_DOG, this::executeJunkyardDog);
-        instructions.register(ComputerScriptOpcodes.DISRUPTION_WEB, this::executeDisruptionWeb);
-        instructions.register(ComputerScriptOpcodes.RECALL_LOCATION, this::executeRecallLocation);
-        instructions.register(ComputerScriptOpcodes.SET_RANDOMSEED, this::executeSetRandomSeed);
-        instructions.register(ComputerScriptOpcodes.CREATE_NUKE, this::executeCreateNuke);
-        instructions.register(ComputerScriptOpcodes.CREATE_UNIT, this::executeCreateUnit);
-        instructions.register(ComputerScriptOpcodes.HELP_IFTROUBLE, this::executeHelpAlliesIfInTrouble);
-        instructions.register(ComputerScriptOpcodes.ALLIES_WATCH, this::executeAlliesWatch);
-        instructions.register(ComputerScriptOpcodes.TRY_TOWNPOINT, this::executeTownCountJump);
+        instructions.set(ComputerScriptOpcodes.PLAYER_ENEMY, playerEnemy);
+        instructions.set(ComputerScriptOpcodes.PLAYER_ALLY, playerEnemy);
+        instructions.set(ComputerScriptOpcodes.SWITCH_RESCUE, this::executeSwitchRescue);
+        instructions.set(ComputerScriptOpcodes.MOVE_DT, this::executeMoveDarkTemplars);
+        instructions.set(ComputerScriptOpcodes.DEBUG, this::executeDebug);
+        instructions.set(ComputerScriptOpcodes.FATAL_ERROR, this::executeFatalError);
+        instructions.set(ComputerScriptOpcodes.CLEAR_COMBATDATA, this::executeClearCombatData);
+        instructions.set(ComputerScriptOpcodes.TIME_JUMP, this::executeTimeJump);
+        instructions.set(ComputerScriptOpcodes.DEFAULT_BUILD, this::executeEnableDefaultBuild);
+        instructions.set(ComputerScriptOpcodes.HARASS_FACTOR, this::executeHarassFactor);
+        instructions.set(ComputerScriptOpcodes.REGION_SIZE, this::executeRegionSize);
+        instructions.set(ComputerScriptOpcodes.EVAL_HARASS, this::executeEvalHarass);
+        instructions.set(ComputerScriptOpcodes.WAIT_UPGRADES, this::executeWaitUpgrades);
+        instructions.set(ComputerScriptOpcodes.RUSH, this::executeRush);
+        instructions.set(ComputerScriptOpcodes.SCOUT_WITH, this::executeScoutWith);
+        instructions.set(ComputerScriptOpcodes.TARGET_EXPANSION, this::executeTargetExpansion);
+        instructions.set(ComputerScriptOpcodes.SET_ATTACKS, this::executeSetAttacks);
+        instructions.set(ComputerScriptOpcodes.SET_GENCMD, this::executeSetGeneralCommand);
+        instructions.set(ComputerScriptOpcodes.MAKE_PATROL, this::executeMakePatrol);
+        instructions.set(ComputerScriptOpcodes.PREP_DOWN, this::executePrepDown);
+        instructions.set(ComputerScriptOpcodes.ENTER_TRANSPORT, this::executeEnterTransport);
+        instructions.set(ComputerScriptOpcodes.EXIT_TRANSPORT, this::executeExitTransport);
+        instructions.set(ComputerScriptOpcodes.NUKE_LOCATION, this::executeNuclearStrikeAtLocation);
+        instructions.set(ComputerScriptOpcodes.NUKE_POS, this::executeNuclearStrikeAtPosition);
+        instructions.set(ComputerScriptOpcodes.HARASS_LOCATION, this::executeHarassLocation);
+        instructions.set(ComputerScriptOpcodes.IMPLODE, this::executeImplode);
+        instructions.set(ComputerScriptOpcodes.GUARD_ALL, this::executeGuardAll);
+        instructions.set(ComputerScriptOpcodes.ENEMYRESOURCES_JUMP, this::executeEnemyResourcesJump);
+        instructions.set(ComputerScriptOpcodes.IF_DIF, this::executeDifficultyJump);
+        instructions.set(ComputerScriptOpcodes.EASY_ATTACK, this::executeEasyAttack);
+        instructions.set(ComputerScriptOpcodes.KILL_THREAD, this::executeKillThread);
+        instructions.set(ComputerScriptOpcodes.KILLABLE, this::executeKillable);
+        instructions.set(ComputerScriptOpcodes.WAIT_FINISHATTACK, this::executeWaitForAttackCompletion);
+        instructions.set(ComputerScriptOpcodes.QUICK_ATTACK, this::executeQuickAttack);
+        instructions.set(ComputerScriptOpcodes.JUNKYARD_DOG, this::executeJunkyardDog);
+        instructions.set(ComputerScriptOpcodes.DISRUPTION_WEB, this::executeDisruptionWeb);
+        instructions.set(ComputerScriptOpcodes.RECALL_LOCATION, this::executeRecallLocation);
+        instructions.set(ComputerScriptOpcodes.SET_RANDOMSEED, this::executeSetRandomSeed);
+        instructions.set(ComputerScriptOpcodes.CREATE_NUKE, this::executeCreateNuke);
+        instructions.set(ComputerScriptOpcodes.CREATE_UNIT, this::executeCreateUnit);
+        instructions.set(ComputerScriptOpcodes.HELP_IFTROUBLE, this::executeHelpAlliesIfInTrouble);
+        instructions.set(ComputerScriptOpcodes.ALLIES_WATCH, this::executeAlliesWatch);
+        instructions.set(ComputerScriptOpcodes.TRY_TOWNPOINT, this::executeTownCountJump);
 
         instructions.freeze();
 

@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.player;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -111,6 +112,11 @@ public final class PlayerTable {
     private final @Nullable Player @NotNull [] players;
     private final @NotNull List<StartLocation> startLocations;
 
+    /**
+     * The engine game of the table, whose relations mirror the player relations ({@link #attach}), or {@code null} before it attaches.
+     */
+    private @Nullable Game engineGame;
+
     private @Nullable PlayerRelations playerRelations;
     private @Nullable PlayerUpgrades playerUpgrades;
     private @Nullable PlayerTechnology playerTechnology;
@@ -145,6 +151,8 @@ public final class PlayerTable {
 
         this.players        = new Player[PLAYER_SLOTS];
         this.startLocations = new ArrayList<>();
+
+        this.engineGame = null;
 
         this.playerRelations        = null;
         this.playerUpgrades         = null;
@@ -217,6 +225,22 @@ public final class PlayerTable {
     }
 
     /**
+     * Binds the engine game of the table: the engine relations ({@link Game#getRelations()}) mirror the player relations, those installed now and
+     * those installed later ({@link #setPlayerRelations}). The SC:R game calls this when it attaches to its engine game.
+     *
+     * @param game the engine game
+     */
+    public void attach(@NotNull Game game) {
+        this.engineGame = game;
+
+        PlayerRelations relations = this.playerRelations;
+
+        if (relations != null) {
+            relations.setMirror(game);
+        }
+    }
+
+    /**
      * @return the player relations, or {@code null} before initialization
      */
     public @Nullable PlayerRelations getPlayerRelations() {
@@ -240,12 +264,21 @@ public final class PlayerTable {
     }
 
     /**
-     * Sets the player relations produced by world initialization.
+     * Sets the player relations produced by world initialization; with an engine game ({@link #attach}) the engine relations mirror them from now
+     * on, and no longer the relations they replace.
      *
      * @param relations the player relations produced by world initialization
      */
     public void setPlayerRelations(@NotNull PlayerRelations relations) {
+        PlayerRelations previous = this.playerRelations;
+
+        if (previous != null && previous != relations) {
+            previous.setMirror(null);
+        }
+
         this.playerRelations = relations;
+
+        relations.setMirror(this.engineGame);
     }
 
     /**

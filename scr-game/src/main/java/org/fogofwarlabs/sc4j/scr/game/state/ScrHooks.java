@@ -5,6 +5,8 @@ import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
 import org.fogofwarlabs.sc4j.engine.hook.HookComposition;
 import org.fogofwarlabs.sc4j.engine.hook.HookList;
 import org.fogofwarlabs.sc4j.engine.hook.HookPoint;
+import org.fogofwarlabs.sc4j.engine.order.FollowTargetHook;
+import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
 import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
 import org.fogofwarlabs.sc4j.engine.production.QueueSlotClearedHook;
 import org.fogofwarlabs.sc4j.engine.production.QueueSlotMovedHook;
@@ -81,8 +83,8 @@ public final class ScrHooks {
                          .addHook(ProductionSystem.QUEUE_SLOT_CLEARED, context -> new ComputerHooks())
                          .addHook(ScrHookPoints.DISABLED_ORDER, context -> new ComputerHooks())
                          .addHook(ScrHookPoints.ORDER_TIMER, context -> new ComputerHooks())
-                         .addHook(ScrHookPoints.FOLLOW_TARGET, context -> new NydusFollowHook())
-                         .addHook(ScrHookPoints.FOLLOW_TARGET, context -> new ShieldBatteryFollowHook())
+                         .addHook(OrderSystem.FOLLOW_TARGET, context -> new NydusFollowHook())
+                         .addHook(OrderSystem.FOLLOW_TARGET, context -> new ShieldBatteryFollowHook())
                          .addHook(ScrHookPoints.TRANSPORT_PICKUP, context -> new ComputerHooks())
                          .addHook(TRANSPORT_LOADED, context -> new ComputerHooks())
                          .addHook(BURROWED_TIMER, context -> new ComputerHooks())
@@ -129,7 +131,7 @@ public final class ScrHooks {
         this.transportPickupHooks   = game.getHooks(ScrHookPoints.TRANSPORT_PICKUP);
         this.disabledOrderHooks     = game.getHooks(ScrHookPoints.DISABLED_ORDER);
         this.orderTimerHooks        = game.getHooks(ScrHookPoints.ORDER_TIMER);
-        this.followTargetHooks      = game.getHooks(ScrHookPoints.FOLLOW_TARGET);
+        this.followTargetHooks      = game.getHooks(OrderSystem.FOLLOW_TARGET);
         this.queueSlotMovedHooks    = game.getHooks(ProductionSystem.QUEUE_SLOT_MOVED);
         this.queueSlotClearedHooks  = game.getHooks(ProductionSystem.QUEUE_SLOT_CLEARED);
         this.transportLoadedHooks   = game.getHooks(TRANSPORT_LOADED);
@@ -147,18 +149,17 @@ public final class ScrHooks {
     }
 
     /**
-     * Asks the follow target hooks ({@link ScrHookPoints#FOLLOW_TARGET}) in registration order until one answers.
+     * Asks the follow target hooks ({@link OrderSystem#FOLLOW_TARGET}) in registration order until one answers.
      *
-     * @param unit             the following unit
-     * @param target           the followed unit
-     * @param instructionLimit the instruction limit of each animation program run the change of the unit's order starts
+     * @param unit   the following unit
+     * @param target the followed unit
      * @return {@code true} if a hook gave the unit the order that uses its target, {@code false} otherwise
      */
-    public boolean useFollowTarget(@NotNull Unit unit, @NotNull Unit target, int instructionLimit) {
+    public boolean useFollowTarget(@NotNull Unit unit, @NotNull Unit target) {
         HookList<FollowTargetHook> hooks = this.followTargetHooks;
 
         for (int index = 0; index < hooks.size(); index++) {
-            if (hooks.get(index).useTarget(unit, target, instructionLimit)) {
+            if (hooks.get(index).useTarget(unit, target)) {
                 return true;
             }
         }

@@ -10,6 +10,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.Stat;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
+import org.fogofwarlabs.sc4j.engine.economy.HarvestSystem;
 import org.fogofwarlabs.sc4j.engine.entity.Projectile;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityAllocator;
 import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
@@ -19,7 +20,9 @@ import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
 import org.fogofwarlabs.sc4j.engine.path.PathfindingSystem;
+import org.fogofwarlabs.sc4j.engine.production.ConstructionSystem;
 import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
+import org.fogofwarlabs.sc4j.engine.production.RallyPoints;
 import org.fogofwarlabs.sc4j.engine.production.ResearchSystem;
 import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementSystem;
 import org.fogofwarlabs.sc4j.engine.spatial.SpatialIndex;
@@ -43,7 +46,8 @@ import org.fogofwarlabs.sc4j.scr.game.creep.CreepRecession;
 import org.fogofwarlabs.sc4j.scr.game.extension.*;
 import org.fogofwarlabs.sc4j.scr.game.frame.*;
 import org.fogofwarlabs.sc4j.scr.game.map.*;
-import org.fogofwarlabs.sc4j.scr.game.modifier.*;
+import org.fogofwarlabs.sc4j.scr.game.modifier.ScrStatModifierUtils;
+import org.fogofwarlabs.sc4j.scr.game.modifier.ScrStatModifiers;
 import org.fogofwarlabs.sc4j.scr.game.movement.*;
 import org.fogofwarlabs.sc4j.scr.game.order.*;
 import org.fogofwarlabs.sc4j.scr.game.path.*;
@@ -56,6 +60,7 @@ import org.fogofwarlabs.sc4j.scr.game.production.ScrResearchSystem;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayFrameRunner;
 import org.fogofwarlabs.sc4j.scr.game.replay.WorldStart;
 import org.fogofwarlabs.sc4j.scr.game.resource.ResourceAreas;
+import org.fogofwarlabs.sc4j.scr.game.resource.ScrHarvestSystem;
 import org.fogofwarlabs.sc4j.scr.game.resource.UnitHarvesting;
 import org.fogofwarlabs.sc4j.scr.game.resource.UnitResourceSearch;
 import org.fogofwarlabs.sc4j.scr.game.session.LocalInterfaceEffects;
@@ -77,7 +82,6 @@ import org.fogofwarlabs.sc4j.scr.game.visibility.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -147,12 +151,12 @@ public final class Game implements GameSystem, StateHashContributor {
      * {@link SpriteImagePoolLayout}, {@link Sprite#KIND} of {@link SpritePoolLayout}), the SC:R unit bounds ({@link ScrGameUnitBounds#FACTORY}), the
      * SC:R game system, which a setup's {@link GameSetup#OPTION} creates, the SC:R order system ({@link ScrOrderSystem}, the game's
      * {@link OrderSystem}), the SC:R requirement system ({@link ScrRequirementSystem}, the game's {@link RequirementSystem}), the views of the SC:R
-     * systems under the engine system keys (economy, spatial index, visibility, collision, path finding, movement, combat, production and research,
-     * which hold no state), the SC:R trigger system ({@link ScrTriggerSystem}, the game's {@link TriggerSystem}), the SC:R computer player system
-     * ({@link ScrComputerPlayerSystem}, the game's {@link ComputerPlayerSystem}), the SC:R hooks ({@link ScrHooks#register}), the tick phases in
-     * native order: the steps of its {@link FrameSequence} with the trigger system's phase between the foliage and the display clock steps, and the
-     * world start of a setup that has one: the world initialization, which attaches the map ({@link WorldStart#INITIALIZER}), and the map objects
-     * ({@link WorldStart#POPULATOR}).
+     * systems under the engine system keys (economy, harvesting, spatial index, visibility, collision, path finding, movement, combat, production,
+     * research, rally points and construction, which hold no state), the SC:R trigger system ({@link ScrTriggerSystem}, the game's
+     * {@link TriggerSystem}), the SC:R computer player system ({@link ScrComputerPlayerSystem}, the game's {@link ComputerPlayerSystem}), the SC:R
+     * hooks ({@link ScrHooks#register}), the tick phases in native order: the steps of its {@link FrameSequence} with the trigger system's phase
+     * between the foliage and the display clock steps, and the world start of a setup that has one: the world initialization, which attaches the
+     * map ({@link WorldStart#INITIALIZER}), and the map objects ({@link WorldStart#POPULATOR}).
      *
      * @param definition the open definition builder
      * @return the definition builder
@@ -184,6 +188,7 @@ public final class Game implements GameSystem, StateHashContributor {
                        .useSystem(OrderSystem.KEY, context -> new ScrOrderSystem())
                        .useSystem(RequirementSystem.KEY, context -> new ScrRequirementSystem())
                        .useSystem(EconomySystem.KEY, context -> new ScrEconomySystem())
+                       .useSystem(HarvestSystem.KEY, context -> new ScrHarvestSystem())
                        .useSystem(SpatialIndex.KEY, context -> new ScrSpatialIndex())
                        .useSystem(VisibilitySystem.KEY, context -> new ScrVisibilitySystem())
                        .useSystem(CollisionSystem.KEY, context -> new ScrCollisionSystem())
@@ -192,6 +197,8 @@ public final class Game implements GameSystem, StateHashContributor {
                        .useSystem(CombatSystem.KEY, context -> new ScrCombatSystem())
                        .useSystem(ProductionSystem.KEY, context -> new ScrProductionSystem())
                        .useSystem(ResearchSystem.KEY, context -> new ScrResearchSystem())
+                       .useSystem(RallyPoints.KEY, context -> new ScrRallyPoints())
+                       .useSystem(ConstructionSystem.KEY, context -> new ScrConstructionSystem())
                        .useSystem(TriggerSystem.KEY, context -> new ScrTriggerSystem())
                        .useSystem(ComputerPlayerSystem.KEY, context -> new ScrComputerPlayerSystem())
                        .addTickPhase(SYSTEM_KEY, game -> game.frameSequence.getPhase(FrameSequence.Step.FRAME_START))
@@ -296,12 +303,12 @@ public final class Game implements GameSystem, StateHashContributor {
     private @Nullable PlayerSlots playerSlots;
 
     /* The engine game, attached after creation, the allocator of its projectile pool, the hook points the SC:R systems call,
-       the SC:R modifier of each stat, the plugins and memory sources of the mod's game extensions, the plugins of its simulation
+       the SC:R upgrade effects of the stats, the plugins and memory sources of the mod's game extensions, the plugins of its simulation
        extensions and the mod sections of the replay written of this game. */
     private org.fogofwarlabs.sc4j.engine.game.@Nullable Game engineGame;
     private @Nullable EntityAllocator<Projectile> bulletAllocator;
     private @Nullable ScrHooks hooks;
-    private final @NotNull Map<Stat<?>, @NotNull ScrStatModifier> statModifiers;
+    private @Nullable ScrStatModifiers statModifiers;
     private @NotNull ScrGamePlugin @NotNull [] plugins;
     private @NotNull ClassicMemorySource @NotNull [] memorySources;
     private @Nullable ScrSimulationPlugins simulationPlugins;
@@ -499,7 +506,7 @@ public final class Game implements GameSystem, StateHashContributor {
         this.engineGame        = null;
         this.bulletAllocator   = null;
         this.hooks             = null;
-        this.statModifiers     = new IdentityHashMap<>();
+        this.statModifiers     = null;
         this.plugins           = new ScrGamePlugin[0];
         this.memorySources     = new ClassicMemorySource[0];
         this.simulationPlugins = null;
@@ -741,9 +748,10 @@ public final class Game implements GameSystem, StateHashContributor {
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
      * Binds the engine game, its random generator, its order and requirement systems, hands the engine players
-     * to the unit system (the engine owners of the native owner BYTEs, {@link UnitSystem#setPlayers}), creates the SC:R upgrade effects
-     * of the stats (package {@code org.fogofwarlabs.sc4j.scr.game.modifier}, read by {@link #applyModifiers}), and replaces the setup's game
-     * data with the game's own copy over the engine content ({@link GameData#createGameCopy(GameContent)}), which starts
+     * to the unit system (the engine owners of the native owner BYTEs, {@link UnitSystem#setPlayers}), binds the engine game to the player table,
+     * whose player relations the engine relations mirror ({@link PlayerTable#attach}), creates the SC:R upgrade effects of the stats and their
+     * route through the engine rules ({@link ScrStatModifiers}, read by {@link #applyModifiers}), and replaces the setup's game data with
+     * the game's own copy over the engine content ({@link GameData#createGameCopy(GameContent)}), which starts
      * with the values of the setup's tables; with game data the units also live in the engine unit lifecycle ({@link UnitSystem#setLifecycle}).
      * The systems created with this game read the game data only after it attaches. Last it creates the plugins and memory sources of the mod's game extensions ({@link ScrGameExtensionUtils}) and the plugins of
      * its simulation extensions ({@link ScrSimulationExtensionUtils}).
@@ -774,17 +782,9 @@ public final class Game implements GameSystem, StateHashContributor {
         }
 
         this.unitSystem.setPlayers(players);
+        this.playerTable.attach(game);
 
-        this.statModifiers.put(Stat.ARMOR, new ScrArmorModifier(this));
-        this.statModifiers.put(ScrStats.SHIELD_ARMOR, new ScrShieldArmorModifier(this));
-        this.statModifiers.put(Stat.WEAPON_DAMAGE, new ScrWeaponDamageModifier(this));
-        this.statModifiers.put(Stat.WEAPON_RANGE, new ScrWeaponRangeModifier(this));
-        this.statModifiers.put(Stat.TARGET_ACQUISITION_RANGE, new ScrTargetAcquisitionRangeModifier(this));
-        this.statModifiers.put(Stat.SIGHT_RANGE, new ScrSightRangeModifier(this));
-        this.statModifiers.put(Stat.TOP_SPEED, new ScrSpeedModifier(this));
-        this.statModifiers.put(ScrStats.MAXIMUM_ENERGY, new ScrMaximumEnergyModifier(this));
-        this.statModifiers.put(Stat.WEAPON_COOLDOWN, new ScrWeaponCooldownModifier(this));
-        this.statModifiers.put(ScrStats.HANGAR_CAPACITY, new ScrHangarCapacityModifier(this));
+        this.statModifiers = new ScrStatModifiers(this, game);
 
         if (setupData != null) {
             this.gameData = setupData.createGameCopy(game.getContent());
@@ -798,9 +798,10 @@ public final class Game implements GameSystem, StateHashContributor {
     }
 
     /**
-     * Applies the SC:R modifier of a stat to a value, on the native values ({@link ScrStatModifier#applyNative}): the modifier this game
-     * created for the stat when it attached. The SC:R simulation calls this form, because its owners and type entries may lie
-     * past the player slots and the DAT tables (values EUD wrote); a stat without an SC:R modifier keeps the value.
+     * Applies the modifiers of a stat to a value ({@link ScrStatModifiers#apply}): through the engine rules for a player slot and entries that
+     * name content types, otherwise the SC:R effect on the native values, because the owners and type entries of the SC:R simulation may lie
+     * past the player slots and the DAT tables (values EUD wrote). A stat without an SC:R effect, and every stat before the game attaches, keeps
+     * the value.
      *
      * @param stat            the stat
      * @param player          the player DWORD of the owner
@@ -810,9 +811,25 @@ public final class Game implements GameSystem, StateHashContributor {
      * @return the modified value
      */
     public int applyModifiers(@NotNull Stat<?> stat, int player, int unitTypeIndex, int weaponTypeIndex, int value) {
-        ScrStatModifier modifier = this.statModifiers.get(stat);
+        ScrStatModifiers modifiers = this.statModifiers;
 
-        return modifier != null ? modifier.applyNative(player, unitTypeIndex, weaponTypeIndex, value) : value;
+        return modifiers != null ? modifiers.apply(stat, player, unitTypeIndex, weaponTypeIndex, value) : value;
+    }
+
+    /**
+     * Returns the SC:R upgrade effects of the stats, which this game created when it attached.
+     *
+     * @return the stat modifiers
+     * @throws IllegalStateException if the game is not attached to its engine game yet
+     */
+    public @NotNull ScrStatModifiers getStatModifiers() {
+        ScrStatModifiers modifiers = this.statModifiers;
+
+        if (modifiers == null) {
+            throw Exceptions.newIllegalStateException("The SC:R game system is not attached to its engine game yet.");
+        }
+
+        return modifiers;
     }
 
     /**
