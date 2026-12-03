@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.scr.game.order;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
+import org.fogofwarlabs.sc4j.engine.action.GroupOrder;
 import org.fogofwarlabs.sc4j.engine.action.GroupVerdicts;
 import org.fogofwarlabs.sc4j.engine.action.PlayerActions;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
@@ -77,6 +78,37 @@ public final class UnitCommands {
      * The order animation budget of a rally command.
      */
     private static final int RALLY_INSTRUCTION_LIMIT = 1;
+
+    /**
+     * Chooses the order a selected unit takes for a selection command from the requested order and the command target. The player actions
+     * resolve each unit of a group order through the group form ({@link OrderResolver}), which passes the group's requested order and target.
+     */
+    @FunctionalInterface
+    private interface UnitOrderResolver extends OrderResolver {
+        /**
+         * Chooses the order a selected unit takes.
+         *
+         * @param unit      the selected unit
+         * @param orderType the requested order
+         * @param target    the command target
+         * @return the order the unit takes, or {@code null} if the unit takes none
+         */
+        @Nullable OrderType resolve(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit, @NotNull OrderType orderType,
+                                    @NotNull OrderTarget target);
+
+        /**
+         * Chooses the order a unit of a group order takes: the order the unit takes for the group's requested order type and target.
+         *
+         * @param group the group order that runs: its request, its requested order type ({@link GroupOrder#getOrderType()}), its target and the
+         *              state the game keeps for the group
+         * @param unit  the unit
+         * @return the order type the unit takes, or {@code null} if the unit takes no order for the request
+         */
+        @Override
+        default @Nullable OrderType resolve(@NotNull GroupOrder group, org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit) {
+            return this.resolve(unit, group.getOrderType(), group.getTarget());
+        }
+    }
 
     /**
      * The selected units of one player as a list in selection order, read live like the native command loops: the units before the first empty
@@ -241,11 +273,11 @@ public final class UnitCommands {
     private final @NotNull MutableOrderTarget groupTarget;
     private final @NotNull GroupVerdicts groupVerdicts;
 
-    private final @NotNull OrderResolver stopResolver;
-    private final @NotNull OrderResolver holdPositionResolver;
-    private final @NotNull OrderResolver nothingResolver;
-    private final @NotNull OrderResolver returnCargoResolver;
-    private final @NotNull OrderResolver orderResolver;
+    private final @NotNull UnitOrderResolver stopResolver;
+    private final @NotNull UnitOrderResolver holdPositionResolver;
+    private final @NotNull UnitOrderResolver nothingResolver;
+    private final @NotNull UnitOrderResolver returnCargoResolver;
+    private final @NotNull UnitOrderResolver orderResolver;
 
     private @Nullable ActionRequest commandRequest;
     private int commandOwner;
@@ -1309,7 +1341,7 @@ public final class UnitCommands {
      * @throws UnsupportedOperationException if the selection storage is missing
      */
     private boolean giveUntargetedOrder(@NotNull ActionRequest request, @NotNull OrderType orderType, boolean queue, int instructionLimit,
-                                        @NotNull OrderResolver resolver) {
+                                        @NotNull UnitOrderResolver resolver) {
         requireExecution(request);
 
         UnitSelection selection = this.game.requireSelection();
@@ -1342,7 +1374,7 @@ public final class UnitCommands {
      * @return {@code true} if any selected unit accepted the order, {@code false} otherwise
      */
     private boolean giveGroupOrder(@NotNull ActionRequest request, @NotNull UnitSelection selection, @NotNull OrderType orderType, boolean queue,
-                                   @NotNull OrderResolver resolver) {
+                                   @NotNull UnitOrderResolver resolver) {
         int owner = request.getPlayer().getIndex();
 
         this.commandRequest  = request;
@@ -1383,7 +1415,7 @@ public final class UnitCommands {
      * @param resolver  the command's test of each unit and its order for the unit
      */
     private void giveUnitOrders(@NotNull ActionRequest request, @NotNull SelectedUnits units, @NotNull OrderType orderType, boolean queue,
-                                @NotNull OrderResolver resolver) {
+                                @NotNull UnitOrderResolver resolver) {
         PlayerActions actions = this.game.getEngineGame().getPlayerActions();
         TypeResolver content = this.game.getEngineGame().getContent().getDefinition();
 
