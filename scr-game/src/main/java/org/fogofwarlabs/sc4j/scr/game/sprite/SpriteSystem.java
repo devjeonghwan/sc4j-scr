@@ -8,17 +8,20 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Owns the sprite storage of one game: the image, sprite and sprite-effect pools and the sprite effect that startup creates.
  * <p>
- * The pools are created with the established capacities and stay {@code null} until then. The image and sprite pools are the slots of the game's
- * engine image and sprite pools ({@link SpriteImagePoolLayout}, {@link SpritePoolLayout}); the setup's limits establish both when the engine pools
- * are created, otherwise world initialization does. The two are created in different orders because an image names its pool and a sprite does
- * not: the image storage exists before its engine pool, whose factory creates the images of the storage, and is bound to the pool when it is
- * created and established later; the sprite storage is created over the allocator of its engine pool once its capacity is established.
+ * The pools are created with the established capacities and stay {@code null} until then. The image, sprite and sprite effect pools are the slots
+ * of the game's engine image, sprite and sprite effect pools ({@link SpriteImagePoolLayout}, {@link SpritePoolLayout},
+ * {@link SpriteEffectPoolLayout}); the setup's limits establish them when the engine pools are created, otherwise world initialization does.
+ * The image storage and the others are created in different orders because an image names its pool and a sprite or sprite effect does not: the
+ * image storage exists before its engine pool, whose factory creates the images of the storage, and is bound to the pool when it is created and
+ * established later; the sprite and sprite effect storages are created over the allocators of their engine pools once their capacities are
+ * established.
  */
 public final class SpriteSystem {
     private @Nullable SpriteImagePool imageStorage;
     private @Nullable SpriteImagePool imagePool;
     private @Nullable EntityAllocator<Sprite> spriteAllocator;
     private @Nullable SpritePool spritePool;
+    private @Nullable EntityAllocator<SpriteEffect> spriteEffectAllocator;
     private @Nullable SpriteEffectPool spriteEffectPool;
 
     private @Nullable SpriteEffect startupSpriteEffect;
@@ -27,11 +30,12 @@ public final class SpriteSystem {
      * Creates a {@link SpriteSystem} instance without storage.
      */
     public SpriteSystem() {
-        this.imageStorage     = null;
-        this.imagePool        = null;
-        this.spriteAllocator  = null;
-        this.spritePool       = null;
-        this.spriteEffectPool = null;
+        this.imageStorage          = null;
+        this.imagePool             = null;
+        this.spriteAllocator       = null;
+        this.spritePool            = null;
+        this.spriteEffectAllocator = null;
+        this.spriteEffectPool      = null;
 
         this.startupSpriteEffect = null;
     }
@@ -126,38 +130,47 @@ public final class SpriteSystem {
         this.spriteAllocator = spriteAllocator;
     }
 
+    /**
+     * Sets the allocator of the game's empty engine sprite effect pool, when the engine game creates the pool ({@link SpriteEffectPoolLayout}); the
+     * sprite effect storage is created over it ({@link #initializeSpriteEffectPool}).
+     *
+     * @param spriteEffectAllocator the allocator of the empty sprite effect pool
+     * @throws IllegalStateException if the sprite effect storage already has an allocator
+     */
+    public void setSpriteEffectAllocator(@NotNull EntityAllocator<SpriteEffect> spriteEffectAllocator) {
+        if (this.spriteEffectAllocator != null || this.spriteEffectPool != null) {
+            throw Exceptions.newIllegalStateException("Native sprite effect storage already has its slots.");
+        }
+
+        this.spriteEffectAllocator = spriteEffectAllocator;
+    }
+
 
     /**
-     * Initializes the image pool with the established capacity: the image storage over the game's engine image pool, otherwise an image pool of
-     * its own.
+     * Initializes the image pool with the established capacity: the image storage over the game's engine image pool.
      *
      * @param capacity the established runtime image capacity
      * @throws IllegalArgumentException if the capacity is not positive
-     * @throws IllegalStateException    if the image pool is already initialized
+     * @throws IllegalStateException    if the image pool is already initialized or the engine image pool is not laid out yet
      */
     public void initializeImagePool(int capacity) {
         if (this.imagePool != null) {
             throw Exceptions.newIllegalStateException("Native image storage is already initialized.");
         }
 
-        SpriteImagePool pool = this.imageStorage;
+        SpriteImagePool pool = this.requireImageStorage();
 
-        if (pool != null) {
-            pool.establishCapacity(capacity);
-        } else {
-            pool = new SpriteImagePool(capacity);
-        }
+        pool.establishCapacity(capacity);
 
         this.imagePool = pool;
     }
 
     /**
-     * Initializes the sprite pool with the established capacity: over the allocator of the game's engine sprite pool, otherwise over a pool of its
-     * own.
+     * Initializes the sprite pool with the established capacity: over the allocator of the game's engine sprite pool.
      *
      * @param capacity the established runtime sprite capacity
      * @throws IllegalArgumentException if the capacity is not positive
-     * @throws IllegalStateException    if the sprite pool is already initialized
+     * @throws IllegalStateException    if the sprite pool is already initialized or the engine sprite pool does not exist yet
      */
     public void initializeSpritePool(int capacity) {
         if (this.spritePool != null) {
@@ -166,21 +179,32 @@ public final class SpriteSystem {
 
         EntityAllocator<Sprite> allocator = this.spriteAllocator;
 
-        this.spritePool = allocator != null ? new SpritePool(allocator, capacity) : new SpritePool(capacity);
+        if (allocator == null) {
+            throw Exceptions.newIllegalStateException("The engine sprite pool of the game does not exist yet.");
+        }
+
+        this.spritePool = new SpritePool(allocator, capacity);
     }
 
     /**
-     * Initializes the sprite effect pool with the established capacity.
+     * Initializes the sprite effect pool with the established capacity: over the allocator of the game's engine sprite effect pool.
      *
      * @param capacity the established runtime sprite effect capacity
-     * @throws IllegalStateException if the sprite effect pool is already initialized
+     * @throws IllegalArgumentException if the capacity is not positive
+     * @throws IllegalStateException    if the sprite effect pool is already initialized or the engine sprite effect pool does not exist yet
      */
     public void initializeSpriteEffectPool(int capacity) {
         if (this.spriteEffectPool != null) {
             throw Exceptions.newIllegalStateException("Native sprite effect storage is already initialized.");
         }
 
-        this.spriteEffectPool = new SpriteEffectPool(capacity);
+        EntityAllocator<SpriteEffect> allocator = this.spriteEffectAllocator;
+
+        if (allocator == null) {
+            throw Exceptions.newIllegalStateException("The engine sprite effect pool of the game does not exist yet.");
+        }
+
+        this.spriteEffectPool = new SpriteEffectPool(allocator, capacity);
     }
 
     /**

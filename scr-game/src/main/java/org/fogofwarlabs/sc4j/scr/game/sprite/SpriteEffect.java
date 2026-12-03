@@ -1,14 +1,28 @@
 package org.fogofwarlabs.sc4j.scr.game.sprite;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.entity.Entity;
+import org.fogofwarlabs.sc4j.engine.entity.EntityKind;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.io.IOException;
+
 /**
  * Retains a standalone animated sprite and its pooled effect lifetime storage.
+ * <p>
+ * The sprite effect is an engine {@link Entity} of a sprite effect pool ({@link #KIND}): its index is the pool index. The snapshot and the state
+ * hash of the sprite effect are its life; its sprite is a reference the SC:R state hash and saved games carry.
  */
-public final class SpriteEffect {
-    private final int poolIndex;
+public final class SpriteEffect extends Entity {
+    /**
+     * The entity kind of the sprite effects: the slots of a game's sprite effect pool ({@link SpriteEffectPoolLayout}).
+     */
+    public static final @NotNull EntityKind<SpriteEffect> KIND = new EntityKind<>("sprite-effects", SpriteEffect::new);
+
     private @Nullable Sprite sprite;
     private int life;
 
@@ -18,16 +32,17 @@ public final class SpriteEffect {
      * @param poolIndex the storage index the owning pool assigns
      */
     SpriteEffect(int poolIndex) {
-        this.poolIndex = poolIndex;
-        this.sprite    = null;
-        this.life      = 0;
+        super(poolIndex);
+
+        this.sprite = null;
+        this.life   = 0;
     }
 
     /**
-     * @return the storage index assigned by its owning pool
+     * @return the storage index assigned by its owning pool: the entity index
      */
     public int getPoolIndex() {
-        return this.poolIndex;
+        return this.getIndex();
     }
 
     /**
@@ -73,5 +88,41 @@ public final class SpriteEffect {
      */
     public void setLife(int life) {
         this.life = life;
+    }
+
+
+    /**
+     * Mixes this part of the simulation state into the hash.
+     * <p>
+     * Mixes the life DWORD.
+     *
+     * @param hash the hash being computed
+     */
+    @Override
+    public void contributeStateHash(@NotNull StateHash hash) {
+        hash.mix(this.life);
+    }
+
+    /**
+     * Writes this part of the simulation state.
+     * <p>
+     * Writes the life DWORD.
+     *
+     * @param writer the writer of the snapshot
+     */
+    @Override
+    public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        writer.writeInt(this.life);
+    }
+
+    /**
+     * Reads this part of the simulation state back, replacing the current values.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the snapshot ends early
+     */
+    @Override
+    public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        this.life = reader.readInt();
     }
 }

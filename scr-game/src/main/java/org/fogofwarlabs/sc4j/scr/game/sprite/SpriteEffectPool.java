@@ -1,83 +1,90 @@
 package org.fogofwarlabs.sc4j.scr.game.sprite;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.entity.pool.EntityAllocator;
+import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
+import org.fogofwarlabs.sc4j.engine.entity.pool.SlotList;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.Arrays;
-
 /**
  * Retains persistent sprite-effect slots and their intrusive free and active lists.
+ * <p>
+ * The sprite effects are the slots of an engine sprite effect pool ({@link SpriteEffect#KIND}, {@link SpriteEffectPoolLayout}): the game's pool,
+ * or a pool of its own outside an engine game. Its slot policy keeps the native free list in the pool's links ({@link SpriteEffectSlotPolicy});
+ * the active list lives in the links of the allocated slots that have a sprite, with its ends kept here. An allocation commits the free head, and a
+ * sprite effect without a sprite is freed through the allocator.
  * <p>
  * This establishes storage only. The startup sprite allocation must still execute before {@code THG2}.
  */
 public final class SpriteEffectPool {
     /**
+     * The entity index of the first sprite effect: the native table index.
+     */
+    static final int INDEX_BASE = 0;
+
+    /**
      * The life that allocation stores in a slot before sprite creation.
      */
     private static final int INITIAL_LIFE = 1;
 
-    private final @NotNull SpriteEffect @NotNull [] spriteEffects;
-    private final int @NotNull [] previousIndices;
-    private final int @NotNull [] nextIndices;
-    private final boolean @NotNull [] allocated;
-    private final boolean @NotNull [] active;
+    private final @NotNull EntityAllocator<SpriteEffect> allocator;
+    private final @NotNull EntityPool<SpriteEffect> pool;
+    /**
+     * The links of the free and the active list, by slot position (sprite effect index {@code + 1}).
+     */
+    private final @NotNull SlotList links;
 
-    private int firstFreeIndex;
-    private int lastFreeIndex;
     private int firstActiveIndex;
     private int lastActiveIndex;
-    private int allocatedCount;
 
     /**
-     * Creates a {@link SpriteEffectPool} instance in the original free-list insertion order.
+     * Creates a {@link SpriteEffectPool} instance outside an engine game, over a pool of its own with the factory, policy and growth of
+     * {@link SpriteEffectPoolLayout}.
      *
      * @param capacity the established positive runtime capacity
      * @throws IllegalArgumentException if the capacity is not positive
      */
     public SpriteEffectPool(int capacity) {
+        this(SpriteEffectPoolLayout.createAllocator(), capacity);
+    }
+
+    /**
+     * Creates a {@link SpriteEffectPool} instance over an empty sprite effect pool of {@link SpriteEffectPoolLayout}, which grows to the capacity in
+     * the original free-list insertion order: entry {@code 0} becomes head and tail of the free list, then every further entry is inserted right
+     * after the head, so the traversal is {@code 0, capacity - 1, ..., 1} and the tail stays entry {@code 1}.
+     *
+     * @param allocator the allocator of the empty pool, for example the game's ({@link SpriteEffectPoolLayout})
+     * @param capacity  the established positive runtime capacity
+     * @throws IllegalArgumentException if the capacity is not positive
+     * @throws IllegalStateException    if the pool is not empty or its policy is not the native sprite effect policy
+     */
+    SpriteEffectPool(@NotNull EntityAllocator<SpriteEffect> allocator, int capacity) {
         if (capacity <= 0) {
             throw Exceptions.newIllegalArgumentException("The sprite effect capacity must be positive.");
         }
 
-        this.spriteEffects   = new SpriteEffect[capacity];
-        this.previousIndices = new int[capacity];
-        this.nextIndices     = new int[capacity];
-        this.allocated       = new boolean[capacity];
-        this.active          = new boolean[capacity];
+        EntityPool<SpriteEffect> effectPool = allocator.getPool();
 
-        this.firstFreeIndex   = 0;
-        this.lastFreeIndex    = capacity == 1 ? 0 : 1;
+        if (effectPool.getCapacity() != 0 || !(effectPool.getPolicy() instanceof SpriteEffectSlotPolicy slotPolicy)) {
+            throw Exceptions.newIllegalStateException("The sprite effect storage needs an empty pool of the sprite effect layout.");
+        }
+
+        this.allocator = allocator;
+        this.pool      = effectPool;
+        this.links     = slotPolicy.getLinks();
+
         this.firstActiveIndex = -1;
         this.lastActiveIndex  = -1;
-        this.allocatedCount   = 0;
 
-        Arrays.fill(this.previousIndices, -1);
-        Arrays.fill(this.nextIndices, -1);
-
-        for (int poolIndex = 0; poolIndex < capacity; poolIndex++) {
-            this.spriteEffects[poolIndex] = new SpriteEffect(poolIndex);
-
-            if (poolIndex > 0) {
-                int followingIndex = this.nextIndices[0];
-
-                this.previousIndices[poolIndex] = 0;
-                this.nextIndices[poolIndex]     = followingIndex;
-
-                if (followingIndex >= 0) {
-                    this.previousIndices[followingIndex] = poolIndex;
-                }
-
-                this.nextIndices[0] = poolIndex;
-            }
-        }
+        allocator.grow(capacity);
     }
 
     /**
      * @return the configured storage capacity
      */
     public int getCapacity() {
-        return this.spriteEffects.length;
+        return this.pool.getCapacity();
     }
 
     /**
@@ -85,7 +92,7 @@ public final class SpriteEffectPool {
      * @return the retained storage object
      */
     public @NotNull SpriteEffect getSpriteEffect(int poolIndex) {
-        return this.spriteEffects[poolIndex];
+        return this.pool.get(poolIndex);
     }
 
     /**
@@ -93,7 +100,7 @@ public final class SpriteEffectPool {
      * @return the preceding intrusive link, or {@code -1}
      */
     public int getPreviousIndex(int poolIndex) {
-        return this.previousIndices[poolIndex];
+        return this.links.getPrevious(poolIndex + 1) - 1;
     }
 
     /**
@@ -101,7 +108,7 @@ public final class SpriteEffectPool {
      * @return the following intrusive link, or {@code -1}
      */
     public int getNextIndex(int poolIndex) {
-        return this.nextIndices[poolIndex];
+        return this.links.getNext(poolIndex + 1) - 1;
     }
 
     /**
@@ -109,29 +116,29 @@ public final class SpriteEffectPool {
      * @return {@code true} if the slot is allocated, {@code false} otherwise
      */
     public boolean isAllocated(int poolIndex) {
-        return this.allocated[poolIndex];
+        return this.pool.isAllocated(poolIndex);
     }
 
     /**
      * @param poolIndex the storage index
-     * @return {@code true} if the slot belongs to the active list, {@code false} otherwise
+     * @return {@code true} if the slot belongs to the active list: it is allocated and has a sprite, {@code false} otherwise
      */
     public boolean isActive(int poolIndex) {
-        return this.active[poolIndex];
+        return this.pool.isAllocated(poolIndex) && this.pool.get(poolIndex).getSpriteOrNull() != null;
     }
 
     /**
      * @return the free head index, or {@code -1}
      */
     public int getFirstFreeIndex() {
-        return this.firstFreeIndex;
+        return this.links.getFirst() - 1;
     }
 
     /**
      * @return the free tail index, or {@code -1}
      */
     public int getLastFreeIndex() {
-        return this.lastFreeIndex;
+        return this.links.getLast() - 1;
     }
 
     /**
@@ -152,27 +159,24 @@ public final class SpriteEffectPool {
      * @return the number of slots removed from the free list
      */
     public int getAllocatedCount() {
-        return this.allocatedCount;
+        return this.pool.getAllocatedCount();
     }
 
 
     /**
-     * Zeroes every slot before a saved game's sprite effects are read into it, as the sprite effect list reader clears the array.
+     * Zeroes every slot before a saved game's sprite effects are read into it, as the sprite effect list reader clears the array: every slot is
+     * free, without a sprite and in no list.
      */
     public void clear() {
-        for (SpriteEffect spriteEffect : this.spriteEffects) {
+        for (int poolIndex = 0; poolIndex < this.pool.getCapacity(); poolIndex++) {
+            SpriteEffect spriteEffect = this.pool.get(poolIndex);
+
             spriteEffect.setSprite(null);
             spriteEffect.setLife(0);
         }
 
-        Arrays.fill(this.allocated, false);
-        Arrays.fill(this.active, false);
-        Arrays.fill(this.previousIndices, -1);
-        Arrays.fill(this.nextIndices, -1);
+        this.allocator.clear();
 
-        this.allocatedCount   = 0;
-        this.firstFreeIndex   = -1;
-        this.lastFreeIndex    = -1;
         this.firstActiveIndex = -1;
         this.lastActiveIndex  = -1;
     }
@@ -185,45 +189,40 @@ public final class SpriteEffectPool {
      * @param sprite    the sprite, or {@code null}
      */
     public void restoreSavedSpriteEffect(int poolIndex, int life, @Nullable Sprite sprite) {
-        SpriteEffect spriteEffect = this.spriteEffects[poolIndex];
+        SpriteEffect spriteEffect = this.pool.get(poolIndex);
 
         spriteEffect.setLife(life);
         spriteEffect.setSprite(sprite);
     }
 
     /**
-     * Rebuilds both lists after a saved game's sprite effects were read: the slots without a sprite form the free list and the slots with one the
-     * active list, each in ascending slot order (the first slot head and tail, every later one appended after the tail); the saved links are not
-     * kept.
+     * Rebuilds both lists after a saved game's sprite effects were read into the cleared slots ({@link #clear}): the slots without a sprite form the
+     * free list and the slots with one the active list, each in ascending slot order (the first slot head and tail, every later one appended after
+     * the tail); the saved links are not kept.
      */
     public void rebuildLists() {
-        for (int poolIndex = 0; poolIndex < this.spriteEffects.length; poolIndex++) {
-            boolean hasSprite = this.spriteEffects[poolIndex].getSpriteOrNull() != null;
-            int lastIndex = hasSprite ? this.lastActiveIndex : this.lastFreeIndex;
+        for (int poolIndex = 0; poolIndex < this.pool.getCapacity(); poolIndex++) {
+            if (this.pool.get(poolIndex).getSpriteOrNull() == null) {
+                this.allocator.restoreFree(poolIndex);
 
-            this.previousIndices[poolIndex] = lastIndex;
-            this.nextIndices[poolIndex]     = -1;
-
-            if (lastIndex >= 0) {
-                this.nextIndices[lastIndex] = poolIndex;
+                continue;
             }
 
-            if (hasSprite) {
-                if (lastIndex < 0) {
-                    this.firstActiveIndex = poolIndex;
-                }
+            int position = poolIndex + 1;
+            int lastPosition = this.lastActiveIndex + 1;
 
-                this.lastActiveIndex      = poolIndex;
-                this.allocated[poolIndex] = true;
-                this.active[poolIndex]    = true;
-                this.allocatedCount++;
+            this.allocator.restoreAllocated(poolIndex);
+
+            this.links.setPrevious(position, lastPosition);
+            this.links.setNext(position, SlotList.NONE);
+
+            if (lastPosition == SlotList.NONE) {
+                this.firstActiveIndex = poolIndex;
             } else {
-                if (lastIndex < 0) {
-                    this.firstFreeIndex = poolIndex;
-                }
-
-                this.lastFreeIndex = poolIndex;
+                this.links.setNext(lastPosition, position);
             }
+
+            this.lastActiveIndex = poolIndex;
         }
     }
 
@@ -243,30 +242,19 @@ public final class SpriteEffectPool {
      * @return the allocated slot, or {@code null} when exhausted
      */
     public @Nullable SpriteEffect allocate(boolean initializeLife) {
-        if (this.firstFreeIndex < 0) {
+        SpriteEffect spriteEffect = this.pool.getFirstFree();
+
+        if (spriteEffect == null) {
             return null;
         }
 
-        int poolIndex = this.firstFreeIndex;
-
-        this.firstFreeIndex = this.nextIndices[poolIndex];
-
-        if (this.firstFreeIndex < 0) {
-            this.lastFreeIndex = -1;
-        } else {
-            this.previousIndices[this.firstFreeIndex] = -1;
-        }
-
-        this.previousIndices[poolIndex] = -1;
-        this.nextIndices[poolIndex]     = -1;
-        this.allocated[poolIndex]       = true;
-        this.allocatedCount++;
+        this.allocator.commit(spriteEffect);
 
         if (initializeLife) {
-            this.spriteEffects[poolIndex].setLife(INITIAL_LIFE);
+            spriteEffect.setLife(INITIAL_LIFE);
         }
 
-        return this.spriteEffects[poolIndex];
+        return spriteEffect;
     }
 
     /**
@@ -280,48 +268,35 @@ public final class SpriteEffectPool {
     public void finishInitialization(@NotNull SpriteEffect spriteEffect, @Nullable Sprite sprite) {
         int poolIndex = spriteEffect.getPoolIndex();
 
-        if (poolIndex < 0 || poolIndex >= this.spriteEffects.length || this.spriteEffects[poolIndex] != spriteEffect ||
-            !this.allocated[poolIndex] || this.active[poolIndex]) {
+        if (!this.pool.contains(spriteEffect) || !this.pool.isAllocated(poolIndex) || spriteEffect.getSpriteOrNull() != null) {
             throw Exceptions.newIllegalStateException("Sprite effect initialization requires detached allocated storage.");
+        }
+
+        if (sprite == null) {
+            this.allocator.free(spriteEffect);
+
+            return;
         }
 
         spriteEffect.setSprite(sprite);
 
-        int firstIndex = sprite == null ? this.firstFreeIndex : this.firstActiveIndex;
-        int followingIndex = firstIndex < 0 ? -1 : this.nextIndices[firstIndex];
+        int position = poolIndex + 1;
+        int firstPosition = this.firstActiveIndex + 1;
+        int followingPosition = firstPosition == SlotList.NONE ? SlotList.NONE : this.links.getNext(firstPosition);
 
-        this.previousIndices[poolIndex] = firstIndex;
-        this.nextIndices[poolIndex]     = followingIndex;
+        this.links.setPrevious(position, firstPosition);
+        this.links.setNext(position, followingPosition);
 
-        if (firstIndex >= 0) {
-            this.nextIndices[firstIndex] = poolIndex;
-        }
-
-        if (followingIndex >= 0) {
-            this.previousIndices[followingIndex] = poolIndex;
-        }
-
-        if (sprite == null) {
-            if (firstIndex < 0) {
-                this.firstFreeIndex = poolIndex;
-            }
-
-            if (followingIndex < 0) {
-                this.lastFreeIndex = poolIndex;
-            }
-
-            this.allocated[poolIndex] = false;
-            this.allocatedCount--;
+        if (firstPosition == SlotList.NONE) {
+            this.firstActiveIndex = poolIndex;
         } else {
-            if (firstIndex < 0) {
-                this.firstActiveIndex = poolIndex;
-            }
+            this.links.setNext(firstPosition, position);
+        }
 
-            if (followingIndex < 0) {
-                this.lastActiveIndex = poolIndex;
-            }
-
-            this.active[poolIndex] = true;
+        if (followingPosition == SlotList.NONE) {
+            this.lastActiveIndex = poolIndex;
+        } else {
+            this.links.setPrevious(followingPosition, position);
         }
     }
 
@@ -334,33 +309,35 @@ public final class SpriteEffectPool {
     public void recycle(@NotNull SpriteEffect spriteEffect) {
         int poolIndex = spriteEffect.getPoolIndex();
 
-        if (poolIndex < 0 || poolIndex >= this.spriteEffects.length || this.spriteEffects[poolIndex] != spriteEffect || !this.active[poolIndex]) {
+        if (!this.pool.contains(spriteEffect) || !this.isActive(poolIndex)) {
             throw Exceptions.newIllegalStateException("Sprite effect retirement requires active storage.");
         }
 
-        int previousIndex = this.previousIndices[poolIndex];
-        int followingIndex = this.nextIndices[poolIndex];
+        int position = poolIndex + 1;
+        int previousPosition = this.links.getPrevious(position);
+        int followingPosition = this.links.getNext(position);
 
         if (this.firstActiveIndex == poolIndex) {
-            this.firstActiveIndex = followingIndex;
+            this.firstActiveIndex = followingPosition - 1;
         }
 
         if (this.lastActiveIndex == poolIndex) {
-            this.lastActiveIndex = previousIndex;
+            this.lastActiveIndex = previousPosition - 1;
         }
 
-        if (previousIndex >= 0) {
-            this.nextIndices[previousIndex] = followingIndex;
+        if (previousPosition != SlotList.NONE) {
+            this.links.setNext(previousPosition, followingPosition);
         }
 
-        if (followingIndex >= 0) {
-            this.previousIndices[followingIndex] = previousIndex;
+        if (followingPosition != SlotList.NONE) {
+            this.links.setPrevious(followingPosition, previousPosition);
         }
 
-        this.previousIndices[poolIndex] = -1;
-        this.nextIndices[poolIndex]     = -1;
-        this.active[poolIndex]          = false;
+        this.links.setPrevious(position, SlotList.NONE);
+        this.links.setNext(position, SlotList.NONE);
 
-        this.finishInitialization(spriteEffect, null);
+        spriteEffect.setSprite(null);
+
+        this.allocator.free(spriteEffect);
     }
 }

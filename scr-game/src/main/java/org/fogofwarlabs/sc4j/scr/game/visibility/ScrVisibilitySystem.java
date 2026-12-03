@@ -19,7 +19,7 @@ import org.jetbrains.annotations.Nullable;
  * detected by the players of its detection flags. The sight of a unit is {@link UnitVisibility#updateFog} and its range
  * {@link UnitVisibility#calculateSightRange} in pixels; cloaking is {@link UnitCloaking#cloakUnit} and {@link UnitCloaking#decloakUnit}.
  * <p>
- * The view holds no state and is no state hash contributor: the SC:R game mixes the stores.
+ * The view holds no state and is no state hash contributor: the SC:R game and its sight system ({@link ScrSightSystem}) mix the stores.
  */
 public final class ScrVisibilitySystem implements VisibilitySystem {
     private @Nullable Game game;

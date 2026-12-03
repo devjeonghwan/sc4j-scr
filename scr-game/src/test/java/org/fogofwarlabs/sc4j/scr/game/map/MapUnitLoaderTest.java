@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.map;
 
+import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.GameSettings;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
@@ -647,8 +648,11 @@ final class MapUnitLoaderTest {
 
         GameFrame frame = new GameFrame(phaseContext, new UnitMovement.Context(0, 0), projectileContext, secondarySpriteEffects, visibility);
 
+        Simulation simulation = new Simulation(game.getEngineGame());
+
         game.setFrame(frame);
-        frame.update(game, 0, new int[]{0, 0, RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT}, INSTRUCTION_LIMIT);
+        frame.prepare(0, new int[]{0, 0, RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT}, INSTRUCTION_LIMIT);
+        simulation.setupTick();
 
         Assertions.assertEquals(1, frame.getPhaseIndex());
         ResourceAreaAssert.assertKnownFields(Arrays.copyOfRange(expectedAreas, RESOURCE_AREA_TABLE_SIZE + CREATED_UNIT_COUNT, expectedAreas.length),
@@ -721,7 +725,7 @@ final class MapUnitLoaderTest {
 
         Assertions.assertFalse(expectedCollision.hasRemaining());
 
-        frame.update(game, 0, new int[]{0, 0, RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT}, INSTRUCTION_LIMIT);
+        simulation.setupTick();
 
         byte[] expectedLocalCollision = GameTestResources.readNativeCapture(GameTestResources.CAPTURE_LOCAL_COLLISION_COLLECTED);
 
@@ -819,7 +823,7 @@ final class MapUnitLoaderTest {
 
         Files.writeString(movingOutput, movingVertical + movingSprite.getFlags() + "}\n");
 
-        frame.update(game, 0, new int[]{0, 0, RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT}, INSTRUCTION_LIMIT);
+        simulation.setupTick();
 
         Unit adjustedUnit = units.getUnit(ADJUSTED_UNIT_POOL_INDEX);
 
@@ -837,7 +841,7 @@ final class MapUnitLoaderTest {
 
         for (int phaseIndex = LOOP_START_PHASE_INDEX; phaseIndex < FINAL_PHASE_INDEX; phaseIndex++) {
             try {
-                frame.update(game, 0, new int[]{0, 0, RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT}, INSTRUCTION_LIMIT);
+                simulation.setupTick();
             } catch (UnsupportedOperationException exception) {
                 Files.write(snapshotPath.resolveSibling("native-movement-failure-adjusted-unit.bin"),
                             UnitMemoryScenario.of(units.getUnit(ADJUSTED_UNIT_POOL_INDEX)).exportMemoryBytes());

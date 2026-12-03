@@ -15,6 +15,7 @@ import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayHeaderBuilder;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayWriter;
 import org.fogofwarlabs.sc4j.scr.game.combat.ScrCombatSystem;
+import org.fogofwarlabs.sc4j.scr.game.creep.ScrCreepSystem;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.movement.ScrCollisionSystem;
 import org.fogofwarlabs.sc4j.scr.game.movement.ScrMovementSystem;
@@ -26,6 +27,7 @@ import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
 import org.fogofwarlabs.sc4j.scr.game.test.RecordingSimulationPluginSource;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.fogofwarlabs.sc4j.scr.game.unit.finder.ScrSpatialIndex;
+import org.fogofwarlabs.sc4j.scr.game.visibility.ScrSightSystem;
 import org.fogofwarlabs.sc4j.scr.game.visibility.ScrVisibilitySystem;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -37,12 +39,12 @@ import java.util.Map;
 /**
  * Tests the SC:R game as the game system of an engine game: the random generator of the setup seed, the frame counter, the tick rate, the frame
  * sequence, the pool sizes, the scenario, map archive and replay sections of the setup, the replay sections and save gate of the game, the views
- * of the SC:R systems under the engine system keys and the state hash.
+ * of the SC:R systems under the engine system keys, the creep and sight systems and the state hash.
  */
 final class GameTest {
     private static final int FRAME = 5;
     private static final int RANDOM_SEED = 1;
-    private static final int FRAME_STEP_COUNT = 6;
+    private static final int FRAME_STEP_COUNT = 14;
 
     private static final int IMAGES = 5000;
     private static final int SPRITES = 2500;
@@ -134,6 +136,15 @@ final class GameTest {
         Assertions.assertInstanceOf(ScrMovementSystem.class, engineGame.getSystem(MovementSystem.KEY));
         Assertions.assertInstanceOf(ScrCombatSystem.class, engineGame.getSystem(CombatSystem.KEY));
         Assertions.assertInstanceOf(ScrProductionSystem.class, engineGame.getSystem(ProductionSystem.KEY));
+    }
+
+    @Test
+    void create_should_register_the_creep_and_sight_systems_of_the_game_as_engine_systems() {
+        Game game = Game.create(null, createMap(), 1);
+        org.fogofwarlabs.sc4j.engine.game.Game engineGame = game.getEngineGame();
+
+        Assertions.assertSame(game.getCreepSystem(), engineGame.getSystem(ScrCreepSystem.KEY));
+        Assertions.assertSame(game.getSightSystem(), engineGame.getSystem(ScrSightSystem.KEY));
     }
 
     @Test

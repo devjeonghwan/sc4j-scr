@@ -1,6 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.game.creep;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
@@ -19,6 +21,7 @@ import org.fogofwarlabs.sc4j.scr.game.unit.finder.UnitSpatialIndex;
 import org.fogofwarlabs.sc4j.scr.game.visibility.LocalVision;
 import org.jetbrains.annotations.NotNull;
 
+import java.io.IOException;
 import java.util.Arrays;
 
 /**
@@ -1039,32 +1042,47 @@ public final class CreepField {
                 }
             }
 
-            this.edges[neighborIndex]                                             = EDGE_IDENTIFIERS[neighborMask & BYTE_MASK];
+            this.edges[neighborIndex]          = EDGE_IDENTIFIERS[neighborMask & BYTE_MASK];
             this.graphicsCache[neighborIndex] |= GRAPHICS_REFRESH_FLAG;
-                                                 this.graphicsInvalidationPending = true;
+            this.graphicsInvalidationPending   = true;
         }
     }
 
     /**
-     * Folds the retained edge and cache state into a state hash.
+     * Folds the synchronized creep state into a state hash: the removal retry countdown and the initialization state. The graphics edges, the
+     * graphics cache and its invalidation follow the local player's vision and the runtime random generator, so they differ between peers and
+     * stay out.
      *
      * @param hash the preceding state hash
-     * @return the hash including retained edge and cache state
+     * @return the hash including the synchronized creep state
      */
     public int computeStateHash(int hash) {
         hash = HASH_MULTIPLIER * hash + this.removalRetryCountdown;
-        hash = HASH_MULTIPLIER * hash + (this.graphicsInvalidationPending ? 1 : 0);
         hash = HASH_MULTIPLIER * hash + (this.initializationActive ? 1 : 0);
 
-        for (byte edge : this.edges) {
-            hash = HASH_MULTIPLIER * hash + Byte.toUnsignedInt(edge);
-        }
-
-        for (int cache : this.graphicsCache) {
-            hash = HASH_MULTIPLIER * hash + cache;
-        }
-
         return hash;
+    }
+
+    /**
+     * Writes the synchronized creep state into a state snapshot: the removal retry countdown and the initialization state, the values
+     * {@link #computeStateHash} folds.
+     *
+     * @param writer the writer of the snapshot
+     */
+    public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        writer.writeInt(this.removalRetryCountdown);
+        writer.writeBoolean(this.initializationActive);
+    }
+
+    /**
+     * Reads the synchronized creep state that {@link #writeSnapshot} wrote back, replacing the current values.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the snapshot ends early
+     */
+    public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        this.removalRetryCountdown = reader.readInt();
+        this.initializationActive  = reader.readBoolean();
     }
 
     private void fillFootprint(@NotNull Game game, int unitType, int positionX, int positionY) {

@@ -222,10 +222,10 @@ public final class UnitPhase {
         }
 
         /**
-         * Mixes the scheduling, display state and retained source/target identities into a diagnostic hash.
+         * Mixes the scheduling and retained source/target identities into a diagnostic hash; the display state is local to the peer and stays out.
          *
          * @param hash the preceding diagnostic hash
-         * @return the hash including scheduling, display state and retained source/target identities
+         * @return the hash including scheduling and retained source/target identities
          */
         public int computeStateHash(int hash) {
             hash = HASH_MULTIPLIER * hash + this.primaryRedistributionTimer;
@@ -233,7 +233,6 @@ public final class UnitPhase {
             hash = HASH_MULTIPLIER * hash + this.interceptorStatusProcessed;
             hash = HASH_MULTIPLIER * hash + this.lurkerHitWindowIndex;
             hash = HASH_MULTIPLIER * hash + this.lurkerHitCount;
-            hash = this.displayState.computeStateHash(hash);
             hash = HASH_MULTIPLIER * hash + (this.lurkerHitSources == null ? 0 : 1);
 
             if (this.lurkerHitSources != null) {

@@ -296,4 +296,17 @@ final class UnitSelectionTest {
             Assertions.assertEquals(pool.getHandle(SECOND_POOL_INDEX), selection.getControlGroupHandle(PLAYER, CONTROL_GROUP, 1));
         }
     }
+
+    @Test
+    void compute_state_hash_should_leave_out_the_local_player_index() {
+        Game game = Game.create(null, new GameMap(MAP_DIMENSION, MAP_DIMENSION, MAP_TILESET, new int[MAP_TILE_COUNT]), RANDOM_SEED);
+
+        game.getUnitSystem().initializeUnitPool(UNIT_CAPACITY);
+
+        UnitPool pool = game.getUnitSystem().getUnitPool();
+
+        Assertions.assertNotNull(pool);
+        Assertions.assertEquals(new UnitSelection(pool, false, 0, PLAYER).computeStateHash(),
+                                new UnitSelection(pool, false, 0, OTHER_PLAYER).computeStateHash());
+    }
 }

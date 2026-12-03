@@ -3,6 +3,8 @@ package org.fogofwarlabs.sc4j.scr.game.ai;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.computer.ComputerController;
 import org.fogofwarlabs.sc4j.engine.computer.ComputerPlayerSystem;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
+import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameFrame;
 import org.fogofwarlabs.sc4j.scr.game.frame.ScrFramePhase;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
@@ -22,8 +24,10 @@ import org.jetbrains.annotations.Nullable;
  * in the frame. The controllers are the {@link ScrComputerController}s of the computer-player phase, one per playable slot; the scheduler
  * runs the per-player update of a slot through its controller. The computer players hear the generic places of the simulation through
  * their hooks ({@link ComputerHooks}), which do not run this step.
+ * <p>
+ * The engine state hash mixes the state of the computer-player phase through this system ({@link #contributeStateHash}).
  */
-public final class ScrComputerPlayerSystem implements ComputerPlayerSystem {
+public final class ScrComputerPlayerSystem implements ComputerPlayerSystem, StateHashContributor {
     /**
      * Returns the SC:R computer player system of a game.
      *
@@ -115,6 +119,25 @@ public final class ScrComputerPlayerSystem implements ComputerPlayerSystem {
         ComputerPlayerPhase computerPhase = attached.requireComputerPlayerPhase();
 
         computerPhase.update(frame.getPlayerTypes(), triggers == null ? 0 : triggers.getElapsedClockTicks(), frame.getInstructionLimit());
+    }
+
+    /**
+     * Mixes this part of the simulation state into the hash.
+     * <p>
+     * Mixes whether the computer-player phase is installed and its state ({@link ComputerPlayerPhase#computeStateHash}).
+     *
+     * @param hash the hash being computed
+     * @throws IllegalStateException if the system is not attached
+     */
+    @Override
+    public void contributeStateHash(@NotNull StateHash hash) {
+        ComputerPlayerPhase computerPhase = this.requireGame().getComputerPlayerPhase();
+
+        hash.mixBoolean(computerPhase != null);
+
+        if (computerPhase != null) {
+            hash.mix(computerPhase.computeStateHash(0));
+        }
     }
 
     private @NotNull Game requireGame() {
