@@ -28,6 +28,23 @@ import java.util.List;
  */
 public final class ScrResourceLoaders {
     /**
+     * The file suffix of a tileset's megatile references, read after the common path of {@link #TILE_GRAPHICS}.
+     */
+    static final @NotNull String TILE_REFERENCES_SUFFIX = ".vx4ex";
+    /**
+     * The file suffix of a tileset's minitile graphics, read after the common path of {@link #TILE_GRAPHICS}.
+     */
+    static final @NotNull String TILE_MINITILES_SUFFIX = ".vr4";
+    /**
+     * The file suffix of a game font, read after the common path of {@link #FONT}.
+     */
+    static final @NotNull String FONT_SUFFIX = ".fnt";
+    /**
+     * The file suffix of a game font's distance-field atlas, read after the common path of {@link #FONT}.
+     */
+    static final @NotNull String FONT_ATLAS_SUFFIX = ".DDS";
+
+    /**
      * Reads the sprite sheet of a GRP file.
      */
     public static final @NotNull ResourceLoader<SpriteSheet> GRP_SHEET = (files, path) -> GrpSheetUtils.createSheet(GrpFile.parse(files.read(path)));
@@ -49,7 +66,7 @@ public final class ScrResourceLoaders {
      * Reads the megatiles of a tileset composed from its minitiles: the files {@code <path>.vx4ex} and {@code <path>.vr4}.
      */
     public static final @NotNull ResourceLoader<TileGraphics> TILE_GRAPHICS = (files, path) -> TilesetGraphicsUtils.createTileGraphics(
-            files.read(path + ".vx4ex"), files.read(path + ".vr4")
+            files.read(path + TILE_REFERENCES_SUFFIX), files.read(path + TILE_MINITILES_SUFFIX)
     );
     /**
      * Reads the strings of a {@code .tbl} file, each byte one ISO-8859-1 character.
@@ -69,7 +86,7 @@ public final class ScrResourceLoaders {
      * segment of the path.
      */
     public static final @NotNull ResourceLoader<FontFace> FONT = (files, path) -> FontFaceUtils.createFont(
-            path.substring(path.lastIndexOf('/') + 1), files.read(path + ".fnt"), DdsFile.parse(files.read(path + ".DDS"))
+            path.substring(path.lastIndexOf('/') + 1), files.read(path + FONT_SUFFIX), DdsFile.parse(files.read(path + FONT_ATLAS_SUFFIX))
     );
 
     private ScrResourceLoaders() {

@@ -5,8 +5,8 @@ import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.engine.client.audio.AudioBuffer;
 import org.fogofwarlabs.sc4j.engine.client.audio.MusicChannel;
 import org.fogofwarlabs.sc4j.engine.client.audio.MusicPlayer;
-import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.SoundPathResolver;
+import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -259,7 +259,7 @@ public final class Music implements AutoCloseable {
     }
 
 
-    private final @NotNull CascStorage storage;
+    private final @NotNull ScrResourceProvider resources;
     private @NotNull SoundPathResolver.AudioSet audioSet;
 
     private final @Nullable ClientAudio audio;
@@ -277,12 +277,12 @@ public final class Music implements AutoCloseable {
     /**
      * Creates a {@link Music} instance with its music channel on the client audio, at the music volume of the audio's sound settings.
      *
-     * @param storage the installed game storage
-     * @param audio   the client audio, or {@code null} to play no music
+     * @param resources the resource provider of the installation
+     * @param audio     the client audio, or {@code null} to play no music
      */
-    public Music(@NotNull CascStorage storage, @Nullable ClientAudio audio) {
-        this.storage  = storage;
-        this.audioSet = SoundPathResolver.AudioSet.REMASTERED;
+    public Music(@NotNull ScrResourceProvider resources, @Nullable ClientAudio audio) {
+        this.resources = resources;
+        this.audioSet  = SoundPathResolver.AudioSet.REMASTERED;
 
         this.audio  = audio;
         this.player = new MusicPlayer(openChannel(audio), audio == null ? null : audio.getMusicBus(),
@@ -438,7 +438,7 @@ public final class Music implements AutoCloseable {
             return;
         }
 
-        String path = new SoundPathResolver(this.storage, "", this.audioSet).resolveAsset(TRACK_FOLDER + entry.name + TRACK_EXTENSION);
+        String path = this.resources.createSoundPaths("", this.audioSet).resolveAsset(TRACK_FOLDER + entry.name + TRACK_EXTENSION);
 
         if (path == null) {
             LOGGER.warning("MUSIC SKIPPED: " + TRACK_FOLDER + entry.name + " is not installed.");
@@ -447,7 +447,7 @@ public final class Music implements AutoCloseable {
         }
 
         try {
-            AudioBuffer track = current.getMixer().createBuffer(current.getSoundDecoder().decode(this.storage.readFile(path)).toSoundClip());
+            AudioBuffer track = current.getMixer().createBuffer(current.getSoundDecoder().decode(this.resources.readFile(path)).toSoundClip());
 
             this.player.play(track, entry.type == TrackType.LOOP);
         } catch (IOException | RuntimeException exception) {

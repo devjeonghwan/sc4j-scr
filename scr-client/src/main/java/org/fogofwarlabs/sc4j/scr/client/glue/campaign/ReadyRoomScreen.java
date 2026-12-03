@@ -9,11 +9,11 @@ import org.fogofwarlabs.sc4j.scr.client.glue.*;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.DialogPainter;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrControl;
 import org.fogofwarlabs.sc4j.scr.client.ui.portrait.PortraitPlayer;
-import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.SoundPathResolver;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.PortdataDat;
 import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqArchive;
+import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogControlUtils;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
@@ -413,17 +413,17 @@ public final class ReadyRoomScreen extends GlueScreen {
 
     private @NotNull BriefingSession createBriefing(@NotNull GlueContext glueContext, long time) throws IOException {
         GlueCanvas canvas = glueContext.getCanvas();
-        CascStorage storage = canvas.getStorage();
+        ScrResourceProvider resources = canvas.getResources();
         CampaignEpisodes.Entry mission = this.entry;
         ChkFile map;
         int missionIndex;
 
         if (mission != null) {
-            CampaignMissions missions = CampaignMissions.load(storage);
+            CampaignMissions missions = CampaignMissions.load(resources);
 
             missionIndex           = mission.getMission();
             this.campaignDirectory = missions.getDirectory(missionIndex);
-            map                    = ChkFile.parseTolerant(missions.readScenario(storage, missionIndex, canvas.getLocale()));
+            map                    = ChkFile.parseTolerant(missions.readScenario(resources, missionIndex, canvas.getLocale()));
         } else {
             missionIndex           = CUSTOM_MAP_MISSION;
             this.campaignDirectory = CUSTOM_MAP_DIRECTORY;
@@ -580,7 +580,7 @@ public final class ReadyRoomScreen extends GlueScreen {
         SoundPathResolver.AudioSet set = canvas.isHighDefinition() ? SoundPathResolver.AudioSet.REMASTERED : SoundPathResolver.AudioSet.CLASSIC;
 
         try {
-            byte[] contents = new SoundPathResolver(canvas.getStorage(), canvas.getLocale(), set).readAsset(path, this.mapArchive);
+            byte[] contents = canvas.getResources().createSoundPaths(canvas.getLocale(), set).readAsset(path, this.mapArchive);
 
             if (contents == null) {
                 LOGGER.warning("BRIEFING SOUND UNAVAILABLE: " + shown);
@@ -799,7 +799,7 @@ public final class ReadyRoomScreen extends GlueScreen {
     private @Nullable PortraitPlayer getPortraitPlayer(int slot) {
         if (this.portraits[slot] == null) {
             try {
-                this.portraits[slot] = new PortraitPlayer(this.getContext().getCanvas().getStorage(),
+                this.portraits[slot] = new PortraitPlayer(this.getContext().getCanvas().getResources(),
                                                           this.getContext().getPortraitTables(),
                                                           VideoClipDecoder.of(this.getContext().getCanvas().getVideoDecoder()));
             } catch (IOException | RuntimeException | LinkageError exception) {

@@ -238,7 +238,7 @@ public final class GameListScreen extends GlueScreen {
 
         this.bindControl(PORTS).setReplacedText(networkText);
 
-        this.templates = GameTemplates.loadOrCreateDefaults(glueContext.getCanvas().getStorage(), LOGGER);
+        this.templates = GameTemplates.loadOrCreateDefaults(glueContext.getCanvas().getResources(), LOGGER);
 
         if (glueContext.getLanClient() == null) {
             String playerName = glueContext.getPlayerName();

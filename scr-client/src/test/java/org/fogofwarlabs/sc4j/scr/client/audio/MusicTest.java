@@ -7,6 +7,7 @@ import org.fogofwarlabs.sc4j.engine.resource.audio.SoundClip;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
+import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -140,7 +141,7 @@ final class MusicTest {
 
         try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath());
              AudioMixer mixer = new AudioMixer(device);
-             Music music = new Music(storage, new ClientAudio(mixer, decoder, sound))) {
+             Music music = new Music(ScrResourceProvider.borrow(storage), new ClientAudio(mixer, decoder, sound))) {
             music.play(Music.findTrack(TITLE_TRACK));
 
             Assertions.assertFalse(device.startGains.isEmpty(), "the title track starts");

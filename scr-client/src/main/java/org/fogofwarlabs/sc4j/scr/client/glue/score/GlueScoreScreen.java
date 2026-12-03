@@ -219,10 +219,10 @@ public final class GlueScoreScreen extends GlueScreen {
         });
 
         GluePalette.IndexedImage font = GluePalette.IndexedImage.parse(
-                glueContext.getCanvas().getStorage().readFile(this.getPaletteFolder() + TEXT_FONT_FILE)
+                glueContext.getCanvas().getResources().readFile(this.getPaletteFolder() + TEXT_FONT_FILE)
         );
         GluePalette.IndexedImage minimap = GluePalette.IndexedImage.parse(
-                glueContext.getCanvas().getStorage().readFile(this.score.getFolder() + MINIMAP_FILE)
+                glueContext.getCanvas().getResources().readFile(this.score.getFolder() + MINIMAP_FILE)
         );
 
         for (int color = 0; color < MINIMAP_COLORS; color++) {

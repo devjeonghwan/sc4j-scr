@@ -4,10 +4,9 @@ import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
 import org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogDefinition;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrControl;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrDialog;
-import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
+import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlType;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogControlUtils;
-import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogImportUtils;
 import org.fogofwarlabs.sc4j.scr.render.ui.InterfaceText;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -379,22 +378,22 @@ public final class GameMenu {
     /**
      * Creates a {@link GameMenu} instance for a single-player game.
      *
-     * @param storage the installed game storage
+     * @param resources the resource provider of the installation
      * @throws IOException if a dialog file is missing
      */
-    public GameMenu(@NotNull CascStorage storage) throws IOException {
-        this(storage, Mode.SINGLE_PLAYER, key -> "");
+    public GameMenu(@NotNull ScrResourceProvider resources) throws IOException {
+        this(resources, Mode.SINGLE_PLAYER, key -> "");
     }
 
     /**
      * Creates a {@link GameMenu} instance: loads the page layouts and applies the mode's control state.
      *
-     * @param storage      the installed game storage
+     * @param resources    the resource provider of the installation
      * @param mode         who the menu belongs to
      * @param controlTexts resolves a content key through the control strings ({@code RC3})
      * @throws IOException if a dialog file is missing
      */
-    public GameMenu(@NotNull CascStorage storage, @NotNull Mode mode, @NotNull Function<String, String> controlTexts) throws IOException {
+    public GameMenu(@NotNull ScrResourceProvider resources, @NotNull Mode mode, @NotNull Function<String, String> controlTexts) throws IOException {
         this.mode    = mode;
         this.dialogs = new HashMap<>();
         this.parents = new HashMap<>();
@@ -403,7 +402,7 @@ public final class GameMenu {
         this.depth = 0;
 
         for (Page value : Page.values()) {
-            this.dialogs.put(value, createDialog(value, ScrDialogImportUtils.load(storage, value.getFile()), mode, controlTexts));
+            this.dialogs.put(value, createDialog(value, resources.readDialog(value.getFile()), mode, controlTexts));
         }
 
         this.parents.put(Page.END_MISSION, Page.GAME);

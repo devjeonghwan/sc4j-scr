@@ -7,9 +7,9 @@ import org.fogofwarlabs.sc4j.engine.client.video.VideoStream;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
+import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlType;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogControlUtils;
-import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogImportUtils;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -94,7 +94,8 @@ final class GlueVideoTest {
     @Test
     void ready_room_videos_follow_their_loop_flag() throws IOException {
         try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath())) {
-            List<ControlDefinition> terran = collectVideoElements(ScrDialogImportUtils.load(storage, TERRAN_READY_ROOM).getControls());
+            ScrResourceProvider resources = ScrResourceProvider.borrow(storage);
+            List<ControlDefinition> terran = collectVideoElements(resources.readDialog(TERRAN_READY_ROOM).getControls());
             int playOnceCount = 0;
 
             for (ControlDefinition element : terran) {
@@ -109,7 +110,7 @@ final class GlueVideoTest {
             Assertions.assertEquals(PROJECTOR_PIECE_COUNT, playOnceCount, "the SD and HD projector pieces play once");
 
             for (String name : List.of(ZERG_READY_ROOM, PROTOSS_READY_ROOM)) {
-                for (ControlDefinition element : collectVideoElements(ScrDialogImportUtils.load(storage, name).getControls())) {
+                for (ControlDefinition element : collectVideoElements(resources.readDialog(name).getControls())) {
                     try (GlueVideo video = new GlueVideo(element, null)) {
                         Assertions.assertTrue(video.isLooping(), name + " " + ScrDialogControlUtils.getContent(element));
                     }

@@ -75,7 +75,7 @@ public final class CustomGameScreen extends FileBrowserScreen {
      */
     @Override
     protected void onOpen(@NotNull GlueContext glueContext) {
-        this.templates = GameTemplates.loadOrCreateDefaults(glueContext.getCanvas().getStorage(), LOGGER);
+        this.templates = GameTemplates.loadOrCreateDefaults(glueContext.getCanvas().getResources(), LOGGER);
 
         ComboBox types = this.addComboBox(GAME_TYPE);
         // Restore the selected game type when it is offered, otherwise select the first type.

@@ -5,7 +5,7 @@ import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.engine.client.audio.*;
 import org.fogofwarlabs.sc4j.scr.client.audio.ClientAudio;
 import org.fogofwarlabs.sc4j.scr.client.audio.Music;
-import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
+import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -101,7 +101,7 @@ public final class GlueAudio implements AutoCloseable {
         }
     }
 
-    private final @NotNull CascStorage storage;
+    private final @NotNull ScrResourceProvider resources;
     private final @NotNull Music music;
 
     private final @Nullable ClientAudio audio;
@@ -118,13 +118,13 @@ public final class GlueAudio implements AutoCloseable {
     /**
      * Creates a {@link GlueAudio} instance on the client audio.
      *
-     * @param storage the installed game storage
-     * @param music   the client's music
-     * @param audio   the client audio, or {@code null} to play no glue sound
+     * @param resources the resource provider of the installation
+     * @param music     the client's music
+     * @param audio     the client audio, or {@code null} to play no glue sound
      */
-    public GlueAudio(@NotNull CascStorage storage, @NotNull Music music, @Nullable ClientAudio audio) {
-        this.storage = storage;
-        this.music   = music;
+    public GlueAudio(@NotNull ScrResourceProvider resources, @NotNull Music music, @Nullable ClientAudio audio) {
+        this.resources = resources;
+        this.music     = music;
 
         this.audio    = audio;
         this.channels = null;
@@ -153,12 +153,12 @@ public final class GlueAudio implements AutoCloseable {
         }
 
         for (String candidate : new String[]{path, fallback}) {
-            if (!this.storage.hasFile(candidate)) {
+            if (!this.resources.containsFile(candidate)) {
                 continue;
             }
 
             try {
-                return this.playContents(output, this.storage.readFile(candidate));
+                return this.playContents(output, this.resources.readFile(candidate));
             } catch (IOException | RuntimeException exception) {
                 LOGGER.warning("GLUE SOUND SKIPPED: " + candidate + ": " + exception.getMessage());
 

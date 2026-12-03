@@ -2,7 +2,7 @@ package org.fogofwarlabs.sc4j.scr.client;
 
 import org.fogofwarlabs.sc4j.scr.client.ui.text.GluText;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.StatText;
-import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
+import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.game.presentation.MessageLines;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -31,17 +31,17 @@ public final class TextTables {
     /**
      * Creates a {@link TextTables} instance by loading its locale tables.
      *
-     * @param storage the game storage
-     * @param locale  the requested locale
+     * @param resources the resource provider of the installation
+     * @param locale    the requested locale
      * @return the created {@link TextTables} instance
      * @throws IOException if a table is missing or malformed
      */
-    public static @NotNull TextTables load(@NotNull CascStorage storage, @NotNull String locale) throws IOException {
+    public static @NotNull TextTables load(@NotNull ScrResourceProvider resources, @NotNull String locale) throws IOException {
         return new TextTables(locale,
-                              GluText.load(storage, locale, NETWORK_TABLE),
-                              StatText.load(storage, locale),
-                              GluText.load(storage, locale),
-                              GluText.load(storage, locale, CONTROL_TABLE));
+                              GluText.load(resources, locale, NETWORK_TABLE),
+                              StatText.load(resources, locale),
+                              GluText.load(resources, locale),
+                              GluText.load(resources, locale, CONTROL_TABLE));
     }
 
     /**

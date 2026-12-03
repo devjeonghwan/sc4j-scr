@@ -568,7 +568,7 @@ final class CommandInputTest {
             CommandInput input = new CommandInput(model, issuer);
             HostButtonSets host = game.getGameContext().getHostButtonSets();
             ScrButtonStates states = game.getInterfaceLink().getButtonStates();
-            StatText text = StatText.load(session.getStorage(), GAME_LOCALE);
+            StatText text = StatText.load(session.getResources(), GAME_LOCALE);
             HotkeyProfile profile = new HotkeyProfile(text, HotkeyProfile.DEVICE, Map.of());
 
             model.update(FIRST_PLAYER, CommandCard.Perspective.PLAYER, REPLAY_PAUSED, GAME_SPEED_SETTING, REPLAY_SPEED);

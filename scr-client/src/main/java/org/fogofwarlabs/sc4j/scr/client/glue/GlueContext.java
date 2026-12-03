@@ -240,6 +240,13 @@ public final class GlueContext {
     }
 
     /**
+     * @return the build version of the installation, for example {@code "1.23.10.13515"}
+     */
+    public @NotNull String getBuildVersion() {
+        return this.client.getInstallation().getBuildVersion();
+    }
+
+    /**
      * @return the game's one generator between games, which the lobby's race resolution draws from
      */
     public @NotNull LcgRandom getGlobalRandom() {

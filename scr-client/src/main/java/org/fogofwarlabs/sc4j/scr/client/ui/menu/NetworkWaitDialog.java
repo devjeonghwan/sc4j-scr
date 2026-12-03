@@ -2,7 +2,7 @@ package org.fogofwarlabs.sc4j.scr.client.ui.menu;
 
 import org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogDefinition;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrDialog;
-import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
+import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogImportUtils;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrGamePlugin;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrNetworkRequester;
@@ -69,11 +69,11 @@ public final class NetworkWaitDialog {
     /**
      * Creates a {@link NetworkWaitDialog} instance.
      *
-     * @param storage the game storage
+     * @param resources the resource provider of the installation
      * @throws IOException if the dialog cannot be read
      */
-    public NetworkWaitDialog(@NotNull CascStorage storage) throws IOException {
-        this(ScrDialogImportUtils.load(storage, FILE));
+    public NetworkWaitDialog(@NotNull ScrResourceProvider resources) throws IOException {
+        this(resources.readDialog(FILE));
     }
 
     /**

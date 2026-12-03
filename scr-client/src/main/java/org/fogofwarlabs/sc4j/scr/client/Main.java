@@ -687,8 +687,7 @@ public final class Main {
         LanSavedGame saved = lanClient.getSavedGame();
 
         if (saved != null) {
-            ClientSession started = ClientSession.startNetworkSavedGame(gameDirectory,
-                                                                        clientContext.getStorage(), clientContext.getGameData(),
+            ClientSession started = ClientSession.startNetworkSavedGame(gameDirectory, clientContext.getInstallation(),
                                                                         saved.getFile(), lobby.createSavedGamePlayers(),
                                                                         providerSession.getGameName(), lobby.getTurnRate(),
                                                                         providerSession.getLocalIdentifier(),
@@ -712,8 +711,7 @@ public final class Main {
                     ", speed " + request.getSpeed() + ", options " + HexFormat.of().formatHex(providerSession.getGameData()));
 
         CommandFeed feed = CommandFeed.fromProperty(clientContext.getInstallLayout());
-        ClientSession started = ClientSession.startNetwork(gameDirectory,
-                                                           clientContext.getStorage(), clientContext.getGameData(),
+        ClientSession started = ClientSession.startNetwork(gameDirectory, clientContext.getInstallation(),
                                                            mapPath, setup, feed != null ? feed.getSeed() : lobby.getSeed(),
                                                            providerSession.getLocalIdentifier(),
                                                            lanClient.createTurnTransport(),
@@ -3544,7 +3542,7 @@ public final class Main {
         GluText glue = this.consoleView.getGluText();
 
         try {
-            this.outcomeBox = OutcomeBox.openReplayFinished(this.requireSession().getStorage(), glue::get);
+            this.outcomeBox = OutcomeBox.openReplayFinished(this.requireSession().getResources(), glue::get);
         } catch (IOException exception) {
             this.setAssetWarning("Outcome box: " + exception.getMessage());
 
@@ -3586,8 +3584,7 @@ public final class Main {
             if (request != null) {
                 loadedSession = this.startGlueGame(request);
             } else if (melee != null && melee.getCampaign() != null && replayPath.equals(melee.getMap())) {
-                loadedSession = ClientSession.startCampaign(this.options.requireGameDirectory(),
-                                                            this.requireClientContext().getStorage(), this.requireClientContext().getGameData(),
+                loadedSession = ClientSession.startCampaign(this.options.requireGameDirectory(), this.requireClientContext().getInstallation(),
                                                             melee.getCampaign(), melee.getName(), melee.getSpeed(),
                                                             this.options.getLocale());
             } else if (melee != null && replayPath.equals(melee.getMap())) {
@@ -3603,13 +3600,11 @@ public final class Main {
                                                              melee.getSpeed(),
                                                              this.options.isMapCompatibility());
 
-                loadedSession = ClientSession.startMelee(this.options.requireGameDirectory(),
-                                                         this.requireClientContext().getStorage(), this.requireClientContext().getGameData(),
+                loadedSession = ClientSession.startMelee(this.options.requireGameDirectory(), this.requireClientContext().getInstallation(),
                                                          melee.getMap(), setup,
                                                          this.options.getLocale());
             } else {
-                loadedSession = ClientSession.load(this.options.requireGameDirectory(),
-                                                   this.requireClientContext().getStorage(), this.requireClientContext().getGameData(),
+                loadedSession = ClientSession.load(this.options.requireGameDirectory(), this.requireClientContext().getInstallation(),
                                                    replayPath,
                                                    this.options.getLocale());
             }
@@ -3887,8 +3882,7 @@ public final class Main {
                 setup.setClassicLimits(!this.options.isExtendedUnitLimits());
                 this.sessionClassicLimits = setup.isClassicLimits();
 
-                return ClientSession.startMelee(this.options.requireGameDirectory(),
-                                                this.requireClientContext().getStorage(), this.requireClientContext().getGameData(),
+                return ClientSession.startMelee(this.options.requireGameDirectory(), this.requireClientContext().getInstallation(),
                                                 map, setup,
                                                 this.options.getLocale());
             }
@@ -3903,14 +3897,12 @@ public final class Main {
                     throw Exceptions.newIOException("The saved game has no file.");
                 }
 
-                return ClientSession.startSavedGame(this.options.requireGameDirectory(),
-                                                    this.requireClientContext().getStorage(), this.requireClientContext().getGameData(),
+                return ClientSession.startSavedGame(this.options.requireGameDirectory(), this.requireClientContext().getInstallation(),
                                                     map,
                                                     this.options.getLocale());
             }
             default -> {
-                return ClientSession.startCampaign(this.options.requireGameDirectory(),
-                                                   this.requireClientContext().getStorage(), this.requireClientContext().getGameData(),
+                return ClientSession.startCampaign(this.options.requireGameDirectory(), this.requireClientContext().getInstallation(),
                                                    Integer.toString(request.getCampaignMission()),
                                                    request.getPlayerName(),
                                                    this.options.getGameSpeed(),
@@ -4737,7 +4729,8 @@ public final class Main {
 
             try {
                 this.consoleView.setPortraitPlayer(
-                        new PortraitPlayer(loadedSession.getStorage(), client.getPortraitTables(), VideoClipDecoder.of(this.platform.getVideoDecoder()))
+                        new PortraitPlayer(loadedSession.getResources(), client.getPortraitTables(),
+                                           VideoClipDecoder.of(this.platform.getVideoDecoder()))
                 );
             } catch (IOException | RuntimeException | LinkageError exception) {
                 this.setAssetWarning("Portraits unavailable: " + exception.getMessage());
@@ -4905,9 +4898,10 @@ public final class Main {
                                                                          this.showCommandError(live, statTextIdentifier, soundName, race));
 
             try {
-                this.gameMenu          = new GameMenu(live.getStorage(), live.isNetworkGame() ? GameMenu.Mode.MULTIPLAYER : GameMenu.Mode.SINGLE_PLAYER,
+                this.gameMenu          = new GameMenu(live.getResources(),
+                                                      live.isNetworkGame() ? GameMenu.Mode.MULTIPLAYER : GameMenu.Mode.SINGLE_PLAYER,
                                                       this.consoleView == null ? key -> "" : this.consoleView::getControlString);
-                this.networkWaitDialog = live.isNetworkGame() ? new NetworkWaitDialog(live.getStorage()) : null;
+                this.networkWaitDialog = live.isNetworkGame() ? new NetworkWaitDialog(live.getResources()) : null;
             } catch (IOException exception) {
                 this.setAssetWarning("Game menu: " + exception.getMessage());
             }
@@ -4972,7 +4966,7 @@ public final class Main {
         });
 
         try {
-            this.gameMenu = new GameMenu(this.requireSession().getStorage(), GameMenu.Mode.REPLAY,
+            this.gameMenu = new GameMenu(this.requireSession().getResources(), GameMenu.Mode.REPLAY,
                                          this.consoleView == null ? key -> "" : this.consoleView::getControlString);
         } catch (IOException exception) {
             this.setAssetWarning("Game menu: " + exception.getMessage());
@@ -6667,7 +6661,7 @@ public final class Main {
         GluText table;
 
         try {
-            table = GluText.load(this.requireSession().getStorage(), this.getTextLocale(), KeystrokeHelp.TABLE);
+            table = GluText.load(this.requireSession().getResources(), this.getTextLocale(), KeystrokeHelp.TABLE);
         } catch (IOException exception) {
             this.setAssetWarning("Keystroke help: " + exception.getMessage());
 
@@ -6759,7 +6753,7 @@ public final class Main {
         String text;
 
         try {
-            text = GluText.load(this.requireSession().getStorage(), this.getTextLocale(), TIPS_TABLE).getByNumber(number);
+            text = GluText.load(this.requireSession().getResources(), this.getTextLocale(), TIPS_TABLE).getByNumber(number);
         } catch (IOException exception) {
             this.setAssetWarning("Tips: " + exception.getMessage());
             text = "";
@@ -7412,7 +7406,7 @@ public final class Main {
         this.outcomeVictory = victory;
 
         try {
-            this.outcomeBox = OutcomeBox.open(current.getStorage(),
+            this.outcomeBox = OutcomeBox.open(current.getResources(),
                                               victory, draw,
                                               current.isNetworkGame(), disconnected,
                                               this.consoleView == null ? key -> "" : this.consoleView::getControlString);

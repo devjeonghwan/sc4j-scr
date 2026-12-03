@@ -16,7 +16,6 @@ import org.fogofwarlabs.sc4j.scr.client.ui.dialog.*;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlKinds;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlType;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogControlUtils;
-import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogImportUtils;
 import org.fogofwarlabs.sc4j.scr.game.presentation.InterfaceTimers;
 import org.fogofwarlabs.sc4j.scr.render.ui.InterfaceFonts;
 import org.jetbrains.annotations.NotNull;
@@ -875,7 +874,7 @@ public abstract class GlueScreen {
      */
     protected @NotNull DialogDefinition loadDialog(@NotNull GlueContext glueContext) throws IOException {
         return this.dialogName.isEmpty() ? new DialogDefinition("", 0, 0, GlueCanvas.INTERFACE_WIDTH, GlueCanvas.INTERFACE_HEIGHT, List.of())
-                                         : ScrDialogImportUtils.load(glueContext.getCanvas().getStorage(), this.dialogName);
+                                         : glueContext.getCanvas().getResources().readDialog(this.dialogName);
     }
 
     /**
@@ -886,7 +885,7 @@ public abstract class GlueScreen {
      * @throws IOException if the palette cannot be read
      */
     protected @NotNull GluePalette loadPalette(@NotNull GlueContext glueContext) throws IOException {
-        return GluePalette.load(glueContext.getCanvas().getStorage(), this.paletteFolder);
+        return GluePalette.load(glueContext.getCanvas().getResources(), this.paletteFolder);
     }
 
     /**

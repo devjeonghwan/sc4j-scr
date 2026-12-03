@@ -261,10 +261,10 @@ public final class EstablishingShotScreen extends GlueScreen {
         SoundPathResolver.AudioSet set = canvas.isHighDefinition() ? SoundPathResolver.AudioSet.REMASTERED : SoundPathResolver.AudioSet.CLASSIC;
 
         try {
-            String resolved = new SoundPathResolver(canvas.getStorage(), canvas.getLocale(), set).resolveAsset(path);
+            String resolved = canvas.getResources().createSoundPaths(canvas.getLocale(), set).resolveAsset(path);
 
             if (resolved != null) {
-                this.getContext().getAudio().playData(canvas.getStorage().readFile(resolved));
+                this.getContext().getAudio().playData(canvas.getResources().readFile(resolved));
             }
         } catch (IOException | RuntimeException exception) {
             LOGGER.warning("ESTABLISHING SHOT SOUND UNAVAILABLE: " + path + ": " + exception.getMessage());
@@ -447,7 +447,7 @@ public final class EstablishingShotScreen extends GlueScreen {
 
         if (palette == null) {
             try {
-                palette = GluePalette.load(this.getContext().getCanvas().getStorage(), folder);
+                palette = GluePalette.load(this.getContext().getCanvas().getResources(), folder);
             } catch (IOException exception) {
                 palette = this.getPalette();
             }

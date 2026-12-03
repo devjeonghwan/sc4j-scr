@@ -415,7 +415,7 @@ final class WorldInterfaceTest {
             Assertions.assertEquals(1, world.getMarkerCount());
             Assertions.assertEquals(GROUND_MARKER, world.getMarkerRelation(0));
 
-            HotkeyProfile text = new HotkeyProfile(StatText.load(session.getStorage(), "enUS"), HotkeyProfile.DEVICE, Map.of());
+            HotkeyProfile text = new HotkeyProfile(StatText.load(session.getResources(), "enUS"), HotkeyProfile.DEVICE, Map.of());
 
             Assertions.assertEquals(CommandInput.Result.INTERFACE,
                                     world.getCommandInput().pressHotkey(text, 'a', false),

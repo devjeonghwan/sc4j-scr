@@ -35,7 +35,7 @@ final class LeaderboardTest {
                                                                  ClientSessionScenario.GAME_SEED,
                                                                  "enUS")) {
             Game game = session.getGame();
-            StatText text = StatText.load(session.getStorage(), "enUS");
+            StatText text = StatText.load(session.getResources(), "enUS");
 
             // Types 17..21 (Control, Control At Location, Resources, Kills, Points): stat_txt(type + 0x330).
             Assertions.assertEquals("Score", StatText.stripColors(text.getString(new ScrGameView(game), POINTS_BOARD + BOARD_LABEL_OFFSET)).trim());
