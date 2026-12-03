@@ -29,16 +29,20 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Runs the SC:R client as the one scene of the engine client shell: the shell owns the window, polls its events, runs the frames and presents
- * them; the scene runs the client's passes ({@link Main#update}) and renders their frame with the client's own passes straight into the window's
- * target ({@link #findFrameRenderer}).
+ * Runs the SC:R client as scenes of the engine client shell: the shell owns the window, polls its events, runs the frames and presents them;
+ * the current scene runs the client's passes ({@link Main#update}) and renders their frame with the client's own passes straight into the
+ * window's target ({@link #findFrameRenderer}).
+ * <p>
+ * Each glue screen is a scene of its own ({@link GlueScene}), and the game, or the client while no glue screen shows, is the game scene
+ * ({@link GameScene}); the client's scenes switch them. The scenes share one SC:R client, which opens with the first scene and ends with the
+ * last ({@link Main#openScene}, {@link Main#closeScene}).
  */
-public final class ScrClientScene implements ClientScene {
+public abstract class ScrClientScene implements ClientScene {
     private static final @NotNull Logger LOGGER = Logger.of(ScrClientScene.class);
 
     /**
-     * Creates the first scene of an SC:R run on the engine client: the client in the mod's files ({@link ModContext#getFiles}), with the launch
-     * options and the replay of the launch request. The installation and the locale the mod chose stand in for the launch options
+     * Creates the first scene of an SC:R run on the engine client, the game scene: the client in the mod's files ({@link ModContext#getFiles}),
+     * with the launch options and the replay of the launch request. The installation and the locale the mod chose stand in for the launch options
      * {@code --data} and {@code --locale} the request does not give.
      *
      * @param client        the engine client
@@ -78,7 +82,7 @@ public final class ScrClientScene implements ClientScene {
         Main main = Main.create(client.getPlatform(), client.getRun(), layout, installation, beaconLink, textPresenter, build, launchOptions,
                                 replay == null ? null : replay.getFile());
 
-        return new ScrClientScene(main);
+        return new GameScene(main);
     }
 
 
@@ -86,12 +90,19 @@ public final class ScrClientScene implements ClientScene {
     private final @NotNull FrameRenderer frameRenderer;
 
     private @Nullable SceneClient client;
+    private boolean opened;
 
-    private ScrClientScene(@NotNull Main main) {
+    /**
+     * Creates a {@link ScrClientScene} instance of an SC:R client.
+     *
+     * @param main the client, which the scenes share
+     */
+    ScrClientScene(@NotNull Main main) {
         this.main          = main;
         this.frameRenderer = this::render;
 
         this.client = null;
+        this.opened = false;
     }
 
     /**
@@ -124,24 +135,39 @@ public final class ScrClientScene implements ClientScene {
      *
      * @param context the client's shared services
      * @throws IOException if a resource of the scene cannot be read
-     * @implSpec Opens the SC:R client on the engine client's window ({@link Main#open}).
+     * @implSpec Opens the SC:R client on the engine client's window with the first scene ({@link Main#openScene}) and enters what the scene
+     *         shows ({@link #enter}). An open scene stays as it is.
      */
     @Override
-    public void open(@NotNull SceneClient context) throws IOException {
+    public final void open(@NotNull SceneClient context) throws IOException {
+        if (this.opened) {
+            return;
+        }
+
         this.client = context;
-        this.main.open(context);
+        this.main.openScene(context);
+
+        try {
+            this.enter();
+        } catch (IOException | RuntimeException exception) {
+            this.main.closeScene();
+
+            throw exception;
+        }
+
+        this.opened = true;
     }
 
     /**
      * Updates the scene at the supplied time.
      *
      * @param time the client time in milliseconds
-     * @implSpec Runs the SC:R client's passes of the frame ({@link Main#update}).
+     * @implSpec Runs the SC:R client's passes of the frame and updates its glue at the time ({@link Main#update}).
      */
     @Override
-    public void update(long time) {
+    public final void update(long time) {
         try {
-            this.main.update();
+            this.main.update(time);
         } catch (IOException exception) {
             throw Exceptions.newUncheckedIOException(exception);
         }
@@ -154,7 +180,7 @@ public final class ScrClientScene implements ClientScene {
      * @implSpec Draws nothing: the SC:R client renders its whole frame with its own passes ({@link #findFrameRenderer}).
      */
     @Override
-    public void draw(@NotNull Canvas surface) {
+    public final void draw(@NotNull Canvas surface) {
     }
 
     /**
@@ -163,13 +189,12 @@ public final class ScrClientScene implements ClientScene {
      *
      * @param event the event
      * @return {@code true} if the scene used the event, {@code false} otherwise
-     * @implSpec Hands every event to the SC:R client ({@link Main#handleInput}), which takes all of them.
+     * @implSpec Hands every event to the SC:R client ({@link Main#handleInput}), which takes all of them but a composition event that no edit
+     *         control takes.
      */
     @Override
-    public boolean handleInput(@NotNull InputEvent event) {
-        this.main.handleInput(event);
-
-        return true;
+    public final boolean handleInput(@NotNull InputEvent event) {
+        return this.main.handleInput(event);
     }
 
     /**
@@ -179,36 +204,67 @@ public final class ScrClientScene implements ClientScene {
      * {@code false}: keys reach the scene as plain keys and typed characters.
      *
      * @return {@code true} if the scene takes composed text, {@code false} otherwise
-     * @implSpec Whether an SC:R edit control takes text ({@link InputMethod#isTakingText}). The SC:R client takes the compositions through its own
-     *         listener of the window's input method ({@link InputMethod#install}), so the client only keeps the input method on meanwhile.
+     * @implSpec Whether an SC:R edit control takes text ({@link InputMethod#isTakingText}); the scene hands the composition events to the SC:R
+     *         client, which shows them in the focused edit control ({@link InputMethod#handleComposition}).
      */
     @Override
-    public boolean isTakingText() {
+    public final boolean isTakingText() {
         return InputMethod.isTakingText();
     }
 
     /**
-     * Closes the scene: releases what it holds.
+     * Enters what the scene shows once the scene is open, after the SC:R client is open.
      *
-     * @implSpec Finishes the SC:R client's run (the live game's replay, the end report) and releases its resources.
+     * @throws IOException if a resource of what the scene shows cannot be read
      */
-    @Override
-    public void close() {
-        try {
-            this.main.finishRun();
-        } catch (IOException | RuntimeException exception) {
-            LOGGER.warning("CLIENT END FAILED: " + exception.getMessage());
-        }
+    abstract void enter() throws IOException;
 
-        this.main.close();
-        LOGGER.info("CLIENT END");
-    }
+    /**
+     * Leaves what the scene shows as the scene closes, before the last scene ends the SC:R client.
+     */
+    abstract void leave();
 
     private void render(@NotNull GraphicsDevice device, @NotNull UiSurface surface) throws IOException {
         SceneClient current = this.client;
 
         if (this.main.render() && current != null) {
             current.requestQuit();
+        }
+    }
+
+
+    /**
+     * Closes the scene: releases what it holds.
+     *
+     * @implSpec Leaves what the scene shows ({@link #leave}). The last open scene first finishes the SC:R client's run (the live game's replay,
+     *         the end report) and then releases the client's resources ({@link Main#closeScene}), also when leaving what it shows failed.
+     */
+    @Override
+    public final void close() {
+        if (!this.opened) {
+            return;
+        }
+
+        this.opened = false;
+
+        boolean last = this.main.isLastScene();
+
+        if (last) {
+            try {
+                this.main.finishRun();
+            } catch (IOException | RuntimeException exception) {
+                LOGGER.warning("CLIENT END FAILED: " + exception.getMessage());
+            }
+        }
+
+        try {
+            this.leave();
+        } finally {
+            this.main.closeScene();
+        }
+
+        if (last) {
+            LOGGER.info("CLIENT END");
         }
     }
 }

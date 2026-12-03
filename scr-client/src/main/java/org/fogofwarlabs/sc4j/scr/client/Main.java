@@ -4,7 +4,10 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.base.log.Logging;
+import org.fogofwarlabs.sc4j.base.version.Sc4jVersion;
 import org.fogofwarlabs.sc4j.beaconlink.api.BeaconLink;
+import org.fogofwarlabs.sc4j.catalog.ReleaseState;
+import org.fogofwarlabs.sc4j.catalog.ReleaseStatus;
 import org.fogofwarlabs.sc4j.engine.app.ClientDisplay;
 import org.fogofwarlabs.sc4j.engine.app.FrameContext;
 import org.fogofwarlabs.sc4j.engine.app.SceneClient;
@@ -886,6 +889,11 @@ public final class Main {
      * The engine client the client runs on ({@link #open}), or {@code null} before it is open.
      */
     private @Nullable SceneClient sceneClient;
+    /**
+     * The number of open scenes of the client ({@link ScrClientScene}): the client opens with the first ({@link #openScene}) and ends with the
+     * last ({@link #closeScene}).
+     */
+    private int openScenes;
 
     /**
      * The client window of the engine client, or {@code null} before the client is open.
@@ -1094,9 +1102,11 @@ public final class Main {
     private @Nullable SoundTable soundTable;
 
     /**
-     * The interface scroll ticks this pass runs.
+     * The interface scroll ticks this pass runs, and whether a game started during the blocking load of the last pass, which stamped its
+     * interface clock at the scene time from before the load ({@link ClientSession#stampInterfaceClock}).
      */
     private int interfaceTicksDue;
+    private boolean interfaceClockStale;
 
     /**
      * The SD interface layer being drawn ({@link #drawSdInterface}), or {@code null}.
@@ -1272,10 +1282,12 @@ public final class Main {
 
     private @Nullable Path pendingReplay;
     /**
-     * What the frame of the last pass shows, and the loading caption of a pending replay.
+     * What the frame of the last pass shows, the loading caption of a pending replay, and whether the frame shows the glue's screens
+     * ({@link #updateGlue}).
      */
     private @NotNull FramePlan framePlan;
     private @NotNull String loadingCaption;
+    private boolean glueShown;
 
     int framebufferWidth;
     int framebufferHeight;
@@ -1352,6 +1364,7 @@ public final class Main {
         this.platform = platform;
 
         this.sceneClient = null;
+        this.openScenes  = 0;
 
         this.hostWindow = null;
         this.clipboard  = new WindowClipboard(() -> this.hostWindow);
@@ -1462,7 +1475,8 @@ public final class Main {
 
         this.soundTable = null;
 
-        this.interfaceTicksDue = 0;
+        this.interfaceTicksDue   = 0;
+        this.interfaceClockStale = false;
 
         this.sdInterfaceTarget = null;
         this.sdInterfaceWidth  = 0;
@@ -1591,6 +1605,7 @@ public final class Main {
         this.pendingReplay  = options.getMelee() != null ? options.getMelee().getMap() : options.getReplayPath();
         this.framePlan      = FramePlan.NONE;
         this.loadingCaption = "";
+        this.glueShown      = false;
 
         this.framebufferWidth  = options.getWindowWidth();
         this.framebufferHeight = options.getWindowHeight();
@@ -2191,14 +2206,47 @@ public final class Main {
 
 
     /**
-     * Opens the client on the engine client: takes its window, its graphics device and its pointer, creates the world renderer, the shared
-     * upload context and the frame timing, and installs the text input and the file drop of the window. The engine client shell runs the frames
-     * ({@link #update}, {@link #render}) and presents them.
+     * Opens a scene of the client ({@link ScrClientScene}); the first scene opens the client on the engine client ({@link #open}).
      *
      * @param client the engine client
      * @throws IOException if the world renderer cannot be created
      */
-    void open(@NotNull SceneClient client) throws IOException {
+    void openScene(@NotNull SceneClient client) throws IOException {
+        if (this.openScenes == 0) {
+            this.open(client);
+        }
+
+        this.openScenes++;
+    }
+
+    /**
+     * @return {@code true} if one scene of the client is open, whose close ends the client, {@code false} otherwise
+     */
+    boolean isLastScene() {
+        return this.openScenes == 1;
+    }
+
+    /**
+     * Closes a scene of the client; the last scene ends the client ({@link #close}).
+     */
+    void closeScene() {
+        this.openScenes--;
+
+        if (this.openScenes == 0) {
+            this.close();
+        }
+    }
+
+    /**
+     * Opens the client on the engine client: takes its window, its graphics device and its pointer, creates the world renderer, the shared
+     * upload context and the frame timing, and binds the window's input method to the edit controls ({@link InputMethod#install}); compositions
+     * and dropped files arrive as input events ({@link #handleInput}). The engine client shell runs the frames ({@link #update}, {@link #render})
+     * and presents them.
+     *
+     * @param client the engine client
+     * @throws IOException if the world renderer cannot be created
+     */
+    private void open(@NotNull SceneClient client) throws IOException {
         // Set the archive locale before opening maps. The configured language takes effect on the next startup; languages other than enUS, deDE,
         // esES, frFR and itIT use enUS for map archives.
         MpqArchive.setLocale(MpqArchive.toStormLocale(this.getTextLocale()));
@@ -2233,16 +2281,20 @@ public final class Main {
      * Runs the pass of one client frame: input, loading and simulation. A pass whose frame is not drawn (a live game under its draw throttle
      * before the next drawn frame, a graphics load the pass started) skips the frame ({@link SceneClient#skipFrame}): the engine client neither
      * draws nor presents it and runs the next frame at once. Otherwise the engine client renders the frame of the pass ({@link #render}) and
-     * presents it. A pending replay shows its loading caption on a frame of its own ({@link SceneClient#presentFrame}) before it loads.
+     * presents it. A pending replay shows its loading caption on a frame of its own ({@link SceneClient#presentFrame}) before it loads. Then the
+     * glue the frame shows updates at the scene time ({@link #updateGlue}).
      *
+     * @param time the scene time in milliseconds
      * @throws IOException if the loading caption cannot be drawn or a bounded replay load fails
      */
-    void update() throws IOException {
+    void update(long time) throws IOException {
         this.runPass();
 
         if (this.framePlan == FramePlan.NEXT_PASS) {
             this.requireSceneClient().skipFrame();
         }
+
+        this.updateGlue(time);
     }
 
     /**
@@ -2259,10 +2311,18 @@ public final class Main {
 
         this.refreshPointer();
 
+        ClientSession started = this.session;
+
+        if (this.interfaceClockStale && started != null && started.isPlaybackRequested()) {
+            started.stampInterfaceClock();
+        }
+
+        this.interfaceClockStale = false;
+
         this.interfaceTicksDue = this.session == null
                                  ? 0
                                  : this.requireSession().getPresentation().getInterfaceLink().getLocalInterface().advanceInterfaceTicks(
-                (int) UiClockUtils.getHostTimeMilliseconds(),
+                (int) this.getSceneTime(),
                 MAXIMUM_INTERFACE_TICKS
         );
         this.applyWindowMode();
@@ -2270,7 +2330,7 @@ public final class Main {
         // waits for the display or the host's pacing.
         this.presentThrottle.setFrameRateLimit(this.options.getEffectiveFrameRateLimit());
         this.presentThrottle.setActive(this.session != null && !this.isGlueActive() && this.requireSession().isDrawThrottled(),
-                                       UiClockUtils.getHostTimeMilliseconds());
+                                       this.getSceneTime());
         this.presentSkipped = false;
         this.applyDisplayPacing();
         this.applyGameSpeedOption();
@@ -2295,6 +2355,8 @@ public final class Main {
             // loading screen after the map loads below, with the images the game data's mods add.
             this.ensureImageSet();
             this.loadReplay(replayPath);
+
+            this.interfaceClockStale = true;
 
             if (this.options.getSeekFrame() >= 0 && this.session != null && this.requireSession().isPlaybackRequested()) {
                 this.playback.requestSeek(this.options.getSeekFrame(), this.requireSession().getLastCompletedFrame());
@@ -2349,7 +2411,7 @@ public final class Main {
             return;
         }
 
-        if (!this.presentThrottle.takePresentDue(UiClockUtils.getHostTimeMilliseconds())) {
+        if (!this.presentThrottle.takePresentDue(this.getSceneTime())) {
             this.framePlan      = FramePlan.NEXT_PASS;
             this.presentSkipped = true;
 
@@ -2428,11 +2490,28 @@ public final class Main {
 
     /**
      * Hands an input event of the engine client to the client: its pointer position converted from the logical units of the client's surface
-     * to framebuffer pixels, which the client's screens work in.
+     * to framebuffer pixels, which the client's screens work in. An event of the window's composition goes to the focused edit control
+     * ({@link InputMethod#handleComposition}); the first dropped file is the next game to load, a replay or a map.
      *
      * @param event the event, its pointer position in logical units
+     * @return {@code true} if the client used the event (every event but a composition event that no edit control takes), {@code false}
+     *         otherwise
      */
-    void handleInput(@NotNull InputEvent event) {
+    boolean handleInput(@NotNull InputEvent event) {
+        if (event.isCompositionEvent()) {
+            return InputMethod.handleComposition(event);
+        }
+
+        if (event.getType() == InputEvent.Type.FILES_DROPPED) {
+            List<Path> files = event.getFiles();
+
+            if (!files.isEmpty()) {
+                this.pendingReplay = files.getFirst();
+            }
+
+            return true;
+        }
+
         SceneClient client = this.sceneClient;
         UiSurface surface = client == null ? null : client.getSurface();
         InputEvent routed = event;
@@ -2445,6 +2524,8 @@ public final class Main {
         }
 
         this.input.handleInput(routed);
+
+        return true;
     }
 
     /**
@@ -2489,7 +2570,7 @@ public final class Main {
      * Ends a run, also after a failure: restores the pointer speed, saves the live game's replay and releases the client resources in reverse
      * order; the window and its pointer belong to the engine client.
      */
-    void close() {
+    private void close() {
         try {
             this.pointerSpeed.restore();
         } catch (RuntimeException exception) {
@@ -2595,7 +2676,6 @@ public final class Main {
                 Main.this.input.handleInput(InputEvent.createCharacterTyped(codePoint));
             }
         });
-        this.requireHostWindow().setFileDropListener(files -> this.pendingReplay = files.getFirst());
     }
 
     /**
@@ -2753,51 +2833,42 @@ public final class Main {
     }
 
     /**
-     * Draws the glue screens while no session runs, opening them on first use; once a session exists the one glue stays open with its empty screen
-     * over the game ({@link GlueState#enterGame}), and when the game has ended it shows its menus again ({@link GlueState#leaveGame}).
+     * Updates the glue the frame of the last pass shows at the scene time. While no session runs and no game loads, the glue's screens show,
+     * opened on first use, at the screen the last game resumes at ({@link GlueState#leaveGame}); a game or exit the glue asks for is taken.
+     * Once a session exists the one glue stays open with its empty screen over the game ({@link #updateGlueOverGame}).
      *
-     * @return {@code true} if the glue drew the frame, {@code false} otherwise
+     * @param time the scene time in milliseconds
      */
-    private boolean drawGlue() {
-        if (this.session != null) {
-            this.glueState.enterGame();
+    private void updateGlue(long time) {
+        this.glueShown = false;
 
-            return false;
+        if (this.framePlan != FramePlan.FULL && this.framePlan != FramePlan.LOADING) {
+            return;
+        }
+
+        if (this.session != null) {
+            this.updateGlueOverGame(time);
+
+            return;
         }
 
         // While a game loads the glue stays open, so that a failed start returns to it.
         if (this.pendingReplay != null) {
-            return false;
+            return;
         }
 
         this.openGlueOnFirstUse();
 
         if (!this.glueState.isOpen()) {
-            return false;
+            return;
         }
 
         this.glueState.leaveGame();
 
         boolean inside = this.showGlueCursor();
-        boolean sdFrame = this.getGlueQualityPrefix().equals(GlueCanvas.SD_PREFIX);
-        RenderTarget target = null;
+        GlueGameRequest request = this.glueState.update(time, this.pointerHorizontal, this.pointerVertical, inside, this.loading.isLoading());
 
-        if (sdFrame) {
-            target = this.requireRenderer().beginSdFrame(this.framebufferWidth, this.framebufferHeight);
-            this.glueState.setTarget(target);
-        }
-
-        GlueGameRequest request = this.glueState.draw(this.getGlueQualityPrefix(),
-                                                      this.viewSurface,
-                                                      UiClockUtils.getHostTimeMilliseconds(),
-                                                      this.pointerHorizontal, this.pointerVertical, inside,
-                                                      this.loading.isLoading(), this.getLoadingCaption(), this.loading.getProgress());
-
-        if (target != null) {
-            this.glueState.setTarget(null);
-            this.composeOverlay(target);
-            this.requireRenderer().presentSd();
-        }
+        this.glueShown = true;
 
         if (this.glueState.isExitRequested()) {
             this.requestWindowClose();
@@ -2809,6 +2880,62 @@ public final class Main {
             this.glueRequest        = request.getKind() == GlueGameRequest.Kind.REPLAY ? null : request;
             this.pendingReplay      = getSessionPath(request);
             this.sessionGlueRequest = request;
+        }
+    }
+
+    /**
+     * Updates the glue over a running game: a loading frame opens it there, the glue enters the game, which makes the game scene current
+     * ({@link GlueScenes#showGame}), and the glue updates while it shows its popup (the options popup of the game menu, a modal dialog) or the
+     * loading panel over the game.
+     *
+     * @param time the scene time in milliseconds
+     */
+    private void updateGlueOverGame(long time) {
+        boolean loadingShown = this.framePlan == FramePlan.LOADING;
+
+        if (loadingShown) {
+            this.openGlueOverGame();
+        } else {
+            this.glueState.enterGame();
+        }
+
+        if (!this.glueState.isOverGame() || !loadingShown && !this.glueState.isPopupOpen()) {
+            return;
+        }
+
+        boolean inside = this.pointerHorizontal >= 0 && this.pointerVertical >= 0 && this.pointerHorizontal < this.framebufferWidth &&
+                         this.pointerVertical < this.framebufferHeight;
+
+        this.glueState.update(time, this.pointerHorizontal, this.pointerVertical, inside, loadingShown);
+    }
+
+    /**
+     * Draws the glue's screens when the frame of the last pass shows them ({@link #updateGlue}).
+     *
+     * @return {@code true} if the glue drew the frame, {@code false} otherwise
+     */
+    private boolean drawGlue() {
+        if (!this.glueShown) {
+            return false;
+        }
+
+        boolean sdFrame = this.getGlueQualityPrefix().equals(GlueCanvas.SD_PREFIX);
+        RenderTarget target = null;
+
+        if (sdFrame) {
+            target = this.requireRenderer().beginSdFrame(this.framebufferWidth, this.framebufferHeight);
+            this.glueState.setTarget(target);
+        }
+
+        this.glueState.draw(this.getGlueQualityPrefix(),
+                            this.viewSurface,
+                            this.getSceneTime(),
+                            this.loading.isLoading(), this.getLoadingCaption(), this.loading.getProgress());
+
+        if (target != null) {
+            this.glueState.setTarget(null);
+            this.composeOverlay(target);
+            this.requireRenderer().presentSd();
         }
 
         return true;
@@ -2833,12 +2960,15 @@ public final class Main {
     }
 
     /**
-     * Opens the one glue when it is neither open nor unavailable; a failure leaves it closed and shows a warning.
+     * Opens the one glue when it is neither open nor unavailable, over the game while a session runs; a failure leaves it closed and shows a
+     * warning.
      */
     private void openGlueOnFirstUse() {
         if (!this.glueState.isOpen() && !this.glueState.isUnavailable()) {
             try {
-                this.glueState.open(this.requireClientContext(), this.getTextLocale());
+                this.glueState.open(this.requireClientContext(), this.getTextLocale(),
+                                    new GlueScenes(this, this.glueState, this.requireSceneClient().getScenes()),
+                                    this.session != null);
             } catch (IOException | RuntimeException exception) {
                 this.setAssetWarning("Menus unavailable: " + exception.getMessage());
             }
@@ -2856,8 +2986,6 @@ public final class Main {
             return;
         }
 
-        boolean inside = this.pointerHorizontal >= 0 && this.pointerVertical >= 0 && this.pointerHorizontal < this.framebufferWidth &&
-                         this.pointerVertical < this.framebufferHeight;
         RenderTarget sdTarget = this.sdInterfaceTarget;
 
         if (sdTarget != null) {
@@ -2867,8 +2995,7 @@ public final class Main {
 
         this.glueState.draw(this.getGlueQualityPrefix(),
                             this.viewSurface,
-                            UiClockUtils.getHostTimeMilliseconds(),
-                            this.pointerHorizontal, this.pointerVertical, inside,
+                            this.getSceneTime(),
                             loadingShown, this.getLoadingCaption(), this.loading.getProgress());
 
         if (sdTarget != null) {
@@ -2907,6 +3034,9 @@ public final class Main {
             ScrInstallation opened = this.installation != null ? this.installation : ScrInstallation.open(this.options.requireGameDirectory());
             SceneClient client = this.requireSceneClient();
             ClientAudio audio = new ClientAudio(client.getAudio(), this.platform.getSoundDecoder(), this.options.getSoundSettings());
+            // The run's release check; a run without one (a tool run) knows no latest release.
+            ReleaseStatus found = client.getRun().getServices().findReleaseStatus();
+            ReleaseStatus release = found != null ? found : ReleaseStatus.of(Sc4jVersion.CURRENT, ReleaseState.UNKNOWN, null);
 
             try {
                 this.clientContext = ClientContext.open(this.platform, device,
@@ -2914,7 +3044,7 @@ public final class Main {
                                                         client.getLayers(), client::getSurface,
                                                         audio,
                                                         this.beaconLink, this.textPresenter,
-                                                        ReleaseStatus.checkRunningVersion());
+                                                        release);
             } catch (IOException | RuntimeException exception) {
                 if (opened != this.installation) {
                     opened.close();
@@ -3109,10 +3239,10 @@ public final class Main {
         this.pollHotkeyPress();
 
         if (this.unitSpeech != null) {
-            this.unitSpeech.tick(UiClockUtils.getHostTimeMilliseconds(), this.requireSession().getPresentation().getLocalInterfaceEffects());
+            this.unitSpeech.tick(this.getSceneTime(), this.requireSession().getPresentation().getLocalInterfaceEffects());
         }
 
-        if (this.transmissionTimer.expire((int) UiClockUtils.getHostTimeMilliseconds())) {
+        if (this.transmissionTimer.expire((int) this.getSceneTime())) {
             this.requireSession().completeTransmission();
         }
 
@@ -3519,6 +3649,7 @@ public final class Main {
                 HostTickClock tickClock = this.platform.getExtras().findTickClock();
 
                 loadedSession.setHostTickClock(tickClock != null ? tickClock : new MonotonicHostTickClock());
+                loadedSession.setInterfaceClock(this::getSceneTime);
                 loadedSession.setSoundDecoder(this.platform.getSoundDecoder());
                 loadedSession.setMessageLayout(MessageAreaUtils.createTextLayout(client.getGameFonts().getFont(InterfaceFonts.NORMAL),
                                                                                  () -> ConsoleLayout.INTERFACE_WIDTH - MESSAGE_TEXT_WIDTH_RESERVE));
@@ -4192,6 +4323,17 @@ public final class Main {
     }
 
     /**
+     * Returns the scene time of the current frame ({@link SceneClient#getTime}), which the client's interface clocks read: the interface ticks,
+     * the timers, the animations and the message deadlines.
+     *
+     * @return the scene time in milliseconds
+     * @throws IllegalStateException if the client is not open yet
+     */
+    long getSceneTime() {
+        return this.requireSceneClient().getTime();
+    }
+
+    /**
      * @return the host's client window
      * @throws IllegalStateException if the window does not exist yet
      */
@@ -4359,15 +4501,6 @@ public final class Main {
     }
 
     /**
-     * @return the engine client's clock in milliseconds, or {@code 0} before the client is open
-     */
-    private long getHostClockMilliseconds() {
-        SceneClient client = this.sceneClient;
-
-        return client == null ? 0 : client.getTime();
-    }
-
-    /**
      * @return the monotonic host time in seconds that the input updates measure their elapsed time with
      */
     private double getHostSeconds() {
@@ -4467,11 +4600,11 @@ public final class Main {
      * Draws the current loading panel over the menus or game frame.
      */
     private void drawLoadingScreen() {
-        if (this.session == null && this.pendingReplay == null && this.drawGlue()) {
+        if (this.drawGlue()) {
             return;
         }
 
-        if (this.session != null && this.openGlueOverGame()) {
+        if (this.session != null && this.glueState.isOverGame()) {
             // The one loading panel of the glue (LoadingPanel) over the game frame.
             this.drawFrame(this.loading.getTitle() == null ? "Loading" : this.loading.getTitle());
 
@@ -4583,6 +4716,7 @@ public final class Main {
                                                client.getCursor(),
                                                text.getStatText(),
                                                client.getTimers(),
+                                               this::getSceneTime,
                                                client.getSheetFrameRecords(),
                                                client::getTilesetAssets);
             this.consoleView.setGluText(text.getGluText());
@@ -4758,7 +4892,7 @@ public final class Main {
                 }
             });
 
-            this.worldInterface = new WorldInterface(this.consoleModel, liveSink, commandTypes, true);
+            this.worldInterface = new WorldInterface(this.consoleModel, liveSink, commandTypes, true, this::getSceneTime);
             this.cursorResolver = this.createCursorResolver(this.worldInterface);
             this.worldInterface.setViewJumps(this.viewJumps);
             live.getPresentation().getInterfaceLink().setLocalSelection(this.worldInterface);
@@ -4799,7 +4933,7 @@ public final class Main {
             this.setAssetWarning(message);
         });
 
-        this.worldInterface = new WorldInterface(this.consoleModel, replaySink, commandTypes, false);
+        this.worldInterface = new WorldInterface(this.consoleModel, replaySink, commandTypes, false, this::getSceneTime);
         this.cursorResolver = this.createCursorResolver(this.worldInterface);
         this.worldInterface.setViewJumps(this.viewJumps);
         // The replay viewer's selection is the local array EUD reads see; hatching adds nothing (no commands).
@@ -5227,7 +5361,7 @@ public final class Main {
             return;
         }
 
-        this.requireConsoleView().placeCursor(resolver.findContext(), this.pointerHorizontal, this.pointerVertical, this.getHostClockMilliseconds());
+        this.requireConsoleView().placeCursor(resolver.findContext(), this.pointerHorizontal, this.pointerVertical, this.getSceneTime());
     }
 
     /**
@@ -5343,7 +5477,7 @@ public final class Main {
                                         .otherwise("<file.png>", "write the next rendered frame to that file (screenshot sequences)", arguments -> {
                                             this.pendingShot = this.options.getInstallLayout().resolveUserPath(Path.of(arguments[0]));
 
-                                            return "Shot " + arguments[0] + " at " + UiClockUtils.getHostTimeMilliseconds() + " ms.";
+                                            return "Shot " + arguments[0] + " at " + this.getSceneTime() + " ms.";
                                         })
                                         .availability("everywhere a frame renders.")
                                         .example("/shot shots/view.png"));
@@ -5814,7 +5948,7 @@ public final class Main {
         int volume = this.requireSceneClient().getRun().getContext().getSettings().get(EngineSettings.SOUND_VOLUME);
 
         ClientAudio audio = this.clientContext == null ? null : this.clientContext.getAudio();
-        float fade = this.masterFade.update(UiClockUtils.getHostTimeMilliseconds(), active, sound.isSoundInBackground());
+        float fade = this.masterFade.update(this.getSceneTime(), active, sound.isSoundInBackground());
         float master = fade * ClientAudio.getGain(volume);
         float effects = sound.getSoundEffectsGain();
 
@@ -5853,7 +5987,7 @@ public final class Main {
             music.setDucked(muted);
         }
 
-        music.update(UiClockUtils.getHostTimeMilliseconds(), game != null && game.isPlaybackRequested(),
+        music.update(this.getSceneTime(), game != null && game.isPlaybackRequested(),
                      game == null ? Music.NONE : game.getReplay().getHeader().getCampaignMission());
     }
 
@@ -6193,10 +6327,10 @@ public final class Main {
             }
             case TriggerEvents.WAV -> this.playTriggerSound(path);
             case TriggerEvents.TRANSMISSION -> {
-                this.transmissionTimer.arm((int) UiClockUtils.getHostTimeMilliseconds(), fourth);
+                this.transmissionTimer.arm((int) this.getSceneTime(), fourth);
 
                 if (this.consoleView != null) {
-                    this.consoleView.showTransmission(first, fourth, UiClockUtils.getHostTimeMilliseconds());
+                    this.consoleView.showTransmission(first, fourth, this.getSceneTime());
 
                     if (second != TriggerEvents.NO_POSITION) {
                         this.consoleView.addMinimapPing(second, third, ConsoleView.ALERT_PING_COLOR, false);
@@ -6290,7 +6424,7 @@ public final class Main {
             @Override
             public void talk(@NotNull Unit unit, long durationMilliseconds) {
                 if (Main.this.consoleView != null) {
-                    Main.this.consoleView.showTransmission(unit.getUnitId(), durationMilliseconds, UiClockUtils.getHostTimeMilliseconds());
+                    Main.this.consoleView.showTransmission(unit.getUnitId(), durationMilliseconds, Main.this.getSceneTime());
                 }
             }
 
@@ -6895,7 +7029,7 @@ public final class Main {
         ClientSession game = this.session;
         Path directory = game == null ? null : game.getSaveDirectory();
 
-        if (game == null || directory == null || this.endPhase != END_NONE || !game.canOpenSaveDialog(UiClockUtils.getHostTimeMilliseconds())) {
+        if (game == null || directory == null || this.endPhase != END_NONE || !game.canOpenSaveDialog(this.getSceneTime())) {
             return;
         }
 
@@ -6942,7 +7076,7 @@ public final class Main {
              */
             @Override
             public boolean save(byte @NotNull [] name) {
-                game.requestSaveGame(name, UiClockUtils.getHostTimeMilliseconds());
+                game.requestSaveGame(name, Main.this.getSceneTime());
 
                 return true;
             }
@@ -7295,7 +7429,7 @@ public final class Main {
 
             if (client != null) {
                 client.getTimers().arm(box, OUTCOME_CLOSE_TIMER, OutcomeBox.DEFEAT_CLOSE_MILLISECONDS,
-                                       (int) UiClockUtils.getHostTimeMilliseconds(), now -> {
+                                       (int) this.getSceneTime(), now -> {
                             client.getTimers().killAll(box);
 
                             if (this.endPhase == END_BOX && this.outcomeBox == box) {
@@ -7561,7 +7695,7 @@ public final class Main {
 
             wait.update(this.requireSession().getNetworkWaitCountdown(), waitingLines,
                         this.requireSession().getPresentation().getInterfaceLink().getLocalInterface(),
-                        (int) UiClockUtils.getHostTimeMilliseconds());
+                        (int) this.getSceneTime());
 
             if (wait.getOpenDialog() != null) {
                 this.consoleView.drawPopup(wait.getOpenDialog());
@@ -7573,7 +7707,7 @@ public final class Main {
      * Debounces a change between windowed mode and the last applied fullscreen mode.
      */
     private void toggleWindowMode() {
-        long now = UiClockUtils.getHostTimeMilliseconds();
+        long now = this.getSceneTime();
 
         if (now - this.windowModeTime < WINDOW_MODE_DEBOUNCE_MILLISECONDS || this.options.isHidden()) {
             return;
@@ -7772,7 +7906,7 @@ public final class Main {
         if (line != null && this.session != null && this.isConsoleShown()) {
             try {
                 // The caret string 04 A6 01 at the caret, blinking with the 500 ms edit timer.
-                this.requireConsoleView().drawChatBox(line, UiClockUtils.getHostTimeMilliseconds());
+                this.requireConsoleView().drawChatBox(line, this.getSceneTime());
             } catch (IOException exception) {
                 this.setAssetWarning("Chat box: " + exception.getMessage());
             }
@@ -7933,7 +8067,7 @@ public final class Main {
         // pressed again while the button is still pressed.
         HotkeyPress press = this.consoleView.getHotkeyPress();
         int activated = press.press(this.requireConsoleModel().getCommandCard()::getPressCancellations, slot, queued,
-                                    UiClockUtils.getHostTimeMilliseconds());
+                                    this.getSceneTime());
 
         LOGGER.debug("UI HOTKEY: " + (hotkey == ESCAPE_HOTKEY ? "ESC" : String.valueOf(hotkey)) + " PRESSED " + slot);
 
@@ -8088,7 +8222,7 @@ public final class Main {
         HotkeyPress press = this.consoleView.getHotkeyPress();
         int released = this.consoleModel == null
                        ? -1
-                       : press.poll(this.consoleModel.getCommandCard()::getPressCancellations, UiClockUtils.getHostTimeMilliseconds());
+                       : press.poll(this.consoleModel.getCommandCard()::getPressCancellations, this.getSceneTime());
 
         if (released >= 0) {
             boolean releasedQueued = press.isReleasedQueued();

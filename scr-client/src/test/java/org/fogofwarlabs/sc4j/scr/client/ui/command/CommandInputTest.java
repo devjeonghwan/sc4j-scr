@@ -475,7 +475,7 @@ final class CommandInputTest {
             console.update(transport.getOwnerIndex(), CommandCard.Perspective.PLAYER, true, GAME_SPEED_SETTING, REPLAY_SPEED);
 
             RecordingCommandSink sink = new RecordingCommandSink();
-            WorldInterface world = new WorldInterface(console, sink, sink.getCommandTypes(), true);
+            WorldInterface world = new WorldInterface(console, sink, sink.getCommandTypes(), true, () -> 0L);
 
             world.selectFromPanel(transport, List.of(transport), false, false, false);
             console.getSelection().set(transport.getOwnerIndex(), transport);
@@ -703,7 +703,7 @@ final class CommandInputTest {
 
             ConsoleModel console = new ConsoleModel(new ScrGameView(game), new ScrPresentation(game));
             CommandSink sink = new EncodedCommandSink(session::submitLocalCommand);
-            WorldInterface world = new WorldInterface(console, sink, new ReplayCommandExecutor().getCommandTypes(), true);
+            WorldInterface world = new WorldInterface(console, sink, new ReplayCommandExecutor().getCommandTypes(), true, () -> 0L);
 
             console.update(player, CommandCard.Perspective.PLAYER, true, GAME_SPEED_SETTING, REPLAY_SPEED);
             world.getCommandInput().select(hatchery);

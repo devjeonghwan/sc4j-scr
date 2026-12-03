@@ -74,6 +74,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.function.Function;
+import java.util.function.LongSupplier;
 
 /**
  * Draws console and replay panes from the console model, game state and installed interface assets.
@@ -959,6 +960,10 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     private final @NotNull GameCursor gameCursor;
     private final @NotNull StatText text;
     private final @NotNull InterfaceTimers timers;
+    /**
+     * The scene clock of the client's frames in milliseconds, which the console's timers, animations and message deadlines read.
+     */
+    private final @NotNull LongSupplier sceneClock;
     private final @NotNull TilesetSource tilesetAssets;
     private @NotNull HotkeyProfile hotkeyProfile;
     private final @NotNull HotkeyPress hotkeyPress;
@@ -980,14 +985,15 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     /**
      * Creates a {@link ConsoleView} instance.
      *
-     * @param resources the resources the console reads its dialogs and observer page images from
-     * @param renderer  the client's interface renderer on the current OpenGL context
-     * @param fonts     the client's game font set, shared and not closed here
-     * @param cursor    the client's game cursor, shared and not closed here
-     * @param text      the interface strings
-     * @param timers    the client's interface timer list, pumped once per drawn frame while in game
-     * @param records   the client's classic frame records of the dialog sheets, shared with the glue
-     * @param tilesets  the client's interface data per tileset, kept for the run
+     * @param resources  the resources the console reads its dialogs and observer page images from
+     * @param renderer   the client's interface renderer on the current OpenGL context
+     * @param fonts      the client's game font set, shared and not closed here
+     * @param cursor     the client's game cursor, shared and not closed here
+     * @param text       the interface strings
+     * @param timers     the client's interface timer list, pumped once per drawn frame while in game
+     * @param sceneClock the scene clock of the client's frames in milliseconds
+     * @param records    the client's classic frame records of the dialog sheets, shared with the glue
+     * @param tilesets   the client's interface data per tileset, kept for the run
      */
     public ConsoleView(@NotNull ScrResourceProvider resources,
                        @NotNull InterfaceRenderer renderer,
@@ -995,6 +1001,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
                        @NotNull GameCursor cursor,
                        @NotNull StatText text,
                        @NotNull InterfaceTimers timers,
+                       @NotNull LongSupplier sceneClock,
                        @NotNull SheetFrameRecords records,
                        @NotNull TilesetSource tilesets) {
         this.assets                = null;
@@ -1129,6 +1136,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         this.gameCursor    = cursor;
         this.text          = text;
         this.timers        = timers;
+        this.sceneClock    = sceneClock;
         this.tilesetAssets = tilesets;
         this.hotkeyProfile = new HotkeyProfile(text, HotkeyProfile.DEVICE, Map.of());
         this.hotkeyPress   = new HotkeyPress();
@@ -2189,7 +2197,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         }
 
         // The interface loop pumps the client's timer list once; in game this is the console's frame.
-        this.timers.pump((int) UiClockUtils.getHostTimeMilliseconds());
+        this.timers.pump((int) this.sceneClock.getAsLong());
 
         this.pictureView = model.getView();
 
@@ -2483,7 +2491,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
 
         if (!this.timers.isArmed(this.resourceBar, RESOURCE_TIMER)) {
             this.timers.arm(this.resourceBar, RESOURCE_TIMER, ResourceBar.TICK_INTERVAL,
-                            (int) UiClockUtils.getHostTimeMilliseconds(), clock -> this.resourceBar.tick());
+                            (int) this.sceneClock.getAsLong(), clock -> this.resourceBar.tick());
         }
 
         layout.reset();
@@ -2560,7 +2568,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
             this.timers.arm(this.leaderboard,
                             LEADERBOARD_TIMER,
                             Leaderboard.TICK_MILLISECONDS,
-                            (int) UiClockUtils.getHostTimeMilliseconds(),
+                            (int) this.sceneClock.getAsLong(),
                             clock -> this.leaderboard.tick());
         }
 
@@ -3058,7 +3066,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
             return;
         }
 
-        long now = UiClockUtils.getHostTimeMilliseconds();
+        long now = this.sceneClock.getAsLong();
 
         // While paused, toggle the blink after its interval and retain the toggle time.
         if (this.replayPaused && now - this.pausedBlinkTime > PAUSED_BLINK_INTERVAL) {
@@ -4072,7 +4080,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
             return;
         }
 
-        int hostTime = MessageAreaUtils.createHostClock().getAsInt();
+        int hostTime = (int) this.sceneClock.getAsLong();
 
         lines.expire(hostTime);
 
@@ -4140,7 +4148,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         MessageLines lines = this.messageLines;
 
         if (lines != null) {
-            lines.writeSystemLine(text.getBytes(StandardCharsets.UTF_8), MessageAreaUtils.createHostClock().getAsInt());
+            lines.writeSystemLine(text.getBytes(StandardCharsets.UTF_8), (int) this.sceneClock.getAsLong());
         }
     }
 
@@ -4166,7 +4174,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         int portrait = active == null || !model.getView().requireGameData().getUnitTypes().hasEntry(active.getUnitId())
                        ? -1
                        : model.getView().requireGameData().getUnitTypes().getPortrait(active.getUnitId());
-        long clock = UiClockUtils.getHostTimeMilliseconds();
+        long clock = this.sceneClock.getAsLong();
         // The unit key: the active unit object, or none (null) during a transmission.
         Object unitKey = active;
 
@@ -4585,7 +4593,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         GameMap map = view.getMap();
 
         if (!this.timers.isArmed(this.minimapPings, MINIMAP_REFRESH_TIMER)) {
-            this.armMinimapTimers((int) UiClockUtils.getHostTimeMilliseconds());
+            this.armMinimapTimers((int) this.sceneClock.getAsLong());
         }
 
         // A multiplayer game refreshes after every network turn step; a frame can run without one.

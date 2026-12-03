@@ -128,7 +128,7 @@ final class TargetValidationTest {
         int player = session.getLocalPlayer();
         ConsoleModel console = new ConsoleModel(new ScrGameView(game), new ScrPresentation(game));
         CommandSink sink = new EncodedCommandSink(session::submitLocalCommand);
-        WorldInterface world = new WorldInterface(console, sink, new ReplayCommandExecutor().getCommandTypes(), true);
+        WorldInterface world = new WorldInterface(console, sink, new ReplayCommandExecutor().getCommandTypes(), true, () -> 0L);
 
         game.getInterfaceLink().setLocalSelection(world);
         console.setOwnLocalSelection(player);

@@ -176,7 +176,7 @@ final class HotkeyBindingsUtilsTest {
 
             ConsoleModel console = new ConsoleModel(new ScrGameView(game), new ScrPresentation(game));
             CommandSink sink = new EncodedCommandSink(session::submitLocalCommand);
-            WorldInterface world = new WorldInterface(console, sink, new ReplayCommandExecutor().getCommandTypes(), true);
+            WorldInterface world = new WorldInterface(console, sink, new ReplayCommandExecutor().getCommandTypes(), true, () -> 0L);
             CommandInput input = world.getCommandInput();
             Map<Integer, Integer> overrides = HotkeyBindingsUtils.fromBindings(KeyBindings.of(Map.of("STR_MAKE_T_SCV", KeyStroke.ofCharacter(';', 0))));
             HotkeyProfile profile = new HotkeyProfile(StatText.load(session.getStorage(), "enUS"), HotkeyProfile.DEVICE, overrides);

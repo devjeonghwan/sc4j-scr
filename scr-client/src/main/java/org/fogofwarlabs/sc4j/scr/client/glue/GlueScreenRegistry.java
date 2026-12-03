@@ -6,16 +6,16 @@ import org.jetbrains.annotations.NotNull;
 import java.util.EnumMap;
 
 /**
- * Holds the {@link GlueSceneFactory} of every glue destination. The glue creates the screen of a destination through it
+ * Holds the {@link GlueScreenFactory} of every glue destination. The glue creates the screen of a destination through it
  * ({@link GlueNavigator#show}); the game's screens register themselves, and registering again replaces a screen.
  */
-public final class GlueSceneRegistry {
-    private final @NotNull EnumMap<GlueNavigator.Destination, GlueSceneFactory> factories;
+public final class GlueScreenRegistry {
+    private final @NotNull EnumMap<GlueNavigator.Destination, GlueScreenFactory> factories;
 
     /**
-     * Creates a {@link GlueSceneRegistry} instance with no scenes.
+     * Creates a {@link GlueScreenRegistry} instance with no screens.
      */
-    public GlueSceneRegistry() {
+    public GlueScreenRegistry() {
         this.factories = new EnumMap<>(GlueNavigator.Destination.class);
     }
 
@@ -25,7 +25,7 @@ public final class GlueSceneRegistry {
      * @param destination the destination
      * @param factory     the factory of its screen
      */
-    public void register(GlueNavigator.@NotNull Destination destination, @NotNull GlueSceneFactory factory) {
+    public void register(GlueNavigator.@NotNull Destination destination, @NotNull GlueScreenFactory factory) {
         this.factories.put(destination, factory);
     }
 
@@ -38,7 +38,7 @@ public final class GlueSceneRegistry {
      * @throws IllegalStateException if no screen is registered for the destination
      */
     public @NotNull GlueScreen create(@NotNull GlueContext context, GlueNavigator.@NotNull Destination destination) {
-        GlueSceneFactory factory = this.factories.get(destination);
+        GlueScreenFactory factory = this.factories.get(destination);
 
         if (factory == null) {
             throw Exceptions.newIllegalStateException("No glue screen is registered for {0}.", destination);

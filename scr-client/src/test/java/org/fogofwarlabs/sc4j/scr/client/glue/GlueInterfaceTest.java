@@ -135,6 +135,7 @@ final class GlueInterfaceTest {
                                                   layout.getReplayDirectory(),
                                                   layout.getSaveDirectory(),
                                                   layout.getRecentMapsFile());
+            DirectGlueScreenSwitch screenSwitch = new DirectGlueScreenSwitch();
 
             try (ScrInstallation installation = ScrInstallation.open(installationPath);
                  AudioMixer mixer = new AudioMixer(new SilentAudioDevice(System::nanoTime));
@@ -143,7 +144,9 @@ final class GlueInterfaceTest {
                                                            new UiLayerStack(), () -> null,
                                                            createAudio(mixer), BeaconLinkAccess.NONE, ScrTextPresenter.UNCHANGED,
                                                            BeaconLinkGlueScenario.UNKNOWN_RELEASE);
-                 GlueInterface glue = GlueInterface.open(client, LOCALE, folders, openResume)) {
+                 GlueInterface glue = GlueInterface.open(client, LOCALE, folders, openResume, screenSwitch)) {
+                screenSwitch.start(glue);
+
                 if (leaveResume != null) {
                     glue.enterGame();
                     glue.leaveGame(leaveResume);

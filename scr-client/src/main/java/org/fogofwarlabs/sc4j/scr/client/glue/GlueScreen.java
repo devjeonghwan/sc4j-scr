@@ -5,7 +5,6 @@ import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.input.KeyModifier;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
-import org.fogofwarlabs.sc4j.engine.client.scene.Scene;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiPointerTarget;
 import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
@@ -42,7 +41,7 @@ import java.util.function.Consumer;
  * flic button at open; input finds them as the dialog's pressed, hovered or focused control objects. The screen is the dialog's
  * procedure painter ({@link ScrDialog#setPainter}): {@link #drawControl} draws a control by its type, and a widget draws itself.
  */
-public abstract class GlueScreen implements Scene<GlueContext, GlueCanvas> {
+public abstract class GlueScreen {
     /**
      * The palette folder that the network, login and saved-game screens and the glue over a game share; it also holds the
      * dialog sheet of every glue screen ({@link #DIALOG_SHEET}).
@@ -831,7 +830,6 @@ public abstract class GlueScreen implements Scene<GlueContext, GlueCanvas> {
      * @param glueContext the shared services
      * @throws IOException if the dialog or palette cannot be read
      */
-    @Override
     public final void open(@NotNull GlueContext glueContext) throws IOException {
         this.context     = glueContext;
         this.dialog      = this.loadDialog(glueContext);
@@ -1199,11 +1197,10 @@ public abstract class GlueScreen implements Scene<GlueContext, GlueCanvas> {
     }
 
     /**
-     * Updates the screen and its widgets at the supplied time; the glue's scene stack updates an open popup after it.
+     * Updates the screen and its widgets at the supplied time; the glue updates an open popup after it ({@link GlueInterface#update}).
      *
      * @param time the time in milliseconds
      */
-    @Override
     public final void update(long time) {
         if (this.startTime < 0) {
             this.startTime = time;
@@ -1275,13 +1272,12 @@ public abstract class GlueScreen implements Scene<GlueContext, GlueCanvas> {
     }
 
     /**
-     * Draws the screen, then the open combo box's list and the tooltip its controls asked for ({@link #getTooltip}); the glue's scene stack
-     * draws an open popup over it.
+     * Draws the screen, then the open combo box's list and the tooltip its controls asked for ({@link #getTooltip}); the glue draws an
+     * open popup over it.
      *
      * @param canvas the glue canvas
      * @throws IOException if an image cannot be read
      */
-    @Override
     public void draw(@NotNull GlueCanvas canvas) throws IOException {
         // The shared controls draw their text in the color codes of this screen's palette and in its font set.
         canvas.setPalette(this.getPalette());
@@ -1696,7 +1692,7 @@ public abstract class GlueScreen implements Scene<GlueContext, GlueCanvas> {
     }
 
     /**
-     * Handles one input event the glue's scene stack hands to this screen or popup ({@link GlueInterface#handleInput}, pointer positions in
+     * Handles one input event the glue hands to this screen or popup ({@link GlueInterface#handleInput}, pointer positions in
      * interface coordinates). A key press or repeat runs the edit operation of the focused edit control ({@link TextEditOperation}: Ctrl+A,
      * X, C, V, Z, Ctrl+Shift+Z) or types a glue key ({@link #toGlueKey}); a key release releases a navigation key; a character is typed;
      * pointer movements, left presses and releases and the wheel go to the dialog; a right press goes to {@link #onContextPressed}.
@@ -1705,7 +1701,6 @@ public abstract class GlueScreen implements Scene<GlueContext, GlueCanvas> {
      * @return {@code true}: the glue uses every event
      * @throws IllegalStateException if the screen is not open
      */
-    @Override
     public final boolean handleInput(@NotNull InputEvent event) {
         switch (event.getType()) {
             case KEY_PRESSED, KEY_REPEATED, KEY_RELEASED -> {
@@ -2234,7 +2229,6 @@ public abstract class GlueScreen implements Scene<GlueContext, GlueCanvas> {
     /**
      * Releases the videos and the popup.
      */
-    @Override
     public void close() {
         this.closePopup();
 
