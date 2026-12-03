@@ -273,17 +273,16 @@ public final class MapVisibility {
     }
 
     /**
-     * Mixes every retained control into a diagnostic hash.
+     * Mixes the synchronized controls into a diagnostic hash: the visibility override, the cheat flags and the visibility flags. The graphics and
+     * display dirty bytes follow the local creep graphics and stay out.
      *
      * @param hash the preceding diagnostic hash
-     * @return the hash including every retained control
+     * @return the hash including the synchronized controls
      */
     public int computeStateHash(int hash) {
         hash = HASH_MULTIPLIER * hash + this.visibilityOverride;
         hash = HASH_MULTIPLIER * hash + this.cheatFlags;
         hash = HASH_MULTIPLIER * hash + this.visibilityFlags;
-        hash = HASH_MULTIPLIER * hash + this.graphicsDirty;
-        hash = HASH_MULTIPLIER * hash + this.displayDirty;
 
         return hash;
     }

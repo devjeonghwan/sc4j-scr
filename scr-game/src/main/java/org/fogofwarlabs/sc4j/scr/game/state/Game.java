@@ -38,8 +38,8 @@ import org.fogofwarlabs.sc4j.scr.game.ability.*;
 import org.fogofwarlabs.sc4j.scr.game.ai.*;
 import org.fogofwarlabs.sc4j.scr.game.combat.*;
 import org.fogofwarlabs.sc4j.scr.game.creep.CreepField;
-import org.fogofwarlabs.sc4j.scr.game.creep.CreepFramePhase;
 import org.fogofwarlabs.sc4j.scr.game.creep.CreepRecession;
+import org.fogofwarlabs.sc4j.scr.game.creep.ScrCreepSystem;
 import org.fogofwarlabs.sc4j.scr.game.extension.*;
 import org.fogofwarlabs.sc4j.scr.game.frame.*;
 import org.fogofwarlabs.sc4j.scr.game.map.*;
@@ -64,6 +64,7 @@ import org.fogofwarlabs.sc4j.scr.game.sprite.*;
 import org.fogofwarlabs.sc4j.scr.game.sprite.script.IscriptExecutor;
 import org.fogofwarlabs.sc4j.scr.game.terrain.Foliage;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
+import org.fogofwarlabs.sc4j.scr.game.terrain.MapTileFlags;
 import org.fogofwarlabs.sc4j.scr.game.terrain.TerrainContours;
 import org.fogofwarlabs.sc4j.scr.game.trigger.*;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicMemorySource;
@@ -93,11 +94,11 @@ import java.util.Map;
  * their inputs have been established. The state hash covers the represented game fields. It is a diagnostic hash, not
  * the original multiplayer checksum.
  * <p>
- * The engine game is the composition root: it holds the random generator (the {@link LcgRandom} of the setup's random seed) and
- * the tick clock. The native frame counter is this game's own state ({@link #getCurrentFrame()}): EUD writes store it and only a tick that
- * runs a frame advances it. The SC:R units are the engine units of the game ({@link UnitPoolLayout}); the SC:R mod pools its sprites, images and bullets itself, so
- * the engine projectile pool stays empty. The engine
- * state hash covers this game through {@link #contributeStateHash}.
+ * The engine game is the composition root: it holds the random generator (the {@link LcgRandom} of the setup's random seed) and the tick clock. The
+ * native frame counter is this game's own state ({@link #getCurrentFrame()}): EUD writes store it and only a tick that runs a frame advances it. The
+ * SC:R units, bullets, images, sprites, sprite effects and orders are engine entities in pools of their own layouts ({@link #register}), and the
+ * creep and the sight coverage are engine systems of their own ({@link ScrCreepSystem}, {@link ScrSightSystem}). The engine state hash covers this
+ * game through {@link #contributeStateHash}.
  */
 public final class Game implements GameSystem, StateHashContributor {
     /**
@@ -143,16 +144,18 @@ public final class Game implements GameSystem, StateHashContributor {
      * generator ({@link LcgRandom#FACTORY}), the tick rate of the fastest game speed ({@link GameSpeed#getTickRate(int)}), no unit counts of the
      * engine unit lifecycle (the native accounting writes the engine count properties), the SC:R unit pool as the engine unit pool
      * ({@link UnitPoolLayout}, {@link UnitPool#MAXIMUM_CAPACITY} slots unless the setup's unit limit sets them), the bullets as the empty engine
-     * projectile pool of {@link BulletPoolLayout}, the images and the sprites as the empty pools of their own kinds ({@link SpriteImage#KIND} of
-     * {@link SpriteImagePoolLayout}, {@link Sprite#KIND} of {@link SpritePoolLayout}), the SC:R unit bounds ({@link ScrGameUnitBounds#FACTORY}), the
-     * SC:R game system, which a setup's {@link GameSetup#OPTION} creates, the SC:R order system ({@link ScrOrderSystem}, the game's
-     * {@link OrderSystem}), the SC:R requirement system ({@link ScrRequirementSystem}, the game's {@link RequirementSystem}), the views of the SC:R
-     * systems under the engine system keys (economy, spatial index, visibility, collision, path finding, movement, combat, production and research,
-     * which hold no state), the SC:R trigger system ({@link ScrTriggerSystem}, the game's {@link TriggerSystem}), the SC:R computer player system
-     * ({@link ScrComputerPlayerSystem}, the game's {@link ComputerPlayerSystem}), the SC:R hooks ({@link ScrHooks#register}), the tick phases in
-     * native order: the steps of its {@link FrameSequence} with the trigger system's phase between the foliage and the display clock steps, and the
-     * world start of a setup that has one: the world initialization, which attaches the map ({@link WorldStart#INITIALIZER}), and the map objects
-     * ({@link WorldStart#POPULATOR}).
+     * projectile pool of {@link BulletPoolLayout}, the images, the sprites, the sprite effects and the orders as the empty pools of their own kinds
+     * ({@link SpriteImage#KIND} of {@link SpriteImagePoolLayout}, {@link Sprite#KIND} of {@link SpritePoolLayout}, {@link SpriteEffect#KIND} of
+     * {@link SpriteEffectPoolLayout}, {@link OrderPool.Order#KIND} of {@link OrderPoolLayout}), the SC:R unit bounds
+     * ({@link ScrGameUnitBounds#FACTORY}), the SC:R game system, which a setup's {@link GameSetup#OPTION} creates, its creep and sight systems
+     * ({@link ScrCreepSystem}, {@link ScrSightSystem}), the SC:R order system ({@link ScrOrderSystem}, the game's {@link OrderSystem}), the SC:R
+     * requirement system ({@link ScrRequirementSystem}, the game's {@link RequirementSystem}), the views of the SC:R systems under the engine system
+     * keys (economy, spatial index, visibility, collision, path finding, movement, combat, production and research, which hold no state), the SC:R
+     * trigger system ({@link ScrTriggerSystem}, the game's {@link TriggerSystem}), the SC:R computer player system ({@link ScrComputerPlayerSystem},
+     * the game's {@link ComputerPlayerSystem}), the SC:R hooks ({@link ScrHooks#register}), the tick phases in native order: the steps of its
+     * {@link FrameSequence}, each world phase a step of its own between the world brackets, with the trigger system's phase between the foliage and
+     * the display clock steps, and the world start of a setup that has one: the world initialization, which attaches the map
+     * ({@link WorldStart#INITIALIZER}), and the map objects ({@link WorldStart#POPULATOR}).
      *
      * @param definition the open definition builder
      * @return the definition builder
@@ -179,8 +182,16 @@ public final class Game implements GameSystem, StateHashContributor {
                        .addEntityKind(Sprite.KIND)
                        .setPoolCapacity(Sprite.KIND, 0)
                        .setPoolLayout(Sprite.KIND, SpritePoolLayout.INSTANCE)
+                       .addEntityKind(SpriteEffect.KIND)
+                       .setPoolCapacity(SpriteEffect.KIND, 0)
+                       .setPoolLayout(SpriteEffect.KIND, SpriteEffectPoolLayout.INSTANCE)
+                       .addEntityKind(OrderPool.Order.KIND)
+                       .setPoolCapacity(OrderPool.Order.KIND, 0)
+                       .setPoolLayout(OrderPool.Order.KIND, OrderPoolLayout.INSTANCE)
                        .setUnitBounds(ScrGameUnitBounds.FACTORY)
                        .useSystem(SYSTEM_KEY, context -> new Game(context.getSetup().getOptions().get(GameSetup.OPTION)))
+                       .useSystem(ScrCreepSystem.KEY, context -> context.require(SYSTEM_KEY).creepSystem)
+                       .useSystem(ScrSightSystem.KEY, context -> context.require(SYSTEM_KEY).sightSystem)
                        .useSystem(OrderSystem.KEY, context -> new ScrOrderSystem())
                        .useSystem(RequirementSystem.KEY, context -> new ScrRequirementSystem())
                        .useSystem(EconomySystem.KEY, context -> new ScrEconomySystem())
@@ -196,7 +207,15 @@ public final class Game implements GameSystem, StateHashContributor {
                        .useSystem(ComputerPlayerSystem.KEY, context -> new ScrComputerPlayerSystem())
                        .addTickPhase(SYSTEM_KEY, game -> game.frameSequence.getPhase(FrameSequence.Step.FRAME_START))
                        .addTickPhase(SYSTEM_KEY, game -> game.frameSequence.getPhase(FrameSequence.Step.PRODUCTION_STATISTICS))
-                       .addTickPhase(SYSTEM_KEY, game -> game.frameSequence.getPhase(FrameSequence.Step.WORLD))
+                       .addTickPhase(SYSTEM_KEY, game -> game.frameSequence.getPhase(FrameSequence.Step.WORLD_BEGIN))
+                       .addTickPhase(SYSTEM_KEY, game -> game.frameSequence.getPhase(FrameSequence.Step.CREEP))
+                       .addTickPhase(SYSTEM_KEY, game -> game.frameSequence.getPhase(FrameSequence.Step.COMPUTER_PLAYERS))
+                       .addTickPhase(SYSTEM_KEY, game -> game.frameSequence.getPhase(FrameSequence.Step.VISIBILITY))
+                       .addTickPhase(SYSTEM_KEY, game -> game.frameSequence.getPhase(FrameSequence.Step.UNITS))
+                       .addTickPhase(SYSTEM_KEY, game -> game.frameSequence.getPhase(FrameSequence.Step.BULLETS))
+                       .addTickPhase(SYSTEM_KEY, game -> game.frameSequence.getPhase(FrameSequence.Step.FLINGIES))
+                       .addTickPhase(SYSTEM_KEY, game -> game.frameSequence.getPhase(FrameSequence.Step.SPRITE_EFFECTS))
+                       .addTickPhase(SYSTEM_KEY, game -> game.frameSequence.getPhase(FrameSequence.Step.WORLD_END))
                        .addTickPhase(SYSTEM_KEY, game -> game.frameSequence.getPhase(FrameSequence.Step.FOLIAGE))
                        .addTickPhase(TriggerSystem.KEY)
                        .addTickPhase(SYSTEM_KEY, game -> game.frameSequence.getPhase(FrameSequence.Step.DISPLAY_CLOCK))
@@ -295,11 +314,12 @@ public final class Game implements GameSystem, StateHashContributor {
     private boolean replayPlayback;
     private @Nullable PlayerSlots playerSlots;
 
-    /* The engine game, attached after creation, the allocator of its projectile pool, the hook points the SC:R systems call,
-       the SC:R modifier of each stat, the plugins and memory sources of the mod's game extensions, the plugins of its simulation
-       extensions and the mod sections of the replay written of this game. */
+    /* The engine game, attached after creation, the allocator of its projectile pool, the order storage of its order pool, the hook
+       points the SC:R systems call, the SC:R modifier of each stat, the plugins and memory sources of the mod's game extensions, the
+       plugins of its simulation extensions and the mod sections of the replay written of this game. */
     private org.fogofwarlabs.sc4j.engine.game.@Nullable Game engineGame;
     private @Nullable EntityAllocator<Projectile> bulletAllocator;
+    private @Nullable OrderPool orderStorage;
     private @Nullable ScrHooks hooks;
     private final @NotNull Map<Stat<?>, @NotNull ScrStatModifier> statModifiers;
     private @NotNull ScrGamePlugin @NotNull [] plugins;
@@ -326,9 +346,6 @@ public final class Game implements GameSystem, StateHashContributor {
     private @Nullable ReplayFrameRunner replayFrameRunner;
     private @Nullable UnitSelection selection;
     private @Nullable OrderPool orderPool;
-    private @Nullable SightCoverage sightCoverage;
-    private @Nullable CreepField creepField;
-    private @Nullable CreepRecession creepRecession;
     private @Nullable Foliage foliage;
     private @Nullable ResourceAreas resourceAreas;
     private @Nullable UnitStrengthTable unitStrengthTable;
@@ -349,11 +366,12 @@ public final class Game implements GameSystem, StateHashContributor {
     private final @NotNull UnitSystem unitSystem;
     private final @NotNull SpriteSystem spriteSystem;
     private final @NotNull PathSystem pathSystem;
+    private final @NotNull ScrCreepSystem creepSystem;
+    private final @NotNull ScrSightSystem sightSystem;
     private final @NotNull GameContext gameContext;
     private final @NotNull InterfaceLink interfaceLink;
 
-    /* Extension points: the frame phases and the orders. */
-    private final @NotNull FramePhaseList framePhases;
+    /* Extension points: the frame steps and the orders. */
     private final @NotNull FrameSequence frameSequence;
     private final @NotNull ScrOrderBehaviors orderBehaviors;
 
@@ -498,6 +516,7 @@ public final class Game implements GameSystem, StateHashContributor {
 
         this.engineGame        = null;
         this.bulletAllocator   = null;
+        this.orderStorage      = null;
         this.hooks             = null;
         this.statModifiers     = new IdentityHashMap<>();
         this.plugins           = new ScrGamePlugin[0];
@@ -519,9 +538,6 @@ public final class Game implements GameSystem, StateHashContributor {
         this.replayFrameRunner   = null;
         this.selection           = null;
         this.orderPool           = null;
-        this.sightCoverage       = null;
-        this.creepField          = null;
-        this.creepRecession      = null;
         this.foliage             = null;
         this.resourceAreas       = null;
         this.unitStrengthTable   = null;
@@ -539,13 +555,11 @@ public final class Game implements GameSystem, StateHashContributor {
         this.unitSystem    = new UnitSystem(gameData != null ? gameData.getUnitFinderSearchCounter() : new SearchCounter());
         this.spriteSystem  = new SpriteSystem();
         this.pathSystem    = new PathSystem();
+        this.creepSystem   = new ScrCreepSystem();
+        this.sightSystem   = new ScrSightSystem();
         this.gameContext   = new GameContext(gameData, map);
         this.interfaceLink = new InterfaceLink();
 
-        this.framePhases    = new FramePhaseList(new CreepFramePhase(), ScrFramePhase.COMPUTER_PLAYERS,
-                                                 ScrFramePhase.VISIBILITY,
-                                                 ScrFramePhase.UNITS, ScrFramePhase.BULLETS, ScrFramePhase.FLINGIES,
-                                                 ScrFramePhase.SPRITE_EFFECTS);
         this.frameSequence  = new FrameSequence(this);
         this.orderBehaviors = new NativeOrderTable(this).createBehaviors();
 
@@ -662,8 +676,6 @@ public final class Game implements GameSystem, StateHashContributor {
 
         if (limits != null) {
             this.gameContext.setLimits(limits);
-            this.initializeOrderPool(limits[GameSetup.ORDER_LIMIT]);
-            this.spriteSystem.initializeSpriteEffectPool(limits[GameSetup.SPRITE_EFFECT_LIMIT]);
         }
 
         for (int slotIdentifier = 0; slotIdentifier < PlayerTable.PLAYER_SLOTS; slotIdentifier++) {
@@ -699,6 +711,37 @@ public final class Game implements GameSystem, StateHashContributor {
     }
 
     /**
+     * Returns the order storage of the engine game's order pool, which the layout created with the pool's factory ({@link OrderPoolLayout}).
+     *
+     * @return the order storage, whose capacity may not be established yet
+     * @throws IllegalStateException if the engine order pool of the game is not laid out yet
+     */
+    public @NotNull OrderPool requireOrderStorage() {
+        OrderPool storage = this.orderStorage;
+
+        if (storage == null) {
+            throw Exceptions.newIllegalStateException("The engine order pool of the game is not laid out yet.");
+        }
+
+        return storage;
+    }
+
+    /**
+     * Sets the order storage of the engine game's order pool before that pool exists, when the layout creates the pool's factory
+     * ({@link OrderPoolLayout#createFactory}); the order pool is established over it ({@link #initializeOrderPool}).
+     *
+     * @param orderStorage the order storage, not bound to its slots yet
+     * @throws IllegalStateException if the game already has order storage
+     */
+    public void setOrderStorage(@NotNull OrderPool orderStorage) {
+        if (this.orderStorage != null || this.orderPool != null) {
+            throw Exceptions.newIllegalStateException("Native order storage is already initialized.");
+        }
+
+        this.orderStorage = orderStorage;
+    }
+
+    /**
      * Returns the engine game whose SC:R game system this is.
      *
      * @return the engine game
@@ -718,7 +761,7 @@ public final class Game implements GameSystem, StateHashContributor {
      * Declares the columns this system keeps per entity, such as its per-unit state; the game creates them in its pools after the columns of
      * the game definition, in system registration order. Called once per game, after every system is created and before the pools exist.
      * <p>
-     * Declares the unit pool columns of the native union ({@link UnitPool#getUnionColumns()}) on the engine unit pool, the sprite columns
+     * Declares the unit pool columns ({@link UnitPool#getColumns()}) on the engine unit pool, the sprite columns
      * ({@link SpritePool#getColumns()}) on the engine sprite pool and the visual columns of the images
      * ({@link SpriteImagePool#getVisualColumns()}) on the engine image pool.
      *
@@ -726,7 +769,7 @@ public final class Game implements GameSystem, StateHashContributor {
      */
     @Override
     public void declareColumns(@NotNull ColumnRegistrar registrar) {
-        for (ColumnKey<?> key : UnitPool.getUnionColumns()) {
+        for (ColumnKey<?> key : UnitPool.getColumns()) {
             registrar.addColumn(org.fogofwarlabs.sc4j.engine.entity.Unit.KIND, key);
         }
 
@@ -1321,7 +1364,7 @@ public final class Game implements GameSystem, StateHashContributor {
      * @return the established fog descriptors and visibility context, or {@code null} before initialization
      */
     public @Nullable SightCoverage getSightCoverage() {
-        return this.sightCoverage;
+        return this.sightSystem.getCoverage();
     }
 
     /**
@@ -1331,7 +1374,7 @@ public final class Game implements GameSystem, StateHashContributor {
      * @throws UnsupportedOperationException if the sight coverage is not initialized
      */
     public @NotNull SightCoverage requireSightCoverage() {
-        SightCoverage sightCoverage = this.sightCoverage;
+        SightCoverage sightCoverage = this.sightSystem.getCoverage();
 
         if (sightCoverage == null) {
             throw Exceptions.newUnsupportedOperationException("The sight coverage is not initialized.");
@@ -1347,18 +1390,14 @@ public final class Game implements GameSystem, StateHashContributor {
      * @throws IllegalStateException if fog storage is already initialized
      */
     public void setSightCoverage(@NotNull SightCoverage sightCoverage) {
-        if (this.sightCoverage != null) {
-            throw Exceptions.newIllegalStateException("Native fog storage is already initialized.");
-        }
-
-        this.sightCoverage = sightCoverage;
+        this.sightSystem.setCoverage(sightCoverage);
     }
 
     /**
      * @return the explicitly initialized creep context, or {@code null} before its producer runs
      */
     public @Nullable CreepField getCreepField() {
-        return this.creepField;
+        return this.creepSystem.getField();
     }
 
     /**
@@ -1368,7 +1407,7 @@ public final class Game implements GameSystem, StateHashContributor {
      * @throws UnsupportedOperationException if the creep field is not initialized
      */
     public @NotNull CreepField requireCreepField() {
-        CreepField creepField = this.creepField;
+        CreepField creepField = this.creepSystem.getField();
 
         if (creepField == null) {
             throw Exceptions.newUnsupportedOperationException("The creep field is not initialized.");
@@ -1384,18 +1423,14 @@ public final class Game implements GameSystem, StateHashContributor {
      * @throws IllegalStateException if the creep context is already installed
      */
     public void setCreepField(@NotNull CreepField creepField) {
-        if (this.creepField != null) {
-            throw Exceptions.newIllegalStateException("Native creep is already initialized.");
-        }
-
-        this.creepField = creepField;
+        this.creepSystem.setField(creepField);
     }
 
     /**
      * @return the established creep recession counters, or {@code null} before initialization
      */
     public @Nullable CreepRecession getCreepRecession() {
-        return this.creepRecession;
+        return this.creepSystem.getRecession();
     }
 
     /**
@@ -1405,7 +1440,7 @@ public final class Game implements GameSystem, StateHashContributor {
      * @throws UnsupportedOperationException if the creep recession is not initialized
      */
     public @NotNull CreepRecession requireCreepRecession() {
-        CreepRecession creepRecession = this.creepRecession;
+        CreepRecession creepRecession = this.creepSystem.getRecession();
 
         if (creepRecession == null) {
             throw Exceptions.newUnsupportedOperationException("The creep recession is not initialized.");
@@ -1421,11 +1456,7 @@ public final class Game implements GameSystem, StateHashContributor {
      * @throws IllegalStateException if the recession context is already installed
      */
     public void setCreepRecession(@NotNull CreepRecession creepRecession) {
-        if (this.creepRecession != null) {
-            throw Exceptions.newIllegalStateException("Native creep recession is already initialized.");
-        }
-
-        this.creepRecession = creepRecession;
+        this.creepSystem.setRecession(creepRecession);
     }
 
     /**
@@ -1685,6 +1716,20 @@ public final class Game implements GameSystem, StateHashContributor {
     }
 
     /**
+     * @return the creep storage (creep field and creep recession), the game's creep system under {@link ScrCreepSystem#KEY}
+     */
+    public @NotNull ScrCreepSystem getCreepSystem() {
+        return this.creepSystem;
+    }
+
+    /**
+     * @return the shared sight and fog storage (sight coverage), the game's sight system under {@link ScrSightSystem#KEY}
+     */
+    public @NotNull ScrSightSystem getSightSystem() {
+        return this.sightSystem;
+    }
+
+    /**
      * @return the game context values no system owns
      */
     public @NotNull GameContext getGameContext() {
@@ -1696,13 +1741,6 @@ public final class Game implements GameSystem, StateHashContributor {
      */
     public @NotNull InterfaceLink getInterfaceLink() {
         return this.interfaceLink;
-    }
-
-    /**
-     * @return the phases of a frame of this game, in the order the game fixes; a phase can be replaced at its position
-     */
-    public @NotNull FramePhaseList getFramePhases() {
-        return this.framePhases;
     }
 
     /**
@@ -2532,17 +2570,22 @@ public final class Game implements GameSystem, StateHashContributor {
     }
 
     /**
-     * Creates the order storage with the established runtime capacity.
+     * Initializes the order pool with the established capacity: the order storage of the engine game's order pool.
      *
      * @param capacity the established runtime order capacity
-     * @throws IllegalStateException if order storage is already initialized
+     * @throws IllegalArgumentException if the capacity is not positive
+     * @throws IllegalStateException    if order storage is already initialized or the engine order pool is not laid out yet
      */
     public void initializeOrderPool(int capacity) {
         if (this.orderPool != null) {
             throw Exceptions.newIllegalStateException("Native order storage is already initialized.");
         }
 
-        this.orderPool = new OrderPool(capacity);
+        OrderPool pool = this.requireOrderStorage();
+
+        pool.establishCapacity(capacity);
+
+        this.orderPool = pool;
     }
 
     /**
@@ -2599,14 +2642,17 @@ public final class Game implements GameSystem, StateHashContributor {
             this.foliage.finishInitialization();
         }
 
-        if (this.creepField != null) {
-            this.creepField.finishInitialization();
+        CreepField creepField = this.creepSystem.getField();
+
+        if (creepField != null) {
+            creepField.finishInitialization();
         }
     }
 
     /**
      * Mixes this part of the simulation state into the hash: the SC:R state hash of {@link #computeStateHash()}, which the
-     * engine state hash mixes after its clock, random generator and pools.
+     * engine state hash mixes after its clock, random generator and pools, and before the creep, sight and computer player systems, which mix
+     * their own state ({@link ScrCreepSystem}, {@link ScrSightSystem}, {@link ScrComputerPlayerSystem}).
      *
      * @param hash the hash being computed
      */
@@ -2616,7 +2662,12 @@ public final class Game implements GameSystem, StateHashContributor {
     }
 
     /**
-     * Computes a deterministic hash over the represented simulation state.
+     * Computes a deterministic hash over the simulation state of this system, without the values that follow the local player and without the
+     * creep, sight and computer player state, which their own systems hash. The fog metadata of the sprites and the temporary creep flag of the
+     * tiles follow the local vision and stay out.
+     * <p>
+     * The sprite and image sections and the mixed sprite indices still follow the fog sprites of the local vision, which take sprites and images
+     * from the shared pools in local order.
      *
      * @return the state hash
      */
@@ -2807,8 +2858,9 @@ public final class Game implements GameSystem, StateHashContributor {
         }
 
         if (this.map.hasTileFlags()) {
+            // The temporary creep flag marks the creep graphics the local view shows, so it differs between peers.
             for (int tileIndex = 0; tileIndex < this.map.getTileFlagCount(); tileIndex++) {
-                hash = mix(hash, this.map.getTileFlags(tileIndex));
+                hash = mix(hash, this.map.getTileFlags(tileIndex) & ~MapTileFlags.TEMPORARY_CREEP);
             }
         }
 
@@ -2913,54 +2965,16 @@ public final class Game implements GameSystem, StateHashContributor {
             }
         }
 
-        hash = mix(hash, this.sightCoverage == null ? 0 : 1);
-
-        hash = mix(hash, this.creepField == null ? 0 : 1);
-
-        if (this.creepField != null) {
-            hash = mix(hash, this.creepField.computeStateHash(this.runtimeRandom.computeStateHash(0)));
-        }
-
-        hash = mix(hash, this.creepRecession == null ? 0 : 1);
-
-        if (this.creepRecession != null) {
-            hash = mix(hash, this.creepRecession.computeStateHash(0));
-        }
-
         hash = mix(hash, this.resourceAreas == null ? 0 : 1);
 
         if (this.resourceAreas != null) {
             hash = this.resourceAreas.computeStateHash(hash);
         }
 
-        hash = mix(hash, this.computerPlayerPhase == null ? 0 : 1);
-
-        if (this.computerPlayerPhase != null) {
-            hash = mix(hash, this.computerPlayerPhase.computeStateHash(0));
-        }
-
         hash = mix(hash, unitCreationContext == null ? 0 : 1);
 
         if (unitCreationContext != null) {
             hash = mix(hash, unitCreationContext.computeStateHash(0));
-        }
-
-        if (this.sightCoverage != null) {
-            for (int playerIndex = 0; playerIndex < PlayerTable.PLAYER_SLOTS; playerIndex++) {
-                hash = mix(hash, this.sightCoverage.getSharedVisionMask(playerIndex));
-            }
-
-            for (int radiusIndex = 0; radiusIndex < SightCoverage.DESCRIPTOR_COUNT; radiusIndex++) {
-                int count = this.sightCoverage.getRecordCount(radiusIndex);
-
-                hash = mix(hash, count);
-
-                for (int recordIndex = 0; recordIndex < count; recordIndex++) {
-                    for (int fieldIndex = 0; fieldIndex < SightCoverage.RECORD_FIELD_COUNT; fieldIndex++) {
-                        hash = mix(hash, this.sightCoverage.getRecordField(radiusIndex, recordIndex, fieldIndex));
-                    }
-                }
-            }
         }
 
         if (this.orderPool != null) {
@@ -3045,12 +3059,6 @@ public final class Game implements GameSystem, StateHashContributor {
                 hash = mix(hash, spritePool.getRowIndex(poolIndex));
                 hash = mix(hash, spritePool.isRegistered(poolIndex) ? 1 : 0);
                 hash = mix(hash, spritePool.getRegistrationValue(poolIndex));
-                hash = mix(hash, spritePool.hasFogMetadata(poolIndex) ? 1 : 0);
-
-                if (spritePool.hasFogMetadata(poolIndex)) {
-                    hash = mix(hash, spritePool.getFogMetadata(poolIndex));
-                }
-
                 hash = mix(hash, sprite.getSpriteTypeId());
                 hash = mix(hash, sprite.getX());
                 hash = mix(hash, sprite.getY());

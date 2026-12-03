@@ -1,12 +1,15 @@
 package org.fogofwarlabs.sc4j.scr.game.creep;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.game.terrain.MapTileFlags;
 import org.jetbrains.annotations.NotNull;
 
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.Arrays;
 
@@ -567,6 +570,64 @@ public final class CreepRecession {
         }
 
         return hash;
+    }
+
+    /**
+     * Writes the recession into a state snapshot: the countdown and the list counts, whether the records are represented, the list heads, the
+     * list links, hash links, columns, rows, lists and tiles of every record, the tile hash buckets and the tile-to-record array, then the free
+     * list head and the free count.
+     *
+     * @param writer the writer of the snapshot
+     */
+    public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        writer.writeInt(this.countdown);
+        writer.writeInts(this.bucketCounts);
+
+        writer.writeBoolean(this.recordsRepresented);
+        writer.writeInts(this.listHeads);
+        writer.writeInts(this.nextRecords);
+        writer.writeInts(this.previousRecords);
+        writer.writeInts(this.nextHashRecords);
+        writer.writeInts(this.previousHashRecords);
+        writer.writeInts(this.recordColumns);
+        writer.writeInts(this.recordRows);
+        writer.writeInts(this.recordNeighbors);
+        writer.writeInts(this.recordTiles);
+        writer.writeInts(this.bucketHeads);
+        writer.writeInts(this.tileRecords);
+
+        writer.writeInt(this.freeHead);
+        writer.writeInt(this.freeCount);
+    }
+
+    /**
+     * Reads the recession that {@link #writeSnapshot} wrote back, replacing the current values.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the snapshot ends early, holds a record array of another length or differs in whether the records are represented
+     */
+    public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        this.countdown = reader.readInt();
+        reader.readInts(this.bucketCounts);
+
+        if (reader.readBoolean() != this.recordsRepresented) {
+            throw Exceptions.newIOException("The state snapshot and the game differ in whether the creep recession has records.");
+        }
+
+        reader.readInts(this.listHeads);
+        reader.readInts(this.nextRecords);
+        reader.readInts(this.previousRecords);
+        reader.readInts(this.nextHashRecords);
+        reader.readInts(this.previousHashRecords);
+        reader.readInts(this.recordColumns);
+        reader.readInts(this.recordRows);
+        reader.readInts(this.recordNeighbors);
+        reader.readInts(this.recordTiles);
+        reader.readInts(this.bucketHeads);
+        this.tileRecords = reader.readIntArray();
+
+        this.freeHead  = reader.readInt();
+        this.freeCount = reader.readInt();
     }
 
     private void requireRecords() {

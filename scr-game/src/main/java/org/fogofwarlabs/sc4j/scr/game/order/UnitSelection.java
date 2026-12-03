@@ -768,7 +768,7 @@ public final class UnitSelection {
     }
 
     /**
-     * Computes a diagnostic hash of the selection context and storage.
+     * Computes a diagnostic hash of the selection context and storage; the local player index differs between peers and stays out.
      *
      * @return the diagnostic hash
      */
@@ -778,7 +778,6 @@ public final class UnitSelection {
         hash = (hash ^ this.unitPool.getCapacity()) * Game.STATE_HASH_PRIME;
         hash = (hash ^ (this.scopeAccountingEnabled ? 1 : 0)) * Game.STATE_HASH_PRIME;
         hash = (hash ^ this.teamSize) * Game.STATE_HASH_PRIME;
-        hash = (hash ^ this.localPlayerIndex) * Game.STATE_HASH_PRIME;
 
         if (this.statistics != null) {
             hash = (hash ^ Integer.toUnsignedLong(this.statistics.computeStateHash(1))) * Game.STATE_HASH_PRIME;

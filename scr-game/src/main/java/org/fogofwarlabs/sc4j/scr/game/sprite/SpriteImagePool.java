@@ -361,7 +361,9 @@ public final class SpriteImagePool {
     }
 
     /**
-     * @return the factory of the images of the pool's slots, each an image of this pool
+     * Creates an {@link EntityFactory} instance of the images of the pool's slots, each an image of this pool.
+     *
+     * @return the created {@link EntityFactory} instance
      */
     @NotNull EntityFactory<SpriteImage> createFactory() {
         return index -> new SpriteImage(this, index);

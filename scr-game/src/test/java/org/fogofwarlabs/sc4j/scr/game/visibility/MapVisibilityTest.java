@@ -433,4 +433,16 @@ final class MapVisibilityTest {
 
         Assertions.assertEquals(CACHE_UPDATE_HASH, HexFormat.of().formatHex(digest.digest()));
     }
+
+    @Test
+    void compute_state_hash_should_leave_out_the_graphics_and_display_refresh_flags() throws IOException {
+        TerrainTileset terrain = createTerrain(GROUP_FLAGS_STEP);
+        int[] refreshControls = new int[CONTROL_COUNT];
+
+        refreshControls[GRAPHICS_DIRTY_INDEX] = GRAPHICS_DIRTY_CONTROL;
+        refreshControls[DISPLAY_DIRTY_INDEX]  = DISPLAY_DIRTY_CONTROL;
+
+        Assertions.assertEquals(new MapVisibility(terrain, new int[CONTROL_COUNT]).computeStateHash(0),
+                                new MapVisibility(terrain, refreshControls).computeStateHash(0));
+    }
 }

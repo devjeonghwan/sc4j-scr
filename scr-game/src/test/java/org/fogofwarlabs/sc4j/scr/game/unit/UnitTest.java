@@ -197,10 +197,10 @@ final class UnitTest {
         Assertions.assertEquals(0, unit.getAcidSporeTimer(3));
         Assertions.assertEquals(5, unit.getAcidSporeTimer(4));
         Assertions.assertEquals(9, unit.getAcidSporeTimer(ACID_SPORE_TIMER_COUNT - 1));
-        Assertions.assertThrows(ArrayIndexOutOfBoundsException.class, () -> unit.getAcidSporeTimer(-1));
-        Assertions.assertThrows(ArrayIndexOutOfBoundsException.class, () -> unit.setAcidSporeTimer(-1, 4));
-        Assertions.assertThrows(ArrayIndexOutOfBoundsException.class, () -> unit.getAcidSporeTimer(ACID_SPORE_TIMER_COUNT));
-        Assertions.assertThrows(ArrayIndexOutOfBoundsException.class, () -> unit.setAcidSporeTimer(ACID_SPORE_TIMER_COUNT, 4));
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> unit.getAcidSporeTimer(-1));
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> unit.setAcidSporeTimer(-1, 4));
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> unit.getAcidSporeTimer(ACID_SPORE_TIMER_COUNT));
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> unit.setAcidSporeTimer(ACID_SPORE_TIMER_COUNT, 4));
         Assertions.assertEquals(9, unit.getAcidSporeCount());
 
         UnitMemoryScenario.of(unit).writeMemoryByte(ACID_SPORE_COUNT_OFFSET, 4);

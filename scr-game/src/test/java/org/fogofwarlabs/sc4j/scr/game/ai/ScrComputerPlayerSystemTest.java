@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.game.ai;
 
 import org.fogofwarlabs.sc4j.engine.computer.ComputerController;
 import org.fogofwarlabs.sc4j.engine.computer.ComputerPlayerSystem;
+import org.fogofwarlabs.sc4j.scr.game.frame.FrameSequence;
 import org.fogofwarlabs.sc4j.scr.game.frame.ScrFramePhase;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
@@ -22,7 +23,7 @@ final class ScrComputerPlayerSystemTest {
     private static final int HUMAN_SLOT = 0;
     private static final int COMPUTER_SLOT = 1;
     /**
-     * The world phase list position of the computer step: after the creep phase.
+     * The position of the computer step among the world phases: after the creep phase.
      */
     private static final int COMPUTER_PHASE_POSITION = 1;
 
@@ -33,7 +34,8 @@ final class ScrComputerPlayerSystemTest {
         org.fogofwarlabs.sc4j.engine.game.Game engineGame = game.getEngineGame();
 
         Assertions.assertSame(system, engineGame.getSystem(ComputerPlayerSystem.KEY));
-        Assertions.assertSame(ScrFramePhase.COMPUTER_PLAYERS, game.getFramePhases().get(COMPUTER_PHASE_POSITION));
+        Assertions.assertSame(ScrFramePhase.COMPUTER_PLAYERS, ScrFramePhase.values()[COMPUTER_PHASE_POSITION]);
+        Assertions.assertSame(ScrFramePhase.COMPUTER_PLAYERS, FrameSequence.Step.COMPUTER_PLAYERS.getWorldPhase());
         Assertions.assertFalse(system.isReady());
         Assertions.assertNull(system.getController(engineGame.getPlayer(COMPUTER_SLOT)));
 

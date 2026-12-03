@@ -25,6 +25,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Arrays;
+import java.util.Objects;
 
 /**
  * Holds one game unit: its identity, position and vitals, status, movement, orders, production, resources, transport
@@ -39,7 +40,9 @@ import java.util.Arrays;
  * A {@link Unit} is one persistent slot of its {@link UnitPool}: the slot outlives the individual units, and a partial initialization keeps the
  * fields it does not touch. Width-specific setters retain the low BYTE or WORD; coordinates are signed and speeds use fixed-point integer arithmetic.
  * Allocation, generation and recycling belong to the owning {@link UnitPool}, over the engine unit pool of the game ({@link UnitPoolLayout})
- * whose slots are the units: the slot index is the entity index ({@link #getIndex()}) and the generation is kept by the pool.
+ * whose slots are the units: the slot index is the entity index ({@link #getIndex()}) and the generation is kept by the pool. The scalar fields of
+ * the native union and the status timers are columns of that pool, declared by their SC:R systems ({@link UnitPool#getColumns()}); the accessors
+ * read and write them.
  */
 public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit implements FlingyEntity {
     /**
@@ -362,18 +365,7 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
      */
     private int spareWord;
 
-    private short defensiveMatrixHealth;
-    private int defensiveMatrixTimer;
-    private int lockdownTimer;
-    private int irradiateTimer;
     private @Nullable Unit irradiatedBy;
-    private int irradiateOwner;
-    private int stasisTimer;
-    private int plagueTimer;
-    private int stormTimer;
-    private int maelstromTimer;
-    private int acidSporeCount;
-    private final byte @NotNull [] acidSporeTimers;
 
     private @Nullable Unit previousCloakedUnit;
     private @Nullable Unit nextCloakedUnit;
@@ -520,18 +512,7 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
         this.nextHangarUnit                = null;
         this.spareWord                     = 0;
 
-        this.defensiveMatrixHealth = 0;
-        this.defensiveMatrixTimer  = 0;
-        this.lockdownTimer         = 0;
-        this.irradiateTimer        = 0;
-        this.irradiatedBy          = null;
-        this.irradiateOwner        = 0;
-        this.stasisTimer           = 0;
-        this.plagueTimer           = 0;
-        this.stormTimer            = 0;
-        this.maelstromTimer        = 0;
-        this.acidSporeCount        = 0;
-        this.acidSporeTimers       = new byte[ACID_SPORE_SLOTS];
+        this.irradiatedBy = null;
 
         this.previousCloakedUnit = null;
         this.nextCloakedUnit     = null;
@@ -3145,7 +3126,7 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
      * @return the unsigned Defensive Matrix hit points WORD
      */
     public int getDefensiveMatrixHealth() {
-        return this.defensiveMatrixHealth & WORD_MASK;
+        return this.pool.getDefensiveMatrixHealths().get(this.getIndex());
     }
 
     /**
@@ -3154,14 +3135,14 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
      * @param value the hit points, truncated to a WORD
      */
     public void setDefensiveMatrixHealth(int value) {
-        this.defensiveMatrixHealth = (short) value;
+        this.pool.getDefensiveMatrixHealths().set(this.getIndex(), value & WORD_MASK);
     }
 
     /**
      * @return the remaining Defensive Matrix time
      */
     public int getDefensiveMatrixTimer() {
-        return this.defensiveMatrixTimer;
+        return this.pool.getDefensiveMatrixTimers().get(this.getIndex());
     }
 
     /**
@@ -3170,14 +3151,14 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
      * @param value the timer, truncated to a BYTE
      */
     public void setDefensiveMatrixTimer(int value) {
-        this.defensiveMatrixTimer = value & BYTE_MASK;
+        this.pool.getDefensiveMatrixTimers().set(this.getIndex(), value & BYTE_MASK);
     }
 
     /**
      * @return the remaining Lockdown time
      */
     public int getLockdownTimer() {
-        return this.lockdownTimer;
+        return this.pool.getLockdownTimers().get(this.getIndex());
     }
 
     /**
@@ -3186,14 +3167,14 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
      * @param value the timer, truncated to a BYTE
      */
     public void setLockdownTimer(int value) {
-        this.lockdownTimer = value & BYTE_MASK;
+        this.pool.getLockdownTimers().set(this.getIndex(), value & BYTE_MASK);
     }
 
     /**
      * @return the remaining Irradiate time
      */
     public int getIrradiateTimer() {
-        return this.irradiateTimer;
+        return this.pool.getIrradiateTimers().get(this.getIndex());
     }
 
     /**
@@ -3202,7 +3183,7 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
      * @param value the timer, truncated to a BYTE
      */
     public void setIrradiateTimer(int value) {
-        this.irradiateTimer = value & BYTE_MASK;
+        this.pool.getIrradiateTimers().set(this.getIndex(), value & BYTE_MASK);
     }
 
     /**
@@ -3225,7 +3206,7 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
      * @return the player credited with irradiation damage
      */
     public int getIrradiateOwner() {
-        return this.irradiateOwner;
+        return this.pool.getIrradiateOwners().get(this.getIndex());
     }
 
     /**
@@ -3234,14 +3215,14 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
      * @param owner the player ID
      */
     public void setIrradiateOwner(int owner) {
-        this.irradiateOwner = owner;
+        this.pool.getIrradiateOwners().set(this.getIndex(), owner);
     }
 
     /**
      * @return the remaining Stasis Field time
      */
     public int getStasisTimer() {
-        return this.stasisTimer;
+        return this.pool.getStasisTimers().get(this.getIndex());
     }
 
     /**
@@ -3250,14 +3231,14 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
      * @param value the timer, truncated to a BYTE
      */
     public void setStasisTimer(int value) {
-        this.stasisTimer = value & BYTE_MASK;
+        this.pool.getStasisTimers().set(this.getIndex(), value & BYTE_MASK);
     }
 
     /**
      * @return the remaining Plague time
      */
     public int getPlagueTimer() {
-        return this.plagueTimer;
+        return this.pool.getPlagueTimers().get(this.getIndex());
     }
 
     /**
@@ -3266,14 +3247,14 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
      * @param value the timer, truncated to a BYTE
      */
     public void setPlagueTimer(int value) {
-        this.plagueTimer = value & BYTE_MASK;
+        this.pool.getPlagueTimers().set(this.getIndex(), value & BYTE_MASK);
     }
 
     /**
      * @return the remaining Psionic Storm time
      */
     public int getStormTimer() {
-        return this.stormTimer;
+        return this.pool.getStormTimers().get(this.getIndex());
     }
 
     /**
@@ -3282,14 +3263,14 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
      * @param value the timer, truncated to a BYTE
      */
     public void setStormTimer(int value) {
-        this.stormTimer = value & BYTE_MASK;
+        this.pool.getStormTimers().set(this.getIndex(), value & BYTE_MASK);
     }
 
     /**
      * @return the remaining Maelstrom time
      */
     public int getMaelstromTimer() {
-        return this.maelstromTimer;
+        return this.pool.getMaelstromTimers().get(this.getIndex());
     }
 
     /**
@@ -3298,14 +3279,14 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
      * @param value the timer, truncated to a BYTE
      */
     public void setMaelstromTimer(int value) {
-        this.maelstromTimer = value & BYTE_MASK;
+        this.pool.getMaelstromTimers().set(this.getIndex(), value & BYTE_MASK);
     }
 
     /**
      * @return the Acid Spore count, shown as "Acid Spores (n)"
      */
     public int getAcidSporeCount() {
-        return this.acidSporeCount;
+        return this.pool.getAcidSporeCounts().get(this.getIndex());
     }
 
     /**
@@ -3314,16 +3295,16 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
      * @param value the count, truncated to a BYTE
      */
     public void setAcidSporeCount(int value) {
-        this.acidSporeCount = value & BYTE_MASK;
+        this.pool.getAcidSporeCounts().set(this.getIndex(), value & BYTE_MASK);
     }
 
     /**
      * @param index the Acid Spore slot from {@code 0} through {@code 8}
      * @return the unsigned timer byte
-     * @throws ArrayIndexOutOfBoundsException if the index is outside {@code 0..8}
+     * @throws IndexOutOfBoundsException if the index is outside {@code 0..8}
      */
     public int getAcidSporeTimer(int index) {
-        return this.acidSporeTimers[index] & BYTE_MASK;
+        return this.pool.getAcidSporeTimers().get(this.getIndex(), Objects.checkIndex(index, ACID_SPORE_SLOTS));
     }
 
     /**
@@ -3331,10 +3312,10 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
      *
      * @param index the Acid Spore slot from {@code 0} through {@code 8}
      * @param value the timer narrowed to one byte
-     * @throws ArrayIndexOutOfBoundsException if the index is outside {@code 0..8}
+     * @throws IndexOutOfBoundsException if the index is outside {@code 0..8}
      */
     public void setAcidSporeTimer(int index, int value) {
-        this.acidSporeTimers[index] = (byte) value;
+        this.pool.getAcidSporeTimers().set(this.getIndex(), Objects.checkIndex(index, ACID_SPORE_SLOTS), value & BYTE_MASK);
     }
 
 
@@ -3684,13 +3665,16 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
     }
 
     /**
-     * Mixes this part of the simulation state into the hash: the SC:R unit hash of {@link #computeStateHash(long)},
-     * started from {@code 0}.
+     * Mixes this part of the simulation state into the hash.
+     * <p>
+     * Mixes the engine unit state, then the SC:R unit hash of {@link #computeStateHash(long)}, started from {@code 0}.
      *
      * @param hash the hash being computed
      */
     @Override
     public void contributeStateHash(@NotNull StateHash hash) {
+        super.contributeStateHash(hash);
+
         hash.mixLong(this.computeStateHash(0L));
     }
 
@@ -3794,7 +3778,7 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
         hash = STATE_HASH_MULTIPLIER * hash + this.terrainCollisionRight;
         hash = STATE_HASH_MULTIPLIER * hash + this.terrainCollisionBottom;
         hash = STATE_HASH_MULTIPLIER * hash + this.remainingLifetime;
-        hash = STATE_HASH_MULTIPLIER * hash + this.defensiveMatrixHealth;
+        hash = STATE_HASH_MULTIPLIER * hash + (short) this.getDefensiveMatrixHealth();
         hash = STATE_HASH_MULTIPLIER * hash + this.getResourceAreaIndex();
         hash = STATE_HASH_MULTIPLIER * hash + this.loadedUnitHandleExtensionBits;
         hash = STATE_HASH_MULTIPLIER * hash + this.statusCycleElapsed;
@@ -3820,21 +3804,21 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
         hash = STATE_HASH_MULTIPLIER * hash + this.userActionFlags;
         hash = STATE_HASH_MULTIPLIER * hash + this.spellTargetFlags;
         hash = STATE_HASH_MULTIPLIER * hash + this.healingState;
-        hash = STATE_HASH_MULTIPLIER * hash + this.defensiveMatrixTimer;
-        hash = STATE_HASH_MULTIPLIER * hash + this.lockdownTimer;
-        hash = STATE_HASH_MULTIPLIER * hash + this.irradiateTimer;
-        hash = STATE_HASH_MULTIPLIER * hash + this.stasisTimer;
-        hash = STATE_HASH_MULTIPLIER * hash + this.plagueTimer;
-        hash = STATE_HASH_MULTIPLIER * hash + this.stormTimer;
+        hash = STATE_HASH_MULTIPLIER * hash + this.getDefensiveMatrixTimer();
+        hash = STATE_HASH_MULTIPLIER * hash + this.getLockdownTimer();
+        hash = STATE_HASH_MULTIPLIER * hash + this.getIrradiateTimer();
+        hash = STATE_HASH_MULTIPLIER * hash + this.getStasisTimer();
+        hash = STATE_HASH_MULTIPLIER * hash + this.getPlagueTimer();
+        hash = STATE_HASH_MULTIPLIER * hash + this.getStormTimer();
         hash = STATE_HASH_MULTIPLIER * hash + (this.irradiatedBy == null ? 0 : this.irradiatedBy.getIndex());
-        hash = STATE_HASH_MULTIPLIER * hash + this.irradiateOwner;
+        hash = STATE_HASH_MULTIPLIER * hash + this.getIrradiateOwner();
         hash = STATE_HASH_MULTIPLIER * hash + this.nextHitNearTargetIndex;
         hash = STATE_HASH_MULTIPLIER * hash + (this.siloNuke == null ? 0 : this.siloNuke.getIndex());
         hash = STATE_HASH_MULTIPLIER * hash + this.getSiloReadyDword();
         hash = STATE_HASH_MULTIPLIER * hash + (this.nydusExit == null ? 0 : this.nydusExit.getIndex());
         hash = STATE_HASH_MULTIPLIER * hash + (this.nukeDot == null ? 0 : this.nukeDot.getPoolIndex() + 1);
-        hash = STATE_HASH_MULTIPLIER * hash + this.maelstromTimer;
-        hash = STATE_HASH_MULTIPLIER * hash + this.acidSporeCount;
+        hash = STATE_HASH_MULTIPLIER * hash + this.getMaelstromTimer();
+        hash = STATE_HASH_MULTIPLIER * hash + this.getAcidSporeCount();
         hash = STATE_HASH_MULTIPLIER * hash + this.airStrength;
         hash = STATE_HASH_MULTIPLIER * hash + this.groundStrength;
         hash = STATE_HASH_MULTIPLIER * hash + this.getMinimumHorizontalEdgeIndex();
@@ -3857,8 +3841,8 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
             hash = STATE_HASH_MULTIPLIER * hash + value;
         }
 
-        for (int value : this.acidSporeTimers) {
-            hash = STATE_HASH_MULTIPLIER * hash + value;
+        for (int index = 0; index < ACID_SPORE_SLOTS; index++) {
+            hash = STATE_HASH_MULTIPLIER * hash + this.getAcidSporeTimer(index);
         }
 
         hash = STATE_HASH_MULTIPLIER * hash + (this.sprite == null ? -1 : this.sprite.getPoolIndex());
@@ -3882,7 +3866,7 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
 
     /**
      * Zeroes the fields of the slot, as a saved game's unit reader clears the whole unit array before it restores the saved
-     * units; a cleared slot has no path ({@code -1}). The union columns of the slot are zeroed by {@link UnitPool#clear()}.
+     * units; a cleared slot has no path ({@code -1}). The unit pool columns of the slot are zeroed by {@link UnitPool#clear()}.
      */
     void clearStorage() {
         this.nydusExit           = null;
@@ -3896,19 +3880,7 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
         this.nextCloakedUnit     = null;
         this.previousCloakedUnit = null;
 
-        Arrays.fill(this.acidSporeTimers, (byte) 0);
-
-        this.acidSporeCount        = 0;
-        this.maelstromTimer        = 0;
-        this.stormTimer            = 0;
-        this.plagueTimer           = 0;
-        this.stasisTimer           = 0;
-        this.irradiateOwner        = 0;
-        this.irradiatedBy          = null;
-        this.irradiateTimer        = 0;
-        this.lockdownTimer         = 0;
-        this.defensiveMatrixTimer  = 0;
-        this.defensiveMatrixHealth = 0;
+        this.irradiatedBy = null;
 
         this.spareWord                     = 0;
         this.nextHangarUnit                = null;
@@ -4064,18 +4036,22 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
      * The irradiation source is cleared here; Acid Spore and Maelstrom belong to the following initialization group.
      */
     void resetLifetimeAndStatusDurations() {
-        this.remainingLifetime     = 0;
-        this.defensiveMatrixHealth = 0;
-        this.defensiveMatrixTimer  = 0;
-        this.speedIncreaseByte     = 0;
-        this.speedDecreaseByte     = 0;
-        this.lockdownTimer         = 0;
-        this.irradiateTimer        = 0;
-        this.stasisTimer           = 0;
-        this.plagueTimer           = 0;
-        this.stormTimer            = 0;
-        this.irradiatedBy          = null;
-        this.irradiateOwner        = 0;
+        this.remainingLifetime = 0;
+
+        this.setDefensiveMatrixHealth(0);
+        this.setDefensiveMatrixTimer(0);
+
+        this.speedIncreaseByte = 0;
+        this.speedDecreaseByte = 0;
+
+        this.setLockdownTimer(0);
+        this.setIrradiateTimer(0);
+        this.setStasisTimer(0);
+        this.setPlagueTimer(0);
+        this.setStormTimer(0);
+
+        this.irradiatedBy = null;
+        this.setIrradiateOwner(0);
     }
 
     /**
@@ -4085,10 +4061,13 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
         this.parasiteFlags      = 0;
         this.statusCycleElapsed = 0;
         this.blindnessState     = 0;
-        this.maelstromTimer     = 0;
-        this.acidSporeCount     = 0;
 
-        Arrays.fill(this.acidSporeTimers, (byte) 0);
+        this.setMaelstromTimer(0);
+        this.setAcidSporeCount(0);
+
+        for (int index = 0; index < ACID_SPORE_SLOTS; index++) {
+            this.setAcidSporeTimer(index, 0);
+        }
 
         this.loadedUnitHandleExtensionBits = 0;
     }

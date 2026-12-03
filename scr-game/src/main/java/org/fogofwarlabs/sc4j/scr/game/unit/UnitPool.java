@@ -43,8 +43,8 @@ import java.util.stream.Stream;
  * metadata, and keeps the native checks of every operation. The scalar unit fields of the native union are columns of the entity pool, registered by
  * their SC:R systems ({@link LarvaSpawner#COLUMNS}, {@link UnitHarvesting#RESOURCE_COLUMNS}, {@link UnitResearch#RESEARCH_COLUMNS},
  * {@link UnitAddons#ADDON_COLUMNS}, {@link UnitBuildingFlight#LANDING_COLUMNS}, {@link UnitHarvesting#WORKER_COLUMNS},
- * {@link UnitTerranConstruction#REPAIR_COLUMNS}, {@link UnitHangar#HANGAR_COLUMNS} and {@link UnitNuclear#SILO_COLUMNS}); {@link Unit} reads and
- * writes them through its accessors.
+ * {@link UnitTerranConstruction#REPAIR_COLUMNS}, {@link UnitHangar#HANGAR_COLUMNS} and {@link UnitNuclear#SILO_COLUMNS}), and so are the status
+ * timers of the spells ({@link UnitStatusTimers#COLUMNS}); {@link Unit} reads and writes them through its accessors.
  * <p>
  * In a game with game data the units also live in the engine unit lifecycle ({@link #setLifecycle}): a committed unit with an engine owner and
  * type is announced ({@link org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle#announceSpawn}) and completed or put under construction by its
@@ -79,15 +79,16 @@ public final class UnitPool {
     private static final int GENERATION_BYTE_MASK = 0xFF;
 
     /**
-     * The unit pool columns of the native union, in registration order.
+     * The unit pool columns, in registration order: the columns of the native union, then the status timers.
      */
-    private static final @NotNull List<@NotNull ColumnKey<?>> UNION_COLUMNS = Stream.of(
+    private static final @NotNull List<@NotNull ColumnKey<?>> COLUMNS = Stream.of(
             LarvaSpawner.COLUMNS,
             UnitHarvesting.RESOURCE_COLUMNS,
             UnitResearch.RESEARCH_COLUMNS, UnitAddons.ADDON_COLUMNS, UnitBuildingFlight.LANDING_COLUMNS,
             UnitHarvesting.WORKER_COLUMNS, UnitTerranConstruction.REPAIR_COLUMNS,
             UnitHangar.HANGAR_COLUMNS,
-            UnitNuclear.SILO_COLUMNS
+            UnitNuclear.SILO_COLUMNS,
+            UnitStatusTimers.COLUMNS
     ).flatMap(List::stream).toList();
 
     /**
@@ -172,12 +173,24 @@ public final class UnitPool {
 
         private final @NotNull IntColumn siloReadyDwords;
 
+        private final @NotNull IntColumn defensiveMatrixHealths;
+        private final @NotNull IntColumn defensiveMatrixTimers;
+        private final @NotNull IntColumn lockdownTimers;
+        private final @NotNull IntColumn irradiateTimers;
+        private final @NotNull IntColumn irradiateOwners;
+        private final @NotNull IntColumn stasisTimers;
+        private final @NotNull IntColumn plagueTimers;
+        private final @NotNull IntColumn stormTimers;
+        private final @NotNull IntColumn maelstromTimers;
+        private final @NotNull IntColumn acidSporeCounts;
+        private final @NotNull IntColumn acidSporeTimers;
+
         /**
-         * Creates a {@link Slots} instance over an allocator whose pool holds the union columns ({@link #getUnionColumns()}).
+         * Creates a {@link Slots} instance over an allocator whose pool holds the unit pool columns ({@link #getColumns()}).
          *
          * @param allocator the allocator of the pool
          * @param freeSlots the free list of the pool, kept by the pool's slot policy
-         * @throws IllegalArgumentException if the pool lacks a union column
+         * @throws IllegalArgumentException if the pool lacks a unit pool column
          */
         private Slots(@NotNull EntityAllocator<org.fogofwarlabs.sc4j.engine.entity.Unit> allocator, @NotNull SlotList freeSlots) {
             this.allocator = allocator;
@@ -215,16 +228,29 @@ public final class UnitPool {
             this.hangarSpareBytes    = this.pool.getColumn(UnitHangar.SPARE_BYTE_COLUMN);
 
             this.siloReadyDwords = this.pool.getColumn(UnitNuclear.SILO_READY_COLUMN);
+
+            this.defensiveMatrixHealths = this.pool.getColumn(UnitStatusTimers.DEFENSIVE_MATRIX_HEALTH_COLUMN);
+            this.defensiveMatrixTimers  = this.pool.getColumn(UnitStatusTimers.DEFENSIVE_MATRIX_TIMER_COLUMN);
+            this.lockdownTimers         = this.pool.getColumn(UnitStatusTimers.LOCKDOWN_TIMER_COLUMN);
+            this.irradiateTimers        = this.pool.getColumn(UnitStatusTimers.IRRADIATE_TIMER_COLUMN);
+            this.irradiateOwners        = this.pool.getColumn(UnitStatusTimers.IRRADIATE_OWNER_COLUMN);
+            this.stasisTimers           = this.pool.getColumn(UnitStatusTimers.STASIS_TIMER_COLUMN);
+            this.plagueTimers           = this.pool.getColumn(UnitStatusTimers.PLAGUE_TIMER_COLUMN);
+            this.stormTimers            = this.pool.getColumn(UnitStatusTimers.STORM_TIMER_COLUMN);
+            this.maelstromTimers        = this.pool.getColumn(UnitStatusTimers.MAELSTROM_TIMER_COLUMN);
+            this.acidSporeCounts        = this.pool.getColumn(UnitStatusTimers.ACID_SPORE_COUNT_COLUMN);
+            this.acidSporeTimers        = this.pool.getColumn(UnitStatusTimers.ACID_SPORE_TIMERS_COLUMN);
         }
     }
 
     /**
-     * Returns the unit pool columns of the native union, in registration order: the columns a game declares for its engine unit pool.
+     * Returns the unit pool columns, in registration order: the columns of the native union and the status timers ({@link UnitStatusTimers}),
+     * which a game declares for its engine unit pool.
      *
      * @return the column keys
      */
-    public static @NotNull List<@NotNull ColumnKey<?>> getUnionColumns() {
-        return UNION_COLUMNS;
+    public static @NotNull List<@NotNull ColumnKey<?>> getColumns() {
+        return COLUMNS;
     }
 
     /**
@@ -289,7 +315,7 @@ public final class UnitPool {
     public UnitPool(int capacity) {
         this(capacity, capacity);
 
-        this.bind(new EntityAllocator<>(capacity, this.createFactory(), this.slotPolicy, UNION_COLUMNS));
+        this.bind(new EntityAllocator<>(capacity, this.createFactory(), this.slotPolicy, COLUMNS));
     }
 
     /**
@@ -336,7 +362,9 @@ public final class UnitPool {
     }
 
     /**
-     * @return the factory of the units of the pool's slots, each a unit of this pool
+     * Creates an {@link EntityFactory} instance of the units of the pool's slots, each a unit of this pool.
+     *
+     * @return the created {@link EntityFactory} instance
      */
     @NotNull EntityFactory<Unit> createFactory() {
         return index -> new Unit(this, index);
@@ -353,9 +381,9 @@ public final class UnitPool {
      * Binds this pool to the allocator of its slots, created with this pool's factory and slot policy. A native capacity below the slot
      * capacity starts its free list over ({@link #establishCapacity}).
      *
-     * @param allocator the allocator, whose pool holds the union columns ({@link #getUnionColumns()})
+     * @param allocator the allocator, whose pool holds the unit pool columns ({@link #getColumns()})
      * @throws IllegalStateException    if the pool is already bound
-     * @throws IllegalArgumentException if the allocator has another capacity than the slot capacity or lacks a union column
+     * @throws IllegalArgumentException if the allocator has another capacity than the slot capacity or lacks a unit pool column
      */
     void bind(@NotNull EntityAllocator<org.fogofwarlabs.sc4j.engine.entity.Unit> allocator) {
         if (this.slots != null) {
@@ -859,6 +887,83 @@ public final class UnitPool {
      */
     @NotNull IntColumn getSiloReadyDwords() {
         return this.requireSlots().siloReadyDwords;
+    }
+
+    /**
+     * @return the Defensive Matrix hit points WORD of every slot ({@link Unit#getDefensiveMatrixHealth()})
+     */
+    @NotNull IntColumn getDefensiveMatrixHealths() {
+        return this.requireSlots().defensiveMatrixHealths;
+    }
+
+    /**
+     * @return the Defensive Matrix timer BYTE of every slot ({@link Unit#getDefensiveMatrixTimer()})
+     */
+    @NotNull IntColumn getDefensiveMatrixTimers() {
+        return this.requireSlots().defensiveMatrixTimers;
+    }
+
+    /**
+     * @return the Lockdown timer BYTE of every slot ({@link Unit#getLockdownTimer()})
+     */
+    @NotNull IntColumn getLockdownTimers() {
+        return this.requireSlots().lockdownTimers;
+    }
+
+    /**
+     * @return the Irradiate timer BYTE of every slot ({@link Unit#getIrradiateTimer()})
+     */
+    @NotNull IntColumn getIrradiateTimers() {
+        return this.requireSlots().irradiateTimers;
+    }
+
+    /**
+     * @return the player credited with irradiation damage of every slot ({@link Unit#getIrradiateOwner()})
+     */
+    @NotNull IntColumn getIrradiateOwners() {
+        return this.requireSlots().irradiateOwners;
+    }
+
+    /**
+     * @return the Stasis Field timer BYTE of every slot ({@link Unit#getStasisTimer()})
+     */
+    @NotNull IntColumn getStasisTimers() {
+        return this.requireSlots().stasisTimers;
+    }
+
+    /**
+     * @return the Plague timer BYTE of every slot ({@link Unit#getPlagueTimer()})
+     */
+    @NotNull IntColumn getPlagueTimers() {
+        return this.requireSlots().plagueTimers;
+    }
+
+    /**
+     * @return the Psionic Storm timer BYTE of every slot ({@link Unit#getStormTimer()})
+     */
+    @NotNull IntColumn getStormTimers() {
+        return this.requireSlots().stormTimers;
+    }
+
+    /**
+     * @return the Maelstrom timer BYTE of every slot ({@link Unit#getMaelstromTimer()})
+     */
+    @NotNull IntColumn getMaelstromTimers() {
+        return this.requireSlots().maelstromTimers;
+    }
+
+    /**
+     * @return the Acid Spore count BYTE of every slot ({@link Unit#getAcidSporeCount()})
+     */
+    @NotNull IntColumn getAcidSporeCounts() {
+        return this.requireSlots().acidSporeCounts;
+    }
+
+    /**
+     * @return the timer BYTEs of the Acid Spore slots of every slot, {@link Unit#ACID_SPORE_SLOTS} per slot ({@link Unit#getAcidSporeTimer(int)})
+     */
+    @NotNull IntColumn getAcidSporeTimers() {
+        return this.requireSlots().acidSporeTimers;
     }
 
     /**
@@ -1515,7 +1620,7 @@ public final class UnitPool {
 
     /**
      * Clears every slot before loading saved units. The units in the engine unit lifecycle leave it first (removed, the dying ones released);
-     * allocation, lists, generations, the union columns and unsaved creation metadata are reset.
+     * allocation, lists, generations, the unit pool columns and unsaved creation metadata are reset.
      */
     public void clear() {
         org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle units = this.lifecycle;
