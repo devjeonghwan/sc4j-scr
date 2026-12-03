@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.data.resource;
 
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
 import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlKindRegistry;
 import org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogDefinition;
 import org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogFormatRegistry;
@@ -21,17 +22,19 @@ import org.fogofwarlabs.sc4j.scr.data.format.image.GrpFile;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlKinds;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogControlUtils;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogFormat;
+import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogImportUtils;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
+import java.util.List;
 
 /**
  * Tests the installation's resources as engine model objects: every unit GRP sheet against its decoded frames, the tileset
- * megatiles, the game fonts, every interface file, the files of the storage and the assets of a quality and locale, read and checked without a
- * raw file copy.
+ * megatiles, the game fonts, every interface file and its dialog import, the files of the storage and the assets of a quality and locale, read
+ * and checked without a raw file copy.
  */
 @RequiresInstallation
 final class ScrResourceProviderTest {
@@ -51,6 +54,9 @@ final class ScrResourceProviderTest {
     private static final @NotNull String ARROW_CURSOR = "cursor/arrow.dds.grp";
     private static final @NotNull String ASSET_LOCALE = "enUS";
     private static final @NotNull String KOREAN_LOCALE = "koKR";
+    private static final @NotNull String @NotNull [] CONSOLE_DIALOGS = {
+            "statbtnt", "statdata", "statres", "statport", "minimap", "stat_f10", "allyfltr", "msgfltr"
+    };
 
     @Test
     void grp_sheets_match_the_decoded_frames_of_every_unit_grp() throws IOException {
@@ -175,6 +181,23 @@ final class ScrResourceProviderTest {
     }
 
     @Test
+    void read_dialog_should_return_the_same_definition_as_the_storage_import() throws IOException {
+        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath())) {
+            ScrResourceProvider provider = ScrResourceProvider.borrow(storage);
+
+            for (String name : CONSOLE_DIALOGS) {
+                DialogDefinition stored = ScrDialogImportUtils.load(storage, name);
+                DialogDefinition provided = provider.readDialog(name);
+
+                Assertions.assertEquals(stored.getName(), provided.getName(), name);
+                Assertions.assertEquals(stored.getWidth(), provided.getWidth(), name);
+                Assertions.assertEquals(stored.getHeight(), provided.getHeight(), name);
+                assertSameControls(stored.getControls(), provided.getControls(), name);
+            }
+        }
+    }
+
+    @Test
     void texture_sheets_hold_the_compressed_layers_of_the_hd_anims_of_each_quality_and_skin() throws IOException {
         try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath())) {
             ScrResourceProvider provider = ScrResourceProvider.borrow(storage);
@@ -208,6 +231,24 @@ final class ScrResourceProviderTest {
                                                         ScrResourceKeys.ofTexture(AssetResolver.AssetSet.HD, null, ImagesDat.IMAGE_COUNT + 1)));
             Assertions.assertThrows(ResourceNotFoundException.class,
                                     () -> provider.load(ResourceTypes.TEXTURE_SHEET, ScrResourceKeys.ofImage(MARINE_IMAGE)));
+        }
+    }
+
+    private static void assertSameControls(@NotNull List<ControlDefinition> expected, @NotNull List<ControlDefinition> actual, @NotNull String name) {
+        Assertions.assertEquals(expected.size(), actual.size(), name);
+
+        for (int index = 0; index < expected.size(); index++) {
+            ControlDefinition stored = expected.get(index);
+            ControlDefinition provided = actual.get(index);
+
+            Assertions.assertEquals(stored.getId(), provided.getId(), name);
+            Assertions.assertSame(stored.getKind(), provided.getKind(), name);
+            Assertions.assertEquals(stored.getX(), provided.getX(), name);
+            Assertions.assertEquals(stored.getY(), provided.getY(), name);
+            Assertions.assertEquals(stored.getWidth(), provided.getWidth(), name);
+            Assertions.assertEquals(stored.getHeight(), provided.getHeight(), name);
+            Assertions.assertEquals(stored.getText(), provided.getText(), name);
+            assertSameControls(stored.getChildren(), provided.getChildren(), name);
         }
     }
 

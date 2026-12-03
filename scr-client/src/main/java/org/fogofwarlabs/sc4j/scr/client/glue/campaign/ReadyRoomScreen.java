@@ -13,7 +13,6 @@ import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.SoundPathResolver;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.PortdataDat;
-import org.fogofwarlabs.sc4j.scr.data.format.dat.UnitsDat;
 import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqArchive;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogControlUtils;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
@@ -132,7 +131,6 @@ public final class ReadyRoomScreen extends GlueScreen {
     private static final int SELECTABLE_RACE = 5;
     private static final @NotNull String SCENARIO_EXTENSION = ".chk";
     private static final int PLAYER_SLOTS = PlayerTable.PLAYABLE_PLAYER_SLOTS;
-    private static final @NotNull String UNITS_FILE = "arr/units.dat";
     /**
      * A custom map briefs as campaign mission {@code 0}, whose sound paths are the map strings themselves.
      */
@@ -439,7 +437,7 @@ public final class ReadyRoomScreen extends GlueScreen {
             map = requiredMap;
         }
 
-        ScrUnitTypeView units = UnitsDat.createTypeTable(UnitsDat.createSchema().parse(storage.readFile(UNITS_FILE)));
+        ScrUnitTypeView units = glueContext.getGameData().getUnitTypes();
         Player[] players = new Player[PLAYER_SLOTS];
         int localPlayer = readPlayers(map, players);
         BriefingSession.TextLayout layout = this.createTextLayout(canvas);

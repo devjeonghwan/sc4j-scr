@@ -7,8 +7,6 @@ import org.fogofwarlabs.sc4j.scr.client.glue.GlueContext;
 import org.fogofwarlabs.sc4j.scr.client.ui.minimap.MinimapImage;
 import org.fogofwarlabs.sc4j.scr.client.ui.minimap.MinimapPreviewUnit;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkUnit;
-import org.fogofwarlabs.sc4j.scr.data.format.dat.UnitsDat;
-import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.render.ui.InterfaceAssets;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -27,14 +25,11 @@ final class MapPreviewTexture implements MapInformationPanel.Preview {
      * The prefix of the texture key; the identity hash code of the preview follows it.
      */
     private static final @NotNull String KEY_PREFIX = "preview@";
-    private static final @NotNull String UNITS_FILE = "arr/units.dat";
 
     /**
      * The key of the texture in the canvas's dynamic textures.
      */
     private final @NotNull String key;
-
-    private @Nullable ScrUnitTypeView unitTypes;
 
     private @Nullable Texture texture;
     private int width;
@@ -45,8 +40,6 @@ final class MapPreviewTexture implements MapInformationPanel.Preview {
      */
     MapPreviewTexture() {
         this.key = KEY_PREFIX + System.identityHashCode(this);
-
-        this.unitTypes = null;
 
         this.texture = null;
         this.width   = 0;
@@ -101,10 +94,6 @@ final class MapPreviewTexture implements MapInformationPanel.Preview {
         }
 
         try {
-            if (this.unitTypes == null) {
-                this.unitTypes = UnitsDat.createTypeTable(UnitsDat.createSchema().parse(canvas.getStorage().readFile(UNITS_FILE)));
-            }
-
             InterfaceAssets assets = glueContext.getTilesetAssets(map.getTileset());
 
             // The tile words of the combined MTXM copies, as the map load keeps them.
@@ -121,7 +110,11 @@ final class MapPreviewTexture implements MapInformationPanel.Preview {
                 units.add(new MinimapPreviewUnit(unit.getX(), unit.getY(), unit.getUnitId(), unit.getOwner()));
             }
 
-            MinimapImage image = MinimapImage.buildPreview(map.getWidth(), map.getHeight(), words, units, this.unitTypes, assets);
+            MinimapImage image = MinimapImage.buildPreview(map.getWidth(), map.getHeight(),
+                                                           words,
+                                                           units,
+                                                           glueContext.getGameData().getUnitTypes(),
+                                                           assets);
 
             if (image == null) {
                 return;

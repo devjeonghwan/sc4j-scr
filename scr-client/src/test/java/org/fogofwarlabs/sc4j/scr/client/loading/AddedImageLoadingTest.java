@@ -194,8 +194,7 @@ final class AddedImageLoadingTest {
                         Assertions.assertEquals(textureBytes, images.getTextureBytes(), "HD2: the first frame uploads no image.");
 
                         world.setRenderScaleLimit(1);
-                        checkFirstFrame(world, skin.prepareClassicScene(world, client.getStorage(), graphics, map.getTileset()), game, added,
-                                        "classic");
+                        checkFirstFrame(world, skin.prepareClassicScene(world, client.getResources(), map.getTileset()), game, added, "classic");
                     } finally {
                         skin.closeHdScene();
                         skin.closeClassicScene();

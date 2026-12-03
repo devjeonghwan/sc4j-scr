@@ -53,11 +53,11 @@ import java.util.Map;
  * Holds the loaded game data: the DAT tables with their typed tables, the iscript, the string tables and the installed
  * resources the simulation and the presentation read.
  * <p>
- * Loaded once from the CASC storage ({@link #load}) and shared by all simulations. A game works on its own copy
- * ({@link #createGameCopy(GameContent)}): DAT tables with the installed fields and native memory layout over the game's
- * engine content, which is the only store of the game's DAT values, so EUD, map settings, saved games and the typed
- * tables all read and write the content. The copy shares the storage, scripts, images and resource caches with the
- * installed data.
+ * Loaded once from the CASC storage ({@link #load}) and shared by all simulations. Its DAT tables are what the content of its game definition is
+ * imported from ({@link #registerContent}). A game works on its own copy ({@link #createGameCopy(GameContent)}): DAT tables with the installed
+ * fields and native memory layout over the game's engine content, which is the only store of the game's DAT values and starts with the
+ * definition's values, so EUD, map settings, saved games and the typed tables all read and write the content. The copy shares the storage,
+ * scripts, images and resource caches with the installed data.
  */
 public final class GameData implements AutoCloseable {
     /**
@@ -86,6 +86,14 @@ public final class GameData implements AutoCloseable {
      * The size of a terrain palette ({@code .wpe}): {@code 256} four-byte colors.
      */
     private static final int TERRAIN_PALETTE_SIZE = 1024;
+    /**
+     * The storage path of the portrait entries ({@link #getPortraitTypes()}).
+     */
+    private static final @NotNull String PORTRAIT_TYPES_FILE = "arr/portdata.dat";
+    /**
+     * The storage path of the portrait folders ({@link #getPortraitPaths()}).
+     */
+    private static final @NotNull String PORTRAIT_PATHS_FILE = "arr/portdata.tbl";
     /**
      * The overlay tables of an image, attack through shield ({@link ScrImageTypeView#OVERLAY_ATTACK} and following).
      */
@@ -304,6 +312,12 @@ public final class GameData implements AutoCloseable {
      * The player color tables ({@link #getPlayerColorTables()}).
      */
     private int @Nullable [] @NotNull [] playerColorTables;
+    /**
+     * The portrait entries and folders, read on first use by the installed data; always {@code null} in a game copy, which reads the installed
+     * data's.
+     */
+    private @Nullable PortraitTypeTable portraitTypes;
+    private @Nullable TblFile portraitPaths;
     private byte @Nullable [] foliageDefinitions;
     private byte @Nullable [] foliageAnimation;
     private final byte @NotNull [] @Nullable [] foliageDistributions;
@@ -392,6 +406,8 @@ public final class GameData implements AutoCloseable {
         this.unitFinderSearchCounter = new SearchCounter();
 
         this.playerColorTables    = null;
+        this.portraitTypes        = null;
+        this.portraitPaths        = null;
         this.foliageDefinitions   = null;
         this.foliageAnimation     = null;
         this.foliageDistributions = new byte[TILESET_NAMES.length][];
@@ -399,8 +415,9 @@ public final class GameData implements AutoCloseable {
     }
 
     /**
-     * Creates a {@link GameData} instance for one game: DAT tables over the game's engine content that start with the
-     * values of the base data's tables, sharing the storage, scripts, images and resource caches of the base data.
+     * Creates a {@link GameData} instance for one game: DAT tables over the game's engine content, sharing the storage, scripts, images and resource
+     * caches of the base data. A copy of the installed data keeps the content's values, which its definition imported from the installed tables; a
+     * copy of a game copy starts with the values of that game's tables.
      *
      * @param base    the data the copy is made from
      * @param content the engine content of the game, the store of the copy's DAT values
@@ -425,15 +442,17 @@ public final class GameData implements AutoCloseable {
         this.techdata = ScrDatBindingUtils.bind(ScrDatKind.TECHDATA, content, installedData.techdata);
         this.sfxdata  = ScrDatBindingUtils.bind(ScrDatKind.SOUNDS, content, installedData.sfxdata);
 
-        this.units.copyValuesFrom(base.units);
-        this.weapons.copyValuesFrom(base.weapons);
-        this.flingy.copyValuesFrom(base.flingy);
-        this.sprites.copyValuesFrom(base.sprites);
-        this.images.copyValuesFrom(base.images);
-        this.orders.copyValuesFrom(base.orders);
-        this.upgrades.copyValuesFrom(base.upgrades);
-        this.techdata.copyValuesFrom(base.techdata);
-        this.sfxdata.copyValuesFrom(base.sfxdata);
+        if (base.installed != null) {
+            this.units.copyValuesFrom(base.units);
+            this.weapons.copyValuesFrom(base.weapons);
+            this.flingy.copyValuesFrom(base.flingy);
+            this.sprites.copyValuesFrom(base.sprites);
+            this.images.copyValuesFrom(base.images);
+            this.orders.copyValuesFrom(base.orders);
+            this.upgrades.copyValuesFrom(base.upgrades);
+            this.techdata.copyValuesFrom(base.techdata);
+            this.sfxdata.copyValuesFrom(base.sfxdata);
+        }
 
         this.unitTypes    = UnitsDat.createTypeTable(this.units, ScrDatBindingUtils.bindTraitColumns(content),
                                                      ScrDatBindingUtils.bindAddedColumns(ScrDatKind.UNITS, content),
@@ -474,6 +493,8 @@ public final class GameData implements AutoCloseable {
         this.unitFinderSearchCounter = base.unitFinderSearchCounter;
 
         this.playerColorTables    = null;
+        this.portraitTypes        = null;
+        this.portraitPaths        = null;
         this.foliageDefinitions   = null;
         this.foliageAnimation     = null;
         this.foliageDistributions = new byte[TILESET_NAMES.length][];
@@ -765,6 +786,58 @@ public final class GameData implements AutoCloseable {
     }
 
     /**
+     * Returns the portrait entries of {@code portdata.dat}: the idle and talking folders and the idle clip weights of every portrait. The installed
+     * data reads them on first use; a game copy returns the installed data's.
+     *
+     * @return the portrait type table
+     * @throws IOException if {@code portdata.dat} cannot be read
+     */
+    public @NotNull PortraitTypeTable getPortraitTypes() throws IOException {
+        GameData source = this.installed;
+
+        if (source != null) {
+            return source.getPortraitTypes();
+        }
+
+        synchronized (this) {
+            PortraitTypeTable types = this.portraitTypes;
+
+            if (types == null) {
+                types              = PortdataDat.createTypeTable(PortdataDat.createSchema().parse(this.storage.readFile(PORTRAIT_TYPES_FILE)));
+                this.portraitTypes = types;
+            }
+
+            return types;
+        }
+    }
+
+    /**
+     * Returns the portrait folders of {@code portdata.tbl}, which the portrait entries name ({@link #getPortraitTypes()}). The installed data reads
+     * them on first use; a game copy returns the installed data's.
+     *
+     * @return the portrait folders
+     * @throws IOException if {@code portdata.tbl} cannot be read
+     */
+    public @NotNull TblFile getPortraitPaths() throws IOException {
+        GameData source = this.installed;
+
+        if (source != null) {
+            return source.getPortraitPaths();
+        }
+
+        synchronized (this) {
+            TblFile paths = this.portraitPaths;
+
+            if (paths == null) {
+                paths              = TblFile.parse(this.storage.readFile(PORTRAIT_PATHS_FILE));
+                this.portraitPaths = paths;
+            }
+
+            return paths;
+        }
+    }
+
+    /**
      * @return the one program of the iscript library
      */
     public @NotNull AnimationProgram getIscriptProgram() {
@@ -919,9 +992,9 @@ public final class GameData implements AutoCloseable {
 
     /**
      * Creates a {@link GameData} instance with the DAT memory of one game: DAT tables over the game's engine content, which
-     * start with this instance's values. Storage, scripts, images and resource caches are shared with this instance, and
-     * this instance is not modified. Only the instance created by {@link #load(CascStorage)} owns the storage and may be
-     * closed.
+     * start with this instance's values. A copy of the installed data takes them from the content, whose definition holds the installed values;
+     * a copy of a game copy writes that game's values into the content. Storage, scripts, images and resource caches are shared with this
+     * instance, and this instance is not modified. Only the instance created by {@link #load(CascStorage)} owns the storage and may be closed.
      *
      * @param content the engine content of the game, created from {@link #getGameDefinition()}
      * @return the created {@link GameData} instance

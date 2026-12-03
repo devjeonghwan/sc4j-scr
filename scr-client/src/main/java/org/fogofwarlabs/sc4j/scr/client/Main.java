@@ -84,7 +84,6 @@ import org.fogofwarlabs.sc4j.scr.client.ui.text.GluText;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.ShownTextUtils;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.StatText;
 import org.fogofwarlabs.sc4j.scr.client.world.*;
-import org.fogofwarlabs.sc4j.scr.content.ScrAddedGraphics;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.FileNameUtils;
@@ -97,7 +96,6 @@ import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqArchive;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.*;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.format.text.LegacyTextUtils;
-import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogControlUtils;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.button.ButtonSetTable;
@@ -1741,8 +1739,13 @@ public final class Main {
      * @return the selected scene backend
      */
     private @NotNull SceneRenderer getSceneRenderer() {
-        ClassicSceneRenderer classic = this.worldSkin.prepareClassicScene(this.requireRenderer(), this.requireSession().getStorage(),
-                                                                          this.requireSession().getGameData().getAddedGraphics(),
+        ClientContext client = this.clientContext;
+
+        if (client == null) {
+            throw Exceptions.newIllegalStateException("The client resources are not open.");
+        }
+
+        ClassicSceneRenderer classic = this.worldSkin.prepareClassicScene(this.requireRenderer(), client.getResources(),
                                                                           this.requireSession().getView().getMap().getTileset());
 
         if (this.worldSkin.getQuality() == null) {
@@ -3550,10 +3553,8 @@ public final class Main {
 
             GameMap map = loadedSession.getView().getMap();
 
-            ScrAddedGraphics addedGraphics = loadedSession.getGameData().getAddedGraphics();
-
             loadedRenderer = new WorldRenderer(this.requireHostWindow().getGraphicsDevice());
-            loadedRenderer.loadMap(ScrResourceProvider.borrow(loadedSession.getStorage(), addedGraphics),
+            loadedRenderer.loadMap(this.requireClientContext().getResources(),
                                    loadedSession.getGameData().getGameDefinition().getContentDefinition(),
                                    map.getTileset(), map.getWidth(), map.getHeight(), map.copyTileIdentifiersForRendering());
 
@@ -4576,7 +4577,7 @@ public final class Main {
             // map and tileset.
             TextTables text = client.getTextTables(this.getTextLocale());
 
-            this.consoleView = new ConsoleView(loadedSession.getStorage(),
+            this.consoleView = new ConsoleView(client.getResources(),
                                                client.getInterfaceRenderer(),
                                                client.getGameFonts(),
                                                client.getCursor(),

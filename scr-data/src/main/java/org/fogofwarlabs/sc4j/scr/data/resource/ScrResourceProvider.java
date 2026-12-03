@@ -1,6 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.data.resource;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlKindRegistry;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogDefinition;
 import org.fogofwarlabs.sc4j.engine.resource.RawFile;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceFiles;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceKey;
@@ -19,6 +21,7 @@ import org.fogofwarlabs.sc4j.scr.content.ScrAddedImage;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.AssetResolver;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
 import org.fogofwarlabs.sc4j.scr.data.format.image.AnimFile;
+import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlKinds;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogFormat;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogImportUtils;
 import org.fogofwarlabs.sc4j.scr.data.resource.importer.AnimTextureUtils;
@@ -37,8 +40,8 @@ import java.util.Map;
  * {@link ResourceTypes#FILE} (the interface files, which the SC:R dialog format reads, {@link ScrDialogFormat}, the files of the storage and the
  * assets of a quality, skin and locale), and the SC:R type {@link ScrResourceTypes#SKIN}; sounds are not offered. The SD, HD and HD2 qualities
  * and the skins (such as Carbot) are resolved here: a texture sheet or asset key names the quality and skin, and the provider keeps the
- * {@link ScrSkin} of a texture sheet key. The SC:R loaders read the raw files without a {@link RawFile} copy ({@link #readFile(ResourceKey)})
- * and test them without reading them ({@link #containsFile}).
+ * {@link ScrSkin} of a texture sheet key. The SC:R loaders read the raw files without a {@link RawFile} copy ({@link #readFile(ResourceKey)}),
+ * test them without reading them ({@link #containsFile}) and read the interface files as dialog definitions ({@link #readDialog(String)}).
  * <p>
  * A provider reads an open storage that its owner closes. The provider may be shared by loader threads: the loads are synchronized, except the
  * texture sheet, storage file and asset loads, which run in parallel on the thread-safe storage. Imported objects are kept by key and returned
@@ -322,6 +325,34 @@ public final class ScrResourceProvider implements ResourceProvider {
      */
     public byte @NotNull [] readFile(@NotNull ResourceKey key) throws IOException {
         return this.storage.readFile(this.requireFilePath(key));
+    }
+
+    /**
+     * Reads an interface file of {@code SD/rez} ({@link ResourceTypes#FILE} under its dialog key, {@link ScrResourceKeys#ofDialog}) and creates
+     * its dialog definition with the running mod's overlay of it ({@link ScrDialogFormat}); the file may name the SC:R control kinds
+     * ({@link ScrControlKinds}).
+     *
+     * @param name the file name without {@code .ui.json}, for example {@code gluMain}
+     * @return the dialog definition
+     * @throws ResourceNotFoundException if the storage has no interface file of the name
+     * @throws IOException               if the file or the overlay cannot be read or is malformed
+     */
+    public @NotNull DialogDefinition readDialog(@NotNull String name) throws IOException {
+        return this.readDialog(name, ScrControlKinds.createRegistry());
+    }
+
+    /**
+     * Reads an interface file of {@code SD/rez} ({@link ResourceTypes#FILE} under its dialog key, {@link ScrResourceKeys#ofDialog}) and creates
+     * its dialog definition with the running mod's overlay of it ({@link ScrDialogFormat}).
+     *
+     * @param name  the file name without {@code .ui.json}, for example {@code gluMain}
+     * @param kinds the control kinds the file may name
+     * @return the dialog definition
+     * @throws ResourceNotFoundException if the storage has no interface file of the name
+     * @throws IOException               if the file or the overlay cannot be read or is malformed
+     */
+    public @NotNull DialogDefinition readDialog(@NotNull String name, @NotNull ControlKindRegistry kinds) throws IOException {
+        return new ScrDialogFormat().read(this.load(ResourceTypes.FILE, ScrResourceKeys.ofDialog(name)), name, kinds);
     }
 
     /**

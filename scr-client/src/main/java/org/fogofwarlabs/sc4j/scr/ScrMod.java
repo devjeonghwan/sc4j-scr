@@ -37,7 +37,7 @@ import java.util.HexFormat;
  * engine's {@code play-replay} task plays back ({@link ModRegistration#registerPlaybackGames}: the SC:R game of the setup a replay holds,
  * {@link GameSetup#OPTION}), and its formats: the native replay format ({@link ScrReplayFormat}), in which the runtime finds a {@code --replay}
  * file and which plays it back over the installation's data, and the native saved games of every kind ({@link ScrSaveFormat}). The games of the
- * installation's data use the run's definition ({@link GameData#setGameDefinition}).
+ * installation's data use the run's definition ({@link GameData#setGameDefinition}), which the playback games and the replay format set.
  * <p>
  * The client runs on the client platform of the run with the mod's storage folder as its root, so its maps (the only folder the map list shows),
  * replays, desync dumps ({@code desyncs}), saved games and single player IDs ({@code characters}) live in {@code <install>/userdata/mods/scr/},

@@ -45,12 +45,11 @@ import org.fogofwarlabs.sc4j.scr.client.world.ScrPresentation;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.AssetResolver;
-import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.format.text.LegacyTextUtils;
+import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlType;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogControlUtils;
-import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogImportUtils;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.button.ButtonDefinition;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTypeFlags;
@@ -78,7 +77,7 @@ import java.util.function.Function;
 
 /**
  * Draws console and replay panes from the console model, game state and installed interface assets.
- * The view owns its cached textures and interface timers; fonts, renderer, cursor and storage are supplied by the client.
+ * The view owns its cached textures and interface timers; fonts, renderer, cursor and resources are supplied by the client.
  * Loaded control identifiers select status values, wireframes, production icons, tooltips and dialog state.
  */
 public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRectangles {
@@ -948,7 +947,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     private @Nullable String @NotNull [] observerNames;
     private int @NotNull [] observerApm;
 
-    private final @NotNull CascStorage storage;
+    private final @NotNull ScrResourceProvider resources;
     private final @NotNull InterfaceRenderer renderer;
     private final @NotNull InterfaceFonts fonts;
     private final @NotNull InterfaceFont smallFont;
@@ -981,16 +980,16 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     /**
      * Creates a {@link ConsoleView} instance.
      *
-     * @param storage  the installed game storage
-     * @param renderer the client's interface renderer on the current OpenGL context
-     * @param fonts    the client's game font set, shared and not closed here
-     * @param cursor   the client's game cursor, shared and not closed here
-     * @param text     the interface strings
-     * @param timers   the client's interface timer list, pumped once per drawn frame while in game
-     * @param records  the client's classic frame records of the dialog sheets, shared with the glue
-     * @param tilesets the client's interface data per tileset, kept for the run
+     * @param resources the resources the console reads its dialogs and observer page images from
+     * @param renderer  the client's interface renderer on the current OpenGL context
+     * @param fonts     the client's game font set, shared and not closed here
+     * @param cursor    the client's game cursor, shared and not closed here
+     * @param text      the interface strings
+     * @param timers    the client's interface timer list, pumped once per drawn frame while in game
+     * @param records   the client's classic frame records of the dialog sheets, shared with the glue
+     * @param tilesets  the client's interface data per tileset, kept for the run
      */
-    public ConsoleView(@NotNull CascStorage storage,
+    public ConsoleView(@NotNull ScrResourceProvider resources,
                        @NotNull InterfaceRenderer renderer,
                        @NotNull InterfaceFonts fonts,
                        @NotNull GameCursor cursor,
@@ -1121,7 +1120,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         this.observerNames         = new String[PlayerTable.PLAYABLE_PLAYER_SLOTS];
         this.observerApm           = new int[PlayerTable.PLAYABLE_PLAYER_SLOTS];
 
-        this.storage       = storage;
+        this.resources     = resources;
         this.renderer      = renderer;
         this.fonts         = fonts;
         this.smallFont     = fonts.getFont(InterfaceFonts.SMALL);
@@ -1704,7 +1703,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         String race = String.valueOf(ConsoleLayout.RACE_LETTERS.charAt(Math.clamp(this.layoutRace, 0, ScrRaceIds.PLAYABLE_COUNT - 1)));
 
         if (this.chatLayout == null || !this.chatLayoutRace.equals(race)) {
-            this.chatLayout     = DialogLayout.load(this.storage, race + "textbox");
+            this.chatLayout     = DialogLayout.load(this.resources, race + "textbox");
             this.chatLayoutRace = race;
         }
 
@@ -2206,7 +2205,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
             // A failed load is tried again on the next draw.
             this.layoutRace   = -1;
             this.layoutReplay = replay;
-            this.sdLayout     = ConsoleLayout.load(this.storage, race, replay, this.hdScale != 0);
+            this.sdLayout     = ConsoleLayout.load(this.resources, race, replay, this.hdScale != 0);
             this.layout       = this.sdLayout;
 
             this.releaseConsoleArt();
@@ -2574,7 +2573,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         DialogLayout dialog = this.leaderboardLayout;
 
         if (dialog == null) {
-            dialog                 = DialogLayout.load(this.storage, "statlb");
+            dialog                 = DialogLayout.load(this.resources, "statlb");
             this.leaderboardLayout = dialog;
         }
 
@@ -3292,7 +3291,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         ScrDialog dialog = this.visionPopup;
 
         if (dialog == null) {
-            dialog           = new ScrDialog(ScrDialogImportUtils.load(this.storage, "allyfltr"), true);
+            dialog           = new ScrDialog(this.resources.readDialog("allyfltr"), true);
             this.visionPopup = dialog;
 
             // The default OK button shows its focus outline while no control has focus.
@@ -3542,7 +3541,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         ScrDialog dialog = this.alliancePopup;
 
         if (dialog == null) {
-            dialog             = new ScrDialog(ScrDialogImportUtils.load(this.storage, "allyfltr"), true);
+            dialog             = new ScrDialog(this.resources.readDialog("allyfltr"), true);
             this.alliancePopup = dialog;
 
             // OK (DEFPUSHBUTTON -2) shows the focus outline while no control has the focus.
@@ -3579,7 +3578,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         ScrDialog dialog = this.messagingPopup;
 
         if (dialog == null) {
-            DialogDefinition definition = ScrDialogImportUtils.load(this.storage, "msgfltr");
+            DialogDefinition definition = this.resources.readDialog("msgfltr");
 
             dialog              = new ScrDialog(definition, true);
             this.messagingPopup = dialog;
@@ -5484,7 +5483,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         }
 
         Texture texture = this.images.getImage(WEB_IMAGE_KEY + name, () -> {
-            BufferedImage image = WebImageUtils.read(this.storage.readFile("webui/dist/lib/images/" + name));
+            BufferedImage image = WebImageUtils.read(this.resources.readFile("webui/dist/lib/images/" + name));
 
             if (image == null) {
                 throw Exceptions.newIOException("Unreadable observer image {0}", name);
@@ -5770,7 +5769,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      *         <p>
      *         However, implementers of this interface are strongly encouraged
      *         to make their {@code close} methods idempotent.
-     * @implSpec Releases the view's cached textures, edit attachment and timers. Client-owned renderer, fonts, cursor and storage remain available.
+     * @implSpec Releases the view's cached textures, edit attachment and timers. Client-owned renderer, fonts, cursor and resources remain available.
      */
     @Override
     public void close() {

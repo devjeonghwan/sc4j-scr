@@ -1,28 +1,26 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.portrait;
 
-import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
-import org.fogofwarlabs.sc4j.scr.data.format.dat.PortdataDat;
 import org.fogofwarlabs.sc4j.scr.data.format.text.TblFile;
 import org.fogofwarlabs.sc4j.scr.data.type.PortraitTypeTable;
+import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
 
 /**
- * Loads portrait definitions and directory strings from the installed portrait tables.
- * Portrait players share the returned definition and path tables.
+ * Holds the portrait definitions and directory strings of the installed game data ({@link GameData#getPortraitTypes()},
+ * {@link GameData#getPortraitPaths()}). Portrait players share the returned definition and path tables.
  */
 public final class PortraitTables {
     /**
-     * Creates a {@link PortraitTables} instance from the installed portrait tables.
+     * Creates a {@link PortraitTables} instance from the portrait tables of the installed game data.
      *
-     * @param storage the installed game storage
+     * @param gameData the installed game data
      * @return the created {@link PortraitTables} instance
      * @throws IOException if {@code arr\portdata.dat} or {@code arr\portdata.tbl} is missing or malformed
      */
-    public static @NotNull PortraitTables load(@NotNull CascStorage storage) throws IOException {
-        return new PortraitTables(PortdataDat.createTypeTable(PortdataDat.createSchema().parse(storage.readFile("arr/portdata.dat"))),
-                                  TblFile.parse(storage.readFile("arr/portdata.tbl")));
+    public static @NotNull PortraitTables load(@NotNull GameData gameData) throws IOException {
+        return new PortraitTables(gameData.getPortraitTypes(), gameData.getPortraitPaths());
     }
 
     private final @NotNull PortraitTypeTable portraits;

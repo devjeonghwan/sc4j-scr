@@ -225,11 +225,12 @@ final class InterfaceDataTest {
             Assertions.assertEquals("Pause", text.getButtonText(PAUSE_STRING));
             Assertions.assertEquals("Private", text.getRank(SECOND_RANK));
 
-            ConsoleLayout zerg = ConsoleLayout.load(storage, ZERG_RACE);
+            ScrResourceProvider resources = ScrResourceProvider.borrow(storage);
+            ConsoleLayout zerg = ConsoleLayout.load(resources, ZERG_RACE);
 
             Assertions.assertEquals(ZERG_COMMAND_CARD_X, zerg.getCommandButtons().getControl(FIRST_CONTROL).getX());
 
-            ConsoleLayout terran = ConsoleLayout.load(storage, TERRAN_RACE);
+            ConsoleLayout terran = ConsoleLayout.load(resources, TERRAN_RACE);
 
             Assertions.assertEquals(TERRAN_COMMAND_CARD_X, terran.getCommandButtons().getControl(FIRST_CONTROL).getX());
             Assertions.assertEquals(TERRAN_MINIMAP_X, terran.getMinimap().getControl(FIRST_CONTROL).getX());
