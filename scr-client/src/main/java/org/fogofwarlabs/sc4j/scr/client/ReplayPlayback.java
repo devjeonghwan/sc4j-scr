@@ -10,6 +10,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.Locale;
 import java.util.function.BooleanSupplier;
+import java.util.function.LongToIntFunction;
 
 /**
  * Paces the frames of a game against the host clock through the pacer of the game's replay player ({@link #setPacer}), and tracks seek
@@ -17,8 +18,8 @@ import java.util.function.BooleanSupplier;
  * <p>
  * Replay playback speed only changes how many deterministic game frames run per host second: the game's frame duration paces the frames, a
  * speed below normal lengthens the pacer's tick duration, a speed above normal is the pacer's speed multiplier, and the unlimited speed runs as
- * many frames as the per-render budget allows. Seeking replays frames from the current or restarted state because the simulation
- * has no saved snapshots.
+ * many frames as the per-render budget allows. A seek runs the frames from the current or restarted state, because the simulation has no saved
+ * snapshots; the replay player's seek runs them ({@link ClientSession#requestSeek}).
  * <p>
  * A live game keeps the native frame schedule ({@link #runLiveFrames}): owed time is carried across passes up to the lag limit, a pass runs at
  * most {@value #MAXIMUM_LIVE_FRAMES_PER_PASS} frames, and a frame that waits for a missing turn keeps its time.
@@ -109,6 +110,7 @@ public final class ReplayPlayback {
 
     private long seekTarget;
     private boolean seekRestartPending;
+    private boolean seekStartPending;
 
     /**
      * Creates a {@link ReplayPlayback} instance without a pacer and without a pending seek.
@@ -125,6 +127,7 @@ public final class ReplayPlayback {
 
         this.seekTarget         = NO_PENDING_SEEK_TARGET;
         this.seekRestartPending = false;
+        this.seekStartPending   = false;
     }
 
     /**
@@ -204,37 +207,39 @@ public final class ReplayPlayback {
             return frame.getAsBoolean() ? 1 : 0;
         }
 
-        this.configure(current, OwedTimePolicy.ONE_TICK, SimulationPacer.DEFAULT_MAXIMUM_TICKS_PER_UPDATE, false);
-        this.setTickDuration(current, frameDurationMilliseconds, SLOWDOWNS[this.speedIndex]);
-        current.setSpeed(SPEEDS[this.speedIndex]);
+        this.configureSpeed(current, frameDurationMilliseconds);
 
         return current.update(this.takeElapsedMilliseconds(elapsedSeconds), frame);
     }
 
     /**
-     * Runs the game loops of a paused replay through the pacer: at the playback speed as frames run ({@link #runDueFrames}), at the unlimited
-     * speed {@value #UNLIMITED_PAUSED_LOOPS_PER_PASS} per pass. Without a pacer one loop runs.
+     * Runs the game loops of a paused replay through the update of its replay player, which paces them by the pacer: at the playback speed as
+     * frames run ({@link #runDueFrames}), at the unlimited speed {@value #UNLIMITED_PAUSED_LOOPS_PER_PASS} per pass. The update gets the whole
+     * milliseconds of the host time, none at the unlimited speed; without a pacer it gets none.
      *
      * @param elapsedSeconds            the host time since the previous call
      * @param frameDurationMilliseconds the game's frame duration
-     * @param loop                      runs one paused game loop: {@code true} if it ran, {@code false} if the pass stops
+     * @param update                    updates the paused replay player ({@link ClientSession#updatePausedReplay}) with host time in
+     *                                  milliseconds and returns the loops that ran
      * @return the loops that ran
      */
-    int runPausedLoops(double elapsedSeconds, int frameDurationMilliseconds, @NotNull BooleanSupplier loop) {
-        if (!this.isUnlimited()) {
-            return this.runDueFrames(elapsedSeconds, frameDurationMilliseconds, loop);
-        }
-
+    int runPausedLoops(double elapsedSeconds, int frameDurationMilliseconds, @NotNull LongToIntFunction update) {
         SimulationPacer current = this.pacer;
 
         if (current == null) {
-            return loop.getAsBoolean() ? 1 : 0;
+            return update.applyAsInt(0);
         }
 
-        this.configure(current, current.getOwedTimePolicy(), UNLIMITED_PAUSED_LOOPS_PER_PASS, true);
-        current.setSpeed(SimulationPacer.NORMAL_SPEED);
+        if (this.isUnlimited()) {
+            this.configure(current, current.getOwedTimePolicy(), UNLIMITED_PAUSED_LOOPS_PER_PASS, true);
+            current.setSpeed(SimulationPacer.NORMAL_SPEED);
 
-        return current.update(0, loop);
+            return update.applyAsInt(0);
+        }
+
+        this.configureSpeed(current, frameDurationMilliseconds);
+
+        return update.applyAsInt(this.takeElapsedMilliseconds(elapsedSeconds));
     }
 
     /**
@@ -334,6 +339,19 @@ public final class ReplayPlayback {
     }
 
     /**
+     * Sets the paced playback at the current speed on the pacer: one frame due at a time, its tick duration the game's frame duration times the
+     * speed's slowdown, its speed multiplier the speed's.
+     *
+     * @param current                   the pacer
+     * @param frameDurationMilliseconds the game's frame duration
+     */
+    private void configureSpeed(@NotNull SimulationPacer current, int frameDurationMilliseconds) {
+        this.configure(current, OwedTimePolicy.ONE_TICK, SimulationPacer.DEFAULT_MAXIMUM_TICKS_PER_UPDATE, false);
+        this.setTickDuration(current, frameDurationMilliseconds, SLOWDOWNS[this.speedIndex]);
+        current.setSpeed(SPEEDS[this.speedIndex]);
+    }
+
+    /**
      * Sets the game's frame duration times a speed's slowdown as the pacer's tick duration when it changed.
      *
      * @param current                   the pacer
@@ -364,7 +382,8 @@ public final class ReplayPlayback {
     }
 
     /**
-     * Requests playback to reach a completed frame. Earlier frames restart the replay first.
+     * Requests playback to reach a completed frame. Earlier frames restart the replay first. The request replaces a pending seek and starts
+     * anew on the replay player ({@link #takeSeekStart()}).
      *
      * @param targetFrame    the completed frame to reach, clamped at {@code 0}
      * @param completedFrame the currently completed frame
@@ -372,6 +391,7 @@ public final class ReplayPlayback {
     void requestSeek(long targetFrame, long completedFrame) {
         this.seekTarget         = Math.max(0, targetFrame);
         this.seekRestartPending = this.seekTarget < completedFrame;
+        this.seekStartPending   = true;
     }
 
     /**
@@ -409,11 +429,25 @@ public final class ReplayPlayback {
     }
 
     /**
+     * Consumes the pending start of a requested seek, which the replay player then runs ({@link ClientSession#requestSeek}).
+     *
+     * @return {@code true} if a requested seek has not yet been started on the replay player, {@code false} otherwise
+     */
+    boolean takeSeekStart() {
+        boolean start = this.seekStartPending;
+
+        this.seekStartPending = false;
+
+        return start;
+    }
+
+    /**
      * Ends the pending seek.
      */
     void finishSeek() {
         this.seekTarget         = NO_PENDING_SEEK_TARGET;
         this.seekRestartPending = false;
+        this.seekStartPending   = false;
         this.resetClock();
     }
 }

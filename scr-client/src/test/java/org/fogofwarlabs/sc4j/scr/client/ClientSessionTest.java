@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.client;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.json.JsonReader;
+import org.fogofwarlabs.sc4j.engine.session.SimulationPacer;
 import org.fogofwarlabs.sc4j.scr.client.world.ClientCamera;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
@@ -49,9 +50,9 @@ import java.util.*;
 
 /**
  * Verifies that a client session inspects synthetic replay inputs without executing them, retains startup and frame failures, restarts installed
- * replays with their camera and vision, starts a replay at the first human start location and at the viewer's speed setting, plays alike whatever
- * the audio set and seeks, reports command errors and notifications of live games, writes the replay of a stopped live game, ends an EUD replay at
- * its EUD failure and resumes saved games.
+ * replays with their camera and vision, starts a replay at the first human start location and at the viewer's speed setting, runs the paused
+ * viewer's held loops, plays alike whatever the audio set and seeks, reports command errors and notifications of live games, writes the replay of a
+ * stopped live game, ends an EUD replay at its EUD failure and resumes saved games.
  */
 @RequiresInstallation
 final class ClientSessionTest {
@@ -238,7 +239,8 @@ final class ClientSessionTest {
     private static final int PLAYED_FRAMES = 2000;
     private static final int SWITCH_FRAME = 1000;
     /**
-     * The seek targets as fractions of the replay's frames: two thirds, back to one third, forward to one half and back to one quarter.
+     * The seek and step targets as fractions of the replay's frames: a seek to two thirds, back to one third, steps to one half, muted steps
+     * from the start to one quarter and a seek to one half.
      */
     private static final int TWO_THIRDS_MULTIPLIER = 2;
     private static final int THIRD_DIVISOR = 3;
@@ -263,6 +265,11 @@ final class ClientSessionTest {
      * The frames after the viewer's Play until its Replay Speed command ran: the next turn step sends it and the one after runs it.
      */
     private static final int REPLAY_SPEED_COMMAND_FRAMES = 4;
+    /**
+     * The frame the viewer pauses the replay at, and the held paused game loops one update of the paused viewer runs.
+     */
+    private static final int PAUSE_FRAME = 24;
+    private static final int PAUSED_LOOPS = 8;
     /**
      * The screen top-left corners centered on the start location in the screen width and the 383-row play view, and with the tall screen clamped
      * to the map.
@@ -390,6 +397,22 @@ final class ClientSessionTest {
     private static void advanceToFrame(@NotNull ClientSession session, long frame, boolean audible) {
         while (session.getLastCompletedFrame() < frame && session.stepFrame(audible)) {
         }
+    }
+
+    /**
+     * Seeks the replay forward to a frame through the seek of its replay player, one seek budget per update, as the viewer does.
+     *
+     * @param session the playback session
+     * @param frame   the target frame
+     */
+    private static void seekToFrame(@NotNull ClientSession session, long frame) {
+        session.requestSeek(frame);
+
+        while (session.isSeeking() && session.updateSeek() > 0) {
+        }
+
+        Assertions.assertFalse(session.isSeeking(), session.getStatus());
+        Assertions.assertEquals(frame, session.getLastCompletedFrame(), session.getStatus());
     }
 
     /**
@@ -658,7 +681,10 @@ final class ClientSessionTest {
             Assertions.assertFalse(session.isFinished());
             Assertions.assertFalse(session.canStep());
             Assertions.assertFalse(session.stepFrame(false));
-            Assertions.assertFalse(session.stepPausedReplay());
+
+            session.setReplayPaused(true);
+
+            Assertions.assertEquals(0, session.updatePausedReplay(0, () -> true));
             Assertions.assertNull(session.getFailureBoundary(), session.getStatus());
             Assertions.assertEquals(STALE_RESTART_GAME_FRAME, session.getLastCompletedFrame());
         }
@@ -1108,6 +1134,49 @@ final class ClientSessionTest {
     }
 
     /**
+     * The paused viewer runs held paused game loops at the pace of the replay player without completing a frame; a gate that resumes the
+     * playback or refuses a loop stops the update.
+     */
+    @Test
+    void update_paused_replay_should_run_held_loops_until_the_gate_stops_them() throws IOException {
+        Path replay = GameTestResources.getPath(GameTestResources.REPLAY_PVP_FORTRESS);
+
+        try (ClientSession session = ClientSession.load(ExternalInput.INSTALLATION.getPath(), replay)) {
+            session.getCamera().setViewportSize(PLAYBACK_VIEWPORT_WIDTH, PLAYBACK_VIEWPORT_HEIGHT);
+            session.startReplay();
+            advanceToFrame(session, PAUSE_FRAME, false);
+
+            Assertions.assertEquals(0, session.updatePausedReplay(0, () -> true), "A playing replay runs no paused loop.");
+
+            session.setReplayPaused(true);
+
+            SimulationPacer pacer = session.getPacer();
+
+            Assertions.assertNotNull(pacer);
+
+            long loopsMilliseconds = (long) pacer.getTickRate().getMilliseconds() * PAUSED_LOOPS;
+            int[] gateCalls = {0};
+
+            Assertions.assertEquals(PAUSED_LOOPS, session.updatePausedReplay(loopsMilliseconds, () -> true), session.getStatus());
+            Assertions.assertEquals(PAUSE_FRAME, session.getLastCompletedFrame());
+            Assertions.assertEquals(PAUSE_FRAME, session.getGame().getCurrentFrame());
+            Assertions.assertEquals(1, session.updatePausedReplay(loopsMilliseconds, () -> {
+                if (++gateCalls[0] > 1) {
+                    session.setReplayPaused(false);
+                }
+
+                return true;
+            }), session.getStatus());
+
+            session.setReplayPaused(true);
+
+            Assertions.assertEquals(0, session.updatePausedReplay(loopsMilliseconds, () -> false), session.getStatus());
+            Assertions.assertNull(session.getFailureBoundary(), session.getStatus());
+            Assertions.assertEquals(PAUSE_FRAME, session.getLastCompletedFrame());
+        }
+    }
+
+    /**
      * The audio set switches the sound files (classic {@code SD/sound/} versus remastered {@code sound/}) without touching the simulation.
      */
     @Test
@@ -1138,8 +1207,8 @@ final class ClientSessionTest {
     }
 
     /**
-     * Playback speed and seeking cannot change replay results: muted forward seeks, backward seeks through a session restart and ordinary
-     * stepping reach the same final frame and RNG state.
+     * Playback speed and seeking cannot change replay results: forward seeks of the replay player, backward seeks through a session restart,
+     * muted fast forward and ordinary stepping reach the same final frame and RNG state.
      */
     @Test
     void seeking_and_muted_fast_forward_reach_same_final_state() throws Exception {
@@ -1164,12 +1233,13 @@ final class ClientSessionTest {
 
             long total = session.getReplay().getHeader().getFrames();
 
-            advanceToFrame(session, total * TWO_THIRDS_MULTIPLIER / THIRD_DIVISOR, false);
+            seekToFrame(session, total * TWO_THIRDS_MULTIPLIER / THIRD_DIVISOR);
             session.reset();
-            advanceToFrame(session, total / THIRD_DIVISOR, false);
+            seekToFrame(session, total / THIRD_DIVISOR);
             advanceToFrame(session, total / HALF_DIVISOR, true);
             session.reset();
             advanceToFrame(session, total / QUARTER_DIVISOR, false);
+            seekToFrame(session, total / HALF_DIVISOR);
 
             while (session.stepFrame(true)) {
             }

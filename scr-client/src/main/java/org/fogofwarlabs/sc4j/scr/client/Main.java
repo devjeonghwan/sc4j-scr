@@ -163,6 +163,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.*;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 import java.util.function.IntBinaryOperator;
 import java.util.function.IntPredicate;
 
@@ -334,8 +335,6 @@ public final class Main {
     private static final @NotNull String WINDOW_TITLE = "SC4J";
 
     private static final long ASSET_WARNING_NANOSECONDS = 7_000L * 1_000_000L;
-
-    private static final long SEEK_BUDGET_NANOSECONDS = 50_000_000L;
 
     private static final long PLAYBACK_BUDGET_NANOSECONDS = 30_000_000L;
 
@@ -3272,21 +3271,21 @@ public final class Main {
                     this.restartAtStartScreen();
                 } catch (IOException | RuntimeException exception) {
                     this.errorMessage = "Seek restart failed: " + exception.getMessage();
+                    this.requireSession().cancelSeek();
                     this.playback.finishSeek();
 
                     return;
                 }
             }
 
-            long deadline = System.nanoTime() + SEEK_BUDGET_NANOSECONDS;
-
-            while (this.requireSession().getLastCompletedFrame() < seekTarget && System.nanoTime() < deadline) {
-                if (!this.requireSession().stepFrame(false)) {
-                    break;
-                }
+            // The replay player runs the seek's frames within its seek budget per update; a seek back runs forward from the restart.
+            if (this.playback.takeSeekStart()) {
+                this.requireSession().requestSeek(seekTarget);
             }
 
-            if (this.requireSession().getLastCompletedFrame() >= seekTarget || !this.requireSession().canStep()) {
+            this.requireSession().updateSeek();
+
+            if (!this.requireSession().isSeeking()) {
                 this.playback.finishSeek();
             }
 
@@ -3513,9 +3512,11 @@ public final class Main {
     }
 
     /**
-     * Runs the game loops of a paused replay that are due at the playback speed, without frames ({@link ClientSession#stepPausedReplay()}),
-     * through the pacer of the replay player ({@link ReplayPlayback#runPausedLoops}): their turn steps run the viewer's controls, which may
-     * continue the playback. Unpaced playback runs one loop per update.
+     * Runs the game loops of a paused replay that are due at the playback speed, without frames, through the update of the replay player
+     * ({@link ClientSession#updatePausedReplay}) paced by its pacer ({@link ReplayPlayback#runPausedLoops}): their turn steps run the viewer's
+     * controls, which may continue the playback. Before each loop the gate gives the player the viewer's pause, as the start of each update does,
+     * so a loop that continued the playback ends the update; the gate also stops it once the playback budget is spent. Unpaced playback runs one
+     * loop per update.
      *
      * @param elapsedSeconds the host time since the previous update
      */
@@ -3526,10 +3527,15 @@ public final class Main {
             return;
         }
 
+        ClientSession current = this.requireSession();
         long deadline = System.nanoTime() + PLAYBACK_BUDGET_NANOSECONDS;
+        BooleanSupplier tickGate = () -> {
+            current.setReplayPaused(!this.playing);
 
-        this.playback.runPausedLoops(elapsedSeconds, this.requireSession().getFrameDuration(),
-                                     () -> !this.playing && System.nanoTime() < deadline && this.requireSession().stepPausedReplay());
+            return System.nanoTime() < deadline;
+        };
+
+        this.playback.runPausedLoops(elapsedSeconds, current.getFrameDuration(), elapsed -> current.updatePausedReplay(elapsed, tickGate));
     }
 
     /**

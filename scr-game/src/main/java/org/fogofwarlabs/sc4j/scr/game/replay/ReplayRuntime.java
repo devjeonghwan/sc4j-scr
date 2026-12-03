@@ -30,6 +30,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 
 /**
  * Owns one fresh offline replay startup attempt and its retained partial world. A failed phase is terminal; callers must
@@ -40,6 +41,33 @@ public final class ReplayRuntime {
     private static final int CONSOLE_WIDTH = 640;
     private static final int PALETTE_ENTRY_BYTES = 4;
     private static final int STARTUP_PHASE_COUNT = 2;
+
+    /**
+     * The seek frame while no seek runs.
+     */
+    private static final long NO_SEEK_FRAME = -1;
+
+    /**
+     * Runs the host display update of each game loop that a requested seek of the replay player runs ({@link #requestSeek}), as a game loop
+     * with a frame does after its tick ({@link #runTick()}).
+     */
+    private final class SeekDisplay implements ReplayPlayer.Listener {
+        /**
+         * Called after each tick a seek runs on its way to the target: the playback reached {@link ReplayPlayer#getTick()} of the ticks from
+         * the first tick of the seek's run up to the target.
+         * <p>
+         * Runs the host display update of the loop's frame at the frame's host uptime clock, unless the loop ended the game.
+         *
+         * @param player     the player
+         * @param firstTick  the tick the seek's run started at: the playback's tick, the tick a seek back restored, or the replay's start tick
+         *                   after a restart
+         * @param targetTick the tick the seek brings the playback to
+         */
+        @Override
+        public void onSeekProgress(@NotNull ReplayPlayer player, int firstTick, int targetTick) {
+            ReplayRuntime.this.updateSeekDisplay();
+        }
+    }
 
     /**
      * Creates a {@link ReplayRuntime} instance for a live game whose command stream grows while it runs.
@@ -330,6 +358,11 @@ public final class ReplayRuntime {
     private @Nullable ReplayCommandExecutor commandExecutor;
 
     /**
+     * The frame the running seek brings the last completed frame to ({@link #requestSeek}), or {@link #NO_SEEK_FRAME} while none runs.
+     */
+    private long seekFrame;
+
+    /**
      * Creates a {@link ReplayRuntime} instance with the actual ordered map constructors. Construction alone does not enable
      * command execution.
      *
@@ -430,6 +463,8 @@ public final class ReplayRuntime {
         this.frameRunner     = null;
         this.display         = null;
         this.commandExecutor = null;
+
+        this.seekFrame = NO_SEEK_FRAME;
     }
 
     /**
@@ -496,6 +531,14 @@ public final class ReplayRuntime {
      */
     public @Nullable ReplayPlayer getPlayer() {
         return this.player;
+    }
+
+    /**
+     * @return {@code true} if a seek of replay playback runs ({@link #requestSeek}), which the updates go on with until the last completed frame
+     *         reaches the seek's frame or the replay ends, {@code false} otherwise
+     */
+    public boolean isSeeking() {
+        return this.player != null && this.player.isSeeking();
     }
 
     /**
@@ -797,6 +840,7 @@ public final class ReplayRuntime {
 
             if (!this.playback) {
                 this.player = replaySession.createPlayer(simulation);
+                this.player.addListener(new SeekDisplay());
             }
 
             this.simulation = simulation;
@@ -858,8 +902,9 @@ public final class ReplayRuntime {
     public boolean runTick() {
         ReplaySession current = this.session;
         ReplayPlayer driver = this.player;
+        ReplayDisplay currentDisplay = this.display;
 
-        if (current == null || driver == null || this.display == null || this.failure != null) {
+        if (current == null || driver == null || currentDisplay == null || this.failure != null) {
             throw Exceptions.newIllegalStateException("Replay execution requires successfully completed startup.");
         }
 
@@ -874,8 +919,7 @@ public final class ReplayRuntime {
                 return false;
             }
 
-            this.phase = "replay display frame";
-            this.display.update(current.getHostTick(), false, this.colorCycling, 0, 0);
+            this.runDisplayFrame(current, currentDisplay);
             this.phase = "running";
 
             return true;
@@ -907,14 +951,17 @@ public final class ReplayRuntime {
     }
 
     /**
-     * Runs a game loop of replay playback while the viewer's playback is paused: a held paused tick of the replay player
-     * ({@link ReplayPlayer#runPausedTick()}), whose turn step runs without a frame. A finished replay's paused loops go on, so its viewer's
-     * controls still run. A failed call retains its partial state and prevents subsequent attempts.
+     * Starts a forward seek of replay playback to a frame, which the updates run ({@link #update}): the replay player runs the game loops for at
+     * most its seek budget per update ({@link ReplayPlayer#requestSeek}), each followed by its host display update, as {@link #runTick()} runs
+     * it. A game loop completes at most one frame, and none while the trigger phase gate (Pause Game) holds the frame, so the player is asked for
+     * as many ticks as frames remain, and again for the frames still missing once those ticks ran. The seek ends when the last completed frame
+     * reaches the frame or the replay ends. A frame at or before the last completed frame starts none; a seek back needs a runtime restarted at
+     * the replay's start first.
      *
-     * @return {@code true} if the loop ran, {@code false} otherwise (the game ended)
+     * @param frame the frame to reach, clamped to the replay's frame count
      * @throws IllegalStateException if startup is incomplete, an earlier call failed or the runtime runs a live game
      */
-    public boolean stepPaused() {
+    public void requestSeek(long frame) {
         ReplaySession current = this.session;
         ReplayPlayer driver = this.player;
 
@@ -923,15 +970,75 @@ public final class ReplayRuntime {
         }
 
         if (this.initialization.isLive()) {
-            throw Exceptions.newIllegalStateException("Only replay playback runs game loops without a frame.");
+            throw Exceptions.newIllegalStateException("Only replay playback seeks.");
         }
 
-        try {
-            this.phase = "replay paused game loop";
+        this.cancelSeek();
+
+        this.seekFrame = Math.min(frame, this.replay.getHeader().getFrames());
+        this.requestSeekTicks(current, driver);
+    }
+
+    /**
+     * Ends a seek of replay playback where it is ({@link ReplayPlayer#cancelSeek()}); without one nothing changes.
+     */
+    public void cancelSeek() {
+        this.seekFrame = NO_SEEK_FRAME;
+
+        if (this.player != null) {
+            this.player.cancelSeek();
+        }
+    }
+
+    /**
+     * Updates the replay player of replay playback while a seek runs ({@link #requestSeek}) or the viewer's playback is paused, through the
+     * player's update with a gate ({@link ReplayPlayer#update(long, BooleanSupplier)}): the game loops of the seek for at most the player's seek
+     * budget, each with a frame and its host display update, or the held paused ticks that the elapsed time allows at the pace of the player's
+     * pacer, whose turn steps run without a frame. The update asks the gate before each loop and stops at the first loop it refuses, when the
+     * playback resumes or at the replay's end; a finished replay's paused loops go on, so its viewer's controls still run. Each loop the gate
+     * lets run starts with no executed commands, as {@link #runTick()} does. A seek whose ticks ran short of its frame asks the player for the
+     * frames still missing ({@link #requestSeek}). A failed call retains its partial state and prevents subsequent attempts.
+     *
+     * @param elapsedMilliseconds the host time since the last update in milliseconds
+     * @param tickGate            asked before each loop: {@code true} if the loop may run, {@code false} if the update stops
+     * @return the game loops that ran
+     * @throws IllegalStateException if startup is incomplete, an earlier call failed, the runtime runs a live game, or the playback neither seeks
+     *                               nor is paused
+     */
+    public int update(long elapsedMilliseconds, @NotNull BooleanSupplier tickGate) {
+        ReplaySession current = this.session;
+        ReplayPlayer driver = this.player;
+
+        if (current == null || driver == null || this.failure != null) {
+            throw Exceptions.newIllegalStateException("Replay execution requires successfully completed startup.");
+        }
+
+        if (this.initialization.isLive()) {
+            throw Exceptions.newIllegalStateException("Only replay playback seeks and runs game loops without a frame.");
+        }
+
+        if (!driver.isSeeking() && !driver.isPaused()) {
+            throw Exceptions.newIllegalStateException("The replay player is updated while it seeks or its playback is paused.");
+        }
+
+        BooleanSupplier loopGate = () -> {
+            if (!tickGate.getAsBoolean()) {
+                return false;
+            }
 
             current.clearExecutedCommands();
 
-            boolean ran = driver.runPausedTick() && this.getGame().getEnd() == null;
+            return true;
+        };
+
+        try {
+            this.phase = driver.isSeeking() ? "replay game frame" : "replay paused game loop";
+
+            int ran = driver.update(elapsedMilliseconds, loopGate);
+
+            if (this.seekFrame != NO_SEEK_FRAME && !driver.isSeeking()) {
+                this.requestSeekTicks(current, driver);
+            }
 
             this.phase = "running";
 
@@ -955,5 +1062,55 @@ public final class ReplayRuntime {
         if (driver != null && driver.getPacer().getTickRate().getMilliseconds() != duration) {
             driver.getPacer().setTickRate(timing.getTickRate());
         }
+    }
+
+    /**
+     * Asks the replay player for as many seek ticks as frames remain up to the seek's frame ({@link #requestSeek}); once the last completed frame
+     * reached it or the game ended, the seek ends instead.
+     *
+     * @param current the replay session
+     * @param driver  the replay player
+     */
+    private void requestSeekTicks(@NotNull ReplaySession current, @NotNull ReplayPlayer driver) {
+        long frames = this.seekFrame - current.getLastCompletedFrame();
+
+        if (frames <= 0 || current.isEnded()) {
+            this.seekFrame = NO_SEEK_FRAME;
+
+            return;
+        }
+
+        try {
+            driver.requestSeek(Math.toIntExact(driver.getTick() + frames));
+        } catch (IOException exception) {
+            // A seek forward restores and restarts nothing.
+            throw Exceptions.newUncheckedIOException(exception);
+        }
+    }
+
+    /**
+     * Runs the host display update of the game loop that a seek ran last ({@link #runDisplayFrame}), unless the loop ended the game.
+     */
+    private void updateSeekDisplay() {
+        ReplaySession current = this.session;
+        ReplayDisplay currentDisplay = this.display;
+
+        if (current == null || currentDisplay == null || this.getGame().getEnd() != null) {
+            return;
+        }
+
+        this.runDisplayFrame(current, currentDisplay);
+        this.phase = "replay game frame";
+    }
+
+    /**
+     * Runs the host display update of the game loop that ran last at its frame's host uptime clock ({@link ReplaySession#getHostTick()}).
+     *
+     * @param current        the replay session
+     * @param currentDisplay the host display
+     */
+    private void runDisplayFrame(@NotNull ReplaySession current, @NotNull ReplayDisplay currentDisplay) {
+        this.phase = "replay display frame";
+        currentDisplay.update(current.getHostTick(), false, this.colorCycling, 0, 0);
     }
 }

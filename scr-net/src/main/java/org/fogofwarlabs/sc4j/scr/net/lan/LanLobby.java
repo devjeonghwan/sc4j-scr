@@ -2497,7 +2497,8 @@ public final class LanLobby {
 
     /**
      * Opens the ready room of a network game (from the room's setup): briefing state {@link #BRIEFING_RUNNING}, every
-     * ready flag clear, and the own turns topped up. The turn stream goes on through the room ({@link #updateBriefing()}).
+     * ready flag clear, and the own turns in transit topped up to {@link #TURNS_IN_TRANSIT} with ready room turns, without receiving
+     * ({@link TurnExchange#sendMissingTurns}). The turn stream goes on through the room ({@link #updateBriefing()}).
      *
      * @throws IllegalStateException if the lobby's game has not started
      */
@@ -2510,7 +2511,7 @@ public final class LanLobby {
         Arrays.fill(this.briefingReady, false);
         this.readyQueued = false;
 
-        this.topUpBriefingTurns();
+        this.briefingTurns.sendMissingTurns(TURNS_IN_TRANSIT);
     }
 
     /**
@@ -2854,15 +2855,6 @@ public final class LanLobby {
         }
 
         this.pendingSlots[PlayerSlots.getPlayerIndex(destinationSlot)] = true;
-    }
-
-    /**
-     * Tops the own turns in transit up to {@link #TURNS_IN_TRANSIT} (out of the game) with ready room turns ({@link #takeBriefingTurn()}).
-     */
-    private void topUpBriefingTurns() {
-        while (this.turnTransport.getTurnsInTransit() < TURNS_IN_TRANSIT) {
-            this.turnTransport.sendTurn(this.takeBriefingTurn());
-        }
     }
 
     /**

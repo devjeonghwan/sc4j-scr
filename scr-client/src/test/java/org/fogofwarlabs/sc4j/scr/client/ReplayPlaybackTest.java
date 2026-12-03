@@ -9,6 +9,8 @@ import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
+import java.util.function.LongToIntFunction;
+
 /**
  * Verifies the replay viewer's playback speeds, the frames the replay player's pacer runs at a speed, the live frame pacing on the same pacer
  * with its catch-up after a slow pass or a turn wait, and its seek requests, seek options and Replay Seek command checks.
@@ -192,10 +194,29 @@ final class ReplayPlaybackTest {
 
     @Test
     void run_paused_loops_should_run_one_loop_per_pass_at_unlimited_speed() {
-        ReplayPlayback playback = createPaced(ReplayPlayback.parseSpeed("max"));
+        ReplayPlayback playback = new ReplayPlayback(ReplayPlayback.parseSpeed("max"));
+        SimulationPacer pacer = new SimulationPacer(TickRate.DEFAULT);
 
-        Assertions.assertEquals(1, playback.runPausedLoops(0, FASTEST_FRAME_DURATION, () -> true));
-        Assertions.assertEquals(1, playback.runPausedLoops(FRAME_SECONDS, FASTEST_FRAME_DURATION, () -> true));
+        playback.setPacer(pacer);
+
+        LongToIntFunction update = elapsed -> pacer.update(elapsed, () -> true);
+
+        Assertions.assertEquals(1, playback.runPausedLoops(0, FASTEST_FRAME_DURATION, update));
+        Assertions.assertEquals(1, playback.runPausedLoops(FRAME_SECONDS, FASTEST_FRAME_DURATION, update));
+    }
+
+    @Test
+    void run_paused_loops_should_pace_the_update_at_the_playback_speed() {
+        ReplayPlayback playback = new ReplayPlayback(ReplayPlayback.getNormalSpeedIndex());
+        SimulationPacer pacer = new SimulationPacer(TickRate.DEFAULT);
+
+        playback.setPacer(pacer);
+
+        LongToIntFunction update = elapsed -> pacer.update(elapsed, () -> true);
+
+        Assertions.assertEquals(1, playback.runPausedLoops(FRAME_SECONDS, FASTEST_FRAME_DURATION, update));
+        Assertions.assertEquals(0, playback.runPausedLoops(SHORT_FRAME_SECONDS, FASTEST_FRAME_DURATION, update));
+        Assertions.assertFalse(pacer.isUnpaced());
     }
 
     @Test
@@ -325,6 +346,27 @@ final class ReplayPlaybackTest {
         playback.finishSeek();
 
         Assertions.assertEquals(-1, playback.getSeekTarget());
+    }
+
+    @Test
+    void take_seek_start_should_report_each_requested_seek_once() {
+        ReplayPlayback playback = new ReplayPlayback(ReplayPlayback.getNormalSpeedIndex());
+
+        Assertions.assertFalse(playback.takeSeekStart());
+
+        playback.requestSeek(FORWARD_SEEK_TARGET, COMPLETED_FRAME);
+
+        Assertions.assertTrue(playback.takeSeekStart());
+        Assertions.assertFalse(playback.takeSeekStart());
+
+        playback.requestSeek(NEGATIVE_SEEK_TARGET, COMPLETED_FRAME);
+
+        Assertions.assertTrue(playback.takeSeekStart());
+
+        playback.requestSeek(FORWARD_SEEK_TARGET, COMPLETED_FRAME);
+        playback.finishSeek();
+
+        Assertions.assertFalse(playback.takeSeekStart());
     }
 
     @Test

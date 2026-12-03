@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.replay;
 
+import org.fogofwarlabs.sc4j.engine.session.ReplayPlayer;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.core.test.golden.GoldenValues;
@@ -40,8 +41,8 @@ import java.util.List;
 
 /**
  * Checks construction bounds, partial startup, independent replay timing, the independence of the simulation from the host tick spacing, the recorded
- * player colors, complete runs of recorded replays, the start screen of replay playback and of an observer and the end of a replay at an EUD
- * failure or at a stale Restart Game command.
+ * player colors, complete runs of recorded replays, the start screen of replay playback and of an observer, a seek across game loops that Pause
+ * Game holds, and the end of a replay at an EUD failure or at a stale Restart Game command.
  */
 final class ReplayRuntimeTest {
     private static final int BROOD_WAR_ENGINE = 1;
@@ -142,6 +143,13 @@ final class ReplayRuntimeTest {
     private static final int LARGE_SCREEN_HEIGHT = 960;
     private static final int WORM_LARGE_START_SCREEN_X = 704;
     private static final int WORM_LARGE_START_SCREEN_Y = 481;
+    /**
+     * The frame a seek brings the replay to, the game loops of the seek before Unpause Game (the first runs its frame and Pause Game, the others
+     * run none), and the most game loops the seek may run.
+     */
+    private static final int SEEK_FRAME = 48;
+    private static final int PAUSED_SEEK_LOOPS = 24;
+    private static final int MAXIMUM_SEEK_LOOPS = 1000;
 
     /**
      * Runs a replay with the given host spacing and records state checkpoints.
@@ -554,6 +562,49 @@ final class ReplayRuntimeTest {
 
             Assertions.assertEquals(profileCheckpoints, runReplayAndReadCheckpoints(gameData, replay, 1));
             Assertions.assertEquals(profileCheckpoints, runReplayAndReadCheckpoints(gameData, replay, WIDE_HOST_TICKS_PER_FRAME));
+        }
+    }
+
+    /**
+     * A game loop that Pause Game holds completes no frame, so the seek asks the replay player again for the frames still missing once the ticks
+     * it asked for ran.
+     */
+    @RequiresInstallation
+    @Test
+    void request_seek_should_reach_the_frame_across_loops_that_pause_game_holds() throws IOException {
+        try (GameData gameData = GameData.load(CascStorage.open(ExternalInput.INSTALLATION.getPath()))) {
+            ReplayRuntime runtime = RunningGameScenario.createRuntime(readReplay(GameTestResources.REPLAY_PVP_FORTRESS), gameData);
+
+            runtime.start(0, 0);
+
+            ReplayPlayer player = runtime.getPlayer();
+            ReplaySession session = runtime.getSession();
+            ScrTriggerContext triggers = runtime.getGame().getTriggerContext();
+
+            Assertions.assertNotNull(player);
+            Assertions.assertNotNull(session);
+            Assertions.assertNotNull(triggers);
+
+            player.setSeekBudget(0);
+            triggers.requestPauseGame();
+            runtime.requestSeek(SEEK_FRAME);
+
+            for (int loop = 0; loop < PAUSED_SEEK_LOOPS; loop++) {
+                Assertions.assertEquals(1, runtime.update(0, () -> true));
+            }
+
+            Assertions.assertEquals(1, session.getLastCompletedFrame());
+            Assertions.assertTrue(runtime.isSeeking());
+
+            triggers.requestUnpauseGame();
+
+            for (int loop = 0; loop < MAXIMUM_SEEK_LOOPS && runtime.isSeeking(); loop++) {
+                runtime.update(0, () -> true);
+            }
+
+            Assertions.assertFalse(runtime.isSeeking());
+            Assertions.assertNull(runtime.getFailure());
+            Assertions.assertEquals(SEEK_FRAME, session.getLastCompletedFrame());
         }
     }
 
