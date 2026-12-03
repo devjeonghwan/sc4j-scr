@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.beaconlink.api.*;
 import org.fogofwarlabs.sc4j.engine.net.lobby.MeshCheck;
 import org.fogofwarlabs.sc4j.net.DatagramLink;
 import org.fogofwarlabs.sc4j.net.GameNetwork;
+import org.fogofwarlabs.sc4j.net.NetworkClock;
 import org.fogofwarlabs.sc4j.net.Reachability;
 import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
 import org.fogofwarlabs.sc4j.net.discovery.JoinRefusal;
@@ -351,12 +352,10 @@ public final class BeaconLinkProvider implements NetworkProvider {
     private final @NotNull LinkNetwork network;
 
     /**
-     * The room list of the game list over the session's room directory, which only searches, created at the first search, and the time its
-     * running search started.
+     * The room list of the game list over the session's room directory, which only searches, created at the first search.
      */
     private final @NotNull LinkRoomDirectory roomDirectory;
     private @Nullable RoomList<LinkParticipant> roomList;
-    private long searchTime;
     private @NotNull List<@NotNull FoundRoom<LinkParticipant>> rooms;
     private @NotNull List<@NotNull FoundRoom<LinkParticipant>> otherRooms;
 
@@ -401,7 +400,6 @@ public final class BeaconLinkProvider implements NetworkProvider {
 
         this.roomDirectory = new LinkRoomDirectory(this.network);
         this.roomList      = null;
-        this.searchTime    = 0L;
         this.rooms         = List.of();
         this.otherRooms    = List.of();
 
@@ -743,7 +741,7 @@ public final class BeaconLinkProvider implements NetworkProvider {
         GameLink game = this.link;
 
         if (game == null) {
-            this.updateSearch(now);
+            this.updateSearch();
         } else if (this.hostedRoom != null) {
             this.updateHostedRoom(game, now);
         } else if (this.joinedRoom != null) {
@@ -866,25 +864,22 @@ public final class BeaconLinkProvider implements NetworkProvider {
     }
 
     /**
-     * Follows the room list of the game list: the first call starts the first search, whose rooms the list takes once it is complete; each later
-     * search starts when the list takes the rooms of the one before ({@link RoomList#update()}), no earlier than a second after that one
-     * started. The session's own rooms are left out; the rooms without a join refusal are the joinable ones, the others are listed apart.
-     *
-     * @param now the current time in milliseconds
+     * Follows the room list of the game list: the first call starts the first search, and the list takes the rooms of each search once it is
+     * complete and starts the next one no earlier than a second after the one before started ({@link RoomList#update()}). The session's own
+     * rooms are left out; the rooms without a join refusal are the joinable ones, the others are listed apart.
      */
-    private void updateSearch(long now) {
+    private void updateSearch() {
         RoomList<LinkParticipant> list = this.roomList;
 
         if (list == null) {
-            list = new RoomList<>(this.roomDirectory);
+            list = new RoomList<>(this.roomDirectory, NetworkClock.SYSTEM, SEARCH_INTERVAL_MILLISECONDS);
 
-            this.roomList   = list;
-            this.searchTime = now - SEARCH_INTERVAL_MILLISECONDS;
+            this.roomList = list;
         }
 
         this.roomDirectory.poll();
 
-        if (now - this.searchTime < SEARCH_INTERVAL_MILLISECONDS || !list.update()) {
+        if (!list.update()) {
             return;
         }
 
@@ -903,7 +898,6 @@ public final class BeaconLinkProvider implements NetworkProvider {
             }
         }
 
-        this.searchTime = now;
         this.rooms      = List.copyOf(joinable);
         this.otherRooms = List.copyOf(other);
     }
@@ -1124,10 +1118,11 @@ public final class BeaconLinkProvider implements NetworkProvider {
     }
 
     /**
-     * Takes the host's member list as the whole truth: gives each listed member the address the host gives it and opens a new channel to a
-     * member whose channel closed. In the lobby the listed members other than this joiner and the host are the peers of the game's mesh check
-     * ({@link MeshCheck#setPeers}): the ones no longer listed are disconnected, and each new one is connected on its own
-     * ({@link #connectMember}). A started game keeps its members until it reports their departure and keeps a member it lists anew.
+     * Takes the host's member list as the whole truth: gives each listed member the address the host gives it. In the lobby the listed members
+     * other than this joiner and the host are the peers of the game's mesh check ({@link MeshCheck#setPeers}): the ones no longer listed are
+     * disconnected, a known one whose channel closed or whose connect the overlay refused is connected again, and each new one is connected on
+     * its own ({@link #connectMember}). A started game keeps its members until it reports their departure, opens a new channel to a member whose
+     * channel closed and keeps a member it lists anew.
      *
      * @param game    the game link
      * @param members the members with their addresses
@@ -1140,14 +1135,23 @@ public final class BeaconLinkProvider implements NetworkProvider {
 
         if (!this.gameRunning) {
             for (LinkParticipant known : this.book.getParticipants()) {
-                if (!known.equals(host) && !members.containsKey(known)) {
+                if (known.equals(host)) {
+                    continue;
+                }
+
+                if (!members.containsKey(known)) {
                     LOGGER.info("BEACON.LINK MEMBER LEFT: " + known);
                     this.book.remove(known);
+                } else if (!peers.contains(known)) {
+                    peers.add(known);
                 }
             }
 
             peers.removeIf(peer -> !members.containsKey(peer));
-            game.mesh.setPeers(peers);
+
+            if (!game.mesh.setPeers(peers)) {
+                LOGGER.warning("BEACON.LINK CHANNELS NOT REOPENED: " + game.mesh.getRefusedPeers());
+            }
         }
 
         for (Map.Entry<LinkParticipant, InetSocketAddress> member : members.entrySet()) {
@@ -1159,7 +1163,9 @@ public final class BeaconLinkProvider implements NetworkProvider {
             }
 
             if (member.getValue().equals(current)) {
-                this.reopenChannel(participant);
+                if (this.gameRunning) {
+                    this.reopenChannel(participant);
+                }
             } else if (current == null && this.gameRunning) {
                 this.addParticipant(participant, member.getValue());
             } else if (current == null) {
@@ -1203,7 +1209,7 @@ public final class BeaconLinkProvider implements NetworkProvider {
     }
 
     /**
-     * Opens a new channel to a member whose channel closed.
+     * Opens a new channel to a member of a started game whose channel closed.
      *
      * @param participant the member
      */

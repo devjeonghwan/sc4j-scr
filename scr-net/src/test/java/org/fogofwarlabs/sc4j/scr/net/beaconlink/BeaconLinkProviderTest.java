@@ -453,6 +453,33 @@ final class BeaconLinkProviderTest {
     }
 
     @Test
+    void lobby_joiner_opens_a_new_channel_to_a_member_whose_channel_closed() throws Exception {
+        try (ClientScenario link = new ClientScenario()) {
+            SessionIdentity identity = ClientScenario.createIdentity("1.0.0");
+            PeerSocket node = link.openNode(ClientScenario.createNodeConfiguration());
+            List<BeaconLinkProvider> providers = new ArrayList<>();
+            BeaconLinkProvider host = openProvider(link, node, identity, providers);
+
+            host.setGame(createRecord(GAME_NAME), host.openGameSocket(GameProxySocket.GAME_PORT).getLocalPort());
+
+            BeaconLinkProvider first = joinProvider(link, node, identity, providers);
+            BeaconLinkProvider second = joinProvider(link, node, identity, providers);
+            LinkParticipant secondParticipant = second.getSession().getParticipant();
+            LinkOverlay firstOverlay = first.getSession().getOverlay();
+
+            runProviders(link, providers, () -> isOpen(firstOverlay, secondParticipant), "the first joiner's channel to the second opens");
+
+            ParticipantChannel lost = firstOverlay.getChannel(secondParticipant);
+
+            Assertions.assertNotNull(lost);
+            lost.close();
+            runProviders(link, providers, () -> firstOverlay.getChannel(secondParticipant) != lost && isOpen(firstOverlay, secondParticipant),
+                         "the mesh check of the host's next member list opens a new channel");
+            Assertions.assertEquals(secondParticipant, first.findParticipant(BeaconLinkProvider.getAddress(secondParticipant)));
+        }
+    }
+
+    @Test
     void started_game_keeps_a_member_whose_channel_closed_until_the_game_reports_its_departure() throws Exception {
         try (ClientScenario link = new ClientScenario()) {
             SessionIdentity identity = ClientScenario.createIdentity("1.0.0");

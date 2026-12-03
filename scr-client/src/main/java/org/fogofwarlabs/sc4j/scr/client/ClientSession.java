@@ -85,6 +85,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.LongConsumer;
 import java.util.function.LongSupplier;
@@ -2682,7 +2683,7 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * Executes one replay frame, optionally discarding its sound events, as when seeking or running unpaced: the next tick of the engine game
+     * Executes one replay frame, optionally discarding its sound events, as when running unpaced: the next tick of the engine game
      * session ({@link GameSession#runTick()}). After the tick the session follows the loop it ran ({@link #followLoop}), then the presenter
      * hears the loop ({@link #setFramePresenter}); an exception of the presenter reaches the caller and is no step failure. A stopped or finished
      * game and a missing network player's turn do not complete a frame ({@link #isWaitingForTurns()}).
@@ -2721,30 +2722,134 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * Runs a game loop of the replay while the viewer's playback is paused ({@link ReplayRuntime#stepPaused()}): the replay commands of the current
-     * frame and the turn step, whose received turn runs the viewer's controls, without a frame; after the tick the session follows the loop
-     * ({@link #followLoop}). A finished replay runs paused loops too; a stopped or ended replay and a live game run none.
+     * Runs the game loops of the replay that some host time allows while the viewer's playback is paused, through the update of the replay
+     * player ({@link ReplayRuntime#update}) at the pace of its pacer ({@link #getPacer()}): held paused ticks, each running the replay commands
+     * of the current frame and the turn step, whose received turn runs the viewer's controls, without a frame. The session follows each loop
+     * after its tick ({@link #followLoop}), before the gate is asked for the next one and after the update. The update stops at a loop the gate
+     * refuses, when the playback resumes ({@link #setReplayPaused}, which the gate may call) and at the game's end. A finished replay runs paused
+     * loops too; a stopped or ended replay, a replay whose playback is not paused and a live game run none.
      *
-     * @return {@code true} if the loop ran, {@code false} otherwise
+     * @param elapsedMilliseconds the host time since the last update in milliseconds
+     * @param tickGate            asked before each loop: {@code true} if the loop may run, {@code false} if the update stops
+     * @return the loops that ran
      */
-    public boolean stepPausedReplay() {
+    public int updatePausedReplay(long elapsedMilliseconds, @NotNull BooleanSupplier tickGate) {
         ReplaySession replaySession = this.findReplaySession();
 
-        if (this.closed || this.playbackFailure != null || replaySession == null || replaySession.isEnded()) {
-            return false;
+        if (this.closed || this.playbackFailure != null || replaySession == null || replaySession.isEnded() || !this.replayPaused) {
+            return 0;
         }
+
+        return this.updatePlayer(elapsedMilliseconds, true, tickGate);
+    }
+
+    /**
+     * @return {@code true} if a seek of the replay runs ({@link #requestSeek}), {@code false} otherwise
+     */
+    public boolean isSeeking() {
+        return this.runtime != null && this.runtime.isSeeking();
+    }
+
+    /**
+     * Starts a seek of the replay to a frame, which {@link #updateSeek()} runs ({@link ReplayRuntime#requestSeek}): the game loops up to the frame
+     * run without presentation and their sounds are discarded. Only a seek forward runs; a frame at or before the last completed frame starts
+     * none, so the caller resets the session ({@link #reset()}) before a seek back. A new seek replaces the running one. A session that cannot
+     * step starts none.
+     *
+     * @param frame the frame to reach
+     */
+    public void requestSeek(long frame) {
+        if (!this.canStep()) {
+            return;
+        }
+
+        try {
+            this.requireRuntime().requestSeek(frame);
+        } catch (RuntimeException exception) {
+            this.retainStepFailure(exception);
+        }
+    }
+
+    /**
+     * Runs the game loops of the seek ({@link #requestSeek}) for at most the replay player's seek budget, at least one loop
+     * ({@link ReplayRuntime#update}). The session follows each loop after its tick ({@link #followLoop}) and discards its sounds; nothing
+     * presents the loops. A failed loop ends the seek and is retained as the stopping reason.
+     *
+     * @return the loops that ran
+     */
+    public int updateSeek() {
+        if (!this.isSeeking()) {
+            return 0;
+        }
+
+        if (!this.canStep()) {
+            this.cancelSeek();
+
+            return 0;
+        }
+
+        int ran = this.updatePlayer(0, false, () -> true);
+
+        if (this.playbackFailure != null) {
+            this.cancelSeek();
+        }
+
+        return ran;
+    }
+
+    /**
+     * Ends the seek of the replay where it is ({@link ReplayRuntime#cancelSeek()}), so that no later update runs its loops; without one nothing
+     * changes.
+     */
+    public void cancelSeek() {
+        if (this.runtime != null) {
+            this.runtime.cancelSeek();
+        }
+    }
+
+    /**
+     * Updates the replay player of the runtime while it seeks or its playback is paused ({@link ReplayRuntime#update}), following each loop it
+     * runs after the loop's tick: before the gate is asked for the next loop and after the update. Each loop the gate lets run is watched by the
+     * watchdog until the next gate or the end of the update. A failure of a loop or of following one is retained as the stopping reason, and no
+     * further loop runs.
+     *
+     * @param elapsedMilliseconds the host time since the last update in milliseconds
+     * @param audible             whether the loops' sound events are played
+     * @param tickGate            asked before each loop once the loop before it was followed
+     * @return the loops that ran
+     */
+    private int updatePlayer(long elapsedMilliseconds, boolean audible, @NotNull BooleanSupplier tickGate) {
+        SimulationWatchdog loopWatchdog = this.watchdog;
+        BooleanSupplier gate = () -> {
+            if (loopWatchdog != null) {
+                loopWatchdog.end();
+            }
+
+            this.followLoop(audible);
+
+            boolean runs = this.playbackFailure == null && tickGate.getAsBoolean();
+
+            if (runs && loopWatchdog != null) {
+                loopWatchdog.begin(this.state.getCurrentFrame());
+            }
+
+            return runs;
+        };
 
         this.loopPending = false;
 
         try {
-            boolean ran = this.requireRuntime().stepPaused();
-
-            return this.followLoop(true) && ran;
+            return this.requireRuntime().update(elapsedMilliseconds, gate);
         } catch (RuntimeException exception) {
             this.retainStepFailure(exception);
 
-            return false;
+            return 0;
         } finally {
+            if (loopWatchdog != null) {
+                loopWatchdog.end();
+            }
+
+            this.followLoop(audible);
             this.refreshPendingCommand();
         }
     }
