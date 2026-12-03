@@ -39,8 +39,9 @@
     {
       "key": "locale",
       "type": "choice",
-      "options": ["auto", "enUS", "deDE", "esES", "esMX", "frFR", "itIT", "jaJP", "koKR", "plPL", "ptBR", "ruRU", "zhCN", "zhTW"],
-      "default": "auto",
+      "options": ["enUS", "deDE", "esES", "esMX", "frFR", "itIT", "jaJP", "koKR", "plPL", "ptBR", "ruRU", "zhCN", "zhTW"],
+      "localeDefault": true,
+      "default": "enUS",
       "label": {"en": "Text language", "ko": "텍스트 언어"}
     }
   ],

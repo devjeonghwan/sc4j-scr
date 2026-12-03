@@ -25,23 +25,17 @@ import java.util.function.Consumer;
 /**
  * Issues the commands of the SC:R game interface as an engine {@link CommandIssuer}: the native command types of a command registry
  * ({@link #getCommandType}), submitted for the player whose console is shown. The input to command steps are the engine
- * {@link StandardCommandIssuer}'s, over the console's selection, the interface mode's targeting and the SC:R picker; the issuer keeps one
- * standard issuer of the shown player and makes a new one, with the same default action and refusal listener, when the console shows another
- * player (a replay viewer switching players).
+ * {@link StandardCommandIssuer}'s, over the console's selection, the interface mode's targeting and the SC:R picker; the one standard issuer
+ * asks for the shown player at each use, so it follows the console when it shows another player (a replay viewer switching players).
  * <p>
  * The command card, the map clicks, the hotkeys, the minimap pings and the selections submit through it; the sink decides where the commands
  * go (the outgoing turn of a live game, the replay viewer's refusal).
  */
 public final class ScrCommandIssuer implements CommandIssuer {
     private final @NotNull ConsoleModel console;
-    private final @NotNull CommandSink sink;
     private final @NotNull CommandRegistry<ScrCommandType<?>> commandTypes;
-    private final @NotNull TargetPicker picker;
-    private final @NotNull KeyBindingTable<CommandAction> bindings;
 
-    private @Nullable CommandAction defaultAction;
-    private @Nullable Consumer<@NotNull ActionVerdict> refusalListener;
-    private @NotNull StandardCommandIssuer issuer;
+    private final @NotNull StandardCommandIssuer issuer;
 
     /**
      * Creates a {@link ScrCommandIssuer} instance without a default action.
@@ -56,14 +50,14 @@ public final class ScrCommandIssuer implements CommandIssuer {
                             @NotNull CommandRegistry<ScrCommandType<?>> commandTypes,
                             @NotNull TargetPicker picker) {
         this.console      = console;
-        this.sink         = sink;
         this.commandTypes = commandTypes;
-        this.picker       = picker;
-        this.bindings     = new KeyBindingTable<>();
 
-        this.defaultAction   = null;
-        this.refusalListener = null;
-        this.issuer          = this.createIssuer(this.getPlayer());
+        this.issuer = StandardCommandIssuer.ofPlayerSupplier(this::getPlayer,
+                                                             sink,
+                                                             console.getSelection(),
+                                                             new KeyBindingTable<>(),
+                                                             picker,
+                                                             console.getMode().getTargeting());
     }
 
     /**
@@ -88,7 +82,7 @@ public final class ScrCommandIssuer implements CommandIssuer {
      */
     @Override
     public @NotNull KeyBindingTable<CommandAction> getBindings() {
-        return this.bindings;
+        return this.issuer.getBindings();
     }
 
     /**
@@ -96,7 +90,7 @@ public final class ScrCommandIssuer implements CommandIssuer {
      */
     @Override
     public @Nullable CommandAction getDefaultAction() {
-        return this.defaultAction;
+        return this.issuer.getDefaultAction();
     }
 
     /**
@@ -106,8 +100,6 @@ public final class ScrCommandIssuer implements CommandIssuer {
      */
     @Override
     public void setDefaultAction(@Nullable CommandAction defaultAction) {
-        this.defaultAction = defaultAction;
-
         this.issuer.setDefaultAction(defaultAction);
     }
 
@@ -116,7 +108,7 @@ public final class ScrCommandIssuer implements CommandIssuer {
      */
     @Override
     public @Nullable Consumer<@NotNull ActionVerdict> getRefusalListener() {
-        return this.refusalListener;
+        return this.issuer.getRefusalListener();
     }
 
     /**
@@ -126,8 +118,6 @@ public final class ScrCommandIssuer implements CommandIssuer {
      */
     @Override
     public void setRefusalListener(@Nullable Consumer<@NotNull ActionVerdict> refusalListener) {
-        this.refusalListener = refusalListener;
-
         this.issuer.setRefusalListener(refusalListener);
     }
 
@@ -169,7 +159,7 @@ public final class ScrCommandIssuer implements CommandIssuer {
      */
     @Override
     public <C> void submit(@NotNull CommandType<C> type, @NotNull C command) {
-        this.requireIssuer().submit(type, command);
+        this.issuer.submit(type, command);
     }
 
     /**
@@ -184,7 +174,7 @@ public final class ScrCommandIssuer implements CommandIssuer {
      */
     @Override
     public boolean run(@NotNull CommandAction action, boolean queued) {
-        return this.requireIssuer().run(action, queued);
+        return this.issuer.run(action, queued);
     }
 
     /**
@@ -194,7 +184,7 @@ public final class ScrCommandIssuer implements CommandIssuer {
      */
     @Override
     public boolean cancel() {
-        return this.requireIssuer().cancel();
+        return this.issuer.cancel();
     }
 
     /**
@@ -206,29 +196,6 @@ public final class ScrCommandIssuer implements CommandIssuer {
      */
     @Override
     public boolean handleInput(@NotNull InputEvent event) {
-        return this.requireIssuer().handleInput(event);
-    }
-
-    /**
-     * Returns the standard issuer of the console's shown player, made anew when the console shows another player than the kept issuer's.
-     */
-    private @NotNull StandardCommandIssuer requireIssuer() {
-        Player player = this.getPlayer();
-
-        if (this.issuer.getPlayer() != player) {
-            this.issuer = this.createIssuer(player);
-        }
-
-        return this.issuer;
-    }
-
-    private @NotNull StandardCommandIssuer createIssuer(@Nullable Player player) {
-        StandardCommandIssuer created = new StandardCommandIssuer(player, this.sink, this.console.getSelection(), this.bindings, this.picker,
-                                                                  this.console.getMode().getTargeting());
-
-        created.setDefaultAction(this.defaultAction);
-        created.setRefusalListener(this.refusalListener);
-
-        return created;
+        return this.issuer.handleInput(event);
     }
 }

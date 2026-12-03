@@ -9,6 +9,7 @@ import org.fogofwarlabs.sc4j.engine.client.audio.SoundDecoder;
 import org.fogofwarlabs.sc4j.engine.client.host.FrameTiming;
 import org.fogofwarlabs.sc4j.engine.client.host.HostTickClock;
 import org.fogofwarlabs.sc4j.engine.client.host.MonotonicHostTickClock;
+import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepTransport;
 import org.fogofwarlabs.sc4j.engine.lockstep.PeerDeparture;
@@ -2423,9 +2424,10 @@ public final class ClientSession implements AutoCloseable {
             }
 
             ReplayPlayer player = this.runtime.getPlayer();
+            CommandRegistry<ScrCommandType<?>> commandTypes = this.runtime.getCommandTypes();
 
-            if (player != null) {
-                this.gameSession = this.createGameSession(new FrameDriver(player));
+            if (player != null && commandTypes != null) {
+                this.gameSession = this.createGameSession(new FrameDriver(player), commandTypes);
                 player.getSimulation().addTickListener(this::onTick);
             }
 
@@ -2452,27 +2454,29 @@ public final class ClientSession implements AutoCloseable {
      * Creates the engine game session of the started game through the engine {@link SessionFactory}, over the driver of the runtime's replay
      * player, which runs the game loops of the replay session as the simulation's ticks. Replay playback and an observer's game, which have no
      * engine player of their own, are replay sessions; a player's live game is a local or network session of its own command path, the local
-     * player's commands queued into the outgoing turn ({@link LocalCommandSink}), which the native turns bring back to the replay session.
+     * player's commands queued into the outgoing turn ({@link LocalCommandSink}), which the native turns bring back to the replay session. The
+     * session keeps the native command types of the runtime's command dispatcher as the game's command types.
      *
-     * @param driver the driver of the runtime's replay player
+     * @param driver       the driver of the runtime's replay player
+     * @param commandTypes the native command types of the runtime's command dispatcher
      * @return the created {@link GameSession} instance
      */
-    private @NotNull GameSession createGameSession(@NotNull FrameDriver driver) {
+    private @NotNull GameSession createGameSession(@NotNull FrameDriver driver, @NotNull CommandRegistry<ScrCommandType<?>> commandTypes) {
         org.fogofwarlabs.sc4j.engine.game.Game engineGame = this.state.getEngineGame();
         LiveGame live = this.liveGame;
 
         if (live == null || live.isLocalObserver()) {
-            return SessionFactory.createReplay(driver);
+            return SessionFactory.createReplay(driver, commandTypes);
         }
 
         org.fogofwarlabs.sc4j.engine.player.Player localPlayer = engineGame.getPlayer(live.getLocalPlayer());
         CommandSink local = new LocalCommandSink(live, localPlayer);
 
         if (live.isNetworkGame()) {
-            return SessionFactory.createNetwork(driver, localPlayer, local);
+            return SessionFactory.createNetwork(driver, commandTypes, localPlayer, local);
         }
 
-        return SessionFactory.createLocal(driver, localPlayer, local);
+        return SessionFactory.createLocal(driver, commandTypes, localPlayer, local);
     }
 
     /**

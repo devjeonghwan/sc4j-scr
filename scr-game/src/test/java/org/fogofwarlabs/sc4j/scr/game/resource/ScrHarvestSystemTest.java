@@ -19,7 +19,7 @@ import java.io.IOException;
 
 /**
  * Checks the engine harvest view over SC:R harvesting: the resource kinds of the native container types, what a worker carries by its carrying
- * flags, the container amounts, the container and drop-off searches, the reach of a worker and the refused trip steps.
+ * flags, the container amounts, the container and drop-off searches, the reach of a worker and the absent trip steps.
  */
 final class ScrHarvestSystemTest {
     /**
@@ -130,13 +130,10 @@ final class ScrHarvestSystemTest {
     }
 
     @Test
-    void trip_steps_are_refused_because_workers_gather_through_the_native_orders() {
+    void find_trips_should_return_null_and_require_trips_should_throw() {
         ScrHarvestSystem harvest = new ScrHarvestSystem();
-        Unit worker = UnitTestUtils.createUnit(1);
-        Unit container = UnitTestUtils.createUnit(2);
 
-        Assertions.assertThrows(UnsupportedOperationException.class, () -> harvest.setGatherTarget(worker, container));
-        Assertions.assertThrows(UnsupportedOperationException.class, () -> harvest.gather(worker, container));
-        Assertions.assertThrows(UnsupportedOperationException.class, () -> harvest.deliver(worker));
+        Assertions.assertNull(harvest.findTrips());
+        Assertions.assertThrows(IllegalStateException.class, harvest::requireTrips);
     }
 }

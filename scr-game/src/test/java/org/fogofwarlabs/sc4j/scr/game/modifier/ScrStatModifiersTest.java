@@ -22,8 +22,9 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 
 /**
- * Checks that the simulation's stat values of valid players and types go through the engine rules with the values of the SC:R effects, and
- * that the engine modifiers of an added type apply the effect of its own entry.
+ * Checks that the simulation's stat values of valid players and types go through the engine rules with the values of the SC:R effects, that a
+ * query without subject gets only the effects that do not select a subject, and that the engine modifiers of an added type apply the effect of its
+ * own entry.
  */
 @RequiresInstallation
 final class ScrStatModifiersTest {
@@ -71,6 +72,30 @@ final class ScrStatModifiersTest {
             Assertions.assertEquals(damage, game.applyModifiers(Stat.WEAPON_DAMAGE, PLAYER, marineType, rifle, DAMAGE));
             Assertions.assertEquals(sight, rules.apply(Stat.SIGHT_RANGE, ghostQuery, SIGHT_RANGE));
             Assertions.assertEquals(damage, rules.apply(Stat.WEAPON_DAMAGE, rifleQuery, DAMAGE));
+        }
+    }
+
+    @Test
+    void queries_without_subject_get_the_effects_of_their_unit_type_and_no_weapon_damage_bonus() throws IOException {
+        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+            Game game = createGame(data);
+            ContentRules rules = game.getEngineGame().getContentDefinition().getRules();
+            Player player = game.getEngineGame().getPlayer(PLAYER);
+            UnitType ghost = ScrUnits.get(ScrUnitIds.TERRAN_GHOST);
+            UnitType marine = ScrUnits.get(ScrUnitIds.TERRAN_MARINE);
+            UnitType zergling = ScrUnits.get(ScrUnitIds.ZERG_ZERGLING);
+            StatQuery<UnitType> ghostQuery = new StatQuery<UnitType>(game.getEngineGame()).set(player, null, ghost, null);
+            StatQuery<WeaponType> marineQuery = new StatQuery<WeaponType>(game.getEngineGame()).set(player, null, marine, null);
+            StatQuery<WeaponType> zerglingQuery = new StatQuery<WeaponType>(game.getEngineGame()).set(player, null, zergling, null);
+            int ghostType = ScrUnitIds.TERRAN_GHOST;
+            int sight = game.getStatModifiers().applyNative(Stat.SIGHT_RANGE, PLAYER, ghostType, TypeRegistry.NO_INDEX, SIGHT_RANGE);
+
+            game.getPlayerTable().requirePlayerUpgrades().setLevel(PLAYER, ScrUpgradeIds.ADRENAL_GLANDS, 1);
+
+            Assertions.assertNotEquals(SIGHT_RANGE, sight);
+            Assertions.assertEquals(sight, rules.apply(Stat.SIGHT_RANGE, ghostQuery, SIGHT_RANGE));
+            Assertions.assertEquals(1, rules.apply(Stat.WEAPON_COOLDOWN, zerglingQuery, 0));
+            Assertions.assertEquals(DAMAGE, rules.apply(Stat.WEAPON_DAMAGE, marineQuery, DAMAGE));
         }
     }
 

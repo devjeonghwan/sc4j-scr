@@ -1,12 +1,19 @@
 package org.fogofwarlabs.sc4j.scr.game.order;
 
+import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
+import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
+import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
+import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
+import org.fogofwarlabs.sc4j.engine.order.OrderTarget;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
+import org.fogofwarlabs.sc4j.scr.content.ScrOrders;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.DatTable;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.OrdersDat;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrOrderTypeView;
+import org.fogofwarlabs.sc4j.scr.game.ability.TwoUnitGameScenario;
 import org.fogofwarlabs.sc4j.scr.game.order.OrderPool.Order;
 import org.fogofwarlabs.sc4j.scr.game.presentation.CommandErrorEvents;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
@@ -17,6 +24,7 @@ import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteScenario;
 import org.fogofwarlabs.sc4j.scr.game.sprite.script.IscriptExecutor;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
+import org.fogofwarlabs.sc4j.scr.game.state.GameRulesVersion;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
 import org.fogofwarlabs.sc4j.scr.game.test.RunningGameScenario;
@@ -39,8 +47,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Checks initial order assignment, subunit inheritance, queued target activation, the order pool capacity tests, and untargeted order activation
- * for living units and units whose death has been requested.
+ * Checks initial order assignment, subunit inheritance, queued target activation, the order pool capacity tests, untargeted order activation
+ * for living units and units whose death has been requested, and the preview of an order on the engine order path.
  */
 @RequiresInstallation
 final class ScrOrderSystemTest {
@@ -181,6 +189,10 @@ final class ScrOrderSystemTest {
      */
     private static final int UNIT_POSITION_X = 3808;
     private static final int UNIT_POSITION_Y = 2480;
+    /**
+     * The target point coordinate of the preview test, inside the map of the two-unit scenario.
+     */
+    private static final int PREVIEW_TARGET_COORDINATE = 500;
     /**
      * The pool index of the ordered unit and of a capture's unit.
      */
@@ -773,6 +785,32 @@ final class ScrOrderSystemTest {
                 }
             }
         });
+    }
+
+    @Test
+    void issue_should_only_check_a_preview_request_and_answer_a_full_queue() {
+        Game game = TwoUnitGameScenario.createGame(gameData, ScrUnitIds.ZERG_DEFILER, ScrUnitIds.ZERG_ZERGLING);
+        Unit defiler = game.getUnitSystem().requireUnitPool().getUnit(TwoUnitGameScenario.CASTER_INDEX);
+        OrderSystem orders = game.getEngineGame().getSystem(OrderSystem.KEY);
+        ActionRequest preview = ActionRequest.of(game.getEngineGame().getPlayer(TwoUnitGameScenario.PLAYER)).getPreview();
+        OrderType move = ScrOrders.get(ScrOrderIds.MOVE);
+        OrderTarget point = OrderTarget.ofPoint(PREVIEW_TARGET_COORDINATE, PREVIEW_TARGET_COORDINATE);
+
+        Assertions.assertSame(ActionVerdict.ALLOWED, orders.issue(preview, defiler, move, point, false));
+        Assertions.assertSame(ActionVerdict.ALLOWED, orders.issue(preview, defiler, move, point, true));
+        Assertions.assertEquals(ScrOrderIds.PLAYER_GUARD, defiler.getPrimaryOrder());
+        Assertions.assertNull(defiler.getFirstOrder());
+
+        defiler.setHighlightedOrderCount(GameRulesVersion.HIGHLIGHTED_ORDER_CAPACITY);
+
+        // A queued order replaces the orders of a unit in Player Guard, so a full queue does not refuse it.
+        Assertions.assertSame(ActionVerdict.ALLOWED, orders.issue(preview, defiler, move, point, true));
+
+        defiler.setPrimaryOrder(ScrOrderIds.MOVE);
+
+        Assertions.assertSame(ActionVerdict.QUEUE_FULL, orders.issue(preview, defiler, move, point, true));
+        Assertions.assertSame(ActionVerdict.ALLOWED, orders.issue(preview, defiler, move, point, false));
+        Assertions.assertNull(defiler.getFirstOrder());
     }
 
     @Test

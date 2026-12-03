@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.production;
 
+import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.production.ConstructionSystem;
 import org.fogofwarlabs.sc4j.engine.production.PlacementVerdict;
@@ -24,8 +25,8 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 
 /**
- * Checks that the SC:R construction system serves the native build orders: the construction checks of the native build command, the construction
- * type and building of a worker's build order and the construction time of a building.
+ * Checks that the SC:R construction system serves the native build orders: the construction checks of the native build command, an order of a
+ * preview request that only checks, the construction type and building of a worker's build order and the construction time of a building.
  */
 @RequiresInstallation
 final class ScrConstructionSystemTest {
@@ -66,6 +67,7 @@ final class ScrConstructionSystemTest {
             Unit zergling = pool.getUnit(TwoUnitGameScenario.TARGET_INDEX);
             ConstructionSystem construction = game.getEngineGame().getSystem(ConstructionSystem.KEY);
             Player player = game.getPlayerTable().requirePlayer(TwoUnitGameScenario.PLAYER);
+            ActionRequest request = ActionRequest.of(game.getEngineGame().getPlayer(TwoUnitGameScenario.PLAYER));
 
             emptyBuildQueue(drone);
 
@@ -90,11 +92,40 @@ final class ScrConstructionSystemTest {
             Assertions.assertSame(ActionVerdict.ofSite(PlacementVerdict.BLOCKED),
                                   construction.checkConstruction(drone, ScrUnits.ZERG_HATCHERY, zergling.getPositionX(), zergling.getPositionY()));
             Assertions.assertSame(ActionVerdict.UNSUPPORTED,
-                                  construction.orderConstruction(zergling, ScrUnits.ZERG_HATCHERY, INSIDE_COORDINATE, INSIDE_COORDINATE));
+                                  construction.orderConstruction(request, zergling, ScrUnits.ZERG_HATCHERY, INSIDE_COORDINATE, INSIDE_COORDINATE));
 
             drone.setPrimaryOrder(ScrOrderIds.DRONE_BUILD);
 
             Assertions.assertSame(ActionVerdict.BUSY, construction.checkConstruction(drone, ScrUnits.ZERG_HATCHERY));
+        }
+    }
+
+    @Test
+    void order_construction_should_only_check_when_the_request_is_a_preview() throws IOException {
+        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+            Game game = TwoUnitGameScenario.createGame(data, ScrUnitIds.ZERG_DRONE, ScrUnitIds.ZERG_ZERGLING);
+            UnitPool pool = game.getUnitSystem().requireUnitPool();
+            Unit drone = pool.getUnit(TwoUnitGameScenario.CASTER_INDEX);
+            Unit zergling = pool.getUnit(TwoUnitGameScenario.TARGET_INDEX);
+            ConstructionSystem construction = game.getEngineGame().getSystem(ConstructionSystem.KEY);
+            Player player = game.getPlayerTable().requirePlayer(TwoUnitGameScenario.PLAYER);
+            ActionRequest preview = ActionRequest.of(game.getEngineGame().getPlayer(TwoUnitGameScenario.PLAYER)).getPreview();
+
+            emptyBuildQueue(drone);
+            player.setMinerals(RICH_AMOUNT);
+            player.setGas(RICH_AMOUNT);
+
+            int primaryOrder = drone.getPrimaryOrder();
+
+            Assertions.assertTrue(construction.isSiteCheckedOnOrder());
+            Assertions.assertSame(ActionVerdict.ALLOWED,
+                                  construction.orderConstruction(preview, drone, ScrUnits.ZERG_HATCHERY, INSIDE_COORDINATE, INSIDE_COORDINATE));
+            Assertions.assertSame(ActionVerdict.ofSite(PlacementVerdict.BLOCKED),
+                                  construction.orderConstruction(preview, drone, ScrUnits.ZERG_HATCHERY,
+                                                                 zergling.getPositionX(), zergling.getPositionY()));
+            Assertions.assertEquals(primaryOrder, drone.getPrimaryOrder());
+            Assertions.assertEquals(ScrUnitIds.NONE, drone.getBuildQueueUnitType(0));
+            Assertions.assertEquals(RICH_AMOUNT, player.getMinerals());
         }
     }
 

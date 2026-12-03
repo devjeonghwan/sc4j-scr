@@ -1487,7 +1487,7 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
             return CommandInput.Result.IGNORED;
         }
 
-        this.localGroups.assign(group, units);
+        this.localGroups.assign(group, units.getUnits());
 
         return CommandInput.Result.INTERFACE;
     }

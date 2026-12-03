@@ -91,12 +91,14 @@ public final class ScrRallyPoints implements RallyPoints {
 
 
     /**
-     * Checks whether a producer may have a rally point: the native order rules of the rally-to-point order ({@link ScrOrderSystem#checkOrder}),
-     * then the rally trait of its type.
+     * Checks whether a producer may have a rally point. The owner of the producer is the player the check is for.
+     * <p>
+     * The native order rules of the rally-to-point order ({@link ScrOrderSystem#checkNativeOrder}), which are the same for every player, then the
+     * rally trait of its type.
      *
      * @param producer the producing unit
-     * @return {@link ActionVerdict#ALLOWED} if a rally point can be set, the verdict of the order rules, or {@link ActionVerdict#UNSUPPORTED} for a
-     *         type without the rally trait
+     * @return {@link ActionVerdict#ALLOWED} if a rally point can be set, the verdict of the order rules, or {@link ActionVerdict#UNSUPPORTED} for
+     *         a type without the rally trait
      * @throws IllegalArgumentException if the producer is not an SC:R unit
      * @throws IllegalStateException    if the system is not attached
      * @throws NullPointerException     if the world was built without game data
@@ -197,13 +199,13 @@ public final class ScrRallyPoints implements RallyPoints {
 
 
     /**
-     * Checks the native order rules of a rally order with its target ({@link ScrOrderSystem#checkOrder}), then the rally trait of the producer's
-     * type.
+     * Checks the native order rules of a rally order with its target ({@link ScrOrderSystem#checkNativeOrder}), then the rally trait of the
+     * producer's type.
      */
     private @NotNull ActionVerdict checkRallyPoint(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit producer,
                                                    @NotNull OrderType rallyOrder, @NotNull OrderTarget rallyTarget) {
         Game attached = this.requireGame();
-        ActionVerdict verdict = ScrOrderSystem.of(attached.getEngineGame()).checkOrder(producer, rallyOrder, rallyTarget, false);
+        ActionVerdict verdict = ScrOrderSystem.of(attached.getEngineGame()).checkNativeOrder(producer, rallyOrder, rallyTarget, false);
 
         if (!verdict.isAllowed()) {
             return verdict;

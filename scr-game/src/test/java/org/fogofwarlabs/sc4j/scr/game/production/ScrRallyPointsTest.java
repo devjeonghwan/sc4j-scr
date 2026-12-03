@@ -29,6 +29,10 @@ final class ScrRallyPointsTest {
      * A coordinate past the bottom edge of the scenario's {@code 32} by {@code 32} tile map.
      */
     private static final int OUTSIDE_Y = 1200;
+    /**
+     * A native owner BYTE past the player slots of the game.
+     */
+    private static final int OWNER_PAST_PLAYER_SLOTS = 12;
 
     @Test
     void rally_points_read_and_write_the_native_rally_fields() throws IOException {
@@ -81,6 +85,21 @@ final class ScrRallyPointsTest {
             Assertions.assertNull(rallyPoints.findRallyTarget(hatchery), "a point rally point has no target");
             Assertions.assertFalse(rallyPoints.setRallyTarget(zergling, hatchery).isAllowed());
             Assertions.assertNull(zergling.getRallyTargetUnit());
+        }
+    }
+
+    @Test
+    void set_rally_point_should_apply_the_native_order_rules_when_the_owner_is_past_the_player_slots() throws IOException {
+        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+            Game game = TwoUnitGameScenario.createGame(data, ScrUnitIds.ZERG_HATCHERY, ScrUnitIds.ZERG_ZERGLING);
+            Unit hatchery = game.getUnitSystem().requireUnitPool().getUnit(TwoUnitGameScenario.CASTER_INDEX);
+            RallyPoints rallyPoints = game.getEngineGame().getSystem(RallyPoints.KEY);
+
+            hatchery.setOwnerIndex(OWNER_PAST_PLAYER_SLOTS);
+
+            Assertions.assertSame(ActionVerdict.ALLOWED, rallyPoints.setRallyPoint(hatchery, RALLY_X, RALLY_Y));
+            Assertions.assertEquals(RALLY_X, hatchery.getRallyPositionX());
+            Assertions.assertSame(ActionVerdict.INVALID_TARGET, rallyPoints.setRallyPoint(hatchery, RALLY_X, OUTSIDE_Y));
         }
     }
 }

@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.order;
 
+import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
@@ -42,12 +43,14 @@ final class ScrOrderValidatorTest {
             Unit defiler = pool.getUnit(TwoUnitGameScenario.CASTER_INDEX);
             Unit zergling = pool.getUnit(TwoUnitGameScenario.TARGET_INDEX);
             OrderSystem orders = game.getEngineGame().getSystem(OrderSystem.KEY);
+            ActionRequest preview = ActionRequest.of(game.getEngineGame().getPlayer(TwoUnitGameScenario.PLAYER)).getPreview();
             OrderType move = ScrOrders.get(ScrOrderIds.MOVE);
             OrderType darkSwarm = ScrOrders.get(ScrOrderIds.CAST_DARK_SWARM);
 
-            Assertions.assertSame(ActionVerdict.ALLOWED, orders.checkOrder(defiler, move, OrderTarget.ofUnit(zergling), false));
-            Assertions.assertSame(ActionVerdict.INVALID_TARGET, orders.checkOrder(defiler, move, OrderTarget.ofUnit(defiler), false));
-            Assertions.assertNotSame(ActionVerdict.INVALID_TARGET, orders.checkOrder(defiler, darkSwarm, OrderTarget.ofUnit(defiler), false));
+            Assertions.assertSame(ActionVerdict.ALLOWED, orders.checkOrder(preview, defiler, move, OrderTarget.ofUnit(zergling), false));
+            Assertions.assertSame(ActionVerdict.INVALID_TARGET, orders.checkOrder(preview, defiler, move, OrderTarget.ofUnit(defiler), false));
+            Assertions.assertNotSame(ActionVerdict.INVALID_TARGET,
+                                     orders.checkOrder(preview, defiler, darkSwarm, OrderTarget.ofUnit(defiler), false));
         }
     }
 
@@ -59,17 +62,20 @@ final class ScrOrderValidatorTest {
             Unit defiler = pool.getUnit(TwoUnitGameScenario.CASTER_INDEX);
             Unit zergling = pool.getUnit(TwoUnitGameScenario.TARGET_INDEX);
             OrderSystem orders = game.getEngineGame().getSystem(OrderSystem.KEY);
+            ActionRequest preview = ActionRequest.of(game.getEngineGame().getPlayer(TwoUnitGameScenario.PLAYER)).getPreview();
             OrderType move = ScrOrders.get(ScrOrderIds.MOVE);
             OrderType miningMinerals = ScrOrders.get(ScrOrderIds.MINING_MINERALS);
 
             Assertions.assertSame(ActionVerdict.ALLOWED,
-                                  orders.checkOrder(defiler, move, OrderTarget.ofPoint(INSIDE_COORDINATE, INSIDE_COORDINATE), false));
+                                  orders.checkOrder(preview, defiler, move, OrderTarget.ofPoint(INSIDE_COORDINATE, INSIDE_COORDINATE), false));
             Assertions.assertSame(ActionVerdict.INVALID_TARGET,
-                                  orders.checkOrder(defiler, move, OrderTarget.ofPoint(OUTSIDE_COORDINATE, INSIDE_COORDINATE), false));
+                                  orders.checkOrder(preview, defiler, move, OrderTarget.ofPoint(OUTSIDE_COORDINATE, INSIDE_COORDINATE), false));
             Assertions.assertSame(ActionVerdict.INVALID_TARGET,
-                                  orders.checkOrder(defiler, move, OrderTarget.ofPoint(INSIDE_COORDINATE, OUTSIDE_COORDINATE), false));
-            Assertions.assertSame(ActionVerdict.UNSUPPORTED, orders.checkOrder(defiler, ScrOrders.get(ScrOrderIds.DIE), OrderTarget.NONE, false));
-            Assertions.assertSame(ActionVerdict.UNSUPPORTED, orders.checkOrder(defiler, miningMinerals, OrderTarget.ofUnit(zergling), false));
+                                  orders.checkOrder(preview, defiler, move, OrderTarget.ofPoint(INSIDE_COORDINATE, OUTSIDE_COORDINATE), false));
+            Assertions.assertSame(ActionVerdict.UNSUPPORTED,
+                                  orders.checkOrder(preview, defiler, ScrOrders.get(ScrOrderIds.DIE), OrderTarget.NONE, false));
+            Assertions.assertSame(ActionVerdict.UNSUPPORTED,
+                                  orders.checkOrder(preview, defiler, miningMinerals, OrderTarget.ofUnit(zergling), false));
         }
     }
 
@@ -81,17 +87,19 @@ final class ScrOrderValidatorTest {
             Unit defiler = pool.getUnit(TwoUnitGameScenario.CASTER_INDEX);
             Unit zergling = pool.getUnit(TwoUnitGameScenario.TARGET_INDEX);
             OrderSystem orders = game.getEngineGame().getSystem(OrderSystem.KEY);
+            ActionRequest preview = ActionRequest.of(game.getEngineGame().getPlayer(TwoUnitGameScenario.PLAYER)).getPreview();
             OrderType move = ScrOrders.get(ScrOrderIds.MOVE);
             OrderType nothing = ScrOrders.get(ScrOrderIds.NOTHING);
-            ActionVerdict lockdown = orders.checkOrder(defiler, ScrOrders.get(ScrOrderIds.CAST_LOCKDOWN), OrderTarget.ofUnit(zergling), false);
+            OrderType lockdownOrder = ScrOrders.get(ScrOrderIds.CAST_LOCKDOWN);
+            ActionVerdict lockdown = orders.checkOrder(preview, defiler, lockdownOrder, OrderTarget.ofUnit(zergling), false);
 
             Assertions.assertSame(ActionVerdict.Reason.MISSING_REQUIREMENT, lockdown.getReason());
-            Assertions.assertSame(ActionVerdict.ALLOWED, orders.checkOrder(defiler, nothing, OrderTarget.NONE, false));
-            Assertions.assertSame(ActionVerdict.NOT_QUEUEABLE, orders.checkOrder(defiler, nothing, OrderTarget.NONE, true));
+            Assertions.assertSame(ActionVerdict.ALLOWED, orders.checkOrder(preview, defiler, nothing, OrderTarget.NONE, false));
+            Assertions.assertSame(ActionVerdict.NOT_QUEUEABLE, orders.checkOrder(preview, defiler, nothing, OrderTarget.NONE, true));
 
             defiler.setPrimaryOrder(ScrOrderIds.NUKE_LAUNCH);
 
-            Assertions.assertSame(ActionVerdict.BUSY, orders.checkOrder(defiler, move, OrderTarget.ofUnit(zergling), false));
+            Assertions.assertSame(ActionVerdict.BUSY, orders.checkOrder(preview, defiler, move, OrderTarget.ofUnit(zergling), false));
         }
     }
 
@@ -101,12 +109,13 @@ final class ScrOrderValidatorTest {
             Game game = TwoUnitGameScenario.createGame(data, ScrUnitIds.ZERG_SPAWNING_POOL, ScrUnitIds.ZERG_ZERGLING);
             Unit spawningPool = game.getUnitSystem().requireUnitPool().getUnit(TwoUnitGameScenario.CASTER_INDEX);
             OrderSystem orders = game.getEngineGame().getSystem(OrderSystem.KEY);
+            ActionRequest preview = ActionRequest.of(game.getEngineGame().getPlayer(TwoUnitGameScenario.PLAYER)).getPreview();
             OrderType stop = ScrOrders.get(ScrOrderIds.STOP);
             OrderType rallyPoint = ScrOrders.get(ScrOrderIds.RALLY_POINT_TILE);
             OrderTarget point = OrderTarget.ofPoint(INSIDE_COORDINATE, INSIDE_COORDINATE);
 
-            Assertions.assertSame(ActionVerdict.UNSUPPORTED, orders.checkOrder(spawningPool, stop, OrderTarget.NONE, false));
-            Assertions.assertSame(ActionVerdict.ALLOWED, orders.checkOrder(spawningPool, rallyPoint, point, false));
+            Assertions.assertSame(ActionVerdict.UNSUPPORTED, orders.checkOrder(preview, spawningPool, stop, OrderTarget.NONE, false));
+            Assertions.assertSame(ActionVerdict.ALLOWED, orders.checkOrder(preview, spawningPool, rallyPoint, point, false));
         }
     }
 }

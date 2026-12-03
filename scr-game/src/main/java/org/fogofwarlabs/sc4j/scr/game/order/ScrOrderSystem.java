@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.order;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
@@ -120,6 +121,22 @@ public final class ScrOrderSystem implements OrderSystem {
 
         return baseType != ScrUnitIds.ZERG_LURKER ||
                orderId != ScrOrderIds.GUARD && orderId != ScrOrderIds.ATTACK_FIXED_RANGE;
+    }
+
+    /**
+     * Checks whether a queued runtime order is appended after a unit's orders under its primary order: Guard, Player Guard, Nothing, Pickup Idle,
+     * Patrol and Medic Idle are replaced by the order instead.
+     *
+     * @param primaryOrder the primary order of the unit
+     * @return {@code true} if the queued order is appended, {@code false} if it replaces the unit's orders
+     * @throws IllegalArgumentException if the primary order is not a valid order
+     */
+    private static boolean isAppendedAfter(int primaryOrder) {
+        return switch (ScrOrderIds.requireValid(primaryOrder)) {
+            case ScrOrderIds.GUARD, ScrOrderIds.PLAYER_GUARD, ScrOrderIds.NOTHING, ScrOrderIds.PICKUP_IDLE, ScrOrderIds.PATROL,
+                 ScrOrderIds.MEDIC_IDLE -> false;
+            default -> true;
+        };
     }
 
 
@@ -258,10 +275,30 @@ public final class ScrOrderSystem implements OrderSystem {
     }
 
     /**
-     * Checks whether a unit may take an order now, by the system's {@code OrderValidator}, without giving it.
+     * Checks whether a unit may take an order now, by the system's {@link org.fogofwarlabs.sc4j.engine.order.OrderValidator}, without giving it.
      * <p>
      * The SC:R check is the validator of the native order rules ({@link ScrOrderValidator}): the refusals of the native explicit order command for
      * one unit and, for a queued order, whether the order can be queued ({@code orders.dat}).
+     *
+     * @param request   the request of the order, handed to the validator as it is
+     * @param unit      the unit
+     * @param orderType the order type
+     * @param target    what the order is aimed at, with its operand
+     * @param queued    whether the order would be appended after the unit's orders instead of replacing them
+     * @return {@link ActionVerdict#ALLOWED} if the unit would take the order, else why not
+     * @throws IllegalArgumentException if the unit is not an SC:R unit
+     * @throws IllegalStateException    if the system is not attached
+     * @throws NullPointerException     if the world was built without game data
+     */
+    @Override
+    public @NotNull ActionVerdict checkOrder(@NotNull ActionRequest request, org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit,
+                                             @NotNull OrderType orderType, @NotNull OrderTarget target, boolean queued) {
+        return this.requireValidator().check(request, unit, orderType, target, queued);
+    }
+
+    /**
+     * Checks the native order rules of an order for a unit ({@link ScrOrderValidator#checkNative}) without giving it, whatever player or command
+     * requests it: the check of a routine without a request, such as the rally point of a producer.
      *
      * @param unit      the unit
      * @param orderType the order type
@@ -272,39 +309,35 @@ public final class ScrOrderSystem implements OrderSystem {
      * @throws IllegalStateException    if the system is not attached
      * @throws NullPointerException     if the world was built without game data
      */
-    @Override
-    public @NotNull ActionVerdict checkOrder(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit, @NotNull OrderType orderType,
-                                             @NotNull OrderTarget target, boolean queued) {
-        ScrOrderValidator attached = this.validator;
-
-        if (attached == null) {
-            throw Exceptions.newIllegalStateException("The SC:R order system is not attached.");
-        }
-
-        return attached.check(unit, orderType, target, queued);
+    public @NotNull ActionVerdict checkNativeOrder(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit, @NotNull OrderType orderType,
+                                                   @NotNull OrderTarget target, boolean queued) {
+        return this.requireValidator().checkNative(unit, orderType, target, queued);
     }
 
     /**
      * Gives a unit an order after checking it ({@link #checkOrder}): the order replaces the unit's orders and becomes current, or with
-     * {@code queued} is appended after them.
+     * {@code queued} is appended after them. A preview request ({@link ActionRequest#isPreview()}) is only checked and changes nothing.
      * <p>
      * The SC:R form is {@link #issue(Unit, int, Unit, int, int, int, boolean, int)} with the {@code orders.dat} entry of the type and no target unit
-     * type, with the instruction limit of the current frame. A full queue or order pool shows its native status text and gives no order.
+     * type, with the instruction limit of the current frame. A queued order that would be appended to a full queue or order pool shows its native
+     * status text and gives no order; a preview of it answers {@link ActionVerdict#QUEUE_FULL} and shows nothing.
      *
+     * @param request   the request of the order
      * @param unit      the unit
      * @param orderType the order type
-     * @param target    what the order is aimed at
+     * @param target    what the order is aimed at, with its operand
      * @param queued    whether the order is appended after the unit's orders instead of replacing them
-     * @return {@link ActionVerdict#ALLOWED} if the order was given, {@link ActionVerdict#QUEUE_FULL} if no queued order is left, else why not
+     * @return {@link ActionVerdict#ALLOWED} if the order was given (or would be, for a preview), {@link ActionVerdict#QUEUE_FULL} if no queued
+     *         order is left, else why not
      * @throws IllegalArgumentException      if a unit is not an SC:R unit
      * @throws IllegalStateException         if the system is not attached or the target unit has no sprite
      * @throws NullPointerException          if the world was built without game data
      * @throws UnsupportedOperationException if the order is unrepresented, the order pool is not initialized or no frame runs
      */
     @Override
-    public @NotNull ActionVerdict issue(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit, @NotNull OrderType orderType,
-                                       @NotNull OrderTarget target, boolean queued) {
-        ActionVerdict verdict = this.checkOrder(unit, orderType, target, queued);
+    public @NotNull ActionVerdict issue(@NotNull ActionRequest request, org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit,
+                                       @NotNull OrderType orderType, @NotNull OrderTarget target, boolean queued) {
+        ActionVerdict verdict = this.checkOrder(request, unit, orderType, target, queued);
 
         if (verdict != ActionVerdict.ALLOWED) {
             return verdict;
@@ -312,8 +345,14 @@ public final class ScrOrderSystem implements OrderSystem {
 
         Game attached = this.requireGame();
         Unit scrUnit = Unit.of(unit);
+        boolean full = scrUnit.getHighlightedOrderCount() >= GameRulesVersion.HIGHLIGHTED_ORDER_CAPACITY ||
+                       attached.requireOrderPool().isNearlyFull();
+
+        if (request.isPreview()) {
+            return queued && full && isAppendedAfter(scrUnit.getPrimaryOrder()) ? ActionVerdict.QUEUE_FULL : ActionVerdict.ALLOWED;
+        }
+
         OrderPool.Order last = scrUnit.getLastOrder();
-        boolean full = scrUnit.getHighlightedOrderCount() >= GameRulesVersion.HIGHLIGHTED_ORDER_CAPACITY || attached.requireOrderPool().isNearlyFull();
 
         this.issue(scrUnit, this.toOrderId(orderType), toUnit(target), target.getX(), target.getY(), ScrUnitIds.NONE, queued,
                    attached.requireFrame().getInstructionLimit());
@@ -444,11 +483,7 @@ public final class ScrOrderSystem implements OrderSystem {
         }
 
         if (queue) {
-            queue = switch (ScrOrderIds.requireValid(unit.getPrimaryOrder())) {
-                case ScrOrderIds.GUARD, ScrOrderIds.PLAYER_GUARD, ScrOrderIds.NOTHING, ScrOrderIds.PICKUP_IDLE, ScrOrderIds.PATROL,
-                     ScrOrderIds.MEDIC_IDLE -> false;
-                default -> true;
-            };
+            queue = isAppendedAfter(unit.getPrimaryOrder());
         }
 
         if (queue) {
@@ -1065,6 +1100,16 @@ public final class ScrOrderSystem implements OrderSystem {
 
     private @NotNull Game requireGame() {
         Game attached = this.game;
+
+        if (attached == null) {
+            throw Exceptions.newIllegalStateException("The SC:R order system is not attached.");
+        }
+
+        return attached;
+    }
+
+    private @NotNull ScrOrderValidator requireValidator() {
+        ScrOrderValidator attached = this.validator;
 
         if (attached == null) {
             throw Exceptions.newIllegalStateException("The SC:R order system is not attached.");

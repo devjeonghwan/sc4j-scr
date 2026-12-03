@@ -1192,12 +1192,9 @@ public final class BeaconLinkProvider implements NetworkProvider {
 
         peers.add(participant);
 
-        try {
-            game.mesh.setPeers(peers);
-        } catch (IllegalArgumentException | IllegalStateException exception) {
+        if (!game.mesh.setPeers(peers) && game.mesh.getRefusedPeers().contains(participant)) {
             peers.remove(participant);
-            game.mesh.setPeers(peers);
-            LOGGER.warning("BEACON.LINK PARTICIPANT IGNORED: " + participant + ": " + exception.getMessage());
+            LOGGER.warning("BEACON.LINK PARTICIPANT IGNORED: " + participant + ": the overlay refused the connection");
 
             return;
         }

@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.order;
 
+import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.order.OrderTarget;
@@ -40,7 +41,29 @@ public final class ScrOrderValidator implements OrderValidator {
     }
 
     /**
-     * Checks whether a unit may take an order now by the native order rules.
+     * Checks whether a unit may take an order now.
+     * <p>
+     * The native order rules decide ({@link #checkNative}); they are the same for every request, so a preview, a command and an action the game
+     * takes for the player get the same verdict.
+     *
+     * @param request   the request of the order: the issuing player, the command that carries it and whether it is a preview
+     * @param unit      the unit
+     * @param orderType the order type
+     * @param target    what the order is aimed at, with its operand
+     * @param queued    whether the order is appended after the unit's orders instead of replacing them
+     * @return {@link ActionVerdict#ALLOWED} if the unit may take the order, else the refusal of the native order rules ({@link #checkNative})
+     * @throws IllegalArgumentException if a unit is not an SC:R unit
+     * @throws NullPointerException     if the world was built without game data
+     */
+    @Override
+    public @NotNull ActionVerdict check(@NotNull ActionRequest request, org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit,
+                                        @NotNull OrderType orderType, @NotNull OrderTarget target, boolean queued) {
+        return this.checkNative(unit, orderType, target, queued);
+    }
+
+    /**
+     * Checks the native order rules of an order for a unit, whatever player or command requests it: the refusals of the native explicit order
+     * command in the order the command tests them.
      *
      * @param unit      the unit
      * @param orderType the order type
@@ -53,9 +76,8 @@ public final class ScrOrderValidator implements OrderValidator {
      * @throws IllegalArgumentException if a unit is not an SC:R unit
      * @throws NullPointerException     if the world was built without game data
      */
-    @Override
-    public @NotNull ActionVerdict check(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit, @NotNull OrderType orderType,
-                                        @NotNull OrderTarget target, boolean queued) {
+    public @NotNull ActionVerdict checkNative(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit, @NotNull OrderType orderType,
+                                              @NotNull OrderTarget target, boolean queued) {
         UnitCommands commands = this.game.getUnitCommands();
 
         if (target.hasPoint() && commands.isOutsideMap(target.getX(), target.getY())) {

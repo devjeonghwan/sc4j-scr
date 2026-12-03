@@ -23,9 +23,9 @@ import org.jetbrains.annotations.Nullable;
  * mining reach of a worker moving to minerals ({@link UnitHarvesting#isInMiningReach}) and a gas container or drop-off where the native gas and
  * return trips arrive ({@link #isInReach}).
  * <p>
- * SC:R workers gather and deliver through the native orders, so the steps of the engine's gather and return behaviors ({@link #setGatherTarget},
- * {@link #gather}, {@link #deliver}) are refused. The view holds no game state of its own, only the kind of the running container search, and is
- * no state hash contributor: the SC:R game mixes the stores.
+ * SC:R workers gather and deliver through the native orders, so the system carries out no gathering trips ({@link #findTrips()} is
+ * {@code null}). The view holds no game state of its own, only the kind of the running container search, and is no state hash contributor: the
+ * SC:R game mixes the stores.
  */
 public final class ScrHarvestSystem implements HarvestSystem {
     /**
@@ -101,10 +101,10 @@ public final class ScrHarvestSystem implements HarvestSystem {
     /**
      * Returns the kind of resource a container holds.
      * <p>
-     * The kind of the native type of the container's per-type rules ({@link #findContainerKind}).
+     * The kind of the native type of the container's per-type rules ({@link #findContainerKind}), also for an emptied mineral field or geyser.
      *
      * @param container the container unit
-     * @return the kind, or {@code null} if the unit holds no resources
+     * @return the kind, or {@code null} if the unit is no resource container; an emptied container (amount {@code 0}) keeps its kind
      * @throws IllegalArgumentException if the unit is not an SC:R unit
      * @throws IllegalStateException    if the system is not attached
      */
@@ -119,7 +119,7 @@ public final class ScrHarvestSystem implements HarvestSystem {
      * The resource WORD of a container.
      *
      * @param container the container unit
-     * @return the amount, {@code 0} if the unit holds no resources
+     * @return the amount, {@code 0} if the unit is no resource container or is emptied
      * @throws IllegalArgumentException if the unit is not an SC:R unit
      * @throws IllegalStateException    if the system is not attached
      */
@@ -164,13 +164,15 @@ public final class ScrHarvestSystem implements HarvestSystem {
      * Finds the resource container nearest to a point that holds resources.
      * <p>
      * The nearest search of the SC:R unit finder ({@link SpatialIndex#findNearest}): it measures between the point and the unit bounds and visits
-     * the units in the finder's order, not in slot order; it accepts a container of the kind in the finder whose resource WORD is above {@code 0}.
+     * the units outward from the point along the finder's edges sorted by coordinate, each round the next unit to the left, to the right, above
+     * and below, not in slot order; it accepts a container of the kind in the finder whose resource WORD is above {@code 0}.
      *
      * @param kind  the kind of resource, or {@code null} for any
      * @param x     the x coordinate of the point
      * @param y     the y coordinate of the point
      * @param range the largest distance in world units from the point
-     * @return the container, the first the finder visits among equally near ones, or {@code null} if none is within the range
+     * @return the container, the first the search visits among equally near ones (outward from the point, each round left, right, above, below),
+     *         or {@code null} if none is within the range
      * @throws IllegalStateException if the system is not attached or the unit finder does not exist yet
      */
     @Override
@@ -240,50 +242,6 @@ public final class ScrHarvestSystem implements HarvestSystem {
         }
 
         return scrWorker.getMovementTargetUnit() == scrTarget && attached.getEngineGame().getSystem(MovementSystem.KEY).isAtDestination(scrWorker);
-    }
-
-    /**
-     * Sets the container a worker gathers from, and restarts its gathering trip.
-     * <p>
-     * Refused: an SC:R worker takes its container through the native gather orders.
-     *
-     * @param worker    the worker
-     * @param container the container, or {@code null} for none
-     * @throws UnsupportedOperationException always
-     */
-    @Override
-    public void setGatherTarget(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit worker,
-                                org.fogofwarlabs.sc4j.engine.entity.@Nullable Unit container) {
-        throw Exceptions.newUnsupportedOperationException("SC:R workers take their resource through the native gather orders.");
-    }
-
-    /**
-     * Runs one tick of a worker's gathering trip at a container in reach; the step of the worker's gather order.
-     * <p>
-     * Refused: an SC:R worker gathers through the native gather orders.
-     *
-     * @param worker    the worker, which carries nothing of another kind
-     * @param container the container, which holds resources
-     * @return never
-     * @throws UnsupportedOperationException always
-     */
-    @Override
-    public boolean gather(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit worker, org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit container) {
-        throw Exceptions.newUnsupportedOperationException("SC:R workers gather through the native gather orders.");
-    }
-
-    /**
-     * Delivers what a worker carries to its owner; the step of the worker's return order at a drop-off.
-     * <p>
-     * Refused: an SC:R worker delivers through the native return orders.
-     *
-     * @param worker the worker
-     * @return never
-     * @throws UnsupportedOperationException always
-     */
-    @Override
-    public int deliver(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit worker) {
-        throw Exceptions.newUnsupportedOperationException("SC:R workers deliver through the native return orders.");
     }
 
     /**

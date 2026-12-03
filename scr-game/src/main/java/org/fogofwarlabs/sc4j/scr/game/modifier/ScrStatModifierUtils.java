@@ -53,34 +53,50 @@ public final class ScrStatModifierUtils {
     }
 
     /**
-     * Applies the SC:R effect of a unit stat: the unit type is the subject of the query.
+     * Applies the SC:R effect of a unit stat: the unit type is the subject of the query, or the unit type of a query without subject.
      *
      * @param stat  the stat
      * @param query the query
      * @param value the value before the effect
-     * @return the value after the effect
+     * @return the value after the effect, or the value for a query that names no unit type
      */
     private static int applyUnitStat(@NotNull Stat<UnitType> stat, @NotNull StatQuery<UnitType> query, int value) {
+        UnitType subject = query.findSubject();
+        UnitType unitType = subject != null ? subject : query.getUnitType();
+
+        if (unitType == null) {
+            return value;
+        }
+
         Game game = query.getGame().getSystem(Game.SYSTEM_KEY);
-        int unitTypeIndex = UnitTypeIdentifierUtils.toUnitTypeIdentifier(query.getContent().getDefinition(), query.getSubject());
+        int unitTypeIndex = UnitTypeIdentifierUtils.toUnitTypeIdentifier(query.getContent().getDefinition(), unitType);
 
         return game.getStatModifiers().applyNative(stat, query.getPlayer().getIndex(), unitTypeIndex, TypeRegistry.NO_INDEX, value);
     }
 
     /**
-     * Applies the SC:R effect of a weapon stat: the weapon type is the subject of the query, the unit type that of the query if it names one.
+     * Applies the SC:R effect of a weapon stat: the weapon type is the subject of the query, or no weapon ({@link TypeRegistry#NO_INDEX}) for a
+     * query without subject, such as a weapon factor of a unit type; the unit type is that of the query if it names one. The damage effect
+     * selects its weapons by their damage upgrade, so it does not apply to a query without subject.
      *
      * @param stat  the stat
      * @param query the query
      * @param value the value before the effect
-     * @return the value after the effect
+     * @return the value after the effect, or the value for a damage query without subject
      */
     private static int applyWeaponStat(@NotNull Stat<WeaponType> stat, @NotNull StatQuery<WeaponType> query, int value) {
+        WeaponType weaponType = query.findSubject();
+
+        if (weaponType == null && stat == Stat.WEAPON_DAMAGE) {
+            return value;
+        }
+
         Game game = query.getGame().getSystem(Game.SYSTEM_KEY);
         UnitType unitType = query.getUnitType();
         int unitTypeIndex = unitType != null ? UnitTypeIdentifierUtils.toUnitTypeIdentifier(query.getContent().getDefinition(), unitType)
                                              : TypeRegistry.NO_INDEX;
-        int weaponTypeIndex = ScrNativeIds.toNativeWeapon(query.getContent().getDefinition().requireIndex(query.getSubject()));
+        int weaponTypeIndex = weaponType != null ? ScrNativeIds.toNativeWeapon(query.getContent().getDefinition().requireIndex(weaponType))
+                                                 : TypeRegistry.NO_INDEX;
 
         return game.getStatModifiers().applyNative(stat, query.getPlayer().getIndex(), unitTypeIndex, weaponTypeIndex, value);
     }

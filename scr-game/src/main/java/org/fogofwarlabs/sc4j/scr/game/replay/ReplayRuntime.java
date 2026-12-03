@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.game.replay;
 
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.game.TickRate;
 import org.fogofwarlabs.sc4j.engine.session.ReplayPlayer;
 import org.fogofwarlabs.sc4j.engine.session.ReplayStart;
@@ -495,6 +496,16 @@ public final class ReplayRuntime {
      */
     public @Nullable ReplayPlayer getPlayer() {
         return this.player;
+    }
+
+    /**
+     * @return the native command types of the session's command dispatcher by type byte, which run the game's commands, or {@code null} before
+     *         the start
+     */
+    public @Nullable CommandRegistry<ScrCommandType<?>> getCommandTypes() {
+        ReplayCommandExecutor executor = this.commandExecutor;
+
+        return executor != null ? executor.getCommandTypes() : null;
     }
 
     /**
