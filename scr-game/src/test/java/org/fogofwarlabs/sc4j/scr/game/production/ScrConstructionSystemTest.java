@@ -224,7 +224,7 @@ final class ScrConstructionSystemTest {
 
             player.setMinerals(RICH_AMOUNT);
             player.setGas(RICH_AMOUNT);
-            game.setFrame(GameFrameScenario.createFrame(data));
+            game.setFrame(GameFrameScenario.createFrame(game, data));
 
             Assertions.assertSame(ActionVerdict.ALLOWED,
                                   construction.orderConstruction(request, factory, ScrUnits.TERRAN_MACHINE_SHOP, addonX, addonY));
