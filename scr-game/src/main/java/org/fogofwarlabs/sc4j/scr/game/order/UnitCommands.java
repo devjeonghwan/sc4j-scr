@@ -62,6 +62,25 @@ public final class UnitCommands {
         return tileCoordinate * TerrainTileset.TILE_SIZE + placementSize / FOOTPRINT_CENTER_DIVISOR;
     }
 
+    /**
+     * Checks whether the explicit order command refuses an order for every unit: the orders the game gives its units itself, such as Die, the
+     * construction, landing and lift-off steps, the harvest steps, Infest and the flag beacon placement.
+     *
+     * @param orderId the requested order
+     * @return {@code true} if the command refuses the order, {@code false} otherwise
+     */
+    static boolean isExcludedOrder(int orderId) {
+        return switch (ScrOrderIds.orNone(orderId)) {
+            case ScrOrderIds.DIE, ScrOrderIds.INFESTED_COMMAND_CENTER, ScrOrderIds.SPIDER_MINE, ScrOrderIds.DRONE_START_BUILD,
+                 ScrOrderIds.INFESTING_COMMAND_CENTER, ScrOrderIds.PLACE_BUILDING, ScrOrderIds.PLACE_PROTOSS_BUILDING,
+                 ScrOrderIds.CREATE_PROTOSS_BUILDING, ScrOrderIds.CONSTRUCTING_BUILDING, ScrOrderIds.PLACE_ADDON, ScrOrderIds.BUILD_NYDUS_EXIT,
+                 ScrOrderIds.BUILDING_LAND, ScrOrderIds.BUILDING_LIFTOFF, ScrOrderIds.DRONE_LIFT_OFF, ScrOrderIds.HARVEST2, ScrOrderIds.MOVE_TO_GAS,
+                 ScrOrderIds.WAIT_FOR_GAS, ScrOrderIds.HARVEST_GAS, ScrOrderIds.MOVE_TO_MINERALS, ScrOrderIds.WAIT_FOR_MINERALS,
+                 ScrOrderIds.MINING_MINERALS, ScrOrderIds.GATHERING_INTERRUPTED, ScrOrderIds.GATHER_WAIT_INTERRUPTED, ScrOrderIds.CTFCOP2 -> true;
+            default -> false;
+        };
+    }
+
 
     private final @NotNull Game game;
 
@@ -414,17 +433,8 @@ public final class UnitCommands {
             return false;
         }
 
-        switch (ScrOrderIds.orNone(orderId)) {
-            case ScrOrderIds.DIE, ScrOrderIds.INFESTED_COMMAND_CENTER, ScrOrderIds.SPIDER_MINE, ScrOrderIds.DRONE_START_BUILD,
-                 ScrOrderIds.INFESTING_COMMAND_CENTER, ScrOrderIds.PLACE_BUILDING, ScrOrderIds.PLACE_PROTOSS_BUILDING,
-                 ScrOrderIds.CREATE_PROTOSS_BUILDING, ScrOrderIds.CONSTRUCTING_BUILDING, ScrOrderIds.PLACE_ADDON, ScrOrderIds.BUILD_NYDUS_EXIT,
-                 ScrOrderIds.BUILDING_LAND, ScrOrderIds.BUILDING_LIFTOFF, ScrOrderIds.DRONE_LIFT_OFF, ScrOrderIds.HARVEST2, ScrOrderIds.MOVE_TO_GAS,
-                 ScrOrderIds.WAIT_FOR_GAS, ScrOrderIds.HARVEST_GAS, ScrOrderIds.MOVE_TO_MINERALS, ScrOrderIds.WAIT_FOR_MINERALS,
-                 ScrOrderIds.MINING_MINERALS, ScrOrderIds.GATHERING_INTERRUPTED, ScrOrderIds.GATHER_WAIT_INTERRUPTED, ScrOrderIds.CTFCOP2 -> {
-                return false;
-            }
-            default -> {
-            }
+        if (isExcludedOrder(orderId)) {
+            return false;
         }
 
         UnitSelection selection = this.game.getSelection();
@@ -469,9 +479,7 @@ public final class UnitCommands {
                 continue;
             }
 
-            if (this.getDefaultAction(unit) == ScrUnitTypeView.RIGHT_CLICK_NONE && unitOrder != ScrOrderIds.RALLY_POINT_UNIT &&
-                unitOrder != ScrOrderIds.RALLY_POINT_TILE && unitOrder != ScrOrderIds.RECHARGE_SHIELDS_BATTERY &&
-                unitOrder != ScrOrderIds.PICKUP_BUNKER) {
+            if (!this.canTakeOrderByDefaultAction(unit, unitOrder)) {
                 continue;
             }
 
@@ -805,6 +813,22 @@ public final class UnitCommands {
     }
 
     /**
+     * Checks whether a unit's right-click class ({@link #getDefaultAction}) lets it take an explicit order: a unit without a right-click action
+     * takes only the rally point orders, Recharge Shields and the bunker pickup, every other unit takes any order.
+     *
+     * @param unit    the selected unit
+     * @param orderId the requested order
+     * @return {@code true} if the unit may take the order, {@code false} otherwise
+     */
+    boolean canTakeOrderByDefaultAction(@NotNull Unit unit, int orderId) {
+        return this.getDefaultAction(unit) != ScrUnitTypeView.RIGHT_CLICK_NONE ||
+               orderId == ScrOrderIds.RALLY_POINT_UNIT ||
+               orderId == ScrOrderIds.RALLY_POINT_TILE ||
+               orderId == ScrOrderIds.RECHARGE_SHIELDS_BATTERY ||
+               orderId == ScrOrderIds.PICKUP_BUNKER;
+    }
+
+    /**
      * Returns the default order of a right click on a position.
      *
      * @param unit           the selected unit
@@ -956,7 +980,7 @@ public final class UnitCommands {
      * @param positionY the vertical pixel coordinate
      * @return {@code true} if the position lies outside the map, {@code false} otherwise
      */
-    private boolean isOutsideMap(int positionX, int positionY) {
+    boolean isOutsideMap(int positionX, int positionY) {
         return positionX < 0 ||
                positionY < 0 ||
                positionX >= this.game.getMap().getWidth() * TerrainTileset.TILE_SIZE ||

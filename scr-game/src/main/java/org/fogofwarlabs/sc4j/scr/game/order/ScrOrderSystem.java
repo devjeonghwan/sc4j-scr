@@ -14,7 +14,6 @@ import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTypeFlags;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrSimulationPlugins;
 import org.fogofwarlabs.sc4j.scr.game.extension.simulation.OrderDecision;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameFrame;
-import org.fogofwarlabs.sc4j.scr.game.production.ScrRequirementResult;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameRulesVersion;
@@ -125,24 +124,29 @@ public final class ScrOrderSystem implements OrderSystem {
 
 
     private @Nullable Game game;
+    private @Nullable ScrOrderValidator validator;
 
     /**
      * Creates a {@link ScrOrderSystem} instance; it serves the SC:R game it finds when it is attached.
      */
     public ScrOrderSystem() {
-        this.game = null;
+        this.game      = null;
+        this.validator = null;
     }
 
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
-     * Binds the SC:R game system of the game.
+     * Binds the SC:R game system of the game and creates the order validator of its native order rules ({@link ScrOrderValidator}).
      *
      * @param game the game
      */
     @Override
     public void attach(org.fogofwarlabs.sc4j.engine.game.@NotNull Game game) {
-        this.game = game.getSystem(Game.SYSTEM_KEY);
+        Game attached = game.getSystem(Game.SYSTEM_KEY);
+
+        this.game      = attached;
+        this.validator = new ScrOrderValidator(attached);
     }
 
     /**
@@ -256,8 +260,8 @@ public final class ScrOrderSystem implements OrderSystem {
     /**
      * Checks whether a unit may take an order now, by the system's {@code OrderValidator}, without giving it.
      * <p>
-     * The SC:R check is the native order requirement test of the unit's owner ({@link org.fogofwarlabs.sc4j.scr.game.production.ScrRequirementSystem#checkOrder}) and, for a queued order,
-     * whether the order can be queued ({@code orders.dat}).
+     * The SC:R check is the validator of the native order rules ({@link ScrOrderValidator}): the refusals of the native explicit order command for
+     * one unit and, for a queued order, whether the order can be queued ({@code orders.dat}).
      *
      * @param unit      the unit
      * @param orderType the order type
@@ -271,20 +275,13 @@ public final class ScrOrderSystem implements OrderSystem {
     @Override
     public @NotNull ActionVerdict checkOrder(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit, @NotNull OrderType orderType,
                                              @NotNull OrderTarget target, boolean queued) {
-        Game attached = this.requireGame();
-        Unit scrUnit = Unit.of(unit);
-        int orderId = this.toOrderId(orderType);
-        int requirement = attached.getRequirements().checkOrder(scrUnit, orderId, scrUnit.getOwnerIndex());
+        ScrOrderValidator attached = this.validator;
 
-        if (requirement != 0) {
-            return ActionVerdict.ofRequirement(ScrRequirementResult.of(requirement));
+        if (attached == null) {
+            throw Exceptions.newIllegalStateException("The SC:R order system is not attached.");
         }
 
-        if (queued && attached.requireGameData().getOrderTypes().getCanBeQueued(orderId) == 0) {
-            return ActionVerdict.NOT_QUEUEABLE;
-        }
-
-        return ActionVerdict.ALLOWED;
+        return attached.check(unit, orderType, target, queued);
     }
 
     /**

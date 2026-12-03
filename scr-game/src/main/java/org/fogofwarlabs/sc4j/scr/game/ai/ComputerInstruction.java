@@ -4,8 +4,8 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Executes one instruction of a computer script: the behavior of one opcode of a script format, which an interpreter finds by its opcode in
- * a {@link ComputerInstructionRegistry}. One stateless instance per opcode (an instance may serve several opcodes); the state of the running
- * script is in the context.
+ * a slot table ({@link org.fogofwarlabs.sc4j.base.collection.FrozenSlotTable}). One stateless instance per opcode (an instance may serve several
+ * opcodes); the state of the running script is in the context.
  * <p>
  * Determinism contract: an instruction draws random values only from the game's generator and allocates nothing.
  *

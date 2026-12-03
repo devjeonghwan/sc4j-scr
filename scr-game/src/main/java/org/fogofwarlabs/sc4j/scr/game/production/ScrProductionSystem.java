@@ -9,7 +9,6 @@ import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
 import org.fogofwarlabs.sc4j.scr.content.ScrAddedUnitTypes;
 import org.fogofwarlabs.sc4j.scr.content.ScrCapacityKinds;
-import org.fogofwarlabs.sc4j.scr.content.ScrNativeIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrResources;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnits;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
@@ -340,9 +339,7 @@ public final class ScrProductionSystem implements ProductionSystem {
      * @return the SC:R unit type id
      */
     private int toUnitType(@NotNull UnitType type) {
-        int index = ScrNativeIds.toNative(this.requireGame().getEngineGame().getContent().getDefinition(), type);
-
-        return index >= ScrUnits.COUNT ? index + ScrAddedUnitTypes.CONTENT_INDEX_SHIFT : index;
+        return UnitTypeIdentifierUtils.toUnitTypeIdentifier(this.requireGame().getEngineGame().getContent().getDefinition(), type);
     }
 
     private @NotNull Game requireGame() {

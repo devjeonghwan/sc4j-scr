@@ -7,32 +7,43 @@ import org.jetbrains.annotations.NotNull;
 /**
  * Holds the hook points that only the SC:R simulation fires: the steps of the native unit lifecycle (completion, removal, adoption, owner
  * change, death, remains, terrain release, building destruction) and the native order, movement and placement points. The SC:R systems
- * fire each where the native routine runs the step; the SC:R hooks are registered on them ({@code ScrHooks}).
+ * fire each where the native routine runs the step; the SC:R hooks are registered on them ({@code ScrHooks}). The follow target point is the
+ * engine's ({@link org.fogofwarlabs.sc4j.engine.order.OrderSystem#FOLLOW_TARGET}).
+ * <p>
+ * The unit lifecycle points are not the places the engine unit lifecycle announces
+ * ({@link org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycleListener}), which the SC:R unit pool announces as well: each fires at another step
+ * of the native routine, so their hooks stay on these points. The point of each names the engine place it differs from.
  */
 public final class ScrHookPoints {
     /**
-     * A unit is completed.
+     * A unit is completed: the last step of completing a placed unit, after its unit counts, its cloaking and its visibility. The engine
+     * {@code onCompleted} comes earlier, when the unit's status gains the completed flag, and for every completion.
      */
     public static final @NotNull HookPoint<UnitCompletedHook> UNIT_COMPLETED = HookPoint.of("scr.unit-completed", UnitCompletedHook.class,
                                                                                             HookComposition.EVERY_IN_ORDER);
     /**
-     * A unit leaves its owner, by death or by an owner change.
+     * A unit leaves its owner, by death or by an owner change: when its death is requested, again in its death after its gatherers and
+     * transported units are released, and first in an owner change. The engine {@code onRemoved} comes once, when the dead unit is moved to the
+     * dead units, and not for an owner change.
      */
     public static final @NotNull HookPoint<UnitRemovedHook> UNIT_REMOVED = HookPoint.of("scr.unit-removed", UnitRemovedHook.class,
                                                                                         HookComposition.EVERY_IN_ORDER);
     /**
-     * A unit has a new owner.
+     * A unit has a new owner: after its new owner's unit counts, the order targets that became allied are cleared and the building power is
+     * refreshed, before its turret follows. The engine {@code onOwnerChanged} comes earlier, when the owner BYTE changes.
      */
     public static final @NotNull HookPoint<UnitAdoptedHook> UNIT_ADOPTED = HookPoint.of("scr.unit-adopted", UnitAdoptedHook.class,
                                                                                         HookComposition.EVERY_IN_ORDER);
     /**
-     * The owner change of a unit is finished.
+     * The owner change of a unit is finished: after its turret and its speed upgrade flags followed. The engine {@code onOwnerChanged} comes
+     * earlier, when the owner BYTE changes.
      */
     public static final @NotNull HookPoint<UnitOwnerChangedHook> UNIT_OWNER_CHANGED = HookPoint.of("scr.unit-owner-changed",
                                                                                                    UnitOwnerChangedHook.class,
                                                                                                    HookComposition.EVERY_IN_ORDER);
     /**
-     * A unit dies and leaves the systems it provides for.
+     * A unit dies and leaves the systems it provides for: in its death, before it leaves its gatherers, transported units, the unit finder and its
+     * production. The engine {@code onRemoved} comes later, when the dead unit is moved to the dead units.
      */
     public static final @NotNull HookPoint<UnitDyingHook> UNIT_DYING = HookPoint.of("scr.unit-dying", UnitDyingHook.class,
                                                                                     HookComposition.EVERY_IN_ORDER);
@@ -52,12 +63,6 @@ public final class ScrHookPoints {
     public static final @NotNull HookPoint<BuildingDestroyedHook> BUILDING_DESTROYED = HookPoint.of("scr.building-destroyed",
                                                                                                     BuildingDestroyedHook.class,
                                                                                                     HookComposition.EVERY_IN_ORDER);
-    /**
-     * Decides that a unit uses its follow target, as a Nydus Canal or a Shield Battery does; the first hook that uses the target ends the
-     * follow order.
-     */
-    public static final @NotNull HookPoint<FollowTargetHook> FOLLOW_TARGET = HookPoint.of("scr.follow-target", FollowTargetHook.class,
-                                                                                          HookComposition.FIRST_ANSWER);
     /**
      * A disabled unit, or an immobile unit that cannot attack, runs its main order.
      */

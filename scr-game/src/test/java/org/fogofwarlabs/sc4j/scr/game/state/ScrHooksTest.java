@@ -1,9 +1,12 @@
 package org.fogofwarlabs.sc4j.scr.game.state;
 
 import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
+import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
 import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
+import org.fogofwarlabs.sc4j.scr.game.ability.NydusFollowHook;
 import org.fogofwarlabs.sc4j.scr.game.ability.PsiProviderHook;
+import org.fogofwarlabs.sc4j.scr.game.ability.ShieldBatteryFollowHook;
 import org.fogofwarlabs.sc4j.scr.game.ai.ComputerHooks;
 import org.fogofwarlabs.sc4j.scr.game.hook.ScrHookPoints;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
@@ -17,8 +20,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Checks that the SC:R definition registers one SC:R hook per point and that a hook a mod adds runs after it, in
- * registration order.
+ * Checks that the SC:R definition registers one SC:R hook per point, the follow target hooks on the engine point, and that a hook a mod adds
+ * runs after it, in registration order.
  */
 final class ScrHooksTest {
     private static final int INSTRUCTION_LIMIT = 10000;
@@ -36,6 +39,8 @@ final class ScrHooksTest {
         Assertions.assertInstanceOf(ComputerHooks.class, engineGame.getHooks(ProductionSystem.QUEUE_SLOT_CLEARED).get(0));
         Assertions.assertInstanceOf(ComputerHooks.class, engineGame.getHooks(ScrHookPoints.DISABLED_ORDER).get(0));
         Assertions.assertInstanceOf(ComputerHooks.class, engineGame.getHooks(ScrHookPoints.ORDER_TIMER).get(0));
+        Assertions.assertInstanceOf(NydusFollowHook.class, engineGame.getHooks(OrderSystem.FOLLOW_TARGET).get(0));
+        Assertions.assertInstanceOf(ShieldBatteryFollowHook.class, engineGame.getHooks(OrderSystem.FOLLOW_TARGET).get(1));
         Assertions.assertInstanceOf(ComputerHooks.class, engineGame.getHooks(ScrHookPoints.TRANSPORT_PICKUP).get(0));
         Assertions.assertInstanceOf(ComputerHooks.class, engineGame.getHooks(ScrHooks.TRANSPORT_LOADED).get(0));
         Assertions.assertInstanceOf(ComputerHooks.class, engineGame.getHooks(ScrHooks.BURROWED_TIMER).get(0));
