@@ -17,13 +17,14 @@ final class ClientAudioTest {
     private static final int CHANGED_SOUND_EFFECTS_VOLUME = 70;
 
     /**
-     * Opens client audio with saved sound settings on a silent device.
+     * Creates client audio with saved sound settings on a mixer.
      *
+     * @param mixer the mixer, closed by the caller
      * @param sound the saved sound settings
-     * @return the client audio, closed by the caller
+     * @return the client audio
      */
-    private static @NotNull ClientAudio openSilentAudio(@NotNull SoundSettings sound) {
-        return new ClientAudio(new AudioMixer(new SilentAudioDevice(() -> 0L)), new LwjglPlatform(VideoDecoder.NONE).getSoundDecoder(), sound);
+    private static @NotNull ClientAudio createAudio(@NotNull AudioMixer mixer, @NotNull SoundSettings sound) {
+        return new ClientAudio(mixer, new LwjglPlatform(VideoDecoder.NONE).getSoundDecoder(), sound);
     }
 
     @Test
@@ -32,7 +33,9 @@ final class ClientAudioTest {
 
         sound.setSoundEffectsEnabled(false);
 
-        try (ClientAudio audio = openSilentAudio(sound)) {
+        try (AudioMixer mixer = new AudioMixer(new SilentAudioDevice(() -> 0L))) {
+            ClientAudio audio = createAudio(mixer, sound);
+
             Assertions.assertEquals(0.0f, audio.getEffectsBus().getGain(), DELTA);
         }
     }
@@ -43,7 +46,9 @@ final class ClientAudioTest {
 
         sound.setSoundEffectsVolume(SAVED_SOUND_EFFECTS_VOLUME);
 
-        try (ClientAudio audio = openSilentAudio(sound)) {
+        try (AudioMixer mixer = new AudioMixer(new SilentAudioDevice(() -> 0L))) {
+            ClientAudio audio = createAudio(mixer, sound);
+
             Assertions.assertEquals(ClientAudio.getGain(SAVED_SOUND_EFFECTS_VOLUME), audio.getEffectsBus().getGain(), DELTA);
 
             sound.setSoundEffectsVolume(CHANGED_SOUND_EFFECTS_VOLUME);

@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.configuration;
 
+import org.fogofwarlabs.sc4j.install.ModFiles;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingArgumentsUtils;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
@@ -18,22 +19,35 @@ import java.util.Map;
  */
 public final class ClientLaunchScenario {
     private static final @NotNull String REPLAY_OPTION = "--replay";
+    private static final @NotNull String MOD_ID = "scr";
 
     /**
-     * Creates the options of a client without a run below the detected client root ({@link InstallLayout#detect()}).
+     * Creates the client's folders in the files of the mod whose storage folder is given.
+     *
+     * @param storage the mod's storage folder
+     * @return the created {@link InstallLayout} instance
+     */
+    public static @NotNull InstallLayout createLayout(@NotNull Path storage) {
+        ModFiles files = org.fogofwarlabs.sc4j.install.InstallLayout.of(storage).getModFiles(MOD_ID).withStorageDirectory(storage);
+
+        return InstallLayout.of(files);
+    }
+
+    /**
+     * Creates the options of a client without a run whose storage folder is the working directory.
      *
      * @param arguments the command line arguments
      * @return the created {@link ClientOptions} instance
      * @throws SettingValuesException if an argument is no launch option or a value fails its option's checks
      */
     public static @NotNull ClientOptions createOptions(@NotNull String @NotNull ... arguments) throws SettingValuesException {
-        return createOptions(InstallLayout.detect(), null, arguments);
+        return createOptions(createLayout(Path.of("")), null, arguments);
     }
 
     /**
-     * Creates the options of a client below a given root.
+     * Creates the options of a client in given folders.
      *
-     * @param layout    the client root and its folders
+     * @param layout    the client's folders
      * @param run       the store of the run's options and engine settings, or {@code null} for a client without a run
      * @param arguments the command line arguments
      * @return the created {@link ClientOptions} instance

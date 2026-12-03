@@ -56,6 +56,44 @@ final class GameLocaleUtilsTest {
         }
     }
 
+    @Test
+    void select_installed_should_map_a_locale_to_the_installed_text_locale_of_its_language() throws IOException {
+        Path directory = Files.createTempDirectory("sc4j-build-info");
+
+        try {
+            Files.writeString(directory.resolve(".build.info"),
+                              "Branch!STRING:0|Tags!STRING:0\nus|Windows enUS text?:Windows esES text?:Windows esMX text?:Windows koKR text?\n");
+
+            Assertions.assertEquals("koKR", GameLocaleUtils.selectInstalled(Locale.KOREA, directory));
+            Assertions.assertEquals("koKR", GameLocaleUtils.selectInstalled(Locale.KOREAN, directory));
+            Assertions.assertEquals("esMX", GameLocaleUtils.selectInstalled(Locale.of("es", "MX"), directory));
+            Assertions.assertEquals("esES", GameLocaleUtils.selectInstalled(Locale.of("es", "AR"), directory));
+            Assertions.assertEquals("enUS", GameLocaleUtils.selectInstalled(Locale.US, directory));
+        } finally {
+            Files.deleteIfExists(directory.resolve(".build.info"));
+            Files.delete(directory);
+        }
+    }
+
+    @Test
+    void select_installed_should_fall_back_to_the_installed_text_locale_when_no_language_matches() throws IOException {
+        Path directory = Files.createTempDirectory("sc4j-build-info");
+
+        try {
+            Files.writeString(directory.resolve(".build.info"),
+                              "Branch!STRING:0|Tags!STRING:0\nkr|Windows enUS speech?:Windows enUS text?:Windows koKR speech?:Windows koKR text?\n");
+
+            Assertions.assertEquals("koKR", GameLocaleUtils.selectInstalled(Locale.GERMANY, directory));
+
+            Files.writeString(directory.resolve(".build.info"), "Branch!STRING:0|Tags!STRING:0\nus|Windows enUS speech?:Windows enUS text?\n");
+
+            Assertions.assertEquals("enUS", GameLocaleUtils.selectInstalled(Locale.GERMANY, directory));
+        } finally {
+            Files.deleteIfExists(directory.resolve(".build.info"));
+            Files.delete(directory);
+        }
+    }
+
     @RequiresInstallation
     @Test
     void select_should_return_requested_installed_locale_and_fall_back_to_installed_one() throws IOException {

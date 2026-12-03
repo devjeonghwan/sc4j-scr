@@ -22,6 +22,7 @@ import org.fogofwarlabs.sc4j.engine.client.render.RenderTarget;
 import org.fogofwarlabs.sc4j.engine.client.render.Texture;
 import org.fogofwarlabs.sc4j.engine.client.render.TextureFormat;
 import org.fogofwarlabs.sc4j.engine.client.render.TextureSampling;
+import org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack;
 import org.fogofwarlabs.sc4j.engine.client.video.VideoDecoder;
 import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
 import org.fogofwarlabs.sc4j.scr.client.BeaconLinkAccess;
@@ -31,6 +32,7 @@ import org.fogofwarlabs.sc4j.scr.client.ReleaseStatus;
 import org.fogofwarlabs.sc4j.scr.client.ScrInstallation;
 import org.fogofwarlabs.sc4j.scr.client.audio.ClientAudio;
 import org.fogofwarlabs.sc4j.scr.client.audio.SoundSettings;
+import org.fogofwarlabs.sc4j.scr.client.configuration.ClientLaunchScenario;
 import org.fogofwarlabs.sc4j.scr.client.configuration.InstallLayout;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrTextPresenter;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueCanvas;
@@ -188,6 +190,7 @@ public final class BeaconLinkGlueScenario implements AutoCloseable {
     private final @NotNull Texture colorTexture;
     private final @NotNull RenderTarget target;
     private final @NotNull RecordingBeaconLink beaconLink;
+    private final @NotNull AudioMixer mixer;
     private final @NotNull ClientContext client;
     private final @NotNull GlueInterface glue;
     private long time;
@@ -206,25 +209,32 @@ public final class BeaconLinkGlueScenario implements AutoCloseable {
 
         this.beaconLink = new RecordingBeaconLink(community, rooms, null, accountName);
 
-        InstallLayout layout = InstallLayout.of(root);
+        InstallLayout layout = ClientLaunchScenario.createLayout(root);
         GlueFolders folders = new GlueFolders(layout.getCharacterDirectory(), layout.getMapDirectory(), layout.getReplayDirectory(),
                                               layout.getSaveDirectory(), layout.getRecentMapsFile());
-        ClientContext opened = ClientContext.open(platform, device,
-                                                  layout,
-                                                  ScrInstallation.open(ExternalInput.INSTALLATION.getPath()),
-                                                  locale,
-                                                  new ClientAudio(new AudioMixer(new SilentAudioDevice(System::nanoTime)), platform.getSoundDecoder(),
-                                                                  new SoundSettings()),
-                                                  new BeaconLinkAccess(this.beaconLink),
-                                                  ScrTextPresenter.UNCHANGED,
-                                                  releaseStatus);
-
-        this.client = opened;
+        this.mixer = new AudioMixer(new SilentAudioDevice(System::nanoTime));
 
         try {
-            this.glue = GlueInterface.open(opened, locale, folders, null);
+            this.client = ClientContext.open(platform, device,
+                                             layout,
+                                             ScrInstallation.open(ExternalInput.INSTALLATION.getPath()),
+                                             locale,
+                                             new UiLayerStack(), () -> null,
+                                             new ClientAudio(this.mixer, platform.getSoundDecoder(), new SoundSettings()),
+                                             new BeaconLinkAccess(this.beaconLink),
+                                             ScrTextPresenter.UNCHANGED,
+                                             releaseStatus);
         } catch (IOException | RuntimeException exception) {
-            opened.close();
+            this.mixer.close();
+
+            throw exception;
+        }
+
+        try {
+            this.glue = GlueInterface.open(this.client, locale, folders, null);
+        } catch (IOException | RuntimeException exception) {
+            this.client.close();
+            this.mixer.close();
 
             throw exception;
         }
@@ -392,17 +402,18 @@ public final class BeaconLinkGlueScenario implements AutoCloseable {
      * @return the dialog of the shown screen, under its popups
      */
     public @NotNull ScrDialog getScreenDialog() {
-        return (ScrDialog) this.client.getDialogStack().getLayers().getLast();
+        return (ScrDialog) this.client.getLayers().getLayers().getLast();
     }
 
     /**
-     * Closes the glue, the client resources, the render target and the host.
+     * Closes the glue, the client resources, the audio mixer, the render target and the host.
      */
     @Override
     public void close() {
         IgnoreException.execute(
                 this.glue::close,
                 this.client::close,
+                this.mixer::close,
                 this.target::close,
                 this.colorTexture::close,
                 this.host::close

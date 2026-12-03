@@ -29,9 +29,12 @@ import java.util.function.Function;
  * A screen turns a built control into a widget ({@link ListBox}, {@link ComboBox}, {@link Slider}, {@link EditControl}, a flic
  * button) with {@link #attach}, and draws the plain controls through its procedure painter ({@link #setPainter}).
  * <p>
- * An open dialog is a layer of the client's dialog stack, an engine {@link org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack} in the
- * interface space, which routes the pointer by its order and modality; the screen that shows the dialog places it there
- * ({@link #setAnchor}).
+ * An open dialog is a layer of the client's layer stack ({@link org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack}) in the interface pixels
+ * of its screen, a space that the screen places where it shows them ({@link org.fogofwarlabs.sc4j.engine.client.ui.ScaledUiSpace},
+ * {@link DialogSpaceUtils#place}); the stack routes the pointer by its order and modality, and the screen places the dialog in its interface
+ * ({@link #setAnchor}). The dialog is routed by query only ({@link #setDispatched}): the client's procedures ask the stack where an event goes
+ * and run the native procedures; its hover follows the pointer across the dialogs while it holds a press
+ * ({@link MoveRouting#HOVER_UNDER_POINTER}).
  */
 public final class ScrDialog extends UiLayer {
     /**
@@ -151,6 +154,10 @@ public final class ScrDialog extends UiLayer {
         this.defaultButtonFocus = false;
         this.painter            = null;
         this.anchor             = null;
+
+        this.setDispatched(false);
+        this.setHoveringWhilePressed(true);
+        this.setMoveRouting(MoveRouting.HOVER_UNDER_POINTER);
 
         try {
             BUILDER.fill(this, definition);

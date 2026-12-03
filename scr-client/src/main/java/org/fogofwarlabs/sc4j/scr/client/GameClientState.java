@@ -1139,6 +1139,8 @@ final class GameClientState implements InputListener {
 
         if (layout != null) {
             this.collectGameDialogs(layout);
+
+            context.placeConsoleDialogs(layout);
         }
 
         for (ScrDialog layer : previous) {
@@ -1153,7 +1155,7 @@ final class GameClientState implements InputListener {
 
         // A modal dialog over the game (a popup, the network wait dialog, a glue popup) ends the running drag; a button still held does not
         // resume it.
-        if (context.getDialogStack().hasModal()) {
+        if (context.getLayers().hasModal()) {
             this.capture.cancel();
         }
 
@@ -1244,9 +1246,7 @@ final class GameClientState implements InputListener {
             return;
         }
 
-        float interfaceX = inView ? layout.toInterfaceX(this.main.pointerHorizontal) : Float.NaN;
-        float interfaceY = layout.toInterfaceY(this.main.pointerVertical);
-        ScrDialog target = context.hoverDialogs(interfaceX, interfaceY);
+        ScrDialog target = context.hoverDialogs(inView ? this.main.pointerHorizontal : Float.NaN, this.main.pointerVertical);
         Widget control = target == null ? null : target.getHovered();
         ConsoleDialog console = target == null ? null : this.consoleDialogs.get(target);
         int slot = -1;
@@ -1290,10 +1290,7 @@ final class GameClientState implements InputListener {
             return null;
         }
 
-        UiLayerStack stack = context.getDialogStack();
-
-        float interfaceX = layout.toInterfaceX(this.main.pointerHorizontal);
-        float interfaceY = layout.toInterfaceY(this.main.pointerVertical);
+        UiLayerStack stack = context.getLayers();
 
         if (pressed) {
             // The Messaging dialog's open list takes the press first (the list control keeps the capture while open).
@@ -1310,7 +1307,7 @@ final class GameClientState implements InputListener {
             }
 
             // Marks the dialog control under the pointer, in the dialog the press goes to.
-            UiPointerTarget target = context.findDialogTarget(InputEvent.Type.BUTTON_PRESSED, interfaceX, interfaceY);
+            UiPointerTarget target = context.findDialogTarget(InputEvent.Type.BUTTON_PRESSED, this.main.pointerHorizontal, this.main.pointerVertical);
 
             if (target == null) {
                 return null;
@@ -1372,7 +1369,7 @@ final class GameClientState implements InputListener {
         }
 
         // Applies released dialog controls: the dialog holding the press releases it.
-        UiPointerTarget released = context.findDialogTarget(InputEvent.Type.BUTTON_RELEASED, interfaceX, interfaceY);
+        UiPointerTarget released = context.findDialogTarget(InputEvent.Type.BUTTON_RELEASED, this.main.pointerHorizontal, this.main.pointerVertical);
         Widget releasedControl = released == null ? null : released.getLayer().release(released.getX(), released.getY());
         ConsoleDialog releasedConsole = released == null ? null : this.consoleDialogs.get(released.getLayer());
 

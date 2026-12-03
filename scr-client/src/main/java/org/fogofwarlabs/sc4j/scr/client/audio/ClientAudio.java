@@ -1,27 +1,23 @@
 package org.fogofwarlabs.sc4j.scr.client.audio;
 
-import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.engine.client.audio.AudioBus;
 import org.fogofwarlabs.sc4j.engine.client.audio.AudioMixer;
 import org.fogofwarlabs.sc4j.engine.client.audio.SoundDecoder;
-import org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
 /**
- * Holds the client's engine {@link AudioMixer} with the SC:R mixer groups: the master bus (every sound; cinematic audio plays on it alone), the
- * music bus and the sound effects bus (game, interface, glue and trigger sounds). Percentage volumes become linear gains within a group.
+ * Holds the SC:R mixer groups on the engine client's {@link AudioMixer}: the master bus (every sound; cinematic audio plays on it alone), the music
+ * bus and the sound effects bus (game, interface, glue and trigger sounds). Percentage volumes become linear gains within a group. The mixer is the
+ * engine client's ({@code SceneClient.getAudio()}), one device for the engine and the client, which the client shell closes.
  * <p>
  * The group gains follow the client's {@link SoundSettings} from the start: the audio opens at the saved sound effect gain and the music
  * created on it at the saved music volume, before any sound plays.
  */
-public final class ClientAudio implements AutoCloseable {
+public final class ClientAudio {
     /**
      * The highest volume of a sound; it plays at gain {@code 1}.
      */
     public static final int MAXIMUM_VOLUME = 100;
-
-    private static final @NotNull Logger LOGGER = Logger.of(ClientAudio.class);
 
     /**
      * Returns the gain a sound of a volume plays at within its group.
@@ -33,24 +29,6 @@ public final class ClientAudio implements AutoCloseable {
         return Math.clamp(volume, 0, MAXIMUM_VOLUME) / (float) MAXIMUM_VOLUME;
     }
 
-    /**
-     * Opens the system's default output through the client platform's audio device ({@link ClientPlatform#openAudio}); without a usable device the
-     * client plays no sound.
-     *
-     * @param platform the client platform
-     * @param sound    the client's sound settings
-     * @return the created {@link ClientAudio} instance, or {@code null} if no output device opens
-     */
-    public static @Nullable ClientAudio open(@NotNull ClientPlatform platform, @NotNull SoundSettings sound) {
-        try {
-            return new ClientAudio(new AudioMixer(platform.openAudio()), platform.getSoundDecoder(), sound);
-        } catch (RuntimeException | LinkageError exception) {
-            LOGGER.warning("SOUND DISABLED: " + exception.getMessage());
-
-            return null;
-        }
-    }
-
 
     private final @NotNull AudioMixer mixer;
     private final @NotNull SoundDecoder decoder;
@@ -59,10 +37,10 @@ public final class ClientAudio implements AutoCloseable {
     private final @NotNull AudioBus effectsBus;
 
     /**
-     * Creates a {@link ClientAudio} instance with the music and sound effect buses on a mixer, which it closes when it closes, and applies the
-     * sound settings to them.
+     * Creates a {@link ClientAudio} instance with the music and sound effect buses on a mixer, which stays its owner's, and applies the sound
+     * settings to them.
      *
-     * @param mixer   the mixer
+     * @param mixer   the mixer: the engine client's, or a test's own
      * @param decoder the decoder of the sound files (WAVE, Ogg Vorbis), the client platform's
      * @param sound   the client's sound settings, which the group gains follow
      */
@@ -125,61 +103,5 @@ public final class ClientAudio implements AutoCloseable {
      */
     public void applySettings() {
         this.effectsBus.setGain(this.sound.getSoundEffectsGain());
-    }
-
-
-    /**
-     * Closes this resource, relinquishing any underlying resources.
-     * This method is invoked automatically on objects managed by the
-     * {@code try}-with-resources statement.
-     *
-     * @apiNote While this interface method is declared to throw {@code
-     *         Exception}, implementers are <em>strongly</em> encouraged to
-     *         declare concrete implementations of the {@code close} method to
-     *         throw more specific exceptions, or to throw no exception at all
-     *         if the close operation cannot fail.
-     *
-     *         <p>
-     *         Cases where the close operation may fail require careful
-     *         attention by implementers. It is strongly advised to relinquish
-     *         the underlying resources and to internally <em>mark</em> the
-     *         resource as closed, prior to throwing the exception. The {@code
-     *         close} method is unlikely to be invoked more than once and so
-     *         this ensures that the resources are released in a timely manner.
-     *         Furthermore it reduces problems that could arise when the resource
-     *         wraps, or is wrapped, by another resource.
-     *
-     *         <p>
-     *         <em>Implementers of this interface are also strongly advised
-     *         to not have the {@code close} method throw {@link
-     *         InterruptedException}.</em>
-     *
-     *         <p>
-     *         This exception interacts with a thread's interrupted status,
-     *         and runtime misbehavior is likely to occur if an {@code
-     *         InterruptedException} is {@linkplain Throwable#addSuppressed
-     *         suppressed}.
-     *
-     *         <p>
-     *         More generally, if it would cause problems for an
-     *         exception to be suppressed, the {@code AutoCloseable.close}
-     *         method should not throw it.
-     *
-     *         <p>
-     *         Note that unlike the {@link java.io.Closeable#close close}
-     *         method of {@link java.io.Closeable}, this {@code close} method
-     *         is <em>not</em> required to be idempotent.  In other words,
-     *         calling this {@code close} method more than once may have some
-     *         visible side effect, unlike {@code Closeable.close} which is
-     *         required to have no effect if called more than once.
-     *
-     *         <p>
-     *         However, implementers of this interface are strongly encouraged
-     *         to make their {@code close} methods idempotent.
-     * @implSpec Closes the mixer: every channel, music channel and stream, then the device.
-     */
-    @Override
-    public void close() {
-        this.mixer.close();
     }
 }

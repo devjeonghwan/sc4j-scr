@@ -92,7 +92,8 @@ final class ScrModTest {
         Assertions.assertEquals(List.of(EXECUTABLE, MACOS_EXECUTABLE), folder.getAnyContainedPaths());
         Assertions.assertNotNull(folder.getMessage());
         Assertions.assertNotNull(locale);
-        Assertions.assertTrue(locale.isSystemDefault());
+        Assertions.assertFalse(locale.isSystemDefault());
+        Assertions.assertEquals(ScrMod.PLAYER_LOCALE, locale.getDefaultValue());
         Assertions.assertTrue(locale.getOptions().containsAll(List.of("enUS", "koKR", "deDE", "zhTW")), () -> locale.getOptions().toString());
         Assertions.assertEquals("koKR", locale.findOption(Locale.KOREA));
 

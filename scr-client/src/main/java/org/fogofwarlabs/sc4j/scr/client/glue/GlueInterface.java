@@ -674,6 +674,7 @@ public final class GlueInterface implements AutoCloseable {
         this.canvas.setClip(0, 0, GlueCanvas.NO_CLIP_SIZE, GlueCanvas.NO_CLIP_SIZE);
         this.canvas.setViewport(this.qualityPrefix, surface,
                                 Boolean.TRUE.equals(this.context.getSettings().getOption(ScrOptions.ORIGINAL_ASPECT_RATIO)));
+        this.context.placeDialogs();
 
         if (!this.overGame) {
             this.canvas.clear();

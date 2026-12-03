@@ -17,8 +17,10 @@ import java.util.regex.Pattern;
 /**
  * Selects an installed locale for interface text and speech.
  * <p>
- * Selection tries the requested installed locale, the installed non-English text locale, then English. A run's text locale
- * ({@link #selectInstalled}) is the requested one when the installation lists it, English otherwise.
+ * Selection tries the requested installed locale, the installed non-English text locale, then English ({@link #select}). A run's text locale
+ * is the requested one when the installation lists it, English otherwise ({@link #selectInstalled(String, Path)}); the text locale of a locale
+ * such as the player's is the installed one of its language and country, else of its language, else the installed non-English text locale,
+ * else English ({@link #selectInstalled(Locale, Path)}).
  */
 public final class GameLocaleUtils {
     /**
@@ -106,6 +108,36 @@ public final class GameLocaleUtils {
         }
 
         return FALLBACK;
+    }
+
+    /**
+     * Selects the installed text locale of a locale such as the player's: the one of its language and country, otherwise the first of its
+     * language, otherwise the installed non-English text locale ({@link #readInstalledLocale}), otherwise {@value #FALLBACK}.
+     *
+     * @param requested     the requested locale
+     * @param gameDirectory the installation directory holding {@code .build.info}
+     * @return the installed locale in the installation's spelling (for example {@code koKR}), or {@value #FALLBACK}
+     */
+    public static @NotNull String selectInstalled(@NotNull Locale requested, @NotNull Path gameDirectory) {
+        String languageMatch = null;
+
+        for (String installed : readTextLocales(gameDirectory)) {
+            Locale candidate = toLocale(installed);
+
+            if (!candidate.getLanguage().equals(requested.getLanguage())) {
+                continue;
+            }
+
+            if (candidate.getCountry().equals(requested.getCountry())) {
+                return installed;
+            }
+
+            if (languageMatch == null) {
+                languageMatch = installed;
+            }
+        }
+
+        return languageMatch != null ? languageMatch : readInstalledLocale(gameDirectory);
     }
 
     /**

@@ -128,7 +128,7 @@ final class MusicTest {
     }
 
     /**
-     * Opens the client audio with saved sound settings on a silent device, creates the music on it and starts the title track.
+     * Creates the client audio with saved sound settings on a silent device, creates the music on it and starts the title track.
      *
      * @param sound the saved sound settings
      * @return the gain of the title track's voice when it started
@@ -136,10 +136,11 @@ final class MusicTest {
      */
     private static float playTitle(@NotNull SoundSettings sound) throws IOException {
         StartGainDevice device = new StartGainDevice();
+        SoundDecoder decoder = new LwjglPlatform(VideoDecoder.NONE).getSoundDecoder();
 
         try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath());
-             ClientAudio audio = new ClientAudio(new AudioMixer(device), new LwjglPlatform(VideoDecoder.NONE).getSoundDecoder(), sound);
-             Music music = new Music(storage, audio)) {
+             AudioMixer mixer = new AudioMixer(device);
+             Music music = new Music(storage, new ClientAudio(mixer, decoder, sound))) {
             music.play(Music.findTrack(TITLE_TRACK));
 
             Assertions.assertFalse(device.startGains.isEmpty(), "the title track starts");

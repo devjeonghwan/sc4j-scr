@@ -7,12 +7,14 @@ import org.fogofwarlabs.sc4j.engine.client.host.HostWindow;
 import org.fogofwarlabs.sc4j.engine.client.host.WindowSettings;
 import org.fogofwarlabs.sc4j.engine.client.lwjgl.LwjglPlatform;
 import org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform;
+import org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack;
 import org.fogofwarlabs.sc4j.engine.client.video.VideoDecoder;
 import org.fogofwarlabs.sc4j.scr.client.BeaconLinkAccess;
 import org.fogofwarlabs.sc4j.scr.client.ClientContext;
 import org.fogofwarlabs.sc4j.scr.client.ScrInstallation;
 import org.fogofwarlabs.sc4j.scr.client.audio.ClientAudio;
 import org.fogofwarlabs.sc4j.scr.client.audio.SoundSettings;
+import org.fogofwarlabs.sc4j.scr.client.configuration.ClientLaunchScenario;
 import org.fogofwarlabs.sc4j.scr.client.configuration.InstallLayout;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrTextPresenter;
 import org.fogofwarlabs.sc4j.scr.client.glue.lobby.BeaconLinkGlueScenario;
@@ -62,14 +64,13 @@ final class GlueInterfaceTest {
     }
 
     /**
-     * Creates client audio on a silent device: the glue plays its sounds on the host clock without output.
+     * Creates client audio on a mixer: the glue plays its sounds on the mixer's clock.
      *
-     * @return the client audio, which the client context closes
+     * @param mixer the mixer, closed by the caller
+     * @return the client audio
      */
-    private static @NotNull ClientAudio createSilentAudio() {
-        return new ClientAudio(new AudioMixer(new SilentAudioDevice(System::nanoTime)),
-                               new LwjglPlatform(VideoDecoder.NONE).getSoundDecoder(),
-                               new SoundSettings());
+    private static @NotNull ClientAudio createAudio(@NotNull AudioMixer mixer) {
+        return new ClientAudio(mixer, new LwjglPlatform(VideoDecoder.NONE).getSoundDecoder(), new SoundSettings());
     }
 
 
@@ -128,16 +129,18 @@ final class GlueInterfaceTest {
         try {
             HostWindow window = createHiddenWindow(host);
 
-            InstallLayout layout = InstallLayout.of(root);
+            InstallLayout layout = ClientLaunchScenario.createLayout(root);
             GlueFolders folders = new GlueFolders(layout.getCharacterDirectory(),
                                                   layout.getMapDirectory(),
                                                   layout.getReplayDirectory(),
                                                   layout.getSaveDirectory(),
                                                   layout.getRecentMapsFile());
 
-            try (ClientContext client = ClientContext.open(platform, window.getGraphicsDevice(),
+            try (AudioMixer mixer = new AudioMixer(new SilentAudioDevice(System::nanoTime));
+                 ClientContext client = ClientContext.open(platform, window.getGraphicsDevice(),
                                                            layout, ScrInstallation.open(installationPath), LOCALE,
-                                                           createSilentAudio(), BeaconLinkAccess.NONE, ScrTextPresenter.UNCHANGED,
+                                                           new UiLayerStack(), () -> null,
+                                                           createAudio(mixer), BeaconLinkAccess.NONE, ScrTextPresenter.UNCHANGED,
                                                            BeaconLinkGlueScenario.UNKNOWN_RELEASE);
                  GlueInterface glue = GlueInterface.open(client, LOCALE, folders, openResume)) {
                 if (leaveResume != null) {

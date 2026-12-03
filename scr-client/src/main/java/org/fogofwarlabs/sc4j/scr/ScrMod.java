@@ -40,10 +40,12 @@ import java.util.HexFormat;
  * installation's data use the run's definition ({@link GameData#setGameDefinition}).
  * <p>
  * The client runs on the client platform of the run with the mod's storage folder as its root, so its maps (the only folder the map list shows),
- * replays, desync dumps ({@code desyncs}), saved games, single player IDs ({@code characters}) and caches live in
- * {@code <install>/userdata/mods/scr/}, while its in-game options are the run's options ({@link ScrOptions}) and the log is the runtime's. The installation's build version is added to the mod identity. The
- * text language is the setting {@value #LOCALE_SETTING} when the installation has it, English otherwise. The client shows map texts and the texts of
- * other players as the client extensions of the mod's jar choose ({@link ScrClientExtensionUtils}).
+ * replays, desync dumps ({@code desyncs}), saved games and single player IDs ({@code characters}) live in {@code <install>/userdata/mods/scr/},
+ * while its in-game options are the run's options ({@link ScrOptions}) and the log is the runtime's. The installation's build version is added to
+ * the mod identity. The text language is the setting {@value #LOCALE_SETTING}: by default ({@value #PLAYER_LOCALE}) the player's locale
+ * ({@link ModContext#getLocale}) as the installed text locale of its language, else the installation's own text locale, else English; a chosen
+ * locale when the installation has it, else English. The client shows map texts and the texts of other players as the client extensions of the
+ * mod's jar choose ({@link ScrClientExtensionUtils}).
  */
 public final class ScrMod implements Mod {
     /**
@@ -55,6 +57,10 @@ public final class ScrMod implements Mod {
      * The setting naming the text language, such as {@code koKR}.
      */
     public static final @NotNull String LOCALE_SETTING = "locale";
+    /**
+     * The default of the setting {@value #LOCALE_SETTING}: the text language follows the player's locale ({@link ModContext#getLocale}).
+     */
+    public static final @NotNull String PLAYER_LOCALE = "auto";
 
     /**
      * The only StarCraft: Remastered build the mod runs with.
@@ -80,21 +86,19 @@ public final class ScrMod implements Mod {
     /**
      * Registers what the mod adds to the engine over an opened installation.
      *
-     * @param context       the context of the run
      * @param registration  receives the mod's registrations
      * @param installation  the opened installation
      * @param buildInfo     the build information of the installation
      * @param locale        the installed text locale
      * @param textPresenter how the client shows map texts and the texts of other players
      */
-    private static void register(@NotNull ModContext context, @NotNull ModRegistration registration, @NotNull ScrInstallation installation,
-                                 @NotNull BuildInfo buildInfo, @NotNull String locale, @NotNull ScrTextPresenter textPresenter) {
+    private static void register(@NotNull ModRegistration registration, @NotNull ScrInstallation installation, @NotNull BuildInfo buildInfo,
+                                 @NotNull String locale, @NotNull ScrTextPresenter textPresenter) {
         GameData data = installation.getGameData();
-        Path clientRoot = context.getFiles().getStorageDirectory();
 
         registration.addIdentityData(buildInfo.getVersion().getBytes(StandardCharsets.UTF_8));
         registration.registerResourceProvider(installation.getResources());
-        registration.registerClient(client -> ScrClientScene.create(client, clientRoot, installation, locale, textPresenter,
+        registration.registerClient(client -> ScrClientScene.create(client, installation, locale, textPresenter,
                                                                     describeBuild(client.getRun().getIdentity())));
         registration.registerOptions(ScrOptions.SCHEMA);
         registration.registerLaunchOptions(ScrLaunchOptions.SCHEMA, ScrLaunchOptions.ALIASES);
@@ -169,13 +173,15 @@ public final class ScrMod implements Mod {
 
         context.getLogger().info("SC:R INSTALLATION: {0} (build {1})", installation, buildInfo.getVersion());
 
-        String requestedLocale = settings.hasValue(LOCALE_KEY) ? settings.get(LOCALE_KEY) : GameLocaleUtils.FALLBACK;
-        String locale = GameLocaleUtils.selectInstalled(requestedLocale, installation);
+        String chosenLocale = settings.get(LOCALE_KEY);
+        boolean playerLocale = PLAYER_LOCALE.equals(chosenLocale);
+        String requestedLocale = playerLocale ? context.getLocale().toLanguageTag() : chosenLocale;
+        String locale = playerLocale
+                        ? GameLocaleUtils.selectInstalled(context.getLocale(), installation)
+                        : GameLocaleUtils.selectInstalled(chosenLocale, installation);
         ScrTextPresenter textPresenter = ScrClientExtensionUtils.createTextPresenter(context);
 
-        if (!locale.equals(requestedLocale)) {
-            context.getLogger().info("SC:R LOCALE: {0} is not installed in {1}; using {2}.", requestedLocale, installation, locale);
-        }
+        context.getLogger().info("SC:R LOCALE: {0} for {1} in {2}", locale, requestedLocale, installation);
 
         ScrInstallation opened;
 
@@ -189,7 +195,7 @@ public final class ScrMod implements Mod {
         try {
             this.installation = opened;
 
-            register(context, registration, opened, buildInfo, locale, textPresenter);
+            register(registration, opened, buildInfo, locale, textPresenter);
         } catch (RuntimeException | Error exception) {
             this.installation = null;
             opened.close();

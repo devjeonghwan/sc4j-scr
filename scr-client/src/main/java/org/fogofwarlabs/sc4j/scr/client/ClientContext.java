@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.client;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
 import org.fogofwarlabs.sc4j.engine.client.host.HostWindow;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform;
@@ -10,7 +11,6 @@ import org.fogofwarlabs.sc4j.engine.client.ui.ScaledUiSpace;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiPointerTarget;
-import org.fogofwarlabs.sc4j.engine.client.ui.UiSpace;
 import org.fogofwarlabs.sc4j.engine.client.ui.model.TextClipboard;
 import org.fogofwarlabs.sc4j.engine.client.ui.model.WindowClipboard;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition;
@@ -20,7 +20,7 @@ import org.fogofwarlabs.sc4j.scr.client.audio.SoundTable;
 import org.fogofwarlabs.sc4j.scr.client.configuration.InstallLayout;
 import org.fogofwarlabs.sc4j.scr.client.cursor.GameCursor;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrTextPresenter;
-import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrControl;
+import org.fogofwarlabs.sc4j.scr.client.ui.dialog.DialogSpaceUtils;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrDialog;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.SheetFrameRecords;
 import org.fogofwarlabs.sc4j.scr.client.ui.observer.ObserverProduction;
@@ -36,10 +36,10 @@ import org.fogofwarlabs.sc4j.scr.game.presentation.MusicRotation;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.render.hd.HdImageSet;
 import org.fogofwarlabs.sc4j.scr.render.hd.HdRenderAssets;
-import org.fogofwarlabs.sc4j.scr.render.ui.InterfaceTransform;
 import org.fogofwarlabs.sc4j.scr.render.ui.InterfaceAssets;
 import org.fogofwarlabs.sc4j.scr.render.ui.InterfaceFonts;
 import org.fogofwarlabs.sc4j.scr.render.ui.InterfaceRenderer;
+import org.fogofwarlabs.sc4j.scr.render.ui.InterfaceTransform;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -48,6 +48,7 @@ import java.io.IOException;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Supplier;
 
 /**
  * Owns the installation, renderer, fonts, cursor and shared resource caches for the client run. Creation and use require the window's OpenGL
@@ -78,13 +79,16 @@ public final class ClientContext implements AutoCloseable {
 
     /**
      * Creates a {@link ClientContext} instance with the acquired client resources, the run's Beacon.Link, its text presenter and its release
-     * status. The context closes the installation and the audio when it is closed or when the creation fails.
+     * status. The context closes the installation when it is closed or when the creation fails; the audio's mixer stays its owner's.
      *
      * @param platform      the client platform the client runs on
      * @param device        the graphics device of the client window, which the interface renderer draws with
      * @param installLayout the selected client directories
      * @param installation  the opened StarCraft: Remastered installation
      * @param locale        the text locale, for example {@code koKR}
+     * @param layers        the client's layer stack, which holds the open dialogs
+     * @param surface       supplies the client's surface of the last frame, or {@code null} before the first frame, whose logical units the
+     *                      layer stack routes the pointer in
      * @param audio         the client audio, or {@code null} to play no sound
      * @param beaconLink    the Beacon.Link sessions of the multiplayer screens
      * @param textPresenter how the client shows map texts and the texts of other players
@@ -93,8 +97,9 @@ public final class ClientContext implements AutoCloseable {
      * @throws IOException if the renderer or the fonts cannot be loaded
      */
     public static @NotNull ClientContext open(@NotNull ClientPlatform platform, @NotNull GraphicsDevice device,
-                                              @NotNull InstallLayout installLayout, @NotNull ScrInstallation installation,
-                                              @NotNull String locale, @Nullable ClientAudio audio,
+                                              @NotNull InstallLayout installLayout, @NotNull ScrInstallation installation, @NotNull String locale,
+                                              @NotNull UiLayerStack layers, @NotNull Supplier<@Nullable UiSurface> surface,
+                                              @Nullable ClientAudio audio,
                                               @NotNull BeaconLinkAccess beaconLink, @NotNull ScrTextPresenter textPresenter,
                                               @NotNull ReleaseStatus releaseStatus) throws IOException {
         ScrResourceProvider resources = installation.getResources();
@@ -111,7 +116,7 @@ public final class ClientContext implements AutoCloseable {
             renderer.setTextFonts(gameFonts);
 
             return new ClientContext(platform, installLayout, installation, renderer, gameFonts, glueFonts, new GameCursor(storage, renderer),
-                                     audio, beaconLink, textPresenter, releaseStatus);
+                                     layers, surface, audio, beaconLink, textPresenter, releaseStatus);
         } catch (IOException | RuntimeException exception) {
             if (glueFonts != null) {
                 glueFonts.close();
@@ -126,10 +131,6 @@ public final class ClientContext implements AutoCloseable {
             }
 
             installation.close();
-
-            if (audio != null) {
-                audio.close();
-            }
 
             throw exception;
         }
@@ -147,13 +148,25 @@ public final class ClientContext implements AutoCloseable {
 
     private final @NotNull GameCursor cursor;
 
-    private final @NotNull InterfaceTimers timers;
-    private final @NotNull UiLayerStack dialogs;
     /**
-     * The space of the open dialogs: the interface pixels, which the glue and the console map the window into themselves, so at the scale
-     * {@code 1} over the stack's surface.
+     * The client's layer stack, which holds the open dialogs.
      */
-    private final @NotNull ScaledUiSpace dialogSpace;
+    private final @NotNull UiLayerStack layers;
+    /**
+     * Supplies the client's surface of the last frame, or {@code null} before the first frame.
+     */
+    private final @NotNull Supplier<@Nullable UiSurface> surface;
+    /**
+     * The space of the dialogs the glue's screens open, placed where the glue's canvas shows its interface pixels ({@link #placeGlueDialogs}).
+     */
+    private final @NotNull ScaledUiSpace glueSpace;
+    /**
+     * The space of the other dialogs (the console's and the game's), placed where the console shows its interface pixels
+     * ({@link #placeConsoleDialogs}).
+     */
+    private final @NotNull ScaledUiSpace consoleSpace;
+
+    private final @NotNull InterfaceTimers timers;
     private final @NotNull SheetFrameRecords sheetFrameRecords;
 
     private final @Nullable ClientAudio audio;
@@ -221,16 +234,20 @@ public final class ClientContext implements AutoCloseable {
      * @param gameFonts         the game font set
      * @param glueFonts         the menu font set
      * @param cursor            the drawn cursor
+     * @param layers            the client's layer stack, which holds the open dialogs
+     * @param surface           supplies the client's surface of the last frame, or {@code null} before the first frame
      * @param audio             the client audio, or {@code null} without sound
      * @param beaconLink        the Beacon.Link sessions of the multiplayer screens
      * @param textPresenter     how the client shows map texts and the texts of other players
      * @param releaseStatus     the running SC4J version and how it stands against the latest SC4J release
      */
-    private ClientContext(@NotNull ClientPlatform platform, @NotNull InstallLayout installLayout,
+    private ClientContext(@NotNull ClientPlatform platform,
+                          @NotNull InstallLayout installLayout,
                           @NotNull ScrInstallation installation,
                           @NotNull InterfaceRenderer interfaceRenderer,
                           @NotNull InterfaceFonts gameFonts, @NotNull InterfaceFonts glueFonts,
                           @NotNull GameCursor cursor,
+                          @NotNull UiLayerStack layers, @NotNull Supplier<@Nullable UiSurface> surface,
                           @Nullable ClientAudio audio,
                           @NotNull BeaconLinkAccess beaconLink, @NotNull ScrTextPresenter textPresenter,
                           @NotNull ReleaseStatus releaseStatus) {
@@ -246,9 +263,12 @@ public final class ClientContext implements AutoCloseable {
 
         this.cursor = cursor;
 
+        this.layers       = layers;
+        this.surface      = surface;
+        this.glueSpace    = new ScaledUiSpace(InterfaceTransform.ORIGINAL_WIDTH, InterfaceTransform.INTERFACE_HEIGHT);
+        this.consoleSpace = new ScaledUiSpace(InterfaceTransform.ORIGINAL_WIDTH, InterfaceTransform.INTERFACE_HEIGHT);
+
         this.timers            = new InterfaceTimers();
-        this.dialogs           = new UiLayerStack();
-        this.dialogSpace       = new ScaledUiSpace(InterfaceTransform.ORIGINAL_WIDTH, InterfaceTransform.INTERFACE_HEIGHT);
         this.sheetFrameRecords = new SheetFrameRecords(installation.getStorage());
 
         this.audio         = audio;
@@ -368,28 +388,53 @@ public final class ClientContext implements AutoCloseable {
     }
 
     /**
-     * @return the shared interface timer list for menus and in-game dialogs
+     * @return the client's layer stack: the open menu and in-game dialogs ({@link ScrDialog}) and the engine client's own layers, in the order and
+     *         modality that route the pointer to them
      */
-    public @NotNull InterfaceTimers getTimers() {
-        return this.timers;
+    public @NotNull UiLayerStack getLayers() {
+        return this.layers;
     }
 
     /**
-     * @return the open menu and in-game dialogs ({@link ScrDialog}), top first: the engine layer stack whose order and modality route the
-     *         pointer to them; positions are interface pixels
+     * @return the space of the dialogs the glue's screens open, in the glue's interface pixels where the glue's canvas shows them
+     *         ({@link #placeGlueDialogs})
      */
-    public @NotNull UiLayerStack getDialogStack() {
-        return this.dialogs;
+    public @NotNull ScaledUiSpace getGlueSpace() {
+        return this.glueSpace;
     }
 
     /**
-     * Opens a dialog over the others in the dialog space; a dialog already open moves to the top and keeps its press and hover.
+     * Places the space of the glue's dialogs where the glue's canvas shows its interface pixels in the window ({@link DialogSpaceUtils#place}); the
+     * glue places it whenever it places its canvas.
+     *
+     * @param canvas the transform of the glue's interface pixels to framebuffer pixels
+     */
+    public void placeGlueDialogs(@NotNull InterfaceTransform canvas) {
+        DialogSpaceUtils.place(this.glueSpace, canvas, this.surface.get());
+    }
+
+    /**
+     * Places the space of the other dialogs (the console's and the game's) where the console shows its interface pixels in the window
+     * ({@link DialogSpaceUtils#place}); the game places it whenever it routes the pointer to its dialogs.
+     *
+     * @param layout the transform of the console's interface pixels to framebuffer pixels
+     */
+    public void placeConsoleDialogs(@NotNull InterfaceTransform layout) {
+        DialogSpaceUtils.place(this.consoleSpace, layout, this.surface.get());
+    }
+
+    /**
+     * Opens a dialog over the others on the client's layer stack, in the space it has, else in the console's space ({@link #placeConsoleDialogs});
+     * a dialog already open moves to the top and keeps its press and hover.
      *
      * @param dialog the dialog
      */
     public void openDialog(@NotNull ScrDialog dialog) {
-        dialog.setSpace(this.dialogSpace);
-        this.dialogs.push(dialog);
+        if (dialog.findSpace() == null) {
+            dialog.setSpace(this.consoleSpace);
+        }
+
+        this.layers.push(dialog);
     }
 
     /**
@@ -398,27 +443,32 @@ public final class ClientContext implements AutoCloseable {
      * @param dialog the dialog
      */
     public void closeDialog(@NotNull ScrDialog dialog) {
-        this.dialogs.remove(dialog);
+        this.layers.remove(dialog);
     }
 
     /**
-     * Finds where a pointer event goes among the open dialogs by the dialog stack's routing and modality
+     * Finds where a pointer event goes among the open dialogs by the layer stack's routing and modality
      * ({@link UiLayerStack#findPointerTarget}), after every dialog moved to its anchor ({@link ScrDialog#moveToAnchor}): a press or the wheel goes
      * to the first dialog, top first, with an enabled control under the pointer or that is modal; a release goes only to the dialog that holds a
-     * press.
+     * press. The stack maps the point into the space of each dialog; an engine layer that the routing reaches first keeps the event from the
+     * dialogs.
      *
      * @param type the type of the pointer event: a button press or release, or a wheel movement
-     * @param x    the interface x
-     * @param y    the interface y
+     * @param x    the framebuffer x, which the client's input works in
+     * @param y    the framebuffer y
      * @return the dialog, its control under the pointer or holding the press and the point in the dialog's coordinates, or {@code null} if the
-     *         event belongs to what lies under the dialogs
+     *         event belongs to what lies under the dialogs or to an engine layer
      */
     public @Nullable UiPointerTarget findDialogTarget(InputEvent.@NotNull Type type, float x, float y) {
-        this.placeDialogs();
+        this.moveDialogsToAnchors();
 
-        UiPointerTarget target = this.dialogs.findPointerTarget(type, x, y);
+        UiSurface current = this.surface.get();
+        float surfaceX = DialogSpaceUtils.toSurfaceX(x, current);
+        float surfaceY = DialogSpaceUtils.toSurfaceY(y, current);
+        UiPointerTarget target = this.layers.findPointerTarget(type, surfaceX, surfaceY);
 
-        if (target == null || type == InputEvent.Type.BUTTON_RELEASED && !target.getLayer().hasPressedWidget()) {
+        if (target == null || !(target.getLayer() instanceof ScrDialog dialog) ||
+            type == InputEvent.Type.BUTTON_RELEASED && !dialog.hasPressedWidget()) {
             return null;
         }
 
@@ -428,59 +478,52 @@ public final class ClientContext implements AutoCloseable {
     /**
      * Moves the hover over the open dialogs by the native rule, after every dialog moved to its anchor: the first dialog, top first, with a
      * visible control under the pointer that takes presses or hits (a disabled one too), or the first modal dialog on the way, hovers that
-     * control; every other dialog hovers nothing.
+     * control, also while a dialog holds a press; every other dialog hovers nothing ({@link UiLayerStack#hover}). The stack maps the point into
+     * the space of each dialog.
      *
-     * @param x the interface x, or {@link Float#NaN} when the pointer is outside
-     * @param y the interface y
+     * @param x the framebuffer x, which the client's input works in, or {@link Float#NaN} when the pointer is outside
+     * @param y the framebuffer y
      * @return the hovering dialog (its control is {@link ScrDialog#getHovered()}), or {@code null}
      */
     public @Nullable ScrDialog hoverDialogs(float x, float y) {
-        this.placeDialogs();
+        this.moveDialogsToAnchors();
 
-        ScrDialog target = null;
-        ScrControl control = null;
+        UiSurface current = this.surface.get();
+        float surfaceX = DialogSpaceUtils.toSurfaceX(x, current);
+        float surfaceY = DialogSpaceUtils.toSurfaceY(y, current);
+        UiPointerTarget target = Float.isNaN(x) ? null : this.layers.findPointerTarget(InputEvent.Type.POINTER_MOVED, surfaceX, surfaceY);
 
-        if (!Float.isNaN(x)) {
-            for (UiLayer layer : this.dialogs.getLayers()) {
-                ScrDialog dialog = (ScrDialog) layer;
-                UiSpace space = dialog.findSpace();
-                float spaceX = space != null ? space.toSpaceX(x) : x;
-                float spaceY = space != null ? space.toSpaceY(y) : y;
+        this.layers.hover(target);
 
-                control = dialog.findHoverAt(spaceX - dialog.getX(), spaceY - dialog.getY());
-
-                if (control != null || dialog.isModal()) {
-                    target = dialog;
-
-                    break;
-                }
-            }
-        }
-
-        for (UiLayer layer : this.dialogs.getLayers()) {
-            layer.setHovered(layer == target ? control : null);
-        }
-
-        return target;
+        return target != null && target.getLayer() instanceof ScrDialog dialog ? dialog : null;
     }
 
     /**
      * @return the dialog that takes the keys: the top modal dialog, else the top dialog, or {@code null} without dialogs
      */
     public @Nullable ScrDialog findKeyDialog() {
-        UiLayer modal = this.dialogs.getModal();
+        UiLayer modal = this.layers.getModal();
+        UiLayer target = modal != null ? modal : this.layers.getTop();
 
-        return (ScrDialog) (modal != null ? modal : this.dialogs.getTop());
+        return target instanceof ScrDialog dialog ? dialog : null;
     }
 
-    private void placeDialogs() {
-        List<UiLayer> layers = this.dialogs.getLayers();
+    private void moveDialogsToAnchors() {
+        List<UiLayer> open = this.layers.getLayers();
 
-        for (int index = 0; index < layers.size(); index++) {
-            ((ScrDialog) layers.get(index)).moveToAnchor();
+        for (int index = 0; index < open.size(); index++) {
+            if (open.get(index) instanceof ScrDialog dialog) {
+                dialog.moveToAnchor();
+            }
         }
     }
 
+    /**
+     * @return the shared interface timer list for menus and in-game dialogs
+     */
+    public @NotNull InterfaceTimers getTimers() {
+        return this.timers;
+    }
     /**
      * @return the shared cache of classic dialog sheet frame offsets and metric sizes
      */
@@ -799,17 +842,12 @@ public final class ClientContext implements AutoCloseable {
      *         <p>
      *         However, implementers of this interface are strongly encouraged
      *         to make their {@code close} methods idempotent.
-     * @implSpec Closes the music, the audio, image set, cursor, fonts, renderer and installation (its data and storage) in their existing order.
-     *         Earlier close failures propagate and prevent subsequent cleanup; a storage close failure is logged.
+     * @implSpec Closes the music, image set, cursor, fonts, renderer and installation (its data and storage) in their existing order; the audio's
+     *         mixer stays its owner's. Earlier close failures propagate and prevent subsequent cleanup; a storage close failure is logged.
      */
     @Override
     public void close() {
         this.music.close();
-
-        if (this.audio != null) {
-            this.audio.close();
-        }
-
         this.setHdImages(null);
         this.cursor.close();
         this.interfaceRenderer.releaseTextFonts(this.gameFonts);
