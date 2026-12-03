@@ -4,20 +4,24 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.map.grid.GridTopology;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.production.AttachedFootprint;
 import org.fogofwarlabs.sc4j.engine.production.PlacementRules;
 import org.fogofwarlabs.sc4j.engine.production.PlacementVerdict;
+import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnits;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
+import org.fogofwarlabs.sc4j.scr.game.ability.TwoUnitGameScenario;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
 import org.fogofwarlabs.sc4j.scr.game.session.LiveGame;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
+import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.game.test.RunningGameScenario;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
@@ -29,8 +33,10 @@ import java.io.IOException;
 import java.nio.file.Path;
 
 /**
- * Checks the SC:R placement rules: how they map the native placement codes to engine verdicts and snap a site's center to the tile grid, and on
- * Bottleneck the native placement box and tile grid, and the site and cell verdicts beside and on the starting Command Center.
+ * Checks the SC:R placement rules: how they map the native placement codes to engine verdicts and snap a site's center to the tile grid, on
+ * Bottleneck the native placement box and tile grid, and the site and cell verdicts beside and on the starting Command Center, and on an empty map
+ * the builder rules: a builder is not in the way of its own site, and an add-on site is checked with its builder's footprint, the attached
+ * footprint.
  */
 final class ScrPlacementRulesTest {
     /**
@@ -53,6 +59,15 @@ final class ScrPlacementRulesTest {
     private static final int BARRACKS_HEIGHT = 96;
 
     /**
+     * The first tile, on both axes, of the footprint of the builder of the empty map checks.
+     */
+    private static final int SITE_TILE = 4;
+    /**
+     * The position, on both axes, of the Zergling of the empty map checks, away from the builder's footprint.
+     */
+    private static final int BLOCKER_POSITION = 600;
+
+    /**
      * Starts a melee game of a Terran player against a Zerg computer on Bottleneck and runs its first frames.
      *
      * @param data the installed game data, which must stay open while the runtime is used
@@ -71,6 +86,36 @@ final class ScrPlacementRulesTest {
         }
 
         return runtime;
+    }
+
+    /**
+     * Creates the empty map game with a builder of the first player and a Zergling away from it.
+     *
+     * @param data        the installed game data
+     * @param builderType the unit type of the builder
+     * @param builderX    the x coordinate of the builder
+     * @param builderY    the y coordinate of the builder
+     * @return the created game, the builder at {@link TwoUnitGameScenario#CASTER_INDEX} and the Zergling at
+     *         {@link TwoUnitGameScenario#TARGET_INDEX}
+     */
+    private static @NotNull Game createBuilderGame(@NotNull GameData data, int builderType, int builderX, int builderY) {
+        Game game = TwoUnitGameScenario.createGame(data);
+
+        TwoUnitGameScenario.initializeUnit(game, TwoUnitGameScenario.CASTER_INDEX, builderType, builderX, builderY, ScrOrderIds.PLAYER_GUARD);
+        TwoUnitGameScenario.initializeUnit(game, TwoUnitGameScenario.TARGET_INDEX, ScrUnitIds.ZERG_ZERGLING, BLOCKER_POSITION, BLOCKER_POSITION,
+                                           ScrOrderIds.PLAYER_GUARD);
+
+        return game;
+    }
+
+    /**
+     * Returns the center of the footprint of a building type along one axis whose first tile is {@link #SITE_TILE}.
+     *
+     * @param placementSize the placement width or height of the building type
+     * @return the center coordinate
+     */
+    private static int toSiteCenter(int placementSize) {
+        return SITE_TILE * TerrainTileset.TILE_SIZE + placementSize / CENTER_DIVISOR;
     }
 
     private static @NotNull Unit findUnit(@NotNull Game game, int type) {
@@ -185,6 +230,84 @@ final class ScrPlacementRulesTest {
 
             Assertions.assertSame(PlacementVerdict.BLOCKED, rules.checkSite(barracks, x, y, viewer));
             Assertions.assertSame(PlacementVerdict.BLOCKED, rules.checkSite(barracks, x, y));
+        }
+    }
+
+    @Test
+    @RequiresInstallation
+    void check_site_should_not_count_the_builder_in_the_way_of_its_own_site() throws IOException {
+        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+            ScrUnitTypeView units = data.getUnitTypes();
+            int centerX = toSiteCenter(units.getPlacementWidth(ScrUnitIds.TERRAN_BARRACKS));
+            int centerY = toSiteCenter(units.getPlacementHeight(ScrUnitIds.TERRAN_BARRACKS));
+            Game game = createBuilderGame(data, ScrUnitIds.TERRAN_SCV, centerX, centerY);
+            PlacementRules rules = new ScrPlacementRules(game, null);
+            Unit worker = game.getUnitSystem().requireUnitPool().getUnit(TwoUnitGameScenario.CASTER_INDEX);
+            Player viewer = game.getEngineGame().getPlayer(TwoUnitGameScenario.PLAYER);
+            UnitType barracks = ScrUnits.get(ScrUnitIds.TERRAN_BARRACKS);
+
+            Assertions.assertSame(PlacementVerdict.BLOCKED, rules.checkSite(barracks, centerX, centerY), "the worker is in the way without builder");
+            Assertions.assertSame(PlacementVerdict.BLOCKED, rules.checkSite(barracks, centerX, centerY, viewer));
+            Assertions.assertSame(PlacementVerdict.PLACEABLE, rules.checkSite(worker, barracks, centerX, centerY, null));
+            Assertions.assertSame(PlacementVerdict.PLACEABLE, rules.checkSite(worker, barracks, centerX, centerY, viewer));
+            Assertions.assertSame(PlacementVerdict.PLACEABLE, rules.checkCell(worker, barracks, centerX, centerY, SITE_TILE, SITE_TILE, viewer));
+            Assertions.assertNull(rules.findAttachedFootprint(worker, barracks), "a building that is no add-on");
+        }
+    }
+
+    @Test
+    @RequiresInstallation
+    void an_add_on_site_is_checked_with_the_footprint_of_its_builder_at_the_add_on_offset() throws IOException {
+        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+            ScrUnitTypeView units = data.getUnitTypes();
+            int factoryType = ScrUnitIds.TERRAN_FACTORY;
+            int factoryWidth = units.getPlacementWidth(factoryType);
+            int factoryHeight = units.getPlacementHeight(factoryType);
+            int factoryX = toSiteCenter(factoryWidth);
+            int factoryY = toSiteCenter(factoryHeight);
+            Game game = createBuilderGame(data, factoryType, factoryX, factoryY);
+            GameMap map = game.getMap();
+            UnitPool pool = game.getUnitSystem().requireUnitPool();
+            Unit factory = pool.getUnit(TwoUnitGameScenario.CASTER_INDEX);
+            Unit zergling = pool.getUnit(TwoUnitGameScenario.TARGET_INDEX);
+            PlacementRules rules = new ScrPlacementRules(game, null);
+            Player viewer = game.getEngineGame().getPlayer(TwoUnitGameScenario.PLAYER);
+            UnitType machineShop = ScrUnits.get(ScrUnitIds.TERRAN_MACHINE_SHOP);
+            AttachedFootprint attached = rules.findAttachedFootprint(factory, machineShop);
+            int expectedOffsetX = factoryWidth / CENTER_DIVISOR - units.getPlacementWidth(ScrUnitIds.TERRAN_MACHINE_SHOP) / CENTER_DIVISOR -
+                                  units.getAddonHorizontalOffset(ScrUnitIds.TERRAN_MACHINE_SHOP);
+
+            for (int row = SITE_TILE; row < SITE_TILE + factoryHeight / TerrainTileset.TILE_SIZE; row++) {
+                for (int column = SITE_TILE; column < SITE_TILE + factoryWidth / TerrainTileset.TILE_SIZE; column++) {
+                    map.occupyTile(row * map.getWidth() + column);
+                }
+            }
+
+            Assertions.assertNotNull(attached);
+            Assertions.assertSame(ScrUnits.get(factoryType), attached.getType());
+            Assertions.assertEquals(expectedOffsetX, attached.getOffsetX(), "the factory's first tile lies the add-on offset before the add-on's");
+            Assertions.assertNull(rules.findAttachedFootprint(null, machineShop), "an add-on site without builder");
+
+            int addonX = factoryX - attached.getOffsetX();
+            int addonY = factoryY - attached.getOffsetY();
+            int blockedX = ScrPlacementRules.toFootprintTile(zergling.getPositionX(), factoryWidth) * TerrainTileset.TILE_SIZE +
+                           factoryWidth / CENTER_DIVISOR;
+            int blockedY = ScrPlacementRules.toFootprintTile(zergling.getPositionY(), factoryHeight) * TerrainTileset.TILE_SIZE +
+                           factoryHeight / CENTER_DIVISOR;
+            int zerglingColumn = zergling.getPositionX() / TerrainTileset.TILE_SIZE;
+            int zerglingRow = zergling.getPositionY() / TerrainTileset.TILE_SIZE;
+
+            Assertions.assertSame(PlacementVerdict.BLOCKED, rules.checkSite(attached.getType(), factoryX, factoryY),
+                                  "the occupied tiles of the factory without builder");
+            Assertions.assertSame(PlacementVerdict.PLACEABLE, rules.checkSite(factory, machineShop, addonX, addonY, null));
+            Assertions.assertSame(PlacementVerdict.PLACEABLE, rules.checkSite(factory, machineShop, addonX, addonY, viewer));
+            Assertions.assertSame(PlacementVerdict.PLACEABLE,
+                                  rules.checkCell(factory, attached.getType(), factoryX, factoryY, SITE_TILE, SITE_TILE, viewer));
+            Assertions.assertSame(PlacementVerdict.BLOCKED,
+                                  rules.checkSite(factory, machineShop, blockedX - attached.getOffsetX(), blockedY - attached.getOffsetY(), viewer),
+                                  "the Zergling under the factory's footprint");
+            Assertions.assertSame(PlacementVerdict.BLOCKED,
+                                  rules.checkCell(factory, attached.getType(), blockedX, blockedY, zerglingColumn, zerglingRow, viewer));
         }
     }
 }

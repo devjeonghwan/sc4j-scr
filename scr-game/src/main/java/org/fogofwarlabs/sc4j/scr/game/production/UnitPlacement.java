@@ -53,6 +53,18 @@ public final class UnitPlacement implements PlacementEvaluator {
     private static final int FOOTPRINT_CENTER_DIVISOR = 2;
 
     /**
+     * Returns the first tile, along one axis, of the footprint of the building that places an add-on: the add-on's first tile less the add-on's
+     * {@code units.dat} offset in whole tiles.
+     *
+     * @param addonTile   the tile of the add-on footprint's left or top edge
+     * @param addonOffset the add-on's {@code units.dat} horizontal or vertical offset in pixels
+     * @return the tile of the building footprint's left or top edge
+     */
+    public static int toAddonParentTile(int addonTile, int addonOffset) {
+        return addonTile - addonOffset / TerrainTileset.TILE_SIZE;
+    }
+
+    /**
      * Applies the unit pass of the placement check: each tile still at {@link PlacementResult#VALID} that is visible, or fogged with
      * {@code checkFogged}, is blocked by occupancy (unless the builder is the grounded building standing on it) and then by the first unit of the
      * footprint query overlapping it: {@link PlacementResult#UNDETECTED} for a unit undetected by the builder (only with {@code checkUndetected};
@@ -383,9 +395,8 @@ public final class UnitPlacement implements PlacementEvaluator {
         }
 
         ScrUnitTypeView units = this.game.requireGameData().getUnitTypes();
-        // The parent's tile is the add-on tile less the add-on offset in tiles.
-        int parentX = tileX - units.getAddonHorizontalOffset(addonType) / TerrainTileset.TILE_SIZE;
-        int parentY = tileY - units.getAddonVerticalOffset(addonType) / TerrainTileset.TILE_SIZE;
+        int parentX = toAddonParentTile(tileX, units.getAddonHorizontalOffset(addonType));
+        int parentY = toAddonParentTile(tileY, units.getAddonVerticalOffset(addonType));
         PlacementResult parent = this.evaluateBuilding(builder,
                                                        owner,
                                                        builder.getUnitId(),

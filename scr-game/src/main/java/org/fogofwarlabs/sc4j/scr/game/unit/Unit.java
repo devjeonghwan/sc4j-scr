@@ -2,7 +2,6 @@ package org.fogofwarlabs.sc4j.scr.game.unit;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
-import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.scr.content.ScrNativeIds;
@@ -381,19 +380,17 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
     }
 
     /**
-     * Sets the native unit type WORD. A unit in the engine unit lifecycle that gets a units.dat entry changes its engine type there
-     * ({@link UnitPool#changeType}) and keeps it for a value outside units.dat; a unit outside the lifecycle gets the engine type of its entry
-     * when the pool announces it ({@link UnitPool#commitInitializedUnit}).
+     * Sets the native unit type WORD. A unit in the engine unit lifecycle changes its engine type there ({@link UnitPool#changeType}): to the
+     * type of its units.dat entry, or to no type for a value outside units.dat, which the unit keeps as its native type WORD. A unit outside the
+     * lifecycle gets the engine type of its entry when the pool announces it ({@link UnitPool#commitInitializedUnit}).
      *
      * @param value the unit type, truncated to a WORD
      */
     public void setUnitId(int value) {
         this.unitId = value & WORD_MASK;
 
-        UnitType type = ScrNativeIds.unitOf(this.unitId);
-
-        if (type != null && this.isInGame()) {
-            this.pool.changeType(this, type);
+        if (this.isInGame()) {
+            this.pool.changeType(this, ScrNativeIds.unitOf(this.unitId));
         }
     }
 

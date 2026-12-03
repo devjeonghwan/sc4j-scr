@@ -1,21 +1,29 @@
 package org.fogofwarlabs.sc4j.scr.game.unit;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.scr.content.ScrNativeIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
+import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
+import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMotionUtils;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
+import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
+import org.fogofwarlabs.sc4j.scr.game.test.RunningGameScenario;
 import org.fogofwarlabs.sc4j.scr.game.test.UnitTestUtils;
+import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
 import java.util.Arrays;
 
 /**
- * Checks the engine fields of a unit, the order type of its primary order, unit direction vectors, the rank increase byte and the narrowing,
- * packing and reset ranges of the unit fields.
+ * Checks the engine fields of a unit, a unit in the game moved to no engine type, the order type of its primary order, unit direction vectors, the
+ * rank increase byte and the narrowing, packing and reset ranges of the unit fields.
  */
 final class UnitTest {
     /**
@@ -26,6 +34,10 @@ final class UnitTest {
      * A coordinate past the signed WORD range of the native position.
      */
     private static final int TRUNCATED_POSITION = 0x18000;
+    /**
+     * A native unit type WORD past the {@code units.dat} entries, as EUD writes it.
+     */
+    private static final int UNIT_ID_OUTSIDE_UNITS_DAT = 0xF000;
     private static final int HIGHLIGHTED_ORDER_COUNT_OFFSET = 0xC8;
     /**
      * The native byte offset of the rank increase, independent of its neighbors.
@@ -76,6 +88,19 @@ final class UnitTest {
     private static final int FILL_BYTE = 0xA5;
     private static final int FILL_WORD = 0xA5A5;
 
+    private static @NotNull Unit findUnitInGame(@NotNull Game game) {
+        UnitPool pool = game.getUnitSystem().requireUnitPool();
+
+        for (int index = 1; index <= pool.getCapacity(); index++) {
+            if (pool.isAllocated(index) && pool.getUnit(index).isInGame()) {
+                return pool.getUnit(index);
+            }
+        }
+
+        throw Exceptions.newAssertionError("No unit is in the game.");
+    }
+
+
     @Test
     void native_setters_write_the_position_and_leave_the_engine_type_and_owner_to_the_lifecycle() {
         Unit unit = UnitTestUtils.createUnit(1);
@@ -91,6 +116,28 @@ final class UnitTest {
         Assertions.assertNull(unit.getOwner());
         Assertions.assertEquals((short) TRUNCATED_POSITION, unit.getPositionX());
         Assertions.assertEquals(-1, unit.getPositionY());
+    }
+
+    @Test
+    @RequiresInstallation
+    void set_unit_id_should_move_a_unit_in_the_game_to_no_engine_type_for_a_value_outside_units_dat() throws IOException {
+        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+            Unit unit = findUnitInGame(RunningGameScenario.start(data).getGame());
+            int unitId = unit.getUnitId();
+
+            Assertions.assertSame(ScrNativeIds.unitOf(unitId), unit.getType());
+
+            unit.setUnitId(UNIT_ID_OUTSIDE_UNITS_DAT);
+
+            Assertions.assertEquals(UNIT_ID_OUTSIDE_UNITS_DAT, unit.getUnitId());
+            Assertions.assertNull(unit.getType());
+            Assertions.assertEquals(TypeRegistry.NO_INDEX, unit.getTypeIndex());
+            Assertions.assertTrue(unit.isInGame());
+
+            unit.setUnitId(unitId);
+
+            Assertions.assertSame(ScrNativeIds.unitOf(unitId), unit.getType());
+        }
     }
 
     @Test

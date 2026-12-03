@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.game.production;
 
 import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
+import org.fogofwarlabs.sc4j.engine.production.AttachedFootprint;
 import org.fogofwarlabs.sc4j.engine.production.ConstructionSystem;
 import org.fogofwarlabs.sc4j.engine.production.PlacementVerdict;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
@@ -11,7 +12,9 @@ import org.fogofwarlabs.sc4j.scr.content.ScrUnits;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
+import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.game.ability.TwoUnitGameScenario;
+import org.fogofwarlabs.sc4j.scr.game.frame.GameFrameScenario;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
@@ -26,7 +29,9 @@ import java.io.IOException;
 
 /**
  * Checks that the SC:R construction system serves the native build orders: the construction checks of the native build command, an order of a
- * preview request that only checks, the construction type and building of a worker's build order and the construction time of a building.
+ * preview request that only checks, the add-on order of a building with its add-on and building sites and its target at the building's
+ * footprint, the construction type and building of a worker's build order and of a building's add-on order, and the construction time of a
+ * building.
  */
 @RequiresInstallation
 final class ScrConstructionSystemTest {
@@ -46,6 +51,14 @@ final class ScrConstructionSystemTest {
      * The remaining build time of the building under construction.
      */
     private static final int REMAINING_TIME = 100;
+    /**
+     * The first tile, on both axes, of the Factory's footprint in the add-on checks.
+     */
+    private static final int FACTORY_TILE = 4;
+    /**
+     * The divisor of a placement box size that gives the distance from the box's center to its first edge.
+     */
+    private static final int CENTER_DIVISOR = 2;
 
     /**
      * Empties the build queue of a scenario unit, as a new native unit has it.
@@ -56,6 +69,28 @@ final class ScrConstructionSystemTest {
         for (int slot = 0; slot < Unit.BUILD_QUEUE_SLOTS; slot++) {
             unit.setBuildQueueUnitType(slot, ScrUnitIds.NONE);
         }
+    }
+
+    /**
+     * Creates the game of the add-on checks: a Factory of the first player at {@link TwoUnitGameScenario#CASTER_INDEX}, its footprint starting at
+     * {@link #FACTORY_TILE} and its build queue empty, and a Zergling at {@link TwoUnitGameScenario#TARGET_INDEX}.
+     *
+     * @param data the installed game data
+     * @return the created game
+     */
+    private static @NotNull Game createFactoryGame(@NotNull GameData data) {
+        ScrUnitTypeView units = data.getUnitTypes();
+        int factoryX = FACTORY_TILE * TerrainTileset.TILE_SIZE + units.getPlacementWidth(ScrUnitIds.TERRAN_FACTORY) / CENTER_DIVISOR;
+        int factoryY = FACTORY_TILE * TerrainTileset.TILE_SIZE + units.getPlacementHeight(ScrUnitIds.TERRAN_FACTORY) / CENTER_DIVISOR;
+        Game game = TwoUnitGameScenario.createGame(data);
+
+        TwoUnitGameScenario.initializeUnit(game, TwoUnitGameScenario.CASTER_INDEX, ScrUnitIds.TERRAN_FACTORY, factoryX, factoryY,
+                                           ScrOrderIds.PLAYER_GUARD);
+        TwoUnitGameScenario.initializeUnit(game, TwoUnitGameScenario.TARGET_INDEX, ScrUnitIds.ZERG_ZERGLING, INSIDE_COORDINATE, INSIDE_COORDINATE,
+                                           ScrOrderIds.PLAYER_GUARD);
+        emptyBuildQueue(game.getUnitSystem().requireUnitPool().getUnit(TwoUnitGameScenario.CASTER_INDEX));
+
+        return game;
     }
 
     @Test
@@ -126,6 +161,104 @@ final class ScrConstructionSystemTest {
             Assertions.assertEquals(primaryOrder, drone.getPrimaryOrder());
             Assertions.assertEquals(ScrUnitIds.NONE, drone.getBuildQueueUnitType(0));
             Assertions.assertEquals(RICH_AMOUNT, player.getMinerals());
+        }
+    }
+
+    @Test
+    void check_construction_should_check_an_add_on_and_the_site_of_its_building_as_the_native_build_command() throws IOException {
+        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+            Game game = createFactoryGame(data);
+            UnitPool pool = game.getUnitSystem().requireUnitPool();
+            Unit factory = pool.getUnit(TwoUnitGameScenario.CASTER_INDEX);
+            Unit zergling = pool.getUnit(TwoUnitGameScenario.TARGET_INDEX);
+            ConstructionSystem construction = game.getEngineGame().getSystem(ConstructionSystem.KEY);
+            Player player = game.getPlayerTable().requirePlayer(TwoUnitGameScenario.PLAYER);
+            ActionRequest preview = ActionRequest.of(game.getEngineGame().getPlayer(TwoUnitGameScenario.PLAYER)).getPreview();
+            AttachedFootprint attached = construction.getPlacementRules().findAttachedFootprint(factory, ScrUnits.TERRAN_MACHINE_SHOP);
+
+            Assertions.assertNotNull(attached);
+
+            int addonX = factory.getPositionX() - attached.getOffsetX();
+            int addonY = factory.getPositionY() - attached.getOffsetY();
+            int primaryOrder = factory.getPrimaryOrder();
+
+            Assertions.assertSame(ScrResources.MINERALS, construction.checkConstruction(factory, ScrUnits.TERRAN_MACHINE_SHOP).getResourceKind());
+
+            player.setMinerals(RICH_AMOUNT);
+            player.setGas(RICH_AMOUNT);
+
+            Assertions.assertSame(ActionVerdict.ALLOWED, construction.checkConstruction(factory, ScrUnits.TERRAN_MACHINE_SHOP));
+            Assertions.assertSame(ActionVerdict.UNSUPPORTED, construction.checkConstruction(factory, ScrUnits.TERRAN_SUPPLY_DEPOT));
+            Assertions.assertSame(ActionVerdict.UNSUPPORTED, construction.checkConstruction(zergling, ScrUnits.TERRAN_MACHINE_SHOP));
+            Assertions.assertSame(ActionVerdict.ALLOWED, construction.checkConstruction(factory, ScrUnits.TERRAN_MACHINE_SHOP, addonX, addonY));
+            Assertions.assertSame(ActionVerdict.ofSite(PlacementVerdict.BLOCKED),
+                                  construction.checkConstruction(factory, ScrUnits.TERRAN_MACHINE_SHOP,
+                                                                 zergling.getPositionX() - attached.getOffsetX(),
+                                                                 zergling.getPositionY() - attached.getOffsetY()),
+                                  "the Zergling under the factory's footprint");
+            Assertions.assertSame(ActionVerdict.INVALID_TARGET,
+                                  construction.checkConstruction(factory, ScrUnits.TERRAN_MACHINE_SHOP, OUTSIDE_COORDINATE, addonY));
+            Assertions.assertSame(ActionVerdict.ALLOWED,
+                                  construction.orderConstruction(preview, factory, ScrUnits.TERRAN_MACHINE_SHOP, addonX, addonY));
+            Assertions.assertEquals(primaryOrder, factory.getPrimaryOrder());
+            Assertions.assertEquals(RICH_AMOUNT, player.getMinerals());
+        }
+    }
+
+    @Test
+    void order_construction_should_order_place_add_on_at_the_center_of_the_building_footprint() throws IOException {
+        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+            Game game = createFactoryGame(data);
+            Unit factory = game.getUnitSystem().requireUnitPool().getUnit(TwoUnitGameScenario.CASTER_INDEX);
+            ConstructionSystem construction = game.getEngineGame().getSystem(ConstructionSystem.KEY);
+            Player player = game.getPlayerTable().requirePlayer(TwoUnitGameScenario.PLAYER);
+            ActionRequest request = ActionRequest.of(game.getEngineGame().getPlayer(TwoUnitGameScenario.PLAYER));
+            AttachedFootprint attached = construction.getPlacementRules().findAttachedFootprint(factory, ScrUnits.TERRAN_MACHINE_SHOP);
+
+            Assertions.assertNotNull(attached);
+
+            int factoryX = factory.getPositionX();
+            int factoryY = factory.getPositionY();
+            int addonX = factoryX - attached.getOffsetX();
+            int addonY = factoryY - attached.getOffsetY();
+
+            player.setMinerals(RICH_AMOUNT);
+            player.setGas(RICH_AMOUNT);
+            game.setFrame(GameFrameScenario.createFrame(data));
+
+            Assertions.assertSame(ActionVerdict.ALLOWED,
+                                  construction.orderConstruction(request, factory, ScrUnits.TERRAN_MACHINE_SHOP, addonX, addonY));
+            Assertions.assertEquals(ScrOrderIds.PLACE_ADDON, factory.getPrimaryOrder());
+            Assertions.assertEquals(factoryX, factory.getOrderTargetX(), "the order goes to the center of the factory's footprint");
+            Assertions.assertEquals(factoryY, factory.getOrderTargetY());
+            Assertions.assertSame(ScrUnits.TERRAN_MACHINE_SHOP, construction.getConstructionType(factory));
+            Assertions.assertEquals(RICH_AMOUNT, player.getMinerals(), "the cost is spent when the add-on is placed");
+        }
+    }
+
+    @Test
+    void get_construction_type_should_read_the_add_on_order_and_the_add_on_under_construction() throws IOException {
+        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+            Game game = TwoUnitGameScenario.createGame(data, ScrUnitIds.TERRAN_FACTORY, ScrUnitIds.ZERG_ZERGLING, ScrUnitIds.TERRAN_MACHINE_SHOP);
+            UnitPool pool = game.getUnitSystem().requireUnitPool();
+            Unit factory = pool.getUnit(TwoUnitGameScenario.CASTER_INDEX);
+            Unit machineShop = pool.getUnit(TwoUnitGameScenario.THIRD_INDEX);
+            ConstructionSystem construction = game.getEngineGame().getSystem(ConstructionSystem.KEY);
+
+            Assertions.assertNull(construction.getConstructionType(factory));
+
+            factory.setPrimaryOrder(ScrOrderIds.PLACE_ADDON);
+            factory.setAddonBuildType(ScrUnitIds.TERRAN_MACHINE_SHOP);
+
+            Assertions.assertSame(ScrUnits.TERRAN_MACHINE_SHOP, construction.getConstructionType(factory));
+            Assertions.assertNull(construction.getConstructedBuilding(factory));
+
+            factory.setPrimaryOrder(ScrOrderIds.PLAYER_GUARD);
+            factory.setSecondaryOrder(ScrOrderIds.BUILD_ADDON);
+            factory.setCurrentBuildUnit(machineShop);
+
+            Assertions.assertSame(ScrUnits.TERRAN_MACHINE_SHOP, construction.getConstructionType(factory));
+            Assertions.assertSame(machineShop, construction.getConstructedBuilding(factory));
         }
     }
 

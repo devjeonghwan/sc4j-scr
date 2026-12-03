@@ -3,12 +3,14 @@ package org.fogofwarlabs.sc4j.scr.game.production;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.map.grid.GridTopology;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.production.AttachedFootprint;
 import org.fogofwarlabs.sc4j.engine.production.PlacementRules;
 import org.fogofwarlabs.sc4j.engine.production.PlacementVerdict;
 import org.fogofwarlabs.sc4j.engine.terrain.GameTerrain;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
+import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTypeFlags;
 import org.fogofwarlabs.sc4j.scr.game.map.ScrTerrainGrid;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
@@ -26,19 +28,24 @@ import org.jetbrains.annotations.Nullable;
  * placement footprint gets the verdicts of the native placement preview.
  * <p>
  * A check for a viewer judges the site as the placement preview judges it for that player: fogged tiles from the remembered state and the
- * remembered images the rules were created with, undetected and fogged units not counted. A check without viewer is the game's own test for the
- * neutral player, for whom every tile counts as explored and visible and no psi field powers a site. The checks run without the placing unit,
- * also when a check names one: an add-on is checked alone, without its parent's footprint, no building counts as standing on its own site and a
- * site has no attached footprint; the construction system checks a worker's site with the worker
- * ({@link ScrConstructionSystem#checkConstruction(org.fogofwarlabs.sc4j.engine.entity.Unit, UnitType, int, int)}).
+ * remembered images the rules were created with, fogged units and the units the builder's owner does not detect not counted. A check without
+ * viewer judges the site as the build command judges it for the builder's owner, and a check without viewer and builder is the game's own test
+ * for the neutral player, for whom every tile counts as explored and visible and no psi field powers a site.
+ * <p>
+ * The builder takes part in the native test: it is no unit in the way of its own site, the occupied tiles under a grounded building that builds
+ * do not block it, and a ground builder that cannot reach the site gets {@link #UNREACHABLE}. An add-on that a builder places is checked with
+ * the footprint of the builder's type at the add-on's {@code units.dat} offset, its attached footprint ({@link #findAttachedFootprint}): first the
+ * add-on's footprint, then the builder's, for a viewer always and else only when the add-on's footprint is valid; the site's verdict is the
+ * builder's footprint's once the add-on's footprint is valid.
  * <p>
  * The native blocked code (unbuildable terrain, an occupied tile or a unit in the way) and an undetected unit give
  * {@link PlacementVerdict#BLOCKED}, a footprint off the map {@link PlacementVerdict#NOT_BUILDABLE}, and another native rule the refusal of that
  * rule, such as {@link #NO_CREEP} or {@link #NEAR_RESOURCES}.
  * <p>
- * The rules keep the result of their last check for a viewer: the site and cell checks of one footprint for one viewer at one game frame run the
- * native test once. A check without viewer runs the test every time, since the game can change between two of its checks in one frame. Each test
- * creates its result and runs the game's unit finder, which advances the finder's query stamp.
+ * The rules keep the result of their last check for a viewer: the site and cell checks of one footprint for one builder and viewer at one game
+ * frame run the native test once, and the cells of an add-on's attached footprint read the builder's footprint of that test. A check without
+ * viewer runs the test every time, since the game can change between two of its checks in one frame. Each test creates its result and runs the
+ * game's unit finder, which advances the finder's query stamp.
  */
 public final class ScrPlacementRules implements PlacementRules {
     /**
@@ -110,11 +117,36 @@ public final class ScrPlacementRules implements PlacementRules {
         return Math.floorDiv(center - placementSize / FOOTPRINT_CENTER_DIVISOR, TerrainTileset.TILE_SIZE);
     }
 
+    /**
+     * Returns the center of a footprint along one axis, as the build command places a building on it.
+     *
+     * @param tile          the tile of the footprint's left or top edge
+     * @param placementSize the placement width or height of the building in pixels
+     * @return the pixel coordinate of the footprint center
+     */
+    static int toFootprintCenter(int tile, int placementSize) {
+        return tile * TerrainTileset.TILE_SIZE + placementSize / FOOTPRINT_CENTER_DIVISOR;
+    }
+
+    /**
+     * Returns the offset of the center of an add-on's builder footprint from the center of the add-on's footprint along one axis, as the native
+     * add-on check places the builder's footprint ({@link UnitPlacement#toAddonParentTile}); the offset is the same at every add-on tile.
+     *
+     * @param parentSize  the placement width or height of the builder's type in pixels
+     * @param addonSize   the placement width or height of the add-on in pixels
+     * @param addonOffset the add-on's {@code units.dat} horizontal or vertical offset in pixels
+     * @return the offset in pixels
+     */
+    private static int toParentOffset(int parentSize, int addonSize, int addonOffset) {
+        return toFootprintCenter(UnitPlacement.toAddonParentTile(0, addonOffset), parentSize) - toFootprintCenter(0, addonSize);
+    }
+
 
     private final @NotNull Game game;
     private final PlacementResult.@Nullable Memory memory;
 
     private @Nullable PlacementResult result;
+    private @Nullable Unit resultBuilder;
     private int resultUnitType;
     private int resultTileX;
     private int resultTileY;
@@ -132,6 +164,7 @@ public final class ScrPlacementRules implements PlacementRules {
         this.memory = memory;
 
         this.result         = null;
+        this.resultBuilder  = null;
         this.resultUnitType = 0;
         this.resultTileX    = 0;
         this.resultTileY    = 0;
@@ -226,6 +259,43 @@ public final class ScrPlacementRules implements PlacementRules {
     }
 
     /**
+     * Finds the footprint that comes with a building's site, such as the add-on a building takes beside it.
+     *
+     * @param builder the unit that places the building, or {@code null} for a site without builder
+     * @param type    the building type
+     * @return the attached footprint, or {@code null} if the site has none
+     * @throws IllegalArgumentException if the type is not a unit type of the game or the builder is not an SC:R unit
+     * @throws NullPointerException     if the world was built without game data
+     * @implSpec The footprint of the builder's type for an add-on that a builder places: its first tile lies the add-on's {@code units.dat}
+     *         offset in whole tiles left of and above the add-on's first tile, as the native add-on check places it. A site without builder, a
+     *         building that is no add-on and a builder whose type the game content lacks have none.
+     */
+    @Override
+    public @Nullable AttachedFootprint findAttachedFootprint(org.fogofwarlabs.sc4j.engine.entity.@Nullable Unit builder, @NotNull UnitType type) {
+        int addonType = this.toUnitType(type);
+        ScrUnitTypeView units = this.getUnitTypes();
+
+        if (builder == null || (units.getFlags(addonType) & UnitTypeFlags.ADDON) == 0) {
+            return null;
+        }
+
+        int parentType = Unit.of(builder).getUnitId();
+        UnitType parent = UnitTypeIdentifierUtils.findUnitType(this.game.getEngineGame().getContent().getDefinition().getTypes(UnitType.KIND),
+                                                               parentType);
+
+        if (parent == null) {
+            return null;
+        }
+
+        int offsetX = toParentOffset(units.getPlacementWidth(parentType), units.getPlacementWidth(addonType),
+                                     units.getAddonHorizontalOffset(addonType));
+        int offsetY = toParentOffset(units.getPlacementHeight(parentType), units.getPlacementHeight(addonType),
+                                     units.getAddonVerticalOffset(addonType));
+
+        return new AttachedFootprint(parent, offsetX, offsetY);
+    }
+
+    /**
      * Checks whether a site takes a building that a builder places, as a viewer knows it: the terrain under its footprint and the units on it
      * that the viewer sees, the builder only when it stays where it stands.
      *
@@ -233,17 +303,17 @@ public final class ScrPlacementRules implements PlacementRules {
      * @param type    the building type
      * @param x       the x coordinate of the site's center
      * @param y       the y coordinate of the site's center
-     * @param viewer  the player whose view counts, or {@code null} for every unit
+     * @param viewer  the player whose view counts, or {@code null} for the build command's view of the builder's owner (every unit without builder)
      * @return the verdict of the site
-     * @throws IllegalArgumentException if the type is not a unit type of the game
+     * @throws IllegalArgumentException if the type is not a unit type of the game or the builder is not an SC:R unit
      * @throws NullPointerException     if the world was built without game data
-     * @implSpec The overall code of the native placement test of the footprint whose first tile holds the site's center less half the placement
-     *         box, run without the builder.
+     * @implSpec The overall code of the native placement test, with the builder, of the footprint whose first tile holds the site's center less
+     *         half the placement box; for an add-on with a builder, the overall code of the native add-on check.
      */
     @Override
     public @NotNull PlacementVerdict checkSite(org.fogofwarlabs.sc4j.engine.entity.@Nullable Unit builder, @NotNull UnitType type, int x, int y,
                                                @Nullable Player viewer) {
-        return toVerdict(this.evaluate(type, x, y, viewer).getCode());
+        return toVerdict(this.evaluate(builder, type, x, y, viewer).getCode());
     }
 
     /**
@@ -257,18 +327,18 @@ public final class ScrPlacementRules implements PlacementRules {
      * @param y       the y coordinate of the site's center
      * @param column  the column of the cell on the site grid ({@link #findSiteGrid})
      * @param row     the row of the cell on the site grid
-     * @param viewer  the player whose view counts, or {@code null} for every unit
+     * @param viewer  the player whose view counts, or {@code null} for the build command's view of the builder's owner (every unit without builder)
      * @return the verdict of the cell, {@link PlacementVerdict#NOT_BUILDABLE} for a cell outside the footprint
-     * @throws IllegalArgumentException if the type is not a unit type of the game
+     * @throws IllegalArgumentException if the type is not a unit type of the game or the builder is not an SC:R unit
      * @throws NullPointerException     if the world was built without game data
-     * @implSpec The tile's code of the native placement test of the footprint, as the placement preview colours the tile, run without the
-     *         builder.
+     * @implSpec The tile's code of the native placement test of the footprint with the builder, as the placement preview colours the tile; the
+     *         cells of an add-on's attached footprint take the tile codes of the builder's footprint of the add-on check.
      */
     @Override
     public @NotNull PlacementVerdict checkCell(org.fogofwarlabs.sc4j.engine.entity.@Nullable Unit builder, @NotNull UnitType type, int x, int y,
                                                int column, int row,
                                                @Nullable Player viewer) {
-        PlacementResult evaluated = this.evaluate(type, x, y, viewer);
+        PlacementResult evaluated = this.evaluate(builder, type, x, y, viewer);
         int footprintColumn = column - evaluated.getTileX();
         int footprintRow = row - evaluated.getTileY();
 
@@ -281,32 +351,45 @@ public final class ScrPlacementRules implements PlacementRules {
 
 
     /**
-     * Runs the native placement test of the footprint around a site's center, as the placement preview runs it for a viewer and as the game
-     * runs it for the neutral player without one; the kept result of the same footprint, viewer and game frame is returned without a new test.
+     * Runs the native placement test of the footprint around a site's center with the builder: as the placement preview runs it for a viewer, as
+     * the build command runs it for the builder's owner without viewer and as the game runs it for the neutral player without viewer and builder.
+     * The kept result of the same footprint, builder, viewer and game frame is returned without a new test, and so is the builder's footprint of
+     * a kept add-on check.
      */
-    private @NotNull PlacementResult evaluate(@NotNull UnitType type, int x, int y, @Nullable Player viewer) {
+    private @NotNull PlacementResult evaluate(org.fogofwarlabs.sc4j.engine.entity.@Nullable Unit builder, @NotNull UnitType type, int x, int y,
+                                              @Nullable Player viewer) {
+        Unit placing = builder != null ? Unit.of(builder) : null;
         int unitType = this.toUnitType(type);
         ScrUnitTypeView units = this.getUnitTypes();
         int tileX = toFootprintTile(x, units.getPlacementWidth(unitType));
         int tileY = toFootprintTile(y, units.getPlacementHeight(unitType));
-        PlacementEvaluator placement = this.game.getUnitPlacement();
 
         if (viewer == null) {
-            return placement.evaluateBuilding(null, PlayerTable.NEUTRAL_PLAYER_ID, unitType, tileX, tileY, false, true, false, null);
+            int owner = placing != null ? placing.getOwnerIndex() : PlayerTable.NEUTRAL_PLAYER_ID;
+
+            return this.evaluateFootprint(placing, owner, unitType, tileX, tileY, false, null);
         }
 
         int owner = viewer.getIndex();
         int frame = this.game.getCurrentFrame();
         PlacementResult kept = this.result;
 
-        if (kept != null && unitType == this.resultUnitType && tileX == this.resultTileX && tileY == this.resultTileY &&
-            owner == this.resultViewer && frame == this.resultFrame) {
-            return kept;
+        if (kept != null && placing == this.resultBuilder && owner == this.resultViewer && frame == this.resultFrame) {
+            if (unitType == this.resultUnitType && tileX == this.resultTileX && tileY == this.resultTileY) {
+                return kept;
+            }
+
+            PlacementResult parent = kept.getParent();
+
+            if (parent != null && placing != null && unitType == placing.getUnitId() && tileX == parent.getTileX() && tileY == parent.getTileY()) {
+                return parent;
+            }
         }
 
-        PlacementResult evaluated = placement.evaluateBuilding(null, owner, unitType, tileX, tileY, true, false, false, this.memory);
+        PlacementResult evaluated = this.evaluateFootprint(placing, owner, unitType, tileX, tileY, true, this.memory);
 
         this.result         = evaluated;
+        this.resultBuilder  = placing;
         this.resultUnitType = unitType;
         this.resultTileX    = tileX;
         this.resultTileY    = tileY;
@@ -314,6 +397,21 @@ public final class ScrPlacementRules implements PlacementRules {
         this.resultFrame    = frame;
 
         return evaluated;
+    }
+
+    /**
+     * Runs the native placement test of a footprint: the add-on check for an add-on with a builder, else the building check; the undetected units
+     * and the units on fogged tiles take no part, as in the placement preview and the build command.
+     */
+    private @NotNull PlacementResult evaluateFootprint(@Nullable Unit builder, int owner, int unitType, int tileX, int tileY,
+                                                       boolean rememberedState, PlacementResult.@Nullable Memory remembered) {
+        PlacementEvaluator placement = this.game.getUnitPlacement();
+
+        if (builder != null && (this.getUnitTypes().getFlags(unitType) & UnitTypeFlags.ADDON) != 0) {
+            return placement.evaluateAddon(builder, owner, unitType, tileX, tileY, rememberedState, false, false, remembered);
+        }
+
+        return placement.evaluateBuilding(builder, owner, unitType, tileX, tileY, rememberedState, false, false, remembered);
     }
 
     private int toUnitType(@NotNull UnitType type) {

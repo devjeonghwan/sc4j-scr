@@ -1820,12 +1820,12 @@ public final class UnitPool {
     }
 
     /**
-     * Gives a unit in the engine unit lifecycle another type there ({@link Unit#setUnitId}).
+     * Gives a unit in the engine unit lifecycle another type there, or no type ({@link Unit#setUnitId}).
      *
      * @param unit the unit, in the game
-     * @param type the new type, a {@code units.dat} entry
+     * @param type the new type, a {@code units.dat} entry, or {@code null} for a native type WORD outside {@code units.dat}
      */
-    void changeType(@NotNull Unit unit, @NotNull UnitType type) {
+    void changeType(@NotNull Unit unit, @Nullable UnitType type) {
         this.requireLifecycle().setType(unit, type);
     }
 

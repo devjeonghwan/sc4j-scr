@@ -28,8 +28,8 @@ import java.util.List;
  * <p>
  * A start location record of a playable slot ({@code 0} through {@code 7}) is a start location; every other record of a unit type of the content
  * is a preplaced unit, before the game's preplacement filters (map settings, melee restrictions) the SC:R loader applies. A record of a resource
- * container ({@link ScrHarvestSystem#findContainerKind}) whose resource amount is valid holds the low WORD of its amount, as the loader sets it;
- * a container without one, or with none left, keeps the amount of its type.
+ * container ({@link ScrHarvestSystem#findContainerKind}) whose resource amount is valid holds the low WORD of its amount with the container's
+ * kind, as the loader sets it, also an amount of {@code 0} (an emptied container); a container without one keeps the amount of its type.
  */
 public final class ScrMapModelUtils {
     /**
@@ -92,7 +92,7 @@ public final class ScrMapModelUtils {
             ResourceKind resourceKind = ScrHarvestSystem.findContainerKind(unitType);
             int resourceAmount = (int) record.getResourceAmount() & WORD_MASK;
 
-            if (resourceKind != null && (record.getValidElementsFlags() & ChkUnit.ELEMENT_RESOURCE_AMOUNT) != 0 && resourceAmount != 0) {
+            if (resourceKind != null && (record.getValidElementsFlags() & ChkUnit.ELEMENT_RESOURCE_AMOUNT) != 0) {
                 model.addPreplacedUnit(new PreplacedUnit(type, owner, positionX, positionY, resourceKind, resourceAmount));
             } else {
                 model.addPreplacedUnit(new PreplacedUnit(type, owner, positionX, positionY));
