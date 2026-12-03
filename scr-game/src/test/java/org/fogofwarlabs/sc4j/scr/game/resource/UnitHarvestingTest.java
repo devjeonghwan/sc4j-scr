@@ -214,7 +214,7 @@ final class UnitHarvestingTest {
 
         Assertions.assertNotNull(gameData);
 
-        game.setFrame(GameFrameScenario.createFrame(gameData));
+        game.setFrame(GameFrameScenario.createFrame(game, gameData));
 
         UnitPool pool = game.getUnitSystem().getUnitPool();
 

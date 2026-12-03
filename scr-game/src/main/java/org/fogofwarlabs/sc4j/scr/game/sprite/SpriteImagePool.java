@@ -21,8 +21,9 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Tracks persistent image storage identity, free-list order and recycling.
  * <p>
- * The images are the slots of an engine image pool ({@link SpriteImage#KIND}, {@link SpriteImagePoolLayout}): the game's pool, or a pool of its
- * own outside an engine game (the selection circles and health bars, {@link SelectionImages}). Its slot policy keeps the native free list in the
+ * The images are the slots of an engine image pool: the game's image pool ({@link SpriteImage#KIND}, {@link SpriteImagePoolLayout}), one of the
+ * game's local pools of the selection circles and health bars ({@link SpriteImage#SELECTION_CIRCLE_KIND}, {@link SpriteImage#HEALTH_BAR_KIND},
+ * {@link SelectionImagePoolLayout}), or a pool of its own outside an engine game. Its slot policy keeps the native free list in the
  * pool's links ({@link ImageSlotPolicy}); an allocation commits the free head, a recycled image is freed through the allocator, and the EUD
  * emulation's free-list commit grows the pool ({@link #expandFreeList}). The pool is created before its slots, because its images name it: it is
  * bound to the allocator of its slots ({@link #bind}) and then grows to its capacity ({@link #establishCapacity}). Every slot a growth adds starts
@@ -30,7 +31,7 @@ import org.jetbrains.annotations.Nullable;
  * <p>
  * The visual type and the iscript state of the images are the engine {@link VisualState} of the pool ({@link #getVisualState()}), over the visual
  * columns of the image kind ({@link #getVisualColumns()}): one call stack entry, kept on reallocation ({@link ColumnReset#KEEP}), as a native
- * image slot keeps its values until it is initialized. The game declares the columns for its image kind; a pool outside an engine game is
+ * image slot keeps its values until it is initialized. The game declares the columns for its image kinds; a pool outside an engine game is
  * created with their keys ({@link VisualColumns#getKeys()}). The visual types are the {@code images.dat} entries in their native order
  * ({@link ScrImages}), the same frozen registry for every pool, inside an engine game or not, because a game without game data has no image
  * content. The game's iscript interpreter ({@link IscriptRunner}) runs the state raw, with WORD offsets of {@code iscript.bin} as positions; the
@@ -85,7 +86,7 @@ public final class SpriteImagePool {
     }
 
     /**
-     * Returns the visual columns of the image kind, which a game declares for its image kind.
+     * Returns the visual columns of the image kind, which a game declares for its image kinds.
      *
      * @return the visual columns
      */
@@ -220,8 +221,9 @@ public final class SpriteImagePool {
     }
 
     /**
-     * Zeroes every slot before a saved game's images are read into it, as the image pool reader clears the whole array first: no slot is allocated
-     * and the free list is empty until {@link #rebuildFreeList}.
+     * Zeroes every slot: no slot is allocated and the free list is empty until {@link #rebuildFreeList}. It runs before a saved game's images are
+     * read into the slots, as the image pool reader clears the whole array first, and before a restore rebuilds the selection nodes
+     * ({@link SelectionImages#rebuildNodes}).
      */
     public void clear() {
         Slots bound = this.requireSlots();
@@ -251,8 +253,9 @@ public final class SpriteImagePool {
     }
 
     /**
-     * Links the slots without graphics into the free list after a saved game's images were read, as the image pool reader does: the first such slot
-     * is the head, and every later one is linked after the one before it, so the free list runs in ascending slot order.
+     * Links the slots without graphics into the free list, as the image pool reader does after a saved game's images were read and a restore does
+     * after it cleared the selection node pools: the first such slot is the head, and every later one is linked after the one before it, so the
+     * free list runs in ascending slot order.
      */
     public void rebuildFreeList() {
         Slots bound = this.requireSlots();

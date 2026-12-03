@@ -202,7 +202,7 @@ final class UnitProductionTest {
         Assertions.assertNotNull(gameData);
 
         Game game = createState(ScrUnitIds.ZERG_DRONE);
-        GameFrame frame = GameFrameScenario.createFrame(gameData);
+        GameFrame frame = GameFrameScenario.createFrame(game, gameData);
 
         frame.getVisibility().setCheatFlags(cheatFlags);
         game.setFrame(frame);

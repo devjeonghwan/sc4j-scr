@@ -10,35 +10,31 @@ import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameSetup;
 import org.jetbrains.annotations.NotNull;
 
-import java.util.List;
-
 /**
- * Lays out the engine sprite effect pool of each SC:R game ({@link SpriteEffect#KIND}): its slots are the game's sprite effects, zero-based as the
- * native sprite effect table, and its slot policy keeps the native free list and the active list in the pool's links
- * ({@link SpriteEffectSlotPolicy}). The pool starts empty and grows once, to the sprite effect limit, when the game's sprite effect storage is
- * created ({@link SpriteEffectPool}). The created allocator goes to the game's sprite system ({@link SpriteSystem#setSpriteEffectAllocator}), which
- * creates the sprite effect storage at once when the setup has its limits.
+ * Lays out an engine sprite effect pool of each SC:R game: its slots are sprite effects, zero-based as the native sprite effect table, and its slot
+ * policy keeps the native free list and the active list in the pool's links ({@link SpriteEffectSlotPolicy}). The pool starts empty and grows once,
+ * to its limit, when the game's sprite effect storage over it is created ({@link SpriteEffectPool}). The created allocator goes to the game's sprite
+ * system, which creates the storage at once when the setup has its limits.
  * <p>
- * The secondary sprite effects of the fog sprites follow the local player's vision, so they are a pool of this layout outside the game
- * ({@link #createAllocator()}), which the engine game hashes and snapshots with none of its pools.
+ * {@link #INSTANCE} lays out the sprite effects ({@link SpriteEffect#KIND}, {@link SpriteSystem#setSpriteEffectAllocator}, limit
+ * {@link GameSetup#SPRITE_EFFECT_LIMIT}); {@link #SECONDARY} lays out the secondary sprite effects of the fog sprites, which follow the local
+ * player's vision, in the game's local pool ({@link SpriteEffect#SECONDARY_KIND}, {@link SpriteSystem#setSecondarySpriteEffectAllocator},
+ * limit {@link GameSetup#SECONDARY_SPRITE_EFFECT_LIMIT}).
  */
 public final class SpriteEffectPoolLayout implements PoolLayout<SpriteEffect> {
     /**
      * The layout of the sprite effect pool of every SC:R game; it keeps no state.
      */
-    public static final @NotNull SpriteEffectPoolLayout INSTANCE = new SpriteEffectPoolLayout();
-
+    public static final @NotNull SpriteEffectPoolLayout INSTANCE = new SpriteEffectPoolLayout(false);
     /**
-     * Creates the allocator of a sprite effect storage outside an engine game: an empty pool of this layout's factory, policy and growth.
-     *
-     * @return the created {@link EntityAllocator} instance
+     * The layout of the local secondary sprite effect pool of every SC:R game; it keeps no state.
      */
-    static @NotNull EntityAllocator<SpriteEffect> createAllocator() {
-        return new EntityAllocator<>(0, SpriteEffectPool.INDEX_BASE, SpriteEffect::new, new SpriteEffectSlotPolicy(), PoolGrowth.ON_REQUEST,
-                                     List.of());
-    }
+    public static final @NotNull SpriteEffectPoolLayout SECONDARY = new SpriteEffectPoolLayout(true);
 
-    private SpriteEffectPoolLayout() {
+    private final boolean secondary;
+
+    private SpriteEffectPoolLayout(boolean secondary) {
+        this.secondary = secondary;
     }
 
     /**
@@ -84,7 +80,7 @@ public final class SpriteEffectPoolLayout implements PoolLayout<SpriteEffect> {
 
     /**
      * Called when the pool of one game is created, before any system is attached: hands the allocator to the game's sprite system, which creates
-     * the sprite effect storage with the setup's sprite effect limit when the setup has limits.
+     * the sprite effect storage, or the secondary one, with the setup's limit of the pool when the setup has limits.
      *
      * @param context   the setup, the map and the systems of the new game
      * @param allocator the allocator of the created pool
@@ -95,6 +91,16 @@ public final class SpriteEffectPoolLayout implements PoolLayout<SpriteEffect> {
         Game game = context.require(Game.SYSTEM_KEY);
         SpriteSystem sprites = game.getSpriteSystem();
         int[] limits = game.getSetup().getLimits();
+
+        if (this.secondary) {
+            sprites.setSecondarySpriteEffectAllocator(allocator);
+
+            if (limits != null) {
+                sprites.initializeSecondarySpriteEffectPool(limits[GameSetup.SECONDARY_SPRITE_EFFECT_LIMIT]);
+            }
+
+            return;
+        }
 
         sprites.setSpriteEffectAllocator(allocator);
 

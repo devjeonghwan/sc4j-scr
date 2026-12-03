@@ -169,7 +169,7 @@ public enum ScrFramePhase {
          */
         @Override
         public void update(@NotNull Game game, @NotNull GameFrame frame) {
-            game.getIscriptExecutor().updateSpriteEffects(frame.getSecondarySpriteEffects(), frame.getInstructionLimit());
+            game.getIscriptExecutor().updateSpriteEffects(frame.getInstructionLimit());
         }
     };
 

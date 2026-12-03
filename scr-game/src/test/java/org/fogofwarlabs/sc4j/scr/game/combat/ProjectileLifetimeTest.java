@@ -148,6 +148,7 @@ final class ProjectileLifetimeTest {
         game.getRandom().setEnabled(1);
         game.getSpriteSystem().initializeImagePool(IMAGE_CAPACITY);
         game.getSpriteSystem().initializeSpritePool(SPRITE_CAPACITY);
+        game.getSpriteSystem().initializeSecondarySpriteEffectPool(1);
 
         SightCoverage coverage = new SightCoverage(MAP_SIDE_TILES);
 
@@ -161,7 +162,7 @@ final class ProjectileLifetimeTest {
                                                           UnitPhase.INITIAL_SECONDARY_REDISTRIBUTION_TIMER),
                                     new UnitMovement.Context(0, 0),
                                     context,
-                                    new SpriteEffectPool(1),
+                                    game.getSpriteSystem(),
                                     new MapVisibility(gameData.getTerrainTileset(0), new int[VISIBILITY_CONTROL_COUNT])));
 
         return game;

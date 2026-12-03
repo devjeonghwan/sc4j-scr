@@ -181,7 +181,7 @@ public final class CombatGameScenario {
         game.getLocalVision().setComparisonMask(FIRST_PLAYER_BIT);
 
         try {
-            game.setFrame(GameFrameScenario.createFrame(gameData));
+            game.setFrame(GameFrameScenario.createFrame(game, gameData));
         } catch (IOException exception) {
             throw Exceptions.newIllegalStateException(exception, "{0}", exception);
         }

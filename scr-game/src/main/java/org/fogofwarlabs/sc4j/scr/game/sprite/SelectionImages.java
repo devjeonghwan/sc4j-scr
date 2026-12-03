@@ -26,8 +26,10 @@ import java.io.IOException;
  * <p>
  * The solid selection circle (images {@code 561}..{@code 570}), the dashed team-selection circle (images {@code 571}..{@code 580}) and the health bar
  * (image {@code 560}) are image nodes of the sprite's own image list, taken from two pools of their own: one of {@link #CIRCLE_CAPACITY} circles and
- * one of {@link #HEALTH_BAR_CAPACITY} health bars. The image pool is never used, so it stays the same whatever is selected. A pool without a free
- * node creates nothing, and the sprite flag of the missing circle stays cleared.
+ * one of {@link #HEALTH_BAR_CAPACITY} health bars, the game's local engine pools of {@link SpriteImage#SELECTION_CIRCLE_KIND} and
+ * {@link SpriteImage#HEALTH_BAR_KIND} ({@link SelectionImagePoolLayout}), which the state hash and the snapshot leave out. The image pool is never
+ * used, so it stays the same whatever is selected. A pool without a free node creates nothing, and the sprite flag of the missing circle stays
+ * cleared.
  * <p>
  * A new circle goes just above the tail image when that image draws a shadow, otherwise below it as the new tail, so it is drawn before the images it
  * lies under; the health bar goes above the head image and is drawn after the images below it. Images created later are linked by their own reference
@@ -35,9 +37,10 @@ import java.io.IOException;
  * <p>
  * The nodes follow the local player only: the local selection array, the flash timer while the sprite is visible to the local comparison mask, and
  * the team marks of the local player's teammates. Their sprite flags ({@link #LOCAL_SPRITE_FLAGS}) and the flash timer are local state, which the
- * state hash leaves out. The colors come from the local relation table of the game context ({@link #COLOR_OWN}, {@link #COLOR_ALLIED} and
- * {@link #COLOR_ENEMY}), which {@link #updateLocalRelations} rebuilds at the game start and after the alliance changes of the local player, linking
- * the nodes again in the new colors.
+ * state hash and the snapshot leave out. The colors come from the local relation table of the game context ({@link #COLOR_OWN}, {@link #COLOR_ALLIED}
+ * and {@link #COLOR_ENEMY}), which {@link #updateLocalRelations} rebuilds at the game start and after the alliance changes of the local player,
+ * linking the nodes again in the new colors. A restore of the game to an earlier tick leaves the node pools as they are; {@link #rebuildNodes} links
+ * the nodes of the local selection again.
  */
 public final class SelectionImages {
     /**
@@ -140,21 +143,42 @@ public final class SelectionImages {
         return null;
     }
 
+    /**
+     * Unlinks every allocated node of a pool from its sprite, then clears the pool as before a saved game is read: every node is zeroed and free,
+     * in ascending slot order.
+     *
+     * @param pool the node pool
+     */
+    private static void clearNodes(@NotNull SpriteImagePool pool) {
+        for (int poolIndex = 0; poolIndex < pool.getCapacity(); poolIndex++) {
+            SpriteImage node = pool.getImage(poolIndex);
+            Sprite sprite = node.getSprite();
+
+            if (pool.isAllocated(poolIndex) && sprite != null) {
+                sprite.removeImage(node);
+            }
+        }
+
+        pool.clear();
+        pool.rebuildFreeList();
+    }
+
     private final @NotNull Game game;
 
     private final @NotNull SpriteImagePool circles;
     private final @NotNull SpriteImagePool healthBars;
 
     /**
-     * Creates a {@link SelectionImages} instance with full circle and health bar pools.
+     * Creates a {@link SelectionImages} instance with circle and health bar pools that the game's local engine pools bind and fill when the game
+     * creates them ({@link SelectionImagePoolLayout}).
      *
      * @param game the game whose sprites take the nodes
      */
     public SelectionImages(@NotNull Game game) {
         this.game = game;
 
-        this.circles    = new SpriteImagePool(CIRCLE_CAPACITY);
-        this.healthBars = new SpriteImagePool(HEALTH_BAR_CAPACITY);
+        this.circles    = new SpriteImagePool();
+        this.healthBars = new SpriteImagePool();
     }
 
     /**
@@ -604,8 +628,8 @@ public final class SelectionImages {
     }
 
     /**
-     * Selects the local selection again after a save, in slot order up to the first empty slot, then marks again the selections of the local player's
-     * teammates in a team game, from the last player to the first.
+     * Selects the local selection again after a save or a restore, in slot order up to the first empty slot, then marks again the selections of the
+     * local player's teammates in a team game, from the last player to the first.
      */
     public void restoreAfterSave() {
         LocalSelection localSelection = this.game.getInterfaceLink().getLocalSelection();
@@ -646,6 +670,29 @@ public final class SelectionImages {
                 }
             }
         }
+    }
+
+    /**
+     * Rebuilds the nodes after the game was restored to an earlier tick: the restore brings the sprites back and leaves the local node pools as they
+     * are. Every allocated node leaves its sprite's image list and both node pools are cleared with every node free in ascending slot order, every
+     * sprite slot loses the local sprite flags ({@link #LOCAL_SPRITE_FLAGS}), then the local selection and the selections of the local player's
+     * teammates are marked again ({@link #restoreAfterSave}).
+     */
+    public void rebuildNodes() {
+        clearNodes(this.circles);
+        clearNodes(this.healthBars);
+
+        SpritePool sprites = this.game.getSpriteSystem().getSpritePool();
+
+        if (sprites != null) {
+            for (int poolIndex = 0; poolIndex < sprites.getCapacity(); poolIndex++) {
+                Sprite sprite = sprites.getSprite(poolIndex);
+
+                sprite.setFlags(sprite.getFlags() & ~LOCAL_SPRITE_FLAGS);
+            }
+        }
+
+        this.restoreAfterSave();
     }
 
     /**

@@ -3,15 +3,19 @@ package org.fogofwarlabs.sc4j.scr.game.sprite;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityAllocator;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
+import org.fogofwarlabs.sc4j.engine.entity.pool.PoolGrowth;
 import org.fogofwarlabs.sc4j.engine.entity.pool.SlotList;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.List;
+
 /**
  * Retains persistent sprite-effect slots and their intrusive free and active lists.
  * <p>
- * The sprite effects are the slots of an engine sprite effect pool ({@link SpriteEffect#KIND}, {@link SpriteEffectPoolLayout}): the game's pool,
- * or a pool of its own outside an engine game. Its slot policy keeps the native free list in the pool's links ({@link SpriteEffectSlotPolicy});
+ * The sprite effects are the slots of an engine sprite effect pool ({@link SpriteEffectPoolLayout}): the game's sprite effect pool
+ * ({@link SpriteEffect#KIND}), the game's local secondary sprite effect pool of the fog sprites ({@link SpriteEffect#SECONDARY_KIND}), or a pool of
+ * its own outside an engine game. Its slot policy keeps the native free list in the pool's links ({@link SpriteEffectSlotPolicy});
  * the active list lives in the links of the allocated slots that have a sprite, with its ends kept here. An allocation commits the free head, and a
  * sprite effect without a sprite is freed through the allocator.
  * <p>
@@ -46,7 +50,7 @@ public final class SpriteEffectPool {
      * @throws IllegalArgumentException if the capacity is not positive
      */
     public SpriteEffectPool(int capacity) {
-        this(SpriteEffectPoolLayout.createAllocator(), capacity);
+        this(new EntityAllocator<>(0, INDEX_BASE, SpriteEffect::new, new SpriteEffectSlotPolicy(), PoolGrowth.ON_REQUEST, List.of()), capacity);
     }
 
     /**
@@ -54,7 +58,7 @@ public final class SpriteEffectPool {
      * the original free-list insertion order: entry {@code 0} becomes head and tail of the free list, then every further entry is inserted right
      * after the head, so the traversal is {@code 0, capacity - 1, ..., 1} and the tail stays entry {@code 1}.
      *
-     * @param allocator the allocator of the empty pool, for example the game's ({@link SpriteEffectPoolLayout})
+     * @param allocator the allocator of the empty pool, for example one of the game's ({@link SpriteEffectPoolLayout})
      * @param capacity  the established positive runtime capacity
      * @throws IllegalArgumentException if the capacity is not positive
      * @throws IllegalStateException    if the pool is not empty or its policy is not the native sprite effect policy
@@ -164,8 +168,9 @@ public final class SpriteEffectPool {
 
 
     /**
-     * Zeroes every slot before a saved game's sprite effects are read into it, as the sprite effect list reader clears the array: every slot is
-     * free, without a sprite and in no list.
+     * Zeroes every slot: every slot is free, without a sprite and in no list. It runs before a saved game's sprite effects are read into the slots,
+     * as the sprite effect list reader clears the array, and before a restore rebuilds the secondary sprite effects
+     * ({@link SpriteSystem#rebuildSecondarySpriteEffects}).
      */
     public void clear() {
         for (int poolIndex = 0; poolIndex < this.pool.getCapacity(); poolIndex++) {
@@ -196,9 +201,9 @@ public final class SpriteEffectPool {
     }
 
     /**
-     * Rebuilds both lists after a saved game's sprite effects were read into the cleared slots ({@link #clear}): the slots without a sprite form the
-     * free list and the slots with one the active list, each in ascending slot order (the first slot head and tail, every later one appended after
-     * the tail); the saved links are not kept.
+     * Rebuilds both lists over the cleared slots ({@link #clear}), after a saved game's sprite effects were read into them or before a restore
+     * allocates the secondary sprite effects again: the slots without a sprite form the free list and the slots with one the active list, each in
+     * ascending slot order (the first slot head and tail, every later one appended after the tail); the saved links are not kept.
      */
     public void rebuildLists() {
         for (int poolIndex = 0; poolIndex < this.pool.getCapacity(); poolIndex++) {

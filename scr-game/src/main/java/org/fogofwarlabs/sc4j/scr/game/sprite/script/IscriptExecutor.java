@@ -916,16 +916,16 @@ public final class IscriptExecutor {
     }
 
     /**
-     * Runs the primary sprite effect loop, then updates the flash timers of the stationary fog sprites of the secondary list and retires those that
-     * became visible.
+     * Runs the primary sprite effect loop, then updates the flash timers of the stationary fog sprites of the secondary list (the game's local
+     * secondary sprite effect pool) and retires those that became visible.
      *
-     * @param secondaryPool    the separate pool of stationary fog sprites
      * @param instructionLimit the shared per-sprite instruction limit
-     * @throws UnsupportedOperationException if the execution scope is missing or inactive, or a retired fog sprite references an unrepresented row
+     * @throws UnsupportedOperationException if the execution scope is missing or inactive, the secondary sprite effect pool is not initialized, or a
+     *                                       retired fog sprite references an unrepresented row
      * @throws NullPointerException          if the world was built without game data
      * @throws IllegalStateException         if a fog sprite that became visible cannot be retired from established image and sprite pools
      */
-    public void updateSpriteEffects(@NotNull SpriteEffectPool secondaryPool, int instructionLimit) {
+    public void updateSpriteEffects(int instructionLimit) {
         this.updatePrimarySpriteEffects(instructionLimit);
 
         GameExecutionScope executionScope = this.game.getExecutionScope();
@@ -936,6 +936,7 @@ public final class IscriptExecutor {
 
         executionScope.requireActiveScope();
 
+        SpriteEffectPool secondaryPool = this.game.getSpriteSystem().requireSecondarySpriteEffectPool();
         int poolIndex = secondaryPool.getFirstActiveIndex();
 
         while (poolIndex >= 0) {

@@ -33,7 +33,8 @@ import java.nio.ByteBuffer;
  * ({@link IscriptRunner#getReturnAddress}) and the wait the wait timer. The header does not follow the running program (the warp texture runs
  * the Init script of another identifier).
  * <p>
- * The image is an engine {@link Entity} of the SC:R image pool: its index is the pool index, the frame index is the frame index base (the
+ * The image is an engine {@link Entity} of an SC:R image pool ({@link #KIND}, or the local pools of the selection nodes,
+ * {@link #SELECTION_CIRCLE_KIND} and {@link #HEALTH_BAR_KIND}): its index is the pool index, the frame index is the frame index base (the
  * animation frame; the direction offset selects the drawn frame, {@link #getDrawnFrameIndex()}) and the offset is the signed byte offset from
  * the sprite. The native {@code images.dat} ID stays the stored value (EUD and saves read it); every write of it also sets the visual type of the
  * visual state ({@code null} for a free slot or an ID outside {@code images.dat}) and keeps the iscript state.
@@ -46,6 +47,16 @@ public final class SpriteImage extends Entity {
      * pool's factory creates images ({@link SpriteImagePool}); the kind's own factory refuses.
      */
     public static final @NotNull EntityKind<SpriteImage> KIND = new EntityKind<>("images", SpriteImage::refuseCreation);
+    /**
+     * The entity kind of the selection circle nodes: the slots of a game's local circle pool ({@link SelectionImagePoolLayout#CIRCLES}); only the
+     * pool's factory creates them.
+     */
+    public static final @NotNull EntityKind<SpriteImage> SELECTION_CIRCLE_KIND = new EntityKind<>("selection-circles", SpriteImage::refuseCreation);
+    /**
+     * The entity kind of the health bar nodes: the slots of a game's local health bar pool ({@link SelectionImagePoolLayout#HEALTH_BARS}); only the
+     * pool's factory creates them.
+     */
+    public static final @NotNull EntityKind<SpriteImage> HEALTH_BAR_KIND = new EntityKind<>("health-bars", SpriteImage::refuseCreation);
     /**
      * The image flag requesting a redraw.
      */

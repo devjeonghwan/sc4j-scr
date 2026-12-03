@@ -86,7 +86,7 @@ final class GameCheatsEffectsTest {
         accounting.initializeForGame(null);
         game.getPlayerTable().setUnitAccounting(accounting);
         game.getUnitSystem().initializeUnitPool(UNIT_CAPACITY);
-        game.setFrame(GameCheatsScenario.createFrame(0));
+        game.setFrame(GameCheatsScenario.createFrame(game, 0));
 
         return game;
     }

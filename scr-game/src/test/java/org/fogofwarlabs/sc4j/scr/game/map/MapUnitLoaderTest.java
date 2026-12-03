@@ -34,7 +34,6 @@ import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteEffectPool;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteImage;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
-import org.fogofwarlabs.sc4j.scr.game.state.GameSetup;
 import org.fogofwarlabs.sc4j.scr.game.state.RuntimeRandom;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.game.terrain.TerrainContours;
@@ -632,8 +631,6 @@ final class MapUnitLoaderTest {
 
         projectileContext.initializeEmptyLists();
 
-        int secondarySpriteEffectLimit = replay.getLimits().getEffectiveValues()[GameSetup.SECONDARY_SPRITE_EFFECT_LIMIT];
-        SpriteEffectPool secondarySpriteEffects = new SpriteEffectPool(secondarySpriteEffectLimit);
         GameExecutionScope executionScope = game.getExecutionScope();
 
         Assertions.assertNotNull(executionScope);
@@ -646,7 +643,7 @@ final class MapUnitLoaderTest {
 
         movementSearch.initializeMovementContext(false, 0);
 
-        GameFrame frame = new GameFrame(phaseContext, new UnitMovement.Context(0, 0), projectileContext, secondarySpriteEffects, visibility);
+        GameFrame frame = new GameFrame(phaseContext, new UnitMovement.Context(0, 0), projectileContext, game.getSpriteSystem(), visibility);
 
         Simulation simulation = new Simulation(game.getEngineGame());
 
