@@ -21,8 +21,9 @@ import java.util.Map;
 /**
  * The SC:R upgrade effects of a game's stats and the route of the simulation's stat values ({@link #apply}). A value for a player slot of the
  * engine game whose unit and weapon entries name content types goes through the engine rules ({@link ContentRules#apply}), whose SC:R
- * modifiers apply these effects ({@link ScrStatModifierUtils}), so the simulation sees every modifier of the content. Any other value, such as
- * an owner past the player slots or an entry past the content (values EUD wrote), or a weapon stat without a weapon, gets the effect on the
+ * modifiers apply these effects ({@link ScrStatModifierUtils}), so the simulation sees every modifier of the content; a weapon stat without a
+ * weapon, such as the weapon cooldown factor of a unit type, is asked for the unit type with no subject. Any other value, such as an owner past
+ * the player slots or an entry past the content (values EUD wrote), or a weapon stat with neither weapon nor unit type, gets the effect on the
  * native values alone ({@link #applyNative}).
  */
 public final class ScrStatModifiers {
@@ -69,13 +70,14 @@ public final class ScrStatModifiers {
 
 
     /**
-     * Applies the modifiers of a stat to a value: through the engine rules for a player slot and entries that name content types, otherwise the
-     * SC:R effect on the native values ({@link #applyNative}). A stat without an SC:R effect keeps the value.
+     * Applies the modifiers of a stat to a value: through the engine rules for a player slot and entries that name content types, a weapon stat
+     * without a weapon through the engine rules for its unit type with no subject, otherwise the SC:R effect on the native values
+     * ({@link #applyNative}). A stat without an SC:R effect keeps the value.
      *
      * @param stat            the stat
      * @param player          the player DWORD of the owner
      * @param unitTypeIndex   the units.dat entry of the unit type, or {@link TypeRegistry#NO_INDEX} for a weapon stat without a unit
-     * @param weaponTypeIndex the weapons.dat entry of the weapon for a weapon stat, otherwise {@link TypeRegistry#NO_INDEX}
+     * @param weaponTypeIndex the weapons.dat entry of the weapon, or {@link TypeRegistry#NO_INDEX} for a unit stat or a weapon stat without a weapon
      * @param value           the table value
      * @return the modified value
      */
@@ -106,11 +108,12 @@ public final class ScrStatModifiers {
 
         WeaponType weaponType = this.findWeaponType(weaponTypeIndex);
 
-        if (weaponType == null || unitType == null && unitTypeIndex != TypeRegistry.NO_INDEX) {
+        if (weaponType == null && (weaponTypeIndex != TypeRegistry.NO_INDEX || unitType == null) ||
+            unitType == null && unitTypeIndex != TypeRegistry.NO_INDEX) {
             return effect.applyNative(player, unitTypeIndex, weaponTypeIndex, value);
         }
 
-        // Every stat with an SC:R effect is a unit or a weapon stat.
+        // Every stat with an SC:R effect is a unit or a weapon stat; a weapon stat without a weapon has no subject.
         StatQuery<WeaponType> query = this.weaponQuery.set(this.engineGame.getPlayer(player), weaponType, unitType, null);
 
         return this.rules.apply((Stat<WeaponType>) stat, query, value);
@@ -123,7 +126,7 @@ public final class ScrStatModifiers {
      * @param stat            the stat
      * @param player          the player DWORD of the owner
      * @param unitTypeIndex   the units.dat entry of the unit type, or {@link TypeRegistry#NO_INDEX} for a weapon stat without a unit
-     * @param weaponTypeIndex the weapons.dat entry of the weapon for a weapon stat, otherwise {@link TypeRegistry#NO_INDEX}
+     * @param weaponTypeIndex the weapons.dat entry of the weapon, or {@link TypeRegistry#NO_INDEX} for a unit stat or a weapon stat without a weapon
      * @param value           the value before the effect
      * @return the value after the effect, or the value for a stat without an SC:R effect
      */

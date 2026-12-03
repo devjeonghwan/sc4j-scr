@@ -22,9 +22,9 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 
 /**
- * Checks that the simulation's stat values of valid players and types go through the engine rules with the values of the SC:R effects, that a
- * query without subject gets only the effects that do not select a subject, and that the engine modifiers of an added type apply the effect of its
- * own entry.
+ * Checks that the simulation's stat values of valid players and types go through the engine rules with the values of the SC:R effects, a weapon
+ * stat without a weapon as a query without subject for its unit type, that a query without subject gets only the effects that do not select a
+ * subject, and that the engine modifiers of an added type apply the effect of its own entry.
  */
 @RequiresInstallation
 final class ScrStatModifiersTest {
@@ -96,6 +96,26 @@ final class ScrStatModifiersTest {
             Assertions.assertEquals(sight, rules.apply(Stat.SIGHT_RANGE, ghostQuery, SIGHT_RANGE));
             Assertions.assertEquals(1, rules.apply(Stat.WEAPON_COOLDOWN, zerglingQuery, 0));
             Assertions.assertEquals(DAMAGE, rules.apply(Stat.WEAPON_DAMAGE, marineQuery, DAMAGE));
+        }
+    }
+
+    @Test
+    void apply_should_ask_a_weapon_stat_without_weapon_for_the_unit_type_with_no_subject() throws IOException {
+        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+            Game game = createGame(data);
+            ContentRules rules = game.getEngineGame().getContentDefinition().getRules();
+            Player player = game.getEngineGame().getPlayer(PLAYER);
+            StatQuery<WeaponType> zerglingQuery = new StatQuery<WeaponType>(game.getEngineGame()).set(player, null, ScrUnits.ZERG_ZERGLING, null);
+            int zergling = ScrUnitIds.ZERG_ZERGLING;
+
+            Assertions.assertEquals(0, game.applyModifiers(Stat.WEAPON_COOLDOWN, PLAYER, zergling, TypeRegistry.NO_INDEX, 0));
+
+            game.getPlayerTable().requirePlayerUpgrades().setLevel(PLAYER, ScrUpgradeIds.ADRENAL_GLANDS, 1);
+
+            Assertions.assertEquals(1, rules.apply(Stat.WEAPON_COOLDOWN, zerglingQuery, 0));
+            Assertions.assertEquals(1, game.applyModifiers(Stat.WEAPON_COOLDOWN, PLAYER, zergling, TypeRegistry.NO_INDEX, 0));
+            Assertions.assertEquals(0, game.applyModifiers(Stat.WEAPON_COOLDOWN, PLAYER, TypeRegistry.NO_INDEX, TypeRegistry.NO_INDEX, 0),
+                                    "neither weapon nor unit type");
         }
     }
 

@@ -26,45 +26,50 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Serves the SC:R construction as the engine {@link ConstructionSystem}: the native build orders of the workers, picked by the worker's base type
- * (Place Building for an SCV, Drone Start Build for a Drone, Place Protoss Building for a Probe), with the native placement test of the game
- * ({@link UnitPlacement}) as the site check and {@link ScrPlacementRules} as the placement rules. The view holds no state and is no state hash
- * contributor.
+ * (Place Building for an SCV, Drone Start Build for a Drone, Place Protoss Building for a Probe), and Place Add-on for a building that takes an
+ * add-on, with the native placement test of the game ({@link UnitPlacement}) as the site check and {@link ScrPlacementRules} as the placement
+ * rules. The view holds no state and is no state hash contributor.
  * <p>
- * A worker may construct a type when it has a build order and the type is no add-on, then in this order: the production requirements of the type
- * ({@link ScrRequirementSystem#checkBuild}) and the requirement script of the build order, the native test of a Drone that is building or
- * landing uninterruptibly, the supply ({@link SupplyCheck}) and the minerals and gas of the owner. These are the tests of the native build command
+ * A unit may construct a type when it has an order that places the type: the build order of its base type for a type that is no add-on, Place
+ * Add-on for an add-on and a {@code units.dat} building as the unit. Then, in this order: the production requirements of the type
+ * ({@link ScrRequirementSystem#checkBuild}) and the requirement script of the order, the native test of a Drone that is building or landing
+ * uninterruptibly, the supply ({@link SupplyCheck}) and the minerals and gas of the owner. These are the tests of the native build command
  * ({@link UnitOrderEligibility#canPlace}, {@link UnitConstruction#place}) without their side effects. A site is snapped to the tile grid as the
  * build command snaps it: its footprint starts at the tile that holds the site's center less half the {@code units.dat} placement box; a first
- * tile outside the map is an invalid target, and the site's verdict is the placement code of the worker's footprint
- * ({@link UnitPlacement#getPlacementCode}). An order is the native placement of the build order ({@link UnitConstruction#place}), which resets
- * the worker's build queue and pushes the type; the cost is spent when the building is placed.
+ * tile outside the map is an invalid target, and the site's verdict is the placement code of the unit's footprint
+ * ({@link UnitPlacement#getPlacementCode}). An add-on's site is the add-on's footprint and then the footprint of the unit's type whose first tile
+ * lies the add-on's {@code units.dat} offset in whole tiles before it, as the build command checks both. An order is the native placement of the
+ * order ({@link UnitConstruction#place}) at the footprint's center, for an add-on at the center of the unit's footprint: it resets the unit's
+ * build queue and pushes the type, or records the add-on type of a building; the cost is spent when the building is placed.
  * <p>
  * A worker's construction type is the queued type of its build order (Drone Start Build, Drone Build, Drone Land, Place Building, Place
- * Protoss Building) or the type of the building an SCV constructs (Constructing Building, whose target is the building). A building is under
- * construction while its type is a {@code units.dat} building and it lacks the completed status; its remaining time is its native remaining build
- * time, out of the type's build time. A cancellation is the native one ({@link UnitConstruction#cancelBuildingUnit}).
+ * Protoss Building) or the type of the building an SCV constructs (Constructing Building, whose target is the building); a building's is the
+ * add-on type of its Place Add-on order or the type of the add-on it constructs (the Build Add-on secondary order, whose current build unit is
+ * the add-on). A building is under construction while its type is a {@code units.dat} building and it lacks the completed status; its remaining
+ * time is its native remaining build time, out of the type's build time. A cancellation is the native one
+ * ({@link UnitConstruction#cancelBuildingUnit}).
  * <p>
  * The build orders place, construct and complete the buildings in the unit phase of the SC:R frame sequence, so this system is not a tick phase of
  * the game and carries out no steps of the engine's standard build order ({@link #findSteps()} is {@code null}).
  */
 public final class ScrConstructionSystem implements ConstructionSystem {
     /**
-     * The divisor of a placement box size that gives the distance from the box's center to its first edge.
+     * The order value of a unit that places a building type by no order.
      */
-    private static final int FOOTPRINT_CENTER_DIVISOR = 2;
+    private static final int NO_ORDER = -1;
 
     /**
      * Returns the native build order of a worker's base type.
      *
      * @param baseType the base type of the worker
-     * @return the build order, or {@code -1} for a type that constructs no building
+     * @return the build order, or {@link #NO_ORDER} for a type that constructs no building
      */
     private static int getBuildOrder(int baseType) {
         return switch (baseType) {
             case ScrUnitIds.TERRAN_SCV -> ScrOrderIds.PLACE_BUILDING;
             case ScrUnitIds.ZERG_DRONE -> ScrOrderIds.DRONE_START_BUILD;
             case ScrUnitIds.PROTOSS_PROBE -> ScrOrderIds.PLACE_PROTOSS_BUILDING;
-            default -> -1;
+            default -> NO_ORDER;
         };
     }
 
@@ -80,17 +85,6 @@ public final class ScrConstructionSystem implements ConstructionSystem {
                  ScrOrderIds.PLACE_PROTOSS_BUILDING -> true;
             default -> false;
         };
-    }
-
-    /**
-     * Returns the footprint center of a site along one axis as the build command snaps it.
-     *
-     * @param tile          the tile of the footprint's left or top edge
-     * @param placementSize the placement width or height of the building in pixels
-     * @return the pixel coordinate of the footprint center
-     */
-    private static int toFootprintCenter(int tile, int placementSize) {
-        return tile * TerrainTileset.TILE_SIZE + placementSize / FOOTPRINT_CENTER_DIVISOR;
     }
 
 
@@ -148,12 +142,17 @@ public final class ScrConstructionSystem implements ConstructionSystem {
         Unit unit = Unit.of(worker);
         int order = unit.getPrimaryOrder();
         Unit building = unit.getOrderTargetUnit();
+        Unit addon = unit.getCurrentBuildUnit();
         int unitType;
 
         if (isPlacingOrder(order)) {
             unitType = UnitQueries.getQueuedType(unit);
         } else if (order == ScrOrderIds.CONSTRUCTING_BUILDING && building != null) {
             unitType = building.getUnitId();
+        } else if (order == ScrOrderIds.PLACE_ADDON) {
+            unitType = unit.getAddonBuildType();
+        } else if (unit.getSecondaryOrder() == ScrOrderIds.BUILD_ADDON && addon != null) {
+            unitType = addon.getUnitId();
         } else {
             return null;
         }
@@ -172,6 +171,10 @@ public final class ScrConstructionSystem implements ConstructionSystem {
     @Override
     public org.fogofwarlabs.sc4j.engine.entity.@Nullable Unit getConstructedBuilding(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit worker) {
         Unit unit = Unit.of(worker);
+
+        if (unit.getSecondaryOrder() == ScrOrderIds.BUILD_ADDON) {
+            return unit.getCurrentBuildUnit();
+        }
 
         return unit.getPrimaryOrder() == ScrOrderIds.CONSTRUCTING_BUILDING ? unit.getOrderTargetUnit() : null;
     }
@@ -239,14 +242,14 @@ public final class ScrConstructionSystem implements ConstructionSystem {
      * Checks whether a worker may construct a building type now, wherever its site will be, by the rules {@link #orderConstruction} applies. The
      * owner of the worker is the player the check is for.
      * <p>
-     * In this order: the worker has a build order and the type is no add-on, the requirements, the Drone's own order, the supply, the minerals
-     * and the gas, as the class description says.
+     * In this order: the unit has an order that places the type, the requirements, the Drone's own order, the supply, the minerals and the gas, as
+     * the class description says.
      *
      * @param worker the worker
      * @param type   the building type
-     * @return {@link ActionVerdict#ALLOWED} if the worker may construct the type, {@link ActionVerdict#UNSUPPORTED} for a worker without build order
-     *         or an add-on type, the requirement result of a failed requirement script, {@link ActionVerdict#BUSY} for a Drone that is building or
-     *         landing uninterruptibly, else the missing supply, minerals or gas
+     * @return {@link ActionVerdict#ALLOWED} if the worker may construct the type, {@link ActionVerdict#UNSUPPORTED} for a unit without an order
+     *         that places the type, the requirement result of a failed requirement script, {@link ActionVerdict#BUSY} for a Drone that is building
+     *         or landing uninterruptibly, else the missing supply, minerals or gas
      * @throws IllegalArgumentException if the worker is not an SC:R unit or the type is not a unit type of the game
      * @throws IllegalStateException    if the system is not attached
      * @throws NullPointerException     if the world was built without game data
@@ -256,11 +259,11 @@ public final class ScrConstructionSystem implements ConstructionSystem {
         Game attached = this.requireGame();
         Unit unit = Unit.of(worker);
         int baseType = attached.getBaseType(unit);
-        int order = getBuildOrder(baseType);
         int unitType = this.toUnitType(type);
+        int order = this.getPlacingOrder(unit, unitType);
         ScrUnitTypeView units = this.getUnitTypes();
 
-        if (order < 0 || unit.isDestroyed() || (units.getFlags(unitType) & UnitTypeFlags.ADDON) != 0) {
+        if (order == NO_ORDER || unit.isDestroyed()) {
             return ActionVerdict.UNSUPPORTED;
         }
 
@@ -304,7 +307,7 @@ public final class ScrConstructionSystem implements ConstructionSystem {
      * UnitType)}, then the site.
      * <p>
      * The site is the snapped footprint of the class description, checked by the native placement test with the worker as the builder, as the
-     * native build command checks it.
+     * native build command checks it; an add-on's site is checked with the footprint of the unit's type at the add-on's offset after it.
      *
      * @param worker the worker
      * @param type   the building type
@@ -335,14 +338,17 @@ public final class ScrConstructionSystem implements ConstructionSystem {
         }
 
         Unit unit = Unit.of(worker);
-        int code = attached.getUnitPlacement().getPlacementCode(unit,
-                                                                unit,
-                                                                unit.getOwnerIndex(),
-                                                                unitType,
-                                                                toFootprintCenter(tileX, units.getPlacementWidth(unitType)),
-                                                                toFootprintCenter(tileY, units.getPlacementHeight(unitType)),
-                                                                false,
-                                                                false);
+        int code = this.getPlacementCode(unit,
+                                         unitType,
+                                         ScrPlacementRules.toFootprintCenter(tileX, units.getPlacementWidth(unitType)),
+                                         ScrPlacementRules.toFootprintCenter(tileY, units.getPlacementHeight(unitType)));
+
+        if (code == PlacementResult.VALID && (units.getFlags(unitType) & UnitTypeFlags.ADDON) != 0) {
+            code = this.getPlacementCode(unit,
+                                         unit.getUnitId(),
+                                         this.toOrderPositionX(unit, unitType, tileX),
+                                         this.toOrderPositionY(unit, unitType, tileY));
+        }
 
         return ActionVerdict.ofSite(ScrPlacementRules.toVerdict(code));
     }
@@ -384,9 +390,9 @@ public final class ScrConstructionSystem implements ConstructionSystem {
      * building; the cost is spent when the building is placed. A preview request ({@link ActionRequest#isPreview()}) is only checked and changes
      * nothing.
      * <p>
-     * The site is checked too, as the native build command checks it, and the order is the native placement of the worker's build order on the
-     * snapped footprint ({@link UnitConstruction#place}) with the instruction limit of the current frame. The native rules are the same for every
-     * request.
+     * The site is checked too, as the native build command checks it, and the order is the native placement of the unit's order on the snapped
+     * footprint, for an add-on on the footprint of the unit's type at the add-on's offset ({@link UnitConstruction#place}), with the instruction
+     * limit of the current frame. The native rules are the same for every request.
      *
      * @param request the request of the order: the issuing player, the command that carries it and whether it is a preview
      * @param worker  the worker
@@ -412,11 +418,12 @@ public final class ScrConstructionSystem implements ConstructionSystem {
         Unit unit = Unit.of(worker);
         int unitType = this.toUnitType(type);
         ScrUnitTypeView units = this.getUnitTypes();
-        int positionX = toFootprintCenter(ScrPlacementRules.toFootprintTile(x, units.getPlacementWidth(unitType)), units.getPlacementWidth(unitType));
-        int positionY = toFootprintCenter(ScrPlacementRules.toFootprintTile(y, units.getPlacementHeight(unitType)),
-                                          units.getPlacementHeight(unitType));
+        int tileX = ScrPlacementRules.toFootprintTile(x, units.getPlacementWidth(unitType));
+        int tileY = ScrPlacementRules.toFootprintTile(y, units.getPlacementHeight(unitType));
+        int positionX = this.toOrderPositionX(unit, unitType, tileX);
+        int positionY = this.toOrderPositionY(unit, unitType, tileY);
         boolean placed = attached.getUnitConstruction().place(unit,
-                                                              getBuildOrder(attached.getBaseType(unit)),
+                                                              this.getPlacingOrder(unit, unitType),
                                                               unitType,
                                                               positionX, positionY,
                                                               attached.requireFrame().getInstructionLimit());
@@ -451,6 +458,60 @@ public final class ScrConstructionSystem implements ConstructionSystem {
         return attached.getUnitConstruction().cancelBuildingUnit(unit, attached.requireFrame().getInstructionLimit());
     }
 
+
+    /**
+     * Returns the native order with which a unit places a building type: Place Add-on for an add-on and a {@code units.dat} building as the unit,
+     * else the build order of the unit's base type for a type that is no add-on; {@link #NO_ORDER} if the unit places the type by no order.
+     */
+    private int getPlacingOrder(@NotNull Unit unit, int unitType) {
+        ScrUnitTypeView units = this.getUnitTypes();
+
+        if ((units.getFlags(unitType) & UnitTypeFlags.ADDON) != 0) {
+            return (units.getFlags(unit.getUnitId()) & UnitTypeFlags.BUILDING) != 0 ? ScrOrderIds.PLACE_ADDON : NO_ORDER;
+        }
+
+        return getBuildOrder(this.requireGame().getBaseType(unit));
+    }
+
+    /**
+     * Returns the x coordinate at which a unit's order places a building type on the snapped footprint whose first column is given: the
+     * footprint's center, for an add-on the center of the unit's footprint at the add-on's offset ({@link UnitPlacement#toAddonParentTile}).
+     */
+    private int toOrderPositionX(@NotNull Unit unit, int unitType, int tileX) {
+        ScrUnitTypeView units = this.getUnitTypes();
+
+        if ((units.getFlags(unitType) & UnitTypeFlags.ADDON) != 0) {
+            int parentX = UnitPlacement.toAddonParentTile(tileX, units.getAddonHorizontalOffset(unitType));
+
+            return ScrPlacementRules.toFootprintCenter(parentX, units.getPlacementWidth(unit.getUnitId()));
+        }
+
+        return ScrPlacementRules.toFootprintCenter(tileX, units.getPlacementWidth(unitType));
+    }
+
+    /**
+     * Returns the y coordinate at which a unit's order places a building type on the snapped footprint whose first row is given: the footprint's
+     * center, for an add-on the center of the unit's footprint at the add-on's offset ({@link UnitPlacement#toAddonParentTile}).
+     */
+    private int toOrderPositionY(@NotNull Unit unit, int unitType, int tileY) {
+        ScrUnitTypeView units = this.getUnitTypes();
+
+        if ((units.getFlags(unitType) & UnitTypeFlags.ADDON) != 0) {
+            int parentY = UnitPlacement.toAddonParentTile(tileY, units.getAddonVerticalOffset(unitType));
+
+            return ScrPlacementRules.toFootprintCenter(parentY, units.getPlacementHeight(unit.getUnitId()));
+        }
+
+        return ScrPlacementRules.toFootprintCenter(tileY, units.getPlacementHeight(unitType));
+    }
+
+    /**
+     * Returns the placement code of a footprint as the native build command checks it: the first failing code, with the unit as the builder and
+     * its owner as the owner, undetected units and the units on fogged tiles not counted.
+     */
+    private int getPlacementCode(@NotNull Unit unit, int unitType, int positionX, int positionY) {
+        return this.requireGame().getUnitPlacement().getPlacementCode(unit, unit, unit.getOwnerIndex(), unitType, positionX, positionY, false, false);
+    }
 
     /**
      * Checks whether a unit is a building under construction: a {@code units.dat} building without the completed status.
