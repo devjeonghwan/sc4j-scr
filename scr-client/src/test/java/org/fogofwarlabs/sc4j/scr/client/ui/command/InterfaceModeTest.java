@@ -1,9 +1,9 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.command;
 
 import org.fogofwarlabs.sc4j.engine.client.command.CommandIssuer;
-import org.fogofwarlabs.sc4j.engine.client.command.StandardCommandIssuer;
 import org.fogofwarlabs.sc4j.engine.client.command.CommandTarget;
 import org.fogofwarlabs.sc4j.engine.client.command.OrderedSelection;
+import org.fogofwarlabs.sc4j.engine.client.command.StandardCommandIssuer;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.KeyBindingTable;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
@@ -56,7 +56,7 @@ final class InterfaceModeTest {
         }
 
         @Override
-        public boolean clickTarget(@NotNull CommandTarget target, boolean queued) {
+        public boolean clickTarget(@NotNull CommandIssuer issuer, @NotNull CommandTarget target, boolean queued) {
             this.clicks.add("target " + this.mode.getUnitTargetOrder() + " at " + target.getX() + "," + target.getY());
 
             if (this.clicks.size() == 1) {
@@ -69,7 +69,7 @@ final class InterfaceModeTest {
         }
 
         @Override
-        public boolean clickPlacement(@NotNull CommandTarget target) {
+        public boolean clickPlacement(@NotNull CommandIssuer issuer, @NotNull CommandTarget target) {
             this.clicks.add("place " + this.mode.getPlacementType());
 
             return true;

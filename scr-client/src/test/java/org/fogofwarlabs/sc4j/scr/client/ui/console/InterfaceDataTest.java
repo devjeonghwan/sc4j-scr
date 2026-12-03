@@ -1,9 +1,10 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.console;
 
+import org.fogofwarlabs.sc4j.engine.client.cursor.CursorContext;
 import org.fogofwarlabs.sc4j.engine.client.display.DisplayScale;
 import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
 import org.fogofwarlabs.sc4j.scr.client.cursor.GameCursor;
-import org.fogofwarlabs.sc4j.scr.client.ui.input.WorldInterface;
+import org.fogofwarlabs.sc4j.scr.client.cursor.ScrCursorUtils;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.StatText;
 import org.fogofwarlabs.sc4j.scr.client.world.GameViewport;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
@@ -17,6 +18,7 @@ import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Set;
 
 /**
@@ -110,13 +112,21 @@ final class InterfaceDataTest {
     private static final int TERRAN_SELECTION_PANEL_X = 168;
     private static final int FIRST_CONTROL = 1;
     /**
-     * The installed cursors: eight scroll directions, the frame counts of {@code arrow} and {@code MagG} and the hot spot of
-     * {@code ScrollR} (right edge, vertical middle).
+     * The installed cursors: the frame counts of {@code arrow} and {@code MagG} and the hot spot of {@code ScrollR} (right edge, vertical
+     * middle).
      */
-    private static final int SCROLL_DIRECTIONS = 8;
     private static final int ARROW_FRAMES = 5;
     private static final int MAGNIFIER_FRAMES = 14;
     private static final float @NotNull [] SCROLL_RIGHT_HOT_SPOT = {1, 0.5f};
+    /**
+     * The cursor contexts of the game screen: the arrow, magnifier, target and drag contexts and the edge scrolls.
+     */
+    private static final @NotNull List<@NotNull CursorContext> CURSOR_CONTEXTS = List.of(
+            CursorContext.NORMAL, CursorContext.HOVER_FRIEND, CursorContext.HOVER_NEUTRAL, CursorContext.HOVER_ENEMY,
+            CursorContext.TARGET, ScrCursorUtils.TARGET_FRIEND, ScrCursorUtils.TARGET_NEUTRAL, ScrCursorUtils.TARGET_ENEMY, ScrCursorUtils.DRAG,
+            CursorContext.SCROLL_UP, CursorContext.SCROLL_UP_RIGHT, CursorContext.SCROLL_RIGHT, CursorContext.SCROLL_DOWN_RIGHT,
+            CursorContext.SCROLL_DOWN, CursorContext.SCROLL_DOWN_LEFT, CursorContext.SCROLL_LEFT, CursorContext.SCROLL_UP_LEFT
+    );
     /**
      * The size of the installed SD command button frame of every race.
      */
@@ -234,16 +244,14 @@ final class InterfaceDataTest {
         try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath())) {
             InterfaceAssets assets = InterfaceAssets.load(ScrResourceProvider.borrow(storage), FIRST_TILESET);
 
-            for (WorldInterface.Cursor cursor : WorldInterface.Cursor.values()) {
-                for (int direction = 0; direction < (cursor == WorldInterface.Cursor.SCROLL ? SCROLL_DIRECTIONS : 1); direction++) {
-                    String name = ConsoleView.getCursorName(cursor, direction);
-                    int frames = assets.getCursorFrameCount(name);
+            for (CursorContext context : CURSOR_CONTEXTS) {
+                String name = ScrCursorUtils.getPictureName(context);
+                int frames = assets.getCursorFrameCount(name);
 
-                    Assertions.assertTrue(frames > 0, name);
+                Assertions.assertTrue(frames > 0, name);
 
-                    for (int frame = 0; frame < frames; frame++) {
-                        Assertions.assertTrue(assets.decodeCursor(name, frame).getWidth() > 0, name);
-                    }
+                for (int frame = 0; frame < frames; frame++) {
+                    Assertions.assertTrue(assets.decodeCursor(name, frame).getWidth() > 0, name);
                 }
             }
 

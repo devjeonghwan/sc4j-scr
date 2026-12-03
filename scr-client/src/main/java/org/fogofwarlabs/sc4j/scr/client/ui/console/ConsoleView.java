@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.client.ui.console;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
+import org.fogofwarlabs.sc4j.engine.client.cursor.CursorContext;
 import org.fogofwarlabs.sc4j.engine.client.host.PointerClip;
 import org.fogofwarlabs.sc4j.engine.client.hud.MinimapPings;
 import org.fogofwarlabs.sc4j.engine.client.render.Texture;
@@ -14,6 +15,7 @@ import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteFrame;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
 import org.fogofwarlabs.sc4j.scr.client.ChatPrompt;
 import org.fogofwarlabs.sc4j.scr.client.cursor.GameCursor;
+import org.fogofwarlabs.sc4j.scr.client.cursor.ScrCursorUtils;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrTextPresenter;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueCanvas;
 import org.fogofwarlabs.sc4j.scr.client.ui.PictureTextureCache;
@@ -24,7 +26,6 @@ import org.fogofwarlabs.sc4j.scr.client.ui.command.HotkeyPress;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.InterfaceSelection;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.*;
 import org.fogofwarlabs.sc4j.scr.client.ui.input.HotkeyProfile;
-import org.fogofwarlabs.sc4j.scr.client.ui.input.WorldInterface;
 import org.fogofwarlabs.sc4j.scr.client.ui.menu.AllianceDialog;
 import org.fogofwarlabs.sc4j.scr.client.ui.menu.MessagingDialog;
 import org.fogofwarlabs.sc4j.scr.client.ui.menu.VisionDialog;
@@ -648,28 +649,6 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
                minimap[MINIMAP_LOCAL_X_INDEX] >= 0 && minimap[MINIMAP_LOCAL_Y_INDEX] >= 0 &&
                minimap[MINIMAP_LOCAL_X_INDEX] < minimap[MINIMAP_WIDTH_INDEX] &&
                minimap[MINIMAP_LOCAL_Y_INDEX] < minimap[MINIMAP_HEIGHT_INDEX];
-    }
-
-    /**
-     * Returns the classic cursor name of a cursor state.
-     *
-     * @param cursor          the cursor state
-     * @param scrollDirection the edge scroll direction for {@link WorldInterface.Cursor#SCROLL}
-     * @return the name under {@code cursor/}
-     */
-    static @NotNull String getCursorName(@NotNull WorldInterface.Cursor cursor, int scrollDirection) {
-        return switch (cursor) {
-            case ARROW -> "arrow";
-            case MAGNIFIER_OWN -> "MagG";
-            case MAGNIFIER_NEUTRAL -> "MagY";
-            case MAGNIFIER_ENEMY -> "MagR";
-            case TARGET_NONE -> "TargN";
-            case TARGET_OWN -> "TargG";
-            case TARGET_NEUTRAL -> "TargY";
-            case TARGET_ENEMY -> "TargR";
-            case DRAG -> "Drag";
-            case SCROLL -> GameCursor.SCROLL[Math.floorMod(scrollDirection, GameCursor.SCROLL.length)];
-        };
     }
 
     /**
@@ -2985,13 +2964,12 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      * Places the game cursor of the frame at a screen position with the interface scale of the last drawn console; the
      * present draws it over the whole frame.
      *
-     * @param cursor          the cursor state
-     * @param scrollDirection the edge scroll direction for {@link WorldInterface.Cursor#SCROLL}
-     * @param screenX         the pointer column in framebuffer pixels
-     * @param screenY         the pointer row in framebuffer pixels
-     * @param milliseconds    a real-time clock in milliseconds that drives the cursor animation
+     * @param context      the cursor context, shown with its native picture ({@link ScrCursorUtils#getPictureName})
+     * @param screenX      the pointer column in framebuffer pixels
+     * @param screenY      the pointer row in framebuffer pixels
+     * @param milliseconds a real-time clock in milliseconds that drives the cursor animation
      */
-    public void placeCursor(@NotNull WorldInterface.Cursor cursor, int scrollDirection, float screenX, float screenY, long milliseconds) {
+    public void placeCursor(@NotNull CursorContext context, float screenX, float screenY, long milliseconds) {
         InterfaceAssets loaded = this.assets;
         ConsoleLayout console = this.layout;
 
@@ -3000,7 +2978,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         }
 
         // The shared cursor of the glue and the game (GameCursor: sheet per quality, 100 ms frames, hot spot).
-        this.gameCursor.place(loaded, getCursorName(cursor, scrollDirection), screenX, screenY, console.getScale(), milliseconds);
+        this.gameCursor.place(loaded, ScrCursorUtils.getPictureName(context), screenX, screenY, console.getScale(), milliseconds);
     }
 
     private void drawCommandCard(@NotNull ConsoleModel model, @NotNull ConsoleLayout console, @NotNull InterfaceAssets loaded) throws IOException {

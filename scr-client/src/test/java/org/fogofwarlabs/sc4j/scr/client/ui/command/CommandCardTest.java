@@ -1,11 +1,14 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.command;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
+import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.scr.client.ClientSession;
 import org.fogofwarlabs.sc4j.scr.client.ClientSessionScenario;
 import org.fogofwarlabs.sc4j.scr.client.ui.console.ConsoleModel;
 import org.fogofwarlabs.sc4j.scr.client.ui.input.HotkeyProfile;
+import org.fogofwarlabs.sc4j.scr.client.ui.input.UnitPicker;
 import org.fogofwarlabs.sc4j.scr.client.ui.input.WorldInterface;
 import org.fogofwarlabs.sc4j.scr.client.ui.status.ButtonTooltip;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.StatText;
@@ -23,7 +26,9 @@ import org.fogofwarlabs.sc4j.scr.data.type.button.ButtonCondition;
 import org.fogofwarlabs.sc4j.scr.data.type.button.ButtonDefinition;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTraitFlags;
 import org.fogofwarlabs.sc4j.scr.game.presentation.HostButtonSets;
+import org.fogofwarlabs.sc4j.scr.game.replay.ReplayCommandExecutor;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
+import org.fogofwarlabs.sc4j.scr.game.replay.ScrCommandType;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.test.AddedGraphicsScenario;
@@ -199,10 +204,11 @@ final class CommandCardTest {
      * Places the building at the first accepted tile of a ring {@code 6..12} tiles from the Hatchery.
      *
      * @param input    the active placement input
+     * @param issuer   the issuer of the placement
      * @param hatchery the center unit
      * @return {@code true} if a tile accepts the command, {@code false} otherwise
      */
-    private static boolean placeBuildingNear(@NotNull CommandInput input, @NotNull Unit hatchery) {
+    private static boolean placeBuildingNear(@NotNull CommandInput input, @NotNull ScrCommandIssuer issuer, @NotNull Unit hatchery) {
         int centerX = hatchery.getPositionX() / TILE_SIZE;
         int centerY = hatchery.getPositionY() / TILE_SIZE;
 
@@ -214,7 +220,7 @@ final class CommandCardTest {
                         continue;
                     }
 
-                    if (input.clickPlacement(centerX + horizontalOffset, centerY + verticalOffset) == CommandInput.Result.COMMAND) {
+                    if (input.clickPlacement(issuer, centerX + horizontalOffset, centerY + verticalOffset) == CommandInput.Result.COMMAND) {
                         return true;
                     }
                 }
@@ -339,7 +345,8 @@ final class CommandCardTest {
             Game game = session.getGame();
             int player = session.getLocalPlayer();
             ConsoleModel console = new ConsoleModel(new ScrGameView(game), new ScrPresentation(game));
-            WorldInterface world = new WorldInterface(console, (owner, opcode, payload) -> session.submitLocalCommand(owner, opcode, payload), true);
+            CommandSink sink = new EncodedCommandSink(session::submitLocalCommand);
+            WorldInterface world = new WorldInterface(console, sink, new ReplayCommandExecutor().getCommandTypes(), true);
 
             console.update(player, CommandCard.Perspective.PLAYER, true, GAME_SPEED_SETTING, REPLAY_SPEED);
 
@@ -414,7 +421,10 @@ final class CommandCardTest {
             Game game = session.getGame();
             int player = session.getLocalPlayer();
             ConsoleModel console = new ConsoleModel(new ScrGameView(game), new ScrPresentation(game));
-            WorldInterface world = new WorldInterface(console, (owner, opcode, payload) -> session.submitLocalCommand(owner, opcode, payload), true);
+            CommandSink sink = new EncodedCommandSink(session::submitLocalCommand);
+            CommandRegistry<ScrCommandType<?>> commandTypes = new ReplayCommandExecutor().getCommandTypes();
+            WorldInterface world = new WorldInterface(console, sink, commandTypes, true);
+            ScrCommandIssuer issuer = new ScrCommandIssuer(console, sink, commandTypes, new UnitPicker(console.getView()));
             Unit drone = findUnit(game, player, ScrUnitIds.ZERG_DRONE);
             Unit hatchery = findUnit(game, player, ScrUnitIds.ZERG_HATCHERY);
 
@@ -437,7 +447,7 @@ final class CommandCardTest {
             Assertions.assertEquals(CommandInput.Result.INTERFACE, world.getCommandInput().pressSlot(colonySlot, false));
             console.update(player, CommandCard.Perspective.PLAYER, true, GAME_SPEED_SETTING, REPLAY_SPEED);
 
-            Assertions.assertTrue(placeBuildingNear(world.getCommandInput(), hatchery), "a Creep Colony site on the creep");
+            Assertions.assertTrue(placeBuildingNear(world.getCommandInput(), issuer, hatchery), "a Creep Colony site on the creep");
             console.update(player, CommandCard.Perspective.PLAYER, true, GAME_SPEED_SETTING, REPLAY_SPEED);
 
             Assertions.assertEquals(NO_SET, console.getCommandCard().getInterfaceSet());

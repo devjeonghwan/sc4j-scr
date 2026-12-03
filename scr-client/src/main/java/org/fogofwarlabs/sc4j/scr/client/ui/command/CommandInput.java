@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.command;
 
+import org.fogofwarlabs.sc4j.engine.client.command.CommandIssuer;
 import org.fogofwarlabs.sc4j.scr.client.ui.console.ConsoleModel;
 import org.fogofwarlabs.sc4j.scr.client.ui.input.HotkeyProfile;
 import org.fogofwarlabs.sc4j.scr.client.ui.status.StatusPanel;
@@ -15,6 +16,7 @@ import org.fogofwarlabs.sc4j.scr.game.order.UnitOrderEligibility;
 import org.fogofwarlabs.sc4j.scr.game.order.UnitSelection;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.presentation.CommandErrorEvents;
+import org.fogofwarlabs.sc4j.scr.game.replay.ScrCommandType;
 import org.fogofwarlabs.sc4j.scr.game.state.GameCheats;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
@@ -26,7 +28,8 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Objects;
 
 /**
- * Turns command-card actions and map clicks into encoded commands or local interface changes.
+ * Turns command-card actions and map clicks into native commands or local interface changes. The commands go as SC:R command types through
+ * the console's {@link ScrCommandIssuer}; a map click goes through the engine {@link CommandIssuer} that issues it.
  * Production and per-unit gates run before action dispatch and report local errors through the configured output.
  * Targeting and placement modes clear after submission.
  */
@@ -92,20 +95,6 @@ public final class CommandInput {
             {146, 146, 146}, {120, 120, 120}, {142, 142, 142}, {148, 148, 148}, {137, 137, 137}, {147, 147, 147}, null,
             {180, 180, 180}, {181, 181, 181}, null, {182, 182, 182}, null, {184, 184, 184}, {185, 185, 185}, {186, 186, 186}
     };
-
-    /**
-     * Receives encoded commands.
-     */
-    public interface CommandSink {
-        /**
-         * Submits a command of the local player.
-         *
-         * @param player  the local player slot
-         * @param opcode  the command opcode
-         * @param payload the command payload without the opcode
-         */
-        void submit(int player, int opcode, byte @NotNull [] payload);
-    }
 
     /**
      * Receives the error of a failed gate; called only for the local player's buttons.
@@ -182,7 +171,13 @@ public final class CommandInput {
     }
 
     private final @NotNull ConsoleModel console;
-    private final @NotNull CommandSink sink;
+    private final @NotNull ScrCommandIssuer issuer;
+
+    private final @NotNull ScrCommandType<ReplayValueCommand> unloadType;
+    private final @NotNull ScrCommandType<ReplayTargetCommand> targetedOrderType;
+    private final @NotNull ScrCommandType<ReplayBuildCommand> buildType;
+    private final @NotNull ScrCommandType<ReplayTargetCommand> rightClickType;
+    private final @NotNull ScrCommandType<ReplaySelectionCommand> selectType;
 
     private @Nullable ReplayControls replayControls;
     private @Nullable Runnable acknowledgement;
@@ -193,11 +188,17 @@ public final class CommandInput {
      * Creates a {@link CommandInput} instance for one console.
      *
      * @param console the console whose command card is pressed
-     * @param sink    where produced commands are submitted
+     * @param issuer  the issuer of the console's commands
      */
-    public CommandInput(@NotNull ConsoleModel console, @NotNull CommandSink sink) {
+    public CommandInput(@NotNull ConsoleModel console, @NotNull ScrCommandIssuer issuer) {
         this.console = console;
-        this.sink    = sink;
+        this.issuer  = issuer;
+
+        this.unloadType        = issuer.getCommandType(ReplayCommandIds.UNLOAD_121, ReplayCommandCodecs.UNLOAD_121);
+        this.targetedOrderType = issuer.getCommandType(ReplayCommandIds.TARGETED_ORDER_121, ReplayCommandCodecs.TARGETED_ORDER_121);
+        this.buildType         = issuer.getCommandType(ReplayCommandIds.BUILD, ReplayCommandCodecs.BUILD);
+        this.rightClickType    = issuer.getCommandType(ReplayCommandIds.RIGHT_CLICK_121, ReplayCommandCodecs.RIGHT_CLICK_121);
+        this.selectType        = issuer.getCommandType(ReplayCommandIds.SELECT_121, ReplayCommandCodecs.SELECT_121);
 
         this.replayControls   = null;
         this.acknowledgement  = null;
@@ -419,9 +420,8 @@ public final class CommandInput {
         }
 
         ReplayValueCommand command = new ReplayValueCommand(pool.getHandle(loaded.getIndex()), UNIT_HANDLE_BYTES);
-        byte[] payload = ReplayCommandCodecs.encode(ReplayCommandCodecs.UNLOAD_121, command);
 
-        this.sink.submit(this.console.getPlayer(), ReplayCommandIds.UNLOAD_121, payload);
+        this.issuer.submit(this.unloadType, command);
 
         return Result.COMMAND;
     }
@@ -442,9 +442,10 @@ public final class CommandInput {
     }
 
     /**
-     * Encodes and submits a targeting click, using the order fog-type rule, then clears the targeting mode. The targeting of a plugin target
+     * Submits a targeting click, using the order fog-type rule, then clears the targeting mode. The targeting of a plugin target
      * button hands the target to the game plugins instead ({@link ScrGamePlugin#onButtonInput}): a target a plugin consumes keeps the mode.
      *
+     * @param issuer    the issuer of the click
      * @param positionX the target map x coordinate
      * @param positionY the target map y coordinate
      * @param target    the clicked unit, or {@code null} for a ground target
@@ -453,7 +454,8 @@ public final class CommandInput {
      * @return the effect of the click
      * @throws NullPointerException if the world was built without game data
      */
-    public @NotNull Result clickTarget(int positionX, int positionY, @Nullable Unit target, int fogType, boolean queued) {
+    public @NotNull Result clickTarget(@NotNull CommandIssuer issuer,
+                                       int positionX, int positionY, @Nullable Unit target, int fogType, boolean queued) {
         InterfaceMode mode = this.console.getMode();
         ScrButtonInput pluginButton = mode.getPluginButton();
 
@@ -476,23 +478,23 @@ public final class CommandInput {
         ReplayTargetCommand command = ReplayTargetCommand.createTargetedOrder(positionX, positionY,
                                                                               this.getTargetHandle(target), UNIT_HANDLE_BYTES,
                                                                               this.getTargetFogType(order, fogType), order, queued ? 1 : 0);
-        byte[] payload = ReplayCommandCodecs.encode(ReplayCommandCodecs.TARGETED_ORDER_121, command);
 
-        this.sink.submit(this.console.getPlayer(), ReplayCommandIds.TARGETED_ORDER_121, payload);
+        issuer.submit(this.targetedOrderType, command);
         mode.clear();
 
         return Result.COMMAND;
     }
 
     /**
-     * Encodes and submits the active placement order, tile coordinates and unit type, then clears placement.
+     * Submits the active placement order, tile coordinates and unit type, then clears placement.
      * Unsupported placement actions are ignored.
      *
-     * @param tileX the left footprint tile
-     * @param tileY the top footprint tile
+     * @param issuer the issuer of the click
+     * @param tileX  the left footprint tile
+     * @param tileY  the top footprint tile
      * @return the effect of the click
      */
-    public @NotNull Result clickPlacement(int tileX, int tileY) {
+    public @NotNull Result clickPlacement(@NotNull CommandIssuer issuer, int tileX, int tileY) {
         InterfaceMode mode = this.console.getMode();
         int unitType = mode.getPlacementType();
         int order = mode.getPlacementOrder();
@@ -501,17 +503,16 @@ public final class CommandInput {
             return Result.IGNORED;
         }
 
-        byte[] payload = ReplayCommandCodecs.encode(ReplayCommandCodecs.BUILD, new ReplayBuildCommand(order, tileX, tileY, unitType));
-
-        this.sink.submit(this.console.getPlayer(), ReplayCommandIds.BUILD, payload);
+        issuer.submit(this.buildType, new ReplayBuildCommand(order, tileX, tileY, unitType));
         mode.clear();
 
         return Result.COMMAND;
     }
 
     /**
-     * Encodes and submits a right-click position, target handle, fog type and queue flag.
+     * Submits a right-click position, target handle, fog type and queue flag.
      *
+     * @param issuer    the issuer of the click
      * @param positionX the map x coordinate
      * @param positionY the map y coordinate
      * @param target    the clicked unit, or {@code null}
@@ -519,13 +520,13 @@ public final class CommandInput {
      * @param queued    whether the order is queued
      * @return {@link Result#COMMAND}
      */
-    public @NotNull Result rightClick(int positionX, int positionY, @Nullable Unit target, int fogType, boolean queued) {
+    public @NotNull Result rightClick(@NotNull CommandIssuer issuer,
+                                      int positionX, int positionY, @Nullable Unit target, int fogType, boolean queued) {
         ReplayTargetCommand command = ReplayTargetCommand.createRightClick(positionX, positionY,
                                                                            this.getTargetHandle(target), UNIT_HANDLE_BYTES,
                                                                            fogType, queued ? 1 : 0);
-        byte[] payload = ReplayCommandCodecs.encode(ReplayCommandCodecs.RIGHT_CLICK_121, command);
 
-        this.sink.submit(this.console.getPlayer(), ReplayCommandIds.RIGHT_CLICK_121, payload);
+        issuer.submit(this.rightClickType, command);
 
         return Result.COMMAND;
     }
@@ -550,11 +551,10 @@ public final class CommandInput {
             handles[index] = Integer.toUnsignedLong(pool.getHandle(units[index].getIndex()));
         }
 
-        byte[] payload = ReplayCommandCodecs.encode(ReplayCommandCodecs.SELECT_121,
-                                                    ReplaySelectionCommand.create(SelectionRequest.Operation.REPLACE, UNIT_HANDLE_BYTES, handles));
+        ReplaySelectionCommand command = ReplaySelectionCommand.create(SelectionRequest.Operation.REPLACE, UNIT_HANDLE_BYTES, handles);
 
         this.console.showPendingSelection(units);
-        this.sink.submit(this.console.getPlayer(), ReplayCommandIds.SELECT_121, payload);
+        this.issuer.submit(this.selectType, command);
 
         return Result.COMMAND;
     }
@@ -830,7 +830,25 @@ public final class CommandInput {
         }
 
         int opcode = action.getOpcode();
-        byte[] payload = switch (action) {
+
+        if (opcode < 0) {
+            return Result.IGNORED;
+        }
+
+        if (action == ButtonAction.LIFT_OFF) {
+            Unit active = this.console.getSelection().getActiveUnit();
+
+            if (active == null) {
+                return Result.IGNORED;
+            }
+
+            this.issuer.submit(this.issuer.getCommandType(opcode, ReplayCommandCodecs.LIFT_OFF),
+                               new ReplayPositionCommand(active.getPositionX(), active.getPositionY()));
+
+            return Result.COMMAND;
+        }
+
+        switch (action) {
             case STOP,
                  HOLD_POSITION,
                  SIEGE,
@@ -840,27 +858,21 @@ public final class CommandInput {
                  RETURN_CARGO,
                  UNLOAD_ALL,
                  CLOAK,
-                 DECLOAK -> ReplayCommandCodecs.encodeValue(opcode, queued ? 1 : 0);
-            case TRAIN, UNIT_MORPH, BUILDING_MORPH, CANCEL_LAST, RESEARCH, UPGRADE -> ReplayCommandCodecs.encodeValue(opcode, value);
-            case LIFT_OFF -> {
-                Unit active = this.console.getSelection().getActiveUnit();
-
-                if (active == null) {
-                    yield null;
-                }
-
-                yield ReplayCommandCodecs.encode(ReplayCommandCodecs.LIFT_OFF, new ReplayPositionCommand(active.getPositionX(), active.getPositionY()));
-            }
-            default -> new byte[0];
-        };
-
-        if (payload == null || opcode < 0) {
-            return Result.IGNORED;
+                 DECLOAK -> this.submitValue(opcode, queued ? 1 : 0);
+            case TRAIN, UNIT_MORPH, BUILDING_MORPH, CANCEL_LAST, RESEARCH, UPGRADE -> this.submitValue(opcode, value);
+            default -> this.issuer.submit(this.issuer.getCommandType(opcode, ReplayRawCommand.CODEC), ReplayRawCommand.EMPTY);
         }
 
-        this.sink.submit(this.console.getPlayer(), opcode, payload);
-
         return Result.COMMAND;
+    }
+
+    /**
+     * Submits a command whose payload is one value, in the width of its type's codec.
+     */
+    private void submitValue(int typeId, int value) {
+        ReplayValueCommand.Codec codec = ReplayCommandCodecs.requireValueCodec(typeId);
+
+        this.issuer.submit(this.issuer.getCommandType(typeId, codec), codec.create(value));
     }
 
     /**

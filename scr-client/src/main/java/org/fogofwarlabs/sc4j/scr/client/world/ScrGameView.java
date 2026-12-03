@@ -18,13 +18,16 @@ import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
 import org.fogofwarlabs.sc4j.engine.movement.Direction;
 import org.fogofwarlabs.sc4j.engine.movement.DirectionResolution;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.production.PlacementRules;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.Picture;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
 import org.fogofwarlabs.sc4j.engine.terrain.GameTerrain;
 import org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid;
 import org.fogofwarlabs.sc4j.engine.visibility.VisibilitySystem;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrTextPresenter;
+import org.fogofwarlabs.sc4j.scr.client.ui.input.ScrPlacementRules;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.ShownTextUtils;
+import org.fogofwarlabs.sc4j.scr.content.ScrNativeIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrResources;
 import org.fogofwarlabs.sc4j.scr.core.GameSettings;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkUnit;
@@ -70,10 +73,11 @@ import java.util.*;
  * Shows a running SC:R game to the client as the engine's {@link GameView}. The general part reads the SC:R state the engine systems of the game
  * expose (players with their slots' presentation, the relations, the map's terrain, visibility, minerals and gas, supply): units are the units
  * of the active creation list of the SC:R unit pool, with bounds from their sprite position and {@code units.dat} dimensions (as the unit finder
- * reads them) and hit points and shields as the status panel shows them (whole points of the unit and {@code units.dat}). SC:R has no placement
- * rules and no unit facets on the view: its console shows the native placement and status panels from its own state. The SC:R part gives the HUD
- * (console, command card, status panel, minimap, portraits, observer panels) the SC:R game's data and read-side services; the HUD reaches the game
- * through this view and changes it only through commands and its own presentation state.
+ * reads them) and hit points and shields as the status panel shows them (whole points of the unit and {@code units.dat}); the placement rules are
+ * the native placement test ({@link ScrPlacementRules}). SC:R has no unit facets on the view: its console shows the native placement and status
+ * panels from its own state. The SC:R part gives the HUD (console, command card, status panel, minimap, portraits, observer panels) the SC:R
+ * game's data and read-side services; the HUD reaches the game through this view and changes it only through commands and its own presentation
+ * state.
  * <p>
  * The local player is the console's player, which the console model sets every frame; a replay viewer without player of its own still shows
  * a player's console.
@@ -326,6 +330,7 @@ public final class ScrGameView implements GameView {
     }
 
     private final @NotNull Game game;
+    private final @NotNull ScrPlacementRules placementRules;
 
     private int localPlayer;
     private final @NotNull List<org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit> units;
@@ -355,7 +360,8 @@ public final class ScrGameView implements GameView {
      * @param game the SC:R game
      */
     public ScrGameView(@NotNull Game game) {
-        this.game = game;
+        this.game           = game;
+        this.placementRules = new ScrPlacementRules(this);
 
         this.localPlayer     = NO_LOCAL_PLAYER;
         this.units           = new ArrayList<>();
@@ -486,6 +492,17 @@ public final class ScrGameView implements GameView {
      */
     public @NotNull PlacementEvaluator getUnitPlacement() {
         return this.game.getUnitPlacement();
+    }
+
+    /**
+     * Returns the SC:R unit type id of a unit type of the game: its {@code units.dat} entry, or the id of an added type.
+     *
+     * @param type the unit type
+     * @return the SC:R unit type id
+     * @throws IllegalArgumentException if the game's content has no such unit type
+     */
+    public int getUnitTypeIdentifier(@NotNull UnitType type) {
+        return ScrNativeIds.toNativeUnit(this.game.getEngineGame().getContent().getDefinition(), type);
     }
 
     /**
@@ -1096,6 +1113,18 @@ public final class ScrGameView implements GameView {
     }
 
     /**
+     * Finds the engine player of a player slot.
+     *
+     * @param index the player slot
+     * @return the player, or {@code null} if the game has no player in the slot
+     */
+    public @Nullable Player findPlayer(int index) {
+        org.fogofwarlabs.sc4j.engine.game.Game engineGame = this.game.getEngineGame();
+
+        return index >= 0 && index < engineGame.getPlayerCount() ? engineGame.getPlayer(index) : null;
+    }
+
+    /**
      * Returns the presentation of a player: faction, team, colour and controller.
      *
      * @param player the player
@@ -1135,6 +1164,17 @@ public final class ScrGameView implements GameView {
     @Override
     public @NotNull PlayerRelations getRelations() {
         return this.game.getEngineGame().getRelations();
+    }
+
+    /**
+     * Finds the rules of where buildings may stand, which the placement footprint shows.
+     *
+     * @return the placement rules
+     * @implSpec The native placement test of the game as the placement preview runs it ({@link ScrPlacementRules}).
+     */
+    @Override
+    public @NotNull PlacementRules findPlacementRules() {
+        return this.placementRules;
     }
 
     /**
@@ -1390,12 +1430,6 @@ public final class ScrGameView implements GameView {
     @Override
     public int getCapacityProvided(@NotNull Player player, @NotNull CapacityKind kind) {
         return this.game.getEngineGame().getSystem(EconomySystem.KEY).getCapacityProvided(player, kind, this.getPlayerView(player).getFaction());
-    }
-
-    private @Nullable Player findPlayer(int index) {
-        org.fogofwarlabs.sc4j.engine.game.Game engineGame = this.game.getEngineGame();
-
-        return index >= 0 && index < engineGame.getPlayerCount() ? engineGame.getPlayer(index) : null;
     }
 
     private @NotNull ScrUnitTypeView getUnitTypes() {

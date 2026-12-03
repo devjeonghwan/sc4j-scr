@@ -1,11 +1,13 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.input;
 
+import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.manifest.settings.KeyBindings;
 import org.fogofwarlabs.sc4j.manifest.settings.KeyStroke;
 import org.fogofwarlabs.sc4j.scr.client.ClientSession;
 import org.fogofwarlabs.sc4j.scr.client.ClientSessionScenario;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.CommandCard;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.CommandInput;
+import org.fogofwarlabs.sc4j.scr.client.ui.command.EncodedCommandSink;
 import org.fogofwarlabs.sc4j.scr.client.ui.console.ConsoleModel;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.StatText;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.StatTextScenario;
@@ -14,6 +16,7 @@ import org.fogofwarlabs.sc4j.scr.client.world.ScrPresentation;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.game.replay.ReplayCommandExecutor;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.test.RunningGameScenario;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
@@ -172,7 +175,8 @@ final class HotkeyBindingsUtilsTest {
             game.getPlayerTable().requirePlayer(player).setMinerals(TRAINING_MINERALS);
 
             ConsoleModel console = new ConsoleModel(new ScrGameView(game), new ScrPresentation(game));
-            WorldInterface world = new WorldInterface(console, (owner, opcode, payload) -> session.submitLocalCommand(owner, opcode, payload), true);
+            CommandSink sink = new EncodedCommandSink(session::submitLocalCommand);
+            WorldInterface world = new WorldInterface(console, sink, new ReplayCommandExecutor().getCommandTypes(), true);
             CommandInput input = world.getCommandInput();
             Map<Integer, Integer> overrides = HotkeyBindingsUtils.fromBindings(KeyBindings.of(Map.of("STR_MAKE_T_SCV", KeyStroke.ofCharacter(';', 0))));
             HotkeyProfile profile = new HotkeyProfile(StatText.load(session.getStorage(), "enUS"), HotkeyProfile.DEVICE, overrides);

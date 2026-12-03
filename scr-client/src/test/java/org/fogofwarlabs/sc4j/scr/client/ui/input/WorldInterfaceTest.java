@@ -1,9 +1,14 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.input;
 
+import org.fogofwarlabs.sc4j.engine.client.cursor.CursorContext;
+import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.scr.client.ClientReplayScenario;
 import org.fogofwarlabs.sc4j.scr.client.ClientSession;
+import org.fogofwarlabs.sc4j.scr.client.cursor.ScrCursorResolver;
+import org.fogofwarlabs.sc4j.scr.client.cursor.ScrCursorUtils;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.CommandCard;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.CommandInput;
+import org.fogofwarlabs.sc4j.scr.client.ui.command.EncodedCommandSink;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.RecordingCommandSink;
 import org.fogofwarlabs.sc4j.scr.client.ui.console.ConsoleModel;
 import org.fogofwarlabs.sc4j.scr.client.ui.console.UiClockUtils;
@@ -19,6 +24,7 @@ import org.fogofwarlabs.sc4j.scr.data.type.button.ButtonAction;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameExecutionScope;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameFrame;
 import org.fogofwarlabs.sc4j.scr.game.presentation.LocalSelection;
+import org.fogofwarlabs.sc4j.scr.game.replay.ReplayCommandExecutor;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteEffect;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteEffectPool;
@@ -107,6 +113,42 @@ final class WorldInterfaceTest {
     private static final int RIGHT_CLICK_OPCODE = 0x60;
     private static final int TARGETED_ORDER_OPCODE = 0x61;
     private static final int SELECT_OPCODE = 0x63;
+
+    /**
+     * A pointer state of fixed answers for the cursor resolver.
+     */
+    private static final class FixedPointer implements ScrCursorResolver.PointerState {
+        private final boolean triggerPaused;
+        private final @Nullable CursorContext scroll;
+        private final boolean overMap;
+
+        private FixedPointer(boolean triggerPaused, @Nullable CursorContext scroll, boolean overMap) {
+            this.triggerPaused = triggerPaused;
+            this.scroll        = scroll;
+            this.overMap       = overMap;
+        }
+
+        @Override
+        public boolean isTriggerPaused() {
+            return this.triggerPaused;
+        }
+
+        @Override
+        public @Nullable CursorContext findScrollContext() {
+            return this.scroll;
+        }
+
+        @Override
+        public boolean isOverMap() {
+            return this.overMap;
+        }
+
+        @Override
+        public boolean isOverMinimap() {
+            return !this.overMap;
+        }
+    }
+
 
     private static @NotNull ClientSession startAtInteractionFrame() throws IOException {
         return ClientReplayScenario.start(GameTestResources.REPLAY_TVT_BAEKDUDAEGAN, INTERACTION_FRAME);
@@ -198,7 +240,8 @@ final class WorldInterfaceTest {
             console.setOwnLocalSelection(localPlayer);
             console.update(localPlayer, CommandCard.Perspective.PLAYER, false, GAME_SPEED_SETTING, REPLAY_SPEED);
 
-            WorldInterface world = new WorldInterface(console, new RecordingCommandSink(), true);
+            RecordingCommandSink sink = new RecordingCommandSink();
+            WorldInterface world = new WorldInterface(console, sink, sink.getCommandTypes(), true);
             Sprite sprite = dying.requireSprite();
 
             game.getInterfaceLink().setLocalSelection(world);
@@ -224,7 +267,7 @@ final class WorldInterfaceTest {
 
             RecordingCommandSink sink = new RecordingCommandSink();
             List<RecordingCommandSink.Command> submitted = sink.getCommands();
-            WorldInterface world = new WorldInterface(console, sink, true);
+            WorldInterface world = new WorldInterface(console, sink, sink.getCommandTypes(), true);
             Unit commandCenter = ClientReplayScenario.findCompletedUnits(game, 0, COMMAND_CENTER).getFirst();
 
             UnitPicker picker = new UnitPicker(new ScrGameView(game));
@@ -235,12 +278,22 @@ final class WorldInterfaceTest {
 
             world.handlePointerMove(commandCenter.getPositionX(), commandCenter.getPositionY(), CURSOR_SCREEN_X, -1);
             Assertions.assertSame(commandCenter, world.getHoveredUnit());
-            Assertions.assertEquals(WorldInterface.Cursor.MAGNIFIER_OWN, world.getCursor());
+            Assertions.assertSame(CursorContext.HOVER_FRIEND, world.getCursor());
             Assertions.assertEquals(CURSOR_SCREEN_X, world.getCursorScreenX());
+            Assertions.assertSame(CursorContext.HOVER_FRIEND, new ScrCursorResolver(world, new FixedPointer(false, null, true)).findContext());
+
+            FixedPointer scrolling = new FixedPointer(false, CursorContext.SCROLL_UP_RIGHT, true);
+            FixedPointer paused = new FixedPointer(true, CursorContext.SCROLL_UP_RIGHT, true);
+
+            Assertions.assertSame(CursorContext.SCROLL_UP_RIGHT, new ScrCursorResolver(world, scrolling).findContext(),
+                                  "the camera's edge scroll shows over the unit");
+            Assertions.assertSame(CursorContext.NORMAL, new ScrCursorResolver(world, paused).findContext(), "a trigger pause shows the arrow");
+            Assertions.assertSame(CursorContext.NORMAL, new ScrCursorResolver(world, new FixedPointer(false, null, false)).findContext(),
+                                  "the minimap shows the arrow while nothing targets");
 
             world.handleLeftPress(commandCenter.getPositionX(), commandCenter.getPositionY(), false);
             Assertions.assertTrue(world.isDragSelecting());
-            Assertions.assertEquals(WorldInterface.Cursor.DRAG, world.getCursor());
+            Assertions.assertSame(ScrCursorUtils.DRAG, world.getCursor());
             Assertions.assertEquals(CommandInput.Result.COMMAND, world.handleLeftRelease(commandCenter.getPositionX(), commandCenter.getPositionY(),
                                                                                          false, false, false,
                                                                                          false,
@@ -258,7 +311,7 @@ final class WorldInterfaceTest {
             Unit enemy = ClientReplayScenario.findCompletedUnits(game, 1, COMMAND_CENTER).getFirst();
 
             world.handlePointerMove(enemy.getPositionX(), enemy.getPositionY(), 0, -1);
-            Assertions.assertEquals(WorldInterface.Cursor.MAGNIFIER_ENEMY, world.getCursor());
+            Assertions.assertSame(CursorContext.HOVER_ENEMY, world.getCursor());
             world.handleLeftPress(enemy.getPositionX(), enemy.getPositionY(), false);
             Assertions.assertEquals(CommandInput.Result.COMMAND,
                                     world.handleLeftRelease(enemy.getPositionX(), enemy.getPositionY(), false, false, false, false, 0, 0, 1, 1));
@@ -289,7 +342,7 @@ final class WorldInterfaceTest {
 
             RecordingCommandSink sink = new RecordingCommandSink();
             List<RecordingCommandSink.Command> submitted = sink.getCommands();
-            WorldInterface world = new WorldInterface(console, sink, true);
+            WorldInterface world = new WorldInterface(console, sink, sink.getCommandTypes(), true);
             Unit enemy = ClientReplayScenario.findCompletedUnits(game, 1, COMMAND_CENTER).getFirst();
             Unit commandCenter = ClientReplayScenario.findCompletedUnits(game, 0, COMMAND_CENTER).getFirst();
 
@@ -304,7 +357,7 @@ final class WorldInterfaceTest {
 
             world.cancelDragSelection();
             Assertions.assertFalse(world.isDragSelecting(), "the cancel closes the box");
-            Assertions.assertNotEquals(WorldInterface.Cursor.DRAG, world.getCursor());
+            Assertions.assertNotSame(ScrCursorUtils.DRAG, world.getCursor());
             Assertions.assertEquals(CommandInput.Result.IGNORED,
                                     world.handleLeftRelease(commandCenter.getPositionX(), commandCenter.getPositionY(), false, false, false, false,
                                                             0, 0, SELECTION_VIEW_EXTENT, SELECTION_VIEW_EXTENT),
@@ -324,7 +377,7 @@ final class WorldInterfaceTest {
 
             RecordingCommandSink sink = new RecordingCommandSink();
             List<RecordingCommandSink.Command> submitted = sink.getCommands();
-            WorldInterface world = new WorldInterface(console, sink, true);
+            WorldInterface world = new WorldInterface(console, sink, sink.getCommandTypes(), true);
             Unit enemy = ClientReplayScenario.findCompletedUnits(game, 0, COMMAND_CENTER).getFirst();
 
             Assertions.assertEquals(CommandInput.Result.COMMAND, world.handleRightClick(enemy.getPositionX(), enemy.getPositionY(), false));
@@ -353,7 +406,7 @@ final class WorldInterfaceTest {
             }
 
             world.handlePointerMove(groundX, GROUND_SEARCH_POSITION, 0, -1);
-            Assertions.assertEquals(WorldInterface.Cursor.TARGET_NONE, world.getCursor());
+            Assertions.assertSame(CursorContext.TARGET, world.getCursor());
             Assertions.assertEquals(CommandInput.Result.COMMAND, world.handleLeftPress(groundX, GROUND_SEARCH_POSITION, false));
             Assertions.assertEquals(TARGETED_ORDER_OPCODE, submitted.getLast().getOpcode());
             Assertions.assertEquals(1, world.getMarkerCount());
@@ -434,7 +487,7 @@ final class WorldInterfaceTest {
             Game game = session.getGame();
             ConsoleModel console = new ConsoleModel(new ScrGameView(game), new ScrPresentation(game));
             RecordingCommandSink sink = new RecordingCommandSink();
-            WorldInterface world = new WorldInterface(console, sink, true);
+            WorldInterface world = new WorldInterface(console, sink, sink.getCommandTypes(), true);
             Unit worker = ClientReplayScenario.findCompletedUnits(game, 1, TERRAN_WORKER).getFirst();
 
             console.getSelection().set(1, worker);
@@ -489,7 +542,8 @@ final class WorldInterfaceTest {
         try (ClientSession session = startAtInteractionFrame()) {
             Game game = session.getGame();
             ConsoleModel console = new ConsoleModel(new ScrGameView(game), new ScrPresentation(game));
-            WorldInterface world = new WorldInterface(console, new RecordingCommandSink(), true);
+            RecordingCommandSink sink = new RecordingCommandSink();
+            WorldInterface world = new WorldInterface(console, sink, sink.getCommandTypes(), true);
             Unit worker = findIdleWorker(game);
             Unit commandCenter = ClientReplayScenario.findCompletedUnits(game, 1, COMMAND_CENTER).getFirst();
 
@@ -519,7 +573,8 @@ final class WorldInterfaceTest {
         try (ClientSession session = startAtInteractionFrame()) {
             Game game = session.getGame();
             ConsoleModel console = new ConsoleModel(new ScrGameView(game), new ScrPresentation(game));
-            WorldInterface world = new WorldInterface(console, new RecordingCommandSink(), true);
+            RecordingCommandSink sink = new RecordingCommandSink();
+            WorldInterface world = new WorldInterface(console, sink, sink.getCommandTypes(), true);
             List<Unit> workers = ClientReplayScenario.findCompletedUnits(game, 1, TERRAN_WORKER);
             GameExecutionScope scope = game.getExecutionScope();
 
@@ -556,7 +611,8 @@ final class WorldInterfaceTest {
 
             console.update(0, CommandCard.Perspective.PLAYER, true, GAME_SPEED_SETTING, REPLAY_SPEED);
 
-            WorldInterface world = new WorldInterface(console, (player, opcode, payload) -> Assertions.fail("the viewer sends no selection"), false);
+            CommandSink sink = new EncodedCommandSink((player, opcode, payload) -> Assertions.fail("the viewer sends no selection"));
+            WorldInterface world = new WorldInterface(console, sink, new ReplayCommandExecutor().getCommandTypes(), false);
 
             Assertions.assertEquals(ALL_PLAYER_VISION_MASK,
                                     game.getLocalVision().getComparisonMask(),
@@ -581,6 +637,16 @@ final class WorldInterfaceTest {
             console.update(0, CommandCard.Perspective.PLAYER, true, GAME_SPEED_SETTING, REPLAY_SPEED);
             Assertions.assertTrue(console.isLocalSelection());
             Assertions.assertSame(worker, world.getSelectedUnit(0));
+
+            console.followSynchronizedSelection();
+            console.update(0, CommandCard.Perspective.PLAYER, true, GAME_SPEED_SETTING, REPLAY_SPEED);
+            Assertions.assertEquals(CommandInput.Result.INTERFACE,
+                                    world.handleControlGroupKey(VIEWER_CONTROL_GROUP, false, true, false, 0),
+                                    "Shift adds the selected units after the group's units");
+            Assertions.assertEquals(CommandInput.Result.INTERFACE, world.handleControlGroupKey(VIEWER_CONTROL_GROUP, false, false, false, 0));
+            console.update(0, CommandCard.Perspective.PLAYER, true, GAME_SPEED_SETTING, REPLAY_SPEED);
+            Assertions.assertSame(worker, world.getSelectedUnit(0));
+            Assertions.assertEquals(COMMAND_CENTER, world.getSelectedUnit(1).getUnitId());
         }
     }
 
@@ -635,7 +701,7 @@ final class WorldInterfaceTest {
 
             RecordingCommandSink sink = new RecordingCommandSink();
             List<RecordingCommandSink.Command> submitted = sink.getCommands();
-            WorldInterface world = new WorldInterface(console, sink, true);
+            WorldInterface world = new WorldInterface(console, sink, sink.getCommandTypes(), true);
             Unit commandCenter = ClientReplayScenario.findCompletedUnits(game, 0, COMMAND_CENTER).getFirst();
 
             console.getSelection().set(0, commandCenter);
@@ -697,7 +763,7 @@ final class WorldInterfaceTest {
 
             RecordingCommandSink sink = new RecordingCommandSink();
             List<RecordingCommandSink.Command> submitted = sink.getCommands();
-            WorldInterface world = new WorldInterface(console, sink, true);
+            WorldInterface world = new WorldInterface(console, sink, sink.getCommandTypes(), true);
 
             console.getSelection().set(hatchery.getOwnerIndex(), hatchery);
 
@@ -775,7 +841,7 @@ final class WorldInterfaceTest {
 
             RecordingCommandSink sink = new RecordingCommandSink();
             List<RecordingCommandSink.Command> submitted = sink.getCommands();
-            WorldInterface world = new WorldInterface(console, sink, true);
+            WorldInterface world = new WorldInterface(console, sink, sink.getCommandTypes(), true);
 
             // Not selected: nothing changes.
             console.getSelection().set(egg.getOwnerIndex(), second);

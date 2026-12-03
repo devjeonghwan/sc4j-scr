@@ -105,22 +105,6 @@ public final class ClientValuesUtils {
     }
 
     /**
-     * Parses a decimal floating-point number of a launch option.
-     *
-     * @param name  the option reported for invalid input
-     * @param value the supplied value
-     * @return the number
-     * @throws IllegalArgumentException if the value is not a number
-     */
-    static float parseFloat(@NotNull String name, @NotNull String value) {
-        try {
-            return Float.parseFloat(value);
-        } catch (NumberFormatException exception) {
-            throw Exceptions.newIllegalArgumentException(exception, NUMBER_MESSAGE, name, value);
-        }
-    }
-
-    /**
      * Parses one of the allowed values from an option or settings value and returns its canonical spelling, using locale-independent case
      * conversion.
      *
