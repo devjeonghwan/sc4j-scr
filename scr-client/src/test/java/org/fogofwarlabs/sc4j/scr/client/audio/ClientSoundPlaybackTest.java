@@ -4,6 +4,9 @@ import org.fogofwarlabs.sc4j.engine.client.audio.*;
 import org.fogofwarlabs.sc4j.engine.client.lwjgl.LwjglPlatform;
 import org.fogofwarlabs.sc4j.engine.client.video.VideoDecoder;
 import org.fogofwarlabs.sc4j.engine.resource.audio.SoundClip;
+import org.fogofwarlabs.sc4j.engine.session.ReplayPlayer;
+import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
+import org.fogofwarlabs.sc4j.engine.simulation.TickEffects;
 import org.fogofwarlabs.sc4j.scr.client.world.ClientCamera;
 import org.fogofwarlabs.sc4j.scr.client.world.ScrGameView;
 import org.fogofwarlabs.sc4j.scr.client.world.ScrPresentation;
@@ -50,9 +53,10 @@ import java.util.stream.Stream;
 
 /**
  * Verifies that the sounds of a Stim Pack command, a single-unit Unload command and an Unload All order in a headless
- * live single-player game survive the frame increment of their game loop and reach the client's playback layer
- * ({@link ClientSoundPlayback#drain}), and that the playback's decisions for replays on a silent device on a simulated
- * clock (which sound plays on which channel at which gain and position, which channel stops) match their recorded traces.
+ * live single-player game survive the frame increment of their game loop and reach the client's playback layer through
+ * the tick effect journal ({@link ScrSoundEffectListener}, {@link ClientSoundPlayback#playEvent}), and that the playback's
+ * decisions for replays on a silent device on a simulated clock (which sound plays on which channel at which gain and
+ * position, which channel stops) match their recorded traces.
  */
 @RequiresInstallation
 final class ClientSoundPlaybackTest {
@@ -92,13 +96,13 @@ final class ClientSoundPlaybackTest {
     private static final int DROPSHIP_VERTICAL_OFFSET = 48;
 
     /**
-     * The drained identifiers of the Stim Pack sounds, and the volume an on-screen sound exceeds.
+     * The played identifiers of the Stim Pack sounds, and the volume an on-screen sound exceeds.
      */
     private static final int FIRST_STIM_SOUND = 278;
     private static final int LAST_STIM_SOUND = 279;
     private static final int AUDIBLE_VOLUME = 10;
     /**
-     * The drained identifier of the Terran transport unload sound ({@code Misc\TDrTra01.wav}): the transport unload sound {@code 43} plus the
+     * The played identifier of the Terran transport unload sound ({@code Misc\TDrTra01.wav}): the transport unload sound {@code 43} plus the
      * Terran race offset {@code 1}.
      */
     private static final int TERRAN_TRANSPORT_UNLOAD_SOUND = 44;
@@ -117,7 +121,7 @@ final class ClientSoundPlaybackTest {
     private static final int LOADED_STATUS = 0x40;
 
     /**
-     * The fields of a drained event record: the sound identifier, the volume and whether its file resolves.
+     * The fields of a played event record: the sound identifier, the volume and whether its file resolves.
      */
     private static final int SOUND_IDENTIFIER_FIELD = 0;
     private static final int VOLUME_FIELD = 1;
@@ -151,7 +155,7 @@ final class ClientSoundPlaybackTest {
     private static final @NotNull String TRACE_DIGEST_ALGORITHM = "SHA-256";
 
     /**
-     * A silent device that writes every buffer upload, voice start and stop of a playing voice into a trace, with the game loop.
+     * A silent device that writes every buffer upload, voice start and stop of a playing voice into its trace lines, with the game loop.
      */
     private static final class TraceDevice implements AudioDevice {
         private final @NotNull SilentAudioDevice device;
@@ -165,7 +169,7 @@ final class ClientSoundPlaybackTest {
          * Creates a {@link TraceDevice} instance.
          *
          * @param device the silent device that times the voices
-         * @param trace  receives the trace lines
+         * @param trace  receives the trace lines of the device
          */
         private TraceDevice(@NotNull SilentAudioDevice device, @NotNull StringBuilder trace) {
             this.device  = device;
@@ -356,9 +360,44 @@ final class ClientSoundPlaybackTest {
     }
 
     /**
-     * Finds the first drained sound identifier inside the inclusive range.
+     * Creates a sound effect listener for the audible loops of a runtime and adds it to the simulation of the runtime's replay player.
      *
-     * @param heard the drained event records
+     * @param runtime  the started runtime
+     * @param playback the playback that plays the sounds
+     * @param camera   the camera used to resolve sound positions
+     * @return the created listener
+     */
+    private static @NotNull ScrSoundEffectListener listenToSounds(@NotNull ReplayRuntime runtime,
+                                                                  @NotNull ClientSoundPlayback playback,
+                                                                  @NotNull ClientCamera camera) {
+        Game game = runtime.getGame();
+        Simulation simulation = getSimulation(runtime);
+        ScrSoundPlayer soundPlayer = new ScrSoundPlayer(game.getEngineGame().getContent().getDefinition(),
+                                                        playback,
+                                                        new ScrGameView(game), new ScrPresentation(game), camera);
+        ScrSoundEffectListener listener = new ScrSoundEffectListener(simulation.getEffects(), game.getInterfaceLink().getSoundEvents(), soundPlayer);
+
+        simulation.addTickListener(listener);
+
+        return listener;
+    }
+
+    /**
+     * @param runtime the started runtime
+     * @return the simulation of the runtime's replay player
+     */
+    private static @NotNull Simulation getSimulation(@NotNull ReplayRuntime runtime) {
+        ReplayPlayer player = runtime.getPlayer();
+
+        Assertions.assertNotNull(player);
+
+        return player.getSimulation();
+    }
+
+    /**
+     * Finds the first played sound identifier inside the inclusive range.
+     *
+     * @param heard the played event records
      * @param first the first identifier in the range
      * @param last  the last identifier in the range
      * @return the event record, or {@code null} if no sound matches
@@ -374,9 +413,9 @@ final class ClientSoundPlaybackTest {
     }
 
     /**
-     * Formats drained sound identifiers for a failed fixture assertion.
+     * Formats played sound identifiers for a failed fixture assertion.
      *
-     * @param heard the drained event records
+     * @param heard the played event records
      * @return the identifier list
      */
     private static @NotNull String formatSoundEvents(@NotNull List<int[]> heard) {
@@ -391,8 +430,8 @@ final class ClientSoundPlaybackTest {
 
     /**
      * Plays a replay for {@link #TRACE_SKIPPED_LOOPS} game loops without sound, then for {@link #TRACE_LOOPS} game loops with a camera that
-     * follows the sounds, and records every drained sound event (sound, source unit type, position, volume, priority, property bits,
-     * availability) and every device decision of the playback.
+     * follows the sounds, and records every played sound event (sound, source unit type, position, volume, priority, property bits,
+     * availability) and every device decision of the playback; the device decisions of a loop follow its events.
      *
      * @param gameData the game data
      * @param replay   the replay, a {@link GameTestResources} name
@@ -419,8 +458,9 @@ final class ClientSoundPlaybackTest {
         Game game = runtime.getGame();
         ClientCamera camera = new ClientCamera(map.getWidth() * TILE_SIZE, map.getHeight() * TILE_SIZE);
         StringBuilder trace = new StringBuilder();
+        StringBuilder eventTrace = new StringBuilder();
+        StringBuilder deviceTrace = new StringBuilder();
         long[] time = {0L};
-        int[] eventIndex = {0};
         ScrSoundTypeView sounds = gameData.getSoundTypes();
         SoundEvents events = game.getInterfaceLink().getSoundEvents();
 
@@ -428,7 +468,7 @@ final class ClientSoundPlaybackTest {
 
         camera.centerOn(map.getWidth() * TILE_SIZE / 2.0f, map.getHeight() * TILE_SIZE / 2.0f);
 
-        TraceDevice device = new TraceDevice(new SilentAudioDevice(() -> time[0]), trace);
+        TraceDevice device = new TraceDevice(new SilentAudioDevice(() -> time[0]), deviceTrace);
         SoundDecoder decoder = new LwjglPlatform(VideoDecoder.NONE).getSoundDecoder();
         SoundSettings sound = new SoundSettings();
 
@@ -437,25 +477,29 @@ final class ClientSoundPlaybackTest {
 
         try (AudioMixer mixer = new AudioMixer(device);
              ClientSoundPlayback playback = new ClientSoundPlayback(decoder, new ClientAudio(mixer, decoder, sound))) {
-            playback.setObserver((soundId, volume, available) -> {
-                int index = eventIndex[0]++;
+            ScrSoundEffectListener listener = listenToSounds(runtime, playback, camera);
+            TickEffects effects = getSimulation(runtime).getEffects();
+
+            playback.setObserver((soundId, sourceUnitType, positionX, positionY, volume, available) -> {
                 boolean known = soundId >= 0 && soundId < sounds.getCount();
 
-                trace.append(game.getCurrentFrame()).append(" event ").append(soundId).append(' ').append(events.getSourceUnitType(index))
-                     .append(' ').append(events.getPositionX(index)).append(' ').append(events.getPositionY(index)).append(' ').append(volume)
-                     .append(' ').append(known ? sounds.getPriority(soundId) : -1).append(' ').append(known ? sounds.getFlags(soundId) : -1)
-                     .append(' ').append(available).append('\n');
+                eventTrace.append(game.getCurrentFrame()).append(" event ").append(soundId).append(' ').append(sourceUnitType)
+                          .append(' ').append(positionX).append(' ').append(positionY).append(' ').append(volume)
+                          .append(' ').append(known ? sounds.getPriority(soundId) : -1).append(' ').append(known ? sounds.getFlags(soundId) : -1)
+                          .append(' ').append(available).append('\n');
             });
+
+            listener.setAudible(false);
 
             for (int loop = 0; loop < TRACE_SKIPPED_LOOPS && runtime.getFailure() == null; loop++) {
                 runtime.step(FRAME_DURATION, loop * FRAME_DURATION);
-                events.clear();
             }
+
+            listener.setAudible(true);
 
             for (int loop = TRACE_SKIPPED_LOOPS; loop < TRACE_SKIPPED_LOOPS + TRACE_LOOPS; loop++) {
                 time[0] = loop * FRAME_DURATION * NANOSECONDS_PER_MILLISECOND;
                 device.setLoop(loop);
-                eventIndex[0] = 0;
 
                 runtime.step(FRAME_DURATION, loop * FRAME_DURATION);
 
@@ -467,13 +511,22 @@ final class ClientSoundPlaybackTest {
                     trace.append(loop).append(" camera ").append(events.getPositionX(0)).append(' ').append(events.getPositionY(0)).append('\n');
                 }
 
-                playback.drain(new ScrGameView(game), new ScrPresentation(game), camera);
+                effects.play();
+
+                trace.append(eventTrace).append(deviceTrace);
+                eventTrace.setLength(0);
+                deviceTrace.setLength(0);
+
+                // The camera follows only the sounds of a loop that ran: a step past the replay's end runs none.
+                events.clear();
 
                 if (runtime.getFailure() != null || runtime.getSession() == null || runtime.getSession().isEnded()) {
                     break;
                 }
             }
         }
+
+        trace.append(deviceTrace);
 
         return trace.toString();
     }
@@ -533,9 +586,15 @@ final class ClientSoundPlaybackTest {
             ClientCamera camera = new ClientCamera(map.getWidth() * TILE_SIZE, map.getHeight() * TILE_SIZE);
 
             try (ClientSoundPlayback playback = new ClientSoundPlayback(new LwjglPlatform(VideoDecoder.NONE).getSoundDecoder(), null)) {
-                // No audio in tests: the observer still sees every drained event.
+                TickEffects effects = getSimulation(live).getEffects();
+
+                listenToSounds(live, playback, camera);
+
+                // No audio in tests: the observer still sees every played event.
                 playback.setEnabled(false);
-                playback.setObserver((soundId, volume, available) -> heard.add(new int[]{soundId, volume, available ? AVAILABLE : 0}));
+                playback.setObserver((soundId, sourceUnitType, positionX, positionY, volume, available) -> {
+                    heard.add(new int[]{soundId, volume, available ? AVAILABLE : 0});
+                });
 
                 int[] frame = {0};
                 Runnable step = () -> {
@@ -543,7 +602,7 @@ final class ClientSoundPlaybackTest {
 
                     Assertions.assertTrue(live.step(FRAME_DURATION, frame[0]++ * FRAME_DURATION));
 
-                    playback.drain(new ScrGameView(state), new ScrPresentation(state), camera);
+                    effects.play();
                 };
 
                 for (int index = 0; index < STARTUP_FRAMES; index++) {
@@ -619,7 +678,7 @@ final class ClientSoundPlaybackTest {
 
                 int[] stim = findSoundEvent(heard, FIRST_STIM_SOUND, LAST_STIM_SOUND);
 
-                Assertions.assertNotNull(stim, "Stim Pack sound drained: " + formatSoundEvents(heard));
+                Assertions.assertNotNull(stim, "Stim Pack sound played: " + formatSoundEvents(heard));
                 Assertions.assertEquals(AVAILABLE, stim[AVAILABLE_FIELD], "Stim Pack sound file resolves");
                 Assertions.assertTrue(stim[VOLUME_FIELD] > AUDIBLE_VOLUME, "Stim Pack sound is audible on screen");
 
@@ -661,7 +720,7 @@ final class ClientSoundPlaybackTest {
                 stepUntil(step, () -> findSoundEvent(heard, TERRAN_TRANSPORT_UNLOAD_SOUND, TERRAN_TRANSPORT_UNLOAD_SOUND) != null, SOUND_FRAMES);
 
                 Assertions.assertNotNull(findSoundEvent(heard, TERRAN_TRANSPORT_UNLOAD_SOUND, TERRAN_TRANSPORT_UNLOAD_SOUND),
-                                         "Unload command sound drained: " + formatSoundEvents(heard));
+                                         "Unload command sound played: " + formatSoundEvents(heard));
 
                 heard.clear();
                 stepUntil(step, () -> false, SETTLE_FRAMES);
@@ -670,7 +729,7 @@ final class ClientSoundPlaybackTest {
 
                 int[] unloadAll = findSoundEvent(heard, TERRAN_TRANSPORT_UNLOAD_SOUND, TERRAN_TRANSPORT_UNLOAD_SOUND);
 
-                Assertions.assertNotNull(unloadAll, "Unload All sound drained: " + formatSoundEvents(heard));
+                Assertions.assertNotNull(unloadAll, "Unload All sound played: " + formatSoundEvents(heard));
                 Assertions.assertEquals(AVAILABLE, unloadAll[AVAILABLE_FIELD], "unload sound file resolves");
             }
         }

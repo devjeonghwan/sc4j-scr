@@ -69,10 +69,6 @@ final class IscriptSoundTest {
      */
     private static final int INSTRUCTION_LIMIT = 1;
     /**
-     * The source unit type of a sound without a unit.
-     */
-    private static final int NO_UNIT_TYPE = 228;
-    /**
      * The byte size of a RIFF header: the {@code RIFF} tag, the chunk size and the {@code WAVE} tag.
      */
     private static final int RIFF_HEADER_SIZE = 12;
@@ -153,7 +149,7 @@ final class IscriptSoundTest {
         Assertions.assertEquals(soundId, events.getSoundId(FIRST_EVENT));
         Assertions.assertEquals(SPRITE_POSITION_X, events.getPositionX(FIRST_EVENT));
         Assertions.assertEquals(SPRITE_POSITION_Y, events.getPositionY(FIRST_EVENT));
-        Assertions.assertEquals(NO_UNIT_TYPE, events.getSourceUnitType(FIRST_EVENT));
+        Assertions.assertSame(sprite, events.getSource(FIRST_EVENT));
         Assertions.assertEquals(0, game.getRandom().getTotalRandomCounts());
 
         byte[] wave = gameData.readSound(soundId);

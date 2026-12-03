@@ -1,0 +1,134 @@
+package org.fogofwarlabs.sc4j.scr.client.audio;
+
+import org.fogofwarlabs.sc4j.engine.content.type.SoundType;
+import org.fogofwarlabs.sc4j.engine.entity.Entity;
+import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.simulation.TickEffect;
+import org.fogofwarlabs.sc4j.engine.simulation.TickEffects;
+import org.fogofwarlabs.sc4j.engine.simulation.TickListener;
+import org.fogofwarlabs.sc4j.scr.content.ScrNativeIds;
+import org.fogofwarlabs.sc4j.scr.game.presentation.SoundEvents;
+import org.jetbrains.annotations.NotNull;
+
+/**
+ * Plays the sounds of each audible game loop of an SC:R game ({@link SoundEvents}) through the tick effect journal of its simulation. After
+ * the loop's tick each sound becomes an effect keyed by its tick, its source entity and its kind: its sound id and the number of equal sounds
+ * its source raised before it in the loop. Two equal sounds of one source in one loop both play, as the game raised both, and a loop that runs
+ * again names each sound by the same key whatever the other sources raise. The effect plays at the client's play step
+ * ({@link TickEffects#play()}) through the {@link ScrSoundPlayer} with the position and the voice the sound was raised with: a sound of the
+ * sound table by its sound type, a sound past the table, which a game plugin gives, by its id ({@link ScrSoundPlayer#playSound}).
+ * <p>
+ * A muted loop, such as a loop of a seek or of an unpaced fast forward, submits nothing ({@link #setAudible}); the game drops its sounds before
+ * the next loop's commands. The sounds of the setup ticks, which no tick listener hears, play at once ({@link #playHeld()}).
+ */
+public final class ScrSoundEffectListener implements TickListener {
+    /**
+     * Returns the kind of a sound's effect: the sound id in the high half and the number of equal sounds its source raised before it in the
+     * loop in the low half.
+     *
+     * @param soundIdentifier the sound id
+     * @param occurrence      the number of equal sounds of the same source before it in the loop
+     * @return the kind
+     */
+    private static long createKind(int soundIdentifier, int occurrence) {
+        return (long) soundIdentifier << Integer.SIZE | Integer.toUnsignedLong(occurrence);
+    }
+
+
+    private final @NotNull TickEffects journal;
+    private final @NotNull SoundEvents events;
+    private final @NotNull ScrSoundPlayer player;
+
+    private boolean audible;
+
+    /**
+     * Creates a {@link ScrSoundEffectListener} instance for audible loops.
+     *
+     * @param journal the tick effect journal of the game's simulation
+     * @param events  the sound events of the game
+     * @param player  plays a sound on the client
+     */
+    public ScrSoundEffectListener(@NotNull TickEffects journal, @NotNull SoundEvents events, @NotNull ScrSoundPlayer player) {
+        this.journal = journal;
+        this.events  = events;
+        this.player  = player;
+
+        this.audible = true;
+    }
+
+    /**
+     * Sets whether the next game loops play their sounds.
+     *
+     * @param audible whether the sounds of the next loops play
+     */
+    public void setAudible(boolean audible) {
+        this.audible = audible;
+    }
+
+
+    /**
+     * Called after a tick ran, for the first time or again after a restore.
+     * <p>
+     * Submits every sound of an audible loop to the journal.
+     *
+     * @param game the game in its state after the tick
+     * @param tick the tick, {@code 0} for the first
+     */
+    @Override
+    public void onTick(@NotNull Game game, int tick) {
+        if (!this.audible) {
+            return;
+        }
+
+        for (int index = 0; index < this.events.getCount(); index++) {
+            long kind = createKind(this.events.getSoundId(index), this.countEarlierEqualSounds(index));
+
+            this.journal.submit(tick, this.events.getSource(index), kind, this.createEffect(index));
+        }
+    }
+
+    /**
+     * Plays the held sounds at once, outside the journal, and drops them: the sounds the setup ticks of the game raised before its first loop.
+     */
+    public void playHeld() {
+        for (int index = 0; index < this.events.getCount(); index++) {
+            this.createEffect(index).play();
+        }
+
+        this.events.clear();
+    }
+
+    /**
+     * Counts the sounds before a sound in the loop that have its source and its sound id.
+     *
+     * @param index the position of the sound
+     * @return the number of equal sounds of the same source before it
+     */
+    private int countEarlierEqualSounds(int index) {
+        Entity source = this.events.getSource(index);
+        int soundIdentifier = this.events.getSoundId(index);
+        int count = 0;
+
+        for (int earlier = 0; earlier < index; earlier++) {
+            if (this.events.getSoundId(earlier) == soundIdentifier && this.events.getSource(earlier).equals(source)) {
+                count++;
+            }
+        }
+
+        return count;
+    }
+
+    private @NotNull TickEffect createEffect(int index) {
+        int soundIdentifier = this.events.getSoundId(index);
+        int voice = this.events.getVoice(index);
+        int x = this.events.getPositionX(index);
+        int y = this.events.getPositionY(index);
+        SoundType sound = ScrNativeIds.soundOf(soundIdentifier);
+
+        if (sound == null) {
+            return () -> this.player.playSound(soundIdentifier, voice, x, y);
+        }
+
+        return () -> this.player.play(sound, voice, x, y);
+    }
+}

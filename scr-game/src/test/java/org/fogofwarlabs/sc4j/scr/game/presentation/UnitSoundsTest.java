@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.SoundIds;
 import org.fogofwarlabs.sc4j.scr.game.ability.TwoUnitGameScenario;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
+import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteScenario;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
@@ -57,6 +58,10 @@ final class UnitSoundsTest {
      * A horizontal position past the right edge of the {@code 32} tile wide test map.
      */
     private static final int OUTSIDE_POSITION_X = 32 * 32;
+    /**
+     * The sprite type of the sprite that raises a position sound, which the sound event does not depend on.
+     */
+    private static final int SPRITE_TYPE = 0;
 
     private static @Nullable GameData gameData;
 
@@ -92,7 +97,8 @@ final class UnitSoundsTest {
 
         Assertions.assertEquals(1, events.getCount());
         Assertions.assertEquals(sprite.getX(), events.getPositionX(0));
-        Assertions.assertEquals(unit.getUnitId(), events.getSourceUnitType(0));
+        Assertions.assertSame(unit, events.getSource(0));
+        Assertions.assertEquals(unit.getUnitId(), events.getVoice(0));
 
         events.clear();
         game.getLocalVision().setComparisonMask(OWNER_BIT);
@@ -107,21 +113,23 @@ final class UnitSoundsTest {
     void a_position_sound_plays_on_a_tile_the_local_player_sees_inside_the_map() {
         Game game = TwoUnitGameScenario.createGame(gameData);
         SoundEvents events = game.getInterfaceLink().getSoundEvents();
+        Sprite source = SpriteScenario.createSprite(SPRITE_TYPE, POSITION_X, POSITION_Y, 0);
 
         game.getLocalVision().setComparisonMask(OTHER_BIT);
         game.getMap().setTileVisibility(TILE_X, TILE_Y, OTHER_BIT);
-        game.getUnitSounds().playAt(SOUND, POSITION_X, POSITION_Y);
+        game.getUnitSounds().playAt(SOUND, source, POSITION_X, POSITION_Y);
 
         Assertions.assertEquals(0, events.getCount());
 
         game.getMap().setTileVisibility(TILE_X, TILE_Y, OWNER_BIT);
-        game.getUnitSounds().playAt(SOUND, POSITION_X, POSITION_Y);
-        game.getUnitSounds().playAt(SOUND, OUTSIDE_POSITION_X, POSITION_Y);
+        game.getUnitSounds().playAt(SOUND, source, POSITION_X, POSITION_Y);
+        game.getUnitSounds().playAt(SOUND, source, OUTSIDE_POSITION_X, POSITION_Y);
 
         Assertions.assertEquals(1, events.getCount());
         Assertions.assertEquals(POSITION_X, events.getPositionX(0));
         Assertions.assertEquals(POSITION_Y, events.getPositionY(0));
-        Assertions.assertEquals(ScrUnitIds.NONE, events.getSourceUnitType(0));
+        Assertions.assertSame(source, events.getSource(0));
+        Assertions.assertEquals(ScrUnitIds.NONE, events.getVoice(0));
     }
 
 

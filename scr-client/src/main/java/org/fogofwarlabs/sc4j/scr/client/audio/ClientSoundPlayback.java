@@ -21,11 +21,11 @@ import java.io.IOException;
 import java.util.Arrays;
 
 /**
- * Drains simulation sound events through the client's engine mixer with the SC:R channel rules: eight prioritized sound effect channels (one sound
- * of a single-instance definition and one speech line per unit type at a time, no restart of a definition within {@code 80} ms, nothing at a
- * volume of {@code 10} or below) and the 128 channels of map sound files, on which a map sound without a free channel does not start. Unavailable-file
- * and device-failure state is retained: missing or undecodable sounds are skipped, and repeated device failures disable output without stopping
- * simulation.
+ * Plays the sound events of the game ({@link #playEvent}, which {@link ScrSoundPlayer} calls at the client's play step) through the client's
+ * engine mixer with the SC:R channel rules: eight prioritized sound effect channels (one sound of a single-instance definition and one speech line
+ * per unit type at a time, no restart of a definition within {@code 80} ms, nothing at a volume of {@code 10} or below) and the 128 channels of map
+ * sound files, on which a map sound without a free channel does not start. Unavailable-file and device-failure state is retained: missing or
+ * undecodable sounds are skipped, and repeated device failures disable output without stopping simulation.
  */
 public final class ClientSoundPlayback implements AutoCloseable {
     /**
@@ -109,18 +109,21 @@ public final class ClientSoundPlayback implements AutoCloseable {
     private static final @NotNull SoundCue DATA_CUE = SoundCue.of(0);
 
     /**
-     * Receives every drained sound event with its resolved volume and whether its file is available, except the sounds whose file a game plugin
-     * gives; used by headless tests of the event lifecycle, where no audio device may exist.
+     * Receives every played sound event with its resolved volume and whether its file is available, before it plays, except the sounds whose file
+     * a game plugin gives; used by headless tests of the event lifecycle, where no audio device may exist.
      */
     public interface Observer {
         /**
-         * Called for one drained event.
+         * Called for one played event.
          *
          * @param soundIdentifier the sfxdata sound
+         * @param sourceUnitType  the unit type that speaks the sound, or {@link ScrUnitIds#NONE} for a sound without voice
+         * @param positionX       the horizontal map position of the sound
+         * @param positionY       the vertical map position of the sound
          * @param volume          the volume after the screen-distance rule, from {@code 0} to {@code 100}
          * @param available       {@code true} if the sound file resolved and could be read, {@code false} otherwise
          */
-        void onSound(int soundIdentifier, int volume, boolean available);
+        void onSound(int soundIdentifier, int sourceUnitType, int positionX, int positionY, int volume, boolean available);
     }
 
     /**
@@ -277,7 +280,7 @@ public final class ClientSoundPlayback implements AutoCloseable {
      * Creates a {@link ClientSoundPlayback} instance that plays through the client audio; its sound effect channels are created now.
      *
      * @param decoder the decoder of the sound files (WAVE, Ogg Vorbis), the client platform's
-     * @param audio   the client audio, or {@code null} to play nothing (sound events are still drained and observed)
+     * @param audio   the client audio, or {@code null} to play nothing (sound events are still observed)
      */
     public ClientSoundPlayback(@NotNull SoundDecoder decoder, @Nullable ClientAudio audio) {
         this.decoder     = decoder;
@@ -324,7 +327,7 @@ public final class ClientSoundPlayback implements AutoCloseable {
     }
 
     /**
-     * Sets whether new sound effects play while the event queue is still drained.
+     * Sets whether new sound effects play; the sound events are still observed while they do not.
      *
      * @param enabled whether sound effects play
      */
@@ -333,7 +336,7 @@ public final class ClientSoundPlayback implements AutoCloseable {
     }
 
     /**
-     * Sets the observer of drained events ({@code null} for none).
+     * Sets the observer of played events ({@code null} for none).
      *
      * @param observer the observer
      */
@@ -428,31 +431,49 @@ public final class ClientSoundPlayback implements AutoCloseable {
     }
 
     /**
-     * Observes and plays the frame's sound events, then clears the queue and records sound timing in a {@code finally} block.
+     * Plays one sound event of the game at a map position and adds the sound work to the frame phase timing. The observer hears the event first
+     * ({@link #setObserver}), unless a game plugin gives its file. A sound whose file a game plugin gives ({@link ScrGameView#findSoundFile})
+     * plays that file ({@link #playFile}); a sound of the table plays under its channel rules ({@link ScrSoundCue}) and is skipped at or below
+     * the silence threshold; while unit speech is muted every game sound plays at a fifth of its volume. Nothing plays while the playback is
+     * disabled ({@link #setEnabled}) or after repeated device failures closed the output.
      *
-     * @param gameView     the game view
-     * @param presentation the presentation state of the game, whose sound events are drained
-     * @param camera       the camera used to resolve sound positions
+     * @param gameView        the game view, whose plugins give sound files
+     * @param presentation    the presentation state of the game, whose local interface mutes unit speech
+     * @param camera          the camera used to resolve the position
+     * @param soundIdentifier the sound id of the event ({@link SoundEvents#getSoundId})
+     * @param sourceUnitType  the unit type that speaks the sound, or {@link ScrUnitIds#NONE} for a sound without voice
+     * @param positionX       the horizontal map position of the sound; the position {@code (0, 0)} is a sound without position
+     * @param positionY       the vertical map position of the sound
      * @throws NullPointerException if the game was built without game data
      */
-    public void drain(@NotNull ScrGameView gameView, @NotNull ScrPresentation presentation, @NotNull ClientCamera camera) {
-        SoundEvents events = presentation.getInterfaceLink().getSoundEvents();
+    public void playEvent(@NotNull ScrGameView gameView, @NotNull ScrPresentation presentation, @NotNull ClientCamera camera,
+                          int soundIdentifier, int sourceUnitType,
+                          int positionX, int positionY) {
         long start = System.nanoTime();
 
         try {
             GameData data = gameView.requireGameData();
+            byte[] file = gameView.findSoundFile(soundIdentifier);
+            Observer target = this.observer;
+
+            if (file == null && target != null) {
+                this.observe(target, data, camera, soundIdentifier, sourceUnitType, positionX, positionY);
+            }
+
             SoundChannels output = this.effects;
 
-            if (this.observer != null) {
-                this.observeEvents(this.observer, gameView, events, data, camera);
+            if (output == null || !this.enabled) {
+                return;
             }
 
-            if (output != null && this.enabled && events.getCount() > 0) {
-                this.playEvents(output, gameView, events, data, camera,
-                                presentation.getInterfaceLink().getLocalInterface().getUnitSpeechMuted() != 0);
+            boolean unitSpeechMuted = presentation.getInterfaceLink().getLocalInterface().getUnitSpeechMuted() != 0;
+
+            if (file != null) {
+                this.playFile(file, data.getSoundTypes(), soundIdentifier, positionX, positionY, camera, unitSpeechMuted);
+            } else {
+                this.playTableSound(output, data, camera, soundIdentifier, sourceUnitType, positionX, positionY, unitSpeechMuted);
             }
         } finally {
-            events.clear();
             FrameTiming timing = this.phaseTiming;
 
             if (timing != null) {
@@ -461,107 +482,85 @@ public final class ClientSoundPlayback implements AutoCloseable {
         }
     }
 
-    private void observeEvents(@NotNull Observer target,
-                               @NotNull ScrGameView gameView,
-                               @NotNull SoundEvents events,
-                               @NotNull GameData data,
-                               @NotNull ClientCamera camera) {
-        ScrSoundTypeView sounds = data.getSoundTypes();
+    private void observe(@NotNull Observer target,
+                         @NotNull GameData data,
+                         @NotNull ClientCamera camera,
+                         int soundIdentifier, int sourceUnitType,
+                         int positionX, int positionY) {
+        boolean available;
 
-        for (int index = 0; index < events.getCount(); index++) {
-            int soundIdentifier = events.getSoundId(index);
-
-            if (gameView.findSoundFile(soundIdentifier) != null) {
-                continue;
-            }
-
-            boolean available;
-
-            try {
-                available = soundIdentifier >= 0 && soundIdentifier < SfxdataDat.SOUND_COUNT && data.readSound(soundIdentifier).length > 0;
-            } catch (IOException | RuntimeException exception) {
-                available = false;
-            }
-
-            int volume = soundIdentifier >= 0 && soundIdentifier < SfxdataDat.SOUND_COUNT
-                         ? getVolume(sounds, soundIdentifier, events.getPositionX(index), events.getPositionY(index), camera)
-                         : 0;
-
-            target.onSound(soundIdentifier, volume, available);
+        try {
+            available = soundIdentifier >= 0 && soundIdentifier < SfxdataDat.SOUND_COUNT && data.readSound(soundIdentifier).length > 0;
+        } catch (IOException | RuntimeException exception) {
+            available = false;
         }
+
+        int volume = soundIdentifier >= 0 && soundIdentifier < SfxdataDat.SOUND_COUNT
+                     ? getVolume(data.getSoundTypes(), soundIdentifier, positionX, positionY, camera)
+                     : 0;
+
+        target.onSound(soundIdentifier, sourceUnitType, positionX, positionY, volume, available);
     }
 
     /**
-     * Plays frame sound events and skips sounds at or below the silence threshold; while unit speech is muted every game sound plays at a fifth
-     * of its volume. A sound whose file a game plugin gives ({@link ScrGameView#findSoundFile}) plays that file ({@link #playFile}). Stops when
-     * repeated device failures closed the output.
+     * Plays a sound of the table under its channel rules unless its file is unavailable or it is at or below the silence threshold; while unit
+     * speech is muted it plays at a fifth of its volume.
      *
      * @param output          the open sound effect channels
-     * @param gameView        the game view, whose plugins give sound files
-     * @param events          the frame's sound events
      * @param data            the game data
-     * @param camera          the camera used to resolve sound positions
+     * @param camera          the camera used to resolve the position
+     * @param soundIdentifier the sound id of the event
+     * @param sourceUnitType  the unit type that speaks the sound, or {@link ScrUnitIds#NONE} for a sound without voice
+     * @param positionX       the horizontal map position of the sound
+     * @param positionY       the vertical map position of the sound
      * @param unitSpeechMuted whether unit speech is muted
      */
-    private void playEvents(@NotNull SoundChannels output,
-                            @NotNull ScrGameView gameView,
-                            @NotNull SoundEvents events,
-                            @NotNull GameData data,
-                            @NotNull ClientCamera camera,
-                            boolean unitSpeechMuted) {
+    private void playTableSound(@NotNull SoundChannels output,
+                                @NotNull GameData data,
+                                @NotNull ClientCamera camera,
+                                int soundIdentifier, int sourceUnitType,
+                                int positionX, int positionY,
+                                boolean unitSpeechMuted) {
+        if (soundIdentifier < 0 || soundIdentifier >= this.unavailable.length || this.unavailable[soundIdentifier]) {
+            return;
+        }
+
+        try {
+            this.load(data, soundIdentifier);
+        } catch (IOException exception) {
+            this.unavailable[soundIdentifier] = true;
+            LOGGER.warning("SOUND " + soundIdentifier + " UNAVAILABLE (skipped): " + exception.getMessage());
+
+            return;
+        } catch (RuntimeException exception) {
+            this.reportDeviceFailure(exception);
+
+            return;
+        }
+
         ScrSoundTypeView sounds = data.getSoundTypes();
+        float scaled = getVolume(sounds, soundIdentifier, positionX, positionY, camera);
 
-        for (int index = 0; index < events.getCount() && this.effects == output; index++) {
-            int soundIdentifier = events.getSoundId(index);
-            byte[] file = gameView.findSoundFile(soundIdentifier);
+        if (unitSpeechMuted) {
+            scaled /= MUTED_VOLUME_DIVISOR;
+        }
 
-            if (file != null) {
-                this.playFile(file, sounds, soundIdentifier, events.getPositionX(index), events.getPositionY(index), camera, unitSpeechMuted);
+        if (scaled <= SILENT_VOLUME) {
+            return;
+        }
 
-                continue;
-            }
+        int volume = (int) scaled;
 
-            if (soundIdentifier < 0 || soundIdentifier >= this.unavailable.length || this.unavailable[soundIdentifier]) {
-                continue;
-            }
-
-            try {
-                this.load(data, soundIdentifier);
-            } catch (IOException exception) {
-                this.unavailable[soundIdentifier] = true;
-                LOGGER.warning("SOUND " + soundIdentifier + " UNAVAILABLE (skipped): " + exception.getMessage());
-
-                continue;
-            } catch (RuntimeException exception) {
-                this.reportDeviceFailure(exception);
-
-                continue;
-            }
-
-            float scaled = getVolume(sounds, soundIdentifier, events.getPositionX(index), events.getPositionY(index), camera);
-
-            if (unitSpeechMuted) {
-                scaled /= MUTED_VOLUME_DIVISOR;
-            }
-
-            if (scaled <= SILENT_VOLUME) {
-                continue;
-            }
-
-            int volume = (int) scaled;
-            int sourceUnitType = events.getSourceUnitType(index);
-
-            try {
-                this.play(output,
-                          soundIdentifier,
-                          sourceUnitType == ScrUnitIds.NONE ? NO_SOURCE_UNIT_TYPE : sourceUnitType,
-                          sounds.getFlags(soundIdentifier),
-                          sounds.getPriority(soundIdentifier),
-                          volume);
-                this.consecutiveDeviceFailures = 0;
-            } catch (RuntimeException exception) {
-                this.reportDeviceFailure(exception);
-            }
+        try {
+            this.play(output,
+                      soundIdentifier,
+                      sourceUnitType == ScrUnitIds.NONE ? NO_SOURCE_UNIT_TYPE : sourceUnitType,
+                      sounds.getFlags(soundIdentifier),
+                      sounds.getPriority(soundIdentifier),
+                      volume);
+            this.consecutiveDeviceFailures = 0;
+        } catch (RuntimeException exception) {
+            this.reportDeviceFailure(exception);
         }
     }
 

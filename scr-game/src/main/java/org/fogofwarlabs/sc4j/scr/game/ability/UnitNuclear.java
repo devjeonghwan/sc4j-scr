@@ -384,7 +384,7 @@ public final class UnitNuclear {
             }
             case LAUNCH_STATE_RISING -> {
                 if (missile.getOrderTimer() <= LAUNCH_ALERT_TIMER || this.game.getEngineGame().getSystem(MovementSystem.KEY).isAtDestination(missile)) {
-                    this.game.getInterfaceLink().getSoundEvents().add(SoundIds.ZERG_ADVISOR_UPDATE_4, 0, 0, ScrUnitIds.NONE);
+                    this.game.getInterfaceLink().getSoundEvents().add(SoundIds.ZERG_ADVISOR_UPDATE_4, sprite, 0, 0);
                     this.game.getInterfaceLink().getCommandErrorEvents().raiseNuclearLaunchDetected();
                     missile.setPrimaryOrderState(LAUNCH_STATE_ALERTED);
                 }

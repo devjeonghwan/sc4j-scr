@@ -2063,13 +2063,12 @@ public final class IscriptExecutor {
     }
 
     /**
-     * Plays a sound at a map position ({@link UnitSounds#playAt}).
+     * Plays a sound at the position of the sprite whose script plays it, with the sprite as its source ({@link UnitSounds#playAt}).
      *
-     * @param soundId   the {@code sfxdata.dat} index
-     * @param positionX the horizontal map position
-     * @param positionY the vertical map position
+     * @param soundId the {@code sfxdata.dat} index
+     * @param sprite  the sprite whose script plays the sound
      */
-    public void playSound(int soundId, int positionX, int positionY) {
-        this.game.getUnitSounds().playAt(soundId, positionX, positionY);
+    public void playSound(int soundId, @NotNull Sprite sprite) {
+        this.game.getUnitSounds().playAt(soundId, sprite, sprite.getX(), sprite.getY());
     }
 }
