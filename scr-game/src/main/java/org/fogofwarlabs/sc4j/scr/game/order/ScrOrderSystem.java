@@ -407,8 +407,7 @@ public final class ScrOrderSystem implements OrderSystem {
      * through it (a worker that returns its load, a fighter that attacks what came near, a new unit that goes to its rally point, an order of a
      * computer player's script).
      * <p>
-     * The SC:R form is {@link #issue(Unit, int, Unit, int, int, int, boolean, int)} with the {@code orders.dat} entry of the type, the unit type
-     * operand of the target as the target unit type, no queueing and the instruction limit of the current frame.
+     * The SC:R form is {@link #assignOrder(Unit, OrderType, OrderTarget, int)} with the instruction limit of the current frame.
      *
      * @param unit      the unit
      * @param orderType the order type
@@ -422,8 +421,28 @@ public final class ScrOrderSystem implements OrderSystem {
     public void assignOrder(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit, @NotNull OrderType orderType, @NotNull OrderTarget target) {
         Game attached = this.requireGame();
 
-        this.issue(Unit.of(unit), this.toOrderId(orderType), toUnit(target), target.getX(), target.getY(), this.toTargetUnitType(target), false,
-                   attached.requireFrame().getInstructionLimit());
+        this.assignOrder(Unit.of(unit), orderType, target, attached.requireFrame().getInstructionLimit());
+    }
+
+    /**
+     * Replaces a unit's orders with an order the game's rules chose, without checking it ({@link OrderSystem#assignOrder}), with the instruction
+     * limit of the routine that chose it: a computer player's routine passes the limit it runs with.
+     * <p>
+     * It is {@link #issue(Unit, int, Unit, int, int, int, boolean, int)} with the {@code orders.dat} entry of the type, the unit type operand of the
+     * target as the target unit type and no queueing.
+     *
+     * @param unit             the unit
+     * @param orderType        the order type
+     * @param target           what the order is aimed at, with its operand
+     * @param instructionLimit the script limit for cleanup animations
+     * @throws IllegalArgumentException      if the operand is not registered in the game content
+     * @throws IllegalStateException         if the system is not attached or the target unit has no sprite
+     * @throws NullPointerException          if the world was built without game data
+     * @throws UnsupportedOperationException if the order is unrepresented or the order pool is not initialized
+     */
+    public void assignOrder(@NotNull Unit unit, @NotNull OrderType orderType, @NotNull OrderTarget target, int instructionLimit) {
+        this.issue(unit, this.toOrderId(orderType), toUnit(target), target.getX(), target.getY(), this.toTargetUnitType(target), false,
+                   instructionLimit);
     }
 
     /**

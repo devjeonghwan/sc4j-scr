@@ -6,16 +6,23 @@ import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.SelectionRequest;
+import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
+import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.game.combat.CombatGameScenario;
 import org.fogofwarlabs.sc4j.scr.game.order.OrderPool.Order;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
+import org.fogofwarlabs.sc4j.scr.game.presentation.CommandErrorEvents;
+import org.fogofwarlabs.sc4j.scr.game.production.PlacementResult;
+import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
 import org.fogofwarlabs.sc4j.scr.game.resource.CarryingFlags;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
+import org.fogofwarlabs.sc4j.scr.game.test.RunningGameScenario;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPoolScenario;
+import org.fogofwarlabs.sc4j.scr.game.unit.UnitQueries;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitStatusFlags;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -27,8 +34,8 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 
 /**
- * Checks how the order, right-click, rally, stop, return cargo and hold position commands change the orders and rally targets of the selected
- * units, including a selected enemy turret of a Siege Tank.
+ * Checks how the order, right-click, rally, stop, return cargo, hold position and building commands change the orders and rally targets of the
+ * selected units, including a selected enemy turret of a Siege Tank.
  */
 @RequiresInstallation
 final class UnitCommandsTest {
@@ -155,6 +162,21 @@ final class UnitCommandsTest {
      * The carrying flags of a worker that carries a powerup.
      */
     private static final int CARRIED_POWERUP_FLAGS = 0x4;
+    /**
+     * The first tile of a free Supply Depot site that the human player of the running game explored, and the first column of a site whose
+     * footprint leaves the map.
+     */
+    private static final int BUILD_TILE_X = 8;
+    private static final int BUILD_TILE_Y = 64;
+    private static final int EDGE_TILE_X = 127;
+    /**
+     * Minerals enough for a Supply Depot.
+     */
+    private static final int BUILD_MINERALS = 1000;
+    /**
+     * The divisor of a placement box size that gives the distance from the box's center to its first edge.
+     */
+    private static final int CENTER_DIVISOR = 2;
 
     private static @Nullable GameData gameData;
 
@@ -956,5 +978,71 @@ final class UnitCommandsTest {
                                                                  INSTRUCTION_LIMIT),
                                "the unowned turret itself is rejected by the owner check");
         Assertions.assertSame(marine, tank.getOrderTargetUnit(), "the enemy tank receives the attack order through the subunit link");
+    }
+
+    @Test
+    void build_should_place_through_the_construction_system_and_show_a_failing_site_text() throws IOException {
+        Assertions.assertNotNull(gameData);
+
+        ReplayRuntime runtime = RunningGameScenario.start(gameData);
+        Game game = runtime.getGame();
+        UnitPool pool = game.getUnitSystem().requireUnitPool();
+        Unit scv = null;
+
+        for (int index = pool.getFirstOwnerIndex(RunningGameScenario.HUMAN); index != 0 && scv == null; index = pool.getNextOwnerIndex(index)) {
+            Unit unit = pool.getUnit(index);
+
+            if (unit.getUnitId() == ScrUnitIds.TERRAN_SCV && (unit.getStatus() & UnitStatusFlags.COMPLETED) != 0) {
+                scv = unit;
+            }
+        }
+
+        Assertions.assertNotNull(scv);
+
+        Unit builder = scv;
+        ScrUnitTypeView units = game.requireGameData().getUnitTypes();
+        CommandErrorEvents events = game.getInterfaceLink().getCommandErrorEvents();
+        ActionRequest request = requestOf(game, RunningGameScenario.HUMAN);
+        int depotX = BUILD_TILE_X * TerrainTileset.TILE_SIZE + units.getPlacementWidth(ScrUnitIds.TERRAN_SUPPLY_DEPOT) / CENTER_DIVISOR;
+        int depotY = BUILD_TILE_Y * TerrainTileset.TILE_SIZE + units.getPlacementHeight(ScrUnitIds.TERRAN_SUPPLY_DEPOT) / CENTER_DIVISOR;
+        int primaryOrder = builder.getPrimaryOrder();
+
+        RunningGameScenario.runInCommandDispatch(runtime, () -> {
+            UnitCommands commands = game.getUnitCommands();
+
+            game.requireSelection().execute(game,
+                                            new SelectionRequest(SelectionRequest.Operation.REPLACE,
+                                                                 HANDLE_WIDTH_BYTES,
+                                                                 new long[]{Integer.toUnsignedLong(pool.getHandle(builder.getIndex()))}),
+                                            RunningGameScenario.HUMAN);
+            game.getPlayerTable().requirePlayer(RunningGameScenario.HUMAN).setMinerals(BUILD_MINERALS);
+            events.clear();
+
+            Assertions.assertThrows(IllegalArgumentException.class,
+                                    () -> commands.build(request.getPreview(),
+                                                         ScrOrderIds.PLACE_BUILDING, ScrUnitIds.TERRAN_SUPPLY_DEPOT, BUILD_TILE_X, BUILD_TILE_Y,
+                                                         INSTRUCTION_LIMIT));
+
+            Assertions.assertTrue(commands.build(request, ScrOrderIds.PLACE_BUILDING, ScrUnitIds.TERRAN_SUPPLY_DEPOT, EDGE_TILE_X, BUILD_TILE_Y,
+                                                 INSTRUCTION_LIMIT));
+            Assertions.assertEquals(primaryOrder, builder.getPrimaryOrder(), "a footprint that leaves the map gives no order");
+            Assertions.assertEquals(PlacementResult.getMessageId(PlacementResult.OFF_MAP), events.get(0).getTextIdentifier());
+            Assertions.assertFalse(commands.isConstructing(request));
+
+            Assertions.assertTrue(commands.build(request, ScrOrderIds.PLACE_BUILDING, ScrUnitIds.TERRAN_SUPPLY_DEPOT, BUILD_TILE_X, BUILD_TILE_Y,
+                                                 INSTRUCTION_LIMIT));
+
+            Order placement = builder.getLastOrder();
+
+            Assertions.assertNotNull(placement);
+            Assertions.assertEquals(ScrOrderIds.RESET_HARVEST_COLLISION, builder.getPrimaryOrder(), "the mining SCV leaves its mineral field first");
+            Assertions.assertEquals(ScrOrderIds.PLACE_BUILDING, placement.getOrderId());
+            Assertions.assertEquals(depotX, placement.getTargetX());
+            Assertions.assertEquals(depotY, placement.getTargetY());
+            Assertions.assertEquals(ScrUnitIds.TERRAN_SUPPLY_DEPOT, UnitQueries.getQueuedType(builder));
+            Assertions.assertEquals(BUILD_MINERALS, game.getPlayerTable().requirePlayer(RunningGameScenario.HUMAN).getMinerals(),
+                                    "the cost is spent when the building is placed");
+            Assertions.assertFalse(commands.isConstructing(request));
+        });
     }
 }

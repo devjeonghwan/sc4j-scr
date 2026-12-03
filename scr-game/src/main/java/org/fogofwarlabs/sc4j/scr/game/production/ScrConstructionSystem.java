@@ -15,6 +15,7 @@ import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTypeFlags;
+import org.fogofwarlabs.sc4j.scr.game.order.UnitCommands;
 import org.fogofwarlabs.sc4j.scr.game.order.UnitOrderEligibility;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
@@ -57,6 +58,22 @@ public final class ScrConstructionSystem implements ConstructionSystem {
      * The order value of a unit that places a building type by no order.
      */
     private static final int NO_ORDER = -1;
+
+    /**
+     * Returns the SC:R construction system of an engine game.
+     *
+     * @param game the engine game of an SC:R game
+     * @return the construction system
+     * @throws IllegalStateException if the game's construction system is not the SC:R one
+     */
+    public static @NotNull ScrConstructionSystem of(org.fogofwarlabs.sc4j.engine.game.@NotNull Game game) {
+        if (!(game.getSystem(ConstructionSystem.KEY) instanceof ScrConstructionSystem construction)) {
+            throw Exceptions.newIllegalStateException("The game has no SC:R construction system.");
+        }
+
+        return construction;
+    }
+
 
     /**
      * Returns the native build order of a worker's base type.
@@ -337,18 +354,7 @@ public final class ScrConstructionSystem implements ConstructionSystem {
             return ActionVerdict.INVALID_TARGET;
         }
 
-        Unit unit = Unit.of(worker);
-        int code = this.getPlacementCode(unit,
-                                         unitType,
-                                         ScrPlacementRules.toFootprintCenter(tileX, units.getPlacementWidth(unitType)),
-                                         ScrPlacementRules.toFootprintCenter(tileY, units.getPlacementHeight(unitType)));
-
-        if (code == PlacementResult.VALID && (units.getFlags(unitType) & UnitTypeFlags.ADDON) != 0) {
-            code = this.getPlacementCode(unit,
-                                         unit.getUnitId(),
-                                         this.toOrderPositionX(unit, unitType, tileX),
-                                         this.toOrderPositionY(unit, unitType, tileY));
-        }
+        int code = this.getSitePlacementCode(Unit.of(worker), unitType, tileX, tileY);
 
         return ActionVerdict.ofSite(ScrPlacementRules.toVerdict(code));
     }
@@ -393,6 +399,10 @@ public final class ScrConstructionSystem implements ConstructionSystem {
      * The site is checked too, as the native build command checks it, and the order is the native placement of the unit's order on the snapped
      * footprint, for an add-on on the footprint of the unit's type at the add-on's offset ({@link UnitConstruction#place}), with the instruction
      * limit of the current frame. The native rules are the same for every request.
+     * <p>
+     * The request of the native build command that orders its construction now ({@link UnitCommands#isConstructing}) gets the construction in the
+     * command's form ({@link #orderConstruction(Unit, int, int, int, int, int)}) with the command's order and instruction limit, without the
+     * checks of the worker: the command tested the worker with its order. Such a request is never a preview.
      *
      * @param request the request of the order: the issuing player, the command that carries it and whether it is a preview
      * @param worker  the worker
@@ -403,23 +413,29 @@ public final class ScrConstructionSystem implements ConstructionSystem {
      * @throws IllegalArgumentException      if the worker is not an SC:R unit or the type is not a unit type of the game
      * @throws IllegalStateException         if the system is not attached
      * @throws NullPointerException          if the world was built without game data
-     * @throws UnsupportedOperationException if no frame runs
+     * @throws UnsupportedOperationException if no frame runs or the build command's order is not a construction order
      */
     @Override
     public @NotNull ActionVerdict orderConstruction(@NotNull ActionRequest request, org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit worker,
                                                     @NotNull UnitType type, int x, int y) {
+        Game attached = this.requireGame();
+        UnitCommands commands = attached.getUnitCommands();
+        Unit unit = Unit.of(worker);
+        int unitType = this.toUnitType(type);
+        ScrUnitTypeView units = this.getUnitTypes();
+        int tileX = ScrPlacementRules.toFootprintTile(x, units.getPlacementWidth(unitType));
+        int tileY = ScrPlacementRules.toFootprintTile(y, units.getPlacementHeight(unitType));
+
+        if (commands.isConstructing(request)) {
+            return this.orderConstruction(unit, commands.getConstructionOrder(), unitType, tileX, tileY, commands.getConstructionInstructionLimit());
+        }
+
         ActionVerdict verdict = this.checkConstruction(worker, type, x, y);
 
         if (!verdict.isAllowed() || request.isPreview()) {
             return verdict;
         }
 
-        Game attached = this.requireGame();
-        Unit unit = Unit.of(worker);
-        int unitType = this.toUnitType(type);
-        ScrUnitTypeView units = this.getUnitTypes();
-        int tileX = ScrPlacementRules.toFootprintTile(x, units.getPlacementWidth(unitType));
-        int tileY = ScrPlacementRules.toFootprintTile(y, units.getPlacementHeight(unitType));
         int positionX = this.toOrderPositionX(unit, unitType, tileX);
         int positionY = this.toOrderPositionY(unit, unitType, tileY);
         boolean placed = attached.getUnitConstruction().place(unit,
@@ -427,6 +443,46 @@ public final class ScrConstructionSystem implements ConstructionSystem {
                                                               unitType,
                                                               positionX, positionY,
                                                               attached.requireFrame().getInstructionLimit());
+
+        return placed ? ActionVerdict.ALLOWED : ActionVerdict.BUSY;
+    }
+
+    /**
+     * Orders a worker to construct a building type at a site in the form of the native build command, after the command tested the worker with
+     * the command's order ({@link UnitOrderEligibility#canPlace}): the running build command's request
+     * ({@link #orderConstruction(ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit, UnitType, int, int)}) and a build command that the
+     * engine cannot order, for a worker without engine owner or a type without engine type, take this form.
+     * <p>
+     * The site is checked as {@link #checkConstruction(org.fogofwarlabs.sc4j.engine.entity.Unit, UnitType, int, int)} checks it, and the first
+     * failing placement code shows its text on the status line of the worker's owner. Then the native placement gives the worker the command's
+     * order on the footprint, for an add-on on the footprint of the worker's type at the add-on's offset ({@link UnitConstruction#place}); it
+     * tests a busy Drone and the cost and shows the cost's text.
+     *
+     * @param worker           the worker
+     * @param orderId          the construction order of the command
+     * @param unitType         the building type
+     * @param tileX            the horizontal tile coordinate of the footprint's left edge
+     * @param tileY            the vertical tile coordinate of the footprint's top edge
+     * @param instructionLimit the order animation budget of the command
+     * @return {@link ActionVerdict#ALLOWED} if the worker took the order, the verdict of a refused site, or {@link ActionVerdict#BUSY} if the
+     *         native placement refused the worker or the cost
+     * @throws IllegalStateException         if the system is not attached
+     * @throws NullPointerException          if the world was built without game data
+     * @throws UnsupportedOperationException if the order is not a construction order
+     */
+    public @NotNull ActionVerdict orderConstruction(@NotNull Unit worker, int orderId, int unitType, int tileX, int tileY, int instructionLimit) {
+        Game attached = this.requireGame();
+        int code = this.getSitePlacementCode(worker, unitType, tileX, tileY);
+
+        if (code != PlacementResult.VALID) {
+            attached.getInterfaceLink().getCommandErrorEvents().raiseStatusText(worker.getOwnerIndex(), PlacementResult.getMessageId(code));
+
+            return ActionVerdict.ofSite(ScrPlacementRules.toVerdict(code));
+        }
+
+        int positionX = this.toOrderPositionX(worker, unitType, tileX);
+        int positionY = this.toOrderPositionY(worker, unitType, tileY);
+        boolean placed = attached.getUnitConstruction().place(worker, orderId, unitType, positionX, positionY, instructionLimit);
 
         return placed ? ActionVerdict.ALLOWED : ActionVerdict.BUSY;
     }
@@ -503,6 +559,28 @@ public final class ScrConstructionSystem implements ConstructionSystem {
         }
 
         return ScrPlacementRules.toFootprintCenter(tileY, units.getPlacementHeight(unitType));
+    }
+
+    /**
+     * Returns the placement code of a building site as the native build command checks it: the code of the type's footprint on the snapped tiles
+     * and, for an add-on whose footprint permits it, the code of the unit's footprint at the add-on's offset ({@link #toOrderPositionX},
+     * {@link #toOrderPositionY}).
+     */
+    private int getSitePlacementCode(@NotNull Unit unit, int unitType, int tileX, int tileY) {
+        ScrUnitTypeView units = this.getUnitTypes();
+        int code = this.getPlacementCode(unit,
+                                         unitType,
+                                         ScrPlacementRules.toFootprintCenter(tileX, units.getPlacementWidth(unitType)),
+                                         ScrPlacementRules.toFootprintCenter(tileY, units.getPlacementHeight(unitType)));
+
+        if (code == PlacementResult.VALID && (units.getFlags(unitType) & UnitTypeFlags.ADDON) != 0) {
+            code = this.getPlacementCode(unit,
+                                         unit.getUnitId(),
+                                         this.toOrderPositionX(unit, unitType, tileX),
+                                         this.toOrderPositionY(unit, unitType, tileY));
+        }
+
+        return code;
     }
 
     /**

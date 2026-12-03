@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.game.ai;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
+import org.fogofwarlabs.sc4j.scr.content.ScrOrders;
 import org.fogofwarlabs.sc4j.scr.content.ScrTechIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrWeaponIds;
@@ -248,7 +249,7 @@ public final class ComputerDefense {
 
             if (this.game.requireGameData().getBaseType(unit) == ScrUnitIds.ZERG_LURKER && (unit.getStatus() & UnitStatusFlags.BURROWED) == 0 &&
                 unit.getPrimaryOrder() != ScrOrderIds.BURROWING) {
-                phase.issueOrder(unit, ScrOrderIds.BURROWING);
+                phase.assignOrder(unit, ScrOrders.BURROWING);
             }
         }
 
@@ -274,7 +275,7 @@ public final class ComputerDefense {
         if (direct && this.game.getUnitQueries().isTransport(unit) && (unit.getStatus() & UnitStatusFlags.CAN_MOVE) != 0) {
             if (this.game.getUnitTransport().hasLoadedUnits(unit)) {
                 if (unit.getPrimaryOrder() != ScrOrderIds.UNLOAD) {
-                    phase.issueOrder(unit, ScrOrderIds.UNLOAD);
+                    phase.assignOrder(unit, ScrOrders.UNLOAD);
                 }
 
                 return;
@@ -480,7 +481,7 @@ public final class ComputerDefense {
             Sprite sprite = unit.requireSprite();
 
             if (position[0] != (short) sprite.getX() || position[1] != (short) sprite.getY()) {
-                this.game.getOrders().issue(unit, ScrOrderIds.MOVE, null, position[0], position[1], ScrUnitIds.NONE, false, limit);
+                this.game.getComputerOrders().assignOrder(unit, ScrOrders.MOVE, null, position[0], position[1], limit);
 
                 return;
             }
@@ -723,7 +724,7 @@ public final class ComputerDefense {
             return false;
         }
 
-        this.game.getOrders().issue(unit, ScrOrderIds.MOVE, null, position[0], position[1], ScrUnitIds.NONE, false, limit);
+        this.game.getComputerOrders().assignOrder(unit, ScrOrders.MOVE, null, position[0], position[1], limit);
 
         return true;
     }
@@ -790,7 +791,7 @@ public final class ComputerDefense {
             if (patrol != null) {
                 Sprite sprite = unit.requireSprite();
 
-                this.game.getOrders().issue(patrol, ScrOrderIds.AI_PATROL, unit, sprite.getX(), sprite.getY(), ScrUnitIds.NONE, false, limit);
+                this.game.getComputerOrders().assignOrder(patrol, ScrOrders.AI_PATROL, unit, sprite.getX(), sprite.getY(), limit);
 
                 return;
             }
@@ -861,13 +862,9 @@ public final class ComputerDefense {
                     continue;
                 }
 
-                this.game.getOrders().issue(candidate,
-                                            ScrOrderIds.CAST_SCANNER_SWEEP,
-                                            attacker,
-                                            attackerSprite.getX(), attackerSprite.getY(),
-                                            ScrUnitIds.NONE,
-                                            false,
-                                            limit);
+                this.game.getComputerOrders().assignOrder(candidate, ScrOrders.CAST_SCANNER_SWEEP,
+                                                          attacker, attackerSprite.getX(), attackerSprite.getY(),
+                                                          limit);
 
                 return;
             } else {
@@ -894,23 +891,11 @@ public final class ComputerDefense {
         }
 
         if (detector != null) {
-            this.game.getOrders().issue(detector,
-                                        ScrOrderIds.COMPUTER_RETURN,
-                                        null,
-                                        unitSprite.getX(), unitSprite.getY(),
-                                        ScrUnitIds.NONE,
-                                        false,
-                                        limit);
+            this.game.getComputerOrders().assignOrder(detector, ScrOrders.COMPUTER_RETURN, null, unitSprite.getX(), unitSprite.getY(), limit);
         }
 
         if (queen != null) {
-            this.game.getOrders().issue(queen,
-                                        ScrOrderIds.CAST_ENSNARE,
-                                        null,
-                                        attackerSprite.getX(), attackerSprite.getY(),
-                                        ScrUnitIds.NONE,
-                                        false,
-                                        limit);
+            this.game.getComputerOrders().assignOrder(queen, ScrOrders.CAST_ENSNARE, null, attackerSprite.getX(), attackerSprite.getY(), limit);
         }
     }
 }

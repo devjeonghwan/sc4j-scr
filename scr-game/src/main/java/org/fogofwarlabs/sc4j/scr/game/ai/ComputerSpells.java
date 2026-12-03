@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.scr.game.ai;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMovementFlags;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
+import org.fogofwarlabs.sc4j.scr.content.ScrOrders;
 import org.fogofwarlabs.sc4j.scr.content.ScrTechIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrWeaponIds;
@@ -360,7 +361,7 @@ public final class ComputerSpells {
         }
 
         if (this.caster.getPrimaryOrder() != order) {
-            this.issueTargetOrder(order, target);
+            this.assignTargetOrder(order, target);
             target.setSpellTargetFlags(target.getSpellTargetFlags() | bit);
         }
 
@@ -368,20 +369,16 @@ public final class ComputerSpells {
     }
 
     /**
-     * Issues the interrupting order with the unit target and no target type.
+     * Gives the caster the interrupting order with the unit target and no target type.
      *
      * @throws IllegalStateException if the target has no sprite
      */
-    private void issueTargetOrder(int order, @NotNull Unit target) {
+    private void assignTargetOrder(int order, @NotNull Unit target) {
         Sprite sprite = target.requireSprite();
 
-        this.game.getOrders().issue(this.caster,
-                                    order,
-                                    target,
-                                    sprite.getX(), sprite.getY(),
-                                    ScrUnitIds.NONE,
-                                    false,
-                                    this.phase.getInstructionLimit());
+        this.game.getComputerOrders().assignOrder(this.caster, ScrOrders.get(order),
+                                                  target, sprite.getX(), sprite.getY(),
+                                                  this.phase.getInstructionLimit());
     }
 
     /**
@@ -645,7 +642,7 @@ public final class ComputerSpells {
                         return true;
                     }
 
-                    this.issueTargetOrder(ScrOrderIds.CAST_RESTORATION, patient);
+                    this.assignTargetOrder(ScrOrderIds.CAST_RESTORATION, patient);
                     patient.setSpellTargetFlags(patient.getSpellTargetFlags() | SPELL_TARGET_BIT);
 
                     return true;

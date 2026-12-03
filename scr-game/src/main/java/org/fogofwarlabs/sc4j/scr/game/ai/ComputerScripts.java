@@ -2,8 +2,7 @@ package org.fogofwarlabs.sc4j.scr.game.ai;
 
 import org.fogofwarlabs.sc4j.base.collection.FrozenSlotTable;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.order.MutableOrderTarget;
-import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
+import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.scr.content.*;
 import org.fogofwarlabs.sc4j.scr.game.player.*;
 import org.fogofwarlabs.sc4j.scr.game.resource.ResourceAreas;
@@ -189,7 +188,6 @@ final class ComputerScripts {
     private final @NotNull ComputerScriptProgram program;
     private final @NotNull FrozenSlotTable<ComputerScriptInstruction> instructions;
     private final @NotNull ScrComputerScriptContext context;
-    private final @NotNull MutableOrderTarget orderTarget;
 
     private final int @NotNull [] next;
     private final int @NotNull [] previous;
@@ -226,7 +224,6 @@ final class ComputerScripts {
         this.program      = program;
         this.instructions = this.createInstructions();
         this.context      = new ScrComputerScriptContext(game);
-        this.orderTarget  = new MutableOrderTarget();
 
         this.next     = new int[RECORD_COUNT];
         this.previous = new int[RECORD_COUNT];
@@ -280,7 +277,7 @@ final class ComputerScripts {
     /**
      * Issues patrol orders to movable owned units in the script location, targeting the general-command rectangle center.
      */
-    private void issuePatrolOrders(@NotNull ComputerPlayerPhase phase, int scriptIndex) {
+    private void issuePatrolOrders(@NotNull ComputerPlayerPhase phase, int scriptIndex, int instructionLimit) {
         int owner = this.owners[scriptIndex];
         int[] rectangle = phase.getPlayer(owner).getGeneralCommandRectangle();
         int positionX = rectangle[LOCATION_LEFT] + (rectangle[LOCATION_RIGHT] - rectangle[LOCATION_LEFT]) / LOCATION_CENTER_DIVISOR;
@@ -289,7 +286,7 @@ final class ComputerScripts {
         for (Unit unit : this.game.getComputerTerrain().collectRectangle(this.left[scriptIndex], this.top[scriptIndex],
                                                                          this.right[scriptIndex], this.bottom[scriptIndex])) {
             if (unit.getOwnerIndex() == owner && (unit.getStatus() & UnitStatusFlags.CAN_MOVE) != 0) {
-                this.assignOrder(unit, ScrOrderIds.PATROL, null, positionX, positionY);
+                this.game.getComputerOrders().assignOrder(unit, ScrOrders.PATROL, null, positionX, positionY, instructionLimit);
             }
         }
     }
@@ -297,7 +294,7 @@ final class ComputerScripts {
     /**
      * Issues transport-entry orders to owned units in the script location, selecting the nearest owned transport that can load each unit.
      */
-    private void issueEnterTransportOrders(int scriptIndex) {
+    private void issueEnterTransportOrders(int scriptIndex, int instructionLimit) {
         int owner = this.owners[scriptIndex];
 
         for (Unit unit : this.game.getComputerTerrain().collectRectangle(this.left[scriptIndex], this.top[scriptIndex],
@@ -312,7 +309,7 @@ final class ComputerScripts {
                                                                                      this.game.getUnitTransport().canLoad(candidate, unit));
 
             if (transport != null) {
-                this.issueTargetOrder(unit, ScrOrderIds.ENTER_TRANSPORT, transport);
+                this.assignTargetOrder(unit, ScrOrders.ENTER_TRANSPORT, transport, instructionLimit);
             }
         }
     }
@@ -320,44 +317,27 @@ final class ComputerScripts {
     /**
      * Issues unload orders to owned transports in the script location, targeting each transport itself.
      */
-    private void issueUnloadTransportOrders(int scriptIndex) {
+    private void issueUnloadTransportOrders(int scriptIndex, int instructionLimit) {
         int owner = this.owners[scriptIndex];
 
         for (Unit unit : this.game.getComputerTerrain().collectRectangle(this.left[scriptIndex], this.top[scriptIndex],
                                                                          this.right[scriptIndex], this.bottom[scriptIndex])) {
             if (unit.getOwnerIndex() == owner && this.game.getUnitQueries().isTransport(unit)) {
-                this.issueTargetOrder(unit, ScrOrderIds.MOVE_UNLOAD, unit);
+                this.assignTargetOrder(unit, ScrOrders.MOVE_UNLOAD, unit, instructionLimit);
             }
         }
     }
 
     /**
-     * Gives a unit the order with a unit target at its sprite position and no target type ({@link #assignOrder}).
+     * Gives a unit of a script's owner the script's order with a unit target at its sprite position and no target type
+     * ({@link ComputerOrders#assignOrder(Unit, OrderType, Unit, int, int, int)}).
      *
      * @throws IllegalStateException if the target unit has no sprite
      */
-    private void issueTargetOrder(@NotNull Unit unit, int orderIdentifier, @NotNull Unit targetUnit) {
+    private void assignTargetOrder(@NotNull Unit unit, @NotNull OrderType orderType, @NotNull Unit targetUnit, int instructionLimit) {
         Sprite sprite = targetUnit.requireSprite();
 
-        this.assignOrder(unit, orderIdentifier, targetUnit, sprite.getX(), sprite.getY());
-    }
-
-    /**
-     * Gives a unit of a script's owner an order of the script through the order system ({@link OrderSystem#assignOrder}): the order the script
-     * chose replaces the unit's orders, unchecked, with no target type and the instruction limit of the frame.
-     *
-     * @param unit            the unit, which the script found among the owner's units
-     * @param orderIdentifier the order
-     * @param targetUnit      the target unit, or {@code null} for a position target
-     * @param positionX       the target X coordinate
-     * @param positionY       the target Y coordinate
-     * @throws IllegalStateException         if the target unit has no sprite
-     * @throws UnsupportedOperationException if the order is unrepresented, the order pool is not initialized or no frame runs
-     */
-    private void assignOrder(@NotNull Unit unit, int orderIdentifier, @Nullable Unit targetUnit, int positionX, int positionY) {
-        MutableOrderTarget target = this.orderTarget.set(positionX, positionY, targetUnit).setOperand(null);
-
-        this.game.getOrders().assignOrder(unit, ScrOrders.get(orderIdentifier), target);
+        this.game.getComputerOrders().assignOrder(unit, orderType, targetUnit, sprite.getX(), sprite.getY(), instructionLimit);
     }
 
     /**
@@ -367,7 +347,10 @@ final class ComputerScripts {
      *
      * @throws IllegalStateException if the ready Silo has no missile
      */
-    private void issueNuclearStrikeOrder(@NotNull ComputerPlayerPhase phase, int scriptIndex, boolean useLocationBounds, int positionX, int positionY) {
+    private void issueNuclearStrikeOrder(@NotNull ComputerPlayerPhase phase,
+                                         int scriptIndex,
+                                         boolean useLocationBounds, int positionX, int positionY,
+                                         int instructionLimit) {
         int owner = this.owners[scriptIndex];
         Unit ghost = this.findCaster(owner, ScrUnitIds.TERRAN_GHOST, 0);
 
@@ -389,16 +372,16 @@ final class ComputerScripts {
                                                         this.right[scriptIndex], this.bottom[scriptIndex]);
 
             if (target != null) {
-                this.issueTargetOrder(ghost, ScrOrderIds.NUKE_PAINT, target);
+                this.assignTargetOrder(ghost, ScrOrders.NUKE_PAINT, target, instructionLimit);
             } else {
-                this.assignOrder(ghost,
-                                 ScrOrderIds.NUKE_PAINT,
-                                 null,
-                                 (this.left[scriptIndex] + this.right[scriptIndex]) / LOCATION_CENTER_DIVISOR,
-                                 (this.top[scriptIndex] + this.bottom[scriptIndex]) / LOCATION_CENTER_DIVISOR);
+                this.game.getComputerOrders().assignOrder(ghost, ScrOrders.NUKE_PAINT,
+                                                          null,
+                                                          (this.left[scriptIndex] + this.right[scriptIndex]) / LOCATION_CENTER_DIVISOR,
+                                                          (this.top[scriptIndex] + this.bottom[scriptIndex]) / LOCATION_CENTER_DIVISOR,
+                                                          instructionLimit);
             }
         } else {
-            this.assignOrder(ghost, ScrOrderIds.NUKE_PAINT, null, positionX, positionY);
+            this.game.getComputerOrders().assignOrder(ghost, ScrOrders.NUKE_PAINT, null, positionX, positionY, instructionLimit);
         }
 
         Unit missile = silo.getSiloNuke();
@@ -415,7 +398,7 @@ final class ComputerScripts {
      *
      * @throws NullPointerException if the world was built without game data
      */
-    private void issueSpellOrderAtLocationCenter(int scriptIndex, int casterType, int technology, int orderType) {
+    private void issueSpellOrderAtLocationCenter(int scriptIndex, int casterType, int technology, @NotNull OrderType orderType, int instructionLimit) {
         int energy = this.game.requireGameData().getTechTypes().getEnergyCost(technology);
         Unit caster = this.findCaster(this.owners[scriptIndex], casterType, energy);
 
@@ -426,7 +409,7 @@ final class ComputerScripts {
         int positionX = this.left[scriptIndex] + (this.right[scriptIndex] - this.left[scriptIndex]) / LOCATION_CENTER_DIVISOR;
         int positionY = this.top[scriptIndex] + (this.bottom[scriptIndex] - this.top[scriptIndex]) / LOCATION_CENTER_DIVISOR;
 
-        this.assignOrder(caster, orderType, null, positionX, positionY);
+        this.game.getComputerOrders().assignOrder(caster, orderType, null, positionX, positionY, instructionLimit);
     }
 
     /**
@@ -2115,7 +2098,7 @@ final class ComputerScripts {
                                       int owner,
                                       boolean expansion,
                                       int instructionLimit) {
-        this.issuePatrolOrders(phase, index);
+        this.issuePatrolOrders(phase, index, instructionLimit);
 
         return true;
     }
@@ -2153,7 +2136,7 @@ final class ComputerScripts {
                                           int owner,
                                           boolean expansion,
                                           int instructionLimit) {
-        this.issueEnterTransportOrders(index);
+        this.issueEnterTransportOrders(index, instructionLimit);
 
         return true;
     }
@@ -2167,7 +2150,7 @@ final class ComputerScripts {
                                          int owner,
                                          boolean expansion,
                                          int instructionLimit) {
-        this.issueUnloadTransportOrders(index);
+        this.issueUnloadTransportOrders(index, instructionLimit);
 
         return true;
     }
@@ -2181,7 +2164,7 @@ final class ComputerScripts {
                                                    int owner,
                                                    boolean expansion,
                                                    int instructionLimit) {
-        this.issueNuclearStrikeOrder(phase, index, true, 0, 0);
+        this.issueNuclearStrikeOrder(phase, index, true, 0, 0, instructionLimit);
 
         return true;
     }
@@ -2198,7 +2181,7 @@ final class ComputerScripts {
         int positionX = this.readWord(expansion, index);
         int positionY = this.readWord(expansion, index);
 
-        this.issueNuclearStrikeOrder(phase, index, false, positionX, positionY);
+        this.issueNuclearStrikeOrder(phase, index, false, positionX, positionY, instructionLimit);
 
         return true;
     }
@@ -2404,7 +2387,7 @@ final class ComputerScripts {
                                        int instructionLimit) {
         for (Unit unit : this.game.getComputerTerrain().collectRectangle(this.left[index], this.top[index], this.right[index], this.bottom[index])) {
             if (unit.getOwnerIndex() == owner) {
-                this.assignOrder(unit, ScrOrderIds.JUNK_YARD_DOG, null, 0, 0);
+                this.game.getComputerOrders().assignOrder(unit, ScrOrders.JUNK_YARD_DOG, instructionLimit);
             }
         }
 
@@ -2420,7 +2403,9 @@ final class ComputerScripts {
                                          int owner,
                                          boolean expansion,
                                          int instructionLimit) {
-        this.issueSpellOrderAtLocationCenter(index, ScrUnitIds.PROTOSS_CORSAIR, ScrTechIds.DISRUPTION_WEB, ScrOrderIds.CAST_DISRUPTION_WEB);
+        this.issueSpellOrderAtLocationCenter(index,
+                                             ScrUnitIds.PROTOSS_CORSAIR, ScrTechIds.DISRUPTION_WEB, ScrOrders.CAST_DISRUPTION_WEB,
+                                             instructionLimit);
 
         return true;
     }
@@ -2434,7 +2419,7 @@ final class ComputerScripts {
                                           int owner,
                                           boolean expansion,
                                           int instructionLimit) {
-        this.issueSpellOrderAtLocationCenter(index, ScrUnitIds.PROTOSS_ARBITER, ScrTechIds.RECALL, ScrOrderIds.CAST_RECALL);
+        this.issueSpellOrderAtLocationCenter(index, ScrUnitIds.PROTOSS_ARBITER, ScrTechIds.RECALL, ScrOrders.CAST_RECALL, instructionLimit);
 
         return true;
     }

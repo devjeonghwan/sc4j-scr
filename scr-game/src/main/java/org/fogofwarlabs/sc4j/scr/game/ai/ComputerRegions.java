@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.game.ai;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
+import org.fogofwarlabs.sc4j.scr.content.ScrOrders;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
@@ -1647,7 +1648,7 @@ final class ComputerRegions {
             if ((unit.getStatus() & UnitStatusFlags.BURROWED) != 0) {
                 this.game.getComputerOrders().unburrowToAttack(unit, phase.getInstructionLimit());
             } else if (orderTarget == null) {
-                phase.issueOrder(unit, ScrOrderIds.COMPUTER_AI);
+                phase.assignOrder(unit, ScrOrders.COMPUTER_AI);
             }
         }
     }

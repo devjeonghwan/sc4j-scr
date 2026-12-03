@@ -1,7 +1,9 @@
 package org.fogofwarlabs.sc4j.scr.game.ai;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
+import org.fogofwarlabs.sc4j.scr.content.ScrOrders;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
@@ -806,13 +808,13 @@ public final class ComputerPlayerPhase {
     }
 
     /**
-     * Issues an order with the current update's instruction budget.
+     * Gives a unit an order with no target and the current update's instruction budget ({@link ComputerOrders#assignOrder(Unit, OrderType, int)}).
      *
-     * @param unit            the receiving unit
-     * @param orderIdentifier the order BYTE
+     * @param unit      the receiving unit
+     * @param orderType the order type
      */
-    void issueOrder(@NotNull Unit unit, int orderIdentifier) {
-        this.game.getOrders().issueUntargeted(unit, orderIdentifier, this.instructionLimit);
+    void assignOrder(@NotNull Unit unit, @NotNull OrderType orderType) {
+        this.game.getComputerOrders().assignOrder(unit, orderType, this.instructionLimit);
     }
 
     /**
@@ -1786,7 +1788,7 @@ public final class ComputerPlayerPhase {
 
         if ((depotType == ScrUnitIds.ZERG_HATCHERY || depotType == ScrUnitIds.ZERG_LAIR || depotType == ScrUnitIds.ZERG_HIVE) &&
             (unit.getStatus() & UnitStatusFlags.COMPLETED) != 0) {
-            this.game.getOrders().issueUntargeted(unit, ScrOrderIds.COMPUTER_AI, instructionLimit);
+            this.game.getComputerOrders().assignOrder(unit, ScrOrders.COMPUTER_AI, instructionLimit);
             ScrOrderSystem.setSecondaryOrder(unit, ScrOrderIds.SPREAD_CREEP);
         }
 
@@ -2565,7 +2567,7 @@ public final class ComputerPlayerPhase {
             }
 
             this.removeUnit(unit, false);
-            this.game.getOrders().issueUntargeted(unit, ScrOrderIds.RESCUE_PASSIVE, instructionLimit);
+            this.game.getComputerOrders().assignOrder(unit, ScrOrders.RESCUE_PASSIVE, instructionLimit);
             unit.setComputerRecord(null);
         }
     }
