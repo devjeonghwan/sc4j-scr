@@ -176,8 +176,8 @@ final class NativeCommandTable {
         ReplayCommandCodec<ReplayRawCommand> raw = ReplayRawCommand.CODEC;
         ScrCommandType.Dispatch dispatch = ScrCommandType.Dispatch.SELECTION;
 
-        register(registry, ReplayBuildCommand.CODEC, dispatch, (game, commandPlayer, command) -> {
-            game.getUnitCommands().build(commandPlayer, command.getOrder(), command.getUnitType(), command.getTileX(), command.getTileY(),
+        registerWithRequest(registry, ReplayBuildCommand.CODEC, dispatch, (game, request, command) -> {
+            game.getUnitCommands().build(request, command.getOrder(), command.getUnitType(), command.getTileX(), command.getTileY(),
                                          this.instructionLimit);
         }, ReplayCommandIds.BUILD);
         register(registry,

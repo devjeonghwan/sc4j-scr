@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.game.ai;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
+import org.fogofwarlabs.sc4j.scr.content.ScrOrders;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUpgradeIds;
@@ -1133,7 +1134,7 @@ public final class ComputerTowns {
                 (unit.getStatus() & UnitStatusFlags.LOADED) != 0) {
                 record.lastUpdateClock = now;
             } else if (Integer.compareUnsigned(now - record.lastUpdateClock, WORKER_IDLE_LIMIT) >= 0) {
-                phase.issueOrder(unit, ScrOrderIds.COMPUTER_AI);
+                phase.assignOrder(unit, ScrOrders.COMPUTER_AI);
 
                 record.workerDelay     = WORKER_RETRY_DELAY;
                 record.workerState     = (record.workerState + 1) & BYTE_MASK;

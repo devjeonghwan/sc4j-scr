@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.game.ai;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
+import org.fogofwarlabs.sc4j.scr.content.ScrOrders;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUpgradeIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrWeaponIds;
@@ -1699,13 +1700,9 @@ public final class ComputerAttack {
         } else {
             Sprite target = best.requireSprite();
 
-            this.game.getOrders().issue(unit,
-                                        ScrOrderIds.MOVE,
-                                        null,
-                                        (short) target.getX(), (short) target.getY(),
-                                        ScrUnitIds.NONE,
-                                        false,
-                                        phase.getInstructionLimit());
+            this.game.getComputerOrders().assignOrder(unit, ScrOrders.MOVE,
+                                                      null, (short) target.getX(), (short) target.getY(),
+                                                      phase.getInstructionLimit());
         }
 
         phase.removeUnit(unit, false);

@@ -16,8 +16,10 @@ import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.game.ability.TwoUnitGameScenario;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameFrameScenario;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
+import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
+import org.fogofwarlabs.sc4j.scr.game.test.RunningGameScenario;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitStatusFlags;
@@ -30,8 +32,8 @@ import java.io.IOException;
 /**
  * Checks that the SC:R construction system serves the native build orders: the construction checks of the native build command, an order of a
  * preview request that only checks, the add-on order of a building with its add-on and building sites and its target at the building's
- * footprint, the construction type and building of a worker's build order and of a building's add-on order, and the construction time of a
- * building.
+ * footprint, the add-on the building then places in a running game, the construction type and building of a worker's build order and of a
+ * building's add-on order, and the construction time of a building.
  */
 @RequiresInstallation
 final class ScrConstructionSystemTest {
@@ -59,6 +61,16 @@ final class ScrConstructionSystemTest {
      * The divisor of a placement box size that gives the distance from the box's center to its first edge.
      */
     private static final int CENTER_DIVISOR = 2;
+    /**
+     * The first tile of the Factory's footprint in the running game: a free site, with a free add-on site, that the human player explored above its
+     * Command Center.
+     */
+    private static final int RUNNING_FACTORY_TILE_X = 8;
+    private static final int RUNNING_FACTORY_TILE_Y = 64;
+    /**
+     * The most frames the running game runs until the Factory places its add-on.
+     */
+    private static final int PLACEMENT_FRAMES = 30;
 
     /**
      * Empties the build queue of a scenario unit, as a new native unit has it.
@@ -233,6 +245,62 @@ final class ScrConstructionSystemTest {
             Assertions.assertEquals(factoryY, factory.getOrderTargetY());
             Assertions.assertSame(ScrUnits.TERRAN_MACHINE_SHOP, construction.getConstructionType(factory));
             Assertions.assertEquals(RICH_AMOUNT, player.getMinerals(), "the cost is spent when the add-on is placed");
+        }
+    }
+
+    @Test
+    void order_construction_should_have_the_building_place_its_add_on_when_the_frames_run() throws IOException {
+        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+            ReplayRuntime runtime = RunningGameScenario.start(data);
+            Game game = runtime.getGame();
+            ScrUnitTypeView units = data.getUnitTypes();
+            int factoryX = RUNNING_FACTORY_TILE_X * TerrainTileset.TILE_SIZE + units.getPlacementWidth(ScrUnitIds.TERRAN_FACTORY) / CENTER_DIVISOR;
+            int factoryY = RUNNING_FACTORY_TILE_Y * TerrainTileset.TILE_SIZE + units.getPlacementHeight(ScrUnitIds.TERRAN_FACTORY) / CENTER_DIVISOR;
+            Unit[] created = new Unit[1];
+
+            RunningGameScenario.runInCommandDispatch(runtime, () -> {
+                created[0] = RunningGameScenario.createUnit(game, ScrUnitIds.TERRAN_FACTORY, factoryX, factoryY, RunningGameScenario.HUMAN);
+            });
+
+            Unit factory = created[0];
+            ConstructionSystem construction = game.getEngineGame().getSystem(ConstructionSystem.KEY);
+            Player player = game.getPlayerTable().requirePlayer(RunningGameScenario.HUMAN);
+            ActionRequest request = ActionRequest.of(game.getEngineGame().getPlayer(RunningGameScenario.HUMAN));
+            AttachedFootprint attached = construction.getPlacementRules().findAttachedFootprint(factory, ScrUnits.TERRAN_MACHINE_SHOP);
+            ActionVerdict[] verdict = new ActionVerdict[1];
+
+            Assertions.assertNotNull(attached);
+            Assertions.assertEquals(factoryX, factory.getPositionX());
+            Assertions.assertEquals(factoryY, factory.getPositionY());
+
+            int addonX = factoryX - attached.getOffsetX();
+            int addonY = factoryY - attached.getOffsetY();
+
+            RunningGameScenario.runInCommandDispatch(runtime, () -> {
+                player.setMinerals(RICH_AMOUNT);
+                player.setGas(RICH_AMOUNT);
+                verdict[0] = construction.orderConstruction(request, factory, ScrUnits.TERRAN_MACHINE_SHOP, addonX, addonY);
+            });
+
+            Assertions.assertSame(ActionVerdict.ALLOWED, verdict[0]);
+            Assertions.assertEquals(ScrOrderIds.PLACE_ADDON, factory.getPrimaryOrder());
+
+            for (int frame = 0; frame < PLACEMENT_FRAMES && factory.getSecondaryOrder() != ScrOrderIds.BUILD_ADDON; frame++) {
+                Assertions.assertTrue(runtime.step(0, game.getCurrentFrame() * runtime.getFrameDuration()));
+            }
+
+            Unit addon = factory.getCurrentBuildUnit();
+
+            Assertions.assertEquals(ScrOrderIds.BUILD_ADDON, factory.getSecondaryOrder(), "the Factory places its add-on");
+            Assertions.assertNotNull(addon);
+            Assertions.assertEquals(ScrUnitIds.TERRAN_MACHINE_SHOP, addon.getUnitId());
+            Assertions.assertEquals(addonX, addon.getPositionX());
+            Assertions.assertEquals(addonY, addon.getPositionY());
+            Assertions.assertEquals(0, addon.getStatus() & UnitStatusFlags.COMPLETED);
+            Assertions.assertSame(addon, construction.getConstructedBuilding(factory));
+            Assertions.assertSame(ScrUnits.TERRAN_MACHINE_SHOP, construction.getConstructionType(factory));
+            Assertions.assertEquals(RICH_AMOUNT - units.getGasCost(ScrUnitIds.TERRAN_MACHINE_SHOP), player.getGas(),
+                                    "the cost is spent when the add-on is placed");
         }
     }
 

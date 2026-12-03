@@ -124,7 +124,7 @@ public final class ScrPlacementRules implements PlacementRules {
      * @param placementSize the placement width or height of the building in pixels
      * @return the pixel coordinate of the footprint center
      */
-    static int toFootprintCenter(int tile, int placementSize) {
+    public static int toFootprintCenter(int tile, int placementSize) {
         return tile * TerrainTileset.TILE_SIZE + placementSize / FOOTPRINT_CENTER_DIVISOR;
     }
 

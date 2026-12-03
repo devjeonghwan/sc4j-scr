@@ -24,6 +24,8 @@ import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTypeFlags;
 import org.fogofwarlabs.sc4j.scr.game.ability.UnitTransport;
 import org.fogofwarlabs.sc4j.scr.game.movement.UnitGroupMovement;
 import org.fogofwarlabs.sc4j.scr.game.production.PlacementResult;
+import org.fogofwarlabs.sc4j.scr.game.production.ScrConstructionSystem;
+import org.fogofwarlabs.sc4j.scr.game.production.ScrPlacementRules;
 import org.fogofwarlabs.sc4j.scr.game.production.ScrRequirementResult;
 import org.fogofwarlabs.sc4j.scr.game.production.ScrRequirementSystem;
 import org.fogofwarlabs.sc4j.scr.game.production.UnitTypeIdentifierUtils;
@@ -61,10 +63,6 @@ public final class UnitCommands {
      * The shift of the vertical component of a packed group destination.
      */
     private static final int POSITION_VERTICAL_SHIFT = Short.SIZE;
-    /**
-     * The divisor of a placement width or height that gives the offset of the footprint center.
-     */
-    private static final int FOOTPRINT_CENTER_DIVISOR = 2;
 
     /**
      * The RightClickAction order state of a unit that has not started moving to the fog target position.
@@ -211,17 +209,6 @@ public final class UnitCommands {
     }
 
     /**
-     * Converts a tile coordinate of a building command to the footprint center of a building along one axis.
-     *
-     * @param tileCoordinate the tile coordinate of the footprint's top or left edge
-     * @param placementSize  the placement width or height of the building in pixels
-     * @return the pixel coordinate of the footprint center
-     */
-    private static int calculateFootprintCenter(int tileCoordinate, int placementSize) {
-        return tileCoordinate * TerrainTileset.TILE_SIZE + placementSize / FOOTPRINT_CENTER_DIVISOR;
-    }
-
-    /**
      * Checks that a request is not a preview: a selection command gives its units their orders and has no check-only form.
      *
      * @param request the request of the command
@@ -293,6 +280,10 @@ public final class UnitCommands {
     private @Nullable UnitGroupMovement groupMovement;
     private boolean commandAccepted;
 
+    private @Nullable ActionRequest constructionRequest;
+    private int constructionOrder;
+    private int constructionInstructionLimit;
+
     /**
      * Creates a {@link UnitCommands} instance for one game.
      *
@@ -324,7 +315,26 @@ public final class UnitCommands {
 
         this.groupMovement   = null;
         this.commandAccepted = false;
+
+        this.constructionRequest          = null;
+        this.constructionOrder            = ScrOrderIds.NOTHING;
+        this.constructionInstructionLimit = 0;
     }
+
+    /**
+     * @return the construction order of the running building command ({@link #isConstructing}), {@link ScrOrderIds#NOTHING} while none runs
+     */
+    public int getConstructionOrder() {
+        return this.constructionOrder;
+    }
+
+    /**
+     * @return the order animation budget of the running building command ({@link #isConstructing}), {@code 0} while none runs
+     */
+    public int getConstructionInstructionLimit() {
+        return this.constructionInstructionLimit;
+    }
+
 
     /**
      * Checks whether a unit is a transport ({@link UnitQueries#isTransport}) that can load a target unit ({@link UnitTransport#canLoad}): a
@@ -340,21 +350,28 @@ public final class UnitCommands {
     }
 
     /**
-     * Validates a building command of the single selected builder and converts its tile coordinates to a footprint center: landing, Nydus exit and
-     * flag beacon orders are issued directly, the other construction orders place the building (for an add-on, at the parent site derived from the
-     * add-on position). A failing site shows its placement text.
+     * Validates a building command of the single selected builder of the request's player: landing, Nydus exit and flag beacon orders are issued
+     * at the site directly. The other construction orders go through the player actions ({@link PlayerActions#build}) with the command's request
+     * at the footprint center of the tiles, and while the command runs ({@link #isConstructing}) the construction system gives them in the
+     * command's form with the command's order and instruction limit ({@link ScrConstructionSystem#orderConstruction(Unit, int, int, int, int, int)}).
+     * A builder without engine owner or a building type without engine type, such as an added unit type, takes the construction in the command's
+     * form directly.
      *
-     * @param owner            the command player
+     * @param request          the request of the command
      * @param orderId          the construction order
      * @param unitType         the requested building type
      * @param tileX            the unsigned horizontal tile coordinate
      * @param tileY            the unsigned vertical tile coordinate
      * @param instructionLimit the order animation budget
      * @return {@code true} if the selected builder accepts the command, {@code false} otherwise
-     * @throws UnsupportedOperationException if the selection storage is missing
+     * @throws IllegalArgumentException      if the request is a preview
+     * @throws UnsupportedOperationException if the selection storage is missing or the command's order is not a construction order
      * @throws NullPointerException          if the world was built without game data
      */
-    public boolean build(int owner, int orderId, int unitType, int tileX, int tileY, int instructionLimit) {
+    public boolean build(@NotNull ActionRequest request, int orderId, int unitType, int tileX, int tileY, int instructionLimit) {
+        requireExecution(request);
+
+        int owner = request.getPlayer().getIndex();
         UnitSelection selection = this.game.requireSelection();
         Unit builder = selection.getSelectedUnit(owner, 0);
 
@@ -384,34 +401,29 @@ public final class UnitCommands {
             return true;
         }
 
-        int builderType = builder.getUnitId();
-        ScrUnitTypeView unitTypes = this.game.requireGameData().getUnitTypes();
+        TypeRegistry<UnitType> types = this.game.getEngineGame().getContent().getDefinition().getTypes(UnitType.KIND);
+        UnitType type = UnitTypeIdentifierUtils.findUnitType(types, unitType);
 
-        if ((unitTypes.getFlags(unitType) & UnitTypeFlags.ADDON) != 0) {
-            // Both the add-on site and the parent site derived from the add-on position must permit placement; the parent
-            // site becomes the PlaceAddon target.
-            int addonX = calculateFootprintCenter(tileX, unitTypes.getPlacementWidth(unitType));
-            int addonY = calculateFootprintCenter(tileY, unitTypes.getPlacementHeight(unitType));
-
-            if (this.checkCommandSite(builder, owner, unitType, addonX, addonY)) {
-                int builderX = calculateFootprintCenter(tileX, unitTypes.getPlacementWidth(builderType)) -
-                               unitTypes.getAddonHorizontalOffset(unitType) / TerrainTileset.TILE_SIZE * TerrainTileset.TILE_SIZE;
-                int builderY = calculateFootprintCenter(tileY, unitTypes.getPlacementHeight(builderType)) -
-                               unitTypes.getAddonVerticalOffset(unitType) / TerrainTileset.TILE_SIZE * TerrainTileset.TILE_SIZE;
-
-                if (this.checkCommandSite(builder, owner, builderType, builderX, builderY)) {
-                    this.game.getUnitConstruction().place(builder, orderId, unitType, builderX, builderY, instructionLimit);
-                }
-            }
+        if (type == null || builder.getOwner() == null) {
+            ScrConstructionSystem.of(this.game.getEngineGame()).orderConstruction(builder, orderId, unitType, tileX, tileY, instructionLimit);
 
             return true;
         }
 
-        int positionX = calculateFootprintCenter(tileX, unitTypes.getPlacementWidth(unitType));
-        int positionY = calculateFootprintCenter(tileY, unitTypes.getPlacementHeight(unitType));
+        ScrUnitTypeView unitTypes = this.game.requireGameData().getUnitTypes();
+        int positionX = ScrPlacementRules.toFootprintCenter(tileX, unitTypes.getPlacementWidth(unitType));
+        int positionY = ScrPlacementRules.toFootprintCenter(tileY, unitTypes.getPlacementHeight(unitType));
 
-        if (this.checkCommandSite(builder, owner, unitType, positionX, positionY)) {
-            this.game.getUnitConstruction().place(builder, orderId, unitType, positionX, positionY, instructionLimit);
+        this.constructionRequest          = request;
+        this.constructionOrder            = orderId;
+        this.constructionInstructionLimit = instructionLimit;
+
+        try {
+            this.game.getEngineGame().getPlayerActions().build(request, builder, type, positionX, positionY);
+        } finally {
+            this.constructionRequest          = null;
+            this.constructionOrder            = ScrOrderIds.NOTHING;
+            this.constructionInstructionLimit = 0;
         }
 
         return true;
@@ -784,6 +796,18 @@ public final class UnitCommands {
         this.game.getOrders().finishOrder(unit, instructionLimit);
     }
 
+
+    /**
+     * Checks whether a request is the request of the building command that orders its construction now: the construction system gives the
+     * construction of that request in the command's form, with the command's order ({@link #getConstructionOrder}) and instruction limit
+     * ({@link #getConstructionInstructionLimit}). A preview request never is.
+     *
+     * @param request the request of a construction
+     * @return {@code true} if the request is the running building command's, {@code false} otherwise
+     */
+    public boolean isConstructing(@NotNull ActionRequest request) {
+        return this.constructionRequest == request;
+    }
 
     /**
      * Checks whether a request is the request of the selection command that gives its units their orders now: the order system gives the
@@ -1284,7 +1308,8 @@ public final class UnitCommands {
 
     /**
      * Issues a building order that places no building (landing, Nydus exit or flag beacon) at the footprint center of its tile coordinates when the
-     * command site permits it.
+     * native placement test permits the site, with the builder as the builder and the command player as the owner, undetected units and the units
+     * on fogged tiles not counted; a failing placement code shows its text on the command player's status line, without a sound.
      *
      * @param builder          the single selected builder
      * @param owner            the command player
@@ -1297,35 +1322,17 @@ public final class UnitCommands {
      */
     private void issueAtCommandSite(@NotNull Unit builder, int owner, int orderId, int unitType, int tileX, int tileY, int instructionLimit) {
         ScrUnitTypeView unitTypes = this.game.requireGameData().getUnitTypes();
-        int positionX = calculateFootprintCenter(tileX, unitTypes.getPlacementWidth(unitType));
-        int positionY = calculateFootprintCenter(tileY, unitTypes.getPlacementHeight(unitType));
-
-        if (this.checkCommandSite(builder, owner, unitType, positionX, positionY)) {
-            this.game.getOrders().issue(builder, orderId, null, positionX, positionY, ScrUnitIds.NONE, false, instructionLimit);
-        }
-    }
-
-    /**
-     * Checks a building command site after the order check: a failing placement code shows its text on the command player's status line, without a
-     * sound.
-     *
-     * @param builder   the single selected builder
-     * @param owner     the command player
-     * @param unitType  the building type placed at the site
-     * @param positionX the horizontal pixel coordinate of the footprint center
-     * @param positionY the vertical pixel coordinate of the footprint center
-     * @return {@code true} if the site permits the building, {@code false} otherwise
-     */
-    private boolean checkCommandSite(@NotNull Unit builder, int owner, int unitType, int positionX, int positionY) {
+        int positionX = ScrPlacementRules.toFootprintCenter(tileX, unitTypes.getPlacementWidth(unitType));
+        int positionY = ScrPlacementRules.toFootprintCenter(tileY, unitTypes.getPlacementHeight(unitType));
         int code = this.game.getUnitPlacement().getPlacementCode(builder, builder, owner, unitType, positionX, positionY, false, false);
 
-        if (code == PlacementResult.VALID) {
-            return true;
+        if (code != PlacementResult.VALID) {
+            this.game.getInterfaceLink().getCommandErrorEvents().raiseStatusText(owner, PlacementResult.getMessageId(code));
+
+            return;
         }
 
-        this.game.getInterfaceLink().getCommandErrorEvents().raiseStatusText(owner, PlacementResult.getMessageId(code));
-
-        return false;
+        this.game.getOrders().issue(builder, orderId, null, positionX, positionY, ScrUnitIds.NONE, false, instructionLimit);
     }
 
     /**

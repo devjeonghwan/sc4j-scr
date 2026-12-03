@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.game.ai;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
+import org.fogofwarlabs.sc4j.scr.content.ScrOrders;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrWeaponIds;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
@@ -391,7 +392,7 @@ public final class ComputerMilitary {
                 return;
             }
 
-            this.game.getOrders().issueUntargeted(unit, ScrOrderIds.UNSIEGING, instructionLimit);
+            this.game.getComputerOrders().assignOrder(unit, ScrOrders.UNSIEGING, instructionLimit);
 
             unsieging = true;
         }
@@ -459,7 +460,7 @@ public final class ComputerMilitary {
                 return;
             }
 
-            this.game.getOrders().issue(unit, order, null, positionX, positionY, ScrUnitIds.NONE, false, instructionLimit);
+            this.game.getComputerOrders().assignOrder(unit, ScrOrders.get(order), null, positionX, positionY, instructionLimit);
 
             return;
         }
@@ -467,7 +468,7 @@ public final class ComputerMilitary {
         if ((status & UnitStatusFlags.BURROWED) != 0) {
             this.game.getComputerOrders().unburrowToAttack(unit, instructionLimit);
         } else if (unit.getOrderTargetUnit() == null) {
-            this.game.getOrders().issueUntargeted(unit, ScrOrderIds.COMPUTER_AI, instructionLimit);
+            this.game.getComputerOrders().assignOrder(unit, ScrOrders.COMPUTER_AI, instructionLimit);
         }
     }
 
@@ -852,7 +853,7 @@ public final class ComputerMilitary {
                         phase.removeUnit(reused, false);
 
                         refillGuard(guard, reused);
-                        this.game.getOrders().issueUntargeted(reused, ScrOrderIds.COMPUTER_AI, instructionLimit);
+                        this.game.getComputerOrders().assignOrder(reused, ScrOrders.COMPUTER_AI, instructionLimit);
                     } else {
                         this.requestGuard(player, regions, guard);
 
@@ -915,13 +916,7 @@ public final class ComputerMilitary {
 
                 Sprite sprite = bunker.requireSprite();
 
-                this.game.getOrders().issue(unit,
-                                            ScrOrderIds.ENTER_TRANSPORT,
-                                            bunker,
-                                            sprite.getX(), sprite.getY(),
-                                            ScrUnitIds.NONE,
-                                            false,
-                                            instructionLimit);
+                this.game.getComputerOrders().assignOrder(unit, ScrOrders.ENTER_TRANSPORT, bunker, sprite.getX(), sprite.getY(), instructionLimit);
 
                 return;
             }
@@ -1292,13 +1287,9 @@ public final class ComputerMilitary {
 
             Sprite sprite = bunker.requireSprite();
 
-            this.game.getOrders().issue(unit,
-                                        ScrOrderIds.ENTER_TRANSPORT,
-                                        bunker,
-                                        sprite.getX(), sprite.getY(),
-                                        ScrUnitIds.NONE,
-                                        false,
-                                        phase.getInstructionLimit());
+            this.game.getComputerOrders().assignOrder(unit, ScrOrders.ENTER_TRANSPORT,
+                                                      bunker, sprite.getX(), sprite.getY(),
+                                                      phase.getInstructionLimit());
         }
     }
 
