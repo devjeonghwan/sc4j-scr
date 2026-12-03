@@ -1,8 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.world;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.scr.content.ScrAddedGraphics;
-import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.render.ClassicSceneRenderer;
@@ -95,17 +93,15 @@ public final class WorldSkin {
     /**
      * Returns the classic scene backend for the renderer, creating it again for the loaded map when the renderer changed.
      *
-     * @param renderer      the world renderer in use
-     * @param storage       the game data storage the backend reads its images from
-     * @param addedGraphics the added graphics of the game, whose images the backend reads from the mod files
-     * @param tileset       the loaded map's tileset
+     * @param renderer  the world renderer in use
+     * @param resources the game's resources, which the backend reads its images from (with the images the mods add)
+     * @param tileset   the loaded map's tileset
      * @return the classic scene backend
      */
-    public @NotNull ClassicSceneRenderer prepareClassicScene(@NotNull WorldRenderer renderer, @NotNull CascStorage storage,
-                                                             @NotNull ScrAddedGraphics addedGraphics, int tileset) {
+    public @NotNull ClassicSceneRenderer prepareClassicScene(@NotNull WorldRenderer renderer, @NotNull ScrResourceProvider resources, int tileset) {
         if (this.classicScene == null || !this.classicScene.isDrawingWith(renderer)) {
             this.closeClassicScene();
-            this.classicScene = new ClassicSceneRenderer(renderer, ScrResourceProvider.borrow(storage, addedGraphics), tileset);
+            this.classicScene = new ClassicSceneRenderer(renderer, resources, tileset);
         }
 
         return this.classicScene;

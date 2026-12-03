@@ -100,7 +100,6 @@ public final class ClientContext implements AutoCloseable {
                                               @NotNull BeaconLinkAccess beaconLink, @NotNull ScrTextPresenter textPresenter,
                                               @NotNull ReleaseStatus releaseStatus) throws IOException {
         ScrResourceProvider resources = installation.getResources();
-        CascStorage storage = installation.getStorage();
         InterfaceRenderer renderer = null;
         InterfaceFonts gameFonts = null;
         InterfaceFonts glueFonts = null;
@@ -112,7 +111,7 @@ public final class ClientContext implements AutoCloseable {
 
             renderer.setTextFonts(gameFonts);
 
-            return new ClientContext(platform, installLayout, installation, renderer, gameFonts, glueFonts, new GameCursor(storage, renderer),
+            return new ClientContext(platform, installLayout, installation, renderer, gameFonts, glueFonts, new GameCursor(resources, renderer),
                                      layers, surface, audio, beaconLink, textPresenter, releaseStatus);
         } catch (IOException | RuntimeException exception) {
             if (glueFonts != null) {
@@ -670,7 +669,7 @@ public final class ClientContext implements AutoCloseable {
         PortraitTables tables = this.portraitTables;
 
         if (tables == null) {
-            tables              = PortraitTables.load(this.getStorage());
+            tables              = PortraitTables.load(this.getGameData());
             this.portraitTables = tables;
         }
 
@@ -687,7 +686,7 @@ public final class ClientContext implements AutoCloseable {
         ObserverProduction production = this.observerProduction;
 
         if (production == null) {
-            production              = ObserverProduction.load(this.getStorage());
+            production              = ObserverProduction.load(this.getResources());
             this.observerProduction = production;
         }
 

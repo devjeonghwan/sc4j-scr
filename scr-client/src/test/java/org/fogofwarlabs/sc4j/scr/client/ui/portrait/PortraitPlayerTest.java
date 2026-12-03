@@ -10,6 +10,7 @@ import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.PortdataDat;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrModFiles;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrModPortrait;
+import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -65,8 +66,8 @@ final class PortraitPlayerTest {
 
         Assertions.assertEquals(PortdataDat.PORTRAIT_COUNT, portrait);
 
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath())) {
-            PortraitPlayer player = new PortraitPlayer(storage, PortraitTables.load(storage), decoder);
+        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath()); GameData gameData = GameData.load(storage)) {
+            PortraitPlayer player = new PortraitPlayer(storage, PortraitTables.load(gameData), decoder);
             Object unit = new Object();
 
             player.setAddedGraphics(added);

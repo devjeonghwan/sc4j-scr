@@ -14,19 +14,23 @@ import org.fogofwarlabs.sc4j.engine.content.type.VisualType;
 import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceTypes;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.scr.content.*;
 import org.fogofwarlabs.sc4j.scr.content.load.ScrContentImporter;
+import org.fogofwarlabs.sc4j.scr.content.table.ScrDatBindingUtils;
 import org.fogofwarlabs.sc4j.scr.content.table.ScrDatKind;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.DatTable;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.ImagesDat;
+import org.fogofwarlabs.sc4j.scr.data.format.dat.PortdataDat;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.UnitsDat;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.WeaponsDat;
 import org.fogofwarlabs.sc4j.scr.data.format.image.ImageFileWriterUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.text.TblFile;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
+import org.fogofwarlabs.sc4j.scr.data.type.PortraitTypeTable;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.ImageIds;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitGroupFlags;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTypeFlags;
@@ -44,8 +48,9 @@ import java.util.HexFormat;
 import java.util.List;
 
 /**
- * Checks installed game data loading: console textures, image and unit tables, image file lookups, special overlay offsets, table copies, the
- * files one game copy is given, the registration of its content in a run's game definition and the sprite sheet every image names.
+ * Checks installed game data loading: console textures, image, unit and portrait tables, image file lookups, special overlay offsets, table
+ * copies and the content they start from, the files one game copy is given, the registration of its content in a run's game definition and the
+ * sprite sheet every image names.
  */
 @RequiresInstallation
 final class GameDataTest {
@@ -149,6 +154,32 @@ final class GameDataTest {
         } catch (UnsupportedOperationException | IndexOutOfBoundsException exception) {
             return null;
         }
+    }
+
+    /**
+     * Writes the installed values of every DAT table into a content through tables bound over it, field by field.
+     */
+    private static void writeInstalledValues(@NotNull GameData installed, @NotNull GameContent content) {
+        DatTable[] tables = {
+                installed.getUnits(), installed.getWeapons(), installed.getFlingy(), installed.getSprites(), installed.getImages(),
+                installed.getUpgrades(), installed.getTechdata(), installed.getOrders(), installed.getSfxdata()
+        };
+        ScrDatKind[] kinds = {
+                ScrDatKind.UNITS, ScrDatKind.WEAPONS, ScrDatKind.FLINGY, ScrDatKind.SPRITES, ScrDatKind.IMAGES,
+                ScrDatKind.UPGRADES, ScrDatKind.TECHDATA, ScrDatKind.ORDERS, ScrDatKind.SOUNDS
+        };
+
+        for (int index = 0; index < tables.length; index++) {
+            ScrDatBindingUtils.bind(kinds[index], content, tables[index]).copyValuesFrom(tables[index]);
+        }
+    }
+
+    private static long hash(@NotNull GameContent content) {
+        StateHash hash = new StateHash();
+
+        content.contributeStateHash(hash);
+
+        return hash.getValue();
     }
 
 
@@ -387,6 +418,55 @@ final class GameDataTest {
             Assertions.assertEquals(damage, installed.getWeaponTypes().getDamageAmount(0));
             Assertions.assertEquals(hitPoints + GAME_COPY_HIT_POINT_INCREASE, first.getUnitTypes().getHitPoints(marine));
             Assertions.assertEquals(damage, first.getWeaponTypes().getDamageAmount(0));
+        }
+    }
+
+    @Test
+    void create_game_copy_should_hold_the_content_that_the_installed_tables_write() throws IOException {
+        try (GameData installed = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+            ContentDefinition definition = installed.getGameDefinition().getContentDefinition();
+            GameContent copied = GameContent.create(definition, ScrContentImporter.PLAYER_COUNT);
+            GameContent written = GameContent.create(definition, ScrContentImporter.PLAYER_COUNT);
+
+            installed.createGameCopy(copied);
+            writeInstalledValues(installed, written);
+
+            Assertions.assertEquals(hash(written), hash(copied));
+        }
+    }
+
+    @Test
+    void create_game_copy_should_start_with_the_base_values_when_the_base_is_a_game_copy() throws IOException {
+        try (GameData installed = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+            int marine = ScrUnitIds.TERRAN_MARINE;
+            int hitPoints = installed.getUnitTypes().getHitPoints(marine);
+            GameData game = installed.createGameCopy();
+
+            game.getUnits().set(UnitsDat.HIT_POINTS, marine, hitPoints + GAME_COPY_HIT_POINT_INCREASE);
+
+            GameData copy = game.createGameCopy();
+
+            Assertions.assertEquals(hitPoints + GAME_COPY_HIT_POINT_INCREASE, copy.getUnitTypes().getHitPoints(marine));
+            Assertions.assertEquals(hitPoints, installed.createGameCopy().getUnitTypes().getHitPoints(marine));
+        }
+    }
+
+    @Test
+    void get_portrait_types_should_read_the_portrait_tables_once_for_the_installed_data_and_its_copies() throws IOException {
+        try (GameData installed = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+            PortraitTypeTable portraits = installed.getPortraitTypes();
+            TblFile paths = installed.getPortraitPaths();
+            GameData copy = installed.createGameCopy();
+
+            Assertions.assertEquals(PortdataDat.PORTRAIT_COUNT, portraits.getCount());
+            Assertions.assertSame(portraits, installed.getPortraitTypes());
+            Assertions.assertSame(portraits, copy.getPortraitTypes());
+            Assertions.assertSame(paths, copy.getPortraitPaths());
+
+            for (int portrait = 0; portrait < portraits.getCount(); portrait++) {
+                Assertions.assertTrue(portraits.getIdleDirectory(portrait) <= paths.getStringCount(), "portrait " + portrait);
+                Assertions.assertTrue(portraits.getTalkingDirectory(portrait) <= paths.getStringCount(), "portrait " + portrait);
+            }
         }
     }
 

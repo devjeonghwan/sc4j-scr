@@ -5,7 +5,7 @@ import org.fogofwarlabs.sc4j.scr.client.ui.status.StatusPanel;
 import org.fogofwarlabs.sc4j.scr.client.world.ScrGameView;
 import org.fogofwarlabs.sc4j.scr.content.ScrTechIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUpgradeIds;
-import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
+import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrTechTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUpgradeTypeView;
@@ -118,12 +118,12 @@ public final class ObserverProduction {
     /**
      * Creates an {@link ObserverProduction} instance from the page's icon tables.
      *
-     * @param storage the installed game storage
+     * @param resources the installation's resources
      * @return the created {@link ObserverProduction} instance
      * @throws IOException if the page script cannot be read
      */
-    public static @NotNull ObserverProduction load(@NotNull CascStorage storage) throws IOException {
-        String script = new String(storage.readFile("webui/dist/ObserverPanel2/ObserverPanel2.js"), StandardCharsets.UTF_8);
+    public static @NotNull ObserverProduction load(@NotNull ScrResourceProvider resources) throws IOException {
+        String script = new String(resources.readFile("webui/dist/ObserverPanel2/ObserverPanel2.js"), StandardCharsets.UTF_8);
         ObserverProduction production = new ObserverProduction();
         Matcher actions = ACTION.matcher(readSection(script, "Actions={"));
 

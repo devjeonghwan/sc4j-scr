@@ -22,6 +22,7 @@ import org.fogofwarlabs.sc4j.scr.client.ui.text.ShownTextUtils;
 import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.GameLocaleUtils;
 import org.fogofwarlabs.sc4j.scr.game.presentation.InterfaceTimers;
+import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.net.lan.LanClient;
 import org.fogofwarlabs.sc4j.scr.render.ui.InterfaceAssets;
 import org.jetbrains.annotations.NotNull;
@@ -229,6 +230,13 @@ public final class GlueContext {
      */
     public @NotNull PortraitTables getPortraitTables() throws IOException {
         return this.client.getPortraitTables();
+    }
+
+    /**
+     * @return the client's installed game data, whose unit types the briefing and the map previews read
+     */
+    public @NotNull GameData getGameData() {
+        return this.client.getGameData();
     }
 
     /**

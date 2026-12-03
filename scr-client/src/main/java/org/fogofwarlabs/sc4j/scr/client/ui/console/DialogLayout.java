@@ -3,11 +3,10 @@ package org.fogofwarlabs.sc4j.scr.client.ui.console;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
 import org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogDefinition;
-import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
+import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlKinds;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogControlUtils;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogFormat;
-import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogImportUtils;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -118,13 +117,13 @@ public final class DialogLayout {
     /**
      * Creates a {@link DialogLayout} instance from an installed SD dialog definition.
      *
-     * @param storage the installed game storage
-     * @param name    the dialog file name without {@code .ui.json}, for example {@code statbtnt}
+     * @param resources the resources the dialog file is read from
+     * @param name      the dialog file name without {@code .ui.json}, for example {@code statbtnt}
      * @return the created {@link DialogLayout} instance
      * @throws IOException if the file is missing or malformed
      */
-    public static @NotNull DialogLayout load(@NotNull CascStorage storage, @NotNull String name) throws IOException {
-        return of(ScrDialogImportUtils.load(storage, name));
+    public static @NotNull DialogLayout load(@NotNull ScrResourceProvider resources, @NotNull String name) throws IOException {
+        return of(resources.readDialog(name));
     }
 
     /**
