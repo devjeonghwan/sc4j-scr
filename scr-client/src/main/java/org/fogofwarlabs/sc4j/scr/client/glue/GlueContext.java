@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.scr.client.glue;
 import org.fogofwarlabs.sc4j.beaconlink.chat.ChannelChat;
 import org.fogofwarlabs.sc4j.engine.client.host.HostWindow;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
+import org.fogofwarlabs.sc4j.engine.client.ui.ScaledUiSpace;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiPointerTarget;
 import org.fogofwarlabs.sc4j.engine.client.ui.model.TextClipboard;
 import org.fogofwarlabs.sc4j.scr.client.BeaconLinkAccess;
@@ -140,12 +141,28 @@ public final class GlueContext {
     }
 
     /**
-     * Opens a dialog over the others on the client's one dialog stack: the glue screen and its popups, and over a game the console dialogs
-     * ({@link ClientContext#openDialog}).
+     * @return the space of the glue's dialogs on the client's layer stack, in the glue's interface pixels where its canvas shows them
+     *         ({@link ClientContext#getGlueSpace})
+     */
+    public @NotNull ScaledUiSpace getDialogSpace() {
+        return this.client.getGlueSpace();
+    }
+
+    /**
+     * Places the space of the glue's dialogs where the glue's canvas shows its interface pixels ({@link ClientContext#placeGlueDialogs}).
+     */
+    public void placeDialogs() {
+        this.client.placeGlueDialogs(this.canvas);
+    }
+
+    /**
+     * Opens a dialog over the others on the client's layer stack in the glue's dialog space ({@link #getDialogSpace}): the glue screen and its
+     * popups, which over a game lie over the console dialogs ({@link ClientContext#openDialog}).
      *
      * @param dialog the dialog
      */
     public void openDialog(@NotNull ScrDialog dialog) {
+        dialog.setSpace(this.getDialogSpace());
         this.client.openDialog(dialog);
     }
 
@@ -159,26 +176,28 @@ public final class GlueContext {
     }
 
     /**
-     * Finds where a pointer event goes among the client's open dialogs ({@link ClientContext#findDialogTarget}).
+     * Finds where a pointer event at a point of the glue's interface goes among the client's open dialogs: the canvas maps the point to the
+     * framebuffer pixel it shows ({@link ClientContext#findDialogTarget}).
      *
      * @param type the type of the pointer event: a button press or release, or a wheel movement
      * @param x    the interface x
      * @param y    the interface y
      * @return the dialog, its control and the point in the dialog's coordinates, or {@code null} if the event belongs to what lies under the
-     *         dialogs
+     *         dialogs or to an engine layer
      */
     public @Nullable UiPointerTarget findDialogTarget(InputEvent.@NotNull Type type, float x, float y) {
-        return this.client.findDialogTarget(type, x, y);
+        return this.client.findDialogTarget(type, this.canvas.toScreenX(x), this.canvas.toScreenY(y));
     }
 
     /**
-     * Moves the hover over the client's open dialogs by the native rule ({@link ClientContext#hoverDialogs}).
+     * Moves the hover over the client's open dialogs by the native rule at a point of the glue's interface: the canvas maps the point to the
+     * framebuffer pixel it shows ({@link ClientContext#hoverDialogs}).
      *
-     * @param x the interface x
+     * @param x the interface x, or {@link Float#NaN} when the pointer is outside
      * @param y the interface y
      */
     public void hoverDialogs(float x, float y) {
-        this.client.hoverDialogs(x, y);
+        this.client.hoverDialogs(this.canvas.toScreenX(x), this.canvas.toScreenY(y));
     }
 
     /**

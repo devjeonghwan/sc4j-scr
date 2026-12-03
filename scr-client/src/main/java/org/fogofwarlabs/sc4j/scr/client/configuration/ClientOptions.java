@@ -441,10 +441,6 @@ public final class ClientOptions {
         Integer requestedGamma = launchOptions.find(ScrLaunchOptions.GAMMA.getKey());
         Integer requestedFrameRateLimit = launchOptions.find(ScrLaunchOptions.MAXIMUM_FPS.getKey());
 
-        if (requestedVsync != null) {
-            graphics.setVsync(requestedVsync);
-        }
-
         if (requestedSmoothTurning != null) {
             graphics.setSmoothTurning(requestedSmoothTurning);
         }
@@ -467,11 +463,6 @@ public final class ClientOptions {
 
         if (requestedGamma != null) {
             graphics.setGamma(requestedGamma);
-        }
-
-        if (requestedFrameRateLimit != null) {
-            graphics.setFrameRateLimit(requestedFrameRateLimit);
-            graphics.setFrameRateLimitEnabled(requestedFrameRateLimit > 0);
         }
 
         if (dataDirectory == null) {
@@ -531,9 +522,11 @@ public final class ClientOptions {
         // The menus' choices are kept in the run; not in hidden runs and for --help.
         created.optionStore = store;
 
-        created.graphics          = graphics;
-        created.sound             = sound;
-        created.interfaceSettings = interfaceSettings;
+        created.graphics               = graphics;
+        created.vsyncOverride          = requestedVsync;
+        created.frameRateLimitOverride = requestedFrameRateLimit;
+        created.sound                  = sound;
+        created.interfaceSettings      = interfaceSettings;
 
         created.logLevel = logLevel;
         created.logFile  = logFile != null ? logFile : !hidden;
@@ -618,6 +611,8 @@ public final class ClientOptions {
     private @Nullable OptionStore optionStore;
 
     private @NotNull GraphicsSettings graphics;
+    private GraphicsSettings.@Nullable Vsync vsyncOverride;
+    private @Nullable Integer frameRateLimitOverride;
     private @NotNull SoundSettings sound;
     private @NotNull InterfaceSettings interfaceSettings;
 
@@ -745,9 +740,11 @@ public final class ClientOptions {
         this.createGame         = Map.of();
         this.optionStore        = null;
 
-        this.graphics          = new GraphicsSettings();
-        this.sound             = new SoundSettings();
-        this.interfaceSettings = new InterfaceSettings();
+        this.graphics               = new GraphicsSettings();
+        this.vsyncOverride          = null;
+        this.frameRateLimitOverride = null;
+        this.sound                  = new SoundSettings();
+        this.interfaceSettings      = new InterfaceSettings();
 
         this.logLevel = LogLevel.INFO;
         this.logFile  = false;
@@ -1187,6 +1184,42 @@ public final class ClientOptions {
      */
     public @NotNull GraphicsSettings getGraphicsSettings() {
         return this.graphics;
+    }
+
+    /**
+     * @return the VSync of the {@code --vsync} option for this run only, or {@code null} for the options' VSync
+     */
+    public GraphicsSettings.@Nullable Vsync getVsyncOverride() {
+        return this.vsyncOverride;
+    }
+
+    /**
+     * @return the frame rate limit of the {@code --max-fps} option for this run only ({@code 0} turns the options' limit off), or {@code null}
+     *         for the options' limit
+     */
+    public @Nullable Integer getFrameRateLimitOverride() {
+        return this.frameRateLimitOverride;
+    }
+
+    /**
+     * Finds the frame limit of this run in a frame context: the limit of the {@code --max-fps} option, or the frame context's default limit for
+     * {@code --max-fps 0}, which turns the options' limit off.
+     *
+     * @param defaultLimit the default frame limit of the frame context, {@code 0} for none
+     * @return the frame limit of this run, or {@code null} for the options' limit
+     */
+    public @Nullable Integer findFrameLimitOverride(int defaultLimit) {
+        Integer override = this.frameRateLimitOverride;
+
+        return override == null || override > 0 ? override : Integer.valueOf(defaultLimit);
+    }
+
+    /**
+     * @return the frame rate limit the run paces its frames with, {@code 0} for none: the {@code --max-fps} option's, otherwise the options'
+     *         ({@link GraphicsSettings#getEffectiveFrameRateLimit})
+     */
+    public int getEffectiveFrameRateLimit() {
+        return this.frameRateLimitOverride != null ? this.frameRateLimitOverride : this.graphics.getEffectiveFrameRateLimit();
     }
 
     /**

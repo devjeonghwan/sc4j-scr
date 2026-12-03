@@ -41,6 +41,7 @@ import org.fogofwarlabs.sc4j.engine.client.video.VideoClipDecoder;
 import org.fogofwarlabs.sc4j.engine.replay.ReplayAutosave;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
 import org.fogofwarlabs.sc4j.engine.session.SimulationWatchdog;
+import org.fogofwarlabs.sc4j.manifest.settings.EngineSettings;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingArgumentsUtils;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
@@ -60,6 +61,7 @@ import org.fogofwarlabs.sc4j.scr.client.glue.score.GlueResume;
 import org.fogofwarlabs.sc4j.scr.client.glue.score.ScoreScreen;
 import org.fogofwarlabs.sc4j.scr.client.loading.ClientDataLoadTask;
 import org.fogofwarlabs.sc4j.scr.client.loading.HdImageSetLoadTask;
+import org.fogofwarlabs.sc4j.scr.client.loading.HdTerrainLoadTask;
 import org.fogofwarlabs.sc4j.scr.client.loading.TextTablesLoadTask;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.CommandCard;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.CommandInput;
@@ -615,14 +617,14 @@ public final class Main {
     }
 
     /**
-     * Creates the client of a run below a given root: relative launch paths and the client folders (maps, replays, saves, characters, cache)
-     * resolve there, and the client starts from the run's options and keeps the menus' choices in them. The SC:R mod entry creates the client
-     * this way with the mod's storage folder as the root; the engine client shell runs it ({@link ScrClientScene}). The log is the runtime's: the
-     * client opens no log file of its own.
+     * Creates the client of a run in the mod's files: relative launch paths resolve in the mod's storage folder, the client folders (maps,
+     * replays, saves, characters) are the mod's ({@link InstallLayout}), and the client starts from the run's options and keeps the menus'
+     * choices in them. The engine client shell runs the client ({@link ScrClientScene}). The log is the runtime's: the client opens no log file
+     * of its own.
      *
      * @param platform      the client platform the client runs on
      * @param run           the run of the client
-     * @param layout        the client root and its folders
+     * @param layout        the client's folders in the mod's files
      * @param resources     the mod's resource provider, which the client context reads and closes
      * @param beaconLink    the run's Beacon.Link, or {@code null} if the run offers none
      * @param textPresenter how the client shows map texts and the texts of other players
@@ -630,18 +632,16 @@ public final class Main {
      * @param launchOptions the values of the launch options ({@link ScrLaunchOptions#SCHEMA})
      * @param replay        the replay of the launch request, or {@code null} for none
      * @return the created {@link Main} instance
-     * @throws IOException if the client folders cannot be prepared
      */
     static @NotNull Main create(@NotNull ClientPlatform platform, @NotNull ModRun run, @NotNull InstallLayout layout,
                                 @NotNull ScrResourceProvider resources, @Nullable BeaconLink beaconLink, @NotNull ScrTextPresenter textPresenter,
-                                @NotNull String build, @NotNull SettingValues launchOptions, @Nullable Path replay) throws IOException {
+                                @NotNull String build, @NotNull SettingValues launchOptions, @Nullable Path replay) {
         ConsoleOutputUtils.install();
 
         OptionStore store = new OptionStore(run.getOptions(), run.getContext().getSettings());
         ClientOptions options = ClientOptions.create(launchOptions, replay, layout, store);
         List<String> arguments = SettingArgumentsUtils.toArguments(ScrLaunchOptions.SCHEMA, launchOptions.toSavedValues());
 
-        options.getInstallLayout().applyProcessProperties();
         Logging.setLevel(options.getLogLevel());
         installTextProbe(options.getInstallLayout());
         LOGGER.info("CLIENT START: {0} replay {1}", String.join(" ", arguments), replay);
@@ -1718,7 +1718,8 @@ public final class Main {
 
     /**
      * Returns the selected scene backend. Both backends receive the same extraction of the game state; the HD backend is created on first use for the
-     * loaded map and falls back to the classic backend with a warning when its assets fail.
+     * loaded map and falls back to the classic backend with a warning when its assets fail; the classic backend draws while the HD terrain
+     * preloads.
      *
      * @return the selected scene backend
      */
@@ -1740,6 +1741,12 @@ public final class Main {
 
                 return classic;
             }
+        }
+
+        HdSceneRenderer hdScene = this.worldSkin.getHdScene();
+
+        if (hdScene == null || hdScene.isPreloading()) {
+            return classic;
         }
 
         return this.worldSkin.prepareHdScene(this.options.getGraphicsSettings().isSmoothTurning(),
@@ -2241,7 +2248,7 @@ public final class Main {
         this.applyWindowMode();
         // A live game with a short override frame draws at the throttle's interval, never more often than the user's frame rate limit, and never
         // waits for the display or the host's pacing.
-        this.presentThrottle.setFrameRateLimit(this.options.getGraphicsSettings().getEffectiveFrameRateLimit());
+        this.presentThrottle.setFrameRateLimit(this.options.getEffectiveFrameRateLimit());
         this.presentThrottle.setActive(this.session != null && !this.isGlueActive() && this.requireSession().isDrawThrottled(),
                                        UiClockUtils.getHostTimeMilliseconds());
         this.presentSkipped = false;
@@ -2878,10 +2885,13 @@ public final class Main {
             ScrResourceProvider provider = this.resources != null
                                            ? this.resources
                                            : ScrResourceProvider.open(this.options.requireGameDirectory());
+            SceneClient client = this.requireSceneClient();
+            ClientAudio audio = new ClientAudio(client.getAudio(), this.platform.getSoundDecoder(), this.options.getSoundSettings());
 
             this.clientContext = ClientContext.open(this.platform, this.requireHostWindow().getGraphicsDevice(),
-                                                    this.options.getInstallLayout(), provider,
-                                                    this.getTextLocale(), ClientAudio.open(this.platform, this.options.getSoundSettings()),
+                                                    this.options.getInstallLayout(), provider, this.getTextLocale(),
+                                                    client.getLayers(), client::getSurface,
+                                                    audio,
                                                     this.beaconLink, this.textPresenter,
                                                     ReleaseStatus.checkRunningVersion());
             this.clientContext.setWindow(this.hostWindow);
@@ -4046,18 +4056,25 @@ public final class Main {
      * every pass after, so that the options apply at once. The options' VSync is the display's saved vertical sync (adaptive falls back to on
      * where the display cannot tear). The frame limits of the menus and of a game are the display's saved limits of the frame contexts, which the
      * scene's frame context chooses between ({@link #isGameFrame}); their defaults are the mod's native limits (the manifest's engine defaults).
-     * A change of the frame rate limit of the {@code --max-fps} option ({@code FPSLimit}) writes it into both, and turning it off returns both to
-     * their defaults. Only presentation is paced: the simulation advances from host time, so game speed does not depend on the limit. While
-     * VSync paces the frames, an override lifts the frame limit. A hidden client and a throttled live game turn VSync off by an override until they
-     * end, and the throttle keeps the frame limit itself ({@link #presentThrottle}) by an override of no limit; the options keep their values.
+     * A change of the frame rate limit of the options ({@code FPSLimit}) writes it into both, and turning it off returns both to their defaults.
+     * Only presentation is paced: the simulation advances from host time, so game speed does not depend on the limit. The {@code --vsync} and
+     * {@code --max-fps} options apply to the run only, as the display's overrides; {@code --max-fps 0} paces at the default limit of the shown
+     * frame context, as the options' limit turned off does. While VSync paces the frames, an override lifts the frame limit. A hidden client and
+     * a throttled live game turn VSync off by an override until they end, and the throttle keeps the frame limit itself ({@link #presentThrottle})
+     * by an override of no limit; the options keep their values.
      */
     private void applyDisplayPacing() {
         ClientDisplay display = this.requireSceneClient().getDisplay();
         GraphicsSettings graphics = this.options.getGraphicsSettings();
         VsyncMode vsync = graphics.getVsyncMode();
         int limit = graphics.getEffectiveFrameRateLimit();
-        VsyncMode vsyncOverride = this.options.isHidden() || this.presentThrottle.isActive() ? VsyncMode.OFF : null;
-        Integer frameLimitOverride = vsync != VsyncMode.OFF || this.presentThrottle.isActive() ? NO_FRAME_LIMIT : null;
+        GraphicsSettings.Vsync runVsync = this.options.getVsyncOverride();
+        VsyncMode runVsyncMode = runVsync == null ? null : runVsync.getMode();
+        VsyncMode pacingVsync = runVsyncMode == null ? vsync : runVsyncMode;
+        VsyncMode vsyncOverride = this.options.isHidden() || this.presentThrottle.isActive() ? VsyncMode.OFF : runVsyncMode;
+        Integer frameLimitOverride = pacingVsync != VsyncMode.OFF || this.presentThrottle.isActive()
+                                     ? Integer.valueOf(NO_FRAME_LIMIT)
+                                     : this.options.findFrameLimitOverride(this.findDefaultFrameLimit(display.getFrameContext()));
 
         if (display.getVsync() != vsync) {
             display.setVsync(vsync);
@@ -4088,13 +4105,25 @@ public final class Main {
      * @param limit   the frame rate limit of the options, {@code 0} for none
      */
     private void applyFrameRateLimit(@NotNull ClientDisplay display, @NotNull FrameContext context, int limit) {
-        SettingValues settings = this.requireSceneClient().getRun().getContext().getSettings();
-        SettingDefinition<Integer> definition = settings.getSchema().findDefinition(context.getFrameLimitKey());
-        Integer frameLimit = limit > 0 || definition == null ? Integer.valueOf(limit) : definition.getDefaultValue();
+        int frameLimit = limit > 0 ? limit : this.findDefaultFrameLimit(context);
 
-        if (frameLimit != null && display.getFrameLimit(context) != frameLimit) {
+        if (display.getFrameLimit(context) != frameLimit) {
             display.setFrameLimit(context, frameLimit);
         }
+    }
+
+    /**
+     * Finds the default frame limit of a frame context: the mod's native limit (the manifest's engine default).
+     *
+     * @param context the frame context
+     * @return the default frame limit, {@code 0} for none
+     */
+    private int findDefaultFrameLimit(@NotNull FrameContext context) {
+        SettingValues settings = this.requireSceneClient().getRun().getContext().getSettings();
+        SettingDefinition<Integer> definition = settings.getSchema().findDefinition(context.getFrameLimitKey());
+        Integer defaultLimit = definition == null ? null : definition.getDefaultValue();
+
+        return defaultLimit == null ? NO_FRAME_LIMIT : defaultLimit;
     }
 
     /**
@@ -4302,7 +4331,8 @@ public final class Main {
     }
 
     /**
-     * Opens the HD scene of the selected quality for the session's map, loading the quality's image set first when it is not loaded.
+     * Opens the HD scene of the selected quality for the session's map, loading the quality's image set first when it is not loaded, and queues
+     * the preload of its terrain ({@link HdTerrainLoadTask}).
      *
      * @throws IOException if the HD images or the tileset's HD assets are unavailable
      */
@@ -4315,8 +4345,10 @@ public final class Main {
         }
 
         // Images missing from the preload (a failed read) stream in; screenshot runs wait for every image so that the captured frame is complete.
-        this.worldSkin.openHdScene(this.requireRenderer(), this.requireClientContext().getHdTilesetAssets(map.getTileset()), images, map,
-                                   this.options.isHdLighting(), this.options.getScreenshotPath() == null);
+        HdSceneRenderer scene = this.worldSkin.openHdScene(this.requireRenderer(), this.requireClientContext().getHdTilesetAssets(map.getTileset()),
+                                                           images, map, this.options.isHdLighting(), this.options.getScreenshotPath() == null);
+
+        this.loading.enqueue(new HdTerrainLoadTask(this.worldSkin, scene));
     }
 
     /**
@@ -5695,15 +5727,17 @@ public final class Main {
     }
 
     /**
-     * Applies window master fading, changed effect and music gains, unit-speech ducking and game subtitles.
+     * Applies window master fading over the engine sound volume, changed effect and music gains, unit-speech ducking and game subtitles.
      */
     private void updateSound() {
         SoundSettings sound = this.options.getSoundSettings();
         ClientSession game = this.session;
         boolean active = this.isWindowFocused();
+        int volume = this.requireSceneClient().getRun().getContext().getSettings().get(EngineSettings.SOUND_VOLUME);
 
         ClientAudio audio = this.clientContext == null ? null : this.clientContext.getAudio();
-        float master = this.masterFade.update(UiClockUtils.getHostTimeMilliseconds(), active, sound.isSoundInBackground());
+        float fade = this.masterFade.update(UiClockUtils.getHostTimeMilliseconds(), active, sound.isSoundInBackground());
+        float master = fade * ClientAudio.getGain(volume);
         float effects = sound.getSoundEffectsGain();
 
         // The bus gains change only when they differ, so they are applied every frame and follow a client audio opened later.
@@ -8092,11 +8126,13 @@ public final class Main {
         performance.add("Lighting", (quality == null ? "classic (none)" : this.options.isHdLighting() ? "on" : "off") + ", view " +
                                     HdSceneRenderer.LIGHTING_DEBUG_VIEWS[lightingView] + " (/debug lighting next)");
 
-        GraphicsSettings graphics = this.options.getGraphicsSettings();
+        GraphicsSettings.Vsync runVsync = this.options.getVsyncOverride();
+        GraphicsSettings.Vsync vsync = runVsync == null ? this.options.getGraphicsSettings().getVsync() : runVsync;
+        int frameRateLimit = this.options.getEffectiveFrameRateLimit();
 
         performance.add("Pacing",
-                        "vsync " + (this.options.isHidden() ? "off (hidden)" : graphics.getVsync().name().toLowerCase(Locale.ROOT)) +
-                        ", limit " + (graphics.getEffectiveFrameRateLimit() == 0 ? "none" : graphics.getEffectiveFrameRateLimit() + " fps"),
+                        "vsync " + (this.options.isHidden() ? "off (hidden)" : vsync.name().toLowerCase(Locale.ROOT)) +
+                        ", limit " + (frameRateLimit == 0 ? "none" : frameRateLimit + " fps"),
                         DebugPanel.MUTED_COLOR);
 
         HdSceneRenderer hdScene = this.worldSkin.getHdScene();

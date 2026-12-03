@@ -429,13 +429,14 @@ final class ClientSoundPlaybackTest {
         camera.centerOn(map.getWidth() * TILE_SIZE / 2.0f, map.getHeight() * TILE_SIZE / 2.0f);
 
         TraceDevice device = new TraceDevice(new SilentAudioDevice(() -> time[0]), trace);
+        SoundDecoder decoder = new LwjglPlatform(VideoDecoder.NONE).getSoundDecoder();
         SoundSettings sound = new SoundSettings();
 
         // The traces record the gains of the playback itself, so the sound effects bus stays at full gain.
         sound.setSoundEffectsVolume(SoundSettings.MAXIMUM_VOLUME);
 
-        try (ClientAudio audio = new ClientAudio(new AudioMixer(device), new LwjglPlatform(VideoDecoder.NONE).getSoundDecoder(), sound);
-             ClientSoundPlayback playback = new ClientSoundPlayback(audio.getSoundDecoder(), audio)) {
+        try (AudioMixer mixer = new AudioMixer(device);
+             ClientSoundPlayback playback = new ClientSoundPlayback(decoder, new ClientAudio(mixer, decoder, sound))) {
             playback.setObserver((soundId, volume, available) -> {
                 int index = eventIndex[0]++;
                 boolean known = soundId >= 0 && soundId < sounds.getCount();

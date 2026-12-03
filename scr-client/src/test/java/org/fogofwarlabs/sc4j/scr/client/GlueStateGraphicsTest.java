@@ -61,7 +61,7 @@ final class GlueStateGraphicsTest {
 
         Assertions.assertNotNull(directory);
 
-        return InstallLayout.of(directory);
+        return ClientLaunchScenario.createLayout(directory);
     }
 
     private static @NotNull OptionStore createStore() throws SettingValuesException {

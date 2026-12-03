@@ -1,7 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.world;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.scr.content.ScrAddedGraphics;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
@@ -22,17 +21,6 @@ import java.io.IOException;
  * engine world view only through the SC:R world layers of {@link ScrWorldPass}.
  */
 public final class WorldSkin {
-    private static final @NotNull Logger LOGGER = Logger.of(WorldSkin.class);
-
-    /**
-     * The upload time budget for each synchronous high-definition scene preload call.
-     */
-    private static final long HIGH_DEFINITION_PRELOAD_BUDGET_NANOSECONDS = Long.MAX_VALUE / 4;
-    /**
-     * Nanoseconds in one host millisecond.
-     */
-    private static final int NANOSECONDS_PER_MILLISECOND = 1_000_000;
-
     private HdRenderAssets.@Nullable Quality quality;
     private int lightingDebugView;
 
@@ -124,7 +112,8 @@ public final class WorldSkin {
     }
 
     /**
-     * Opens the HD scene backend of the selected quality for the loaded map and preloads its terrain in one step.
+     * Opens the HD scene backend of the selected quality for the loaded map and starts the preload of its terrain, which the caller advances
+     * ({@link HdSceneRenderer#continuePreload}) before the scene draws.
      *
      * @param renderer      the world renderer in use
      * @param tilesetAssets the HD assets of the map's tileset
@@ -132,10 +121,12 @@ public final class WorldSkin {
      * @param map           the loaded map
      * @param lighting      whether HD lighting is on
      * @param streaming     whether images missing from the preload stream in; a screenshot run waits for every image instead
+     * @return the opened HD scene backend, preloading
      * @throws IOException if the HD backend cannot read its assets
      */
-    public void openHdScene(@NotNull WorldRenderer renderer, @NotNull HdRenderAssets tilesetAssets, @NotNull HdImageSet images,
-                            @NotNull GameMap map, boolean lighting, boolean streaming) throws IOException {
+    public @NotNull HdSceneRenderer openHdScene(@NotNull WorldRenderer renderer,
+                                                @NotNull HdRenderAssets tilesetAssets, @NotNull HdImageSet images,
+                                                @NotNull GameMap map, boolean lighting, boolean streaming) throws IOException {
         HdSceneRenderer scene = new HdSceneRenderer(renderer, tilesetAssets, images);
 
         try {
@@ -144,14 +135,6 @@ public final class WorldSkin {
             scene.setStreaming(streaming);
 
             scene.startPreload(map::getTileIdentifier);
-
-            long started = System.nanoTime();
-
-            while (scene.isPreloading()) {
-                scene.continuePreload(HIGH_DEFINITION_PRELOAD_BUDGET_NANOSECONDS);
-            }
-
-            LOGGER.debug("HD TERRAIN: " + (System.nanoTime() - started) / NANOSECONDS_PER_MILLISECOND + " ms");
         } catch (RuntimeException exception) {
             scene.close();
 
@@ -159,6 +142,8 @@ public final class WorldSkin {
         }
 
         this.hdScene = scene;
+
+        return scene;
     }
 
     /**

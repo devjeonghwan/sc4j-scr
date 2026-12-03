@@ -72,7 +72,18 @@ public final class GraphicsSettings {
         /**
          * {@code VSync} value {@code 2}: wait for the vertical blank unless the frame is late (swap interval {@code -1} where supported).
          */
-        ADAPTIVE
+        ADAPTIVE;
+
+        /**
+         * @return the window's vertical sync mode of the value
+         */
+        public @NotNull VsyncMode getMode() {
+            return switch (this) {
+                case OFF -> VsyncMode.OFF;
+                case ON -> VsyncMode.ON;
+                case ADAPTIVE -> VsyncMode.ADAPTIVE;
+            };
+        }
     }
 
     /**
@@ -140,11 +151,7 @@ public final class GraphicsSettings {
      * @return the window's vertical sync mode of the VSync option
      */
     public @NotNull VsyncMode getVsyncMode() {
-        return switch (this.vsync) {
-            case OFF -> VsyncMode.OFF;
-            case ON -> VsyncMode.ON;
-            case ADAPTIVE -> VsyncMode.ADAPTIVE;
-        };
+        return this.vsync.getMode();
     }
 
     /**

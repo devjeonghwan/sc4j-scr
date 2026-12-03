@@ -6,7 +6,7 @@ import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.net.LatencyEstimate;
 import org.fogofwarlabs.sc4j.scr.client.ClientPlayer;
 import org.fogofwarlabs.sc4j.scr.client.TextTables;
-import org.fogofwarlabs.sc4j.scr.client.configuration.InstallLayout;
+import org.fogofwarlabs.sc4j.scr.client.configuration.ClientLaunchScenario;
 import org.fogofwarlabs.sc4j.scr.client.glue.CharacterFile;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueCanvas;
 import org.fogofwarlabs.sc4j.scr.client.glue.lobby.BeaconLinkGlueScenario;
@@ -119,7 +119,7 @@ final class LoginScreenTest {
                               @NotNull String firstName, @NotNull String secondName) throws IOException {
         String size = width + "x" + height + "-" + locale;
         Path install = this.createInstall(size);
-        Path characters = InstallLayout.of(install).getCharacterDirectory().resolve(ClientPlayer.LOCAL_ID_FOLDER);
+        Path characters = ClientLaunchScenario.createLayout(install).getCharacterDirectory().resolve(ClientPlayer.LOCAL_ID_FOLDER);
 
         try (BeaconLinkGlueScenario scenario = BeaconLinkGlueScenario.open(install, locale, width, height, qualityPrefix, createCommunity(),
                                                                            List.of(), null)) {
@@ -161,7 +161,7 @@ final class LoginScreenTest {
             Assertions.assertEquals(2, names.size(), names.toString());
             Assertions.assertEquals(names.indexOf(secondName), requireList(scenario).getSelection(), "the created ID is selected");
 
-            Path saveFolder = InstallLayout.of(install).getSaveDirectory();
+            Path saveFolder = ClientLaunchScenario.createLayout(install).getSaveDirectory();
             Path savedGames = saveFolder.resolve(ClientPlayer.LOCAL_ID_FOLDER).resolve(secondName);
             // The saved-game folder of another player of the same name, which the ID's deletion keeps.
             Path otherSavedGames = saveFolder.resolve(secondName);
@@ -242,7 +242,7 @@ final class LoginScreenTest {
             Assertions.assertFalse(scenario.getScreenDialog().findControl(LIST) instanceof ListBox, "no ID screen");
             Assertions.assertFalse(scenario.isPopupOpen(), "no New ID");
             Assertions.assertEquals(BeaconLinkGlueScenario.ACCOUNT_NAME, scenario.getClient().getPlayer().getName());
-            Assertions.assertFalse(Files.exists(InstallLayout.of(install).getCharacterDirectory()), "no ID is created");
+            Assertions.assertFalse(Files.exists(ClientLaunchScenario.createLayout(install).getCharacterDirectory()), "no ID is created");
         }
     }
 }

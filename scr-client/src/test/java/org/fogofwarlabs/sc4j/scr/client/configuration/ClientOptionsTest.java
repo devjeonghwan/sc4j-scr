@@ -6,7 +6,6 @@ import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.SoundPathResolver;
 import org.fogofwarlabs.sc4j.scr.render.hd.HdRenderAssets;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -16,24 +15,10 @@ import java.util.Map;
 
 /**
  * Verifies the launch options schema and the rules between launch options, the replay camera, audio set, renderer and seek options, the
- * startup tips of hidden runs, and file paths under the selected client root.
+ * startup tips of hidden runs, and file paths under the mod's storage folder.
  */
 final class ClientOptionsTest {
-    private static final @NotNull String ROOT_PROPERTY = "sc4j.root";
     private static final int SMOKE_FRAME_LIMIT = 120;
-
-    /**
-     * Restores the root property to its value before a test.
-     *
-     * @param previous the value before the test, or {@code null} if the property was not set
-     */
-    private static void restoreRootProperty(@Nullable String previous) {
-        if (previous == null) {
-            System.clearProperty(ROOT_PROPERTY);
-        } else {
-            System.setProperty(ROOT_PROPERTY, previous);
-        }
-    }
 
     @Test
     void create_should_inspect_map_only_with_inspect_map_or_focus_unit() throws SettingValuesException {
@@ -63,7 +48,7 @@ final class ClientOptionsTest {
     void create_should_turn_the_startup_tips_off_for_a_hidden_run_and_read_no_options() throws SettingValuesException {
         SettingValues options = SettingValues.resolve(ScrOptions.SCHEMA, Map.of("game.showTips", true, "game.tipNumber", 7L));
         OptionStore store = new OptionStore(options, SettingValues.ofDefaults(EngineSettings.SCHEMA));
-        InstallLayout layout = InstallLayout.detect();
+        InstallLayout layout = ClientLaunchScenario.createLayout(Path.of(""));
 
         Assertions.assertTrue(ClientLaunchScenario.createOptions("--replay", "test.rep").getInterfaceSettings().isTipsShown());
         Assertions.assertFalse(ClientLaunchScenario.createOptions("--hidden", "--frames", "3").getInterfaceSettings().isTipsShown());
@@ -175,32 +160,26 @@ final class ClientOptionsTest {
     }
 
     @Test
-    void create_should_resolve_relative_files_under_selected_root_and_preserve_absolute_files() throws SettingValuesException {
-        String previous = System.getProperty(ROOT_PROPERTY);
+    void create_should_resolve_relative_files_under_the_storage_folder_and_preserve_absolute_files() throws SettingValuesException {
         Path root = Path.of("chosen root").toAbsolutePath().normalize();
         Path absoluteReplay = Path.of("outside root", "game.rep").toAbsolutePath();
+        InstallLayout layout = ClientLaunchScenario.createLayout(root);
 
-        try {
-            System.setProperty(ROOT_PROPERTY, root.toString());
+        ClientOptions options = ClientLaunchScenario.createOptions(layout, null, "--data", "game data",
+                                                                   "--replay", "recordings/game.rep", "--screenshot", "captures/frame.png");
 
-            ClientOptions options = ClientLaunchScenario.createOptions("--data", "game data",
-                                                                       "--replay", "recordings/game.rep", "--screenshot", "captures/frame.png");
+        Assertions.assertEquals(root.resolve("game data"), options.getGameDirectory());
+        Assertions.assertEquals(root.resolve("recordings/game.rep"), options.getReplayPath());
+        Assertions.assertEquals(root.resolve("captures/frame.png"), options.getScreenshotPath());
 
-            Assertions.assertEquals(root.resolve("game data"), options.getGameDirectory());
-            Assertions.assertEquals(root.resolve("recordings/game.rep"), options.getReplayPath());
-            Assertions.assertEquals(root.resolve("captures/frame.png"), options.getScreenshotPath());
+        ClientOptions absolute = ClientLaunchScenario.createOptions(layout, null, "--replay", absoluteReplay.toString());
 
-            ClientOptions absolute = ClientLaunchScenario.createOptions("--replay", absoluteReplay.toString());
-
-            Assertions.assertEquals(absoluteReplay, absolute.getReplayPath());
-        } finally {
-            restoreRootProperty(previous);
-        }
+        Assertions.assertEquals(absoluteReplay, absolute.getReplayPath());
     }
 
     @Test
     void create_should_place_paths_under_a_given_root(@TempDir @NotNull Path root) throws SettingValuesException {
-        InstallLayout layout = InstallLayout.of(root.resolve("userdata").resolve("mods").resolve("scr"));
+        InstallLayout layout = ClientLaunchScenario.createLayout(root.resolve("userdata").resolve("mods").resolve("scr"));
         ClientOptions options = ClientLaunchScenario.createOptions(layout, null, "--data", "game data", "--melee", "maps/game.scm");
         ClientOptions.Melee melee = options.getMelee();
 
@@ -212,29 +191,24 @@ final class ClientOptionsTest {
     }
 
     @Test
-    void create_should_resolve_map_and_save_paths_under_the_detected_root(@TempDir @NotNull Path root) throws SettingValuesException {
-        String previous = System.getProperty(ROOT_PROPERTY);
+    void create_should_resolve_map_and_save_paths_under_the_storage_folder(@TempDir @NotNull Path root) throws SettingValuesException {
+        InstallLayout layout = ClientLaunchScenario.createLayout(root);
 
-        try {
-            System.setProperty(ROOT_PROPERTY, root.toString());
+        ClientOptions options = ClientLaunchScenario.createOptions(layout, null, "--data", "game data", "--ums", "maps/game.scx", "--save",
+                                                                   "replays/game.rep");
+        ClientOptions.Melee melee = options.getMelee();
 
-            ClientOptions options = ClientLaunchScenario.createOptions("--data", "game data", "--ums", "maps/game.scx", "--save", "replays/game.rep");
-            ClientOptions.Melee melee = options.getMelee();
+        Assertions.assertEquals(root.resolve("game data"), options.getGameDirectory());
+        Assertions.assertNotNull(melee);
+        Assertions.assertEquals(root.resolve("maps/game.scx"), melee.getMap());
+        Assertions.assertEquals(root.resolve("replays/game.rep"), melee.getSave());
 
-            Assertions.assertEquals(root.resolve("game data"), options.getGameDirectory());
-            Assertions.assertNotNull(melee);
-            Assertions.assertEquals(root.resolve("maps/game.scx"), melee.getMap());
-            Assertions.assertEquals(root.resolve("replays/game.rep"), melee.getSave());
+        ClientOptions campaign = ClientLaunchScenario.createOptions(layout, null, "--campaign", "bw-terran-1");
+        ClientOptions.Melee campaignGame = campaign.getMelee();
 
-            ClientOptions campaign = ClientLaunchScenario.createOptions("--campaign", "bw-terran-1");
-            ClientOptions.Melee campaignGame = campaign.getMelee();
-
-            Assertions.assertNotNull(campaignGame);
-            Assertions.assertEquals(Path.of("bw-terran-1"), campaignGame.getMap());
-            Assertions.assertEquals("bw-terran-1", campaignGame.getCampaign());
-        } finally {
-            restoreRootProperty(previous);
-        }
+        Assertions.assertNotNull(campaignGame);
+        Assertions.assertEquals(Path.of("bw-terran-1"), campaignGame.getMap());
+        Assertions.assertEquals("bw-terran-1", campaignGame.getCampaign());
     }
 
     @Test

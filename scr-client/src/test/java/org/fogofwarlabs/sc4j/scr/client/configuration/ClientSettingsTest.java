@@ -62,6 +62,15 @@ final class ClientSettingsTest {
     private static final int WRITTEN_GAME_TYPE = 3;
 
     /**
+     * The native frame limit of a game, the manifest's engine default.
+     */
+    private static final int GAME_FRAME_LIMIT = 300;
+    /**
+     * The frame rate limit of {@code --max-fps 60}.
+     */
+    private static final int RUN_FRAME_RATE_LIMIT = 60;
+
+    /**
      * Creates the options of saved values.
      *
      * @param saved the saved values by option name, as the options file holds them
@@ -178,7 +187,7 @@ final class ClientSettingsTest {
     @Test
     void launch_options_override_the_options() throws SettingValuesException {
         OptionStore store = createStore(SAVED_OPTIONS);
-        InstallLayout layout = InstallLayout.detect();
+        InstallLayout layout = ClientLaunchScenario.createLayout(Path.of(""));
 
         store.getEngineSettings().set(EngineSettings.VSYNC, "adaptive");
 
@@ -191,14 +200,19 @@ final class ClientSettingsTest {
         Assertions.assertEquals(SoundPathResolver.AudioSet.CLASSIC, fromOptions.getAudioSet());
         Assertions.assertEquals("koKR", fromOptions.getLocale());
         Assertions.assertSame(store, fromOptions.getOptionStore());
+        Assertions.assertNull(fromOptions.getVsyncOverride());
+        Assertions.assertNull(fromOptions.getFrameRateLimitOverride());
 
         ClientOptions overridden = ClientLaunchScenario.createOptions(layout, store, "--vsync", "off", "--max-fps", "60",
                                                                       "--hd-skin", "default", "--renderer", "classic",
                                                                       "--audio", "remastered",
                                                                       "--locale", "enUS");
 
-        Assertions.assertEquals(GraphicsSettings.Vsync.OFF, overridden.getGraphicsSettings().getVsync());
-        Assertions.assertEquals(60, overridden.getGraphicsSettings().getFrameRateLimit());
+        Assertions.assertEquals(GraphicsSettings.Vsync.ADAPTIVE, overridden.getGraphicsSettings().getVsync(), "--vsync applies to the run only");
+        Assertions.assertEquals(144, overridden.getGraphicsSettings().getFrameRateLimit(), "--max-fps applies to the run only");
+        Assertions.assertEquals(GraphicsSettings.Vsync.OFF, overridden.getVsyncOverride());
+        Assertions.assertEquals(60, overridden.getFrameRateLimitOverride());
+        Assertions.assertEquals(60, overridden.getEffectiveFrameRateLimit());
         Assertions.assertNull(overridden.getHdSkin());
         Assertions.assertNull(overridden.getSceneQuality());
         Assertions.assertEquals(SoundPathResolver.AudioSet.REMASTERED, overridden.getAudioSet());
@@ -212,9 +226,25 @@ final class ClientSettingsTest {
     }
 
     @Test
+    void find_frame_limit_override_should_return_the_default_limit_when_max_fps_is_zero() throws SettingValuesException {
+        OptionStore store = createStore(SAVED_OPTIONS);
+        InstallLayout layout = ClientLaunchScenario.createLayout(Path.of(""));
+
+        ClientOptions fromOptions = ClientLaunchScenario.createOptions(layout, store);
+        ClientOptions limited = ClientLaunchScenario.createOptions(layout, store, "--max-fps", String.valueOf(RUN_FRAME_RATE_LIMIT));
+        ClientOptions unlimited = ClientLaunchScenario.createOptions(layout, store, "--max-fps", "0");
+
+        Assertions.assertNull(fromOptions.findFrameLimitOverride(GAME_FRAME_LIMIT));
+        Assertions.assertEquals(RUN_FRAME_RATE_LIMIT, limited.findFrameLimitOverride(GAME_FRAME_LIMIT));
+        Assertions.assertEquals(GAME_FRAME_LIMIT, unlimited.findFrameLimitOverride(GAME_FRAME_LIMIT));
+        Assertions.assertEquals(0, unlimited.getEffectiveFrameRateLimit(), "--max-fps 0 throttles nothing");
+        Assertions.assertTrue(unlimited.getGraphicsSettings().isFrameRateLimitEnabled(), "--max-fps applies to the run only");
+    }
+
+    @Test
     void data_directory_option_is_read_and_overridden_by_data_option() throws SettingValuesException {
         OptionStore store = createStore(Map.of("paths.data", "games/SC"));
-        InstallLayout layout = InstallLayout.detect();
+        InstallLayout layout = ClientLaunchScenario.createLayout(Path.of(""));
 
         Assertions.assertEquals("games/SC", ClientSettings.load(store.getOptions()).getDataDirectory());
 

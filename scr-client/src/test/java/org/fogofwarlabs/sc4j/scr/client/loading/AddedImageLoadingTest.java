@@ -7,12 +7,13 @@ import org.fogofwarlabs.sc4j.engine.client.host.WindowSettings;
 import org.fogofwarlabs.sc4j.engine.client.lwjgl.LwjglPlatform;
 import org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform;
 import org.fogofwarlabs.sc4j.engine.client.scene.LoadingService;
+import org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack;
 import org.fogofwarlabs.sc4j.engine.client.video.VideoDecoder;
 import org.fogofwarlabs.sc4j.scr.client.BeaconLinkAccess;
 import org.fogofwarlabs.sc4j.scr.client.ClientContext;
 import org.fogofwarlabs.sc4j.scr.client.ReleaseState;
 import org.fogofwarlabs.sc4j.scr.client.ReleaseStatus;
-import org.fogofwarlabs.sc4j.scr.client.configuration.InstallLayout;
+import org.fogofwarlabs.sc4j.scr.client.configuration.ClientLaunchScenario;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrTextPresenter;
 import org.fogofwarlabs.sc4j.scr.client.world.ScrGameView;
 import org.fogofwarlabs.sc4j.scr.client.world.WorldSceneExtraction;
@@ -36,6 +37,7 @@ import org.fogofwarlabs.sc4j.scr.render.WorldRenderer;
 import org.fogofwarlabs.sc4j.scr.render.hd.HdAnimations;
 import org.fogofwarlabs.sc4j.scr.render.hd.HdImageSet;
 import org.fogofwarlabs.sc4j.scr.render.hd.HdRenderAssets;
+import org.fogofwarlabs.sc4j.scr.render.hd.HdSceneRenderer;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -113,9 +115,10 @@ final class AddedImageLoadingTest {
             HostWindow window = host.createWindow(WindowSettings.builder(AddedImageLoadingTest.class.getSimpleName(), FRAME_SIZE, FRAME_SIZE).build());
 
             try (ClientContext client = ClientContext.open(platform, window.getGraphicsDevice(),
-                                                           InstallLayout.of(root),
+                                                           ClientLaunchScenario.createLayout(root),
                                                            ScrResourceProvider.open(ExternalInput.INSTALLATION.getPath()),
-                                                           LOCALE, null, BeaconLinkAccess.NONE, ScrTextPresenter.UNCHANGED,
+                                                           LOCALE, new UiLayerStack(), () -> null,
+                                                           null, BeaconLinkAccess.NONE, ScrTextPresenter.UNCHANGED,
                                                            ReleaseStatus.of(Sc4jVersion.CURRENT, ReleaseState.UNKNOWN, null))) {
                 // As at the client start: the image set's task is created before the game data registers the images a mod adds (a mod's content
                 // extension registers them while the client data task loads the game data) and runs after the client data task.
@@ -156,7 +159,15 @@ final class AddedImageLoadingTest {
 
                     try {
                         world.loadMap(ScrResourceProvider.borrow(client.getStorage(), graphics), map.getTileset(), map.getWidth(), map.getHeight(), tiles);
-                        skin.openHdScene(world, client.getHdTilesetAssets(map.getTileset()), images, map, false, true);
+
+                        HdSceneRenderer scene = skin.openHdScene(world, client.getHdTilesetAssets(map.getTileset()), images, map, false, true);
+
+                        loading.enqueue(new HdTerrainLoadTask(skin, scene));
+
+                        while (loading.isLoading()) {
+                            loading.advance(LOADING_BUDGET_NANOSECONDS);
+                        }
+
                         world.setRenderScaleLimit(HdRenderAssets.Quality.HD2.getScale());
 
                         int fileReads = added.getFileReadCount();
