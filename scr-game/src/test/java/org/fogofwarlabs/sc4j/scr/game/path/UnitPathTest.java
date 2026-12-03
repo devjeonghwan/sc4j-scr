@@ -17,6 +17,7 @@ import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
 import org.fogofwarlabs.sc4j.scr.game.test.UnitTestUtils;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitMemoryScenario;
+import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -77,6 +78,10 @@ final class UnitPathTest {
      */
     private static final int NO_TARGET_KIND = 0;
     private static final int ACCELERATING_TARGET_KIND = 2;
+    /**
+     * The pool index of the movement target; the pool holds the moving unit at index {@code 1} and the target.
+     */
+    private static final int TARGET_POOL_INDEX = 2;
     /**
      * The mask of a position WORD and the shift of the vertical WORD in a packed position.
      */
@@ -149,8 +154,9 @@ final class UnitPathTest {
         ByteBuffer records = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN);
         DatSchema schema = createFlingySchema();
         ByteBuffer table = ByteBuffer.allocate(FLINGY_RECORD_SIZE).order(ByteOrder.LITTLE_ENDIAN);
-        Unit unit = UnitTestUtils.createUnit(1);
-        Unit target = UnitTestUtils.createUnit(2);
+        UnitPool units = new UnitPool(TARGET_POOL_INDEX);
+        Unit unit = units.getUnit(1);
+        Unit target = units.getUnit(TARGET_POOL_INDEX);
         Sprite sprite = SpriteScenario.createSprite(0, 0, 0, 0);
 
         target.setSprite(sprite);

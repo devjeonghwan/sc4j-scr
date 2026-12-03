@@ -164,9 +164,7 @@ final class UnitTrainingTest {
     }
 
 
-    private static @NotNull Unit createProducer() {
-        Unit producer = UnitTestUtils.createUnit(PRODUCER_POOL_INDEX);
-
+    private static @NotNull Unit prepareProducer(@NotNull Unit producer) {
         producer.setUnitId(ScrUnitIds.PROTOSS_NEXUS);
         producer.setOwnerIndex(PLAYER);
         producer.setStatus(UnitStatusFlags.COMPLETED | UnitStatusFlags.GROUNDED_BUILDING);
@@ -216,7 +214,7 @@ final class UnitTrainingTest {
         Game game = Game.create(gameData,
                                 new GameMap(SMALL_MAP_DIMENSION, SMALL_MAP_DIMENSION, TILESET, new int[SMALL_MAP_TILE_COUNT]),
                                 0);
-        Unit producer = createProducer();
+        Unit producer = prepareProducer(UnitTestUtils.createUnit(PRODUCER_POOL_INDEX));
         UnitAccounting accounting = PlayerProgressTestUtils.createUnitAccounting();
 
         accounting.initializeForGame(null);
@@ -236,7 +234,7 @@ final class UnitTrainingTest {
         Game game = Game.create(gameData,
                                 new GameMap(SMALL_MAP_DIMENSION, SMALL_MAP_DIMENSION, TILESET, new int[SMALL_MAP_TILE_COUNT]),
                                 0);
-        Unit producer = createProducer();
+        Unit producer = prepareProducer(UnitTestUtils.createUnit(PRODUCER_POOL_INDEX));
 
         producer.setFirstBuildQueueType(ScrUnitIds.NONE);
 
@@ -259,8 +257,9 @@ final class UnitTrainingTest {
         Game game = Game.create(gameData,
                                 new GameMap(SMALL_MAP_DIMENSION, SMALL_MAP_DIMENSION, TILESET, new int[SMALL_MAP_TILE_COUNT]),
                                 0);
-        Unit producer = createProducer();
-        Unit worker = UnitTestUtils.createUnit(WORKER_POOL_INDEX);
+        UnitPool units = new UnitPool(WORKER_POOL_INDEX);
+        Unit producer = prepareProducer(units.getUnit(PRODUCER_POOL_INDEX));
+        Unit worker = units.getUnit(WORKER_POOL_INDEX);
 
         worker.setUnitId(ScrUnitIds.PROTOSS_PROBE);
         worker.setSprite(SpriteScenario.createSprite(0, SPRITE_POSITION, SPRITE_POSITION, 0));
@@ -296,8 +295,9 @@ final class UnitTrainingTest {
         Game game = Game.create(gameData,
                                 new GameMap(SMALL_MAP_DIMENSION, SMALL_MAP_DIMENSION, TILESET, new int[SMALL_MAP_TILE_COUNT]),
                                 0);
-        Unit producer = createProducer();
-        Unit worker = UnitTestUtils.createUnit(WORKER_POOL_INDEX);
+        UnitPool units = new UnitPool(WORKER_POOL_INDEX);
+        Unit producer = prepareProducer(units.getUnit(PRODUCER_POOL_INDEX));
+        Unit worker = units.getUnit(WORKER_POOL_INDEX);
 
         worker.setUnitId(ScrUnitIds.PROTOSS_PROBE);
         worker.setStatus(UnitStatusFlags.COMPLETED);
@@ -342,14 +342,15 @@ final class UnitTrainingTest {
         game.getUnitSystem().setUnitCreationContext(new UnitCreationContext(false, false, false, true, LOCAL_PLAYER));
         game.getPlayerTable().setPlayer(PLAYER, new Player(PLAYER, PLAYER_ID, PlayerTypes.HUMAN, PLAYER_RACE, TEAM));
 
-        Unit producer = createProducer();
+        UnitPool units = new UnitPool(WORKER_POOL_INDEX);
+        Unit producer = prepareProducer(units.getUnit(PRODUCER_POOL_INDEX));
 
         producer.setBuildQueueIndex(Unit.FIFTH_QUEUE_SLOT);
         producer.setFifthBuildQueueType(ScrUnitIds.PROTOSS_PROBE);
         producer.setRallyPositionX(RALLY_X);
         producer.setRallyPositionY(RALLY_Y);
 
-        Unit worker = UnitTestUtils.createUnit(WORKER_POOL_INDEX);
+        Unit worker = units.getUnit(WORKER_POOL_INDEX);
 
         worker.setUnitId(ScrUnitIds.PROTOSS_PROBE);
         worker.setOwnerIndex(PLAYER);

@@ -20,6 +20,7 @@ import org.fogofwarlabs.sc4j.scr.game.unit.UnitStatusFlags;
 import org.fogofwarlabs.sc4j.scr.game.unit.finder.UnitSpatialIndex;
 import org.fogofwarlabs.sc4j.scr.game.visibility.LocalVision;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.util.Arrays;
@@ -32,7 +33,7 @@ import java.util.Arrays;
  * <p>
  * Receding tiles are recorded by the world's {@link CreepRecession}. A tile has creep when its identifier belongs to the
  * CV5 group of {@link TerrainTileset#CREEP_TILE}. A changed tile shows its new graphics at once only when the local view sees it
- * ({@link LocalVision#isTileHidden}).
+ * ({@link LocalVision#isTileHidden}); every write that changes the megatile of a graphics-cache WORD is heard ({@link #setGraphicsCacheListener}).
  */
 public final class CreepField {
     /**
@@ -256,6 +257,22 @@ public final class CreepField {
      */
     private static final int HASH_MULTIPLIER = 31;
 
+    /**
+     * Hears the writes that change the megatile of a graphics-cache WORD ({@link #GRAPHICS_MEGATILE_MASK}): creep added or removed in view, the
+     * graphics the view update catches up and a saved game's cache.
+     */
+    @FunctionalInterface
+    public interface GraphicsCacheListener {
+        /**
+         * Called after a write changed the megatile of a graphics-cache WORD.
+         *
+         * @param tileIndex     the row-major tile index
+         * @param previousValue the graphics-cache WORD before the write
+         * @param value         the graphics-cache WORD after the write
+         */
+        void onGraphicsCacheChanged(int tileIndex, int previousValue, int value);
+    }
+
     static {
         byte[] masks = new byte[NEIGHBOR_MASKS];
         boolean[] used = new boolean[EDGE_MASKS];
@@ -349,6 +366,8 @@ public final class CreepField {
     private final int @NotNull [] bounds;
     private final int @NotNull [] restoredTile;
 
+    private @Nullable GraphicsCacheListener graphicsCacheListener;
+
     private boolean initializationActive;
     private boolean graphicsInvalidationPending;
     /**
@@ -395,6 +414,8 @@ public final class CreepField {
         this.bounds          = new int[BOUNDS_SIZE];
         this.restoredTile    = new int[1];
 
+        this.graphicsCacheListener = null;
+
         this.initializationActive        = true;
         this.graphicsInvalidationPending = false;
         this.removalRetryCountdown       = 0;
@@ -436,7 +457,7 @@ public final class CreepField {
      * @param megatileIdentifier the visible terrain graphics identifier
      */
     public void updateGraphicsCache(int tileIndex, int megatileIdentifier) {
-        this.graphicsCache[tileIndex] = megatileIdentifier;
+        this.writeGraphicsCache(tileIndex, megatileIdentifier);
     }
 
     /**
@@ -446,7 +467,17 @@ public final class CreepField {
      * @param value     the saved WORD
      */
     public void restoreGraphicsCache(int tileIndex, int value) {
-        this.graphicsCache[tileIndex] = value & WORD_MASK;
+        this.writeGraphicsCache(tileIndex, value & WORD_MASK);
+    }
+
+    /**
+     * Sets the listener that hears the writes that change the megatile of a graphics-cache WORD; setting the redraw flag
+     * ({@link #GRAPHICS_REFRESH_FLAG}) is not heard.
+     *
+     * @param graphicsCacheListener the listener, or {@code null} for none
+     */
+    public void setGraphicsCacheListener(@Nullable GraphicsCacheListener graphicsCacheListener) {
+        this.graphicsCacheListener = graphicsCacheListener;
     }
 
     /**
@@ -988,7 +1019,8 @@ public final class CreepField {
             boolean hidden = vision.isTileHidden(this.map.getTileFlags(tileIndex));
 
             if (!hidden) {
-                this.graphicsCache[tileIndex]    = this.terrain.getMegatileIdentifier(restored);
+                this.writeGraphicsCache(tileIndex, this.terrain.getMegatileIdentifier(restored));
+
                 this.graphicsInvalidationPending = true;
             }
 
@@ -1083,6 +1115,20 @@ public final class CreepField {
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
         this.removalRetryCountdown = reader.readInt();
         this.initializationActive  = reader.readBoolean();
+    }
+
+    /**
+     * Writes a graphics-cache WORD and lets the listener hear a change of its megatile.
+     */
+    private void writeGraphicsCache(int tileIndex, int value) {
+        int previousValue = this.graphicsCache[tileIndex];
+        GraphicsCacheListener listener = this.graphicsCacheListener;
+
+        this.graphicsCache[tileIndex] = value;
+
+        if (listener != null && ((previousValue ^ value) & GRAPHICS_MEGATILE_MASK) != 0) {
+            listener.onGraphicsCacheChanged(tileIndex, previousValue, value);
+        }
     }
 
     private void fillFootprint(@NotNull Game game, int unitType, int positionX, int positionY) {
@@ -1268,7 +1314,8 @@ public final class CreepField {
         boolean hidden = vision.isTileHidden(this.map.getTileFlags(tileIndex));
 
         if (!hidden) {
-            this.graphicsCache[tileIndex]    = this.terrain.getMegatileIdentifier(TerrainTileset.CREEP_TILE + variant);
+            this.writeGraphicsCache(tileIndex, this.terrain.getMegatileIdentifier(TerrainTileset.CREEP_TILE + variant));
+
             this.graphicsInvalidationPending = true;
         }
 

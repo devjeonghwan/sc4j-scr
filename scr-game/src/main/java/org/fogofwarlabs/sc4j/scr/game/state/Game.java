@@ -862,7 +862,7 @@ public final class Game implements GameSystem, StateHashContributor {
         if (setupData != null) {
             this.gameData = setupData.createGameCopy(game.getContent());
 
-            this.unitSystem.setLifecycle(game.getUnitLifecycle());
+            this.unitSystem.setLifecycle(game.getUnitLifecycle(), game.getContent().getDefinition().getTypes(UnitType.KIND));
         }
 
         this.plugins           = ScrGameExtensionUtils.createPlugins(this);

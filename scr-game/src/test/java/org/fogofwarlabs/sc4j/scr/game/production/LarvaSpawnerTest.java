@@ -167,12 +167,13 @@ final class LarvaSpawnerTest {
             paths.setFlags(pathIndex, RETAINED_PATH_FLAGS);
             paths.setDestination(pathIndex, PATH_DESTINATION);
 
-            Unit parent = UnitTestUtils.createUnit(PARENT_POOL_INDEX);
+            UnitPool units = new UnitPool(PARENT_POOL_INDEX);
+            Unit parent = units.getUnit(PARENT_POOL_INDEX);
 
             parent.setUnitId(ScrUnitIds.ZERG_HATCHERY);
             parent.setSprite(SpriteScenario.createSprite(0, HATCHERY_POSITION, HATCHERY_POSITION, 0));
 
-            Unit unit = UnitTestUtils.createUnit(LARVA_POOL_INDEX);
+            Unit unit = units.getUnit(LARVA_POOL_INDEX);
 
             unit.setUnitId(ScrUnitIds.ZERG_LARVA);
             unit.setSprite(SpriteScenario.createSprite(1, LARVA_POSITION, LARVA_POSITION, 0));
@@ -206,12 +207,13 @@ final class LarvaSpawnerTest {
     void update_primary_should_reject_missing_path_storage_before_changing_larva_target() throws IOException {
         try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
             Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), 0);
-            Unit parent = UnitTestUtils.createUnit(PARENT_POOL_INDEX);
+            UnitPool units = new UnitPool(PARENT_POOL_INDEX);
+            Unit parent = units.getUnit(PARENT_POOL_INDEX);
 
             parent.setUnitId(ScrUnitIds.ZERG_HATCHERY);
             parent.setSprite(SpriteScenario.createSprite(0, HATCHERY_POSITION, HATCHERY_POSITION, 0));
 
-            Unit unit = UnitTestUtils.createUnit(LARVA_POOL_INDEX);
+            Unit unit = units.getUnit(LARVA_POOL_INDEX);
 
             unit.setUnitId(ScrUnitIds.ZERG_LARVA);
             unit.setSprite(SpriteScenario.createSprite(1, LARVA_POSITION, LARVA_POSITION, 0));
@@ -313,12 +315,13 @@ final class LarvaSpawnerTest {
 
                 input.get(expected);
 
-                Unit parent = UnitTestUtils.createUnit(PARENT_POOL_INDEX);
+                UnitPool units = new UnitPool(PARENT_POOL_INDEX);
+                Unit parent = units.getUnit(PARENT_POOL_INDEX);
 
                 UnitMemoryScenario.of(parent).writeMemoryWord(UNIT_TYPE_OFFSET, parentType);
                 parent.setSprite(SpriteScenario.createSprite(0, parentX, parentY, 0));
 
-                Unit unit = UnitTestUtils.createUnit(LARVA_POOL_INDEX);
+                Unit unit = units.getUnit(LARVA_POOL_INDEX);
 
                 UnitMemoryScenario.of(unit).writeMemoryWord(UNIT_TYPE_OFFSET, LARVA_TYPE);
                 UnitMemoryScenario.of(unit).writeMemoryWord(MOVEMENT_DESTINATION_X_OFFSET, destinationX);

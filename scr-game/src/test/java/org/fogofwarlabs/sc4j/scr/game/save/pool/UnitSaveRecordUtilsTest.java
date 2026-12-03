@@ -9,7 +9,6 @@ import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTypeFlags;
 import org.fogofwarlabs.sc4j.scr.game.save.SaveReferences;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
-import org.fogofwarlabs.sc4j.scr.game.test.UnitTestUtils;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.junit.jupiter.api.Assertions;
@@ -34,10 +33,14 @@ final class UnitSaveRecordUtilsTest {
     private static final int RESOURCE_CLAIM = 11;
 
     /**
-     * The pool index of the unit that the source unit links to; the pool holds the source and this unit.
+     * The pool index of the unit that the source unit links to.
      */
     private static final int LINKED_UNIT_INDEX = 2;
-    private static final int UNIT_POOL_CAPACITY = LINKED_UNIT_INDEX;
+    /**
+     * The pool index of the unit the saved record is read into; the pool holds the source, the linked unit and this unit.
+     */
+    private static final int RESTORED_UNIT_INDEX = 3;
+    private static final int UNIT_POOL_CAPACITY = RESTORED_UNIT_INDEX;
 
     @ParameterizedTest
     @ValueSource(ints = {UnitTypeFlags.POWERUP, UnitTypeFlags.RESOURCE_CONTAINER})
@@ -80,7 +83,7 @@ final class UnitSaveRecordUtilsTest {
 
         Assertions.assertEquals(RESOURCE_AMOUNT, record.getShort(RESOURCE_AMOUNT_OFFSET));
 
-        Unit restored = UnitTestUtils.createUnit(1);
+        Unit restored = pool.getUnit(RESTORED_UNIT_INDEX);
 
         UnitSaveRecordUtils.read(restored, record, units, null, references);
 

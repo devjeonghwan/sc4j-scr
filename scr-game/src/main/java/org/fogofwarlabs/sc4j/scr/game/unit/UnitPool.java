@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.engine.column.Column;
 import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
 import org.fogofwarlabs.sc4j.engine.column.ColumnTable;
 import org.fogofwarlabs.sc4j.engine.column.IntColumn;
+import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.EntityFactory;
 import org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState;
@@ -15,7 +16,6 @@ import org.fogofwarlabs.sc4j.engine.entity.pool.SlotList;
 import org.fogofwarlabs.sc4j.engine.entity.pool.SlotPolicy;
 import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
 import org.fogofwarlabs.sc4j.engine.player.Player;
-import org.fogofwarlabs.sc4j.scr.content.ScrNativeIds;
 import org.fogofwarlabs.sc4j.scr.game.ability.UnitBuildingFlight;
 import org.fogofwarlabs.sc4j.scr.game.ability.UnitHangar;
 import org.fogofwarlabs.sc4j.scr.game.ability.UnitNuclear;
@@ -24,6 +24,7 @@ import org.fogofwarlabs.sc4j.scr.game.production.LarvaSpawner;
 import org.fogofwarlabs.sc4j.scr.game.production.UnitAddons;
 import org.fogofwarlabs.sc4j.scr.game.production.UnitResearch;
 import org.fogofwarlabs.sc4j.scr.game.production.UnitTerranConstruction;
+import org.fogofwarlabs.sc4j.scr.game.production.UnitTypeIdentifierUtils;
 import org.fogofwarlabs.sc4j.scr.game.resource.UnitHarvesting;
 import org.fogofwarlabs.sc4j.scr.game.state.GameLoader;
 import org.jetbrains.annotations.NotNull;
@@ -42,17 +43,18 @@ import java.util.stream.Stream;
  * The slots, their allocation flags, generations and the free list are the engine unit pool of the game
  * ({@link org.fogofwarlabs.sc4j.engine.entity.Unit#KIND}, laid out by {@link UnitPoolLayout}), or outside a game an {@link EntityPool} of its own,
  * with the native slot policy ({@link UnitSlotPolicy}); this pool adds the native owner, creation, dead and map-revealer lists and the creation
- * metadata, and keeps the native checks of every operation. The vitals, the order, combat, status, build, movement and cargo state and the spare
- * fields of a unit are columns of the entity pool ({@link UnitVitals#COLUMNS}, {@link UnitOrderState#COLUMNS}, {@link UnitCombatState#COLUMNS},
- * {@link UnitStatusState#COLUMNS}, {@link UnitBuildState#COLUMNS}, {@link UnitMovementState#COLUMNS}, {@link UnitCargoState#COLUMNS} and
- * {@link UnitSpareState#COLUMNS}), and so are the scalar unit fields of the native union, registered by their SC:R systems
+ * metadata, and keeps the native checks of every operation. The vitals, the order, combat, status, build, movement and cargo state, the spare
+ * fields and the links to other units of a unit are columns of the entity pool ({@link UnitVitals#COLUMNS}, {@link UnitOrderState#COLUMNS},
+ * {@link UnitCombatState#COLUMNS}, {@link UnitStatusState#COLUMNS}, {@link UnitBuildState#COLUMNS}, {@link UnitMovementState#COLUMNS},
+ * {@link UnitCargoState#COLUMNS}, {@link UnitSpareState#COLUMNS} and {@link UnitLinks#COLUMNS}, a link as the slot index of the linked unit), and
+ * so are the scalar unit fields of the native union, registered by their SC:R systems
  * ({@link LarvaSpawner#COLUMNS}, {@link UnitHarvesting#RESOURCE_COLUMNS}, {@link UnitResearch#RESEARCH_COLUMNS}, {@link UnitAddons#ADDON_COLUMNS},
  * {@link UnitBuildingFlight#LANDING_COLUMNS}, {@link UnitHarvesting#WORKER_COLUMNS}, {@link UnitTerranConstruction#REPAIR_COLUMNS},
  * {@link UnitHangar#HANGAR_COLUMNS} and {@link UnitNuclear#SILO_COLUMNS}), and so are the status timers of the spells
  * ({@link UnitStatusTimers#COLUMNS}); {@link Unit} reads and writes them through its accessors.
  * <p>
- * In a game with game data the units also live in the engine unit lifecycle ({@link #setLifecycle}): a committed unit of a units.dat entry is
- * announced with the type of its entry and the player of its owner BYTE
+ * In a game with game data the units also live in the engine unit lifecycle ({@link #setLifecycle}): a committed unit whose type WORD has a
+ * content type, a units.dat entry or a unit type added after them, is announced with that type and the player of its owner BYTE
  * ({@link org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle#announceSpawn}) and completed or put under construction by its completed status;
  * it follows its owner, type and completed status changes ({@link Unit#setOwnerIndex}, {@link Unit#setUnitId}, {@link Unit#setStatus}); when it
  * joins the dead list it is removed until released and its slot is retired, and recycling releases it. A unit the lifecycle does not hold stays
@@ -85,12 +87,13 @@ public final class UnitPool {
     private static final int GENERATION_BYTE_MASK = 0xFF;
 
     /**
-     * The unit pool columns, in registration order: the vitals, the order, combat, status, build, movement and cargo state and the spare fields,
-     * the columns of the native union, then the status timers.
+     * The unit pool columns, in registration order: the vitals, the order, combat, status, build, movement and cargo state, the spare fields, the
+     * links to other units, the columns of the native union, then the status timers.
      */
     private static final @NotNull List<@NotNull ColumnKey<?>> COLUMNS = Stream.of(
             UnitVitals.COLUMNS, UnitOrderState.COLUMNS, UnitCombatState.COLUMNS, UnitStatusState.COLUMNS, UnitBuildState.COLUMNS,
             UnitMovementState.COLUMNS, UnitCargoState.COLUMNS, UnitSpareState.COLUMNS,
+            UnitLinks.COLUMNS,
             LarvaSpawner.COLUMNS,
             UnitHarvesting.RESOURCE_COLUMNS,
             UnitResearch.RESEARCH_COLUMNS, UnitAddons.ADDON_COLUMNS, UnitBuildingFlight.LANDING_COLUMNS,
@@ -226,6 +229,35 @@ public final class UnitPool {
         private final @NotNull IntColumn spareWords;
         private final @NotNull IntColumn classicUnusedBytes;
 
+        private final @NotNull IntColumn previousPsiProviders;
+        private final @NotNull IntColumn nextPsiProviders;
+        private final @NotNull IntColumn targetResourceUnits;
+        private final @NotNull IntColumn gatherTargets;
+        private final @NotNull IntColumn firstGatheringWorkers;
+        private final @NotNull IntColumn lastGatheringWorkers;
+        private final @NotNull IntColumn previousGatheringWorkers;
+        private final @NotNull IntColumn nextGatheringWorkers;
+        private final @NotNull IntColumn rallyTargetUnits;
+        private final @NotNull IntColumn irradiatingUnits;
+        private final @NotNull IntColumn siloNukes;
+        private final @NotNull IntColumn nydusExits;
+        private final @NotNull IntColumn firstInsideHangarUnits;
+        private final @NotNull IntColumn firstOutsideHangarUnits;
+        private final @NotNull IntColumn hangarParents;
+        private final @NotNull IntColumn nextHangarUnits;
+        private final @NotNull IntColumn nextCloakedUnits;
+        private final @NotNull IntColumn subunits;
+        private final @NotNull IntColumn orderTargetUnits;
+        private final @NotNull IntColumn parentUnits;
+        private final @NotNull IntColumn movementTargetUnits;
+        private final @NotNull IntColumn automaticTargetUnits;
+        private final @NotNull IntColumn currentBuildUnits;
+        private final @NotNull IntColumn carriedPowerups;
+        private final @NotNull IntColumn powerupCarriers;
+        private final @NotNull IntColumn addons;
+        private final @NotNull IntColumn previousHangarUnits;
+        private final @NotNull IntColumn previousCloakedUnits;
+
         private final @NotNull IntColumn larvaSpawnCountdowns;
         private final @NotNull IntColumn secondLarvaSideCounts;
         private final @NotNull IntColumn thirdLarvaSideCounts;
@@ -358,6 +390,35 @@ public final class UnitPool {
             this.spareWords         = this.pool.getColumn(UnitSpareState.SPARE_WORD_COLUMN);
             this.classicUnusedBytes = this.pool.getColumn(UnitSpareState.CLASSIC_UNUSED_BYTE_COLUMN);
 
+            this.previousPsiProviders     = this.pool.getColumn(UnitLinks.PREVIOUS_PSI_PROVIDER_COLUMN);
+            this.nextPsiProviders         = this.pool.getColumn(UnitLinks.NEXT_PSI_PROVIDER_COLUMN);
+            this.targetResourceUnits      = this.pool.getColumn(UnitLinks.TARGET_RESOURCE_UNIT_COLUMN);
+            this.gatherTargets            = this.pool.getColumn(UnitLinks.GATHER_TARGET_COLUMN);
+            this.firstGatheringWorkers    = this.pool.getColumn(UnitLinks.FIRST_GATHERING_WORKER_COLUMN);
+            this.lastGatheringWorkers     = this.pool.getColumn(UnitLinks.LAST_GATHERING_WORKER_COLUMN);
+            this.previousGatheringWorkers = this.pool.getColumn(UnitLinks.PREVIOUS_GATHERING_WORKER_COLUMN);
+            this.nextGatheringWorkers     = this.pool.getColumn(UnitLinks.NEXT_GATHERING_WORKER_COLUMN);
+            this.rallyTargetUnits         = this.pool.getColumn(UnitLinks.RALLY_TARGET_UNIT_COLUMN);
+            this.irradiatingUnits         = this.pool.getColumn(UnitLinks.IRRADIATED_BY_COLUMN);
+            this.siloNukes                = this.pool.getColumn(UnitLinks.SILO_NUKE_COLUMN);
+            this.nydusExits               = this.pool.getColumn(UnitLinks.NYDUS_EXIT_COLUMN);
+            this.firstInsideHangarUnits   = this.pool.getColumn(UnitLinks.FIRST_INSIDE_HANGAR_UNIT_COLUMN);
+            this.firstOutsideHangarUnits  = this.pool.getColumn(UnitLinks.FIRST_OUTSIDE_HANGAR_UNIT_COLUMN);
+            this.hangarParents            = this.pool.getColumn(UnitLinks.HANGAR_PARENT_COLUMN);
+            this.nextHangarUnits          = this.pool.getColumn(UnitLinks.NEXT_HANGAR_UNIT_COLUMN);
+            this.nextCloakedUnits         = this.pool.getColumn(UnitLinks.NEXT_CLOAKED_UNIT_COLUMN);
+            this.subunits                 = this.pool.getColumn(UnitLinks.SUBUNIT_COLUMN);
+            this.orderTargetUnits         = this.pool.getColumn(UnitLinks.ORDER_TARGET_UNIT_COLUMN);
+            this.parentUnits              = this.pool.getColumn(UnitLinks.PARENT_UNIT_COLUMN);
+            this.movementTargetUnits      = this.pool.getColumn(UnitLinks.MOVEMENT_TARGET_UNIT_COLUMN);
+            this.automaticTargetUnits     = this.pool.getColumn(UnitLinks.AUTOMATIC_TARGET_UNIT_COLUMN);
+            this.currentBuildUnits        = this.pool.getColumn(UnitLinks.CURRENT_BUILD_UNIT_COLUMN);
+            this.carriedPowerups          = this.pool.getColumn(UnitLinks.CARRIED_POWERUP_COLUMN);
+            this.powerupCarriers          = this.pool.getColumn(UnitLinks.POWERUP_CARRIER_COLUMN);
+            this.addons                   = this.pool.getColumn(UnitLinks.ADDON_COLUMN);
+            this.previousHangarUnits      = this.pool.getColumn(UnitLinks.PREVIOUS_HANGAR_UNIT_COLUMN);
+            this.previousCloakedUnits     = this.pool.getColumn(UnitLinks.PREVIOUS_CLOAKED_UNIT_COLUMN);
+
             this.larvaSpawnCountdowns  = this.pool.getColumn(LarvaSpawner.SPAWN_COUNTDOWN_COLUMN);
             this.secondLarvaSideCounts = this.pool.getColumn(LarvaSpawner.SECOND_SIDE_COUNT_COLUMN);
             this.thirdLarvaSideCounts  = this.pool.getColumn(LarvaSpawner.THIRD_SIDE_COUNT_COLUMN);
@@ -407,8 +468,8 @@ public final class UnitPool {
     /**
      * Returns the unit pool columns, in registration order: the vitals ({@link UnitVitals}), the order, combat, status, build, movement and cargo
      * state ({@link UnitOrderState}, {@link UnitCombatState}, {@link UnitStatusState}, {@link UnitBuildState}, {@link UnitMovementState},
-     * {@link UnitCargoState}), the spare fields ({@link UnitSpareState}), the columns of the native union and the status timers
-     * ({@link UnitStatusTimers}), which a game declares for its engine unit pool.
+     * {@link UnitCargoState}), the spare fields ({@link UnitSpareState}), the links to other units ({@link UnitLinks}), the columns of the native
+     * union and the status timers ({@link UnitStatusTimers}), which a game declares for its engine unit pool.
      *
      * @return the column keys
      */
@@ -436,9 +497,11 @@ public final class UnitPool {
     private final @NotNull UnitSlotPolicy slotPolicy;
     private @Nullable Slots slots;
     /**
-     * The engine unit lifecycle of the game that announces its units ({@link #setLifecycle}), {@code null} outside a game with game data.
+     * The engine unit lifecycle of the game that announces its units and the unit types of the game's content that give them their engine types
+     * ({@link #setLifecycle}), {@code null} outside a game with game data.
      */
     private org.fogofwarlabs.sc4j.engine.lifecycle.@Nullable UnitLifecycle lifecycle;
+    private @Nullable TypeRegistry<UnitType> unitTypes;
     /**
      * The retired slots: the dying units the engine lifecycle removed until their release.
      */
@@ -502,6 +565,7 @@ public final class UnitPool {
         this.slotPolicy   = new UnitSlotPolicy();
         this.slots        = null;
         this.lifecycle    = null;
+        this.unitTypes    = null;
         this.retiredCount = 0;
         this.creationTags = new int[slotCapacity + 1];
         this.standInUnit  = new Unit(this, capacity + 1);
@@ -636,13 +700,16 @@ public final class UnitPool {
     }
 
     /**
-     * Sets the engine unit lifecycle of the game, which announces the units committed from now on; the game sets it when it attaches, before
-     * any unit is allocated. The lifecycle needs the game's content, which registers every {@code units.dat} entry.
+     * Sets the engine unit lifecycle of the game, which announces the units committed from now on, and the unit types of the game's content,
+     * which give a unit the engine type of its native type WORD ({@link UnitTypeIdentifierUtils#findUnitType}): a {@code units.dat} entry or a
+     * unit type added after them. The game sets both when it attaches, before any unit is allocated.
      *
      * @param lifecycle the unit lifecycle of the game
+     * @param unitTypes the unit types of the game's content
      */
-    public void setLifecycle(org.fogofwarlabs.sc4j.engine.lifecycle.@NotNull UnitLifecycle lifecycle) {
+    public void setLifecycle(org.fogofwarlabs.sc4j.engine.lifecycle.@NotNull UnitLifecycle lifecycle, @NotNull TypeRegistry<UnitType> unitTypes) {
         this.lifecycle = lifecycle;
+        this.unitTypes = unitTypes;
     }
 
     /**
@@ -650,6 +717,16 @@ public final class UnitPool {
      */
     public int getAllocatedCount() {
         return this.requireSlots().pool.getAllocatedCount() + this.retiredCount;
+    }
+
+    /**
+     * Finds the unit of a slot that a link names ({@link UnitLinks}).
+     *
+     * @param poolIndex the one-based slot index, or {@code 0} for none
+     * @return the unit of the slot, or {@code null} for {@code 0}
+     */
+    @Nullable Unit findSlot(int poolIndex) {
+        return poolIndex == 0 ? null : this.getSlot(poolIndex);
     }
 
     /**
@@ -1347,6 +1424,202 @@ public final class UnitPool {
     }
 
     /**
+     * @return the slot index of the previous psi provider of every slot, {@code 0} for none ({@link Unit#getPreviousPsiProvider()})
+     */
+    @NotNull IntColumn getPreviousPsiProviders() {
+        return this.requireSlots().previousPsiProviders;
+    }
+
+    /**
+     * @return the slot index of the next psi provider of every slot, {@code 0} for none ({@link Unit#getNextPsiProvider()})
+     */
+    @NotNull IntColumn getNextPsiProviders() {
+        return this.requireSlots().nextPsiProviders;
+    }
+
+    /**
+     * @return the slot index of the target resource of every slot, {@code 0} for none ({@link Unit#getTargetResourceUnit()})
+     */
+    @NotNull IntColumn getTargetResourceUnits() {
+        return this.requireSlots().targetResourceUnits;
+    }
+
+    /**
+     * @return the slot index of the gather target of every slot, {@code 0} for none ({@link Unit#getGatherTarget()})
+     */
+    @NotNull IntColumn getGatherTargets() {
+        return this.requireSlots().gatherTargets;
+    }
+
+    /**
+     * @return the slot index of the first gathering worker of every slot, {@code 0} for none ({@link Unit#getFirstGatheringWorker()})
+     */
+    @NotNull IntColumn getFirstGatheringWorkers() {
+        return this.requireSlots().firstGatheringWorkers;
+    }
+
+    /**
+     * @return the slot index of the last gathering worker of every slot, {@code 0} for none ({@link Unit#getLastGatheringWorker()})
+     */
+    @NotNull IntColumn getLastGatheringWorkers() {
+        return this.requireSlots().lastGatheringWorkers;
+    }
+
+    /**
+     * @return the slot index of the previous gathering worker of every slot, {@code 0} for none ({@link Unit#getPreviousGatheringWorker()})
+     */
+    @NotNull IntColumn getPreviousGatheringWorkers() {
+        return this.requireSlots().previousGatheringWorkers;
+    }
+
+    /**
+     * @return the slot index of the next gathering worker of every slot, {@code 0} for none ({@link Unit#getNextGatheringWorker()})
+     */
+    @NotNull IntColumn getNextGatheringWorkers() {
+        return this.requireSlots().nextGatheringWorkers;
+    }
+
+    /**
+     * @return the slot index of the rally target of every slot, {@code 0} for none ({@link Unit#getRallyTargetUnit()})
+     */
+    @NotNull IntColumn getRallyTargetUnits() {
+        return this.requireSlots().rallyTargetUnits;
+    }
+
+    /**
+     * @return the slot index of the irradiating unit of every slot, {@code 0} for none ({@link Unit#getIrradiatedBy()})
+     */
+    @NotNull IntColumn getIrradiatingUnits() {
+        return this.requireSlots().irradiatingUnits;
+    }
+
+    /**
+     * @return the slot index of the Nuclear Silo missile of every slot, {@code 0} for none ({@link Unit#getSiloNuke()})
+     */
+    @NotNull IntColumn getSiloNukes() {
+        return this.requireSlots().siloNukes;
+    }
+
+    /**
+     * @return the slot index of the Nydus exit of every slot, {@code 0} for none ({@link Unit#getNydusExit()})
+     */
+    @NotNull IntColumn getNydusExits() {
+        return this.requireSlots().nydusExits;
+    }
+
+    /**
+     * @return the slot index of the first hangar unit inside of every slot, {@code 0} for none ({@link Unit#getFirstHangarUnit(boolean)})
+     */
+    @NotNull IntColumn getFirstInsideHangarUnits() {
+        return this.requireSlots().firstInsideHangarUnits;
+    }
+
+    /**
+     * @return the slot index of the first hangar unit outside of every slot, {@code 0} for none ({@link Unit#getFirstHangarUnit(boolean)})
+     */
+    @NotNull IntColumn getFirstOutsideHangarUnits() {
+        return this.requireSlots().firstOutsideHangarUnits;
+    }
+
+    /**
+     * @return the slot index of the hangar parent of every slot, {@code 0} for none ({@link Unit#getHangarParent()})
+     */
+    @NotNull IntColumn getHangarParents() {
+        return this.requireSlots().hangarParents;
+    }
+
+    /**
+     * @return the slot index of the next hangar unit of every slot, {@code 0} for none ({@link Unit#getNextHangarUnit()})
+     */
+    @NotNull IntColumn getNextHangarUnits() {
+        return this.requireSlots().nextHangarUnits;
+    }
+
+    /**
+     * @return the slot index of the next cloaked unit of every slot, {@code 0} for none ({@link Unit#getNextCloakedUnit()})
+     */
+    @NotNull IntColumn getNextCloakedUnits() {
+        return this.requireSlots().nextCloakedUnits;
+    }
+
+    /**
+     * @return the slot index of the subunit of every slot, {@code 0} for none ({@link Unit#getSubunit()})
+     */
+    @NotNull IntColumn getSubunits() {
+        return this.requireSlots().subunits;
+    }
+
+    /**
+     * @return the slot index of the order target of every slot, {@code 0} for none ({@link Unit#getOrderTargetUnit()})
+     */
+    @NotNull IntColumn getOrderTargetUnits() {
+        return this.requireSlots().orderTargetUnits;
+    }
+
+    /**
+     * @return the slot index of the parent unit of every slot, {@code 0} for none ({@link Unit#getParentUnit()})
+     */
+    @NotNull IntColumn getParentUnits() {
+        return this.requireSlots().parentUnits;
+    }
+
+    /**
+     * @return the slot index of the movement target of every slot, {@code 0} for none ({@link Unit#getMovementTargetUnit()})
+     */
+    @NotNull IntColumn getMovementTargetUnits() {
+        return this.requireSlots().movementTargetUnits;
+    }
+
+    /**
+     * @return the slot index of the automatic target of every slot, {@code 0} for none ({@link Unit#getAutomaticTargetUnit()})
+     */
+    @NotNull IntColumn getAutomaticTargetUnits() {
+        return this.requireSlots().automaticTargetUnits;
+    }
+
+    /**
+     * @return the slot index of the unit being built of every slot, {@code 0} for none ({@link Unit#getCurrentBuildUnit()})
+     */
+    @NotNull IntColumn getCurrentBuildUnits() {
+        return this.requireSlots().currentBuildUnits;
+    }
+
+    /**
+     * @return the slot index of the carried powerup of every slot, {@code 0} for none ({@link Unit#getCarriedPowerup()})
+     */
+    @NotNull IntColumn getCarriedPowerups() {
+        return this.requireSlots().carriedPowerups;
+    }
+
+    /**
+     * @return the slot index of the powerup carrier of every slot, {@code 0} for none ({@link Unit#getPowerupCarrier()})
+     */
+    @NotNull IntColumn getPowerupCarriers() {
+        return this.requireSlots().powerupCarriers;
+    }
+
+    /**
+     * @return the slot index of the add-on of every slot, {@code 0} for none ({@link Unit#getAddon()})
+     */
+    @NotNull IntColumn getAddons() {
+        return this.requireSlots().addons;
+    }
+
+    /**
+     * @return the slot index of the previous hangar unit of every slot, {@code 0} for none ({@link Unit#getPreviousHangarUnit()})
+     */
+    @NotNull IntColumn getPreviousHangarUnits() {
+        return this.requireSlots().previousHangarUnits;
+    }
+
+    /**
+     * @return the slot index of the previous cloaked unit of every slot, {@code 0} for none ({@link Unit#getPreviousCloakedUnit()})
+     */
+    @NotNull IntColumn getPreviousCloakedUnits() {
+        return this.requireSlots().previousCloakedUnits;
+    }
+
+    /**
      * @return the Larva spawn countdown BYTE of every slot ({@link Unit#getLarvaSpawnCountdown()})
      */
     @NotNull IntColumn getLarvaSpawnCountdowns() {
@@ -1769,8 +2042,8 @@ public final class UnitPool {
 
     /**
      * Removes the free head after storage initialization succeeds, relinking both neighbors and clearing the slot's links, then announces the
-     * unit to the engine unit lifecycle when its type WORD is a units.dat entry, with the type of the entry and the player of its owner BYTE (none
-     * for a BYTE without a player): complete with the completed status, otherwise under construction.
+     * unit to the engine unit lifecycle when its type WORD has a content type (a units.dat entry or an added type), with that type and the player
+     * of its owner BYTE (none for a BYTE without a player): complete with the completed status, otherwise under construction.
      * <p>
      * This operation does not advance generation: the construction pipeline already advanced this pool generation before its later effects.
      *
@@ -1820,13 +2093,14 @@ public final class UnitPool {
     }
 
     /**
-     * Gives a unit in the engine unit lifecycle another type there, or no type ({@link Unit#setUnitId}).
+     * Gives a unit in the engine unit lifecycle the engine type of its new native type WORD there ({@link Unit#setUnitId}): the content type of
+     * the WORD, or no type for a WORD without one.
      *
-     * @param unit the unit, in the game
-     * @param type the new type, a {@code units.dat} entry, or {@code null} for a native type WORD outside {@code units.dat}
+     * @param unit   the unit, in the game
+     * @param unitId the new native type WORD
      */
-    void changeType(@NotNull Unit unit, @Nullable UnitType type) {
-        this.requireLifecycle().setType(unit, type);
+    void changeType(@NotNull Unit unit, int unitId) {
+        this.requireLifecycle().setType(unit, this.findUnitType(unitId));
     }
 
     /**
@@ -2435,13 +2709,13 @@ public final class UnitPool {
     }
 
     /**
-     * Announces a committed unit to the engine unit lifecycle when the pool has one and the unit's type WORD is a units.dat entry: with the type
-     * of the entry and the player of its owner BYTE, or without owner for a BYTE the game has no player for, then completes it with the completed
-     * status or begins its construction.
+     * Announces a committed unit to the engine unit lifecycle when the pool has one and the unit's type WORD has a content type (a units.dat entry
+     * or an added unit type): with that type and the player of its owner BYTE, or without owner for a BYTE the game has no player for, then
+     * completes it with the completed status or begins its construction.
      */
     private void announceSpawn(@NotNull Unit unit) {
         org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle units = this.lifecycle;
-        UnitType type = ScrNativeIds.unitOf(unit.getUnitId());
+        UnitType type = this.findUnitType(unit.getUnitId());
 
         if (units == null || type == null) {
             return;
@@ -2467,6 +2741,18 @@ public final class UnitPool {
 
         this.requireLifecycle().removeUntilReleased(unit, RemovalCause.DEATH);
         this.retiredCount++;
+    }
+
+    /**
+     * Finds the content type of a native type WORD ({@link UnitTypeIdentifierUtils#findUnitType}).
+     *
+     * @param unitId the native type WORD
+     * @return the content type, or {@code null} for a WORD without one or a pool without content unit types
+     */
+    private @Nullable UnitType findUnitType(int unitId) {
+        TypeRegistry<UnitType> types = this.unitTypes;
+
+        return types != null ? UnitTypeIdentifierUtils.findUnitType(types, unitId) : null;
     }
 
     private org.fogofwarlabs.sc4j.engine.lifecycle.@NotNull UnitLifecycle requireLifecycle() {

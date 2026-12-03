@@ -17,6 +17,7 @@ import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.game.test.UnitTestUtils;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
+import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitStatusFlags;
 import org.fogofwarlabs.sc4j.scr.game.visibility.MapVisibility;
 import org.fogofwarlabs.sc4j.scr.game.visibility.SightCoverage;
@@ -85,6 +86,10 @@ final class ProjectileLifetimeTest {
      * The bullet capacity of the full bullet pool test.
      */
     private static final int FULL_POOL_BULLET_CAPACITY = 1;
+    /**
+     * The pool index of the target of the full bullet pool test; the pool holds the worker at index {@code 1} and the target.
+     */
+    private static final int TARGET_POOL_INDEX = 2;
     /**
      * The image type of the created mining bullet.
      */
@@ -168,9 +173,7 @@ final class ProjectileLifetimeTest {
         return game;
     }
 
-    private static @NotNull Unit createSourceUnit() {
-        Unit unit = UnitTestUtils.createUnit(1);
-
+    private static @NotNull Unit prepareSourceUnit(@NotNull Unit unit) {
         unit.setUnitId(ScrUnitIds.PROTOSS_PROBE);
         unit.setHeading(SOURCE_HEADING);
         unit.setSprite(new Sprite(1));
@@ -198,7 +201,7 @@ final class ProjectileLifetimeTest {
 
     private static @Nullable ProjectilePhase.Bullet createHaloRockets(int capacity, int activeCount) throws IOException {
         Game game = createGame(capacity);
-        Unit valkyrie = createSourceUnit();
+        Unit valkyrie = prepareSourceUnit(UnitTestUtils.createUnit(1));
         GameFrame frame = game.getFrame();
 
         Assertions.assertNotNull(frame);
@@ -215,7 +218,7 @@ final class ProjectileLifetimeTest {
         Game game = createGame(MINING_BULLET_CAPACITY);
         ProjectilePhase projectilePhase = game.getProjectilePhase();
         int miningWeapon = ScrWeaponIds.UNKNOWN_63;
-        Unit worker = createSourceUnit();
+        Unit worker = prepareSourceUnit(UnitTestUtils.createUnit(1));
         GameFrame activeFrame = game.getFrame();
 
         Assertions.assertNotNull(activeFrame);
@@ -280,8 +283,8 @@ final class ProjectileLifetimeTest {
         assertEndsWithoutOrderSignal(game.requireGameData().getIscript(), SELF_ENDING_ISCRIPT);
         game.requireGameData().getImages().set("Iscript", MINING_BULLET_IMAGE, SELF_ENDING_ISCRIPT);
 
-        ProjectilePhase.Bullet bullet = projectilePhase.create(createSourceUnit(), ScrWeaponIds.UNKNOWN_63, LAUNCH_POSITION, LAUNCH_POSITION,
-                                                               INSTRUCTION_LIMIT);
+        Unit source = prepareSourceUnit(UnitTestUtils.createUnit(1));
+        ProjectilePhase.Bullet bullet = projectilePhase.create(source, ScrWeaponIds.UNKNOWN_63, LAUNCH_POSITION, LAUNCH_POSITION, INSTRUCTION_LIMIT);
 
         Assertions.assertNotNull(bullet);
         Assertions.assertNotNull(bullet.sprite);
@@ -305,8 +308,9 @@ final class ProjectileLifetimeTest {
         Game game = createGame(FULL_POOL_BULLET_CAPACITY);
         ProjectilePhase projectilePhase = game.getProjectilePhase();
         int miningWeapon = ScrWeaponIds.UNKNOWN_63;
-        Unit worker = createSourceUnit();
-        Unit target = createSourceUnit();
+        UnitPool units = new UnitPool(TARGET_POOL_INDEX);
+        Unit worker = prepareSourceUnit(units.getUnit(1));
+        Unit target = prepareSourceUnit(units.getUnit(TARGET_POOL_INDEX));
 
         target.setUnitId(ScrUnitIds.RESOURCE_MINERAL_FIELD);
         target.setStatus(UnitStatusFlags.FLYING);
