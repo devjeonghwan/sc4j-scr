@@ -459,8 +459,9 @@ final class UnitPositioningTest {
 
     @Test
     void matches_native_blocks_placement_type_pair_cases() throws NoSuchAlgorithmException {
-        Unit candidate = UnitTestUtils.createUnit(CANDIDATE_POOL_INDEX);
-        Unit incoming = UnitTestUtils.createUnit(INCOMING_POOL_INDEX);
+        UnitPool units = new UnitPool(INCOMING_POOL_INDEX);
+        Unit candidate = units.getUnit(CANDIDATE_POOL_INDEX);
+        Unit incoming = units.getUnit(INCOMING_POOL_INDEX);
 
         candidate.setSprite(SpriteScenario.createSprite(0, 0, 0, 0));
         UnitMemoryScenario.of(candidate).writeMemoryByte(PRIMARY_ORDER_OFFSET, STOP_ORDER);

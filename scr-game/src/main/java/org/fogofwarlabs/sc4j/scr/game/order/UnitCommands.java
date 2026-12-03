@@ -8,7 +8,6 @@ import org.fogofwarlabs.sc4j.engine.action.GroupVerdicts;
 import org.fogofwarlabs.sc4j.engine.action.PlayerActions;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
-import org.fogofwarlabs.sc4j.engine.content.type.TypeResolver;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.order.MutableOrderTarget;
 import org.fogofwarlabs.sc4j.engine.order.OrderResolver;
@@ -46,9 +45,8 @@ import java.util.AbstractList;
  * Stop, Hold Position, Nothing, Return Cargo and the explicit order command give the selected units of the request's player their orders through
  * the player actions ({@link PlayerActions#issueGroupOrder}) with the command's request, in selection order: the command's resolver tests each
  * unit by the command's rules and chooses the unit's order, and the order system gives the order in the command's form ({@link #giveCommandOrder})
- * while the command runs ({@link #isGivingOrders}). A unit without engine owner, such as a unit of an added unit type, takes its order in the
- * command's form after the same tests. The right click changes the rally point and the subunit order of a selected unit before its owner is
- * tested, so it orders its units itself.
+ * while the command runs ({@link #isGivingOrders}). The right click changes the rally point and the subunit order of a selected unit before its
+ * owner is tested, so it orders its units itself.
  * <p>
  * The rules of each command for one unit ({@link #checkStop}, {@link #checkHoldPosition}, {@link #checkNothing}, {@link #checkReturnCargo},
  * {@link #checkExplicitOrder}) are the ones the order validator applies to a preview of the command ({@link ScrOrderValidator}); the commands
@@ -157,23 +155,6 @@ public final class UnitCommands {
             return count;
         }
 
-
-        /**
-         * Checks whether every selected unit has an engine owner: the engine unit lifecycle holds it.
-         *
-         * @return {@code true} if every selected unit has an engine owner, {@code false} if one has none, such as a unit of an added unit type
-         */
-        boolean hasOnlyEngineOwners() {
-            int count = this.size();
-
-            for (int index = 0; index < count; index++) {
-                if (this.get(index).getOwner() == null) {
-                    return false;
-                }
-            }
-
-            return true;
-        }
 
         /**
          * Reads the selection of a player.
@@ -1370,8 +1351,7 @@ public final class UnitCommands {
     /**
      * Runs a selection command over the selected units of the request's player through the player actions
      * ({@link PlayerActions#issueGroupOrder}), in selection order: the resolver tests each unit and chooses its order, and the order system gives
-     * the order in the command's form ({@link #giveCommandOrder}). A selection with a unit that has no engine owner runs unit by unit
-     * ({@link #giveUnitOrders}).
+     * the order in the command's form ({@link #giveCommandOrder}).
      *
      * @param request   the request of the command
      * @param selection the selection storage
@@ -1390,14 +1370,9 @@ public final class UnitCommands {
 
         try {
             SelectedUnits units = this.selectedUnits.select(selection, owner);
+            PlayerActions actions = this.game.getEngineGame().getPlayerActions();
 
-            if (units.hasOnlyEngineOwners()) {
-                PlayerActions actions = this.game.getEngineGame().getPlayerActions();
-
-                actions.issueGroupOrder(request, units, orderType, this.groupTarget, queue, resolver, this.groupVerdicts);
-            } else {
-                this.giveUnitOrders(request, units, orderType, queue, resolver);
-            }
+            actions.issueGroupOrder(request, units, orderType, this.groupTarget, queue, resolver, this.groupVerdicts);
 
             return this.commandAccepted;
         } finally {
@@ -1406,39 +1381,6 @@ public final class UnitCommands {
             this.groupMovement  = null;
 
             this.selectedUnits.release();
-        }
-    }
-
-    /**
-     * Runs a selection command unit by unit, in selection order, over a selection with a unit that has no engine owner, such as a unit of an
-     * added unit type: the resolver tests each unit by the command's rules, the native owner test among them, and chooses its order. A unit with
-     * an engine owner takes the order through the player actions ({@link PlayerActions#issueOrder}), a unit without one in the command's form
-     * ({@link #giveCommandOrder}).
-     *
-     * @param request   the request of the command
-     * @param units     the selected units of the request's player
-     * @param orderType the requested order
-     * @param queue     whether to append a queueable order
-     * @param resolver  the command's test of each unit and its order for the unit
-     */
-    private void giveUnitOrders(@NotNull ActionRequest request, @NotNull SelectedUnits units, @NotNull OrderType orderType, boolean queue,
-                                @NotNull UnitOrderResolver resolver) {
-        PlayerActions actions = this.game.getEngineGame().getPlayerActions();
-        TypeResolver content = this.game.getEngineGame().getContent().getDefinition();
-
-        for (int index = 0; index < units.size(); index++) {
-            Unit unit = units.get(index);
-            OrderType unitOrder = resolver.resolve(unit, orderType, this.groupTarget);
-
-            if (unitOrder == null) {
-                continue;
-            }
-
-            if (unit.getOwner() != null) {
-                actions.issueOrder(request, unit, unitOrder, this.groupTarget, queue);
-            } else {
-                this.giveCommandOrder(unit, ScrNativeIds.toNative(content, unitOrder), queue);
-            }
         }
     }
 

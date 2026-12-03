@@ -7,6 +7,7 @@ import org.fogofwarlabs.sc4j.engine.terrain.GameTerrain;
 import org.fogofwarlabs.sc4j.engine.terrain.TerrainLayerKey;
 import org.fogofwarlabs.sc4j.engine.terrain.TerrainStorage;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
+import org.fogofwarlabs.sc4j.scr.game.creep.CreepField;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.game.terrain.MapTileFlags;
@@ -43,11 +44,13 @@ public final class ScrTerrainLayers {
      */
     private static final @NotNull TerrainLayerKey GROUND_PASSABILITY = TerrainLayerKey.ofPassability(MovementLayer.GROUND);
     /**
-     * The tile flags whose change changes the native walkability of a tile's walk cells: the creep and the walkability bits it reads, and the
-     * temporary creep bit that marks a change of the local creep graphics it reads on a partially walkable tile.
+     * The tile flags whose change changes the native walkability of a tile's walk cells: the creep and the walkability bits it reads.
      */
-    private static final int WALKABILITY_FLAGS = MapTileFlags.HAS_CREEP | MapTileFlags.WALKABLE | MapTileFlags.PARTIALLY_WALKABLE |
-                                                 MapTileFlags.TEMPORARY_CREEP;
+    private static final int WALKABILITY_FLAGS = MapTileFlags.HAS_CREEP | MapTileFlags.WALKABLE | MapTileFlags.PARTIALLY_WALKABLE;
+    /**
+     * The tile flags that make the native walkability of a tile's walk cells read the creep graphics: a partially walkable tile without creep.
+     */
+    private static final int GRAPHICS_WALKABILITY_FLAGS = MapTileFlags.HAS_CREEP | MapTileFlags.PARTIALLY_WALKABLE;
 
     /**
      * Reads and writes the tile identifiers of a game's map as the cells of a terrain layer: a cell is a tile, its row-major index on the tile
@@ -289,11 +292,12 @@ public final class ScrTerrainLayers {
     }
 
     /**
-     * Reports the game's writes of its tiles and of the terrain bits of its tile flags to the engine terrain of its attached map
-     * ({@link GameTerrain#reportChange}): a changed tile identifier changes the {@link TerrainLayerKey#TILE} layer and the elevation of the tile's
-     * walk cells, changed terrain bits change the {@link #TILE_FLAGS} layer, the {@link #CREEP} and buildability layers when their bit changed and
-     * the ground passability of the tile's walk cells when a bit the walkability reads changed, the temporary creep bit of the local view
-     * included.
+     * Reports the game's writes of its tiles, of the terrain bits of its tile flags and of the creep graphics to the engine terrain of its
+     * attached map ({@link GameTerrain#reportChange}): a changed tile identifier changes the {@link TerrainLayerKey#TILE} layer and the elevation
+     * of the tile's walk cells, changed terrain bits change the {@link #TILE_FLAGS} layer, the {@link #CREEP} and buildability layers when their
+     * bit changed and the ground passability of the tile's walk cells when a bit the walkability reads changed, and changed creep graphics of a
+     * partially walkable tile without creep change the ground passability of its walk cells. The creep graphics are heard on the creep field the
+     * game has then ({@link CreepField#setGraphicsCacheListener}).
      *
      * @param game the game, whose map is attached
      * @throws IllegalStateException if the game has no attached map
@@ -329,6 +333,16 @@ public final class ScrTerrainLayers {
             terrain.reportChange(TerrainLayerKey.TILE, column, row, column, row);
             reportWalkCells(terrain, TerrainLayerKey.ELEVATION, column, row);
         });
+
+        CreepField creep = game.getCreepField();
+
+        if (creep != null) {
+            creep.setGraphicsCacheListener((tileIndex, previousValue, value) -> {
+                if ((game.getMap().getTileFlags(tileIndex) & GRAPHICS_WALKABILITY_FLAGS) == MapTileFlags.PARTIALLY_WALKABLE) {
+                    reportWalkCells(terrain, GROUND_PASSABILITY, tileIndex % width, tileIndex / width);
+                }
+            });
+        }
     }
 
 

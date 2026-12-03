@@ -159,8 +159,9 @@ final class UnitStorageConstructorTest {
 
     @Test
     void clear_before_inner_initialization_should_reset_the_state_a_released_unit_leaves_in_its_slot() {
-        Unit unit = UnitTestUtils.createUnit(1);
-        Unit cloaked = UnitTestUtils.createUnit(2);
+        UnitPool pool = new UnitPool(TWO_POOL_CAPACITY);
+        Unit unit = pool.getUnit(1);
+        Unit cloaked = pool.getUnit(2);
 
         unit.setNextHitNearTargetIndex(RELEASED_NEAR_TARGET_INDEX);
         unit.setPreviousUnitType(ScrUnitIds.ZERG_DRONE);
@@ -181,8 +182,9 @@ final class UnitStorageConstructorTest {
 
     @Test
     void clear_before_inner_initialization_should_reset_the_resource_and_link_state_a_morph_keeps() {
-        Unit unit = UnitTestUtils.createUnit(1);
-        Unit linked = UnitTestUtils.createUnit(2);
+        UnitPool pool = new UnitPool(TWO_POOL_CAPACITY);
+        Unit unit = pool.getUnit(1);
+        Unit linked = pool.getUnit(2);
 
         unit.setResourceBeingGatheredByte(RELEASED_ROLE_VALUE);
         unit.setFirstGatheringWorker(linked);

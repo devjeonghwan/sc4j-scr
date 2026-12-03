@@ -102,7 +102,8 @@ final class ComputerLifecycleHookTest {
 
         record.town = town;
 
-        Unit drone = UnitTestUtils.createUnit(1);
+        UnitPool units = new UnitPool(WORKER_SLOT);
+        Unit drone = units.getUnit(1);
 
         drone.setUnitId(ScrUnitIds.ZERG_DRONE);
         drone.setComputerRecord(record);
@@ -112,7 +113,7 @@ final class ComputerLifecycleHookTest {
 
         Assertions.assertSame(drone, town.reservedWorker);
 
-        Unit worker = UnitTestUtils.createUnit(WORKER_SLOT);
+        Unit worker = units.getUnit(WORKER_SLOT);
 
         worker.setUnitId(ScrUnitIds.TERRAN_SCV);
         worker.setComputerRecord(record);

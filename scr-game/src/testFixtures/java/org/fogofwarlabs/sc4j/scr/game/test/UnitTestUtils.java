@@ -10,12 +10,12 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Creates units for tests that need a unit outside a game: every unit belongs to a pool, so each call creates a small
- * {@link UnitPool} of its own.
+ * {@link UnitPool} of its own. A unit links only units of its own pool, so a scenario with linked units takes them from one pool.
  */
 public final class UnitTestUtils {
     /**
      * Creates a {@link Unit} instance in a new pool whose last slot it is: the pool capacity is the slot index, every slot
-     * is free and every field has its initial value.
+     * is free and every field has its initial value. The unit is the only unit of its scenario; it cannot be linked to a unit of another pool.
      *
      * @param index the positive slot index of the unit
      * @return the created {@link Unit} instance

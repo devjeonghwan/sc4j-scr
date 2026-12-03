@@ -28,7 +28,6 @@ import org.fogofwarlabs.sc4j.scr.game.terrain.GameMapScenario;
 import org.fogofwarlabs.sc4j.scr.game.terrain.MapTileFlags;
 import org.fogofwarlabs.sc4j.scr.game.terrain.TerrainContours;
 import org.fogofwarlabs.sc4j.scr.game.test.PlayerProgressTestUtils;
-import org.fogofwarlabs.sc4j.scr.game.test.UnitTestUtils;
 import org.fogofwarlabs.sc4j.scr.game.unit.*;
 import org.fogofwarlabs.sc4j.scr.game.unit.finder.UnitSpatialIndex;
 import org.jetbrains.annotations.NotNull;
@@ -69,7 +68,7 @@ final class UnitZergConstructionTest {
     private static final int NYDUS_X = HATCHERY_TILE * TerrainTileset.TILE_SIZE;
     private static final int NYDUS_Y = HATCHERY_TILE * TerrainTileset.TILE_SIZE;
     /**
-     * The pool index of the unit that stands in for a Nydus Canal's exit.
+     * The pool index of the unit that stands in for a Nydus Canal's exit, a free slot of the world's unit pool.
      */
     private static final int NYDUS_EXIT_POOL_INDEX = 2;
     /**
@@ -713,7 +712,7 @@ final class UnitZergConstructionTest {
 
         int minerals = player.getMinerals();
 
-        canal.setNydusExit(UnitTestUtils.createUnit(NYDUS_EXIT_POOL_INDEX));
+        canal.setNydusExit(game.getUnitSystem().requireUnitPool().getUnit(NYDUS_EXIT_POOL_INDEX));
 
         Assertions.assertFalse(game.getUnitConstruction().cancelBuildingUnit(canal, INSTRUCTION_LIMIT));
         Assertions.assertEquals(minerals, player.getMinerals());

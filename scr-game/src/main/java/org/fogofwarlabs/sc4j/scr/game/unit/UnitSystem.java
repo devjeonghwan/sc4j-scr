@@ -1,6 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.game.unit;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
+import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.game.unit.finder.SearchCounter;
@@ -202,14 +204,15 @@ public final class UnitSystem {
     }
 
     /**
-     * Sets the engine unit lifecycle of the game on the unit pool over its engine unit pool, which announces the units it commits from now on
-     * ({@link UnitPool#setLifecycle}).
+     * Sets the engine unit lifecycle of the game and the unit types of its content on the unit pool over its engine unit pool, which announces the
+     * units it commits from now on with their content types ({@link UnitPool#setLifecycle}).
      *
      * @param lifecycle the unit lifecycle of the game
+     * @param unitTypes the unit types of the game's content
      * @throws IllegalStateException if the engine unit pool of the game is not laid out yet
      */
-    public void setLifecycle(org.fogofwarlabs.sc4j.engine.lifecycle.@NotNull UnitLifecycle lifecycle) {
-        this.requireSlotPool().setLifecycle(lifecycle);
+    public void setLifecycle(org.fogofwarlabs.sc4j.engine.lifecycle.@NotNull UnitLifecycle lifecycle, @NotNull TypeRegistry<UnitType> unitTypes) {
+        this.requireSlotPool().setLifecycle(lifecycle, unitTypes);
     }
 
     /**

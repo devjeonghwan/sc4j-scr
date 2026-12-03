@@ -11,8 +11,8 @@ import org.fogofwarlabs.sc4j.scr.game.ai.ComputerHooks;
 import org.fogofwarlabs.sc4j.scr.game.hook.ScrHookPoints;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
-import org.fogofwarlabs.sc4j.scr.game.test.UnitTestUtils;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
+import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -56,8 +56,9 @@ final class ScrHooksTest {
                                         .build();
         GameSetup setup = GameSetup.of(null, new GameMap(1, 1, 0, new int[1]), 0);
         Game game = org.fogofwarlabs.sc4j.engine.game.Game.create(definition, setup.createEngineSetup()).getSystem(Game.SYSTEM_KEY);
-        Unit timed = UnitTestUtils.createUnit(1);
-        Unit disabled = UnitTestUtils.createUnit(2);
+        UnitPool units = new UnitPool(2);
+        Unit timed = units.getUnit(1);
+        Unit disabled = units.getUnit(2);
 
         timed.setPrimaryOrder(ScrOrderIds.NOTHING_WAIT);
         timed.setPrimaryOrderCountdown(0);

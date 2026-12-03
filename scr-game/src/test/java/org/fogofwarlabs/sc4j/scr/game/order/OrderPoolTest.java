@@ -9,6 +9,7 @@ import org.fogofwarlabs.sc4j.scr.game.order.OrderPool.Order;
 import org.fogofwarlabs.sc4j.scr.game.test.UnitTestUtils;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitMemoryScenario;
+import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -149,8 +150,9 @@ final class OrderPoolTest {
     @Test
     void pooled_orders_retain_exact_target_fields_and_recycle_after_free_head() throws IOException {
         OrderPool pool = new OrderPool(TARGET_FIELD_CAPACITY);
-        Unit unit = UnitTestUtils.createUnit(UNIT_POOL_INDEX);
-        Unit target = UnitTestUtils.createUnit(TARGET_POOL_INDEX);
+        UnitPool units = new UnitPool(TARGET_POOL_INDEX);
+        Unit unit = units.getUnit(UNIT_POOL_INDEX);
+        Unit target = units.getUnit(TARGET_POOL_INDEX);
         DatTable orders = new DatSchema().fieldU16(HIGHLIGHT_COLUMN, HIGHLIGHT_ORDER_COUNT).parse(new byte[HIGHLIGHT_ORDER_COUNT * Short.BYTES]);
         Order first = pool.allocate(RAW_ORDER_IDENTIFIER, RAW_TARGET_TYPE, RAW_TARGET_POSITION_X, RAW_TARGET_POSITION_Y, target);
 

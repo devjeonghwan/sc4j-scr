@@ -66,19 +66,19 @@ final class UnitProductionTest {
 
     private static final int MAP_DIMENSION = 8;
     private static final int MAP_TILE_COUNT = MAP_DIMENSION * MAP_DIMENSION;
-    private static final int UNIT_CAPACITY = 2;
+    private static final int UNIT_CAPACITY = 3;
     private static final int ORDER_CAPACITY = 8;
     private static final int INSTRUCTION_LIMIT = 512;
     private static final int PRODUCER_POSITION = 128;
     private static final int MOVE_TARGET_POSITION = 160;
 
     /**
-     * The unit pool indexes of the producer and of the second Larva in the pool, and of the units created outside the pool: a prerequisite building
-     * or a current build unit, and the Overlord of the morph test.
+     * The unit pool indexes of the producer and of the second Larva, of a free slot that holds a prerequisite building or a current build unit,
+     * and of the Overlord of the morph tests.
      */
     private static final int PRODUCER_POOL_INDEX = 1;
     private static final int SECOND_LARVA_POOL_INDEX = 2;
-    private static final int DETACHED_UNIT_POOL_INDEX = 2;
+    private static final int FREE_UNIT_POOL_INDEX = 2;
     private static final int OVERLORD_POOL_INDEX = 3;
 
     private static final int ZERG_RACE = 0;
@@ -111,10 +111,6 @@ final class UnitProductionTest {
     private static final int MACHINE_SHOP_X = 260;
     private static final int MACHINE_SHOP_Y = 216;
     private static final int COMMAND_CENTER_POSITION = 500;
-    /**
-     * The pool index of the completed prerequisite that the accounting of the construction game counts.
-     */
-    private static final int PREREQUISITE_POOL_INDEX = 7;
 
     private static @Nullable GameData gameData;
 
@@ -225,7 +221,7 @@ final class UnitProductionTest {
         image.setAnimationType(IscriptExecutor.ANIMATION_BUILT);
         sprite.setMainImage(image);
 
-        Unit overlord = UnitTestUtils.createUnit(OVERLORD_POOL_INDEX);
+        Unit overlord = pool.getUnit(OVERLORD_POOL_INDEX);
 
         overlord.setUnitId(ScrUnitIds.ZERG_OVERLORD);
         overlord.setOwnerIndex(PLAYER);
@@ -278,7 +274,7 @@ final class UnitProductionTest {
             Assertions.assertFalse(game.getUnitProduction().canBuild(probe, unitType));
         }
 
-        Unit prerequisite = UnitTestUtils.createUnit(DETACHED_UNIT_POOL_INDEX);
+        Unit prerequisite = pool.getUnit(FREE_UNIT_POOL_INDEX);
 
         prerequisite.setOwnerIndex(PLAYER);
         prerequisite.setUnitId(ScrUnitIds.PROTOSS_STARGATE);
@@ -330,7 +326,7 @@ final class UnitProductionTest {
 
             producer.setBuildQueueIndex(LAST_QUEUE_INDEX);
             producer.setSecondaryOrderState(STALE_SECONDARY_STATE);
-            producer.setCurrentBuildUnit(UnitTestUtils.createUnit(DETACHED_UNIT_POOL_INDEX));
+            producer.setCurrentBuildUnit(pool.getUnit(FREE_UNIT_POOL_INDEX));
 
             Assertions.assertTrue(game.getUnitProduction().train(PLAYER, workerType));
 
@@ -347,7 +343,7 @@ final class UnitProductionTest {
 
             producer.setSecondaryOrderState(RETAINED_SECONDARY_STATE);
 
-            Unit target = UnitTestUtils.createUnit(DETACHED_UNIT_POOL_INDEX);
+            Unit target = pool.getUnit(FREE_UNIT_POOL_INDEX);
 
             producer.setCurrentBuildUnit(target);
 
@@ -404,7 +400,7 @@ final class UnitProductionTest {
             mainImageSprite.setMainImage(image);
         }
 
-        Unit overlord = UnitTestUtils.createUnit(OVERLORD_POOL_INDEX);
+        Unit overlord = pool.getUnit(OVERLORD_POOL_INDEX);
 
         overlord.setUnitId(ScrUnitIds.ZERG_OVERLORD);
         overlord.setOwnerIndex(PLAYER);
@@ -670,7 +666,8 @@ final class UnitProductionTest {
         Assertions.assertFalse(game.getUnitProduction().canBuild(commandCenter, ScrUnitIds.TERRAN_COMSAT_STATION));
 
         int prerequisiteType = ScrUnitIds.TERRAN_ACADEMY;
-        Unit prerequisite = UnitTestUtils.createUnit(PREREQUISITE_POOL_INDEX);
+        UnitPool pool = game.getUnitSystem().requireUnitPool();
+        Unit prerequisite = pool.getUnit(pool.getFirstFreeIndex());
 
         prerequisite.setOwnerIndex(ProductionScenario.PLAYER);
         prerequisite.setUnitId(prerequisiteType);

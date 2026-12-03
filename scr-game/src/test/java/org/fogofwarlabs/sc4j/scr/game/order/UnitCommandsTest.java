@@ -710,10 +710,10 @@ final class UnitCommandsTest {
     }
 
     @Test
-    void order_should_give_a_selected_unit_without_engine_owner_its_order_after_the_native_owner_test() {
+    void order_should_test_the_engine_owner_that_follows_the_native_owner_of_a_selected_unit() {
         Assertions.assertNotNull(gameData);
 
-        Game game = CombatGameScenario.createDuelGame(gameData, ScrUnitIds.PROTOSS_PROBE, ScrUnitIds.PROTOSS_PROBE);
+        Game game = createDuelGame(ScrUnitIds.PROTOSS_PROBE, ScrUnitIds.PROTOSS_PROBE);
         UnitCommands commands = game.getUnitCommands();
         UnitPool pool = game.getUnitSystem().requireUnitPool();
         Unit attacker = pool.getUnit(CombatGameScenario.FIRST_UNIT_INDEX);
@@ -721,10 +721,11 @@ final class UnitCommandsTest {
         int previousOrder = attacker.getPrimaryOrder();
         int noUnitType = ScrUnitIds.NONE;
 
-        Assertions.assertNull(attacker.getOwner());
+        Assertions.assertSame(game.getEngineGame().getPlayer(0), attacker.getOwner());
 
         attacker.setOwnerIndex(1);
 
+        Assertions.assertSame(game.getEngineGame().getPlayer(1), attacker.getOwner());
         Assertions.assertFalse(commands.order(requestOf(game, 0),
                                               ScrOrderIds.ATTACK_DEFAULT,
                                               FAR_POSITION, FAR_POSITION,

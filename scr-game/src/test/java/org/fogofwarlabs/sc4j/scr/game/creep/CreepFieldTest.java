@@ -16,9 +16,9 @@ import org.fogofwarlabs.sc4j.scr.game.terrain.GameMapScenario;
 import org.fogofwarlabs.sc4j.scr.game.terrain.MapTileFlags;
 import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
 import org.fogofwarlabs.sc4j.scr.game.test.RunningGameScenario;
-import org.fogofwarlabs.sc4j.scr.game.test.UnitTestUtils;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitMemoryScenario;
+import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -72,6 +72,10 @@ final class CreepFieldTest {
     private static final int SECONDARY_ORDER_POSITION_OFFSET = 0x146;
     private static final int PENDING_POSITION_BYTE = 255;
     private static final int HATCHERY_FRAME_NUMBER = 10000;
+    /**
+     * The pool index of the unit the Hatchery builds; the pool holds the Hatchery at index {@code 1} and this unit.
+     */
+    private static final int BUILD_UNIT_POOL_INDEX = 2;
     private static final int LIVE_PREFIX_GRAPHICS_WORD = 0x8001;
     private static final int SAVED_PREFIX_GRAPHICS_WORD = 0x7FFF;
     private static final int SAVED_TAIL_GRAPHICS_WORD = 0xFFFF;
@@ -192,7 +196,8 @@ final class CreepFieldTest {
                 Assertions.assertEquals(expectedRuntime, runtimeRandom.getState());
 
                 if (caseIndex == 0) {
-                    Unit hatchery = UnitTestUtils.createUnit(1);
+                    UnitPool units = new UnitPool(BUILD_UNIT_POOL_INDEX);
+                    Unit hatchery = units.getUnit(1);
 
                     UnitMemoryScenario.of(hatchery).writeMemoryWord(UNIT_TYPE_OFFSET, ScrUnitIds.ZERG_HATCHERY);
                     UnitMemoryScenario.of(hatchery).writeMemoryByte(ORDER_STATE_OFFSET, HATCHERY_ORDER_STATE);
@@ -201,7 +206,7 @@ final class CreepFieldTest {
                     UnitMemoryScenario.of(hatchery).writeMemoryInteger(PENDING_POSITION_Y_OFFSET, -1);
                     UnitMemoryScenario.of(hatchery).writeMemoryByte(SECONDARY_ORDER_POSITION_OFFSET, PENDING_POSITION_BYTE);
                     hatchery.setSprite(SpriteScenario.createSprite(0, horizontal, vertical, 0));
-                    hatchery.setCurrentBuildUnit(UnitTestUtils.createUnit(2));
+                    hatchery.setCurrentBuildUnit(units.getUnit(BUILD_UNIT_POOL_INDEX));
 
                     game.getLarvaSpawner().updateHatchery(hatchery, HATCHERY_FRAME_NUMBER);
 

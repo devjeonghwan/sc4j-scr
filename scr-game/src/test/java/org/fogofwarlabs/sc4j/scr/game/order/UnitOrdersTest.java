@@ -542,7 +542,8 @@ final class UnitOrdersTest {
         game.initializeOrderPool(HATCHERY_ORDER_CAPACITY);
         game.setCurrentFrame(AFTER_INITIAL_FRAME);
 
-        Unit unit = UnitTestUtils.createUnit(CAPTURE_UNIT_INDEX);
+        UnitPool units = new UnitPool(BUILD_UNIT_INDEX);
+        Unit unit = units.getUnit(CAPTURE_UNIT_INDEX);
         Sprite sprite = SpriteScenario.createSprite(0, CAPTURE_SPRITE_POSITION, CAPTURE_SPRITE_POSITION, 0);
         SpriteImage image = SpriteScenario.createImage(0, 0, 0);
 
@@ -557,7 +558,7 @@ final class UnitOrdersTest {
         UnitMemoryScenario.of(unit).writeMemoryByte(SECONDARY_ORDER_OFFSET, ScrOrderIds.NOTHING);
         UnitMemoryScenario.of(unit).writeMemoryInteger(SECONDARY_ORDER_POSITION_OFFSET, SECONDARY_ORDER_POSITION_MARKER);
 
-        Unit buildUnit = UnitTestUtils.createUnit(BUILD_UNIT_INDEX);
+        Unit buildUnit = units.getUnit(BUILD_UNIT_INDEX);
 
         unit.setCurrentBuildUnit(buildUnit);
         UnitMemoryScenario.of(unit).writeMemoryByte(SECONDARY_ORDER_STATE_OFFSET, SECONDARY_ORDER_STATE_MARKER);

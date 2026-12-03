@@ -50,7 +50,11 @@ final class UnitHarvestingTest {
     private static final int SMALL_IMAGE_CAPACITY = 8;
     private static final int IMAGE_CAPACITY = 16;
     private static final int LARGE_IMAGE_CAPACITY = 32;
-    private static final int GAS_ENTRY_UNIT_CAPACITY = 2;
+    /**
+     * The pool index of the Refinery of the gas entry test, the last slot of its pool; the worker takes the first free slot.
+     */
+    private static final int GAS_ENTRY_REFINERY_POOL_INDEX = 3;
+    private static final int GAS_ENTRY_UNIT_CAPACITY = GAS_ENTRY_REFINERY_POOL_INDEX;
     private static final int RESOURCE_ELEVATION = 11;
 
     private static final int WORKER_INDEX = 1;
@@ -243,7 +247,7 @@ final class UnitHarvestingTest {
         placementIndex.insert(worker, gameData.getUnitTypes());
         worker.setPathIndex(game.getPathSystem().getPathPool().allocate());
 
-        Unit refinery = UnitTestUtils.createUnit(3);
+        Unit refinery = pool.getUnit(GAS_ENTRY_REFINERY_POOL_INDEX);
 
         refinery.setUnitId(ScrUnitIds.TERRAN_REFINERY);
         refinery.setStatus(UnitStatusFlags.COMPLETED | UnitStatusFlags.GROUNDED_BUILDING);
@@ -311,7 +315,8 @@ final class UnitHarvestingTest {
 
         game.initializeOrderPool(SMALL_ORDER_CAPACITY);
 
-        Unit worker = UnitTestUtils.createUnit(1);
+        UnitPool units = new UnitPool(2);
+        Unit worker = units.getUnit(1);
 
         worker.setUnitId(ScrUnitIds.PROTOSS_PROBE);
         worker.setStatus(UnitStatusFlags.COMPLETED | UnitStatusFlags.GATHERING | UnitStatusFlags.ORDER_NOT_INTERRUPTIBLE);
@@ -325,7 +330,7 @@ final class UnitHarvestingTest {
         sprite.setMainImage(image);
         worker.setSprite(sprite);
 
-        Unit resource = UnitTestUtils.createUnit(2);
+        Unit resource = units.getUnit(2);
 
         resource.setResourceBeingGathered(true);
         worker.setGatherTarget(resource);
@@ -369,7 +374,8 @@ final class UnitHarvestingTest {
             workerSprite.insertHeadImage(workerMain);
             workerSprite.setMainImage(workerMain);
 
-            Unit worker = UnitTestUtils.createUnit(1);
+            UnitPool units = new UnitPool(2);
+            Unit worker = units.getUnit(1);
 
             worker.setUnitId(ScrUnitIds.PROTOSS_PROBE);
             worker.setSprite(workerSprite);
@@ -382,7 +388,7 @@ final class UnitHarvestingTest {
             resourceSprite.insertHeadImage(resourceMain);
             resourceSprite.setMainImage(resourceMain);
 
-            Unit mineral = UnitTestUtils.createUnit(2);
+            Unit mineral = units.getUnit(2);
 
             mineral.setUnitId(ScrUnitIds.RESOURCE_MINERAL_FIELD);
             mineral.setSprite(resourceSprite);
@@ -407,11 +413,12 @@ final class UnitHarvestingTest {
 
         game.initializeOrderPool(ORDER_CAPACITY);
 
-        Unit worker = UnitTestUtils.createUnit(1);
+        UnitPool units = new UnitPool(2);
+        Unit worker = units.getUnit(1);
 
         worker.setUnitId(ScrUnitIds.PROTOSS_PROBE);
 
-        Unit mineral = UnitTestUtils.createUnit(2);
+        Unit mineral = units.getUnit(2);
 
         mineral.setUnitId(ScrUnitIds.RESOURCE_MINERAL_FIELD);
         mineral.setSprite(SpriteScenario.createSprite(0, WORKER_POSITION, WORKER_POSITION, RESOURCE_ELEVATION));
@@ -472,12 +479,13 @@ final class UnitHarvestingTest {
                 sprite.insertHeadImage(main);
                 sprite.setMainImage(main);
 
-                Unit worker = UnitTestUtils.createUnit(1);
+                UnitPool units = new UnitPool(2);
+                Unit worker = units.getUnit(1);
 
                 worker.setUnitId(workerType);
                 worker.setSprite(sprite);
 
-                Unit refinery = UnitTestUtils.createUnit(2);
+                Unit refinery = units.getUnit(2);
 
                 refinery.setUnitId(refineryType);
                 refinery.setResources(available);
@@ -505,14 +513,15 @@ final class UnitHarvestingTest {
 
         game.initializeOrderPool(ORDER_CAPACITY);
 
-        Unit refinery = UnitTestUtils.createUnit(1);
+        UnitPool units = new UnitPool(3);
+        Unit refinery = units.getUnit(1);
 
         refinery.setUnitId(ScrUnitIds.TERRAN_REFINERY);
         refinery.setStatus(UnitStatusFlags.COMPLETED | UnitStatusFlags.GROUNDED_BUILDING);
         refinery.setSprite(SpriteScenario.createSprite(0, FIELD_POSITION, FIELD_POSITION, RESOURCE_ELEVATION));
 
-        Unit active = UnitTestUtils.createUnit(2);
-        Unit waiting = UnitTestUtils.createUnit(3);
+        Unit active = units.getUnit(2);
+        Unit waiting = units.getUnit(3);
 
         for (Unit worker : new Unit[]{active, waiting}) {
             worker.setUnitId(ScrUnitIds.TERRAN_SCV);
@@ -674,7 +683,8 @@ final class UnitHarvestingTest {
         player.setGatheredMinerals(GATHERED_MINERALS);
         game.getPlayerTable().setPlayer(0, player);
 
-        Unit worker = UnitTestUtils.createUnit(1);
+        UnitPool units = new UnitPool(3);
+        Unit worker = units.getUnit(1);
 
         worker.setUnitId(ScrUnitIds.ZERG_DRONE);
         worker.setPrimaryOrder(ScrOrderIds.RETURN_MINERALS);
@@ -692,7 +702,7 @@ final class UnitHarvestingTest {
         sprite.setMainImage(image);
         worker.setSprite(sprite);
 
-        Unit depot = UnitTestUtils.createUnit(2);
+        Unit depot = units.getUnit(2);
 
         depot.setUnitId(ScrUnitIds.ZERG_HATCHERY);
         depot.setStatus(UnitStatusFlags.COMPLETED | UnitStatusFlags.GROUNDED_BUILDING);
@@ -703,7 +713,7 @@ final class UnitHarvestingTest {
         depot.setFourthLarvaSideCount(LARVA_SIDE_COUNT);
         worker.setOrderTargetUnit(depot);
 
-        Unit mineral = UnitTestUtils.createUnit(3);
+        Unit mineral = units.getUnit(3);
 
         mineral.setUnitId(ScrUnitIds.RESOURCE_MINERAL_FIELD);
         mineral.setPrimaryOrder(ScrOrderIds.NOTHING);
@@ -770,12 +780,13 @@ final class UnitHarvestingTest {
     @Test
     void target_movement_uses_bounding_box_range_and_keeps_existing_border_destination() {
         Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), 0);
-        Unit worker = UnitTestUtils.createUnit(1);
+        UnitPool units = new UnitPool(2);
+        Unit worker = units.getUnit(1);
 
         worker.setUnitId(ScrUnitIds.PROTOSS_PROBE);
         worker.setSprite(SpriteScenario.createSprite(0, WORKER_POSITION, WORKER_POSITION, 0));
 
-        Unit mineral = UnitTestUtils.createUnit(2);
+        Unit mineral = units.getUnit(2);
 
         mineral.setUnitId(ScrUnitIds.RESOURCE_MINERAL_FIELD);
 
@@ -812,7 +823,8 @@ final class UnitHarvestingTest {
 
         game.initializeOrderPool(ORDER_CAPACITY);
 
-        Unit worker = UnitTestUtils.createUnit(1);
+        UnitPool units = new UnitPool(4);
+        Unit worker = units.getUnit(1);
 
         worker.setUnitId(ScrUnitIds.PROTOSS_PROBE);
         worker.setPrimaryOrder(ScrOrderIds.WAIT_FOR_MINERALS);
@@ -825,7 +837,7 @@ final class UnitHarvestingTest {
         sprite.setMainImage(image);
         worker.setSprite(sprite);
 
-        Unit mineral = UnitTestUtils.createUnit(2);
+        Unit mineral = units.getUnit(2);
 
         mineral.setUnitId(ScrUnitIds.RESOURCE_MINERAL_FIELD);
         mineral.setPrimaryOrder(ScrOrderIds.NOTHING);
@@ -857,8 +869,8 @@ final class UnitHarvestingTest {
         Assertions.assertNotNull(orderPool);
         Assertions.assertEquals(QUEUED_ORDER_COUNT, orderPool.getAllocatedCount());
 
-        Unit second = UnitTestUtils.createUnit(3);
-        Unit third = UnitTestUtils.createUnit(4);
+        Unit second = units.getUnit(3);
+        Unit third = units.getUnit(4);
 
         for (Unit waiting : new Unit[]{second, third}) {
             waiting.setUnitId(ScrUnitIds.PROTOSS_PROBE);
@@ -903,7 +915,8 @@ final class UnitHarvestingTest {
         game.initializeOrderPool(ORDER_CAPACITY);
         game.getPathSystem().setPathPool(new PathPool());
 
-        Unit worker = UnitTestUtils.createUnit(1);
+        UnitPool units = new UnitPool(2);
+        Unit worker = units.getUnit(1);
 
         worker.setUnitId(ScrUnitIds.PROTOSS_PROBE);
         worker.setPrimaryOrder(ScrOrderIds.MOVE_TO_MINERALS);
@@ -919,7 +932,7 @@ final class UnitHarvestingTest {
         pathPool.setFlags(pathIndex, 0);
         worker.setPathIndex(pathIndex);
 
-        Unit mineral = UnitTestUtils.createUnit(2);
+        Unit mineral = units.getUnit(2);
 
         mineral.setUnitId(ScrUnitIds.RESOURCE_MINERAL_FIELD);
         mineral.setSprite(SpriteScenario.createSprite(0, FIELD_POSITION, FIELD_POSITION, RESOURCE_ELEVATION));

@@ -55,6 +55,10 @@ final class UnitInitializerTest {
     private static final int MAP_TILE_COUNT = MAP_DIMENSION * MAP_DIMENSION;
     private static final int IMAGE_CAPACITY = 2;
     /**
+     * The pool index of the unit a scenario links to the unit at pool index {@code 1}.
+     */
+    private static final int LINKED_POOL_INDEX = 2;
+    /**
      * The image capacity of the worker initialization test.
      */
     private static final int WORKER_IMAGE_CAPACITY = 8;
@@ -185,7 +189,7 @@ final class UnitInitializerTest {
     void initialize_should_reset_the_role_state_and_keep_the_resource_and_link_state() {
         Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), 0);
 
-        game.getUnitSystem().initializeUnitPool(1);
+        game.getUnitSystem().initializeUnitPool(LINKED_POOL_INDEX);
         game.getSpriteSystem().initializeSpritePool(1);
         game.getSpriteSystem().initializeImagePool(IMAGE_CAPACITY);
 
@@ -194,7 +198,7 @@ final class UnitInitializerTest {
         Assertions.assertNotNull(unitPool);
 
         Unit unit = unitPool.getUnit(1);
-        Unit linked = UnitTestUtils.createUnit(2);
+        Unit linked = unitPool.getUnit(LINKED_POOL_INDEX);
         int marineType = ScrUnitIds.TERRAN_MARINE;
 
         UnitStorageConstructor.clearBeforeInnerInitialization(unit);
@@ -286,12 +290,13 @@ final class UnitInitializerTest {
 
     @Test
     void initialize_motion_fields_should_keep_the_fields_it_does_not_overwrite() {
-        Unit unit = UnitTestUtils.createUnit(1);
+        UnitPool units = new UnitPool(LINKED_POOL_INDEX);
+        Unit unit = units.getUnit(1);
 
         UnitMemoryScenario.of(unit).writeMemoryWord(MOVEMENT_DESTINATION_X_OFFSET, LAST_WORD);
         UnitMemoryScenario.of(unit).writeMemoryWord(MOVEMENT_DESTINATION_Y_OFFSET, SIGN_WORD);
 
-        Unit target = UnitTestUtils.createUnit(2);
+        Unit target = units.getUnit(LINKED_POOL_INDEX);
 
         unit.setMovementTargetUnit(target);
         UnitMemoryScenario.of(unit).writeMemoryInteger(MOVEMENT_WAYPOINT_OFFSET, WAYPOINT_SAMPLE);
