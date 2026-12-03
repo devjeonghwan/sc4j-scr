@@ -109,7 +109,7 @@ final class GameCheatsTest {
 
         game.getPlayerTable().setPlayer(FIRST_PLAYER, new Player(FIRST_PLAYER, FIRST_PLAYER, PlayerTypes.HUMAN, 0, 0));
         game.getPlayerTable().setPlayer(SECOND_PLAYER, new Player(SECOND_PLAYER, SECOND_PLAYER, PlayerTypes.COMPUTER, 0, 0));
-        game.setFrame(GameCheatsScenario.createFrame(mode));
+        game.setFrame(GameCheatsScenario.createFrame(game, mode));
 
         return game;
     }

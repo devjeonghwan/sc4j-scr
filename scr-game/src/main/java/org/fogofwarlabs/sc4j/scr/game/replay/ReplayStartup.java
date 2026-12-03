@@ -22,7 +22,6 @@ import org.fogofwarlabs.sc4j.scr.game.player.StartLocation;
 import org.fogofwarlabs.sc4j.scr.game.presentation.MessageLines;
 import org.fogofwarlabs.sc4j.scr.game.presentation.ObserverOverlay;
 import org.fogofwarlabs.sc4j.scr.game.resource.ResourceAreas;
-import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteEffectPool;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.state.GameSetup;
@@ -128,7 +127,6 @@ public final class ReplayStartup {
 
     private final @NotNull MapVisibility visibility;
     private final ProjectilePhase.@NotNull Context projectiles;
-    private final @NotNull SpriteEffectPool secondarySpriteEffects;
 
     /**
      * Creates a {@link ReplayStartup} instance using installed resources and actual map creation.
@@ -284,7 +282,6 @@ public final class ReplayStartup {
 
         this.projectiles = bulletAllocator == null ? new ProjectilePhase.Context(bulletLimit) : new ProjectilePhase.Context(bulletAllocator, bulletLimit);
         this.projectiles.initializeEmptyLists();
-        this.secondarySpriteEffects = new SpriteEffectPool(replay.getLimits().getEffectiveValues()[GameSetup.SECONDARY_SPRITE_EFFECT_LIMIT]);
 
         this.game.getUnitSystem().requireUnitRegistry().populateReplayOwners(this.game, initialization.getFrameTiming().getFrameDuration());
 
@@ -314,7 +311,8 @@ public final class ReplayStartup {
 
 
     /**
-     * Creates a {@link GameFrame} instance with the phase contexts once their UI state has been established, and attaches it.
+     * Creates a {@link GameFrame} instance with the phase contexts once their UI state has been established, and attaches it; the secondary sprite
+     * effects are the game's local pool, which the replay's limits established.
      *
      * @param units the startup unit and panel context
      * @return the created {@link GameFrame} instance, which the game retains
@@ -328,7 +326,7 @@ public final class ReplayStartup {
         GameFrame frame = new GameFrame(units,
                                         this.initialization.createMovementContext(),
                                         this.projectiles,
-                                        this.secondarySpriteEffects,
+                                        this.game.getSpriteSystem(),
                                         this.visibility);
 
         this.game.setFrame(frame);

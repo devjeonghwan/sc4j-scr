@@ -338,6 +338,14 @@ public final class SpritePool {
         return this.fogMetadata.get(poolIndex);
     }
 
+    /**
+     * @param poolIndex the storage index
+     * @return the unit type WORD of the fog metadata
+     */
+    public int getFogUnitType(int poolIndex) {
+        return this.fogMetadata.get(poolIndex) & WORD_MASK;
+    }
+
 
     /**
      * Sets a list link of a sprite (previous or next) without relinking the neighbors: the row list of an allocated sprite, the free list of a free

@@ -12,7 +12,6 @@ import org.fogofwarlabs.sc4j.scr.game.frame.UnitPhase;
 import org.fogofwarlabs.sc4j.scr.game.movement.UnitMovement;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
-import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteEffectPool;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteImage;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameCheats;
@@ -166,10 +165,11 @@ final class UnitWarpingTest {
         MapVisibility visibility = new MapVisibility(gameData.getTerrainTileset(TILESET), new int[VISIBILITY_CONTROL_COUNT]);
 
         visibility.setCheatFlags(GameCheats.OPERATION_CWAL);
+        game.getSpriteSystem().initializeSecondarySpriteEffectPool(1);
         game.setFrame(new GameFrame(new UnitPhase.Context(PRIMARY_REDISTRIBUTION_TIMER, SECONDARY_REDISTRIBUTION_TIMER),
                                     new UnitMovement.Context(0, 0),
                                     new ProjectilePhase.Context(),
-                                    new SpriteEffectPool(1),
+                                    game.getSpriteSystem(),
                                     visibility));
 
         UnitPool unitPool = game.getUnitSystem().getUnitPool();

@@ -22,9 +22,9 @@ import java.util.List;
  * does not write keep their values when the slot is reused. Most setters truncate a value to the field width (BYTE or WORD); {@link #setX},
  * {@link #setY} and {@link #setVisibilityFlags} store it unchanged.
  * <p>
- * The sprite is an engine {@link Entity} of the SC:R sprite pool ({@link #KIND}): its index is the pool index. The snapshot of the sprite is its
- * scalar fields, the state hash those that do not follow the local player; its image list and main image are references the SC:R state hash and
- * saved games carry.
+ * The sprite is an engine {@link Entity} of the SC:R sprite pool ({@link #KIND}): its index is the pool index. The snapshot and the state hash of
+ * the sprite are its scalar fields that do not follow the local player; its image list and main image are references the SC:R state hash and saved
+ * games carry.
  */
 public final class Sprite extends Entity {
     /**
@@ -637,8 +637,9 @@ public final class Sprite extends Entity {
     /**
      * Writes this part of the simulation state.
      * <p>
-     * Writes the sprite type, the position, the dimensions, the elevation, the owner, the visibility, the flags, the flash timer, the selection
-     * index and the reserved WORD.
+     * Writes the sprite type, the position, the dimensions, the elevation, the owner, the visibility, the flags without the local selection flags
+     * ({@link SelectionImages#LOCAL_SPRITE_FLAGS}) and the reserved WORD; the local selection flags, the flash timer and the selection index follow
+     * the local player and stay out, as they stay out of the state hash.
      *
      * @param writer the writer of the snapshot
      */
@@ -654,14 +655,14 @@ public final class Sprite extends Entity {
 
         writer.writeInt(this.owner);
         writer.writeInt(this.visibilityFlags);
-        writer.writeInt(this.flags);
-        writer.writeInt(this.flashTimer);
-        writer.writeInt(this.selectionIndex);
+        writer.writeInt(this.flags & ~SelectionImages.LOCAL_SPRITE_FLAGS);
         writer.writeInt(this.reservedWord);
     }
 
     /**
      * Reads this part of the simulation state back, replacing the current values.
+     * <p>
+     * The local selection flags, the flash timer and the selection index, which the snapshot leaves out, keep their current values.
      *
      * @param reader the reader of the snapshot
      * @throws IOException if the snapshot ends early
@@ -678,9 +679,7 @@ public final class Sprite extends Entity {
 
         this.owner           = reader.readInt();
         this.visibilityFlags = reader.readInt();
-        this.flags           = reader.readInt();
-        this.flashTimer      = reader.readInt();
-        this.selectionIndex  = reader.readInt();
+        this.flags           = reader.readInt() | (this.flags & SelectionImages.LOCAL_SPRITE_FLAGS);
         this.reservedWord    = reader.readInt();
     }
 

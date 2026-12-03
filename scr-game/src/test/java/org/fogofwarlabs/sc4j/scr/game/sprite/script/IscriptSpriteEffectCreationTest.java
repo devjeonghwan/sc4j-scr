@@ -351,8 +351,9 @@ final class IscriptSpriteEffectCreationTest {
         game.getSpriteSystem().initializeSpriteEffectPool(UPDATE_POOL_CAPACITY);
         game.getSpriteSystem().initializeSpritePool(UPDATE_POOL_CAPACITY);
         game.getSpriteSystem().initializeImagePool(UPDATE_IMAGE_POOL_CAPACITY);
+        game.getSpriteSystem().initializeSecondarySpriteEffectPool(SECONDARY_POOL_CAPACITY);
 
-        SpriteEffectPool secondaryPool = new SpriteEffectPool(SECONDARY_POOL_CAPACITY);
+        SpriteEffectPool secondaryPool = game.getSpriteSystem().requireSecondarySpriteEffectPool();
 
         game.getIscriptExecutor().initializeSpriteEffects(INSTRUCTION_LIMIT);
 
@@ -371,7 +372,7 @@ final class IscriptSpriteEffectCreationTest {
         Assertions.assertEquals(STARTUP_INIT_WAIT, image.getWait());
 
         Assertions.assertThrows(UnsupportedOperationException.class,
-                                () -> game.getIscriptExecutor().updateSpriteEffects(secondaryPool, INSTRUCTION_LIMIT));
+                                () -> game.getIscriptExecutor().updateSpriteEffects(INSTRUCTION_LIMIT));
 
         Assertions.assertEquals(FIRST_UPDATE_WAIT, image.getWait());
 
@@ -385,7 +386,7 @@ final class IscriptSpriteEffectCreationTest {
         initializationScope.beginFramePhase(UPDATE_FRAME);
 
         try {
-            game.getIscriptExecutor().updateSpriteEffects(secondaryPool, INSTRUCTION_LIMIT);
+            game.getIscriptExecutor().updateSpriteEffects(INSTRUCTION_LIMIT);
 
             Assertions.assertEquals(SECOND_UPDATE_WAIT, image.getWait());
             Assertions.assertEquals(-1, secondaryPool.getFirstActiveIndex());
@@ -402,7 +403,7 @@ final class IscriptSpriteEffectCreationTest {
             secondaryPool.finishInitialization(secondary, observedSpritePool.allocate());
 
             Assertions.assertThrows(IllegalStateException.class,
-                                    () -> game.getIscriptExecutor().updateSpriteEffects(secondaryPool, INSTRUCTION_LIMIT));
+                                    () -> game.getIscriptExecutor().updateSpriteEffects(INSTRUCTION_LIMIT));
 
             Assertions.assertEquals(THIRD_UPDATE_WAIT, image.getWait());
             Assertions.assertEquals(0, game.getRandom().getTotalRandomCounts());

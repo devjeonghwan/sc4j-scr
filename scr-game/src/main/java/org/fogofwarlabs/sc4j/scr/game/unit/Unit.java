@@ -43,8 +43,8 @@ import java.util.Objects;
  * {@link UnitStatusState}, {@link UnitBuildState}, {@link UnitMovementState}, {@link UnitCargoState}, {@link UnitSpareState} and
  * {@link UnitStatusTimers} and the SC:R systems of the native union define them. The accessors read and write the columns, and the order type
  * follows the primary order column ({@link #getOrderType()}). The unit type, the owner, the status and path collision flags, the flingy motion
- * ({@link #getFlingyMotion()}), the immovable flag, the local interface bytes (the alert mark and the local event bytes), the skin and the links
- * to other objects are fields of the unit.
+ * ({@link #getFlingyMotion()}), the local interface bytes (the alert mark and the local event bytes), the skin and the links to other objects
+ * are fields of the unit.
  */
 public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit implements FlingyEntity {
     /**
@@ -233,8 +233,6 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
     private @Nullable Unit movementTargetUnit;
     private int pathCollisionFlags;
 
-    private boolean immovable;
-
     /**
      * The under-attack area mark ({@link #getAlertMark()}).
      */
@@ -315,8 +313,6 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
 
         this.movementTargetUnit = null;
         this.pathCollisionFlags = 0;
-
-        this.immovable = false;
 
         this.alertMark       = 0;
         this.rallyTargetUnit = null;
@@ -1407,22 +1403,6 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
      */
     public int getMaximumEdgeIndex(boolean horizontal) {
         return horizontal ? this.getMaximumHorizontalEdgeIndex() : this.getMaximumVerticalEdgeIndex();
-    }
-
-    /**
-     * @return {@code true} if collision pushing leaves the unit where it is, {@code false} otherwise
-     */
-    public boolean isImmovable() {
-        return this.immovable;
-    }
-
-    /**
-     * Sets whether collision pushing leaves the unit where it is.
-     *
-     * @param immovable {@code true} for an immovable unit
-     */
-    public void setImmovable(boolean immovable) {
-        this.immovable = immovable;
     }
 
 

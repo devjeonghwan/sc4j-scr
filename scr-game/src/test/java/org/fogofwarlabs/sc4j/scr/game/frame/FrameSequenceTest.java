@@ -9,7 +9,6 @@ import org.fogofwarlabs.sc4j.scr.game.movement.UnitMovement;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
-import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteEffectPool;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.game.visibility.MapVisibility;
@@ -78,13 +77,14 @@ final class FrameSequenceTest {
         game.setCreepRecession(recession);
         game.setComputerPlayerPhase(new ComputerPlayerPhase(game, REGION_COUNT, new int[SCHEDULER_COUNTER_COUNT],
                                                             new int[PlayerTable.PLAYABLE_PLAYER_SLOTS]));
+        game.getSpriteSystem().initializeSecondarySpriteEffectPool(SPRITE_EFFECT_CAPACITY);
 
         UnitPhase.Context units = new UnitPhase.Context(UnitPhase.INITIAL_PRIMARY_REDISTRIBUTION_TIMER,
                                                         UnitPhase.INITIAL_SECONDARY_REDISTRIBUTION_TIMER);
         GameFrame frame = new GameFrame(units,
                                         new UnitMovement.Context(0, 0),
                                         new ProjectilePhase.Context(),
-                                        new SpriteEffectPool(SPRITE_EFFECT_CAPACITY),
+                                        game.getSpriteSystem(),
                                         new MapVisibility(TerrainTileset.parse(new byte[TERRAIN_GROUP_COUNT * TerrainTileset.CV5_RECORD_SIZE],
                                                                                new byte[TERRAIN_MEGATILE_BYTES]),
                                                           new int[VISIBILITY_CONTROL_COUNT]));

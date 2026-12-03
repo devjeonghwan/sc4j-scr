@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.scr.game.movement.UnitMovement;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteEffectPool;
+import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteSystem;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.visibility.MapVisibility;
 import org.jetbrains.annotations.NotNull;
@@ -74,7 +75,7 @@ public final class GameFrame {
     private final UnitPhase.@NotNull Context units;
     private final UnitMovement.@NotNull Context movement;
     private final ProjectilePhase.@NotNull Context projectiles;
-    private final @NotNull SpriteEffectPool secondarySpriteEffects;
+    private final @NotNull SpriteSystem sprites;
     private final @NotNull MapVisibility visibility;
 
     private final int @NotNull [] playerTypes;
@@ -90,22 +91,23 @@ public final class GameFrame {
     /**
      * Creates a {@link GameFrame} instance with initialized phase contexts and shared visibility controls.
      *
-     * @param units                  the retained unit phase timers, lists and direction cache
-     * @param movement               the retained movement pulse, result and scratch
-     * @param projectiles            the initialized bullet/flingy context and image alias relation
-     * @param secondarySpriteEffects the separately initialized sprite effect pool, sized by replay limit {@code 6}
-     * @param visibility             the map visibility and rendering controls
+     * @param units       the retained unit phase timers, lists and direction cache
+     * @param movement    the retained movement pulse, result and scratch
+     * @param projectiles the initialized bullet/flingy context and image alias relation
+     * @param sprites     the sprite system of the game, whose local pool holds the secondary sprite effects of the fog sprites
+     *                    ({@link SpriteSystem#requireSecondarySpriteEffectPool()})
+     * @param visibility  the map visibility and rendering controls
      */
     public GameFrame(UnitPhase.@NotNull Context units,
                      UnitMovement.@NotNull Context movement,
                      ProjectilePhase.@NotNull Context projectiles,
-                     @NotNull SpriteEffectPool secondarySpriteEffects,
+                     @NotNull SpriteSystem sprites,
                      @NotNull MapVisibility visibility) {
-        this.units                  = units;
-        this.movement               = movement;
-        this.projectiles            = projectiles;
-        this.secondarySpriteEffects = secondarySpriteEffects;
-        this.visibility             = visibility;
+        this.units       = units;
+        this.movement    = movement;
+        this.projectiles = projectiles;
+        this.sprites     = sprites;
+        this.visibility  = visibility;
 
         this.playerTypes      = new int[PlayerTable.PLAYABLE_PLAYER_SLOTS];
         this.ownerPlayerTypes = new int[PlayerTable.PLAYER_SLOTS];
@@ -140,10 +142,13 @@ public final class GameFrame {
     }
 
     /**
-     * @return the retained secondary sprite effect pool, sized by replay limit {@code 6}
+     * Returns the secondary sprite effect pool of the fog sprites: the game's local pool, which its sprite system holds.
+     *
+     * @return the secondary sprite effect pool
+     * @throws UnsupportedOperationException if the secondary sprite effect pool of the game is not initialized
      */
     public @NotNull SpriteEffectPool getSecondarySpriteEffects() {
-        return this.secondarySpriteEffects;
+        return this.sprites.requireSecondarySpriteEffectPool();
     }
 
     /**

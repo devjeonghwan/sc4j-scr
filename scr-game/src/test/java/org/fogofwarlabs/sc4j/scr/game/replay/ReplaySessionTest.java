@@ -26,7 +26,6 @@ import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.player.ProductionStatistics;
 import org.fogofwarlabs.sc4j.scr.game.presentation.InterfaceLink;
 import org.fogofwarlabs.sc4j.scr.game.session.OutgoingTurnBuffer;
-import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteEffectPool;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
@@ -287,7 +286,7 @@ final class ReplaySessionTest {
                                                         UnitPhase.INITIAL_SECONDARY_REDISTRIBUTION_TIMER);
         TerrainTileset terrain = TerrainTileset.parse(new byte[TERRAIN_GROUPS_SIZE], new byte[TERRAIN_MINIATURE_FLAGS_SIZE]);
         GameFrame frame = new GameFrame(units, new UnitMovement.Context(0, 0), new ProjectilePhase.Context(),
-                                        new SpriteEffectPool(1), new MapVisibility(terrain, new int[MAP_VISIBILITY_CONTROL_COUNT]));
+                                        state.getSpriteSystem(), new MapVisibility(terrain, new int[MAP_VISIBILITY_CONTROL_COUNT]));
 
         return new ReplayFrameRunner(state, frame, units, new ScrTriggerContext(), GameSpeed.createPristineReplay(),
                                      GameSpeed.FASTEST, false,

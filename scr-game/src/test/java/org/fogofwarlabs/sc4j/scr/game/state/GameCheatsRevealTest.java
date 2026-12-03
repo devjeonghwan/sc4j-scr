@@ -45,7 +45,7 @@ final class GameCheatsRevealTest {
 
         game.setCheatsEnabled(1);
         game.getPlayerTable().setPlayer(HUMAN_PLAYER, new Player(HUMAN_PLAYER, HUMAN_PLAYER, PlayerTypes.HUMAN, 0, 0));
-        game.setFrame(GameCheatsScenario.createFrame(0));
+        game.setFrame(GameCheatsScenario.createFrame(game, 0));
 
         return game;
     }

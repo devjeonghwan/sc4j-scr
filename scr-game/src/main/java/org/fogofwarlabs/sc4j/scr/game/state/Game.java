@@ -101,9 +101,10 @@ import java.util.Map;
  * <p>
  * The engine game is the composition root: it holds the random generator (the {@link LcgRandom} of the setup's random seed) and the tick clock. The
  * native frame counter is this game's own state ({@link #getCurrentFrame()}): EUD writes store it and only a tick that runs a frame advances it. The
- * SC:R units, bullets, images, sprites, sprite effects and orders are engine entities in pools of their own layouts ({@link #register}), and the
- * creep and the sight coverage are engine systems of their own ({@link ScrCreepSystem}, {@link ScrSightSystem}). The engine state hash covers this
- * game through {@link #contributeStateHash}.
+ * SC:R units, bullets, images, sprites, sprite effects and orders are engine entities in pools of their own layouts ({@link #register}); the
+ * secondary sprite effects of the fog sprites and the selection nodes, which follow the local player, are engine entities in local pools; the creep
+ * and the sight coverage are engine systems of their own ({@link ScrCreepSystem}, {@link ScrSightSystem}). The engine state hash covers this game
+ * through {@link #contributeStateHash}.
  */
 public final class Game implements GameSystem, StateHashContributor {
     /**
@@ -151,7 +152,10 @@ public final class Game implements GameSystem, StateHashContributor {
      * ({@link UnitPoolLayout}, {@link UnitPool#MAXIMUM_CAPACITY} slots unless the setup's unit limit sets them), the bullets as the empty engine
      * projectile pool of {@link BulletPoolLayout}, the images, the sprites, the sprite effects and the orders as the empty pools of their own kinds
      * ({@link SpriteImage#KIND} of {@link SpriteImagePoolLayout}, {@link Sprite#KIND} of {@link SpritePoolLayout}, {@link SpriteEffect#KIND} of
-     * {@link SpriteEffectPoolLayout}, {@link OrderPool.Order#KIND} of {@link OrderPoolLayout}), the SC:R unit bounds
+     * {@link SpriteEffectPoolLayout#INSTANCE}, {@link OrderPool.Order#KIND} of {@link OrderPoolLayout}), the state that follows the local player
+     * as the empty local pools of their own kinds, which the state hash and the snapshot leave out (the secondary sprite effects of the fog sprites,
+     * {@link SpriteEffect#SECONDARY_KIND} of {@link SpriteEffectPoolLayout#SECONDARY}, and the selection nodes,
+     * {@link SpriteImage#SELECTION_CIRCLE_KIND} and {@link SpriteImage#HEALTH_BAR_KIND} of {@link SelectionImagePoolLayout}), the SC:R unit bounds
      * ({@link ScrGameUnitBounds#FACTORY}), the SC:R game system, which a setup's {@link GameSetup#OPTION} creates, its creep and sight systems
      * ({@link ScrCreepSystem}, {@link ScrSightSystem}), the SC:R order system ({@link ScrOrderSystem}, the game's {@link OrderSystem}), the SC:R
      * requirement system ({@link ScrRequirementSystem}, the game's {@link RequirementSystem}), the views of the SC:R systems under the engine system
@@ -193,6 +197,18 @@ public final class Game implements GameSystem, StateHashContributor {
                        .addEntityKind(OrderPool.Order.KIND)
                        .setPoolCapacity(OrderPool.Order.KIND, 0)
                        .setPoolLayout(OrderPool.Order.KIND, OrderPoolLayout.INSTANCE)
+                       .addEntityKind(SpriteEffect.SECONDARY_KIND)
+                       .setPoolCapacity(SpriteEffect.SECONDARY_KIND, 0)
+                       .setPoolLayout(SpriteEffect.SECONDARY_KIND, SpriteEffectPoolLayout.SECONDARY)
+                       .setLocalPool(SpriteEffect.SECONDARY_KIND, true)
+                       .addEntityKind(SpriteImage.SELECTION_CIRCLE_KIND)
+                       .setPoolCapacity(SpriteImage.SELECTION_CIRCLE_KIND, 0)
+                       .setPoolLayout(SpriteImage.SELECTION_CIRCLE_KIND, SelectionImagePoolLayout.CIRCLES)
+                       .setLocalPool(SpriteImage.SELECTION_CIRCLE_KIND, true)
+                       .addEntityKind(SpriteImage.HEALTH_BAR_KIND)
+                       .setPoolCapacity(SpriteImage.HEALTH_BAR_KIND, 0)
+                       .setPoolLayout(SpriteImage.HEALTH_BAR_KIND, SelectionImagePoolLayout.HEALTH_BARS)
+                       .setLocalPool(SpriteImage.HEALTH_BAR_KIND, true)
                        .setUnitBounds(ScrGameUnitBounds.FACTORY)
                        .useSystem(SYSTEM_KEY, context -> new Game(context.getSetup().getOptions().get(GameSetup.OPTION)))
                        .useSystem(ScrCreepSystem.KEY, context -> context.require(SYSTEM_KEY).creepSystem)
@@ -782,7 +798,7 @@ public final class Game implements GameSystem, StateHashContributor {
      * <p>
      * Declares the unit pool columns ({@link UnitPool#getColumns()}) on the engine unit pool, the sprite columns
      * ({@link SpritePool#getColumns()}) on the engine sprite pool and the visual columns of the images
-     * ({@link SpriteImagePool#getVisualColumns()}) on the engine image pool.
+     * ({@link SpriteImagePool#getVisualColumns()}) on the engine image pool and the local pools of the selection nodes.
      *
      * @param registrar receives the columns
      */
@@ -797,6 +813,8 @@ public final class Game implements GameSystem, StateHashContributor {
         }
 
         SpriteImagePool.getVisualColumns().declare(registrar, SpriteImage.KIND);
+        SpriteImagePool.getVisualColumns().declare(registrar, SpriteImage.SELECTION_CIRCLE_KIND);
+        SpriteImagePool.getVisualColumns().declare(registrar, SpriteImage.HEALTH_BAR_KIND);
     }
 
     /**
