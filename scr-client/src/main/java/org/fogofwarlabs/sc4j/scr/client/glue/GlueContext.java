@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client.glue;
 
 import org.fogofwarlabs.sc4j.beaconlink.chat.ChannelChat;
+import org.fogofwarlabs.sc4j.catalog.ReleaseStatus;
 import org.fogofwarlabs.sc4j.engine.client.host.HostWindow;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.ui.ScaledUiSpace;
@@ -9,7 +10,6 @@ import org.fogofwarlabs.sc4j.engine.client.ui.model.TextClipboard;
 import org.fogofwarlabs.sc4j.scr.client.BeaconLinkAccess;
 import org.fogofwarlabs.sc4j.scr.client.ClientContext;
 import org.fogofwarlabs.sc4j.scr.client.ClientPlayer;
-import org.fogofwarlabs.sc4j.scr.client.ReleaseStatus;
 import org.fogofwarlabs.sc4j.scr.client.configuration.InstallLayout;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrTextPresenter;
 import org.fogofwarlabs.sc4j.scr.client.glue.campaign.CampaignMissionNames;

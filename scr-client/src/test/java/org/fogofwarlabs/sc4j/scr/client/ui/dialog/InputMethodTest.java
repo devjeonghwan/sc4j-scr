@@ -16,7 +16,7 @@ import java.util.Locale;
 
 /**
  * Checks the input-language mapping of keyboard layout locales, the language marks, the unbound input method, the caret of a composition shown in
- * an edit control and the edit control's text input state.
+ * an edit control, a composition while no edit control takes text and the edit control's text input state.
  */
 final class InputMethodTest {
 
@@ -44,11 +44,9 @@ final class InputMethodTest {
     private static final @NotNull String KANA = "かな";
 
     /**
-     * Records the composition listener; text input is on.
+     * A Korean input method that is always on; the client keeps its composition listener.
      */
-    private static final class RecordingTextInputMethod implements TextInputMethod {
-        private @Nullable TextCompositionListener listener;
-
+    private static final class KoreanTextInputMethod implements TextInputMethod {
         @Override
         public boolean isEnabled() {
             return true;
@@ -60,7 +58,6 @@ final class InputMethodTest {
 
         @Override
         public void setListener(@Nullable TextCompositionListener listener) {
-            this.listener = listener;
         }
 
         @Override
@@ -114,14 +111,20 @@ final class InputMethodTest {
         return edit;
     }
 
-    private static @NotNull TextCompositionListener install(@NotNull EditText edit) {
-        RecordingTextInputMethod method = new RecordingTextInputMethod();
+    /**
+     * Binds a Korean input method that types into an edit text, with text input on.
+     */
+    private static void install(@NotNull EditText edit) {
+        InputMethod.install(new KoreanTextInputMethod(), new EditSink(edit));
+        InputMethod.setTextInput(true);
+    }
 
-        InputMethod.install(method, new EditSink(edit));
+    private static boolean change(@NotNull TextComposition composition) {
+        return InputMethod.handleComposition(InputEvent.createCompositionChanged(composition));
+    }
 
-        Assertions.assertNotNull(method.listener);
-
-        return method.listener;
+    private static boolean commit(@NotNull String text) {
+        return InputMethod.handleComposition(InputEvent.createCompositionCommitted(text));
     }
 
     /**
@@ -172,11 +175,12 @@ final class InputMethodTest {
     @Test
     void composition_without_clauses_should_keep_the_caret_after_its_text() {
         EditText edit = createEdit("ab");
-        TextCompositionListener listener = install(edit);
+
+        install(edit);
 
         try {
-            listener.onCompositionChanged(new TextComposition(HANGUL_INITIAL, 0, 0, 0));
-            listener.onCompositionChanged(new TextComposition(HANGUL_SYLLABLE, 0, 0, 0));
+            Assertions.assertTrue(change(new TextComposition(HANGUL_INITIAL, 0, 0, 0)));
+            Assertions.assertTrue(change(new TextComposition(HANGUL_SYLLABLE, 0, 0, 0)));
 
             Assertions.assertEquals("ab" + HANGUL_SYLLABLE, edit.getText());
             Assertions.assertEquals(3, edit.getCaret());
@@ -184,8 +188,8 @@ final class InputMethodTest {
             Assertions.assertNull(InputMethod.getCompositionClause());
 
             // The committed syllable stays and the next composition follows it.
-            listener.onCompositionCommitted(HANGUL_SYLLABLE);
-            listener.onCompositionChanged(new TextComposition(HANGUL_INITIAL, 0, 0, 0));
+            Assertions.assertTrue(commit(HANGUL_SYLLABLE));
+            Assertions.assertTrue(change(new TextComposition(HANGUL_INITIAL, 0, 0, 0)));
 
             Assertions.assertEquals("ab" + HANGUL_SYLLABLE + HANGUL_INITIAL, edit.getText());
             Assertions.assertEquals(4, edit.getCaret());
@@ -198,10 +202,11 @@ final class InputMethodTest {
     @Test
     void composition_with_clauses_should_move_the_caret_to_its_cursor() {
         EditText edit = createEdit("ab");
-        TextCompositionListener listener = install(edit);
+
+        install(edit);
 
         try {
-            listener.onCompositionChanged(new TextComposition(KANA, 0, KANA.length(), 1));
+            Assertions.assertTrue(change(new TextComposition(KANA, 0, KANA.length(), 1)));
 
             Assertions.assertEquals("ab" + KANA, edit.getText());
             Assertions.assertEquals(3, edit.getCaret());
@@ -209,7 +214,7 @@ final class InputMethodTest {
             Assertions.assertArrayEquals(new int[]{0, KANA.length(), 1}, InputMethod.getCompositionClause());
 
             // The next update takes the composition back from its end.
-            listener.onCompositionCommitted(KANA);
+            Assertions.assertTrue(commit(KANA));
 
             Assertions.assertEquals("ab" + KANA, edit.getText());
             Assertions.assertEquals(4, edit.getCaret());
@@ -220,7 +225,26 @@ final class InputMethodTest {
     }
 
     @Test
-    void is_taking_text_should_keep_the_edit_control_state_when_the_input_method_is_turned_off() {
+    void handle_composition_should_leave_the_edit_text_when_no_edit_control_takes_text() {
+        EditText edit = createEdit("ab");
+
+        install(edit);
+
+        try {
+            InputMethod.setTextInput(false);
+
+            Assertions.assertFalse(change(new TextComposition(HANGUL_INITIAL, 0, 0, 0)));
+            Assertions.assertFalse(commit(HANGUL_SYLLABLE));
+            Assertions.assertFalse(InputMethod.handleComposition(InputEvent.createCompositionCanceled()));
+            Assertions.assertEquals("ab", edit.getText());
+            Assertions.assertEquals(2, edit.getCaret());
+        } finally {
+            InputMethod.install(new NoTextInputMethod(), new EditSink(edit));
+        }
+    }
+
+    @Test
+    void set_text_input_should_leave_the_input_method_to_the_client() {
         HeadlessTextInputMethod method = new HeadlessTextInputMethod();
         EditText edit = createEdit("");
 
@@ -230,17 +254,15 @@ final class InputMethodTest {
             InputMethod.setTextInput(true);
 
             Assertions.assertTrue(InputMethod.isTakingText());
-            Assertions.assertTrue(method.isEnabled());
+            Assertions.assertFalse(method.isEnabled());
 
-            // An engine client turns the input method off while its scene does not report the focused edit control.
-            method.setEnabled(false);
-
-            Assertions.assertTrue(InputMethod.isTakingText());
+            // The engine client turns the input method on while its scene reports the focused edit control.
+            method.setEnabled(true);
 
             InputMethod.setTextInput(false);
 
             Assertions.assertFalse(InputMethod.isTakingText());
-            Assertions.assertFalse(method.isEnabled());
+            Assertions.assertTrue(method.isEnabled());
         } finally {
             InputMethod.install(new NoTextInputMethod(), new EditSink(edit));
         }

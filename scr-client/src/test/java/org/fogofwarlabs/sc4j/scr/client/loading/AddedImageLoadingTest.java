@@ -1,6 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.client.loading;
 
 import org.fogofwarlabs.sc4j.base.version.Sc4jVersion;
+import org.fogofwarlabs.sc4j.catalog.ReleaseState;
+import org.fogofwarlabs.sc4j.catalog.ReleaseStatus;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition;
 import org.fogofwarlabs.sc4j.engine.client.host.ClientHost;
 import org.fogofwarlabs.sc4j.engine.client.host.HostWindow;
@@ -12,8 +14,6 @@ import org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack;
 import org.fogofwarlabs.sc4j.engine.client.video.VideoDecoder;
 import org.fogofwarlabs.sc4j.scr.client.BeaconLinkAccess;
 import org.fogofwarlabs.sc4j.scr.client.ClientContext;
-import org.fogofwarlabs.sc4j.scr.client.ReleaseState;
-import org.fogofwarlabs.sc4j.scr.client.ReleaseStatus;
 import org.fogofwarlabs.sc4j.scr.client.ScrInstallation;
 import org.fogofwarlabs.sc4j.scr.client.configuration.ClientLaunchScenario;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrTextPresenter;

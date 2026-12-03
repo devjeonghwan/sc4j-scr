@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
@@ -683,21 +684,25 @@ final class GlueState implements InputListener {
     }
 
     /**
-     * Opens the glue on the client's resources, at the resume screen when a game has ended.
+     * Opens the glue on the client's resources: at the resume screen when a game has ended, else at the title screen, or with its empty screen
+     * over a running game.
      *
-     * @param client the client resources
-     * @param locale the text locale
-     * @throws IOException if the glue assets cannot be read; the glue is then unavailable
+     * @param client       the client resources
+     * @param locale       the text locale
+     * @param screenSwitch the switch of the glue's current screen
+     * @param overGame     whether a game runs, which the glue opens over
+     * @throws IOException if the glue assets cannot be read or its first screen cannot be opened; the glue is then unavailable
      */
-    void open(@NotNull ClientContext client, @NotNull String locale) throws IOException {
+    void open(@NotNull ClientContext client, @NotNull String locale, @NotNull GlueScreenSwitch screenSwitch, boolean overGame) throws IOException {
         InstallLayout layout = this.options.getInstallLayout();
+        GlueResume first = overGame ? null : this.resume;
         GlueInterface opened;
 
         try {
             GlueFolders folders = new GlueFolders(layout.getCharacterDirectory(), layout.getMapDirectory(), layout.getReplayDirectory(),
                                                   layout.getSaveDirectory(), layout.getRecentMapsFile());
 
-            opened = GlueInterface.open(client, locale, folders, this.resume, this.settings);
+            opened = GlueInterface.open(client, locale, folders, first, this.settings, screenSwitch);
         } catch (IOException | RuntimeException exception) {
             this.unavailable = true;
 
@@ -708,6 +713,22 @@ final class GlueState implements InputListener {
         this.resume = null;
 
         opened.setMapCompatibility(this.options.isMapCompatibility());
+
+        if (overGame) {
+            opened.enterGame();
+
+            return;
+        }
+
+        try {
+            opened.start();
+        } catch (IOException | RuntimeException exception) {
+            this.glue        = null;
+            this.unavailable = true;
+            opened.close();
+
+            throw exception;
+        }
 
         String screen = System.getProperty(GLUE_SCREEN_PROPERTY);
 
@@ -721,7 +742,7 @@ final class GlueState implements InputListener {
     }
 
     /**
-     * Switches the open glue to its empty screen over the game when a game takes the window.
+     * Enters the open glue's empty screen over the game when a game takes the window.
      */
     void enterGame() {
         if (this.glue != null && !this.glue.isOverGame()) {
@@ -744,6 +765,34 @@ final class GlueState implements InputListener {
         this.resume = null;
 
         menus.leaveGame(next);
+    }
+
+    /**
+     * Enters a screen of the open glue whose scene the client opened ({@link GlueInterface#enter}).
+     *
+     * @param screen the screen
+     * @throws IOException           if the screen's dialog, palette or assets cannot be read
+     * @throws IllegalStateException if the glue is not open
+     */
+    void enterScreen(@NotNull GlueScreen screen) throws IOException {
+        GlueInterface menus = this.glue;
+
+        if (menus == null) {
+            throw Exceptions.newIllegalStateException("The menus are not open.");
+        }
+
+        menus.enter(screen);
+    }
+
+    /**
+     * Leaves a screen of the open glue whose scene the client closed ({@link GlueInterface#leave}); the closed glue has left its screens.
+     *
+     * @param screen the screen
+     */
+    void leaveScreen(@NotNull GlueScreen screen) {
+        if (this.glue != null) {
+            this.glue.leave(screen);
+        }
     }
 
     /**
@@ -883,24 +932,16 @@ final class GlueState implements InputListener {
     }
 
     /**
-     * Draws a glue frame.
+     * Updates the open glue at the scene time ({@link GlueInterface#update}), with the pointer of the frame.
      *
-     * @param qualityPrefix   the glue asset set prefix
-     * @param surface         the interface surface of the frame
-     * @param time            the interface clock in milliseconds
-     * @param pointerX        the pointer's framebuffer x
-     * @param pointerY        the pointer's framebuffer y
-     * @param pointerInside   whether the pointer is over the window (the drawn cursor shows)
-     * @param loading         whether the client's loading runs (the title screen waits for it)
-     * @param loadingCaption  what loads, for example {@code HD2}, or {@code null}
-     * @param loadingProgress the loading progress {@code 0..1} while {@code loading}
-     * @return the game the glue asked for in this frame, or {@code null}
+     * @param time          the scene time in milliseconds
+     * @param pointerX      the pointer's framebuffer x
+     * @param pointerY      the pointer's framebuffer y
+     * @param pointerInside whether the pointer is over the window (the drawn cursor shows)
+     * @param loading       whether the client's loading runs (the title screen waits for it)
+     * @return the game the glue asked for in this update, or {@code null}
      */
-    @Nullable GlueGameRequest draw(@NotNull String qualityPrefix,
-                                   @NotNull UiSurface surface,
-                                   long time,
-                                   float pointerX, float pointerY, boolean pointerInside,
-                                   boolean loading, @Nullable String loadingCaption, float loadingProgress) {
+    @Nullable GlueGameRequest update(long time, float pointerX, float pointerY, boolean pointerInside, boolean loading) {
         GlueInterface menus = this.glue;
 
         if (menus == null) {
@@ -912,13 +953,34 @@ final class GlueState implements InputListener {
             this.pendingError = null;
         }
 
-        menus.setQualityPrefix(qualityPrefix);
         menus.setClientLoading(loading);
-        menus.setLoading(loadingCaption, loading ? loadingProgress : -1);
         menus.setPointer(pointerX, pointerY, pointerInside);
-        menus.draw(surface, time);
+        menus.update(time);
 
         return menus.takeGameRequest();
+    }
+
+    /**
+     * Draws the open glue's frame ({@link GlueInterface#draw}).
+     *
+     * @param qualityPrefix   the glue asset set prefix
+     * @param surface         the interface surface of the frame
+     * @param time            the scene time in milliseconds
+     * @param loading         whether the client's loading runs (the loading panel shows)
+     * @param loadingCaption  what loads, for example {@code HD2}, or {@code null}
+     * @param loadingProgress the loading progress {@code 0..1} while {@code loading}
+     */
+    void draw(@NotNull String qualityPrefix, @NotNull UiSurface surface, long time,
+              boolean loading, @Nullable String loadingCaption, float loadingProgress) {
+        GlueInterface menus = this.glue;
+
+        if (menus == null) {
+            return;
+        }
+
+        menus.setQualityPrefix(qualityPrefix);
+        menus.setLoading(loadingCaption, loading ? loadingProgress : -1);
+        menus.draw(surface, time);
     }
 
     /**

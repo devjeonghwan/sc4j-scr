@@ -17,7 +17,6 @@ import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.scr.client.cursor.ScrCursorUtils;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.*;
 import org.fogofwarlabs.sc4j.scr.client.ui.console.ConsoleModel;
-import org.fogofwarlabs.sc4j.scr.client.ui.console.UiClockUtils;
 import org.fogofwarlabs.sc4j.scr.client.world.ScrGameView;
 import org.fogofwarlabs.sc4j.scr.client.world.WorldOverlayState;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
@@ -49,6 +48,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.BooleanSupplier;
+import java.util.function.LongSupplier;
 
 /**
  * Handles pointer and hotkey interaction with the map view and exposes the selection, drag, cursor and click-marker state. Selection and order
@@ -309,6 +309,10 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
 
     private final @NotNull ConsoleModel console;
     private final boolean executesCommands;
+    /**
+     * The scene clock of the client's frames in milliseconds, which the placement messages and the history recalls read.
+     */
+    private final @NotNull LongSupplier sceneClock;
     private final @NotNull UnitPicker picker;
     private final @NotNull ScrCommandIssuer issuer;
     private final @NotNull CommandInput input;
@@ -357,11 +361,13 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
      * @param sink             the engine sink of the submitted commands
      * @param commandTypes     the native command types by type byte
      * @param executesCommands whether submitted commands are executed; a replay viewer shows clicked units as a local selection instead of sending selection commands
+     * @param sceneClock       the scene clock of the client's frames in milliseconds
      */
     public WorldInterface(@NotNull ConsoleModel console, @NotNull CommandSink sink, @NotNull CommandRegistry<ScrCommandType<?>> commandTypes,
-                          boolean executesCommands) {
+                          boolean executesCommands, @NotNull LongSupplier sceneClock) {
         this.console          = console;
         this.executesCommands = executesCommands;
+        this.sceneClock       = sceneClock;
         this.picker           = new UnitPicker(console.getView());
         this.issuer           = new ScrCommandIssuer(console, sink, commandTypes, this.picker);
         this.input            = new CommandInput(console, this.issuer);
@@ -960,7 +966,7 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
 
             // Show the placement message through the command input, falling back to the status line.
             if (!this.input.showPlacementError(placementMessageIdentifier, land)) {
-                this.showMessage(placementMessageIdentifier, UiClockUtils.getHostTimeMilliseconds());
+                this.showMessage(placementMessageIdentifier, this.sceneClock.getAsLong());
             }
 
             return CommandInput.Result.INTERFACE;
@@ -1427,7 +1433,7 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
             return false;
         }
 
-        this.recallGroup(FIRST_HISTORY_GROUP + best, UiClockUtils.getHostTimeMilliseconds());
+        this.recallGroup(FIRST_HISTORY_GROUP + best, this.sceneClock.getAsLong());
 
         return true;
     }

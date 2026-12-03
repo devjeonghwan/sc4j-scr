@@ -346,7 +346,7 @@ final class CommandCardTest {
             int player = session.getLocalPlayer();
             ConsoleModel console = new ConsoleModel(new ScrGameView(game), new ScrPresentation(game));
             CommandSink sink = new EncodedCommandSink(session::submitLocalCommand);
-            WorldInterface world = new WorldInterface(console, sink, new ReplayCommandExecutor().getCommandTypes(), true);
+            WorldInterface world = new WorldInterface(console, sink, new ReplayCommandExecutor().getCommandTypes(), true, () -> 0L);
 
             console.update(player, CommandCard.Perspective.PLAYER, true, GAME_SPEED_SETTING, REPLAY_SPEED);
 
@@ -423,7 +423,7 @@ final class CommandCardTest {
             ConsoleModel console = new ConsoleModel(new ScrGameView(game), new ScrPresentation(game));
             CommandSink sink = new EncodedCommandSink(session::submitLocalCommand);
             CommandRegistry<ScrCommandType<?>> commandTypes = new ReplayCommandExecutor().getCommandTypes();
-            WorldInterface world = new WorldInterface(console, sink, commandTypes, true);
+            WorldInterface world = new WorldInterface(console, sink, commandTypes, true, () -> 0L);
             ScrCommandIssuer issuer = new ScrCommandIssuer(console, sink, commandTypes, new UnitPicker(console.getView()));
             Unit drone = findUnit(game, player, ScrUnitIds.ZERG_DRONE);
             Unit hatchery = findUnit(game, player, ScrUnitIds.ZERG_HATCHERY);

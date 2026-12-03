@@ -5,6 +5,8 @@ import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
 import org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant;
 import org.fogofwarlabs.sc4j.beaconlink.api.community.CommunitySession;
 import org.fogofwarlabs.sc4j.beaconlink.api.community.RecordingBeaconLink;
+import org.fogofwarlabs.sc4j.catalog.ReleaseState;
+import org.fogofwarlabs.sc4j.catalog.ReleaseStatus;
 import org.fogofwarlabs.sc4j.engine.client.audio.AudioMixer;
 import org.fogofwarlabs.sc4j.engine.client.audio.SilentAudioDevice;
 import org.fogofwarlabs.sc4j.engine.client.display.DisplayScale;
@@ -27,14 +29,13 @@ import org.fogofwarlabs.sc4j.engine.client.video.VideoDecoder;
 import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
 import org.fogofwarlabs.sc4j.scr.client.BeaconLinkAccess;
 import org.fogofwarlabs.sc4j.scr.client.ClientContext;
-import org.fogofwarlabs.sc4j.scr.client.ReleaseState;
-import org.fogofwarlabs.sc4j.scr.client.ReleaseStatus;
 import org.fogofwarlabs.sc4j.scr.client.ScrInstallation;
 import org.fogofwarlabs.sc4j.scr.client.audio.ClientAudio;
 import org.fogofwarlabs.sc4j.scr.client.audio.SoundSettings;
 import org.fogofwarlabs.sc4j.scr.client.configuration.ClientLaunchScenario;
 import org.fogofwarlabs.sc4j.scr.client.configuration.InstallLayout;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrTextPresenter;
+import org.fogofwarlabs.sc4j.scr.client.glue.DirectGlueScreenSwitch;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueCanvas;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueFolders;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueInterface;
@@ -193,6 +194,7 @@ public final class BeaconLinkGlueScenario implements AutoCloseable {
     private final @NotNull ScrInstallation installation;
     private final @NotNull AudioMixer mixer;
     private final @NotNull ClientContext client;
+    private final @NotNull DirectGlueScreenSwitch screenSwitch;
     private final @NotNull GlueInterface glue;
     private long time;
 
@@ -233,9 +235,22 @@ public final class BeaconLinkGlueScenario implements AutoCloseable {
             throw exception;
         }
 
+        this.screenSwitch = new DirectGlueScreenSwitch();
+
         try {
-            this.glue = GlueInterface.open(this.client, locale, folders, null);
+            this.glue = GlueInterface.open(this.client, locale, folders, null, this.screenSwitch);
         } catch (IOException | RuntimeException exception) {
+            this.client.close();
+            this.mixer.close();
+            this.installation.close();
+
+            throw exception;
+        }
+
+        try {
+            this.screenSwitch.start(this.glue);
+        } catch (IOException | RuntimeException exception) {
+            this.glue.close();
             this.client.close();
             this.mixer.close();
             this.installation.close();
@@ -273,7 +288,7 @@ public final class BeaconLinkGlueScenario implements AutoCloseable {
      */
     public void draw(int milliseconds) {
         for (int elapsed = 0; elapsed < milliseconds; elapsed += FRAME_MILLISECONDS) {
-            this.glue.draw(UiSurface.of(this.width, this.height, DisplayScale.ONE), this.time);
+            this.screenSwitch.runFrame(UiSurface.of(this.width, this.height, DisplayScale.ONE), this.time);
             this.time += FRAME_MILLISECONDS;
         }
     }

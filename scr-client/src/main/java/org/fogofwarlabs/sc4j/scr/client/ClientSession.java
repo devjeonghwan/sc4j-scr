@@ -25,8 +25,6 @@ import org.fogofwarlabs.sc4j.scr.client.glue.lobby.FileBrowserScreen;
 import org.fogofwarlabs.sc4j.scr.client.glue.lobby.GameTemplates;
 import org.fogofwarlabs.sc4j.scr.client.glue.popup.GlueSavePopup;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.InterfaceSelection;
-import org.fogofwarlabs.sc4j.scr.client.ui.console.MessageAreaUtils;
-import org.fogofwarlabs.sc4j.scr.client.ui.console.UiClockUtils;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.ForceNamesUtils;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.GluText;
 import org.fogofwarlabs.sc4j.scr.client.world.ClientCamera;
@@ -87,6 +85,7 @@ import java.nio.file.Path;
 import java.util.*;
 import java.util.function.Consumer;
 import java.util.function.LongConsumer;
+import java.util.function.LongSupplier;
 
 /**
  * Owns replay assets, the common runtime, camera and separate map inspection selection. Map records never stand in for initialized game units.
@@ -231,6 +230,11 @@ public final class ClientSession implements AutoCloseable {
      * The milliseconds of a second, for the {@code time(0)} DWORDs of the saved game commands.
      */
     private static final long MILLISECONDS_PER_SECOND = 1000L;
+
+    /**
+     * The nanoseconds of a millisecond, for the monotonic interface clock of a session that is not given one.
+     */
+    private static final long NANOSECONDS_PER_MILLISECOND = 1_000_000L;
 
     /**
      * The speed configuration mode byte of a playing replay.
@@ -920,6 +924,11 @@ public final class ClientSession implements AutoCloseable {
      */
     private @NotNull HostTickClock hostTickClock;
     /**
+     * The clock of the game's interface in milliseconds, which the interface tick, the stall stamp and the message lines read
+     * ({@link #setInterfaceClock}).
+     */
+    private @NotNull LongSupplier interfaceClock;
+    /**
      * The decoder of the sound files of the client platform, which the sound playback of the next start decodes with ({@link #setSoundDecoder}).
      */
     private @NotNull SoundDecoder soundDecoder;
@@ -1074,6 +1083,7 @@ public final class ClientSession implements AutoCloseable {
         this.runtime            = null;
         this.gameSession        = null;
         this.hostTickClock      = new MonotonicHostTickClock();
+        this.interfaceClock     = () -> System.nanoTime() / NANOSECONDS_PER_MILLISECOND;
         this.soundDecoder       = SoundDecoder.WAVE;
         this.hostTiming         = null;
         this.watchdog           = null;
@@ -1671,6 +1681,16 @@ public final class ClientSession implements AutoCloseable {
      */
     public void setHostTickClock(@NotNull HostTickClock hostTickClock) {
         this.hostTickClock = hostTickClock;
+    }
+
+    /**
+     * Sets the clock of the game's interface, which the interface tick, the stall stamp and the message lines of the next replay startup read
+     * ({@link #stampInterfaceClock}). A session that is not given one reads the monotonic clock of the process.
+     *
+     * @param interfaceClock the clock of the client's frames in milliseconds
+     */
+    public void setInterfaceClock(@NotNull LongSupplier interfaceClock) {
+        this.interfaceClock = interfaceClock;
     }
 
     /**
@@ -2291,6 +2311,19 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
+     * Stamps the started game's interface clock at the time of the interface clock ({@link #setInterfaceClock}): the interface tick starts
+     * there, and the stall stamp lies two minutes before it. The start stamps them; a client whose clock stood still during the start stamps
+     * them again on its next frame.
+     */
+    public void stampInterfaceClock() {
+        LocalInterfaceState localInterface = this.state.getInterfaceLink().getLocalInterface();
+        int now = (int) this.interfaceClock.getAsLong();
+
+        localInterface.startInterfaceTick(now);
+        localInterface.setStallStamp(now - STALL_STAMP_OFFSET_MILLISECONDS);
+    }
+
+    /**
      * Starts the common replay runtime with the measured host timing; a restart applies the vision before it to the new world before it runs
      * ({@link LocalVision#restartReplay}). Retains startup failures for inspection without publishing an executable world.
      *
@@ -2355,7 +2388,7 @@ public final class ClientSession implements AutoCloseable {
             Game messageState = this.state;
             MessageLines messageLines = messageState.getInterfaceLink().getMessageLines();
 
-            messageLines.setHostClock(MessageAreaUtils.createHostClock());
+            messageLines.setHostClock(() -> (int) this.interfaceClock.getAsLong());
             messageLines.setSubtitles(this.gameSubtitles);
 
             if (this.messageLayout != null) {
@@ -2399,13 +2432,12 @@ public final class ClientSession implements AutoCloseable {
                 this.liveGame.setSyncSource(this.state, () -> Math.max(0, (int) view.getY() / TerrainTileset.TILE_SIZE));
             }
 
-            this.state.getInterfaceLink().getLocalInterface().startInterfaceTick((int) UiClockUtils.getHostTimeMilliseconds());
+            this.stampInterfaceClock();
 
             LocalInterfaceState localInterface = this.state.getInterfaceLink().getLocalInterface();
 
             localInterface.setInterfaceSelection(new int[InterfaceSelection.CAPACITY]);
             localInterface.setPortraitRefresh(1);
-            localInterface.setStallStamp((int) UiClockUtils.getHostTimeMilliseconds() - STALL_STAMP_OFFSET_MILLISECONDS);
             localInterface.setChatLabel(new byte[LocalInterfaceState.CHAT_LABEL_SIZE]);
             localInterface.setStatusPanelCache(new int[LocalInterfaceState.STATUS_PANEL_CACHE_DWORDS]);
 

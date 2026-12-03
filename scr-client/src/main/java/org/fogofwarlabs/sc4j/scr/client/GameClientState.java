@@ -334,7 +334,7 @@ final class GameClientState implements InputListener {
         TextEditOperation operation = TextEditOperation.ofKey(key, modifiers);
 
         if (this.chatPrompt.isOpen() && operation != null) {
-            this.chatPrompt.apply(operation, this.main.getClipboard(), UiClockUtils.getHostTimeMilliseconds());
+            this.chatPrompt.apply(operation, this.main.getClipboard(), this.main.getSceneTime());
 
             return;
         }
@@ -430,7 +430,7 @@ final class GameClientState implements InputListener {
             return;
         }
 
-        this.chatPrompt.type(codePoint, UiClockUtils.getHostTimeMilliseconds());
+        this.chatPrompt.type(codePoint, this.main.getSceneTime());
     }
 
     /**
@@ -561,9 +561,9 @@ final class GameClientState implements InputListener {
      */
     private void pressEditingKey(@NotNull Key key) {
         if (key == Key.BACKSPACE) {
-            this.chatPrompt.press(TextEditKey.BACKSPACE, UiClockUtils.getHostTimeMilliseconds());
+            this.chatPrompt.press(TextEditKey.BACKSPACE, this.main.getSceneTime());
         } else if (key == Key.DELETE) {
-            this.chatPrompt.press(TextEditKey.DELETE, UiClockUtils.getHostTimeMilliseconds());
+            this.chatPrompt.press(TextEditKey.DELETE, this.main.getSceneTime());
         }
     }
 

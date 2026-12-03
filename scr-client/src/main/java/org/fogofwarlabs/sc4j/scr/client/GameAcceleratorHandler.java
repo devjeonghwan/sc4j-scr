@@ -5,7 +5,6 @@ import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.input.KeyModifier;
 import org.fogofwarlabs.sc4j.engine.client.ui.model.TextEditOperation;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.CommandInput;
-import org.fogofwarlabs.sc4j.scr.client.ui.console.UiClockUtils;
 import org.fogofwarlabs.sc4j.scr.client.ui.input.GameAccelerators;
 import org.fogofwarlabs.sc4j.scr.client.ui.menu.GameMenu;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
@@ -273,7 +272,7 @@ final class GameAcceleratorHandler {
     private void pressControlGroupKey(int digit, boolean control, boolean shift, boolean alt) {
         if (this.main.isConsoleShown() && this.main.worldInterface != null) {
             CommandInput.Result result = this.main.worldInterface.handleControlGroupKey(digit, control, shift, alt,
-                                                                                        UiClockUtils.getHostTimeMilliseconds());
+                                                                                        this.main.getSceneTime());
 
             LOGGER.debug("UI CONTROL GROUP: " + result);
         }

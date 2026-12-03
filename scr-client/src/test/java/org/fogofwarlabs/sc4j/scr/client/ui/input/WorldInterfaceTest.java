@@ -11,7 +11,6 @@ import org.fogofwarlabs.sc4j.scr.client.ui.command.CommandInput;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.EncodedCommandSink;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.RecordingCommandSink;
 import org.fogofwarlabs.sc4j.scr.client.ui.console.ConsoleModel;
-import org.fogofwarlabs.sc4j.scr.client.ui.console.UiClockUtils;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.StatText;
 import org.fogofwarlabs.sc4j.scr.client.world.ScrGameView;
 import org.fogofwarlabs.sc4j.scr.client.world.ScrPresentation;
@@ -94,6 +93,10 @@ final class WorldInterfaceTest {
     private static final int CLICK_TILE_OFFSET = 5;
     private static final int BUILDING_ERROR_TEXT = 856;
     private static final int MESSAGE_DURATION_MILLISECONDS = 4000;
+    /**
+     * The scene time the world interface reads, frozen.
+     */
+    private static final long CLOCK_TIME = 60_000L;
     private static final int WORKER_BUTTON_SET = 7;
     private static final int BYTE_MASK = 0xFF;
     private static final int WORD_MASK = 0xFFFF;
@@ -241,7 +244,7 @@ final class WorldInterfaceTest {
             console.update(localPlayer, CommandCard.Perspective.PLAYER, false, GAME_SPEED_SETTING, REPLAY_SPEED);
 
             RecordingCommandSink sink = new RecordingCommandSink();
-            WorldInterface world = new WorldInterface(console, sink, sink.getCommandTypes(), true);
+            WorldInterface world = new WorldInterface(console, sink, sink.getCommandTypes(), true, () -> CLOCK_TIME);
             Sprite sprite = dying.requireSprite();
 
             game.getInterfaceLink().setLocalSelection(world);
@@ -267,7 +270,7 @@ final class WorldInterfaceTest {
 
             RecordingCommandSink sink = new RecordingCommandSink();
             List<RecordingCommandSink.Command> submitted = sink.getCommands();
-            WorldInterface world = new WorldInterface(console, sink, sink.getCommandTypes(), true);
+            WorldInterface world = new WorldInterface(console, sink, sink.getCommandTypes(), true, () -> CLOCK_TIME);
             Unit commandCenter = ClientReplayScenario.findCompletedUnits(game, 0, COMMAND_CENTER).getFirst();
 
             UnitPicker picker = new UnitPicker(new ScrGameView(game));
@@ -342,7 +345,7 @@ final class WorldInterfaceTest {
 
             RecordingCommandSink sink = new RecordingCommandSink();
             List<RecordingCommandSink.Command> submitted = sink.getCommands();
-            WorldInterface world = new WorldInterface(console, sink, sink.getCommandTypes(), true);
+            WorldInterface world = new WorldInterface(console, sink, sink.getCommandTypes(), true, () -> CLOCK_TIME);
             Unit enemy = ClientReplayScenario.findCompletedUnits(game, 1, COMMAND_CENTER).getFirst();
             Unit commandCenter = ClientReplayScenario.findCompletedUnits(game, 0, COMMAND_CENTER).getFirst();
 
@@ -377,7 +380,7 @@ final class WorldInterfaceTest {
 
             RecordingCommandSink sink = new RecordingCommandSink();
             List<RecordingCommandSink.Command> submitted = sink.getCommands();
-            WorldInterface world = new WorldInterface(console, sink, sink.getCommandTypes(), true);
+            WorldInterface world = new WorldInterface(console, sink, sink.getCommandTypes(), true, () -> CLOCK_TIME);
             Unit enemy = ClientReplayScenario.findCompletedUnits(game, 0, COMMAND_CENTER).getFirst();
 
             Assertions.assertEquals(CommandInput.Result.COMMAND, world.handleRightClick(enemy.getPositionX(), enemy.getPositionY(), false));
@@ -463,7 +466,7 @@ final class WorldInterfaceTest {
                                     "an invalid site keeps placement mode");
             Assertions.assertEquals(SUPPLY_DEPOT_TYPE, world.getPlacementType());
             Assertions.assertEquals(BUILDING_ERROR_TEXT,
-                                    world.getMessageId(UiClockUtils.getHostTimeMilliseconds(), MESSAGE_DURATION_MILLISECONDS),
+                                    world.getMessageId(CLOCK_TIME, MESSAGE_DURATION_MILLISECONDS),
                                     "You can't build there.");
             Assertions.assertEquals(CommandInput.Result.COMMAND,
                                     world.handleLeftPress(validX * TerrainTileset.TILE_SIZE + CLICK_TILE_OFFSET,
@@ -487,7 +490,7 @@ final class WorldInterfaceTest {
             Game game = session.getGame();
             ConsoleModel console = new ConsoleModel(new ScrGameView(game), new ScrPresentation(game));
             RecordingCommandSink sink = new RecordingCommandSink();
-            WorldInterface world = new WorldInterface(console, sink, sink.getCommandTypes(), true);
+            WorldInterface world = new WorldInterface(console, sink, sink.getCommandTypes(), true, () -> CLOCK_TIME);
             Unit worker = ClientReplayScenario.findCompletedUnits(game, 1, TERRAN_WORKER).getFirst();
 
             console.getSelection().set(1, worker);
@@ -531,7 +534,7 @@ final class WorldInterfaceTest {
                                     "an invalid site keeps placement mode");
             Assertions.assertEquals(SUPPLY_DEPOT_TYPE, world.getPlacementType());
             Assertions.assertEquals(BUILDING_ERROR_TEXT,
-                                    world.getMessageId(UiClockUtils.getHostTimeMilliseconds(), MESSAGE_DURATION_MILLISECONDS),
+                                    world.getMessageId(CLOCK_TIME, MESSAGE_DURATION_MILLISECONDS),
                                     "You can't build there.");
             Assertions.assertTrue(sink.getCommands().isEmpty());
         }
@@ -543,7 +546,7 @@ final class WorldInterfaceTest {
             Game game = session.getGame();
             ConsoleModel console = new ConsoleModel(new ScrGameView(game), new ScrPresentation(game));
             RecordingCommandSink sink = new RecordingCommandSink();
-            WorldInterface world = new WorldInterface(console, sink, sink.getCommandTypes(), true);
+            WorldInterface world = new WorldInterface(console, sink, sink.getCommandTypes(), true, () -> CLOCK_TIME);
             Unit worker = findIdleWorker(game);
             Unit commandCenter = ClientReplayScenario.findCompletedUnits(game, 1, COMMAND_CENTER).getFirst();
 
@@ -574,7 +577,7 @@ final class WorldInterfaceTest {
             Game game = session.getGame();
             ConsoleModel console = new ConsoleModel(new ScrGameView(game), new ScrPresentation(game));
             RecordingCommandSink sink = new RecordingCommandSink();
-            WorldInterface world = new WorldInterface(console, sink, sink.getCommandTypes(), true);
+            WorldInterface world = new WorldInterface(console, sink, sink.getCommandTypes(), true, () -> CLOCK_TIME);
             List<Unit> workers = ClientReplayScenario.findCompletedUnits(game, 1, TERRAN_WORKER);
             GameExecutionScope scope = game.getExecutionScope();
 
@@ -612,7 +615,7 @@ final class WorldInterfaceTest {
             console.update(0, CommandCard.Perspective.PLAYER, true, GAME_SPEED_SETTING, REPLAY_SPEED);
 
             CommandSink sink = new EncodedCommandSink((player, opcode, payload) -> Assertions.fail("the viewer sends no selection"));
-            WorldInterface world = new WorldInterface(console, sink, new ReplayCommandExecutor().getCommandTypes(), false);
+            WorldInterface world = new WorldInterface(console, sink, new ReplayCommandExecutor().getCommandTypes(), false, () -> CLOCK_TIME);
 
             Assertions.assertEquals(ALL_PLAYER_VISION_MASK,
                                     game.getLocalVision().getComparisonMask(),
@@ -701,7 +704,7 @@ final class WorldInterfaceTest {
 
             RecordingCommandSink sink = new RecordingCommandSink();
             List<RecordingCommandSink.Command> submitted = sink.getCommands();
-            WorldInterface world = new WorldInterface(console, sink, sink.getCommandTypes(), true);
+            WorldInterface world = new WorldInterface(console, sink, sink.getCommandTypes(), true, () -> CLOCK_TIME);
             Unit commandCenter = ClientReplayScenario.findCompletedUnits(game, 0, COMMAND_CENTER).getFirst();
 
             console.getSelection().set(0, commandCenter);
@@ -763,7 +766,7 @@ final class WorldInterfaceTest {
 
             RecordingCommandSink sink = new RecordingCommandSink();
             List<RecordingCommandSink.Command> submitted = sink.getCommands();
-            WorldInterface world = new WorldInterface(console, sink, sink.getCommandTypes(), true);
+            WorldInterface world = new WorldInterface(console, sink, sink.getCommandTypes(), true, () -> CLOCK_TIME);
 
             console.getSelection().set(hatchery.getOwnerIndex(), hatchery);
 
@@ -841,7 +844,7 @@ final class WorldInterfaceTest {
 
             RecordingCommandSink sink = new RecordingCommandSink();
             List<RecordingCommandSink.Command> submitted = sink.getCommands();
-            WorldInterface world = new WorldInterface(console, sink, sink.getCommandTypes(), true);
+            WorldInterface world = new WorldInterface(console, sink, sink.getCommandTypes(), true, () -> CLOCK_TIME);
 
             // Not selected: nothing changes.
             console.getSelection().set(egg.getOwnerIndex(), second);

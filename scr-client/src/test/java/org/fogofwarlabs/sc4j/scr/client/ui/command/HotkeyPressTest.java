@@ -180,7 +180,7 @@ final class HotkeyPressTest {
 
             ConsoleModel console = new ConsoleModel(new ScrGameView(game), new ScrPresentation(game));
             CommandSink sink = new EncodedCommandSink(session::submitLocalCommand);
-            WorldInterface world = new WorldInterface(console, sink, new ReplayCommandExecutor().getCommandTypes(), true);
+            WorldInterface world = new WorldInterface(console, sink, new ReplayCommandExecutor().getCommandTypes(), true, () -> 0L);
             CommandInput input = world.getCommandInput();
             HotkeyProfile profile = new HotkeyProfile(StatText.load(session.getStorage(), "enUS"), HotkeyProfile.DEVICE, Map.of());
 

@@ -4,10 +4,10 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Creates the screen of one glue destination. A factory is registered per {@link GlueNavigator.Destination} in the
- * {@link GlueSceneRegistry} and runs each time the flow enters that destination.
+ * {@link GlueScreenRegistry} and runs each time the flow enters that destination.
  */
 @FunctionalInterface
-public interface GlueSceneFactory {
+public interface GlueScreenFactory {
     /**
      * Creates a {@link GlueScreen} instance of the destination; the glue opens it.
      *
