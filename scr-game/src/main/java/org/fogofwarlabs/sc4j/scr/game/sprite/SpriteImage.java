@@ -1,9 +1,10 @@
 package org.fogofwarlabs.sc4j.scr.game.sprite;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
+import org.fogofwarlabs.sc4j.engine.animation.system.VisualState;
 import org.fogofwarlabs.sc4j.engine.content.type.VisualType;
 import org.fogofwarlabs.sc4j.engine.entity.Entity;
+import org.fogofwarlabs.sc4j.engine.entity.EntityKind;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
@@ -11,7 +12,7 @@ import org.fogofwarlabs.sc4j.scr.content.ScrNativeIds;
 import org.fogofwarlabs.sc4j.scr.data.format.image.GrpFile;
 import org.fogofwarlabs.sc4j.scr.data.format.iscript.IscriptHeader;
 import org.fogofwarlabs.sc4j.scr.game.save.SaveFileReader;
-import org.fogofwarlabs.sc4j.scr.game.sprite.script.IscriptState;
+import org.fogofwarlabs.sc4j.scr.game.sprite.script.IscriptRunner;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -26,19 +27,25 @@ import java.nio.ByteBuffer;
  * Flags and interpreter/frame words use their stored widths. Position offsets are signed bytes; direction/frame offset, animation and wait are
  * unsigned bytes. Pool storage retains object identity after recycling.
  * <p>
- * The running script of the image lives in the {@link IscriptState} of its pool at the image's pool index: the animation is the kind index,
- * the program counter the position (converted through the pool's offset map, {@link SpriteImagePool#getOffset}), the return address the
- * return position (converted the same way) and the wait the wait timer. The script identifier stays here, because it is image data that a
- * running program does not follow (the warp texture runs the Init script of another identifier).
+ * The visual type and the iscript state of the image live in the engine {@link VisualState} of its pool ({@link SpriteImagePool#getVisualState()}),
+ * the iscript state raw as the native image holds it: the script identifier (the iscript header) is the raw program, the animation the raw
+ * animation kind, the program counter the position as a WORD offset of {@code iscript.bin}, the return address the call entry
+ * ({@link IscriptRunner#getReturnAddress}) and the wait the wait timer. The header does not follow the running program (the warp texture runs
+ * the Init script of another identifier).
  * <p>
  * The image is an engine {@link Entity} of the SC:R image pool: its index is the pool index, the frame index is the frame index base (the
  * animation frame; the direction offset selects the drawn frame, {@link #getDrawnFrameIndex()}) and the offset is the signed byte offset from
- * the sprite. The native {@code images.dat} ID stays the stored value (EUD and saves read it); every write of it also sets the visual type
- * ({@code null} for a free slot or an ID outside {@code images.dat}).
+ * the sprite. The native {@code images.dat} ID stays the stored value (EUD and saves read it); every write of it also sets the visual type of the
+ * visual state ({@code null} for a free slot or an ID outside {@code images.dat}) and keeps the iscript state.
  * <p>
- * The state hash and the snapshot of the image are its visual type, frame index and offset.
+ * The state hash and the snapshot of the image are its frame index and offset; the pool hashes and snapshots the visual state with its columns.
  */
 public final class SpriteImage extends Entity {
+    /**
+     * The entity kind of the images: the slots of a game's image pool ({@link SpriteImagePoolLayout}). An image names its pool, so only the
+     * pool's factory creates images ({@link SpriteImagePool}); the kind's own factory refuses.
+     */
+    public static final @NotNull EntityKind<SpriteImage> KIND = new EntityKind<>("images", SpriteImage::refuseCreation);
     /**
      * The image flag requesting a redraw.
      */
@@ -186,11 +193,21 @@ public final class SpriteImage extends Entity {
     private static final int RECORD_COLORING = 0x30;
     private static final int RECORD_MODIFIER_DATA = 0x34;
 
+    /**
+     * Refuses to create an image outside its pool, as the factory of the image kind.
+     *
+     * @param index the entity index
+     * @return never
+     * @throws UnsupportedOperationException always
+     */
+    private static @NotNull SpriteImage refuseCreation(int index) {
+        throw Exceptions.newUnsupportedOperationException("The image {0} is created by its image pool.", index);
+    }
+
     private final @NotNull SpriteImagePool pool;
-    private final @NotNull IscriptState animations;
+    private final @NotNull VisualState visualState;
     private @Nullable Sprite sprite;
     private int imageTypeId;
-    private @Nullable VisualType type;
     private @Nullable GrpFile graphics;
 
     private int frameIndex;
@@ -205,23 +222,21 @@ public final class SpriteImage extends Entity {
     private int modifierData2;
     private int colorRemappingIndex;
 
-    private int scriptIdentifier;
     private int frozenMapY;
 
     /**
      * Creates a {@link SpriteImage} instance for one zeroed pool slot without a sprite.
      *
-     * @param pool      the owning pool, whose iscript state holds the script state of the image
+     * @param pool      the owning pool, whose visual state holds the visual type and the script state of the image
      * @param poolIndex the persistent storage index the owning pool assigns
      */
     SpriteImage(@NotNull SpriteImagePool pool, int poolIndex) {
         super(poolIndex);
 
         this.pool        = pool;
-        this.animations  = pool.getIscriptState();
+        this.visualState = pool.getVisualState();
         this.sprite      = null;
         this.imageTypeId = 0;
-        this.type        = null;
         this.graphics    = null;
 
         this.frameIndex       = 0;
@@ -236,10 +251,7 @@ public final class SpriteImage extends Entity {
         this.modifierData2       = 0;
         this.colorRemappingIndex = -1;
 
-        this.scriptIdentifier = 0;
-        this.frozenMapY       = 0;
-
-        this.clearScriptState();
+        this.frozenMapY = 0;
     }
 
     /**
@@ -283,7 +295,7 @@ public final class SpriteImage extends Entity {
      * @return the visual type of the {@code images.dat} ID, or {@code null} for a free slot or an ID outside {@code images.dat}
      */
     public @Nullable VisualType getType() {
-        return this.type;
+        return this.visualState.getVisualType(this);
     }
 
     /**
@@ -374,35 +386,35 @@ public final class SpriteImage extends Entity {
      * @return the animation type
      */
     public int getAnimationType() {
-        return this.animations.getKindIndex(this.getIndex());
+        return this.visualState.getRawAnimationKind(this);
     }
 
     /**
      * @return the script identifier resolved for image storage, retained after recycling
      */
     public int getScriptIdentifier() {
-        return this.scriptIdentifier;
+        return this.visualState.getRawProgram(this);
     }
 
     /**
      * @return the program counter as an absolute iscript file offset
      */
     public int getProgramCounter() {
-        return this.pool.getOffset(this.animations.getPosition(this.getIndex()));
+        return this.visualState.getPosition(this);
     }
 
     /**
      * @return the return address
      */
     public int getReturnAddress() {
-        return this.pool.getOffset(this.animations.getReturnPosition(this.getIndex()));
+        return IscriptRunner.getReturnAddress(this.visualState, this);
     }
 
     /**
      * @return the unsigned byte wait timer from {@code 0} through {@code 255}
      */
     public int getWait() {
-        return this.animations.getWait(this.getIndex());
+        return this.visualState.getWait(this);
     }
 
     /**
@@ -527,7 +539,7 @@ public final class SpriteImage extends Entity {
      * @param animationType the new animation type
      */
     public void setAnimationType(int animationType) {
-        this.animations.setKindIndex(this.getIndex(), animationType & BYTE_MASK);
+        this.visualState.setRawAnimationKind(this, animationType & BYTE_MASK);
     }
 
     /**
@@ -536,7 +548,7 @@ public final class SpriteImage extends Entity {
      * @param scriptIdentifier the iscript identifier
      */
     public void setScriptIdentifier(int scriptIdentifier) {
-        this.scriptIdentifier = scriptIdentifier;
+        this.visualState.setRawProgram(this, scriptIdentifier);
     }
 
     /**
@@ -545,7 +557,7 @@ public final class SpriteImage extends Entity {
      * @param programCounter the new program counter as an absolute iscript file offset
      */
     public void setProgramCounter(int programCounter) {
-        this.animations.setPosition(this.getIndex(), this.pool.getPosition(programCounter & WORD_MASK));
+        this.visualState.setPosition(this, programCounter & WORD_MASK);
     }
 
     /**
@@ -554,7 +566,7 @@ public final class SpriteImage extends Entity {
      * @param returnAddress the new return address
      */
     public void setReturnAddress(int returnAddress) {
-        this.animations.setReturnPosition(this.getIndex(), this.pool.getPosition(returnAddress & WORD_MASK));
+        IscriptRunner.setReturnAddress(this.visualState, this, returnAddress & WORD_MASK);
     }
 
     /**
@@ -563,7 +575,7 @@ public final class SpriteImage extends Entity {
      * @param wait the new wait timer
      */
     public void setWait(int wait) {
-        this.animations.setWait(this.getIndex(), wait & BYTE_MASK);
+        this.visualState.setWait(this, wait & BYTE_MASK);
     }
 
 
@@ -602,7 +614,6 @@ public final class SpriteImage extends Entity {
         this.modifierData1       = 0;
         this.modifierData2       = 0;
         this.colorRemappingIndex = -1;
-        this.scriptIdentifier    = 0;
 
         this.clearScriptState();
     }
@@ -640,7 +651,7 @@ public final class SpriteImage extends Entity {
      * @param gameData the game data, which gives the iscript header offset and the GRP table entry
      */
     public void writeSaveRecord(@NotNull ByteBuffer record, @NotNull GameData gameData) {
-        IscriptHeader header = gameData.getIscript().findHeader(this.scriptIdentifier);
+        IscriptHeader header = gameData.getIscript().findHeader(this.getScriptIdentifier());
 
         record.putShort(RECORD_IMAGE_TYPE, (short) this.imageTypeId);
         record.put(RECORD_MODIFIER, (byte) this.modifier);
@@ -685,7 +696,7 @@ public final class SpriteImage extends Entity {
         this.flags            = record.getShort(RECORD_FLAGS) & WORD_MASK;
         this.setOffset(record.get(RECORD_OFFSET_X), record.get(RECORD_OFFSET_Y));
 
-        this.scriptIdentifier = header.getId();
+        this.setScriptIdentifier(header.getId());
         this.setProgramCounter(record.getShort(RECORD_PROGRAM_COUNTER));
         this.setReturnAddress(record.getShort(RECORD_RETURN_ADDRESS));
         this.setAnimationType(record.get(RECORD_ANIMATION));
@@ -709,13 +720,12 @@ public final class SpriteImage extends Entity {
     /**
      * Mixes this part of the simulation state into the hash.
      * <p>
-     * Mixes the visual type, the frame index and the offset.
+     * Mixes the frame index and the offset.
      *
      * @param hash the hash being computed
      */
     @Override
     public void contributeStateHash(@NotNull StateHash hash) {
-        hash.mix(ContentType.hashOf(this.type));
         hash.mix(this.frameIndex);
         hash.mix(this.offsetX);
         hash.mix(this.offsetY);
@@ -724,13 +734,12 @@ public final class SpriteImage extends Entity {
     /**
      * Writes this part of the simulation state.
      * <p>
-     * Writes the visual type, the frame index and the offset.
+     * Writes the frame index and the offset.
      *
      * @param writer the writer of the snapshot
      */
     @Override
     public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
-        writer.writeType(this.type);
         writer.writeInt(this.frameIndex);
         writer.writeInt(this.offsetX);
         writer.writeInt(this.offsetY);
@@ -740,11 +749,10 @@ public final class SpriteImage extends Entity {
      * Reads this part of the simulation state back, replacing the current values.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the snapshot ends early or its values do not fit this part (another size or an unknown reference)
+     * @throws IOException if the snapshot ends early
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
-        this.type       = reader.readType(VisualType.KIND);
         this.frameIndex = reader.readInt();
         this.offsetX    = reader.readInt();
         this.offsetY    = reader.readInt();
@@ -756,8 +764,9 @@ public final class SpriteImage extends Entity {
     void clearStorage() {
         this.sprite      = null;
         this.imageTypeId = 0;
-        this.type        = null;
         this.graphics    = null;
+
+        this.visualState.setVisualTypeKeepingAnimation(this, null);
 
         this.setFrameIndex(0);
         this.frameIndexOffset = 0;
@@ -770,29 +779,31 @@ public final class SpriteImage extends Entity {
         this.modifierData2       = 0;
         this.colorRemappingIndex = -1;
 
-        this.scriptIdentifier = 0;
-        this.frozenMapY       = 0;
+        this.frozenMapY = 0;
 
         this.clearScriptState();
     }
 
     /**
-     * Sets the {@code images.dat} ID, truncated to WORD, and the visual type of it.
+     * Clears the iscript state of the image in its pool's visual state: script identifier, animation, program counter, return address and wait.
+     * The pool clears it when it adds the image's slot.
+     */
+    void clearScriptState() {
+        this.setScriptIdentifier(0);
+        this.setAnimationType(0);
+        this.setProgramCounter(0);
+        this.setReturnAddress(0);
+        this.setWait(0);
+    }
+
+    /**
+     * Sets the {@code images.dat} ID, truncated to WORD, and the visual type of it in the visual state, keeping the iscript state.
      *
      * @param imageTypeId the {@code images.dat} ID
      */
     private void setImageTypeId(int imageTypeId) {
         this.imageTypeId = imageTypeId & WORD_MASK;
-        this.type        = ScrNativeIds.imageOf(this.imageTypeId);
-    }
 
-    /**
-     * Clears the script state of the image in its pool's animation state: animation, program counter, return address and wait.
-     */
-    private void clearScriptState() {
-        this.setAnimationType(0);
-        this.setProgramCounter(0);
-        this.setReturnAddress(0);
-        this.setWait(0);
+        this.visualState.setVisualTypeKeepingAnimation(this, ScrNativeIds.imageOf(this.imageTypeId));
     }
 }

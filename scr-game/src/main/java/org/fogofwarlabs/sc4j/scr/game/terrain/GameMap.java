@@ -17,7 +17,8 @@ import java.nio.ByteOrder;
  * terrain height bits.
  * <p>
  * The terrain bits of the tile flags (the high WORD: walkability, creep, buildability, height, occupancy) also back layers of the engine terrain;
- * every write of the game that changes them is heard ({@link #setTerrainFlagsListener}). The visibility writes keep them.
+ * every write of the game that changes them is heard ({@link #setTerrainFlagsListener}). The visibility writes keep them. The tile identifiers back
+ * the tile layer of the engine terrain; every write of the game that changes one is heard ({@link #setTileListener}).
  */
 public final class GameMap implements SightGrid {
     /**
@@ -109,6 +110,21 @@ public final class GameMap implements SightGrid {
         void onTerrainFlagsChanged(int tileIndex, int previousFlags, int flags);
     }
 
+    /**
+     * Hears the writes of the game that change a tile's identifier.
+     */
+    @FunctionalInterface
+    public interface TileListener {
+        /**
+         * Called after a write of the game changed a tile's identifier.
+         *
+         * @param tileIndex          the row-major tile index
+         * @param previousIdentifier the tile identifier before the write
+         * @param identifier         the tile identifier after the write
+         */
+        void onTileChanged(int tileIndex, int previousIdentifier, int identifier);
+    }
+
 
     private final int width;
     private final int height;
@@ -130,6 +146,7 @@ public final class GameMap implements SightGrid {
     private byte @Nullable [] savedDecals;
 
     private @Nullable TerrainFlagsListener terrainFlagsListener;
+    private @Nullable TileListener tileListener;
 
     /**
      * Creates a {@link GameMap} instance without expanded terrain flags.
@@ -172,6 +189,7 @@ public final class GameMap implements SightGrid {
         this.savedDecals            = null;
 
         this.terrainFlagsListener = null;
+        this.tileListener         = null;
     }
 
     /**
@@ -221,6 +239,17 @@ public final class GameMap implements SightGrid {
      */
     public int getTileIdentifier(int tileIndex) {
         return this.tileIdentifiers[tileIndex];
+    }
+
+    /**
+     * Writes the identifier of a tile as the storage of an engine terrain layer writes it: the terrain hears its own writes, so the listener
+     * does not ({@link #setTileListener}).
+     *
+     * @param tileIndex      the row-major tile index
+     * @param tileIdentifier the tile WORD
+     */
+    public void setTileIdentifier(int tileIndex, int tileIdentifier) {
+        this.tileIdentifiers[tileIndex] = tileIdentifier & WORD_MASK;
     }
 
     /**
@@ -485,6 +514,16 @@ public final class GameMap implements SightGrid {
     }
 
     /**
+     * Sets the listener that hears the writes of the game that change a tile's identifier: creep, its recession, the terrain a tile is replaced
+     * with and a saved game's tiles.
+     *
+     * @param tileListener the listener, or {@code null} for none
+     */
+    public void setTileListener(@Nullable TileListener tileListener) {
+        this.tileListener = tileListener;
+    }
+
+    /**
      * Writes the flags of a tile as the storage of an engine terrain layer writes them: the terrain hears its own writes, so the listener does
      * not ({@link #setTerrainFlagsListener}).
      *
@@ -511,6 +550,20 @@ public final class GameMap implements SightGrid {
 
         if (listener != null && ((previousFlags ^ flags) & TERRAIN_FLAGS) != 0) {
             listener.onTerrainFlagsChanged(tileIndex, previousFlags, flags);
+        }
+    }
+
+    /**
+     * Writes the identifier of a tile and lets the listener hear a change.
+     */
+    private void writeTileIdentifier(int tileIndex, int tileIdentifier) {
+        int previousIdentifier = this.tileIdentifiers[tileIndex];
+        TileListener listener = this.tileListener;
+
+        this.tileIdentifiers[tileIndex] = tileIdentifier;
+
+        if (listener != null && previousIdentifier != tileIdentifier) {
+            listener.onTileChanged(tileIndex, previousIdentifier, tileIdentifier);
         }
     }
 
@@ -545,8 +598,9 @@ public final class GameMap implements SightGrid {
             return false;
         }
 
-        this.tileIdentifiers[tileIndex] = retained;
-        overlays[tileIndex]             = 0;
+        overlays[tileIndex] = 0;
+
+        this.writeTileIdentifier(tileIndex, retained);
 
         return true;
     }
@@ -570,7 +624,7 @@ public final class GameMap implements SightGrid {
      * @param variant   the creep terrain variant chosen by the game random stream
      */
     public void setCreepVariant(int tileIndex, int variant) {
-        this.tileIdentifiers[tileIndex] = TerrainTileset.CREEP_TILE + variant;
+        this.writeTileIdentifier(tileIndex, TerrainTileset.CREEP_TILE + variant);
     }
 
     /**
@@ -756,7 +810,7 @@ public final class GameMap implements SightGrid {
      * @param tileIdentifier the tile WORD
      */
     public void restoreTileIdentifier(int tileIndex, int tileIdentifier) {
-        this.tileIdentifiers[tileIndex] = tileIdentifier & WORD_MASK;
+        this.writeTileIdentifier(tileIndex, tileIdentifier & WORD_MASK);
     }
 
     /**
@@ -869,7 +923,7 @@ public final class GameMap implements SightGrid {
             overlays[tileIndex] = tileIdentifier & WORD_MASK;
             replaced            = replaced & ~CREEP_TERRAIN_FLAGS | flags & CREEP_TERRAIN_FLAGS;
         } else {
-            this.tileIdentifiers[tileIndex] = tileIdentifier & WORD_MASK;
+            this.writeTileIdentifier(tileIndex, tileIdentifier & WORD_MASK);
         }
 
         this.writeTerrainFlags(tileIndex, replaced);

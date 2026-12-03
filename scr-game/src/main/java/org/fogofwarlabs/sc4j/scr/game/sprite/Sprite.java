@@ -1,9 +1,15 @@
 package org.fogofwarlabs.sc4j.scr.game.sprite;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.entity.Entity;
+import org.fogofwarlabs.sc4j.engine.entity.EntityKind;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -15,8 +21,16 @@ import java.util.List;
  * A {@link Sprite} is one persistent slot of its {@link SpritePool}: the slot outlives the individual sprites, and fields that sprite initialization
  * does not write keep their values when the slot is reused. Most setters truncate a value to the field width (BYTE or WORD); {@link #setX},
  * {@link #setY} and {@link #setVisibilityFlags} store it unchanged.
+ * <p>
+ * The sprite is an engine {@link Entity} of the SC:R sprite pool ({@link #KIND}): its index is the pool index. The snapshot of the sprite is its
+ * scalar fields, the state hash those that do not follow the local player; its image list and main image are references the SC:R state hash and
+ * saved games carry.
  */
-public final class Sprite {
+public final class Sprite extends Entity {
+    /**
+     * The entity kind of the sprites: the slots of a game's sprite pool ({@link SpritePoolLayout}).
+     */
+    public static final @NotNull EntityKind<Sprite> KIND = new EntityKind<>("sprites", Sprite::new);
     /**
      * The sprite flag of a sprite whose image list holds its solid selection circle (images {@code 561}-{@code 570}, {@link SelectionImages}).
      */
@@ -96,7 +110,6 @@ public final class Sprite {
     private static final int RECORD_X = 0x14;
     private static final int RECORD_Y = 0x16;
 
-    private final int poolIndex;
     private int spriteTypeId;
     private final @NotNull List<SpriteImage> images;
     private final @NotNull List<SpriteImage> imageView;
@@ -129,7 +142,8 @@ public final class Sprite {
      * @param poolIndex the persistent storage index the owning pool assigns
      */
     public Sprite(int poolIndex) {
-        this.poolIndex    = poolIndex;
+        super(poolIndex);
+
         this.spriteTypeId = 0;
         this.images       = new ArrayList<>();
         this.imageView    = Collections.unmodifiableList(this.images);
@@ -151,10 +165,10 @@ public final class Sprite {
     }
 
     /**
-     * @return the persistent storage index, assigned by its owning pool
+     * @return the persistent storage index, assigned by its owning pool: the entity index
      */
     public int getPoolIndex() {
-        return this.poolIndex;
+        return this.getIndex();
     }
 
     /**
@@ -593,6 +607,81 @@ public final class Sprite {
         this.height          = record.get(RECORD_HEIGHT) & BYTE_MASK;
         this.x               = record.getShort(RECORD_X) & WORD_MASK;
         this.y               = record.getShort(RECORD_Y) & WORD_MASK;
+    }
+
+    /**
+     * Mixes this part of the simulation state into the hash.
+     * <p>
+     * Mixes the sprite type, the position, the dimensions, the elevation, the owner, the visibility, the flags without the local selection flags
+     * ({@link SelectionImages#LOCAL_SPRITE_FLAGS}) and the reserved WORD; the local selection flags, the flash timer and the selection index follow
+     * the local player.
+     *
+     * @param hash the hash being computed
+     */
+    @Override
+    public void contributeStateHash(@NotNull StateHash hash) {
+        hash.mix(this.spriteTypeId);
+
+        hash.mix(this.x);
+        hash.mix(this.y);
+        hash.mix(this.width);
+        hash.mix(this.height);
+        hash.mix(this.elevationLevel);
+
+        hash.mix(this.owner);
+        hash.mix(this.visibilityFlags);
+        hash.mix(this.flags & ~SelectionImages.LOCAL_SPRITE_FLAGS);
+        hash.mix(this.reservedWord);
+    }
+
+    /**
+     * Writes this part of the simulation state.
+     * <p>
+     * Writes the sprite type, the position, the dimensions, the elevation, the owner, the visibility, the flags, the flash timer, the selection
+     * index and the reserved WORD.
+     *
+     * @param writer the writer of the snapshot
+     */
+    @Override
+    public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        writer.writeInt(this.spriteTypeId);
+
+        writer.writeInt(this.x);
+        writer.writeInt(this.y);
+        writer.writeInt(this.width);
+        writer.writeInt(this.height);
+        writer.writeInt(this.elevationLevel);
+
+        writer.writeInt(this.owner);
+        writer.writeInt(this.visibilityFlags);
+        writer.writeInt(this.flags);
+        writer.writeInt(this.flashTimer);
+        writer.writeInt(this.selectionIndex);
+        writer.writeInt(this.reservedWord);
+    }
+
+    /**
+     * Reads this part of the simulation state back, replacing the current values.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the snapshot ends early
+     */
+    @Override
+    public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        this.spriteTypeId = reader.readInt();
+
+        this.x              = reader.readInt();
+        this.y              = reader.readInt();
+        this.width          = reader.readInt();
+        this.height         = reader.readInt();
+        this.elevationLevel = reader.readInt();
+
+        this.owner           = reader.readInt();
+        this.visibilityFlags = reader.readInt();
+        this.flags           = reader.readInt();
+        this.flashTimer      = reader.readInt();
+        this.selectionIndex  = reader.readInt();
+        this.reservedWord    = reader.readInt();
     }
 
     /**

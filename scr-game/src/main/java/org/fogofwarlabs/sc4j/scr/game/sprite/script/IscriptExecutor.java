@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.scr.game.sprite.script;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationServices;
 import org.fogofwarlabs.sc4j.engine.animation.system.InstructionBudgetExhaustedException;
+import org.fogofwarlabs.sc4j.engine.animation.system.VisualState;
 import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMovementFlags;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.data.format.image.GrpFile;
@@ -37,7 +38,7 @@ import java.util.Arrays;
  * updates and the image replacements of units.
  * <p>
  * An image script is the game's iscript program ({@link GameData#getIscriptProgram}) of SC:R instructions on the engine animation contracts,
- * run by the {@link IscriptRunner} of the image's pool on the pool's iscript state. A nonzero wait decrements and returns on that invocation,
+ * run by the game's {@link IscriptRunner} on the visual state of the image's pool. A nonzero wait decrements and returns on that invocation,
  * also when it becomes zero. Animation requests use the image request gate. The bounded image preview accepts only the checked operations.
  */
 public final class IscriptExecutor {
@@ -400,6 +401,11 @@ public final class IscriptExecutor {
     private final @NotNull Game game;
     private final @NotNull ScrImageTarget target;
 
+    /**
+     * The iscript interpreter of the game's program, created at the first instruction run or when the game data holds another program.
+     */
+    private @Nullable IscriptRunner runner;
+
     private @NotNull IscriptExecution @NotNull [] executions;
     private int executionDepth;
 
@@ -411,6 +417,8 @@ public final class IscriptExecutor {
     public IscriptExecutor(@NotNull Game game) {
         this.game   = game;
         this.target = new ScrImageTarget(game);
+
+        this.runner = null;
 
         this.executions     = new IscriptExecution[INITIAL_EXECUTION_DEPTH];
         this.executionDepth = 0;
@@ -504,16 +512,17 @@ public final class IscriptExecutor {
      * @return {@code true} if the image is still alive, {@code false} otherwise
      * @throws IllegalStateException         if an instruction cannot be decoded or run, or an ended image has no owning pool
      * @throws NullPointerException          if the world was built without game data
-     * @throws UnsupportedOperationException if an image creation opcode needs a bounded invocation, the opcode is {@code uflunstable} or player upgrades are missing
+     * @throws UnsupportedOperationException if an image creation opcode needs a bounded invocation, the opcode is {@code uflunstable} or player
+     *                                       upgrades are missing
      */
     public boolean execute(@NotNull SpriteImage image, @NotNull Sprite sprite, @Nullable Unit unit) {
         return this.execute(null, image, sprite, unit);
     }
 
     /**
-     * Runs the image's script on the animation runner of its pool: counts a pending wait down, or executes instructions up to the next wait or end.
+     * Runs the image's script on the game's iscript runner: counts a pending wait down, or executes instructions up to the next wait or end.
      * <p>
-     * The image runs the game's iscript program; its pool is bound to the program first ({@link SpriteImagePool#bindIscript}). A bounded
+     * The image runs the game's iscript program on the visual state of its pool, and runs again if its last script ended. A bounded
      * invocation takes every instruction, a byte above the last opcode included, from its budget, stores the offset of each instruction before
      * it runs and runs only the opcodes that support it ({@link ScrPreviewSupport}); an unbounded invocation stores the offset only at a wait or
      * end. The image of this run is the current image of the game's {@link ScrImageTarget} while it runs.
@@ -523,34 +532,32 @@ public final class IscriptExecutor {
      * @param sprite  the sprite the image belongs to
      * @param unit    the unit context, or {@code null}
      * @return {@code true} if the image is still alive, {@code false} otherwise
-     * @throws IllegalStateException         if {@code preview} runs out of instructions, an instruction cannot be decoded or run, or an ended image has no owning pool
+     * @throws IllegalStateException         if {@code preview} runs out of instructions, an instruction cannot be decoded or run, or an ended
+     *                                       image has no owning pool
      * @throws NullPointerException          if the world was built without game data
-     * @throws UnsupportedOperationException if an opcode is not supported in this invocation, the opcode is {@code uflunstable} or player upgrades are missing
+     * @throws UnsupportedOperationException if an opcode is not supported in this invocation, the opcode is {@code uflunstable} or player
+     *                                       upgrades are missing
      */
     private boolean execute(@Nullable IscriptExecution preview, @NotNull SpriteImage image, @NotNull Sprite sprite, @Nullable Unit unit) {
-        SpriteImagePool pool = image.getPool();
-        IscriptRunner runner = this.getIscriptRunner(pool);
-        int index = image.getIndex();
+        VisualState visualState = image.getPool().getVisualState();
 
-        // A pending wait only counts down: the runner runs no instruction, so the image needs no program binding and no target.
-        if (runner.countDown(image)) {
+        // A pending wait only counts down: the runner runs no instruction, so the image needs no target.
+        if (IscriptRunner.countDown(visualState, image)) {
             return true;
         }
 
-        IscriptState animations = pool.getIscriptState();
         GameData gameData = this.game.requireGameData();
+        IscriptRunner running = this.getIscriptRunner(gameData);
 
-        pool.bindIscript(gameData.getIscriptProgram(), gameData.getIscriptOffsets());
-
-        // An image always runs its script; the engine running flag only marks the end of the last one.
-        if (!animations.isRunning(index)) {
-            animations.setRunning(index, true);
+        // An image always runs its script; the running flag only marks the end of the last one.
+        if (!visualState.isRunning(image)) {
+            visualState.setRunning(image, true);
         }
 
         this.target.enter(preview, image, sprite, unit);
 
         try {
-            return preview == null ? runner.update(image) : runner.update(image, preview.getBudget());
+            return preview == null ? running.update(visualState, image) : running.update(visualState, image, preview.getBudget());
         } catch (InstructionBudgetExhaustedException exception) {
             throw Exceptions.newIllegalStateException("Image preview instruction limit reached for image {0} at offset {1}",
                                                       image.getImageTypeId(),
@@ -561,20 +568,22 @@ public final class IscriptExecutor {
     }
 
     /**
-     * Returns the iscript runner of an image pool, creating it with the game's target at the first use.
+     * Returns the iscript interpreter of the game's iscript program, creating it with the game's target at the first use or when the game data
+     * holds another program.
      *
-     * @param pool the image pool
-     * @return the runner of the pool's iscript state
+     * @param gameData the game data of the game
+     * @return the interpreter
      */
-    private @NotNull IscriptRunner getIscriptRunner(@NotNull SpriteImagePool pool) {
-        IscriptRunner runner = pool.getIscriptRunner();
+    private @NotNull IscriptRunner getIscriptRunner(@NotNull GameData gameData) {
+        IscriptRunner created = this.runner;
 
-        if (runner == null) {
-            runner = new IscriptRunner(pool.getIscriptState(), this.target, NO_SERVICES, this.game.getRandom(), Integer.MAX_VALUE);
-            pool.setIscriptRunner(runner);
+        if (created == null || created.getProgram() != gameData.getIscriptProgram()) {
+            created     = new IscriptRunner(gameData.getIscriptProgram(), gameData.getIscriptOffsets(), gameData.getIscriptLibrary(), this.target,
+                                            NO_SERVICES, this.game.getRandom(), Integer.MAX_VALUE);
+            this.runner = created;
         }
 
-        return runner;
+        return created;
     }
 
     /**
@@ -1510,12 +1519,7 @@ public final class IscriptExecutor {
         }
 
         // Start the animation of the requested script at its offset with a cleared return address and wait.
-        SpriteImagePool pool = image.getPool();
-
-        pool.bindIscript(gameData.getIscriptProgram(), gameData.getIscriptOffsets());
-        pool.getIscriptState().start(image.getIndex(), animationType, gameData.getIscriptProgram(),
-                                     gameData.getIscriptOffsets().getPosition(animationOffset));
-        image.setReturnAddress(0);
+        IscriptRunner.startAtOffset(image.getPool().getVisualState(), image, animationType, animationOffset);
 
         return this.execute(preview, image, sprite, unit);
     }

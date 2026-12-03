@@ -9,6 +9,7 @@ import org.fogofwarlabs.sc4j.engine.trigger.Trigger;
 import org.fogofwarlabs.sc4j.engine.trigger.TriggerAction;
 import org.fogofwarlabs.sc4j.engine.trigger.TriggerCondition;
 import org.fogofwarlabs.sc4j.engine.trigger.TriggerRecords;
+import org.fogofwarlabs.sc4j.engine.trigger.TriggerWait;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -25,12 +26,14 @@ import org.jetbrains.annotations.Nullable;
  * action or owner selector of this execution only.
  * <p>
  * The execution is the engine {@link RunningTrigger} of its record over the native state, for the player it is bound to ({@link #bind}): the
- * owner of the trigger list that holds it, or the player whose trigger walk runs it. The action index is the action cursor, waiting is the
- * started bit of the action at the cursor, the wait is that player's wait in the trigger globals (its waiting byte and its wait DWORD, which
- * the trigger updates count down by their frame duration), counted in trigger updates, repeating is {@link TriggerFlags#EXECUTION_PRESERVE} and
- * done is {@link TriggerFlags#EXECUTION_DISABLED}, the flag with which the trigger walk skips an executed record that does not preserve. Its
- * trigger ({@link #getTrigger()}) reads the conditions and actions of the execution's current definition on every run, so the record writes of
- * the EUD emulation take effect. The engine hashes and snapshots nothing of it; its hash and save are SC:R's own.
+ * owner of the trigger list that holds it, or the player whose trigger walk runs it. Running actions is
+ * {@link TriggerFlags#EXECUTION_ACTIONS_RUNNING}, the action index is the action cursor, waiting is the started bit of the action at the cursor,
+ * the wait is that player's wait in the trigger globals ({@link ScrTriggerContext#getWait(int)}: its waiting byte and its wait DWORD in
+ * milliseconds, which the trigger updates count down by their frame duration), shared by every execution of the player, repeating is
+ * {@link TriggerFlags#EXECUTION_PRESERVE} and done is {@link TriggerFlags#EXECUTION_DISABLED}, the flag with which the trigger walk skips an
+ * executed record that does not preserve. Its trigger ({@link #getTrigger()}) reads the conditions and actions of the execution's current
+ * definition on every run, so the record writes of the EUD emulation take effect. The engine hashes and snapshots nothing of it; its hash and
+ * save are SC:R's own.
  */
 public final class ScrRunningTrigger implements RunningTrigger {
     /**
@@ -132,40 +135,6 @@ public final class ScrRunningTrigger implements RunningTrigger {
                (offset - TriggerRecordCodec.ACTIONS_OFFSET) % TriggerRecordCodec.ACTION_SIZE == TriggerRecordCodec.ACTION_FLAGS_FIELD;
     }
 
-    /**
-     * Converts a wait DWORD to the trigger updates the wait still lasts. An update counts the DWORD down by its frame duration while it is above
-     * the duration and ends the wait otherwise, so a wait lasts at least one update.
-     *
-     * @param waitTimer     the wait DWORD, unsigned
-     * @param frameDuration the frame duration of a trigger update, unsigned
-     * @return the updates the wait lasts, {@link Integer#MAX_VALUE} for a wait without expiry and for a wait a zero frame duration never ends
-     */
-    private static int toWaitUpdates(int waitTimer, int frameDuration) {
-        long remaining = Integer.toUnsignedLong(waitTimer);
-        long duration = Integer.toUnsignedLong(frameDuration);
-
-        if (waitTimer == TriggerActionsUtils.WAIT_WITHOUT_EXPIRY || (duration == 0 && remaining != 0)) {
-            return Integer.MAX_VALUE;
-        }
-
-        long updates = duration == 0 ? 1 : Math.max(1, (remaining + duration - 1) / duration);
-
-        return (int) Math.min(updates, Integer.MAX_VALUE);
-    }
-
-    /**
-     * Converts the trigger updates of a wait to the wait DWORD that lasts them ({@link #toWaitUpdates}).
-     *
-     * @param updates       the updates the wait lasts, at least {@code 1}
-     * @param frameDuration the frame duration of a trigger update, unsigned
-     * @return the updates times the frame duration, the wait without expiry for a product past the DWORD range
-     */
-    private static int toWaitTimer(int updates, int frameDuration) {
-        long timer = updates * Integer.toUnsignedLong(frameDuration);
-
-        return timer >= Integer.toUnsignedLong(TriggerActionsUtils.WAIT_WITHOUT_EXPIRY) ? TriggerActionsUtils.WAIT_WITHOUT_EXPIRY : (int) timer;
-    }
-
     @NotNull TriggerDefinition definition;
     int executionFlags;
     int currentActionIndex;
@@ -263,6 +232,26 @@ public final class ScrRunningTrigger implements RunningTrigger {
     }
 
     /**
+     * @return {@code true} if the execution flags hold {@link TriggerFlags#EXECUTION_ACTIONS_RUNNING}, so the next run resumes the actions at the
+     *         action cursor without testing the conditions, {@code false} if the next run tests the conditions first
+     */
+    @Override
+    public boolean isRunningActions() {
+        return (this.executionFlags & TriggerFlags.EXECUTION_ACTIONS_RUNNING) != 0;
+    }
+
+    /**
+     * Sets or clears {@link TriggerFlags#EXECUTION_ACTIONS_RUNNING} in the execution flags.
+     *
+     * @param runningActions whether the actions run
+     */
+    @Override
+    public void setRunningActions(boolean runningActions) {
+        this.executionFlags = runningActions ? this.executionFlags | TriggerFlags.EXECUTION_ACTIONS_RUNNING
+                                             : this.executionFlags & ~TriggerFlags.EXECUTION_ACTIONS_RUNNING;
+    }
+
+    /**
      * @return the action cursor: the index of the action the next run resumes at while the actions of the execution run
      *         ({@link TriggerFlags#EXECUTION_ACTIONS_RUNNING}); while they do not, the next run tests the conditions first and starts the
      *         actions at {@code 0}
@@ -294,52 +283,30 @@ public final class ScrRunningTrigger implements RunningTrigger {
     }
 
     /**
-     * @return the trigger updates the wait of the player the execution runs for still lasts: {@code 0} while the player does not wait, else the
-     *         updates in which the trigger updates count its wait DWORD down by their frame duration, at least {@code 1}, and
-     *         {@link Integer#MAX_VALUE} for a wait without expiry; one trigger update runs per tick
-     * @throws IllegalStateException if the execution is bound to no trigger context
-     */
-    @Override
-    public int getWaitRemaining() {
-        ScrTriggerContext context = this.requireContext();
-
-        if (!context.isWaiting(this.player)) {
-            return 0;
-        }
-
-        return toWaitUpdates(context.getWaitTimer(this.player), context.waitFrameDuration);
-    }
-
-    /**
-     * Sets the wait of a wait action: the started bit of the action at the cursor and the wait of the player the execution runs for in the
-     * trigger globals. A wait with time remaining makes the player wait with the wait DWORD that the trigger updates count down in that many
-     * updates (the updates times their frame duration, the wait without expiry past the DWORD range); any other wait ends the player's wait.
-     * <p>
-     * The wait is one per player: while another action of the player waits (the player waits and the started bit of the action at the cursor
-     * is clear), nothing changes, as the native Wait of a waiting player starts no wait.
+     * Sets or clears the started bit of the action at the cursor; a cursor past the actions has none.
      *
-     * @param waiting       whether the action waits
-     * @param waitRemaining the ticks it still waits, one trigger update per tick
-     * @throws IllegalStateException if the execution is bound to no trigger context
+     * @param waiting whether the wait action waits
      */
     @Override
-    public void setWait(boolean waiting, int waitRemaining) {
-        ScrTriggerContext context = this.requireContext();
+    public void setWaiting(boolean waiting) {
         int cursor = this.currentActionIndex;
-
-        if (!this.isWaiting() && context.isWaiting(this.player)) {
-            return;
-        }
 
         if (cursor < TriggerRecordCodec.ACTION_COUNT) {
             this.startedActions = updateStartedAction(this.startedActions, cursor, waiting ? TriggerFlags.ACTION_STARTED : 0);
         }
+    }
 
-        if (waiting && waitRemaining > 0) {
-            context.setWait(this.player, true, toWaitTimer(waitRemaining, context.waitFrameDuration));
-        } else {
-            context.setWait(this.player, false, 0);
-        }
+    /**
+     * Returns the wait the wait actions of the trigger start and wait for: the wait of the player the execution runs for in the trigger globals
+     * ({@link ScrTriggerContext#getWait(int)}), which every execution of the player shares, in milliseconds of game time. It is the same wait
+     * until the execution is bound to another player.
+     *
+     * @return the wait
+     * @throws IllegalStateException if the execution is bound to no trigger context
+     */
+    @Override
+    public @NotNull TriggerWait getWait() {
+        return this.requireContext().getWait(this.player);
     }
 
     /**

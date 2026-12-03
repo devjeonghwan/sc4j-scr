@@ -2,86 +2,128 @@ package org.fogofwarlabs.sc4j.scr.game.sprite.script;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.animation.*;
+import org.fogofwarlabs.sc4j.engine.animation.system.AnimationInterpreter;
 import org.fogofwarlabs.sc4j.engine.animation.system.InstructionBudgetExhaustedException;
+import org.fogofwarlabs.sc4j.engine.animation.system.VisualState;
+import org.fogofwarlabs.sc4j.engine.content.type.AnimationKind;
+import org.fogofwarlabs.sc4j.engine.entity.Entity;
 import org.fogofwarlabs.sc4j.engine.random.DeterministicRandom;
-import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteImage;
 import org.fogofwarlabs.sc4j.scr.game.sprite.script.instruction.ScrImageTarget;
+import org.fogofwarlabs.sc4j.scr.game.sprite.script.load.ScrIscriptOffsets;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Arrays;
 
 /**
- * Runs the iscript programs of an {@link IscriptState} on the engine animation contracts: the instructions are {@link AnimationInstruction}s that
- * run with an {@link AnimationContext} of this runner, whose animated entity is the game's {@link ScrImageTarget} and whose call stack is the
- * one return position of the image. The state is addressed by the pool index of the image ({@link SpriteImage#getIndex()}); contexts are
- * reused, so running allocates nothing.
+ * Runs the iscript program of a game on the visual state of an image pool ({@link VisualState}) as an engine {@link AnimationInterpreter}: the
+ * instructions are {@link AnimationInstruction}s of the program that run with an {@link AnimationContext} of this runner, whose animated entity is
+ * the game's {@link ScrImageTarget} and whose call stack is the one return address of the image. The state holds the native iscript values raw:
+ * the animation is the raw animation kind, the iscript header the raw program, the program counter the position as a WORD offset of
+ * {@code iscript.bin}, the return address the call entry at level {@code 0} (on the stack while the call depth is {@code 1}) and the wait the wait
+ * timer. The runner converts the offsets to program positions and back with the offset map of the program ({@link ScrIscriptOffsets}); contexts
+ * are reused, so running allocates nothing.
  * <p>
  * An update of an image that runs its program does exactly one of these:
  * <ul>
  *     <li>with a wait timer above {@code 0}, counts it down by one and runs no instruction;</li>
- *     <li>otherwise runs instructions from the stored position, each going on at the program's next position
+ *     <li>otherwise runs instructions from the stored offset, each going on at the program's next position
  *     ({@link AnimationProgram#getNextPosition}) unless it jumps, until one returns {@link AnimationStep#WAIT} (the timer becomes the
- *     instruction's ticks minus one and the position the next one) or {@link AnimationStep#END} (the image stops running, the position is the
- *     one after the instruction).</li>
+ *     instruction's ticks minus one and the offset the next one) or {@link AnimationStep#END} (the image stops running, the offset is the one
+ *     after the instruction).</li>
  * </ul>
- * An instruction may start a nested update of another image, or of the same one, on the same runner, for example when it creates an image
- * that runs its Init script at once: each nesting level has its own context, and the outer update goes on from its own position when the
- * nested one returns.
+ * The instructions act on the image, its sprite and its unit context through the target, so an update that runs instructions needs the target
+ * to have entered the image: the game's {@link IscriptExecutor} enters it before every update it starts, in the game's own frame order, and an
+ * update of an image the target has not entered fails. An instruction may start a nested update of another image, or of the same one, on the
+ * same runner, for example when it creates an image that runs its Init script at once: each nesting level has its own context, and the outer
+ * update goes on from its own position when the nested one returns.
  * <p>
- * A bounded update ({@link #update(SpriteImage, InstructionBudget)}) takes one instruction from its budget before each instruction and stores the
- * position of each instruction before running it, so that nested updates see where the image is and a failure leaves the position at the failing
- * instruction; a used-up budget fails with an {@link InstructionBudgetExhaustedException} before the instruction runs. An update without a budget
- * gives its instructions an unlimited budget that it never takes from.
+ * A bounded update ({@link #update(VisualState, Entity, InstructionBudget)}) takes one instruction from its budget before each instruction and
+ * stores the offset of each instruction before running it, so that nested updates see where the image is and a failure leaves the offset at the
+ * failing instruction; a used-up budget fails with an {@link InstructionBudgetExhaustedException} before the instruction runs. An update without
+ * a budget gives its instructions an unlimited budget that it never takes from and stores the offset only when the program waits or ends.
  * <p>
  * Determinism contract: instructions run in program order, each draws from the game generator, and the runner itself draws nothing. An update
  * that runs more instructions than the instruction limit without pausing, or runs past the end of its program, fails with an
  * {@link IllegalStateException}.
  */
-public final class IscriptRunner {
+public final class IscriptRunner implements AnimationInterpreter {
+    /**
+     * The capacity of an image's call stack: its one return address.
+     */
+    public static final int CALL_STACK_CAPACITY = 1;
+
     /**
      * The number of contexts a runner creates at first, one per nesting level of updates.
      */
     private static final int INITIAL_CONTEXT_COUNT = 4;
+    /**
+     * The level of the return address on an image's call stack.
+     */
+    private static final int RETURN_ADDRESS_LEVEL = 0;
 
     /**
-     * The context of one nesting level of a runner: the running program of the image being updated at that level.
+     * The context of one nesting level of a runner: the image being updated at that level, the visual state of its pool and its position in the
+     * program.
      */
     private static final class RunnerContext implements AnimationContext, CallStack {
         private final @NotNull IscriptRunner runner;
 
-        private int index;
-        private @Nullable AnimationProgram program;
+        private @Nullable VisualState state;
+        private @Nullable Entity image;
+        private @NotNull InstructionBudget budget;
+
         private int position;
         private int nextPosition;
         private int waitTicks;
-        private @NotNull InstructionBudget budget;
 
         private RunnerContext(@NotNull IscriptRunner runner) {
             this.runner = runner;
 
-            this.index        = 0;
-            this.program      = null;
+            this.state  = null;
+            this.image  = null;
+            this.budget = runner.unboundedBudget;
+
             this.position     = 0;
             this.nextPosition = 0;
             this.waitTicks    = 1;
-            this.budget       = runner.unboundedBudget;
         }
 
-        private void enter(int index, @NotNull AnimationProgram program, @NotNull InstructionBudget budget) {
-            this.index   = index;
-            this.program = program;
-            this.budget  = budget;
+        private void enter(@NotNull VisualState state, @NotNull Entity image, @NotNull InstructionBudget budget) {
+            this.state  = state;
+            this.image  = image;
+            this.budget = budget;
         }
 
-        private void begin(@NotNull AnimationProgram program, int position) {
+        private void begin(int position) {
             this.position     = position;
-            this.nextPosition = program.getNextPosition(position);
+            this.nextPosition = this.runner.program.getNextPosition(position);
             this.waitTicks    = 1;
         }
 
+        private @NotNull VisualState requireState() {
+            VisualState entered = this.state;
+
+            if (entered == null) {
+                throw Exceptions.newIllegalStateException("No image is being updated.");
+            }
+
+            return entered;
+        }
+
+        private @NotNull Entity requireImage() {
+            Entity entered = this.image;
+
+            if (entered == null) {
+                throw Exceptions.newIllegalStateException("No image is being updated.");
+            }
+
+            return entered;
+        }
+
         /**
-         * @return the animated entity; the context holds it for the whole update, so an instruction reads no pool
+         * @return the animated entity; the context holds it for the whole update, so an instruction reads no pool: the game's target, whose
+         *         current image is the image of this update
          */
         @Override
         public @NotNull Animated getAnimated() {
@@ -89,17 +131,11 @@ public final class IscriptRunner {
         }
 
         /**
-         * @return the running program
+         * @return the running program: the iscript program of the game
          */
         @Override
         public @NotNull AnimationProgram getProgram() {
-            AnimationProgram running = this.program;
-
-            if (running == null) {
-                throw Exceptions.newIllegalStateException("No iscript program runs.");
-            }
-
-            return running;
+            return this.runner.program;
         }
 
         /**
@@ -118,7 +154,7 @@ public final class IscriptRunner {
          */
         @Override
         public void jump(int position) {
-            AnimationProgram running = this.getProgram();
+            AnimationProgram running = this.runner.program;
 
             if (!running.contains(position)) {
                 throw Exceptions.newIndexOutOfBoundsException("The jump target {0} lies outside the program {1}.", position, running);
@@ -144,7 +180,7 @@ public final class IscriptRunner {
         }
 
         /**
-         * @return the call stack of the animated entity: the one return position of the image
+         * @return the call stack of the animated entity: the one return address of the image
          */
         @Override
         public @NotNull CallStack getCallStack() {
@@ -153,7 +189,7 @@ public final class IscriptRunner {
 
         /**
          * @return the budget of the update, shared with the nested updates the instruction starts; an instruction that hands a limit to another
-         * part of the game reads the remaining count
+         *         part of the game reads the remaining count
          */
         @Override
         public @NotNull InstructionBudget getInstructionBudget() {
@@ -194,11 +230,11 @@ public final class IscriptRunner {
         }
 
         /**
-         * @return the number of return positions the stack holds at most: one
+         * @return the number of return positions the stack holds at most: the call stack capacity of the visual state, one
          */
         @Override
         public int getCapacity() {
-            return 1;
+            return this.requireState().getCallStackCapacity();
         }
 
         /**
@@ -206,11 +242,13 @@ public final class IscriptRunner {
          */
         @Override
         public int getDepth() {
-            return this.runner.state.getCallDepth(this.index);
+            return this.requireState().getCallDepth(this.requireImage());
         }
 
         /**
          * Returns one return position on the stack.
+         * <p>
+         * The return address is stored as a WORD offset and converted to its position.
          *
          * @param level the level, {@code 0} (the oldest) up to {@link #getDepth()} minus one
          * @return the return position
@@ -219,14 +257,17 @@ public final class IscriptRunner {
         @Override
         public int get(int level) {
             if (level < 0 || level >= this.getDepth()) {
-                throw Exceptions.newIndexOutOfBoundsException("The call stack of image {0} holds no position at level {1}.", this.index, level);
+                throw Exceptions.newIndexOutOfBoundsException("The call stack of image {0} holds no position at level {1}.",
+                                                              this.requireImage().getIndex(), level);
             }
 
-            return this.runner.state.getReturnPosition(this.index);
+            return this.runner.toPosition(getReturnAddress(this.requireState(), this.requireImage()));
         }
 
         /**
          * Pushes a return position.
+         * <p>
+         * The position is stored as the WORD offset of the return address.
          *
          * @param returnPosition the position a later {@link #pop} returns
          * @throws IllegalStateException if the stack is full
@@ -235,14 +276,16 @@ public final class IscriptRunner {
         public void push(int returnPosition) {
             if (this.getDepth() == this.getCapacity()) {
                 throw Exceptions.newIllegalStateException("The call stack of image {0} is full at position {1} of {2}.",
-                                                          this.index, this.position, this.program);
+                                                          this.requireImage().getIndex(), this.position, this.runner.program);
             }
 
-            this.runner.state.setReturnPosition(this.index, returnPosition);
+            setReturnAddress(this.requireState(), this.requireImage(), this.runner.offsets.getOffset(returnPosition));
         }
 
         /**
          * Pops the newest return position.
+         * <p>
+         * The return address keeps its WORD offset; only the call depth drops.
          *
          * @return the return position
          * @throws IllegalStateException if the stack is empty
@@ -251,12 +294,15 @@ public final class IscriptRunner {
         public int pop() {
             if (this.getDepth() == 0) {
                 throw Exceptions.newIllegalStateException("The call stack of image {0} is empty at position {1} of {2}.",
-                                                          this.index, this.position, this.program);
+                                                          this.requireImage().getIndex(), this.position, this.runner.program);
             }
 
-            this.runner.state.clearCalls(this.index);
+            VisualState state = this.requireState();
+            Entity image = this.requireImage();
 
-            return this.runner.state.getReturnPosition(this.index);
+            state.setCallDepth(image, 0);
+
+            return this.runner.toPosition(getReturnAddress(state, image));
         }
 
         /**
@@ -264,14 +310,77 @@ public final class IscriptRunner {
          */
         @Override
         public void clear() {
-            this.runner.state.clearCalls(this.index);
+            this.requireState().setCallDepth(this.requireImage(), 0);
         }
     }
 
-    private final @NotNull IscriptState state;
+    /**
+     * Counts the wait timer of an image down if it runs its program and waits: the part of an update that runs no instruction. A caller that
+     * prepares something for the instructions of an update calls this first and skips the preparation for a waiting image.
+     *
+     * @param state the visual state of the image's pool
+     * @param image the image
+     * @return {@code true} if the image waited and its timer was counted down, {@code false} if an update would run instructions or the image
+     *         does not run its program
+     */
+    public static boolean countDown(@NotNull VisualState state, @NotNull Entity image) {
+        int wait = state.getWait(image);
+
+        if (wait == 0 || !state.isRunning(image)) {
+            return false;
+        }
+
+        state.setWait(image, wait - 1);
+
+        return true;
+    }
+
+    /**
+     * Starts an animation of an image at a WORD offset its iscript header entry gives, as the native animation start does: the animation and the
+     * program counter are set, the return address and the wait are cleared and the image runs; the iscript header stays. No instruction runs.
+     *
+     * @param state         the visual state of the image's pool
+     * @param image         the image
+     * @param animationType the animation type
+     * @param offset        the WORD offset the header entry gives for the animation
+     */
+    public static void startAtOffset(@NotNull VisualState state, @NotNull Entity image, int animationType, int offset) {
+        state.setRawAnimationKind(image, animationType);
+        state.setPosition(image, offset);
+        setReturnAddress(state, image, 0);
+        state.setWait(image, 0);
+        state.setRunning(image, true);
+    }
+
+    /**
+     * Returns the return address of an image, on its call stack or not.
+     *
+     * @param state the visual state of the image's pool
+     * @param image the image
+     * @return the return address
+     */
+    public static int getReturnAddress(@NotNull VisualState state, @NotNull Entity image) {
+        return state.getCallEntry(image, RETURN_ADDRESS_LEVEL);
+    }
+
+    /**
+     * Sets the return address of an image, which puts it on the image's call stack.
+     *
+     * @param state         the visual state of the image's pool
+     * @param image         the image
+     * @param returnAddress the return address
+     */
+    public static void setReturnAddress(@NotNull VisualState state, @NotNull Entity image, int returnAddress) {
+        state.setCallEntry(image, RETURN_ADDRESS_LEVEL, returnAddress);
+        state.setCallDepth(image, CALL_STACK_CAPACITY);
+    }
+
+    private final @NotNull AnimationProgram program;
+    private final @NotNull ScrIscriptOffsets offsets;
+    private final @NotNull AnimationLibrary library;
+
     private final @NotNull ScrImageTarget target;
     private final @NotNull AnimationServices services;
-
     private final @NotNull DeterministicRandom random;
     private final int instructionLimit;
     private final @NotNull InstructionBudget unboundedBudget;
@@ -282,23 +391,29 @@ public final class IscriptRunner {
     /**
      * Creates an {@link IscriptRunner} instance.
      *
-     * @param state            the state the runner runs
+     * @param program          the iscript program of the game
+     * @param offsets          the offset map of the program
+     * @param library          the iscript library of the game, whose set indices are the iscript header identifiers and whose kinds are the
+     *                         animation types
      * @param target           the image, sprite and unit of the current update, the animated entity of every context
      * @param services         the effect services of the game
      * @param random           the random generator of the game
      * @param instructionLimit the number of instructions one update may run, at least {@code 1}
      * @throws IllegalArgumentException if the instruction limit is below {@code 1}
      */
-    public IscriptRunner(@NotNull IscriptState state, @NotNull ScrImageTarget target, @NotNull AnimationServices services,
-                         @NotNull DeterministicRandom random, int instructionLimit) {
+    public IscriptRunner(@NotNull AnimationProgram program, @NotNull ScrIscriptOffsets offsets, @NotNull AnimationLibrary library,
+                         @NotNull ScrImageTarget target, @NotNull AnimationServices services, @NotNull DeterministicRandom random,
+                         int instructionLimit) {
         if (instructionLimit < 1) {
             throw Exceptions.newIllegalArgumentException("The instruction limit must be positive: {0}", instructionLimit);
         }
 
-        this.state    = state;
-        this.target   = target;
-        this.services = services;
+        this.program = program;
+        this.offsets = offsets;
+        this.library = library;
 
+        this.target           = target;
+        this.services         = services;
         this.random           = random;
         this.instructionLimit = instructionLimit;
         this.unboundedBudget  = new InstructionBudget(Integer.MAX_VALUE);
@@ -308,126 +423,158 @@ public final class IscriptRunner {
     }
 
     /**
-     * @return the state the runner runs
+     * @return the number of instructions one update of an entity may run, the nested updates its instructions start included
      */
-    public @NotNull IscriptState getState() {
-        return this.state;
+    @Override
+    public int getInstructionLimit() {
+        return this.instructionLimit;
+    }
+
+    /**
+     * @return the iscript program this runner runs
+     */
+    public @NotNull AnimationProgram getProgram() {
+        return this.program;
     }
 
 
     /**
-     * Counts the wait timer of an image down if it runs its program and waits: the part of an update that runs no instruction. A caller that
-     * prepares something for the instructions of an update calls this first and skips the preparation for a waiting image.
+     * Starts an animation of a set on an entity; no instruction runs until the next update.
+     * <p>
+     * The set is an iscript header of the library, whose set index is the header identifier, and the kind an animation type: the header becomes
+     * the image's iscript header and the animation starts at the offset of the header entry, as {@link #startAtOffset} starts it.
      *
-     * @param image the image
-     * @return {@code true} if the image waited and its timer was counted down, {@code false} if an update would run instructions or the image does not run its program
+     * @param state  the visual state of the entity's pool
+     * @param entity the entity
+     * @param set    the animation set of the entity's visual
+     * @param kind   the kind
+     * @return {@code true} if the animation was started, {@code false} if the set has none of the kind and the state is unchanged
+     * @throws IllegalArgumentException if the set or the kind is not registered in the library
      */
-    public boolean countDown(@NotNull SpriteImage image) {
-        IscriptState images = this.state;
-        int index = image.getIndex();
-        int wait = images.getWait(index);
-
-        if (wait == 0 || !images.isRunning(index)) {
+    @Override
+    public boolean start(@NotNull VisualState state, @NotNull Entity entity, @NotNull AnimationSet set, @NotNull AnimationKind kind) {
+        if (!set.contains(kind)) {
             return false;
         }
 
-        images.setWait(index, wait - 1);
+        int header = this.library.getSets().requireIndex(set);
+        int animationType = this.library.getKinds().requireIndex(kind);
+
+        state.setRawProgram(entity, header);
+        startAtOffset(state, entity, animationType, this.offsets.getOffset(set.getStartPosition(kind)));
 
         return true;
     }
 
     /**
-     * Updates one image as the class description says, without a budget; an image that does not run its program is left as it is.
+     * Updates one entity once: counts its wait down or runs its program until it waits or ends; an entity that does not run its program is left
+     * as it is.
+     * <p>
+     * Updates the image as the class description says, without a budget; the target enters the image before an update that runs instructions.
      *
-     * @param image the image
+     * @param state  the visual state of the entity's pool
+     * @param entity the entity
      * @return {@code false} if an instruction of this update ended the program, {@code true} otherwise
-     * @throws IllegalStateException if the update reaches the instruction limit or the end of the program, or an instruction fails
+     * @throws IllegalStateException if the update uses up its budget or runs past the end of the program, an instruction fails or the update runs
+     *                               instructions on an image the target has not entered
      */
-    public boolean update(@NotNull SpriteImage image) {
-        return this.run(image, null);
+    @Override
+    public boolean update(@NotNull VisualState state, @NotNull Entity entity) {
+        return this.run(state, entity, null);
     }
 
     /**
      * Updates one image as the class description says, taking each instruction from a budget; an image that does not run its program is left
      * as it is and takes nothing from the budget.
      *
+     * @param state  the visual state of the image's pool
      * @param image  the image
      * @param budget the budget of this update and of the nested runs its instructions start
      * @return {@code false} if an instruction of this update ended the program, {@code true} otherwise
      * @throws InstructionBudgetExhaustedException if the budget is used up before an instruction
-     * @throws IllegalStateException                if the update reaches the instruction limit or the end of the program, or an instruction fails
+     * @throws IllegalStateException                if the update reaches the instruction limit or the end of the program, an instruction fails
+     *                                              or the update runs instructions on an image the target has not entered
      */
-    public boolean update(@NotNull SpriteImage image, @NotNull InstructionBudget budget) {
-        return this.run(image, budget);
+    public boolean update(@NotNull VisualState state, @NotNull Entity image, @NotNull InstructionBudget budget) {
+        return this.run(state, image, budget);
     }
 
-    private boolean run(@NotNull SpriteImage image, @Nullable InstructionBudget budget) {
-        IscriptState images = this.state;
+    /**
+     * Updates one image as the class description says.
+     *
+     * @param state  the visual state of the image's pool
+     * @param image  the image
+     * @param budget the budget of a bounded update, or {@code null} for an update without a budget
+     * @return {@code false} if an instruction of this update ended the program, {@code true} otherwise
+     */
+    private boolean run(@NotNull VisualState state, @NotNull Entity image, @Nullable InstructionBudget budget) {
+        if (!state.isRunning(image) || countDown(state, image)) {
+            return true;
+        }
+
         int index = image.getIndex();
 
-        if (!images.isRunning(index)) {
-            return true;
+        if (!this.target.isCurrentImage(image)) {
+            throw Exceptions.newIllegalStateException("The iscript target has not entered the image {0} of this update.", index);
         }
 
-        int wait = images.getWait(index);
+        AnimationProgram running = this.program;
+        RunnerContext context = this.enterContext();
 
-        if (wait > 0) {
-            images.setWait(index, wait - 1);
-
-            return true;
-        }
-
-        AnimationProgram program = images.getProgram(index);
-
-        if (program == null) {
-            throw Exceptions.newIllegalStateException("The running image {0} has no iscript program.", index);
-        }
-
-        RunnerContext running = this.enterContext();
-
-        running.enter(index, program, budget != null ? budget : this.unboundedBudget);
+        context.enter(state, image, budget != null ? budget : this.unboundedBudget);
 
         try {
-            int position = images.getPosition(index);
+            int position = this.toPosition(state.getPosition(image));
 
             for (int count = 0; count < this.instructionLimit; count++) {
-                if (position >= program.getLength()) {
-                    throw Exceptions.newIllegalStateException("The image {0} ran past the end of the program {1}.", index, program);
+                if (position >= running.getLength()) {
+                    throw Exceptions.newIllegalStateException("The image {0} ran past the end of the program {1}.", index, running);
                 }
 
                 if (budget != null) {
-                    images.storePosition(index, position);
+                    state.setPosition(image, this.offsets.getOffset(position));
 
                     if (!budget.consume()) {
                         throw InstructionBudgetExhaustedException.create(index, position);
                     }
                 }
 
-                running.begin(program, position);
+                context.begin(position);
 
-                AnimationStep step = program.get(position).execute(running);
+                AnimationStep step = running.get(position).execute(context);
 
-                position = running.nextPosition;
+                position = context.nextPosition;
 
                 if (step == AnimationStep.WAIT) {
-                    images.storePosition(index, position);
-                    images.setWait(index, running.waitTicks - 1);
+                    state.setPosition(image, this.offsets.getOffset(position));
+                    state.setWait(image, context.waitTicks - 1);
 
                     return true;
                 }
 
                 if (step == AnimationStep.END) {
-                    images.storeEnd(index, position);
+                    state.setPosition(image, this.offsets.getOffset(position));
+                    state.setRunning(image, false);
 
                     return false;
                 }
             }
 
             throw Exceptions.newIllegalStateException("The image {0} ran {1} instructions without a pause in the program {2}.",
-                                                      index, this.instructionLimit, program);
+                                                      index, this.instructionLimit, running);
         } finally {
             this.depth--;
         }
+    }
+
+    /**
+     * Converts an offset of the state to a program position.
+     *
+     * @param offset the WORD offset, or {@link ScrIscriptOffsets#OFFSET_COUNT} for the end of the program
+     * @return the position; the end of the program for the end offset
+     */
+    private int toPosition(int offset) {
+        return offset < ScrIscriptOffsets.OFFSET_COUNT ? this.offsets.getPosition(offset) : this.program.getLength();
     }
 
     /**

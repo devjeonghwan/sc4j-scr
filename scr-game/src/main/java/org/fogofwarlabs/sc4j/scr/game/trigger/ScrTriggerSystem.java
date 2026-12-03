@@ -163,17 +163,7 @@ public final class ScrTriggerSystem implements TriggerSystem, TickPhase {
         boolean evaluatedRecords = false;
 
         for (int player = 0; player < PlayerTable.PLAYABLE_PLAYER_SLOTS; player++) {
-            int remaining = context.waitTimers[player];
-
-            if (context.waitingPlayers[player] == 0 || remaining == -1) {
-                continue;
-            }
-
-            if (Integer.compareUnsigned(remaining, frameDuration) > 0) {
-                context.waitTimers[player] = remaining - frameDuration;
-            } else {
-                context.endWait(player);
-            }
+            context.getWait(player).countDown(frameDuration);
         }
 
         if (phaseGate == 0) {

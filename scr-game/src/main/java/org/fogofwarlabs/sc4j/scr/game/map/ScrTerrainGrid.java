@@ -4,6 +4,8 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.content.type.MovementLayer;
 import org.fogofwarlabs.sc4j.engine.map.grid.SquareGridTopology;
 import org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid;
+import org.fogofwarlabs.sc4j.engine.terrain.TerrainLayer;
+import org.fogofwarlabs.sc4j.engine.terrain.TerrainLayerKey;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.game.creep.CreepField;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
@@ -90,8 +92,9 @@ public final class ScrTerrainGrid {
     }
 
     /**
-     * Creates the engine terrain of the map as it is now: the buildability of every tile ({@link #isBuildable}), and the elevation
-     * ({@link #getElevation}) and the ground passability ({@link #isWalkable}) of every walk cell. Air units ignore the terrain.
+     * Creates the engine terrain of the map as it is now: the tile identifier ({@link TerrainLayerKey#TILE}, {@link GameMap#getTileIdentifier})
+     * and the buildability ({@link #isBuildable}) of every tile, and the elevation ({@link #getElevation}) and the ground passability
+     * ({@link #isWalkable}) of every walk cell. Air units ignore the terrain.
      *
      * @return the created {@link TerrainGrid} instance
      * @throws UnsupportedOperationException if tile flags or the creep field are missing
@@ -102,9 +105,12 @@ public final class ScrTerrainGrid {
         SquareGridTopology tiles = this.getTileGrid();
         SquareGridTopology walkCells = this.getWalkGrid();
         TerrainGrid terrain = new TerrainGrid(tiles, walkCells);
+        TerrainLayer tileLayer = terrain.addLayer(TerrainLayerKey.TILE);
+        GameMap map = this.game.getMap();
 
         for (int row = 0; row < tiles.getRowCount(); row++) {
             for (int column = 0; column < tiles.getColumnCount(); column++) {
+                tileLayer.set(column, row, map.getTileIdentifier(column, row));
                 terrain.setBuildable(column, row, this.isBuildable(column, row));
             }
         }

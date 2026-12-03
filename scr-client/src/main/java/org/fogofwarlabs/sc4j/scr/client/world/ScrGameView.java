@@ -15,12 +15,12 @@ import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
 import org.fogofwarlabs.sc4j.engine.game.PlayerRelations;
 import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
-import org.fogofwarlabs.sc4j.engine.map.MapModel;
 import org.fogofwarlabs.sc4j.engine.movement.Direction;
 import org.fogofwarlabs.sc4j.engine.movement.DirectionResolution;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.Picture;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
+import org.fogofwarlabs.sc4j.engine.terrain.GameTerrain;
 import org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid;
 import org.fogofwarlabs.sc4j.engine.visibility.VisibilitySystem;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrTextPresenter;
@@ -335,9 +335,9 @@ public final class ScrGameView implements GameView {
     private @Nullable ScrUnitView @NotNull [] unitViews;
     private @Nullable PlayerView @NotNull [] playerViews;
     /**
-     * The terrain of a game without a map model, taken once.
+     * The terrain of a game without a map model: a snapshot of its SC:R terrain, taken once.
      */
-    private @Nullable TerrainGrid terrainSnapshot;
+    private @Nullable GameTerrain terrainSnapshot;
 
     private @NotNull ScrTextPresenter textPresenter;
     private @NotNull Locale textTarget;
@@ -1138,23 +1138,26 @@ public final class ScrGameView implements GameView {
     }
 
     /**
-     * @return the terrain of the map
-     * @implSpec The terrain of the game's map model; a game without a map model shows a snapshot of its SC:R terrain
-     *         ({@link ScrTerrainGrid#createTerrainGrid()}), taken once.
+     * @return the terrain of the game, which changes while it runs
+     * @implSpec The engine game's terrain, whose layers read the game's tiles and tile flags; a game without a map model shows a snapshot of its
+     *         SC:R terrain ({@link ScrTerrainGrid#createTerrainGrid()}), taken once.
      */
     @Override
-    public @NotNull TerrainGrid getTerrain() {
-        MapModel map = this.game.getEngineGame().findMap();
+    public @NotNull GameTerrain getTerrain() {
+        GameTerrain terrain = this.game.getEngineGame().findTerrain();
 
-        if (map != null) {
-            return map.getTerrain();
+        if (terrain != null) {
+            return terrain;
         }
 
-        TerrainGrid snapshot = this.terrainSnapshot;
+        GameTerrain snapshot = this.terrainSnapshot;
 
         if (snapshot == null) {
-            snapshot = this.game.getTerrain().createTerrainGrid();
+            TerrainGrid grid = this.game.getTerrain().createTerrainGrid();
 
+            grid.seal();
+
+            snapshot             = new GameTerrain(grid);
             this.terrainSnapshot = snapshot;
         }
 

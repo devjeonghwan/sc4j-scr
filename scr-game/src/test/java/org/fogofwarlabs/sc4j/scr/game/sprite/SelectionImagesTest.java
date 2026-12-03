@@ -770,6 +770,23 @@ final class SelectionImagesTest {
                                 "The state hash of every frame is the same whatever the local selection.");
     }
 
+    @Test
+    void selection_flags_flash_timer_and_team_marks_leave_the_engine_state_hash_unchanged() {
+        RunningGameScenario.runInCommandDispatch(this.runtime, () -> {
+            Game game = this.requireGame();
+            Unit marine = this.createUnit(ScrUnitIds.TERRAN_MARINE, FIRST_PLACE);
+            Sprite sprite = requireSprite(marine);
+            long hash = game.getEngineGame().computeStateHash();
+
+            game.getSelectionImages().selectUnit(marine, FIRST_SLOT);
+            game.getSelectionImages().addTeamMark(sprite, SelectionImages.COLOR_ALLIED, TEAM_SIZE);
+            sprite.setFlashTimer(FLASH_TIMER);
+
+            Assertions.assertEquals(SELECTION_FLAGS, sprite.getFlags() & SELECTION_FLAGS);
+            Assertions.assertEquals(hash, game.getEngineGame().computeStateHash(), "The local sprite state stays out of the engine state hash.");
+        });
+    }
+
     private @NotNull Game requireGame() {
         Assertions.assertNotNull(this.runtime);
 

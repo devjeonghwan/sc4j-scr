@@ -126,6 +126,16 @@ public final class ScrImageTarget implements Animated {
         return this.execution;
     }
 
+    /**
+     * Returns whether an entity is the image of the current update.
+     *
+     * @param entity the entity
+     * @return {@code true} if an update runs and the entity is its image, {@code false} otherwise
+     */
+    public boolean isCurrentImage(@NotNull Entity entity) {
+        return this.image == entity;
+    }
+
 
     /**
      * Enters the image of an update; the image stays current until the matching {@link #leave}, which makes the image of the

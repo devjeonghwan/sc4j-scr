@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.client.camera.ViewJumps;
 import org.fogofwarlabs.sc4j.engine.client.command.CommandAction;
 import org.fogofwarlabs.sc4j.engine.client.command.CommandIssuer;
+import org.fogofwarlabs.sc4j.engine.client.command.StandardCommandIssuer;
 import org.fogofwarlabs.sc4j.engine.client.command.CommandTarget;
 import org.fogofwarlabs.sc4j.engine.client.command.SelectionFilter;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
@@ -409,12 +410,12 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
         this.executesCommands = executesCommands;
         this.input            = new CommandInput(console, sink);
         this.picker           = new UnitPicker(console.getView());
-        this.translator       = new CommandIssuer(findPlayer(console.getView()),
-                                                      new EncodedCommandSink(sink),
-                                                      console.getSelection(),
-                                                      new KeyBindingTable<>(),
-                                                      this.picker,
-                                                      console.getMode().getTargeting());
+        this.translator       = new StandardCommandIssuer(findPlayer(console.getView()),
+                                                              new EncodedCommandSink(sink),
+                                                              console.getSelection(),
+                                                              new KeyBindingTable<>(),
+                                                              this.picker,
+                                                              console.getMode().getTargeting());
         this.pressResult      = CommandInput.Result.IGNORED;
         this.candidates       = new ArrayList<>();
         this.placement        = new PlacementPreview();

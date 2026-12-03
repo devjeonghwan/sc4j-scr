@@ -1,16 +1,23 @@
 package org.fogofwarlabs.sc4j.scr.game.sprite;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.entity.pool.EntityAllocator;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
  * Owns the sprite storage of one game: the image, sprite and sprite-effect pools and the sprite effect that startup creates.
  * <p>
- * The pools are created by world initialization with the established capacities and stay {@code null} until then.
+ * The pools are created with the established capacities and stay {@code null} until then. The image and sprite pools are the slots of the game's
+ * engine image and sprite pools ({@link SpriteImagePoolLayout}, {@link SpritePoolLayout}); the setup's limits establish both when the engine pools
+ * are created, otherwise world initialization does. The two are created in different orders because an image names its pool and a sprite does
+ * not: the image storage exists before its engine pool, whose factory creates the images of the storage, and is bound to the pool when it is
+ * created and established later; the sprite storage is created over the allocator of its engine pool once its capacity is established.
  */
 public final class SpriteSystem {
+    private @Nullable SpriteImagePool imageStorage;
     private @Nullable SpriteImagePool imagePool;
+    private @Nullable EntityAllocator<Sprite> spriteAllocator;
     private @Nullable SpritePool spritePool;
     private @Nullable SpriteEffectPool spriteEffectPool;
 
@@ -20,7 +27,9 @@ public final class SpriteSystem {
      * Creates a {@link SpriteSystem} instance without storage.
      */
     public SpriteSystem() {
+        this.imageStorage     = null;
         this.imagePool        = null;
+        this.spriteAllocator  = null;
         this.spritePool       = null;
         this.spriteEffectPool = null;
 
@@ -103,31 +112,61 @@ public final class SpriteSystem {
 
 
     /**
-     * Initializes the image pool with the established capacity.
+     * Sets the allocator of the game's empty engine sprite pool, when the engine game creates the pool ({@link SpritePoolLayout}); the sprite
+     * storage is created over it ({@link #initializeSpritePool}).
+     *
+     * @param spriteAllocator the allocator of the empty sprite pool
+     * @throws IllegalStateException if the sprite storage already has an allocator
+     */
+    public void setSpriteAllocator(@NotNull EntityAllocator<Sprite> spriteAllocator) {
+        if (this.spriteAllocator != null || this.spritePool != null) {
+            throw Exceptions.newIllegalStateException("Native sprite storage already has its slots.");
+        }
+
+        this.spriteAllocator = spriteAllocator;
+    }
+
+
+    /**
+     * Initializes the image pool with the established capacity: the image storage over the game's engine image pool, otherwise an image pool of
+     * its own.
      *
      * @param capacity the established runtime image capacity
-     * @throws IllegalStateException if the image pool is already initialized
+     * @throws IllegalArgumentException if the capacity is not positive
+     * @throws IllegalStateException    if the image pool is already initialized
      */
     public void initializeImagePool(int capacity) {
         if (this.imagePool != null) {
             throw Exceptions.newIllegalStateException("Native image storage is already initialized.");
         }
 
-        this.imagePool = new SpriteImagePool(capacity);
+        SpriteImagePool pool = this.imageStorage;
+
+        if (pool != null) {
+            pool.establishCapacity(capacity);
+        } else {
+            pool = new SpriteImagePool(capacity);
+        }
+
+        this.imagePool = pool;
     }
 
     /**
-     * Initializes the sprite pool with the established capacity.
+     * Initializes the sprite pool with the established capacity: over the allocator of the game's engine sprite pool, otherwise over a pool of its
+     * own.
      *
      * @param capacity the established runtime sprite capacity
-     * @throws IllegalStateException if the sprite pool is already initialized
+     * @throws IllegalArgumentException if the capacity is not positive
+     * @throws IllegalStateException    if the sprite pool is already initialized
      */
     public void initializeSpritePool(int capacity) {
         if (this.spritePool != null) {
             throw Exceptions.newIllegalStateException("Native sprite storage is already initialized.");
         }
 
-        this.spritePool = new SpritePool(capacity);
+        EntityAllocator<Sprite> allocator = this.spriteAllocator;
+
+        this.spritePool = allocator != null ? new SpritePool(allocator, capacity) : new SpritePool(capacity);
     }
 
     /**
@@ -142,5 +181,40 @@ public final class SpriteSystem {
         }
 
         this.spriteEffectPool = new SpriteEffectPool(capacity);
+    }
+
+    /**
+     * Creates the image storage of the game's engine image pool before that pool exists, when the layout creates the pool's factory
+     * ({@link SpriteImagePoolLayout#createFactory}).
+     *
+     * @return the created image storage, not bound to its slots yet
+     * @throws IllegalStateException if the image storage of the game already exists
+     */
+    @NotNull SpriteImagePool createImageStorage() {
+        if (this.imageStorage != null || this.imagePool != null) {
+            throw Exceptions.newIllegalStateException("Native image storage is already initialized.");
+        }
+
+        SpriteImagePool pool = new SpriteImagePool();
+
+        this.imageStorage = pool;
+
+        return pool;
+    }
+
+    /**
+     * Returns the image storage of the game's engine image pool, which the layout created with the pool's factory.
+     *
+     * @return the image storage, whose capacity may not be established yet
+     * @throws IllegalStateException if the engine image pool of the game is not laid out yet
+     */
+    @NotNull SpriteImagePool requireImageStorage() {
+        SpriteImagePool pool = this.imageStorage;
+
+        if (pool == null) {
+            throw Exceptions.newIllegalStateException("The engine image pool of the game is not laid out yet.");
+        }
+
+        return pool;
     }
 }

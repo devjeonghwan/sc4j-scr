@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.engine.trigger.StandardRunningTrigger;
 import org.fogofwarlabs.sc4j.engine.trigger.Trigger;
 import org.fogofwarlabs.sc4j.engine.trigger.TriggerAction;
 import org.fogofwarlabs.sc4j.engine.trigger.TriggerRecords;
+import org.fogofwarlabs.sc4j.engine.trigger.TriggerWait;
 import org.fogofwarlabs.sc4j.engine.trigger.action.RepeatTriggerAction;
 import org.fogofwarlabs.sc4j.engine.trigger.action.WaitAction;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
@@ -30,9 +31,9 @@ final class ScrRunningTriggerTest {
 
     private static final int SET_RESOURCES_ACTION = 0;
     private static final int WAIT_ACTION = 1;
-    private static final int WAIT_UPDATES = 3;
-    private static final int SHORT_WAIT_UPDATES = 2;
-    private static final int SHORT_WAIT = SHORT_WAIT_UPDATES * GameSpeed.NORMAL_DURATION;
+    private static final int WAIT_TIME = 3 * GameSpeed.NORMAL_DURATION;
+    private static final int SHORT_WAIT = GameSpeed.NORMAL_DURATION + 1;
+    private static final int HIGH_WAIT_TIMER = 0x80000000;
 
     private static final int DISABLED_NEVER_CONDITION = 0;
     private static final int DISABLED_NO_CONDITION = 1;
@@ -177,9 +178,13 @@ final class ScrRunningTriggerTest {
     void engine_actions_change_the_native_execution_state() {
         ScrTriggerContext context = createContext(createPlayers(), OWNER);
         ScrRunningTrigger running = context.playerRecords[OWNER][0];
-        WaitAction wait = new WaitAction(WAIT_UPDATES);
+        WaitAction wait = new WaitAction(WAIT_TIME);
 
         running.setActionIndex(WAIT_ACTION);
+        running.setRunningActions(true);
+
+        Assertions.assertTrue(running.isRunningActions());
+        Assertions.assertNotEquals(0, readExecutionFlags(running) & TriggerFlags.EXECUTION_ACTIONS_RUNNING);
 
         Assertions.assertTrue(RepeatTriggerAction.INSTANCE.execute(context, running));
         Assertions.assertTrue(running.isRepeating());
@@ -188,8 +193,8 @@ final class ScrRunningTriggerTest {
         Assertions.assertFalse(wait.execute(context, running));
         Assertions.assertTrue(running.isWaiting());
         Assertions.assertTrue(context.isWaiting(OWNER));
-        Assertions.assertEquals(WAIT_UPDATES * GameSpeed.FASTEST_DURATION, context.getWaitTimer(OWNER));
-        Assertions.assertEquals(WAIT_UPDATES, running.getWaitRemaining());
+        Assertions.assertEquals(WAIT_TIME, context.getWaitTimer(OWNER));
+        Assertions.assertEquals(WAIT_TIME, running.getWait().getRemaining());
         Assertions.assertNotEquals(0, readActionFlags(running, WAIT_ACTION) & TriggerFlags.ACTION_STARTED);
 
         context.endWait(OWNER);
@@ -200,47 +205,63 @@ final class ScrRunningTriggerTest {
         Assertions.assertEquals(0, readActionFlags(running, WAIT_ACTION) & TriggerFlags.ACTION_STARTED);
 
         running.setDone(true);
+        running.setRunningActions(false);
 
         Assertions.assertTrue(running.isDone());
         Assertions.assertNotEquals(0, readExecutionFlags(running) & TriggerFlags.EXECUTION_DISABLED);
+        Assertions.assertEquals(0, readExecutionFlags(running) & TriggerFlags.EXECUTION_ACTIONS_RUNNING);
     }
 
     @Test
-    void the_wait_remaining_counts_the_trigger_updates_of_the_player_wait() {
-        ScrTriggerContext context = createContext(createPlayers(), OWNER);
-        ScrRunningTrigger running = context.playerRecords[OWNER][0];
+    void the_wait_of_an_execution_is_the_wait_of_its_player_in_the_trigger_globals() {
+        ScrTriggerContext context = createContext(createPlayers(), OWNER, OWNER, OTHER_PLAYER);
+        TriggerWait wait = context.playerRecords[OWNER][0].getWait();
 
         context.waitFrameDuration = GameSpeed.NORMAL_DURATION;
 
-        Assertions.assertEquals(0, running.getWaitRemaining());
+        Assertions.assertSame(wait, context.playerRecords[OWNER][1].getWait());
+        Assertions.assertNotSame(wait, context.playerRecords[OTHER_PLAYER][0].getWait());
+        Assertions.assertEquals(GameSpeed.NORMAL_DURATION, context.getWaitCountdown());
+        Assertions.assertFalse(wait.isRunning());
+        Assertions.assertEquals(0, wait.getRemaining());
 
         context.setWait(OWNER, true, SHORT_WAIT);
 
-        Assertions.assertEquals(SHORT_WAIT_UPDATES, running.getWaitRemaining());
+        Assertions.assertTrue(wait.isRunning());
+        Assertions.assertEquals(SHORT_WAIT, wait.getRemaining());
 
-        context.setWait(OWNER, true, SHORT_WAIT + 1);
+        wait.countDown(context.getWaitCountdown());
 
-        Assertions.assertEquals(SHORT_WAIT_UPDATES + 1, running.getWaitRemaining());
+        Assertions.assertEquals(SHORT_WAIT - GameSpeed.NORMAL_DURATION, context.getWaitTimer(OWNER));
 
-        context.setWait(OWNER, true, 0);
+        context.setCycleCountdown(0);
+        wait.countDown(context.getWaitCountdown());
 
-        Assertions.assertEquals(1, running.getWaitRemaining());
-
-        context.setWait(OWNER, true, TriggerActionsUtils.WAIT_WITHOUT_EXPIRY);
-
-        Assertions.assertEquals(Integer.MAX_VALUE, running.getWaitRemaining());
-
-        context.endWait(OWNER);
-        running.setActionIndex(WAIT_ACTION);
-        running.setWait(true, SHORT_WAIT_UPDATES);
-
-        Assertions.assertEquals(SHORT_WAIT, context.getWaitTimer(OWNER));
-
-        running.setWait(true, 0);
-
-        Assertions.assertTrue(running.isWaiting());
         Assertions.assertFalse(context.isWaiting(OWNER));
-        Assertions.assertEquals(0, running.getWaitRemaining());
+        Assertions.assertEquals(0, context.getWaitTimer(OWNER));
+        Assertions.assertEquals(1, context.getCycleCountdown());
+
+        context.setWait(OWNER, true, HIGH_WAIT_TIMER);
+
+        Assertions.assertEquals(TriggerWait.WITHOUT_EXPIRY, wait.getRemaining());
+
+        wait.start(TriggerWait.WITHOUT_EXPIRY);
+        wait.countDown(context.getWaitCountdown());
+
+        Assertions.assertEquals(TriggerActionsUtils.WAIT_WITHOUT_EXPIRY, context.getWaitTimer(OWNER));
+        Assertions.assertEquals(TriggerWait.WITHOUT_EXPIRY, wait.getRemaining());
+
+        wait.end();
+        wait.start(0);
+
+        Assertions.assertFalse(context.isWaiting(OWNER));
+        Assertions.assertEquals(0, context.getWaitTimer(OWNER));
+
+        wait.start(SHORT_WAIT);
+
+        Assertions.assertTrue(context.isWaiting(OWNER));
+        Assertions.assertEquals(SHORT_WAIT, context.getWaitTimer(OWNER));
+        Assertions.assertFalse(context.isWaiting(OTHER_PLAYER));
     }
 
     @Test
@@ -248,15 +269,16 @@ final class ScrRunningTriggerTest {
         ScrTriggerContext context = createContext(createPlayers(), OWNER, OWNER);
         ScrRunningTrigger first = context.playerRecords[OWNER][0];
         ScrRunningTrigger second = context.playerRecords[OWNER][1];
-        WaitAction wait = new WaitAction(WAIT_UPDATES);
+        WaitAction wait = new WaitAction(WAIT_TIME);
 
         first.setActionIndex(WAIT_ACTION);
         second.setActionIndex(WAIT_ACTION);
 
         Assertions.assertFalse(wait.execute(context, first));
+        Assertions.assertFalse(second.canStartWait());
         Assertions.assertFalse(wait.execute(context, second));
         Assertions.assertFalse(second.isWaiting());
-        Assertions.assertEquals(WAIT_UPDATES * GameSpeed.FASTEST_DURATION, context.getWaitTimer(OWNER));
+        Assertions.assertEquals(WAIT_TIME, context.getWaitTimer(OWNER));
 
         context.setWait(OWNER, true, TriggerActionsUtils.WAIT_WITHOUT_EXPIRY);
 
@@ -269,7 +291,7 @@ final class ScrRunningTriggerTest {
         Assertions.assertTrue(wait.execute(context, first));
         Assertions.assertFalse(wait.execute(context, second));
         Assertions.assertTrue(second.isWaiting());
-        Assertions.assertEquals(WAIT_UPDATES, second.getWaitRemaining());
+        Assertions.assertEquals(WAIT_TIME, second.getWait().getRemaining());
     }
 
     @Test

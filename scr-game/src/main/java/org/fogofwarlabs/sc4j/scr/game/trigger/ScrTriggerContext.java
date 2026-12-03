@@ -8,6 +8,7 @@ import org.fogofwarlabs.sc4j.engine.trigger.Trigger;
 import org.fogofwarlabs.sc4j.engine.trigger.TriggerContext;
 import org.fogofwarlabs.sc4j.engine.trigger.TriggerMessages;
 import org.fogofwarlabs.sc4j.engine.trigger.TriggerTimers;
+import org.fogofwarlabs.sc4j.engine.trigger.TriggerWait;
 import org.fogofwarlabs.sc4j.scr.game.ai.ComputerPlayerPhase;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.map.MapStringSection;
@@ -354,6 +355,98 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     }
 
     /**
+     * Holds the wait of one player's triggers in the trigger globals: the player's waiting byte and wait DWORD, which every running trigger of
+     * the player shares. The wait counts milliseconds of game time, which each trigger update counts down by its frame duration
+     * ({@link #getWaitCountdown()}); the wait without expiry ({@code -1}) is {@link TriggerWait#WITHOUT_EXPIRY}. It starts and ends the wait as
+     * the Wait action and the countdown do ({@link #beginWait}, {@link #endWait}).
+     */
+    private final class PlayerWait implements TriggerWait {
+        private final int player;
+
+        /**
+         * Creates a {@link PlayerWait} instance.
+         *
+         * @param player the player index, {@code 0} up to {@code 7}
+         */
+        private PlayerWait(int player) {
+            this.player = player;
+        }
+
+        /**
+         * @return {@code true} if the player's waiting byte is set, so the player's triggers wait, {@code false} otherwise
+         */
+        @Override
+        public boolean isRunning() {
+            return ScrTriggerContext.this.waitingPlayers[this.player] != 0;
+        }
+
+        /**
+         * @return the player's wait DWORD in milliseconds while the player waits, {@code 0} while it does not; {@link TriggerWait#WITHOUT_EXPIRY}
+         *         for the wait without expiry and for a DWORD at or above {@code 2^31}
+         */
+        @Override
+        public int getRemaining() {
+            ScrTriggerContext context = ScrTriggerContext.this;
+
+            if (context.waitingPlayers[this.player] == 0) {
+                return 0;
+            }
+
+            int waitTimer = context.waitTimers[this.player];
+
+            return waitTimer < 0 ? WITHOUT_EXPIRY : waitTimer;
+        }
+
+        /**
+         * Starts the wait: sets the player's waiting byte and wait DWORD, as the Wait action does.
+         *
+         * @param time the time in milliseconds; {@code 0} or less starts no wait, {@link TriggerWait#WITHOUT_EXPIRY} waits until the game ends
+         *             the wait
+         */
+        @Override
+        public void start(int time) {
+            if (time <= 0) {
+                return;
+            }
+
+            ScrTriggerContext.this.beginWait(this.player, time == WITHOUT_EXPIRY ? TriggerActionsUtils.WAIT_WITHOUT_EXPIRY : time);
+        }
+
+        /**
+         * Ends the wait as the countdown ends a wait that ran out: clears the player's waiting byte and wait DWORD and sets the trigger cycle WORD
+         * to {@code 1}.
+         */
+        @Override
+        public void end() {
+            ScrTriggerContext.this.endWait(this.player);
+        }
+
+
+        /**
+         * Counts the wait down by a time, as a trigger update counts a player's wait down by its frame duration: a wait DWORD above the time
+         * loses it, any other ends the wait and sets the trigger cycle WORD to {@code 1}. A player that does not wait and the wait without
+         * expiry stay as they are.
+         *
+         * @param time the time that passed in milliseconds, unsigned
+         */
+        @Override
+        public void countDown(int time) {
+            ScrTriggerContext context = ScrTriggerContext.this;
+            int remaining = context.waitTimers[this.player];
+
+            if (context.waitingPlayers[this.player] == 0 || remaining == TriggerActionsUtils.WAIT_WITHOUT_EXPIRY) {
+                return;
+            }
+
+            if (Integer.compareUnsigned(remaining, time) > 0) {
+                context.waitTimers[this.player] = remaining - time;
+            } else {
+                context.endWait(this.player);
+            }
+        }
+    }
+
+    /**
      * Tests whether a game-context offset holds trigger state of this context: the mission objectives, the countdown
      * and elapsed clocks, the leaderboard, the switches, the locations and the countdown pause.
      *
@@ -575,6 +668,10 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     final byte @NotNull [] waitingPlayers;
     final int @NotNull [] waitTimers;
     /**
+     * The waits of players {@code 0}-{@code 7} over {@link #waitingPlayers} and {@link #waitTimers}.
+     */
+    private final @NotNull PlayerWait @NotNull [] playerWaits;
+    /**
      * The milliseconds of game time by which a trigger update counts the waits down: the frame duration of the last update,
      * {@link GameSpeed#FASTEST_DURATION} before the first. Outside the hash, as every update sets it before it counts the waits down.
      */
@@ -716,6 +813,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         this.waitingPlayers    = new byte[PlayerTable.PLAYABLE_PLAYER_SLOTS];
         this.fallbackRecord    = new byte[(int) (GLOBAL_END - GLOBAL_PADDING)];
         this.waitTimers        = new int[PlayerTable.PLAYABLE_PLAYER_SLOTS];
+        this.playerWaits       = new PlayerWait[PlayerTable.PLAYABLE_PLAYER_SLOTS];
         this.waitFrameDuration = GameSpeed.FASTEST_DURATION;
         this.cycleCountdown    = 1;
         this.periodicCountdown = PERIODIC_COUNTDOWN_RELOAD;
@@ -726,6 +824,10 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         this.countdownDisplay  = COUNTDOWN_HIDDEN;
         this.victoryCountdown  = 1;
         this.frameTiming       = null;
+
+        for (int player = 0; player < PlayerTable.PLAYABLE_PLAYER_SLOTS; player++) {
+            this.playerWaits[player] = new PlayerWait(player);
+        }
 
         this.playerEvaluationFlags         = 0;
         this.preparationFlag               = 0;
@@ -836,6 +938,18 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         org.fogofwarlabs.sc4j.engine.game.Game game = this.getGame();
 
         return player < game.getPlayerCount() ? game.getPlayer(player) : null;
+    }
+
+    /**
+     * Returns the time by which the trigger system counts the waits of its running triggers down in the update that runs, in the wait unit of
+     * its triggers.
+     *
+     * @return the frame duration of the update in milliseconds of game time, by which it counts the players' waits down
+     *         ({@link GameSpeed#FASTEST_DURATION} before the first update)
+     */
+    @Override
+    public int getWaitCountdown() {
+        return this.waitFrameDuration;
     }
 
     /**
@@ -1217,6 +1331,18 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
      */
     public boolean isWaiting(int player) {
         return this.readGlobalByte(getGlobalOffset(GLOBAL_WAITING, player, Byte.BYTES)) != 0;
+    }
+
+    /**
+     * Returns the wait of a player's triggers: the player's waiting byte and wait DWORD in the trigger globals, which every running trigger of
+     * the player shares.
+     *
+     * @param player the player index, {@code 0} up to {@code 7}
+     * @return the wait, the same object for the player in every call
+     * @throws ArrayIndexOutOfBoundsException if the player index is out of range
+     */
+    public @NotNull TriggerWait getWait(int player) {
+        return this.playerWaits[player];
     }
 
     /**

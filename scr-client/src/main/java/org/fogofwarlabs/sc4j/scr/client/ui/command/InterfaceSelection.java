@@ -21,7 +21,7 @@ import java.util.*;
  * <p>
  * It is the engine {@link Selection} of the SC:R input: the selection is synchronized game state changed by selection commands, so the engine
  * translator and readers see it through the read-only interface; the slots keep their native holes, and the engine view lists the units in
- * slot order without them.
+ * slot order without them. Every change of the slots or the shown player counts as a change ({@link #getChangeCount()}).
  */
 public final class InterfaceSelection implements Selection {
     /**
@@ -36,6 +36,7 @@ public final class InterfaceSelection implements Selection {
     private int player;
     private @Nullable Unit activeUnit;
     private int selectionCount;
+    private int changeCount;
 
     /**
      * Creates an empty {@link InterfaceSelection} instance for player {@code 0}.
@@ -50,6 +51,7 @@ public final class InterfaceSelection implements Selection {
         this.player         = 0;
         this.activeUnit     = null;
         this.selectionCount = 0;
+        this.changeCount    = 0;
     }
 
     /**
@@ -147,6 +149,17 @@ public final class InterfaceSelection implements Selection {
     }
 
     /**
+     * Returns how often the selection changed, for a part that notices a change by comparing it with an earlier count.
+     *
+     * @return the number of changes since the selection was created: each write of a slot, replacement, selection and game read that changed
+     *         the slots or the shown player
+     */
+    @Override
+    public int getChangeCount() {
+        return this.changeCount;
+    }
+
+    /**
      * Tells whether a unit is selected.
      *
      * @param unit the unit
@@ -175,6 +188,7 @@ public final class InterfaceSelection implements Selection {
     public void setSlot(int player, int position, @Nullable Unit unit) {
         this.player                                        = player;
         this.units[Objects.checkIndex(position, CAPACITY)] = unit;
+        this.changeCount++;
 
         this.countSlots();
         this.chooseActiveUnit();
@@ -198,6 +212,7 @@ public final class InterfaceSelection implements Selection {
         System.arraycopy(units, 0, this.units, 0, units.length);
 
         this.count = units.length;
+        this.changeCount++;
 
         this.chooseActiveUnit();
     }
@@ -261,27 +276,27 @@ public final class InterfaceSelection implements Selection {
      * @param player the player slot from {@code 0} through {@code 7}
      */
     public void update(@NotNull ScrGameView view, int player) {
-        this.player = player;
-
-        Arrays.fill(this.units, null);
-
-        this.count      = 0;
-        this.activeUnit = null;
-
         UnitSelection selection = view.getSelection();
+        boolean readable = selection != null && player >= 0 && player < PlayerTable.PLAYABLE_PLAYER_SLOTS;
+        boolean changed = this.player != player;
 
-        if (selection == null || player < 0 || player >= PlayerTable.PLAYABLE_PLAYER_SLOTS) {
-            return;
-        }
+        this.player = player;
+        this.count  = 0;
 
         for (int position = 0; position < CAPACITY; position++) {
-            Unit unit = selection.getSelectedUnit(player, position);
+            Unit unit = readable && this.count == position ? selection.getSelectedUnit(player, position) : null;
 
-            if (unit == null) {
-                break;
+            if (unit != null) {
+                this.count = position + 1;
             }
 
-            this.units[this.count++] = unit;
+            changed |= this.units[position] != unit;
+
+            this.units[position] = unit;
+        }
+
+        if (changed) {
+            this.changeCount++;
         }
 
         this.chooseActiveUnit();
@@ -327,6 +342,7 @@ public final class InterfaceSelection implements Selection {
         }
 
         this.selectionCount++;
+        this.changeCount++;
 
         this.countSlots();
         this.chooseActiveUnit();
