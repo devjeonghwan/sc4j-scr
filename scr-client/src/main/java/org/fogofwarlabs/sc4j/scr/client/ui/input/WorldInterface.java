@@ -1482,9 +1482,7 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
         OrderedSelection units = new OrderedSelection(UnitSelection.MAXIMUM_SELECTED);
 
         if (operation == CONTROL_GROUP_ADD) {
-            for (Unit unit : this.getLiveUnits(this.localGroups.getUnits(group))) {
-                units.add(unit);
-            }
+            units.addAll(this.getLiveUnits(this.localGroups.getUnits(group)));
         }
 
         units.addAll(this.console.getSelection().getUnits());

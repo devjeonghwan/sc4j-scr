@@ -271,43 +271,6 @@ public final class GameViewport implements InterfaceTransform {
 
     /**
      * @param zoom the camera scale
-     * @return the smallest camera x: the map's left edge at the game screen's left edge
-     */
-    public float getMinimumCameraX(float zoom) {
-        return 0.0f - this.gameLeft / zoom;
-    }
-
-    /**
-     * @param zoom     the camera scale
-     * @param mapWidth the map width in pixels
-     * @return the largest camera x: the map's right edge at the game screen's right edge
-     */
-    public float getMaximumCameraX(float zoom, int mapWidth) {
-        float minimum = this.getMinimumCameraX(zoom);
-
-        return Math.max(minimum, mapWidth - this.gameRight / zoom);
-    }
-
-    /**
-     * @param zoom      the camera scale
-     * @param mapHeight the map height in pixels
-     * @return the largest camera y: the map's bottom edge at the play view's bottom
-     */
-    public float getMaximumCameraY(float zoom, int mapHeight) {
-        return Math.max(0, mapHeight - this.playRows / zoom);
-    }
-
-    /**
-     * @param zoom     the camera scale
-     * @param mapWidth the map width in pixels
-     * @return the largest map x of the game screen's left edge
-     */
-    public float getMaximumScreenX(float zoom, int mapWidth) {
-        return Math.max(0, mapWidth - this.getGameWidth() / zoom);
-    }
-
-    /**
-     * @param zoom the camera scale
      * @return the game screen width in map pixels
      */
     public float getViewMapWidth(float zoom) {

@@ -52,8 +52,8 @@ final class GameScreenCameraTest {
     void game_screen_camera_moves_the_client_camera_in_whole_pixels_of_the_native_view() {
         GameViewport viewport = new GameViewport();
         ClientCamera client = createCamera(viewport);
-        GameScreenCamera camera = GameScreenCamera.ofPlayView(client, viewport, MAP_SIZE, MAP_SIZE);
-        GameScreenCamera centerView = GameScreenCamera.ofWholeView(client, viewport, MAP_SIZE, MAP_SIZE);
+        GameScreenCamera camera = GameScreenCamera.ofPlayView(client, viewport);
+        GameScreenCamera centerView = GameScreenCamera.ofWholeView(client, viewport);
 
         Assertions.assertEquals(GAME_COLUMNS, camera.getViewWidth());
         Assertions.assertEquals(PLAY_ROWS, camera.getViewHeight());
@@ -81,7 +81,7 @@ final class GameScreenCameraTest {
     void stepped_engine_scroll_moves_the_game_screen_camera() {
         GameViewport viewport = new GameViewport();
         ClientCamera client = createCamera(viewport);
-        GameScreenCamera camera = GameScreenCamera.ofPlayView(client, viewport, MAP_SIZE, MAP_SIZE);
+        GameScreenCamera camera = GameScreenCamera.ofPlayView(client, viewport);
         CameraScroll scroll = new CameraScroll(EDGE_WIDTH, new SteppedScrollRate(new LinearScrollStepTable(1, STEP_COUNT, STEP_UNIT)));
 
         camera.moveTo(TARGET_X, TARGET_Y);
