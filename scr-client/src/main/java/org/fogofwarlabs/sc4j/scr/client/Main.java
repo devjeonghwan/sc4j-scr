@@ -18,6 +18,7 @@ import org.fogofwarlabs.sc4j.engine.client.camera.scripted.ScrollStepTable;
 import org.fogofwarlabs.sc4j.engine.client.camera.scripted.SteppedScrollRate;
 import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommand;
 import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry;
+import org.fogofwarlabs.sc4j.engine.client.cursor.CursorContext;
 import org.fogofwarlabs.sc4j.engine.client.cursor.CursorSurface;
 import org.fogofwarlabs.sc4j.engine.client.display.DisplayScale;
 import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
@@ -38,6 +39,8 @@ import org.fogofwarlabs.sc4j.engine.client.ui.model.TextClipboard;
 import org.fogofwarlabs.sc4j.engine.client.ui.model.TextEditOperation;
 import org.fogofwarlabs.sc4j.engine.client.ui.model.WindowClipboard;
 import org.fogofwarlabs.sc4j.engine.client.video.VideoClipDecoder;
+import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
+import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.replay.ReplayAutosave;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
 import org.fogofwarlabs.sc4j.engine.session.SimulationWatchdog;
@@ -48,6 +51,7 @@ import org.fogofwarlabs.sc4j.scr.client.audio.*;
 import org.fogofwarlabs.sc4j.scr.client.configuration.*;
 import org.fogofwarlabs.sc4j.scr.client.cursor.GameCursor;
 import org.fogofwarlabs.sc4j.scr.client.cursor.PointerSpeed;
+import org.fogofwarlabs.sc4j.scr.client.cursor.ScrCursorResolver;
 import org.fogofwarlabs.sc4j.scr.client.debug.*;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrChatSurface;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrTextPresenter;
@@ -63,6 +67,7 @@ import org.fogofwarlabs.sc4j.scr.client.loading.HdImageSetLoadTask;
 import org.fogofwarlabs.sc4j.scr.client.loading.TextTablesLoadTask;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.CommandCard;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.CommandInput;
+import org.fogofwarlabs.sc4j.scr.client.ui.command.EncodedCommandSink;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.HotkeyPress;
 import org.fogofwarlabs.sc4j.scr.client.ui.console.*;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.*;
@@ -105,6 +110,7 @@ import org.fogofwarlabs.sc4j.scr.game.presentation.*;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayCommandDescription;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayCommandExecutor;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayCommandIssuer;
+import org.fogofwarlabs.sc4j.scr.game.replay.ScrCommandType;
 import org.fogofwarlabs.sc4j.scr.game.session.LiveGame;
 import org.fogofwarlabs.sc4j.scr.game.session.PauseNotice;
 import org.fogofwarlabs.sc4j.scr.game.session.ShuffleUtils;
@@ -1075,6 +1081,7 @@ public final class Main {
     @Nullable ConsoleModel consoleModel;
 
     @Nullable WorldInterface worldInterface;
+    private @Nullable ScrCursorResolver cursorResolver;
 
     private boolean systemCursorHidden;
 
@@ -1443,6 +1450,7 @@ public final class Main {
         this.consoleModel = null;
 
         this.worldInterface = null;
+        this.cursorResolver = null;
 
         this.systemCursorHidden = false;
 
@@ -4573,6 +4581,7 @@ public final class Main {
         this.consoleView    = null;
         this.consoleModel   = null;
         this.worldInterface = null;
+        this.cursorResolver = null;
     }
 
     /**
@@ -4668,15 +4677,21 @@ public final class Main {
             this.consoleView.installMessageLines(this.consoleModel.getPresentation(), this.textPresenter, textTarget, chatTexts);
         }
 
+        // The interface issues the native command types of a dispatcher of its own, which serve only to write the payloads: these types never
+        // execute, since their cases are bound to a dispatcher without the session's playback control.
+        CommandRegistry<ScrCommandType<?>> commandTypes = new ReplayCommandExecutor().getCommandTypes();
+
         if (livePlay) {
             // Live play: commands go into the session's turn buffer and execute on the next frame.
             ClientSession live = this.requireSession();
-
-            this.worldInterface = new WorldInterface(this.consoleModel, (player, opcode, payload) -> {
-                if (!live.submitLocalCommand(player, opcode, payload)) {
-                    LOGGER.debug("UI COMMAND: 0x" + Integer.toHexString(opcode) + " is not recorded in live play");
+            CommandSink liveSink = new EncodedCommandSink((player, typeId, payload) -> {
+                if (!live.submitLocalCommand(player, typeId, payload)) {
+                    LOGGER.debug("UI COMMAND: 0x" + Integer.toHexString(typeId) + " is not recorded in live play");
                 }
-            }, true);
+            });
+
+            this.worldInterface = new WorldInterface(this.consoleModel, liveSink, commandTypes, true);
+            this.cursorResolver = this.createCursorResolver(this.worldInterface);
             this.worldInterface.setViewJumps(this.viewJumps);
             live.getPresentation().getInterfaceLink().setLocalSelection(this.worldInterface);
             live.getPresentation().getInterfaceLink().setLocalInterfaceMode(this.worldInterface);
@@ -4702,7 +4717,7 @@ public final class Main {
             return;
         }
 
-        this.worldInterface = new WorldInterface(this.consoleModel, (player, opcode, payload) -> {
+        CommandSink replaySink = new EncodedCommandSink((player, typeId, payload) -> {
             StringBuilder bytes = new StringBuilder();
 
             for (byte value : payload) {
@@ -4710,11 +4725,14 @@ public final class Main {
             }
 
             String message = String.format(Locale.ROOT, "UI command 0x%02X of player %d not executed during replay playback:%s",
-                                           opcode, player, bytes);
+                                           typeId, player, bytes);
 
             LOGGER.debug("UI COMMAND: " + message);
             this.setAssetWarning(message);
-        }, false);
+        });
+
+        this.worldInterface = new WorldInterface(this.consoleModel, replaySink, commandTypes, false);
+        this.cursorResolver = this.createCursorResolver(this.worldInterface);
         this.worldInterface.setViewJumps(this.viewJumps);
         // The replay viewer's selection is the local array EUD reads see; hatching adds nothing (no commands).
         this.requireSession().getPresentation().getInterfaceLink().setLocalSelection(this.worldInterface);
@@ -5133,34 +5151,59 @@ public final class Main {
             return;
         }
 
-        if (this.worldInterface == null) {
+        ScrCursorResolver resolver = this.cursorResolver;
+
+        if (this.worldInterface == null || resolver == null) {
             this.clientContext.getCursor().hide();
 
             return;
         }
 
-        boolean onMap = this.isOnMapView();
+        this.requireConsoleView().placeCursor(resolver.findContext(), this.pointerHorizontal, this.pointerVertical, this.getHostClockMilliseconds());
+    }
 
-        int edge = this.cameraScroll.getEdgeDirection();
+    /**
+     * Creates a {@link ScrCursorResolver} instance of the game screen over a world interface: the pointer is over the map view or the minimap of
+     * the shown console, and the camera scroll gives the scroll edge.
+     *
+     * @param world the world interface
+     * @return the created {@link ScrCursorResolver} instance
+     */
+    private @NotNull ScrCursorResolver createCursorResolver(@NotNull WorldInterface world) {
+        return new ScrCursorResolver(world, new ScrCursorResolver.PointerState() {
+            /**
+             * @return {@code true} if a trigger pauses the game, {@code false} otherwise
+             */
+            @Override
+            public boolean isTriggerPaused() {
+                return Main.this.session != null && Main.this.requireSession().isTriggerPaused();
+            }
 
-        int[] minimap = onMap ? null : this.requireConsoleView().getMinimapGeometry(this.pointerHorizontal, this.pointerVertical);
-        boolean onMinimap = ConsoleView.isInsideMinimap(minimap);
+            /**
+             * @return the edge scroll context of the edge the camera scrolls toward, or {@code null} if it scrolls toward no edge
+             */
+            @Override
+            public @Nullable CursorContext findScrollContext() {
+                return CursorContext.ofScroll(Main.this.cameraScroll.getEdgeX(), Main.this.cameraScroll.getEdgeY());
+            }
 
-        if (this.session != null && this.requireSession().isTriggerPaused()) {
-            this.requireConsoleView().placeCursor(WorldInterface.Cursor.ARROW, -1,
-                                                  this.pointerHorizontal, this.pointerVertical,
-                                                  this.getHostClockMilliseconds());
+            /**
+             * @return {@code true} if the pointer is over the map view, {@code false} otherwise
+             */
+            @Override
+            public boolean isOverMap() {
+                return Main.this.isOnMapView();
+            }
 
-            return;
-        }
-
-        this.requireConsoleView().placeCursor(edge >= 0 ? WorldInterface.Cursor.SCROLL : onMap ? this.worldInterface.getCursor()
-                                                                                               : onMinimap
-                                                                                                 ? this.worldInterface.getMinimapCursor()
-                                                                                                 : WorldInterface.Cursor.ARROW,
-                                              edge >= 0 ? edge : onMap ? this.worldInterface.getScrollDirection() : -1,
-                                              this.pointerHorizontal, this.pointerVertical,
-                                              this.getHostClockMilliseconds());
+            /**
+             * @return {@code true} if the pointer is over the minimap, {@code false} otherwise
+             */
+            @Override
+            public boolean isOverMinimap() {
+                return ConsoleView.isInsideMinimap(Main.this.requireConsoleView().getMinimapGeometry(Main.this.pointerHorizontal,
+                                                                                                    Main.this.pointerVertical));
+            }
+        });
     }
 
     /**

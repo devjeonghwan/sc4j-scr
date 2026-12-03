@@ -3,6 +3,8 @@ package org.fogofwarlabs.sc4j.scr.client.configuration;
 import org.fogofwarlabs.sc4j.base.log.LogLevel;
 import org.fogofwarlabs.sc4j.manifest.settings.BooleanSetting;
 import org.fogofwarlabs.sc4j.manifest.settings.ChoiceSetting;
+import org.fogofwarlabs.sc4j.manifest.settings.DecimalPair;
+import org.fogofwarlabs.sc4j.manifest.settings.DecimalPairSetting;
 import org.fogofwarlabs.sc4j.manifest.settings.DecimalSetting;
 import org.fogofwarlabs.sc4j.manifest.settings.EnumSetting;
 import org.fogofwarlabs.sc4j.manifest.settings.IntegerPair;
@@ -25,10 +27,10 @@ import java.util.regex.Pattern;
  * Declares the SC:R client's launch options as the engine launch options schema of the mod ({@link #SCHEMA}, registered by the mod): the runtime
  * reads the mod arguments of a client run against it ({@code --<name> <value>} or an alias of {@link #ALIASES}, a flag alone or with
  * {@code true}/{@code false}, a list option once per element) and the client reads the typed values ({@link ClientOptions#create}). No option
- * has a default. The window size ({@code --window WxH}) is a pair of integers. The values of the other composite forms are strings of that form,
- * which {@link ClientOptions} splits: the camera center and the fixed pointer ({@code --camera X,Y}, {@code --pointer X,Y}), whose coordinates
- * may have a fraction, the console player ({@code --console N[:replay]}) and the replay speed label ({@code --speed}). The rules between options
- * are {@link ClientOptions}' too.
+ * has a default. The window size ({@code --window WxH}) is a pair of integers, the camera center and the fixed pointer ({@code --camera X,Y},
+ * {@code --pointer X,Y}) are pairs of decimal numbers. The values of the other composite forms are strings of that form, which
+ * {@link ClientOptions} splits: the console player ({@code --console N[:replay]}) and the replay speed label ({@code --speed}). The rules
+ * between options are {@link ClientOptions}' too.
  */
 public final class ScrLaunchOptions {
     private static final @NotNull String ENGLISH = "en";
@@ -37,8 +39,6 @@ public final class ScrLaunchOptions {
     private static final int MAXIMUM_IMAGE_ANIMATION = 255;
     private static final int MAXIMUM_IMAGE_STEPS = 10000;
 
-    private static final @NotNull String DECIMAL_FORM = "[-+]?([0-9]+(\\.[0-9]*)?|\\.[0-9]+)";
-    private static final @NotNull Pattern COORDINATES_PATTERN = Pattern.compile(DECIMAL_FORM + "," + DECIMAL_FORM);
     private static final @NotNull Pattern CONSOLE_PATTERN = Pattern.compile("[0-7](:replay)?");
     private static final @NotNull Pattern SPEED_PATTERN = Pattern.compile("(?i)(x)?(1/4|1/2|1|2|4|8|16|max)");
     private static final @NotNull Pattern LOCALE_PATTERN = Pattern.compile("[A-Za-z]{4}");
@@ -55,6 +55,14 @@ public final class ScrLaunchOptions {
      * The smallest window width and height {@code --window} takes.
      */
     private static final @NotNull IntegerPair MINIMUM_WINDOW_SIZE = new IntegerPair(320, 240);
+    /**
+     * The character between the two coordinates of {@code --camera} and {@code --pointer}.
+     */
+    private static final char COORDINATE_SEPARATOR = ',';
+    /**
+     * The smallest coordinates {@code --pointer} takes.
+     */
+    private static final @NotNull DecimalPair MINIMUM_POINTER = new DecimalPair(0, 0);
 
     static final @NotNull BooleanSetting SMOKE = flag("smoke", "Smoke run (120 frames)");
     static final @NotNull BooleanSetting HIDDEN = flag("hidden", "Hidden window");
@@ -87,7 +95,8 @@ public final class ScrLaunchOptions {
     static final @NotNull StringSetting SPEED = text("speed", "Replay speed", SPEED_PATTERN);
     static final @NotNull ListSetting<Integer> SEEK = new ListSetting<>("seek", label("Replay frames to reach"), null, false, null, null,
                                                                         number("seek", "Replay frame", 0, null), 0, Integer.MAX_VALUE);
-    static final @NotNull StringSetting CAMERA = text("camera", "Camera center (X,Y world pixels)", COORDINATES_PATTERN);
+    static final @NotNull DecimalPairSetting CAMERA = new DecimalPairSetting("camera", label("Camera center (X,Y world pixels)"), null, false, null,
+                                                                             null, COORDINATE_SEPARATOR, null, null);
     static final @NotNull DecimalSetting ZOOM = decimal("zoom", "Zoom");
     static final @NotNull StringSetting CONSOLE = text("console", "Console player (N or N:replay)", CONSOLE_PATTERN);
 
@@ -109,7 +118,8 @@ public final class ScrLaunchOptions {
                                                                                             SoundPathResolver.AudioSet.class);
 
     static final @NotNull BooleanSetting NO_GRAB = flag("no-grab", "Free cursor");
-    static final @NotNull StringSetting POINTER = text("pointer", "Fixed pointer (X,Y framebuffer pixels)", COORDINATES_PATTERN);
+    static final @NotNull DecimalPairSetting POINTER = new DecimalPairSetting("pointer", label("Fixed pointer (X,Y framebuffer pixels)"), null,
+                                                                              false, null, null, COORDINATE_SEPARATOR, MINIMUM_POINTER, null);
     static final @NotNull StringSetting DEBUG = text("debug", "Debug layers", null);
     static final @NotNull PairSetting WINDOW = new PairSetting("window", label("Window size (WxH)"), null, false, null, null, WINDOW_SIZE_SEPARATOR,
                                                                MINIMUM_WINDOW_SIZE, null);

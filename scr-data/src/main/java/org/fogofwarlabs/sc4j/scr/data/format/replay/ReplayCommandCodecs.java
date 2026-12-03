@@ -304,6 +304,21 @@ public final class ReplayCommandCodecs {
     }
 
     /**
+     * Returns the codec of a command type whose payload is one value ({@link ReplayValueCommand}).
+     *
+     * @param typeIdentifier the command type byte, any value
+     * @return the codec of the type: {@link ReplayValueCommand#BYTE}, {@link ReplayValueCommand#WORD} or {@link ReplayValueCommand#DWORD}
+     * @throws IllegalArgumentException if the payload of the type is not one value
+     */
+    public static ReplayValueCommand.@NotNull Codec requireValueCodec(int typeIdentifier) {
+        if (find(typeIdentifier) instanceof ReplayValueCommand.Codec codec) {
+            return codec;
+        }
+
+        throw Exceptions.newIllegalArgumentException("The payload of the command type {0} is not one value.", typeIdentifier);
+    }
+
+    /**
      * Encodes the payload of a command type whose payload is one value ({@link ReplayValueCommand}), in the width of the type's codec.
      *
      * @param typeIdentifier the command type byte
@@ -312,20 +327,9 @@ public final class ReplayCommandCodecs {
      * @throws IllegalArgumentException if the payload of the type is not one value
      */
     public static byte @NotNull [] encodeValue(int typeIdentifier, int value) {
-        ReplayCommandCodec<?> codec = find(typeIdentifier);
-        int width;
+        ReplayValueCommand.Codec codec = requireValueCodec(typeIdentifier);
 
-        if (codec == ReplayValueCommand.BYTE) {
-            width = Byte.BYTES;
-        } else if (codec == ReplayValueCommand.WORD) {
-            width = Short.BYTES;
-        } else if (codec == ReplayValueCommand.DWORD) {
-            width = Integer.BYTES;
-        } else {
-            throw Exceptions.newIllegalArgumentException("The payload of the command type {0} is not one value.", typeIdentifier);
-        }
-
-        return encode(ReplayValueCommand.BYTE, new ReplayValueCommand(value, width));
+        return encode(codec, codec.create(value));
     }
 
     /**

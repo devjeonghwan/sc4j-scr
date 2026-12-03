@@ -15,6 +15,7 @@ import org.fogofwarlabs.sc4j.scr.data.type.button.ButtonDefinition;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameExecutionScope;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
+import org.fogofwarlabs.sc4j.scr.game.replay.ReplayCommandExecutor;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
 import org.fogofwarlabs.sc4j.scr.game.session.LiveGame;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
@@ -91,7 +92,8 @@ final class EudWallMapButtonTest {
             this.game     = this.runtime.getGame();
             this.player   = this.live.getLocalPlayer();
             this.console  = new ConsoleModel(new ScrGameView(this.game), new ScrPresentation(this.game));
-            this.world    = new WorldInterface(this.console, (owner, opcode, payload) -> this.live.submit(opcode, payload), true);
+            this.world    = new WorldInterface(this.console, new EncodedCommandSink((owner, opcode, payload) -> this.live.submit(opcode, payload)),
+                                              new ReplayCommandExecutor().getCommandTypes(), true);
 
             this.game.getInterfaceLink().setLocalSelection(this.world);
             this.console.setOwnLocalSelection(this.player);

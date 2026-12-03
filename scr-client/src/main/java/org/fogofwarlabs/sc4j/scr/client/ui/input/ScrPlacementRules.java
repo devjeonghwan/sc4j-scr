@@ -1,0 +1,247 @@
+package org.fogofwarlabs.sc4j.scr.client.ui.input;
+
+import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
+import org.fogofwarlabs.sc4j.engine.map.grid.GridTopology;
+import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.production.PlacementRules;
+import org.fogofwarlabs.sc4j.engine.production.PlacementVerdict;
+import org.fogofwarlabs.sc4j.scr.client.world.ScrGameView;
+import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
+import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
+import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
+import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
+import org.fogofwarlabs.sc4j.scr.game.production.PlacementEvaluator;
+import org.fogofwarlabs.sc4j.scr.game.production.PlacementResult;
+import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
+import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
+import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
+import org.fogofwarlabs.sc4j.scr.game.unit.UnitStatusFlags;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * Gives the engine the placement rules of an SC:R game as its client shows them: the native placement test of the game
+ * ({@link ScrGameView#getUnitPlacement()}) on the 32-pixel tile grid, with the {@code units.dat} placement box as the footprint, so the engine's
+ * placement consumers get the verdicts of the native placement preview ({@link PlacementPreview}).
+ * <p>
+ * A check for a viewer judges the site as the placement preview judges it for that player: fogged tiles from the remembered state and the
+ * remembered resources of the view, undetected and fogged units not counted. A check without viewer is the game's own test for the neutral
+ * player, for whom every tile counts as explored and visible and no psi field powers a site. The checks run without the placing unit: an add-on
+ * is checked alone, without its parent's footprint, and no building counts as standing on its own site.
+ * <p>
+ * The rules keep the result of their last test: the site and cell checks of one footprint for one viewer at one game frame run the native test
+ * once. Each test still creates its result and runs the game's unit finder, which advances the finder's query stamp.
+ */
+public final class ScrPlacementRules implements PlacementRules {
+    /**
+     * The divisor of a placement box size that gives the distance from the box's center to its first edge.
+     */
+    private static final int FOOTPRINT_CENTER_DIVISOR = 2;
+
+    /**
+     * The owner of a test without viewer in the kept test's key, an index no player has.
+     */
+    private static final int NO_VIEWER = -1;
+
+    /**
+     * Returns the engine verdict of a native placement code.
+     *
+     * @param code the native placement code ({@link PlacementResult#getCode()} or a tile's code)
+     * @return {@link PlacementVerdict#PLACEABLE} for a valid placement, {@link PlacementVerdict#BLOCKED} for a unit on the site and
+     *         {@link PlacementVerdict#NOT_BUILDABLE} for the site's terrain, creep, power, resources or exploration
+     */
+    private static @NotNull PlacementVerdict toVerdict(int code) {
+        return switch (code) {
+            case PlacementResult.VALID -> PlacementVerdict.PLACEABLE;
+            case PlacementResult.UNDETECTED, PlacementResult.BLOCKED -> PlacementVerdict.BLOCKED;
+            default -> PlacementVerdict.NOT_BUILDABLE;
+        };
+    }
+
+
+    private final @NotNull ScrGameView view;
+    private final @NotNull RememberedResources memory;
+
+    private @Nullable PlacementResult result;
+    private int resultUnitType;
+    private int resultTileX;
+    private int resultTileY;
+    private int resultViewer;
+    private int resultFrame;
+
+    /**
+     * Creates a {@link ScrPlacementRules} instance.
+     *
+     * @param view the game view whose game decides the placements
+     */
+    public ScrPlacementRules(@NotNull ScrGameView view) {
+        this.view   = view;
+        this.memory = new RememberedResources(view);
+
+        this.result         = null;
+        this.resultUnitType = 0;
+        this.resultTileX    = 0;
+        this.resultTileY    = 0;
+        this.resultViewer   = NO_VIEWER;
+        this.resultFrame    = 0;
+    }
+
+    /**
+     * Returns the width of a building's footprint.
+     *
+     * @param type the building type
+     * @return the width in world units
+     * @throws IllegalArgumentException if the type is not a unit type of the game
+     * @implSpec The width of the type's {@code units.dat} placement box.
+     */
+    @Override
+    public int getFootprintWidth(@NotNull UnitType type) {
+        return this.getUnitTypes().getPlacementWidth(this.view.getUnitTypeIdentifier(type));
+    }
+
+    /**
+     * Returns the height of a building's footprint.
+     *
+     * @param type the building type
+     * @return the height in world units
+     * @throws IllegalArgumentException if the type is not a unit type of the game
+     * @implSpec The height of the type's {@code units.dat} placement box.
+     */
+    @Override
+    public int getFootprintHeight(@NotNull UnitType type) {
+        return this.getUnitTypes().getPlacementHeight(this.view.getUnitTypeIdentifier(type));
+    }
+
+    /**
+     * Returns the distance between two neighbouring sites of a building type that a search for a site tries.
+     *
+     * @param type the building type
+     * @return the distance in world units
+     * @implSpec One tile: sites line up on the tile grid.
+     */
+    @Override
+    public int getSiteStep(@NotNull UnitType type) {
+        return TerrainTileset.TILE_SIZE;
+    }
+
+    /**
+     * Checks whether a unit keeps a building from being placed over it.
+     *
+     * @param unit the unit
+     * @return {@code true} if the unit blocks a building's placement, {@code false} otherwise
+     * @implSpec The units the native unit pass counts: a shown unit of the game's unit pool that does not fly and is no Dark Swarm or Disruption
+     *         Web; a grounded building blocks through the occupied tiles under it.
+     */
+    @Override
+    public boolean isPlacementBlocker(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit) {
+        UnitPool pool = this.view.getUnitSystem().getUnitPool();
+
+        if (pool == null || !pool.isAllocated(unit.getIndex())) {
+            return false;
+        }
+
+        Unit candidate = pool.getUnit(unit.getIndex());
+
+        if (candidate != unit || (candidate.getStatus() & UnitStatusFlags.FLYING) != 0) {
+            return false;
+        }
+
+        int baseType = this.getUnitTypes().getBaseType(candidate.getUnitId());
+        Sprite sprite = candidate.getSpriteOrNull();
+
+        return baseType != ScrUnitIds.SPELL_DARK_SWARM && baseType != ScrUnitIds.SPELL_DISRUPTION_WEB &&
+               (sprite == null || (sprite.getFlags() & Sprite.FLAG_HIDDEN) == 0);
+    }
+
+    /**
+     * Returns the grid whose cells a building's footprint covers and on which sites line up.
+     *
+     * @return the grid
+     * @implSpec The tile grid of the game's terrain.
+     */
+    @Override
+    public @NotNull GridTopology findSiteGrid() {
+        return this.view.getTerrain().getTileGrid();
+    }
+
+    /**
+     * Checks whether a site takes a building as a viewer knows it.
+     *
+     * @param type   the building type
+     * @param x      the x coordinate of the site's center
+     * @param y      the y coordinate of the site's center
+     * @param viewer the player whose view counts, or {@code null} for every unit
+     * @return the verdict of the site
+     * @throws IllegalArgumentException if the type is not a unit type of the game
+     * @implSpec The overall code of the native placement test of the footprint whose first tile holds the site's center less half the placement
+     *         box.
+     */
+    @Override
+    public @NotNull PlacementVerdict checkSite(@NotNull UnitType type, int x, int y, @Nullable Player viewer) {
+        return toVerdict(this.evaluate(type, x, y, viewer).getCode());
+    }
+
+    /**
+     * Checks one cell of the site grid under a building's footprint as a viewer knows it.
+     *
+     * @param type   the building type
+     * @param x      the x coordinate of the site's center
+     * @param y      the y coordinate of the site's center
+     * @param column the column of the cell on the site grid ({@link #findSiteGrid})
+     * @param row    the row of the cell on the site grid
+     * @param viewer the player whose view counts, or {@code null} for every unit
+     * @return the verdict of the cell, {@link PlacementVerdict#NOT_BUILDABLE} for a cell outside the footprint
+     * @throws IllegalArgumentException if the type is not a unit type of the game
+     * @implSpec The tile's code of the native placement test of the footprint, as the placement preview colours the tile.
+     */
+    @Override
+    public @NotNull PlacementVerdict checkCell(@NotNull UnitType type, int x, int y, int column, int row, @Nullable Player viewer) {
+        PlacementResult result = this.evaluate(type, x, y, viewer);
+        int footprintColumn = column - result.getTileX();
+        int footprintRow = row - result.getTileY();
+
+        if (footprintColumn < 0 || footprintRow < 0 || footprintColumn >= result.getTileWidth() || footprintRow >= result.getTileHeight()) {
+            return PlacementVerdict.NOT_BUILDABLE;
+        }
+
+        return toVerdict(result.getTileCode(footprintColumn, footprintRow));
+    }
+
+
+    /**
+     * Runs the native placement test of the footprint around a site's center, as the placement preview runs it for a viewer and as the game
+     * runs it for the neutral player without one; the kept result of the same footprint, viewer and game frame is returned without a new test.
+     */
+    private @NotNull PlacementResult evaluate(@NotNull UnitType type, int x, int y, @Nullable Player viewer) {
+        int unitType = this.view.getUnitTypeIdentifier(type);
+        ScrUnitTypeView units = this.getUnitTypes();
+        int tileX = Math.floorDiv(x - units.getPlacementWidth(unitType) / FOOTPRINT_CENTER_DIVISOR, TerrainTileset.TILE_SIZE);
+        int tileY = Math.floorDiv(y - units.getPlacementHeight(unitType) / FOOTPRINT_CENTER_DIVISOR, TerrainTileset.TILE_SIZE);
+        int owner = viewer == null ? NO_VIEWER : viewer.getIndex();
+        int frame = this.view.getCurrentFrame();
+        PlacementResult kept = this.result;
+
+        if (kept != null && unitType == this.resultUnitType && tileX == this.resultTileX && tileY == this.resultTileY &&
+            owner == this.resultViewer && frame == this.resultFrame) {
+            return kept;
+        }
+
+        PlacementEvaluator placement = this.view.getUnitPlacement();
+        PlacementResult evaluated = viewer == null
+                                    ? placement.evaluateBuilding(null, PlayerTable.NEUTRAL_PLAYER_ID, unitType, tileX, tileY, false, true, false, null)
+                                    : placement.evaluateBuilding(null, owner, unitType, tileX, tileY, true, false, false, this.memory);
+
+        this.result         = evaluated;
+        this.resultUnitType = unitType;
+        this.resultTileX    = tileX;
+        this.resultTileY    = tileY;
+        this.resultViewer   = owner;
+        this.resultFrame    = frame;
+
+        return evaluated;
+    }
+
+    private @NotNull ScrUnitTypeView getUnitTypes() {
+        return this.view.requireGameData().getUnitTypes();
+    }
+}

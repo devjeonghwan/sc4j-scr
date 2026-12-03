@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.log.LogLevel;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.manifest.settings.BooleanSetting;
+import org.fogofwarlabs.sc4j.manifest.settings.DecimalPair;
 import org.fogofwarlabs.sc4j.manifest.settings.DecimalSetting;
 import org.fogofwarlabs.sc4j.manifest.settings.IntegerPair;
 import org.fogofwarlabs.sc4j.manifest.settings.IntegerSetting;
@@ -37,7 +38,6 @@ public final class ClientOptions {
 
     private static final int SMOKE_FRAME_LIMIT = 120;
 
-    private static final char COORDINATE_SEPARATOR = ',';
     private static final @NotNull String CONSOLE_REPLAY_SUFFIX = ":replay";
     private static final @NotNull String HD_CONSOLE_CENTERED = "centered";
 
@@ -214,9 +214,9 @@ public final class ClientOptions {
         long[] seekFrames = seekTargets == null ? new long[0] : seekTargets.stream().mapToLong(Integer::longValue).toArray();
         long seekFrame = seekFrames.length == 0 ? -1 : seekFrames[0];
 
-        String camera = launchOptions.find(ScrLaunchOptions.CAMERA.getKey());
-        float cameraX = camera == null ? Float.NaN : readCoordinate(camera, true, "--camera");
-        float cameraY = camera == null ? Float.NaN : readCoordinate(camera, false, "--camera");
+        DecimalPair camera = launchOptions.find(ScrLaunchOptions.CAMERA.getKey());
+        float cameraX = camera == null ? Float.NaN : (float) camera.getFirst();
+        float cameraY = camera == null ? Float.NaN : (float) camera.getSecond();
         float zoom = readScale(launchOptions, ScrLaunchOptions.ZOOM, "--zoom", Float.NaN);
 
         if (camera != null && (!Float.isFinite(cameraX) || !Float.isFinite(cameraY))) {
@@ -239,9 +239,9 @@ public final class ClientOptions {
         LogLevel logLevel = requestedLogLevel == null ? LogLevel.INFO : requestedLogLevel;
         String locale = launchOptions.find(ScrLaunchOptions.LOCALE.getKey());
 
-        String pointer = launchOptions.find(ScrLaunchOptions.POINTER.getKey());
-        float pointerX = pointer == null ? Float.NaN : readCoordinate(pointer, true, "--pointer");
-        float pointerY = pointer == null ? Float.NaN : readCoordinate(pointer, false, "--pointer");
+        DecimalPair pointer = launchOptions.find(ScrLaunchOptions.POINTER.getKey());
+        float pointerX = pointer == null ? Float.NaN : (float) pointer.getFirst();
+        float pointerY = pointer == null ? Float.NaN : (float) pointer.getSecond();
         String debugLayers = launchOptions.find(ScrLaunchOptions.DEBUG.getKey());
         IntegerPair window = launchOptions.find(ScrLaunchOptions.WINDOW.getKey());
         int windowWidth = window == null ? DEFAULT_WINDOW_WIDTH : window.getFirst();
@@ -249,8 +249,8 @@ public final class ClientOptions {
         List<String> requestedCommands = launchOptions.find(ScrLaunchOptions.COMMAND.getKey());
         List<String> commands = requestedCommands == null ? List.of() : requestedCommands;
 
-        if (pointer != null && (!Float.isFinite(pointerX) || !Float.isFinite(pointerY) || pointerX < 0 || pointerY < 0)) {
-            throw Exceptions.newIllegalArgumentException("--pointer coordinates must be finite and not negative.");
+        if (pointer != null && (!Float.isFinite(pointerX) || !Float.isFinite(pointerY))) {
+            throw Exceptions.newIllegalArgumentException("--pointer coordinates must be finite.");
         }
 
         // The count of a launch wait is checked here, so the frame loop reads a valid count.
@@ -579,15 +579,6 @@ public final class ClientOptions {
         }
 
         return scale;
-    }
-
-    /**
-     * Reads the horizontal or the vertical coordinate of a launch option of the form {@code X,Y}.
-     */
-    private static float readCoordinate(@NotNull String value, boolean horizontal, @NotNull String name) {
-        int separator = value.indexOf(COORDINATE_SEPARATOR);
-
-        return ClientValuesUtils.parseFloat(name, horizontal ? value.substring(0, separator) : value.substring(separator + 1));
     }
 
     /**
