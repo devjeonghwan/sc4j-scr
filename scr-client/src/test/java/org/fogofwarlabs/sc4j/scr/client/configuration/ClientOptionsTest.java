@@ -317,6 +317,26 @@ final class ClientOptionsTest {
     }
 
     @Test
+    void create_should_read_the_window_size_as_a_pair_of_integers() throws SettingValuesException {
+        ClientOptions options = ClientLaunchScenario.createOptions("--window", "640x480");
+
+        Assertions.assertEquals(640, options.getWindowWidth());
+        Assertions.assertEquals(480, options.getWindowHeight());
+        Assertions.assertThrows(SettingValuesException.class, () -> ClientLaunchScenario.createOptions("--window", "0x480"));
+        Assertions.assertThrows(SettingValuesException.class, () -> ClientLaunchScenario.createOptions("--window", "640,480"));
+        Assertions.assertThrows(SettingValuesException.class, () -> ClientLaunchScenario.createOptions("--window", "319x240"));
+        Assertions.assertThrows(SettingValuesException.class, () -> ClientLaunchScenario.createOptions("--window", "320x239"));
+        Assertions.assertEquals(320, ClientLaunchScenario.createOptions("--window", "320x240").getWindowWidth());
+    }
+
+    @Test
+    void create_should_read_the_short_help_option_as_its_alias() throws SettingValuesException {
+        Assertions.assertTrue(ClientLaunchScenario.createOptions("-h").isHelp());
+        Assertions.assertTrue(ClientLaunchScenario.createOptions("--help").isHelp());
+        Assertions.assertFalse(ClientLaunchScenario.createOptions("--replay", "test.rep").isHelp());
+    }
+
+    @Test
     void create_should_reject_partial_speed_label() {
         Assertions.assertThrows(SettingValuesException.class, () -> ClientLaunchScenario.createOptions("--replay", "a.rep", "--speed", "ax"));
     }

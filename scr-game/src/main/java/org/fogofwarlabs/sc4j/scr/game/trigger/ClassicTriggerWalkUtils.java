@@ -59,7 +59,7 @@ final class ClassicTriggerWalkUtils {
                 // it lies in its region.
                 ClassicRegion region = cache.getRegion(recordIndex);
                 int linkOffset = cache.getLinkOffset(recordIndex);
-                RunningTrigger node = cache.getNode(recordIndex);
+                ScrRunningTrigger node = cache.getNode(recordIndex);
 
                 if (node == null) {
                     RegionRecordRunnerUtils.runRegionRecord(context, region, linkOffset + ClassicTriggerMirror.RECORD_OFFSET, player, recordIndex);
@@ -74,7 +74,7 @@ final class ClassicTriggerWalkUtils {
             }
 
             ClassicRegion region = space.findRegion(link);
-            RunningTrigger node = region == null ? null : ClassicTriggerMirror.getNodeTrigger(region);
+            ScrRunningTrigger node = region == null ? null : ClassicTriggerMirror.getNodeTrigger(region);
             boolean cacheable = region != null && (link & ClassicRegion.DWORD_OFFSET_MASK) == 0 &&
                                 (link & DWORD_MASK) + LINK_PAIR_SIZE <= (region.getBase() & DWORD_MASK) + region.getSize();
 

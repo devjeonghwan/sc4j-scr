@@ -3,6 +3,8 @@ package org.fogofwarlabs.sc4j.scr.game.trigger;
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.collection.FrozenSlotTable;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.trigger.RunningTriggerFactory;
+import org.fogofwarlabs.sc4j.engine.trigger.Trigger;
 import org.fogofwarlabs.sc4j.engine.trigger.TriggerContext;
 import org.fogofwarlabs.sc4j.engine.trigger.TriggerMessages;
 import org.fogofwarlabs.sc4j.engine.trigger.TriggerTimers;
@@ -20,6 +22,7 @@ import org.jetbrains.annotations.Nullable;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
@@ -34,9 +37,11 @@ import java.util.List;
  * under test ({@link TriggerConditionOperands}).
  * <p>
  * It is the engine trigger context of the game too: the engine conditions and actions run on it with the native countdown as the one timer in
- * game seconds ({@link #findTimers}) and the trigger text of the local player as the messages ({@link #findMessages}).
+ * game seconds ({@link #findTimers}) and the trigger text of the local player as the messages ({@link #findMessages}). Its running triggers
+ * are the native executions of the players' trigger lists ({@link ScrRunningTrigger}), which it hands out as the engine running triggers of their
+ * engine triggers ({@link #getTriggers()}, {@link #create}).
  */
-public final class ScrTriggerContext implements TriggerContext {
+public final class ScrTriggerContext implements TriggerContext, RunningTriggerFactory {
     /**
      * The {@link #getCountdownDisplay()} value while the countdown text is hidden.
      */
@@ -397,11 +402,11 @@ public final class ScrTriggerContext implements TriggerContext {
      *
      * @return the empty record lists of players {@code 0}-{@code 7}
      */
-    private static @NotNull RunningTrigger @NotNull [] @NotNull [] createEmptyPlayerRecords() {
-        RunningTrigger[][] records = new RunningTrigger[PlayerTable.PLAYABLE_PLAYER_SLOTS][];
+    private static @NotNull ScrRunningTrigger @NotNull [] @NotNull [] createEmptyPlayerRecords() {
+        ScrRunningTrigger[][] records = new ScrRunningTrigger[PlayerTable.PLAYABLE_PLAYER_SLOTS][];
 
         for (int player = 0; player < PlayerTable.PLAYABLE_PLAYER_SLOTS; player++) {
-            records[player] = new RunningTrigger[0];
+            records[player] = new ScrRunningTrigger[0];
         }
 
         return records;
@@ -544,7 +549,7 @@ public final class ScrTriggerContext implements TriggerContext {
      *
      * @return the fallback record
      */
-    @NotNull RunningTrigger requireFallbackTrigger() {
+    @NotNull ScrRunningTrigger requireFallbackTrigger() {
         if (this.emptyTrigger == null) {
             byte[] bytes = Arrays.copyOfRange(this.fallbackRecord, (int) (GLOBAL_FALLBACK_RECORD - GLOBAL_PADDING), this.fallbackRecord.length);
 
@@ -569,6 +574,11 @@ public final class ScrTriggerContext implements TriggerContext {
 
     final byte @NotNull [] waitingPlayers;
     final int @NotNull [] waitTimers;
+    /**
+     * The milliseconds of game time by which a trigger update counts the waits down: the frame duration of the last update,
+     * {@link GameSpeed#FASTEST_DURATION} before the first. Outside the hash, as every update sets it before it counts the waits down.
+     */
+    int waitFrameDuration;
     int cycleCountdown;
     int periodicCountdown;
     int clockCountdown;
@@ -598,7 +608,7 @@ public final class ScrTriggerContext implements TriggerContext {
     int currentPlayer;
     int @Nullable [] teamLeaders;
     boolean currentPlayerInitialized;
-    @NotNull RunningTrigger @Nullable [] @NotNull [] playerRecords;
+    @NotNull ScrRunningTrigger @Nullable [] @NotNull [] playerRecords;
     int currentRecordPlayer;
     int currentRecordIndex;
     boolean currentRecordInitialized;
@@ -652,11 +662,11 @@ public final class ScrTriggerContext implements TriggerContext {
     /**
      * The zeroed record that a link without a node or room for a record executes.
      */
-    @Nullable RunningTrigger emptyTrigger;
+    @Nullable ScrRunningTrigger emptyTrigger;
     /**
      * The execution and memory view that {@link RegionRecordRunnerUtils#runRegionRecord} reuses for every record it runs in place.
      */
-    @Nullable RunningTrigger regionRecord;
+    @Nullable ScrRunningTrigger regionRecord;
     RegionRecordRunnerUtils.@Nullable RunningRecordView regionRecordView;
     /**
      * Whether an EUD access the address space does not serve ended this game.
@@ -706,6 +716,7 @@ public final class ScrTriggerContext implements TriggerContext {
         this.waitingPlayers    = new byte[PlayerTable.PLAYABLE_PLAYER_SLOTS];
         this.fallbackRecord    = new byte[(int) (GLOBAL_END - GLOBAL_PADDING)];
         this.waitTimers        = new int[PlayerTable.PLAYABLE_PLAYER_SLOTS];
+        this.waitFrameDuration = GameSpeed.FASTEST_DURATION;
         this.cycleCountdown    = 1;
         this.periodicCountdown = PERIODIC_COUNTDOWN_RELOAD;
         this.clockCountdown    = CLOCK_COUNTDOWN_RELOAD;
@@ -846,6 +857,62 @@ public final class ScrTriggerContext implements TriggerContext {
     @Override
     public @NotNull TriggerMessages findMessages() {
         return this.messages;
+    }
+
+    /**
+     * @return the engine triggers of the players' trigger lists ({@link ScrRunningTrigger#getTrigger()}), the list of player {@code 0} first, each
+     *         in list order: the trigger list of a trigger system whose running triggers this context creates ({@link #create})
+     */
+    public @NotNull List<@NotNull Trigger> getTriggers() {
+        List<Trigger> triggers = new ArrayList<>();
+
+        if (this.playerRecords != null) {
+            for (ScrRunningTrigger[] records : this.playerRecords) {
+                for (ScrRunningTrigger record : records) {
+                    triggers.add(record.getTrigger());
+                }
+            }
+        }
+
+        return List.copyOf(triggers);
+    }
+
+    /**
+     * Creates the running trigger of a trigger for a player.
+     * <p>
+     * Returns the native execution of the trigger: the index counts the executions of the players' trigger lists in the order of
+     * {@link #getTriggers()}. A trigger system that walks it reads and writes the native execution state.
+     *
+     * @param trigger      the trigger
+     * @param triggerIndex the index of the trigger in the system's trigger list, the list of {@link #getTriggers()}
+     * @param player       the player it runs for
+     * @return the execution
+     * @throws IllegalArgumentException if the trigger lists have no execution at the index, or it is not an execution of the player's list or
+     *                                  of the trigger
+     */
+    @Override
+    public @NotNull ScrRunningTrigger create(@NotNull Trigger trigger, int triggerIndex, org.fogofwarlabs.sc4j.engine.player.@NotNull Player player) {
+        ScrRunningTrigger[][] lists = this.playerRecords;
+        int index = triggerIndex;
+
+        if (lists != null && index >= 0) {
+            for (int owner = 0; owner < lists.length; owner++) {
+                if (index < lists[owner].length) {
+                    ScrRunningTrigger running = lists[owner][index];
+
+                    if (owner != player.getIndex() || running.getTrigger() != trigger) {
+                        throw Exceptions.newIllegalArgumentException("Trigger {0} of the trigger lists is not the given trigger of player {1}.",
+                                                                     triggerIndex, player.getIndex());
+                    }
+
+                    return running;
+                }
+
+                index -= lists[owner].length;
+            }
+        }
+
+        throw Exceptions.newIllegalArgumentException("The trigger lists have no trigger {0}.", triggerIndex);
     }
 
     /**
@@ -1031,7 +1098,7 @@ public final class ScrTriggerContext implements TriggerContext {
 
             for (int player = this.getNextActivePlayer(WALK_START); player < PlayerTable.PLAYABLE_PLAYER_SLOTS;
                  player = this.getNextActivePlayer(player)) {
-                for (RunningTrigger record : this.playerRecords[player]) {
+                for (ScrRunningTrigger record : this.playerRecords[player]) {
                     mirror.append(player, record);
                 }
             }
@@ -1922,7 +1989,7 @@ public final class ScrTriggerContext implements TriggerContext {
         int count = 0;
 
         if (this.playerRecords != null) {
-            for (RunningTrigger[] records : this.playerRecords) {
+            for (ScrRunningTrigger[] records : this.playerRecords) {
                 count += records.length;
             }
         }
@@ -2082,7 +2149,7 @@ public final class ScrTriggerContext implements TriggerContext {
             throw Exceptions.newUnsupportedOperationException("Transmission skip for local player {0} requires a trigger player.", this.localPlayer);
         }
 
-        for (RunningTrigger record : this.playerRecords[this.localPlayer]) {
+        for (ScrRunningTrigger record : this.playerRecords[this.localPlayer]) {
             if ((record.executionFlags & TriggerFlags.EXECUTION_ACTIONS_RUNNING) == 0 ||
                 (record.executionFlags & TriggerFlags.EXECUTION_WAIT_SKIPPING_DISABLED) != 0) {
                 continue;
@@ -2291,9 +2358,21 @@ public final class ScrTriggerContext implements TriggerContext {
      * @throws UnsupportedOperationException if a byte lies outside the represented trigger globals
      */
     public void beginWait(int player, int duration) {
+        this.setWait(player, true, duration);
+    }
+
+    /**
+     * Writes a player's waiting byte and wait DWORD to the trigger globals ({@link #writeGlobalByte}), the byte first.
+     *
+     * @param player   the player index, any value
+     * @param waiting  whether the player waits: waiting byte {@code 1}, else {@code 0}
+     * @param duration the unsigned wait DWORD
+     * @throws UnsupportedOperationException if a byte lies outside the represented trigger globals
+     */
+    void setWait(int player, boolean waiting, int duration) {
         long offset = getGlobalOffset(GLOBAL_WAIT_TIMERS, player, Integer.BYTES);
 
-        this.writeGlobalByte(getGlobalOffset(GLOBAL_WAITING, player, Byte.BYTES), 1);
+        this.writeGlobalByte(getGlobalOffset(GLOBAL_WAITING, player, Byte.BYTES), waiting ? 1 : 0);
 
         for (int index = 0; index < Integer.BYTES; index++) {
             this.writeGlobalByte(offset + index, duration >>> (index * Byte.SIZE));
@@ -2350,7 +2429,7 @@ public final class ScrTriggerContext implements TriggerContext {
      */
     public void clearPlayerRecords(int player) {
         if (this.playerRecords != null && player >= 0 && player < this.playerRecords.length) {
-            this.playerRecords[player] = new RunningTrigger[0];
+            this.playerRecords[player] = new ScrRunningTrigger[0];
         }
     }
 
@@ -2398,7 +2477,8 @@ public final class ScrTriggerContext implements TriggerContext {
      * Each nonzero owner byte registers an independent copy in ascending selector order, so a record enabled for several
      * matching selectors is registered once per selector. The player selectors register for that player,
      * {@link TriggerPlayerSelectors#ALL_PLAYERS} for every active player and the force selectors for the active players
-     * of their force; the other selectors register nothing. Active players follow the active-player iterator.
+     * of their force; the other selectors register nothing. Active players follow the active-player iterator. Each execution is
+     * bound to this context and the player whose list holds it ({@link ScrRunningTrigger#bind}).
      *
      * @param records the record bytes
      * @throws UnsupportedOperationException if player state is absent
@@ -2439,7 +2519,11 @@ public final class ScrTriggerContext implements TriggerContext {
                         definition = TriggerRecordCodec.decodeDefinition(records, offset);
                     }
 
-                    this.playerRecords[player][count] = TriggerRecordCodec.createExecution(definition, records, offset);
+                    ScrRunningTrigger execution = TriggerRecordCodec.createExecution(definition, records, offset);
+
+                    execution.bind(this, player);
+
+                    this.playerRecords[player][count] = execution;
                 }
             }
         }
@@ -2468,8 +2552,8 @@ public final class ScrTriggerContext implements TriggerContext {
         section.position(SAVED_RECORDS_HEADER_SIZE);
 
         if (this.playerRecords != null) {
-            for (RunningTrigger[] records : this.playerRecords) {
-                for (RunningTrigger record : records) {
+            for (ScrRunningTrigger[] records : this.playerRecords) {
+                for (ScrRunningTrigger record : records) {
                     section.put(TriggerRecordCodec.exportRecord(record));
                 }
             }
@@ -2480,7 +2564,7 @@ public final class ScrTriggerContext implements TriggerContext {
 
     /**
      * Replaces the running records with the trigger section of a saved game, each record a new execution of its own
-     * decoded definition.
+     * decoded definition, bound to this context and the player whose list holds it ({@link ScrRunningTrigger#bind}).
      *
      * @param section the section bytes ({@link #writeSaveRecords})
      * @throws IllegalStateException if the classic players have not been bound
@@ -2497,17 +2581,21 @@ public final class ScrTriggerContext implements TriggerContext {
             this.initiallyActive[player] = buffer.get(player);
         }
 
-        this.playerRecords = new RunningTrigger[PlayerTable.PLAYABLE_PLAYER_SLOTS][];
+        this.playerRecords = new ScrRunningTrigger[PlayerTable.PLAYABLE_PLAYER_SLOTS][];
 
         for (int player = 0; player < PlayerTable.PLAYABLE_PLAYER_SLOTS; player++) {
             int count = buffer.getShort(SAVED_RECORD_COUNTS + player * Short.BYTES) & WORD_MASK;
 
-            this.playerRecords[player] = new RunningTrigger[count];
+            this.playerRecords[player] = new ScrRunningTrigger[count];
 
             for (int index = 0; index < count; index++) {
                 this.extendedDeathsMode |= TriggerRecordCodec.scanExtendedDeaths(section, offset);
-                this.playerRecords[player][index] = TriggerRecordCodec.createExecution(TriggerRecordCodec.decodeDefinition(section, offset),
-                                                                                       section, offset);
+
+                ScrRunningTrigger execution = TriggerRecordCodec.createExecution(TriggerRecordCodec.decodeDefinition(section, offset), section, offset);
+
+                execution.bind(this, player);
+
+                this.playerRecords[player][index] = execution;
                 offset += TriggerRecordCodec.RECORD_SIZE;
             }
         }
@@ -2603,7 +2691,7 @@ public final class ScrTriggerContext implements TriggerContext {
         hash = HASH_MULTIPLIER * hash + (this.players == null ? 0 : 1);
 
         if (this.players != null) {
-            RunningTrigger[][] records = this.playerRecords;
+            ScrRunningTrigger[][] records = this.playerRecords;
 
             if (records == null) {
                 throw Exceptions.newNullPointerException("Bound trigger players have no record lists.");
@@ -2619,8 +2707,8 @@ public final class ScrTriggerContext implements TriggerContext {
         hash = HASH_MULTIPLIER * hash + (this.playerRecords == null ? 0 : 1);
 
         if (this.playerRecords != null) {
-            for (RunningTrigger[] records : this.playerRecords) {
-                for (RunningTrigger record : records) {
+            for (ScrRunningTrigger[] records : this.playerRecords) {
+                for (ScrRunningTrigger record : records) {
                     hash = record.computeStateHash(hash);
                 }
             }

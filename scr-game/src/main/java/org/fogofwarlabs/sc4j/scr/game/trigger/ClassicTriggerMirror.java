@@ -20,7 +20,7 @@ import java.util.List;
  * inverse as the first. At map load every running trigger of every player gets a node region appended to its player's
  * list: the previous link (the head's link address for the first node), the next link (the inverse of the head's link
  * address for the last node, which ends the walk as a value that is not positive) and the node's trigger record
- * ({@link RunningTrigger#readByte}).
+ * ({@link ScrRunningTrigger#readByte}).
  */
 final class ClassicTriggerMirror {
     /**
@@ -139,7 +139,7 @@ final class ClassicTriggerMirror {
      */
     private static final class NodeRegion implements ClassicRegion {
         private final int base;
-        private final @NotNull RunningTrigger trigger;
+        private final @NotNull ScrRunningTrigger trigger;
 
         private int previous;
         private int next;
@@ -150,7 +150,7 @@ final class ClassicTriggerMirror {
          * @param base    the classic base address of the node
          * @param trigger the running trigger whose record the node shows
          */
-        NodeRegion(int base, @NotNull RunningTrigger trigger) {
+        NodeRegion(int base, @NotNull ScrRunningTrigger trigger) {
             this.base    = base;
             this.trigger = trigger;
 
@@ -259,7 +259,7 @@ final class ClassicTriggerMirror {
      * @param region a region found at a link address
      * @return the running trigger of a node region, or {@code null} for any other region
      */
-    static @Nullable RunningTrigger getNodeTrigger(@NotNull ClassicRegion region) {
+    static @Nullable ScrRunningTrigger getNodeTrigger(@NotNull ClassicRegion region) {
         return region instanceof NodeRegion node ? node.trigger : null;
     }
 
@@ -327,7 +327,7 @@ final class ClassicTriggerMirror {
      * @param player  the list owner
      * @param trigger the running trigger whose record the node shows
      */
-    void append(int player, @NotNull RunningTrigger trigger) {
+    void append(int player, @NotNull ScrRunningTrigger trigger) {
         NodeRegion node = new NodeRegion(this.nextBase, trigger);
 
         this.nextBase = NativeRegionLayout.alignAddress(this.nextBase + NODE_SIZE);

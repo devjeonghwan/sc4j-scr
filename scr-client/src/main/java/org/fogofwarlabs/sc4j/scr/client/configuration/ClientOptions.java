@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.base.log.LogLevel;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.manifest.settings.BooleanSetting;
 import org.fogofwarlabs.sc4j.manifest.settings.DecimalSetting;
+import org.fogofwarlabs.sc4j.manifest.settings.IntegerPair;
 import org.fogofwarlabs.sc4j.manifest.settings.IntegerSetting;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition;
 import org.fogofwarlabs.sc4j.manifest.settings.StringSetting;
@@ -33,9 +34,6 @@ public final class ClientOptions {
 
     private static final int DEFAULT_WINDOW_WIDTH = 1280;
     private static final int DEFAULT_WINDOW_HEIGHT = 800;
-    private static final int MINIMUM_WINDOW_WIDTH = 320;
-    private static final int MINIMUM_WINDOW_HEIGHT = 240;
-    private static final char WINDOW_SIZE_SEPARATOR = 'x';
 
     private static final int SMOKE_FRAME_LIMIT = 120;
 
@@ -245,19 +243,14 @@ public final class ClientOptions {
         float pointerX = pointer == null ? Float.NaN : readCoordinate(pointer, true, "--pointer");
         float pointerY = pointer == null ? Float.NaN : readCoordinate(pointer, false, "--pointer");
         String debugLayers = launchOptions.find(ScrLaunchOptions.DEBUG.getKey());
-        String window = launchOptions.find(ScrLaunchOptions.WINDOW.getKey());
-        int windowSeparator = window == null ? -1 : window.toLowerCase(Locale.ROOT).indexOf(WINDOW_SIZE_SEPARATOR);
-        int windowWidth = window == null ? DEFAULT_WINDOW_WIDTH : ClientValuesUtils.parseInteger("--window", window.substring(0, windowSeparator));
-        int windowHeight = window == null ? DEFAULT_WINDOW_HEIGHT : ClientValuesUtils.parseInteger("--window", window.substring(windowSeparator + 1));
+        IntegerPair window = launchOptions.find(ScrLaunchOptions.WINDOW.getKey());
+        int windowWidth = window == null ? DEFAULT_WINDOW_WIDTH : window.getFirst();
+        int windowHeight = window == null ? DEFAULT_WINDOW_HEIGHT : window.getSecond();
         List<String> requestedCommands = launchOptions.find(ScrLaunchOptions.COMMAND.getKey());
         List<String> commands = requestedCommands == null ? List.of() : requestedCommands;
 
         if (pointer != null && (!Float.isFinite(pointerX) || !Float.isFinite(pointerY) || pointerX < 0 || pointerY < 0)) {
             throw Exceptions.newIllegalArgumentException("--pointer coordinates must be finite and not negative.");
-        }
-
-        if (windowWidth < MINIMUM_WINDOW_WIDTH || windowHeight < MINIMUM_WINDOW_HEIGHT) {
-            throw Exceptions.newIllegalArgumentException("--window must be at least 320x240.");
         }
 
         // The count of a launch wait is checked here, so the frame loop reads a valid count.

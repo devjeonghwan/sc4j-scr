@@ -47,7 +47,7 @@ final class DecodedRecordCache {
         private boolean pendingOwners;
 
         /**
-         * The started bits of the record's actions ({@link RunningTrigger#collectStartedActions}).
+         * The started bits of the record's actions ({@link ScrRunningTrigger#collectStartedActions}).
          */
         long startedActions;
         /**
@@ -76,7 +76,7 @@ final class DecodedRecordCache {
             this.pendingActions    = 0;
             this.pendingOwners     = false;
 
-            this.startedActions = RunningTrigger.collectStartedActions(definition);
+            this.startedActions = ScrRunningTrigger.collectStartedActions(definition);
             this.readExecutionState();
 
             this.checkedChangeCount = -1;
@@ -142,7 +142,7 @@ final class DecodedRecordCache {
                 int flags = this.bytes[TriggerRecordCodec.ACTIONS_OFFSET + index * TriggerRecordCodec.ACTION_SIZE +
                                        TriggerRecordCodec.ACTION_FLAGS_FIELD];
 
-                this.startedActions = RunningTrigger.updateStartedAction(this.startedActions, index, flags);
+                this.startedActions = ScrRunningTrigger.updateStartedAction(this.startedActions, index, flags);
             }
 
             this.pendingConditions |= changedConditions;
@@ -167,7 +167,7 @@ final class DecodedRecordCache {
                 for (long changed = changedActions; changed != 0; changed &= changed - 1) {
                     int index = Long.numberOfTrailingZeros(changed);
 
-                    startedActions = RunningTrigger.updateStartedAction(startedActions, index, definition.getAction(index).getFlags());
+                    startedActions = ScrRunningTrigger.updateStartedAction(startedActions, index, definition.getAction(index).getFlags());
                 }
 
                 this.definition     = definition;

@@ -75,7 +75,7 @@ final class TriggerRecordCodecTest {
         }
 
         TriggerDefinition definition = TriggerRecordCodec.decodeDefinition(source, 0);
-        RunningTrigger trigger = TriggerRecordCodec.createExecution(definition, source, 0);
+        ScrRunningTrigger trigger = TriggerRecordCodec.createExecution(definition, source, 0);
         byte[] exported = TriggerRecordCodec.exportRecord(trigger);
 
         for (int offset = 0; offset < source.length; offset++) {
@@ -93,7 +93,7 @@ final class TriggerRecordCodecTest {
 
         source[TriggerRecordCodec.ACTIONS_OFFSET + ACTION_PADDING_FIELD] ^= 127;
 
-        RunningTrigger paddingChanged = TriggerRecordCodec.createExecution(TriggerRecordCodec.decodeDefinition(source, 0), source, 0);
+        ScrRunningTrigger paddingChanged = TriggerRecordCodec.createExecution(TriggerRecordCodec.decodeDefinition(source, 0), source, 0);
 
         Assertions.assertArrayEquals(exported, TriggerRecordCodec.exportRecord(paddingChanged));
 
@@ -101,7 +101,7 @@ final class TriggerRecordCodecTest {
 
         Assertions.assertNotEquals(source[0], TriggerRecordCodec.exportRecord(trigger)[0]);
 
-        RunningTrigger operandChanged = TriggerRecordCodec.createExecution(TriggerRecordCodec.decodeDefinition(source, 0), source, 0);
+        ScrRunningTrigger operandChanged = TriggerRecordCodec.createExecution(TriggerRecordCodec.decodeDefinition(source, 0), source, 0);
 
         Assertions.assertEquals(source[0], TriggerRecordCodec.exportRecord(operandChanged)[0]);
     }

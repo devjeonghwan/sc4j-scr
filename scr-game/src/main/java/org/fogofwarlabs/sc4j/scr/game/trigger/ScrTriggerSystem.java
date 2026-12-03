@@ -158,6 +158,7 @@ public final class ScrTriggerSystem implements TriggerSystem, TickPhase {
         context.replayObservation = replayMode != 0;
         context.world             = world;
         context.instructionLimit  = instructionLimit;
+        context.waitFrameDuration = frameDuration;
 
         boolean evaluatedRecords = false;
 
@@ -502,7 +503,7 @@ public final class ScrTriggerSystem implements TriggerSystem, TickPhase {
             return;
         }
 
-        RunningTrigger[] records = context.playerRecords[player];
+        ScrRunningTrigger[] records = context.playerRecords[player];
 
         for (int recordIndex = 0; recordIndex < records.length; recordIndex++) {
             if (context.isEvaluationStopped()) {
@@ -514,8 +515,9 @@ public final class ScrTriggerSystem implements TriggerSystem, TickPhase {
     }
 
     /**
-     * Evaluates one running trigger as the body of the trigger loop: a disabled record is skipped, a record with running
-     * actions resumes them, otherwise the conditions are tested and the actions run from the first.
+     * Evaluates one running trigger as the body of the trigger loop: the record is bound to the player whose walk runs it
+     * ({@link ScrRunningTrigger#bind}), a disabled record is skipped, a record with running actions resumes them, otherwise the conditions are
+     * tested and the actions run from the first.
      *
      * @param context     the trigger context
      * @param record      the running trigger
@@ -524,9 +526,11 @@ public final class ScrTriggerSystem implements TriggerSystem, TickPhase {
      * @param conditions  the rows of the record's conditions when they are those of its definition, else {@code null}
      */
     static void runRecord(@NotNull ScrTriggerContext context,
-                          @NotNull RunningTrigger record,
+                          @NotNull ScrRunningTrigger record,
                           int player, int recordIndex,
                           @Nullable TriggerConditions.ConditionRows conditions) {
+        record.bind(context, player);
+
         if ((record.executionFlags & TriggerFlags.EXECUTION_DISABLED) != 0) {
             return;
         }

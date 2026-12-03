@@ -9,10 +9,12 @@ import org.jetbrains.annotations.Nullable;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Creates the client's options from command line arguments as a client run does: the runtime's {@code --replay <file>} becomes the replay of
- * the launch request, the other arguments are read against the launch options schema ({@link ScrLaunchOptions#SCHEMA}).
+ * the launch request, the other arguments are read against the launch options schema and its aliases ({@link ScrLaunchOptions#SCHEMA},
+ * {@link ScrLaunchOptions#ALIASES}).
  */
 public final class ClientLaunchScenario {
     private static final @NotNull String REPLAY_OPTION = "--replay";
@@ -48,7 +50,8 @@ public final class ClientLaunchScenario {
             optionArguments.subList(replayIndex, replayIndex + 2).clear();
         }
 
-        SettingValues launchOptions = SettingValues.resolve(ScrLaunchOptions.SCHEMA, SettingArgumentsUtils.parse(ScrLaunchOptions.SCHEMA, optionArguments));
+        Map<String, Object> values = SettingArgumentsUtils.parse(ScrLaunchOptions.SCHEMA, ScrLaunchOptions.ALIASES, optionArguments);
+        SettingValues launchOptions = SettingValues.resolve(ScrLaunchOptions.SCHEMA, values);
 
         return ClientOptions.create(launchOptions, replay, layout, run);
     }

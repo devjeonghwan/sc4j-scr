@@ -142,8 +142,9 @@ public final class Game implements GameSystem, StateHashContributor {
      * engine stat modifiers ({@link ScrStatModifierUtils}), the terrain layers in the tile flags ({@link ScrTerrainLayers}), the SC:R random
      * generator ({@link LcgRandom#FACTORY}), the tick rate of the fastest game speed ({@link GameSpeed#getTickRate(int)}), no unit counts of
      * the engine unit lifecycle (the native accounting writes the engine count properties), the SC:R unit pool as the engine unit pool
-     * ({@link UnitPoolLayout}, {@link UnitPool#MAXIMUM_CAPACITY} slots unless the setup's unit limit sets them), no engine projectile pool (the SC:R game system keeps its own
-     * sprite, image and bullet stores), the SC:R unit bounds ({@link ScrGameUnitBounds#FACTORY}), the SC:R game system, which a setup's
+     * ({@link UnitPoolLayout}, {@link UnitPool#MAXIMUM_CAPACITY} slots unless the setup's unit limit sets them), the bullets as the empty engine
+     * projectile pool of {@link BulletPoolLayout} (the SC:R game system keeps its own sprite and image stores), the SC:R unit bounds
+     * ({@link ScrGameUnitBounds#FACTORY}), the SC:R game system, which a setup's
      * {@link GameSetup#OPTION} creates, the SC:R order system ({@link ScrOrderSystem}, the game's {@link OrderSystem}), the SC:R requirement system
      * ({@link ScrRequirementSystem}, the game's {@link RequirementSystem}), the views of the SC:R systems under the engine system keys (economy,
      * spatial index, visibility, collision, path finding, movement, combat, production and research, which hold no state), the SC:R trigger system

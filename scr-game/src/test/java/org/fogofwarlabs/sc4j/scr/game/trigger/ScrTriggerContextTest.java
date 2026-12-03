@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.trigger.Comparison;
 import org.fogofwarlabs.sc4j.engine.trigger.RunningTrigger;
+import org.fogofwarlabs.sc4j.engine.trigger.StandardRunningTrigger;
 import org.fogofwarlabs.sc4j.engine.trigger.Trigger;
 import org.fogofwarlabs.sc4j.engine.trigger.TriggerCondition;
 import org.fogofwarlabs.sc4j.engine.trigger.TriggerContext;
@@ -210,7 +211,8 @@ final class ScrTriggerContextTest {
     @Test
     void engine_timer_terms_compare_and_set_the_native_countdown_in_game_seconds() {
         ScrTriggerContext context = new ScrTriggerContext();
-        RunningTrigger running = new RunningTrigger(new Trigger.Builder().addPlayer(0).build(), new org.fogofwarlabs.sc4j.engine.player.Player(0));
+        RunningTrigger running = new StandardRunningTrigger(new Trigger.Builder().addPlayer(0).build(),
+                                                            new org.fogofwarlabs.sc4j.engine.player.Player(0));
         TriggerTimers timers = context.requireTimers();
 
         context.modifyCountdownTimer(TriggerModifiers.SET_TO, COUNTDOWN_SECONDS);

@@ -33,7 +33,7 @@ final class RegionRecordRunnerUtils {
      * execution, so the rest of the run sees it.
      */
     static final class RunningRecordView implements ClassicRegion {
-        private final @NotNull RunningTrigger record;
+        private final @NotNull ScrRunningTrigger record;
 
         private @NotNull ClassicRegion region;
         private int offset;
@@ -45,7 +45,7 @@ final class RegionRecordRunnerUtils {
          * @param region the region holding the record
          * @param offset the record offset in the region
          */
-        RunningRecordView(@NotNull RunningTrigger record, @NotNull ClassicRegion region, int offset) {
+        RunningRecordView(@NotNull ScrRunningTrigger record, @NotNull ClassicRegion region, int offset) {
             this.record = record;
 
             this.region = region;
@@ -184,14 +184,14 @@ final class RegionRecordRunnerUtils {
         DecodedRecordCache.DecodedRecord decoded = context.decodedRecords.findCurrent(region, offset);
         // One execution and view serve every record run in place (records do not run inside each other); a run while the
         // pair is taken gets its own.
-        RunningTrigger record = context.regionRecord;
+        ScrRunningTrigger record = context.regionRecord;
         RunningRecordView view = context.regionRecordView;
 
         context.regionRecord     = null;
         context.regionRecordView = null;
 
         if (record == null) {
-            record = new RunningTrigger(decoded.getDefinition(), decoded.executionFlags, decoded.currentActionIndex, decoded.startedActions);
+            record = new ScrRunningTrigger(decoded.getDefinition(), decoded.executionFlags, decoded.currentActionIndex, decoded.startedActions);
             view   = new RunningRecordView(record, region, offset);
         } else {
             record.reset(decoded.getDefinition(), decoded.executionFlags, decoded.currentActionIndex, decoded.startedActions);
@@ -199,6 +199,7 @@ final class RegionRecordRunnerUtils {
         }
 
         record.setRecordBytes(decoded.bytes);
+        record.bind(context, player);
 
         int flags = record.executionFlags;
         int cursor = record.currentActionIndex;

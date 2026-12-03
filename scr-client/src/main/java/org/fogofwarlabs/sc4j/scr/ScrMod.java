@@ -141,7 +141,7 @@ public final class ScrMod implements Mod {
         registration.registerClient(client -> ScrClientScene.create(client, clientRoot, installation, locale, provider, textPresenter,
                                                                     describeBuild(client.getRun().getIdentity())));
         registration.registerOptions(ScrOptions.SCHEMA);
-        registration.registerLaunchOptions(ScrLaunchOptions.SCHEMA);
+        registration.registerLaunchOptions(ScrLaunchOptions.SCHEMA, ScrLaunchOptions.ALIASES);
         Game.register(registration.getGameDefinition());
         registration.registerPlaybackGames(definition -> setup -> Game.create(setup.getOptions().get(GameSetup.OPTION)).getEngineGame());
         registration.registerReplayFormat(fileContext -> new ScrReplayFormat(fileContext.findResourceProvider()));

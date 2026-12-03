@@ -5,8 +5,10 @@ import org.fogofwarlabs.sc4j.manifest.settings.BooleanSetting;
 import org.fogofwarlabs.sc4j.manifest.settings.ChoiceSetting;
 import org.fogofwarlabs.sc4j.manifest.settings.DecimalSetting;
 import org.fogofwarlabs.sc4j.manifest.settings.EnumSetting;
+import org.fogofwarlabs.sc4j.manifest.settings.IntegerPair;
 import org.fogofwarlabs.sc4j.manifest.settings.IntegerSetting;
 import org.fogofwarlabs.sc4j.manifest.settings.ListSetting;
+import org.fogofwarlabs.sc4j.manifest.settings.PairSetting;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema;
 import org.fogofwarlabs.sc4j.manifest.settings.StringSetting;
 import org.fogofwarlabs.sc4j.manifest.text.LocalizedText;
@@ -21,10 +23,12 @@ import java.util.regex.Pattern;
 
 /**
  * Declares the SC:R client's launch options as the engine launch options schema of the mod ({@link #SCHEMA}, registered by the mod): the runtime
- * reads the mod arguments of a client run against it ({@code --<name> <value>}, a flag alone or with {@code true}/{@code false}, a list option
- * once per element) and the client reads the typed values ({@link ClientOptions#create}). No option has a default. Values of a composite form
- * ({@code --camera X,Y}, {@code --pointer X,Y}, {@code --window WxH}, {@code --console N[:replay]}) are strings of that form, which
- * {@link ClientOptions} splits; the rules between options are {@link ClientOptions}' too.
+ * reads the mod arguments of a client run against it ({@code --<name> <value>} or an alias of {@link #ALIASES}, a flag alone or with
+ * {@code true}/{@code false}, a list option once per element) and the client reads the typed values ({@link ClientOptions#create}). No option
+ * has a default. The window size ({@code --window WxH}) is a pair of integers. The values of the other composite forms are strings of that form,
+ * which {@link ClientOptions} splits: the camera center and the fixed pointer ({@code --camera X,Y}, {@code --pointer X,Y}), whose coordinates
+ * may have a fraction, the console player ({@code --console N[:replay]}) and the replay speed label ({@code --speed}). The rules between options
+ * are {@link ClientOptions}' too.
  */
 public final class ScrLaunchOptions {
     private static final @NotNull String ENGLISH = "en";
@@ -35,7 +39,6 @@ public final class ScrLaunchOptions {
 
     private static final @NotNull String DECIMAL_FORM = "[-+]?([0-9]+(\\.[0-9]*)?|\\.[0-9]+)";
     private static final @NotNull Pattern COORDINATES_PATTERN = Pattern.compile(DECIMAL_FORM + "," + DECIMAL_FORM);
-    private static final @NotNull Pattern WINDOW_PATTERN = Pattern.compile("[0-9]+[xX][0-9]+");
     private static final @NotNull Pattern CONSOLE_PATTERN = Pattern.compile("[0-7](:replay)?");
     private static final @NotNull Pattern SPEED_PATTERN = Pattern.compile("(?i)(x)?(1/4|1/2|1|2|4|8|16|max)");
     private static final @NotNull Pattern LOCALE_PATTERN = Pattern.compile("[A-Za-z]{4}");
@@ -43,6 +46,15 @@ public final class ScrLaunchOptions {
 
     private static final @NotNull List<@NotNull String> HD_SKINS = List.of("default", "presale", "carbot");
     private static final @NotNull List<@NotNull String> HD_CONSOLES = List.of("wide", "centered");
+
+    /**
+     * The character between the width and the height of {@code --window}.
+     */
+    private static final char WINDOW_SIZE_SEPARATOR = 'x';
+    /**
+     * The smallest window width and height {@code --window} takes.
+     */
+    private static final @NotNull IntegerPair MINIMUM_WINDOW_SIZE = new IntegerPair(320, 240);
 
     static final @NotNull BooleanSetting SMOKE = flag("smoke", "Smoke run (120 frames)");
     static final @NotNull BooleanSetting HIDDEN = flag("hidden", "Hidden window");
@@ -99,7 +111,8 @@ public final class ScrLaunchOptions {
     static final @NotNull BooleanSetting NO_GRAB = flag("no-grab", "Free cursor");
     static final @NotNull StringSetting POINTER = text("pointer", "Fixed pointer (X,Y framebuffer pixels)", COORDINATES_PATTERN);
     static final @NotNull StringSetting DEBUG = text("debug", "Debug layers", null);
-    static final @NotNull StringSetting WINDOW = text("window", "Window size (WxH)", WINDOW_PATTERN);
+    static final @NotNull PairSetting WINDOW = new PairSetting("window", label("Window size (WxH)"), null, false, null, null, WINDOW_SIZE_SEPARATOR,
+                                                               MINIMUM_WINDOW_SIZE, null);
     static final @NotNull ListSetting<String> COMMAND = new ListSetting<>("command", label("Commands"), null, false, null, null,
                                                                           text("command", "Command", null), 0, Integer.MAX_VALUE);
 
@@ -126,6 +139,10 @@ public final class ScrLaunchOptions {
             NO_GRAB, POINTER, DEBUG, WINDOW, COMMAND,
             MELEE, UMS, CAMPAIGN, RACE, COMPUTER, SLOT, GAME_SPEED, NAME, SAVE
     ));
+    /**
+     * The aliases of the launch options, by alias argument: {@code -h} for {@code --help}.
+     */
+    public static final @NotNull Map<@NotNull String, @NotNull String> ALIASES = Map.of("-h", HELP.getName());
 
     private static @NotNull LocalizedText label(@NotNull String english) {
         return LocalizedText.of(Map.of(ENGLISH, english));

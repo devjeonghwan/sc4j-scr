@@ -26,8 +26,8 @@ import org.jetbrains.annotations.Nullable;
 import java.io.IOException;
 
 /**
- * Executes trigger actions through the action registry of the context ({@link ScrTriggerContext#getActionRegistry()}) and retains the action
- * cursor across waits.
+ * Executes trigger actions through the engine action interface of the records ({@link TriggerDefinition.Action}), which runs the action registry
+ * of the context ({@link ScrTriggerContext#getActionRegistry()}), and retains the action cursor across waits.
  * Unit, location and score handlers live in {@link TriggerUnitActions}, {@link TriggerLocations} and {@link TriggerScoreActionsUtils}.
  */
 final class TriggerActionsUtils {
@@ -54,7 +54,7 @@ final class TriggerActionsUtils {
     /**
      * The wait duration that does not expire.
      */
-    private static final int WAIT_WITHOUT_EXPIRY = -1;
+    static final int WAIT_WITHOUT_EXPIRY = -1;
     /**
      * The flash timer of the unit that speaks a transmission.
      */
@@ -123,7 +123,7 @@ final class TriggerActionsUtils {
      * @param context the trigger context
      * @param record  the running trigger
      */
-    static void executeActions(@NotNull ScrTriggerContext context, @NotNull RunningTrigger record) {
+    static void executeActions(@NotNull ScrTriggerContext context, @NotNull ScrRunningTrigger record) {
         record.executionFlags = startActions(context, record.executionFlags);
 
         while (record.currentActionIndex < TriggerRecordCodec.ACTION_COUNT) {
@@ -143,7 +143,7 @@ final class TriggerActionsUtils {
                 break;
             }
 
-            boolean succeeded = actionType >= context.getActionRegistry().getSlotCount() || executeAction(context, record, action);
+            boolean succeeded = action.execute(context, record);
 
             if (context.isEvaluationStopped() || !succeeded) {
                 return;
@@ -273,9 +273,13 @@ final class TriggerActionsUtils {
     /**
      * Executes one action through the context's action registry.
      *
+     * @param context the trigger context
+     * @param record  the running trigger
+     * @param action  the action record, of a type below the registry's slot count
+     * @return {@code true} if the action is done, {@code false} if the trigger waits at it
      * @throws IllegalStateException if the registry has no handler for the action type
      */
-    private static boolean executeAction(@NotNull ScrTriggerContext context, @NotNull RunningTrigger record, TriggerDefinition.@NotNull Action action) {
+    static boolean executeAction(@NotNull ScrTriggerContext context, @NotNull ScrRunningTrigger record, TriggerDefinition.@NotNull Action action) {
         FrozenSlotTable<ScrTriggerAction> registry = context.getActionRegistry();
         ScrTriggerAction handler = registry.find(action.getType());
 
@@ -290,7 +294,9 @@ final class TriggerActionsUtils {
      * Executes Victory and Defeat: the current player's result and the victory countdown. Defeat fails against a victory
      * or secured result; only human and computer players receive the result.
      */
-    private static boolean executeGameEnd(@NotNull ScrTriggerContext context, @NotNull RunningTrigger record, TriggerDefinition.@NotNull Action action) {
+    private static boolean executeGameEnd(@NotNull ScrTriggerContext context,
+                                          @NotNull ScrRunningTrigger record,
+                                          TriggerDefinition.@NotNull Action action) {
         int result = action.getType() == TriggerActionIds.VICTORY ? TriggerPlayerResults.VICTORY : TriggerPlayerResults.DEFEAT;
 
         return context.endGame(context.currentPlayer, result);
@@ -300,7 +306,7 @@ final class TriggerActionsUtils {
      * Executes Preserve Trigger.
      */
     private static boolean executePreserveTrigger(@NotNull ScrTriggerContext context,
-                                                  @NotNull RunningTrigger record,
+                                                  @NotNull ScrRunningTrigger record,
                                                   TriggerDefinition.@NotNull Action action) {
         record.executionFlags |= TriggerFlags.EXECUTION_PRESERVE;
 
@@ -310,7 +316,9 @@ final class TriggerActionsUtils {
     /**
      * Executes Set Deaths through the player selector ({@link ExtendedDeathsUtils#setDeaths}).
      */
-    private static boolean executeSetDeaths(@NotNull ScrTriggerContext context, @NotNull RunningTrigger record, TriggerDefinition.@NotNull Action action) {
+    private static boolean executeSetDeaths(@NotNull ScrTriggerContext context,
+                                            @NotNull ScrRunningTrigger record,
+                                            TriggerDefinition.@NotNull Action action) {
         ExtendedDeathsUtils.setDeaths(context,
                                       action.getPlayerSelector(),
                                       action.getUnitType() & WORD_MASK,
@@ -324,7 +332,9 @@ final class TriggerActionsUtils {
      * Executes Wait: a player already waiting fails; a started wait resumes by clearing its started bit; a record that
      * ignores interface actions skips the wait; otherwise the wait starts and the action fails until it expires.
      */
-    private static boolean executeWait(@NotNull ScrTriggerContext context, @NotNull RunningTrigger record, TriggerDefinition.@NotNull Action action) {
+    private static boolean executeWait(@NotNull ScrTriggerContext context,
+                                       @NotNull ScrRunningTrigger record,
+                                       TriggerDefinition.@NotNull Action action) {
         int player = context.currentPlayer;
         long started = 1L << record.currentActionIndex;
 
@@ -353,7 +363,9 @@ final class TriggerActionsUtils {
      * Executes Play WAV: unless the record ignores interface actions, the sound file named by the map string ({@link #readSoundPath}) plays
      * ({@link ScrTriggerContext#playSound(int, byte[])}). It always succeeds.
      */
-    private static boolean executePlayWav(@NotNull ScrTriggerContext context, @NotNull RunningTrigger record, TriggerDefinition.@NotNull Action action) {
+    private static boolean executePlayWav(@NotNull ScrTriggerContext context,
+                                          @NotNull ScrRunningTrigger record,
+                                          TriggerDefinition.@NotNull Action action) {
         if (action.getSoundIndex() != 0 && (record.executionFlags & TriggerFlags.EXECUTION_IGNORE_INTERFACE_ACTIONS) == 0) {
             context.playSound(context.currentPlayer, action.getSoundIndex(), readSoundPath(context, action.getSoundIndex()));
         }
@@ -381,7 +393,7 @@ final class TriggerActionsUtils {
      * action forces it, unless the record ignores interface actions. It always succeeds.
      */
     private static boolean executeDisplayTextMessage(@NotNull ScrTriggerContext context,
-                                                     @NotNull RunningTrigger record,
+                                                     @NotNull ScrRunningTrigger record,
                                                      TriggerDefinition.@NotNull Action action) {
         int player = context.currentPlayer;
 
@@ -404,7 +416,9 @@ final class TriggerActionsUtils {
      * actions. Pausing sets the game-paused state and marks the record so that its completion resumes the game; menus and
      * screen state are presentation. Both always succeed.
      */
-    private static boolean executePauseGame(@NotNull ScrTriggerContext context, @NotNull RunningTrigger record, TriggerDefinition.@NotNull Action action) {
+    private static boolean executePauseGame(@NotNull ScrTriggerContext context,
+                                            @NotNull ScrRunningTrigger record,
+                                            TriggerDefinition.@NotNull Action action) {
         if (canChangePauseState(context, record, action.getType() == TriggerActionIds.PAUSE_GAME)) {
             if (action.getType() == TriggerActionIds.PAUSE_GAME) {
                 record.executionFlags |= TriggerFlags.EXECUTION_PAUSED_GAME;
@@ -425,7 +439,7 @@ final class TriggerActionsUtils {
      * local player's camera scroll starts and every owner waits without expiry.
      */
     private static boolean executeCenterView(@NotNull ScrTriggerContext context,
-                                             @NotNull RunningTrigger record,
+                                             @NotNull ScrRunningTrigger record,
                                              TriggerDefinition.@NotNull Action action) {
         int player = context.currentPlayer;
         int playerType = context.getPlayerType(player);
@@ -493,7 +507,7 @@ final class TriggerActionsUtils {
      * @throws IllegalStateException         if the speaking unit has no sprite
      */
     private static boolean executeTransmission(@NotNull ScrTriggerContext context,
-                                               @NotNull RunningTrigger record,
+                                               @NotNull ScrRunningTrigger record,
                                                TriggerDefinition.@NotNull Action action) {
         int player = context.currentPlayer;
 
@@ -570,7 +584,7 @@ final class TriggerActionsUtils {
      * @throws UnsupportedOperationException if the address space does not represent the DWORD of a player past 11
      */
     private static boolean executeSetMissionObjectives(@NotNull ScrTriggerContext context,
-                                                       @NotNull RunningTrigger record,
+                                                       @NotNull ScrRunningTrigger record,
                                                        TriggerDefinition.@NotNull Action action) {
         context.setMissionObjectives(context.currentPlayer, action.getStringIndex());
 
@@ -584,7 +598,9 @@ final class TriggerActionsUtils {
      *
      * @throws UnsupportedOperationException if the switch is randomized and the evaluation runs without a world
      */
-    private static boolean executeSetSwitch(@NotNull ScrTriggerContext context, @NotNull RunningTrigger record, TriggerDefinition.@NotNull Action action) {
+    private static boolean executeSetSwitch(@NotNull ScrTriggerContext context,
+                                            @NotNull ScrRunningTrigger record,
+                                            TriggerDefinition.@NotNull Action action) {
         int index = action.getSecondaryOperand();
 
         if (Integer.compareUnsigned(index, ScrTriggerContext.SWITCH_COUNT) >= 0) {
@@ -614,7 +630,7 @@ final class TriggerActionsUtils {
      * @throws UnsupportedOperationException if the script runs without the shared computer script pool
      */
     private static boolean executeRunAiScript(@NotNull ScrTriggerContext context,
-                                              @NotNull RunningTrigger record,
+                                              @NotNull ScrRunningTrigger record,
                                               TriggerDefinition.@NotNull Action action) {
         context.runAiScript(context.currentPlayer, action.getSecondaryOperand());
 
@@ -627,7 +643,7 @@ final class TriggerActionsUtils {
      * local wait as a Transmission's does. It always succeeds.
      */
     private static boolean executeTalkingPortrait(@NotNull ScrTriggerContext context,
-                                                  @NotNull RunningTrigger record,
+                                                  @NotNull ScrRunningTrigger record,
                                                   TriggerDefinition.@NotNull Action action) {
         if ((record.executionFlags & TriggerFlags.EXECUTION_IGNORE_INTERFACE_ACTIONS) == 0) {
             context.showTalkingPortrait(context.currentPlayer, action.getUnitType(), action.getDuration());
@@ -641,7 +657,7 @@ final class TriggerActionsUtils {
      * machine; the event consumer applies the local-player test.
      */
     private static boolean executeMuteUnitSpeech(@NotNull ScrTriggerContext context,
-                                                 @NotNull RunningTrigger record,
+                                                 @NotNull ScrRunningTrigger record,
                                                  TriggerDefinition.@NotNull Action action) {
         if ((record.executionFlags & TriggerFlags.EXECUTION_IGNORE_INTERFACE_ACTIONS) == 0) {
             context.setUnitSpeechMuted(context.currentPlayer, true);
@@ -654,7 +670,7 @@ final class TriggerActionsUtils {
      * Executes Unmute Unit Speech: the local player unmutes unit speech.
      */
     private static boolean executeUnmuteUnitSpeech(@NotNull ScrTriggerContext context,
-                                                   @NotNull RunningTrigger record,
+                                                   @NotNull ScrRunningTrigger record,
                                                    TriggerDefinition.@NotNull Action action) {
         context.setUnitSpeechMuted(context.currentPlayer, false);
 
@@ -668,7 +684,7 @@ final class TriggerActionsUtils {
      * @throws UnsupportedOperationException if the script runs without the shared computer script pool
      */
     private static boolean executeRunAiScriptAtLocation(@NotNull ScrTriggerContext context,
-                                                        @NotNull RunningTrigger record,
+                                                        @NotNull ScrRunningTrigger record,
                                                         TriggerDefinition.@NotNull Action action) {
         int locationByte = action.getLocation() & BYTE_MASK;
 
@@ -686,7 +702,7 @@ final class TriggerActionsUtils {
      * nothing.
      */
     private static boolean executeSetResources(@NotNull ScrTriggerContext context,
-                                               @NotNull RunningTrigger record,
+                                               @NotNull ScrRunningTrigger record,
                                                TriggerDefinition.@NotNull Action action) {
         int modifier = action.getModifier();
 
@@ -719,7 +735,7 @@ final class TriggerActionsUtils {
      * @throws UnsupportedOperationException if the evaluation runs without a world
      */
     private static boolean executeUnitRemoval(@NotNull ScrTriggerContext context,
-                                              @NotNull RunningTrigger record,
+                                              @NotNull ScrRunningTrigger record,
                                               TriggerDefinition.@NotNull Action action) {
         boolean remove = action.getType() >= TriggerActionIds.REMOVE_UNIT;
         boolean atLocation = action.getType() == TriggerActionIds.KILL_UNIT_AT_LOCATION ||
@@ -768,7 +784,7 @@ final class TriggerActionsUtils {
      * @throws UnsupportedOperationException if the evaluation runs without a world
      */
     private static boolean executeMoveLocation(@NotNull ScrTriggerContext context,
-                                               @NotNull RunningTrigger record,
+                                               @NotNull ScrRunningTrigger record,
                                                TriggerDefinition.@NotNull Action action) {
         int sourceByte = action.getLocation() & BYTE_MASK;
         int destination = action.getSecondaryOperand();
@@ -802,7 +818,7 @@ final class TriggerActionsUtils {
      * Executes Set Countdown Timer ({@link ScrTriggerContext#modifyCountdownTimer}).
      */
     private static boolean executeSetCountdownTimer(@NotNull ScrTriggerContext context,
-                                                    @NotNull RunningTrigger record,
+                                                    @NotNull ScrRunningTrigger record,
                                                     TriggerDefinition.@NotNull Action action) {
         context.modifyCountdownTimer(action.getModifier(), action.getDuration());
 
@@ -813,7 +829,7 @@ final class TriggerActionsUtils {
      * Executes Pause Timer and Unpause Timer: the countdown pause state.
      */
     private static boolean executePauseTimer(@NotNull ScrTriggerContext context,
-                                             @NotNull RunningTrigger record,
+                                             @NotNull ScrRunningTrigger record,
                                              TriggerDefinition.@NotNull Action action) {
         context.setCountdownPaused(action.getType() == TriggerActionIds.PAUSE_TIMER);
 
@@ -825,7 +841,7 @@ final class TriggerActionsUtils {
      * actions. It always succeeds.
      */
     private static boolean executeMinimapPing(@NotNull ScrTriggerContext context,
-                                              @NotNull RunningTrigger record,
+                                              @NotNull ScrRunningTrigger record,
                                               TriggerDefinition.@NotNull Action action) {
         if ((action.getLocation() & BYTE_MASK) == 0 || (record.executionFlags & TriggerFlags.EXECUTION_IGNORE_INTERFACE_ACTIONS) != 0) {
             return true;
@@ -846,7 +862,7 @@ final class TriggerActionsUtils {
      * @throws NullPointerException          if the world was built without game data
      */
     private static boolean executeSetInvincibility(@NotNull ScrTriggerContext context,
-                                                   @NotNull RunningTrigger record,
+                                                   @NotNull ScrRunningTrigger record,
                                                    TriggerDefinition.@NotNull Action action) {
         int locationByte = action.getLocation() & BYTE_MASK;
 
@@ -891,7 +907,9 @@ final class TriggerActionsUtils {
      * Executes Draw: fails against a victory or secured result; otherwise human and computer players receive the draw
      * result and the victory countdown is set as for Victory.
      */
-    private static boolean executeDraw(@NotNull ScrTriggerContext context, @NotNull RunningTrigger record, TriggerDefinition.@NotNull Action action) {
+    private static boolean executeDraw(@NotNull ScrTriggerContext context,
+                                       @NotNull ScrRunningTrigger record,
+                                       TriggerDefinition.@NotNull Action action) {
         return context.endGame(context.currentPlayer, TriggerPlayerResults.DRAW);
     }
 
@@ -899,7 +917,9 @@ final class TriggerActionsUtils {
      * Executes Set Score: the set, add and subtract modifiers through the player selector for players below {@code 8} and
      * the score types; other modifiers do nothing.
      */
-    private static boolean executeSetScore(@NotNull ScrTriggerContext context, @NotNull RunningTrigger record, TriggerDefinition.@NotNull Action action) {
+    private static boolean executeSetScore(@NotNull ScrTriggerContext context,
+                                           @NotNull ScrRunningTrigger record,
+                                           TriggerDefinition.@NotNull Action action) {
         int modifier = action.getModifier();
 
         if (!TriggerModifiers.isNumericModifier(modifier)) {
@@ -926,7 +946,7 @@ final class TriggerActionsUtils {
      * the others store type, location, unit WORD, goal and string.
      */
     private static boolean executeLeaderboard(@NotNull ScrTriggerContext context,
-                                              @NotNull RunningTrigger record,
+                                              @NotNull ScrRunningTrigger record,
                                               TriggerDefinition.@NotNull Action action) {
         int type = action.getType();
 
@@ -964,7 +984,7 @@ final class TriggerActionsUtils {
      * @throws UnsupportedOperationException if the evaluation runs without a world
      */
     private static boolean executeCreateUnit(@NotNull ScrTriggerContext context,
-                                             @NotNull RunningTrigger record,
+                                             @NotNull ScrRunningTrigger record,
                                              TriggerDefinition.@NotNull Action action) {
         int locationByte = action.getLocation() & BYTE_MASK;
 
@@ -1020,7 +1040,9 @@ final class TriggerActionsUtils {
      * @throws IllegalStateException         if the terrain tileset cannot be read
      * @throws NullPointerException          if the world was built without game data
      */
-    private static boolean executeOrder(@NotNull ScrTriggerContext context, @NotNull RunningTrigger record, TriggerDefinition.@NotNull Action action) {
+    private static boolean executeOrder(@NotNull ScrTriggerContext context,
+                                        @NotNull ScrRunningTrigger record,
+                                        TriggerDefinition.@NotNull Action action) {
         int sourceByte = action.getLocation() & BYTE_MASK;
         int destination = action.getSecondaryOperand();
 
@@ -1064,7 +1086,7 @@ final class TriggerActionsUtils {
      * @throws UnsupportedOperationException if the evaluation runs without a world
      */
     private static boolean executeSetDoodadState(@NotNull ScrTriggerContext context,
-                                                 @NotNull RunningTrigger record,
+                                                 @NotNull ScrRunningTrigger record,
                                                  TriggerDefinition.@NotNull Action action) {
         int locationByte = action.getLocation() & BYTE_MASK;
 
@@ -1101,7 +1123,7 @@ final class TriggerActionsUtils {
      * @throws NullPointerException          if the world was built without game data
      */
     private static boolean executeUnitModification(@NotNull ScrTriggerContext context,
-                                                   @NotNull RunningTrigger record,
+                                                   @NotNull ScrRunningTrigger record,
                                                    TriggerDefinition.@NotNull Action action) {
         int locationByte = action.getLocation() & BYTE_MASK;
 
@@ -1164,7 +1186,9 @@ final class TriggerActionsUtils {
      * @throws IllegalStateException         if the terrain tileset cannot be read
      * @throws NullPointerException          if the world was built without game data
      */
-    private static boolean executeMoveUnit(@NotNull ScrTriggerContext context, @NotNull RunningTrigger record, TriggerDefinition.@NotNull Action action) {
+    private static boolean executeMoveUnit(@NotNull ScrTriggerContext context,
+                                           @NotNull ScrRunningTrigger record,
+                                           TriggerDefinition.@NotNull Action action) {
         int sourceByte = action.getLocation() & BYTE_MASK;
         int destination = action.getSecondaryOperand();
 
@@ -1214,7 +1238,9 @@ final class TriggerActionsUtils {
     /**
      * Executes Comment, which always succeeds.
      */
-    private static boolean executeComment(@NotNull ScrTriggerContext context, @NotNull RunningTrigger record, TriggerDefinition.@NotNull Action action) {
+    private static boolean executeComment(@NotNull ScrTriggerContext context,
+                                          @NotNull ScrRunningTrigger record,
+                                          TriggerDefinition.@NotNull Action action) {
         return true;
     }
 
@@ -1227,7 +1253,7 @@ final class TriggerActionsUtils {
      * @throws UnsupportedOperationException if the evaluation runs without a world
      */
     private static boolean executeSetAllianceStatus(@NotNull ScrTriggerContext context,
-                                                    @NotNull RunningTrigger record,
+                                                    @NotNull ScrRunningTrigger record,
                                                     TriggerDefinition.@NotNull Action action) {
         int player = context.currentPlayer;
         Game world = ScrTriggerSystem.requireWorld(context, "Set Alliance Status");
@@ -1262,7 +1288,7 @@ final class TriggerActionsUtils {
      * excludes them and the toggle modifier toggles; other modifiers do nothing.
      */
     private static boolean executeLeaderboardComputerPlayers(@NotNull ScrTriggerContext context,
-                                                             @NotNull RunningTrigger record,
+                                                             @NotNull ScrRunningTrigger record,
                                                              TriggerDefinition.@NotNull Action action) {
         switch (action.getModifier()) {
             case TriggerModifiers.SET -> context.setLeaderboardComputersIncluded(true);
@@ -1279,7 +1305,7 @@ final class TriggerActionsUtils {
      * Executes Set Next Scenario: a nonzero string index names the scenario that the campaign flow loads after victory.
      */
     private static boolean executeSetNextScenario(@NotNull ScrTriggerContext context,
-                                                  @NotNull RunningTrigger record,
+                                                  @NotNull ScrRunningTrigger record,
                                                   TriggerDefinition.@NotNull Action action) {
         if ((action.getStringIndex() & WORD_MASK) != 0) {
             context.nextScenarioString = action.getStringIndex() & WORD_MASK;
@@ -1292,7 +1318,9 @@ final class TriggerActionsUtils {
      * Executes Disable Debug Mode and Enable Debug Mode: disable sets {@link TriggerFlags#EXECUTION_WAIT_SKIPPING_DISABLED}
      * on the current record, enable clears it.
      */
-    private static boolean executeDebugMode(@NotNull ScrTriggerContext context, @NotNull RunningTrigger record, TriggerDefinition.@NotNull Action action) {
+    private static boolean executeDebugMode(@NotNull ScrTriggerContext context,
+                                            @NotNull ScrRunningTrigger record,
+                                            TriggerDefinition.@NotNull Action action) {
         if (action.getType() == TriggerActionIds.DISABLE_DEBUG_MODE) {
             record.executionFlags |= TriggerFlags.EXECUTION_WAIT_SKIPPING_DISABLED;
         } else {
@@ -1312,7 +1340,7 @@ final class TriggerActionsUtils {
      * @param pause   {@code true} for Pause Game, {@code false} for Unpause Game
      * @return {@code true} if the handler would pause or resume the game loop, {@code false} otherwise
      */
-    private static boolean canChangePauseState(@NotNull ScrTriggerContext context, @NotNull RunningTrigger record, boolean pause) {
+    private static boolean canChangePauseState(@NotNull ScrTriggerContext context, @NotNull ScrRunningTrigger record, boolean pause) {
         if (!canChangePauseState(context, pause)) {
             return false;
         }
@@ -1376,7 +1404,7 @@ final class TriggerActionsUtils {
      * Applies the resuming half of Unpause Game: the current record loses {@link TriggerFlags#EXECUTION_PAUSED_GAME}, the
      * trigger pause and the game-paused state clear; the camera recentering and menu restore are presentation.
      */
-    private static void resumeGame(@NotNull ScrTriggerContext context, @NotNull RunningTrigger record) {
+    private static void resumeGame(@NotNull ScrTriggerContext context, @NotNull ScrRunningTrigger record) {
         record.executionFlags &= ~TriggerFlags.EXECUTION_PAUSED_GAME;
 
         resumeGame(context);
