@@ -1,7 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
 import org.fogofwarlabs.sc4j.engine.client.host.HostWindow;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
@@ -51,8 +50,8 @@ import java.util.Map;
 import java.util.function.Supplier;
 
 /**
- * Owns the installation, renderer, fonts, cursor and shared resource caches for the client run. Creation and use require the window's OpenGL
- * context.
+ * Owns the renderer, fonts, cursor and shared resource caches for the client run over an opened installation, which it reads and leaves open:
+ * whoever opened the installation closes it. Creation and use require the window's OpenGL context.
  */
 public final class ClientContext implements AutoCloseable {
     /**
@@ -75,16 +74,14 @@ public final class ClientContext implements AutoCloseable {
      */
     private static final int GLOBAL_RANDOM_DISABLED = 0;
 
-    private static final @NotNull Logger LOGGER = Logger.of(ClientContext.class);
-
     /**
      * Creates a {@link ClientContext} instance with the acquired client resources, the run's Beacon.Link, its text presenter and its release
-     * status. The context closes the installation when it is closed or when the creation fails; the audio's mixer stays its owner's.
+     * status. The installation and the audio's mixer stay their owners': the context closes neither, also when the creation fails.
      *
      * @param platform      the client platform the client runs on
      * @param device        the graphics device of the client window, which the interface renderer draws with
      * @param installLayout the selected client directories
-     * @param installation  the opened StarCraft: Remastered installation
+     * @param installation  the opened StarCraft: Remastered installation, which stays open until its opener closes it
      * @param locale        the text locale, for example {@code koKR}
      * @param layers        the client's layer stack, which holds the open dialogs
      * @param surface       supplies the client's surface of the last frame, or {@code null} before the first frame, whose logical units the
@@ -129,8 +126,6 @@ public final class ClientContext implements AutoCloseable {
             if (renderer != null) {
                 renderer.close();
             }
-
-            installation.close();
 
             throw exception;
         }
@@ -404,6 +399,106 @@ public final class ClientContext implements AutoCloseable {
     }
 
     /**
+     * @return the shared interface timer list for menus and in-game dialogs
+     */
+    public @NotNull InterfaceTimers getTimers() {
+        return this.timers;
+    }
+
+    /**
+     * @return the shared cache of classic dialog sheet frame offsets and metric sizes
+     */
+    public @NotNull SheetFrameRecords getSheetFrameRecords() {
+        return this.sheetFrameRecords;
+    }
+
+    /**
+     * @return the client platform the client runs on: its audio, video decoder and host clock
+     */
+    public @NotNull ClientPlatform getPlatform() {
+        return this.platform;
+    }
+
+    /**
+     * @return the client window, or {@code null} while it does not exist
+     */
+    public @Nullable HostWindow getWindow() {
+        return this.window;
+    }
+
+    /**
+     * Sets the client window whose clipboard and focus the screens use.
+     *
+     * @param window the client window, or {@code null} while it does not exist
+     */
+    public void setWindow(@Nullable HostWindow window) {
+        this.window = window;
+    }
+
+    /**
+     * @return the system clipboard of the client window; without the window it holds nothing
+     */
+    public @NotNull TextClipboard getClipboard() {
+        return this.clipboard;
+    }
+
+    /**
+     * @return the client audio, or {@code null} if the client plays no sound
+     */
+    public @Nullable ClientAudio getAudio() {
+        return this.audio;
+    }
+
+    /**
+     * @return the music of the glue screens and the games
+     */
+    public @NotNull Music getMusic() {
+        return this.music;
+    }
+
+    /**
+     * @return the game music rotation of this client process, which every non-campaign game start advances
+     */
+    public @NotNull MusicRotation getMusicRotation() {
+        return this.musicRotation;
+    }
+
+    /**
+     * @return the generator that retains the last game state between games
+     */
+    public @NotNull LcgRandom getGlobalRandom() {
+        return this.globalRandom;
+    }
+
+    /**
+     * @return the HD image set of the selected graphics, or {@code null} with the classic graphics
+     */
+    public @Nullable HdImageSet getHdImages() {
+        return this.hdImages;
+    }
+
+    /**
+     * Sets the HD image set (a graphics change): the previous set and the tileset assets built on it are released.
+     *
+     * @param images the new image set, or {@code null} for the classic graphics
+     */
+    public void setHdImages(@Nullable HdImageSet images) {
+        if (this.hdImages == images) {
+            return;
+        }
+
+        this.hdTilesetAssets = null;
+        this.hdTileset       = NO_HD_TILESET;
+
+        if (this.hdImages != null) {
+            this.hdImages.close();
+        }
+
+        this.hdImages = images;
+    }
+
+
+    /**
      * Places the space of the glue's dialogs where the glue's canvas shows its interface pixels in the window ({@link DialogSpaceUtils#place}); the
      * glue places it whenever it places its canvas.
      *
@@ -516,104 +611,6 @@ public final class ClientContext implements AutoCloseable {
                 dialog.moveToAnchor();
             }
         }
-    }
-
-    /**
-     * @return the shared interface timer list for menus and in-game dialogs
-     */
-    public @NotNull InterfaceTimers getTimers() {
-        return this.timers;
-    }
-    /**
-     * @return the shared cache of classic dialog sheet frame offsets and metric sizes
-     */
-    public @NotNull SheetFrameRecords getSheetFrameRecords() {
-        return this.sheetFrameRecords;
-    }
-
-    /**
-     * @return the client platform the client runs on: its audio, video decoder and host clock
-     */
-    public @NotNull ClientPlatform getPlatform() {
-        return this.platform;
-    }
-
-    /**
-     * @return the client window, or {@code null} while it does not exist
-     */
-    public @Nullable HostWindow getWindow() {
-        return this.window;
-    }
-
-    /**
-     * Sets the client window whose clipboard and focus the screens use.
-     *
-     * @param window the client window, or {@code null} while it does not exist
-     */
-    public void setWindow(@Nullable HostWindow window) {
-        this.window = window;
-    }
-
-    /**
-     * @return the system clipboard of the client window; without the window it holds nothing
-     */
-    public @NotNull TextClipboard getClipboard() {
-        return this.clipboard;
-    }
-
-    /**
-     * @return the client audio, or {@code null} if the client plays no sound
-     */
-    public @Nullable ClientAudio getAudio() {
-        return this.audio;
-    }
-
-    /**
-     * @return the music of the glue screens and the games
-     */
-    public @NotNull Music getMusic() {
-        return this.music;
-    }
-
-    /**
-     * @return the game music rotation of this client process, which every non-campaign game start advances
-     */
-    public @NotNull MusicRotation getMusicRotation() {
-        return this.musicRotation;
-    }
-
-    /**
-     * @return the generator that retains the last game state between games
-     */
-    public @NotNull LcgRandom getGlobalRandom() {
-        return this.globalRandom;
-    }
-
-    /**
-     * @return the HD image set of the selected graphics, or {@code null} with the classic graphics
-     */
-    public @Nullable HdImageSet getHdImages() {
-        return this.hdImages;
-    }
-
-    /**
-     * Sets the HD image set (a graphics change): the previous set and the tileset assets built on it are released.
-     *
-     * @param images the new image set, or {@code null} for the classic graphics
-     */
-    public void setHdImages(@Nullable HdImageSet images) {
-        if (this.hdImages == images) {
-            return;
-        }
-
-        this.hdTilesetAssets = null;
-        this.hdTileset       = NO_HD_TILESET;
-
-        if (this.hdImages != null) {
-            this.hdImages.close();
-        }
-
-        this.hdImages = images;
     }
 
 
@@ -842,8 +839,8 @@ public final class ClientContext implements AutoCloseable {
      *         <p>
      *         However, implementers of this interface are strongly encouraged
      *         to make their {@code close} methods idempotent.
-     * @implSpec Closes the music, image set, cursor, fonts, renderer and installation (its data and storage) in their existing order; the audio's
-     *         mixer stays its owner's. Earlier close failures propagate and prevent subsequent cleanup; a storage close failure is logged.
+     * @implSpec Closes the music, image set, cursor, fonts and renderer in their existing order; the installation and the audio's mixer stay
+     *         their owners'. Earlier close failures propagate and prevent subsequent cleanup.
      */
     @Override
     public void close() {
@@ -854,11 +851,5 @@ public final class ClientContext implements AutoCloseable {
         this.glueFonts.close();
         this.gameFonts.close();
         this.interfaceRenderer.close();
-
-        try {
-            this.installation.close();
-        } catch (RuntimeException exception) {
-            LOGGER.warning("CLIENT STORAGE CLOSE FAILED: " + exception.getMessage());
-        }
     }
 }

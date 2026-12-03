@@ -190,6 +190,7 @@ public final class BeaconLinkGlueScenario implements AutoCloseable {
     private final @NotNull Texture colorTexture;
     private final @NotNull RenderTarget target;
     private final @NotNull RecordingBeaconLink beaconLink;
+    private final @NotNull ScrInstallation installation;
     private final @NotNull AudioMixer mixer;
     private final @NotNull ClientContext client;
     private final @NotNull GlueInterface glue;
@@ -212,12 +213,13 @@ public final class BeaconLinkGlueScenario implements AutoCloseable {
         InstallLayout layout = ClientLaunchScenario.createLayout(root);
         GlueFolders folders = new GlueFolders(layout.getCharacterDirectory(), layout.getMapDirectory(), layout.getReplayDirectory(),
                                               layout.getSaveDirectory(), layout.getRecentMapsFile());
-        this.mixer = new AudioMixer(new SilentAudioDevice(System::nanoTime));
+        this.installation = ScrInstallation.open(ExternalInput.INSTALLATION.getPath());
+        this.mixer        = new AudioMixer(new SilentAudioDevice(System::nanoTime));
 
         try {
             this.client = ClientContext.open(platform, device,
                                              layout,
-                                             ScrInstallation.open(ExternalInput.INSTALLATION.getPath()),
+                                             this.installation,
                                              locale,
                                              new UiLayerStack(), () -> null,
                                              new ClientAudio(this.mixer, platform.getSoundDecoder(), new SoundSettings()),
@@ -226,6 +228,7 @@ public final class BeaconLinkGlueScenario implements AutoCloseable {
                                              releaseStatus);
         } catch (IOException | RuntimeException exception) {
             this.mixer.close();
+            this.installation.close();
 
             throw exception;
         }
@@ -235,6 +238,7 @@ public final class BeaconLinkGlueScenario implements AutoCloseable {
         } catch (IOException | RuntimeException exception) {
             this.client.close();
             this.mixer.close();
+            this.installation.close();
 
             throw exception;
         }
@@ -406,7 +410,7 @@ public final class BeaconLinkGlueScenario implements AutoCloseable {
     }
 
     /**
-     * Closes the glue, the client resources, the audio mixer, the render target and the host.
+     * Closes the glue, the client resources, the audio mixer, the installation, the render target and the host.
      */
     @Override
     public void close() {
@@ -414,6 +418,7 @@ public final class BeaconLinkGlueScenario implements AutoCloseable {
                 this.glue::close,
                 this.client::close,
                 this.mixer::close,
+                this.installation::close,
                 this.target::close,
                 this.colorTexture::close,
                 this.host::close

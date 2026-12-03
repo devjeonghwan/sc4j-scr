@@ -20,6 +20,7 @@ import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
 import org.fogofwarlabs.sc4j.scr.client.configuration.InstallLayout;
 import org.fogofwarlabs.sc4j.scr.client.configuration.ScrLaunchOptions;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrTextPresenter;
+import org.fogofwarlabs.sc4j.scr.client.ui.dialog.InputMethod;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -41,7 +42,7 @@ public final class ScrClientScene implements ClientScene {
      * {@code --data} and {@code --locale} the request does not give.
      *
      * @param client        the engine client
-     * @param installation  the opened StarCraft: Remastered installation of the mod's settings, which the client context reads and closes
+     * @param installation  the opened StarCraft: Remastered installation of the mod's settings, which the client reads and the mod closes
      * @param locale        the installed locale the mod chose
      * @param textPresenter how the client shows map texts and the texts of other players
      * @param build         the run's build identity, which the desync dumps of network games name
@@ -169,6 +170,21 @@ public final class ScrClientScene implements ClientScene {
         this.main.handleInput(event);
 
         return true;
+    }
+
+    /**
+     * Returns whether an edit control of the scene has the focus, for example a focused text input of its layer ({@link
+     * org.fogofwarlabs.sc4j.engine.client.ui.UiLayer#isTakingText}): while it does, the client enables the window's input method and hands the
+     * scene the composition events ({@link org.fogofwarlabs.sc4j.engine.client.input.InputEvent#isCompositionEvent}). The default is
+     * {@code false}: keys reach the scene as plain keys and typed characters.
+     *
+     * @return {@code true} if the scene takes composed text, {@code false} otherwise
+     * @implSpec Whether an SC:R edit control takes text ({@link InputMethod#isTakingText}). The SC:R client takes the compositions through its own
+     *         listener of the window's input method ({@link InputMethod#install}), so the client only keeps the input method on meanwhile.
+     */
+    @Override
+    public boolean isTakingText() {
+        return InputMethod.isTakingText();
     }
 
     /**

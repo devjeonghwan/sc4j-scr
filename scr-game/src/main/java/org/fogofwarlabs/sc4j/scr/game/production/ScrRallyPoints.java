@@ -19,9 +19,10 @@ import org.jetbrains.annotations.Nullable;
  * The SC:R rally points ({@link RallyPoints}) over the native rally fields of a producer: its rally position and rally target unit
  * ({@link Unit#getRallyPositionX()}, {@link Unit#getRallyTargetUnit()}). A producer of a type with the rally trait has a rally point when its
  * rally position is set and its rally target is not the producer itself, as the native rally order of a made unit reads it
- * ({@link UnitRally#issueRallyOrder}). Setting a point is the native rally-to-point order of one producer, checked by the native order rules
- * with the point as its target, so a point outside the map is refused; clearing it restores the fields of a new unit. A made unit goes to the
- * rally point by the native rally order.
+ * ({@link UnitRally#hasRallyPoint}). Setting a point is the native rally-to-point order of one producer, checked by the native order rules
+ * with the point as its target, so a point outside the map is refused; setting a unit is the native rally-to-unit order, which keeps the unit and
+ * its position; clearing it restores the fields of a new unit. A made unit goes to the rally point by the native rally order. A rally target
+ * that leaves the game leaves its last position as the rally point (the native unit removal).
  */
 public final class ScrRallyPoints implements RallyPoints {
     private final @NotNull MutableOrderTarget target;
@@ -63,14 +64,29 @@ public final class ScrRallyPoints implements RallyPoints {
     public boolean getRallyPoint(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit producer, @NotNull MutablePoint point) {
         Unit scrProducer = Unit.of(producer);
 
-        if (!this.requireGame().requireGameData().getUnitTypes().isRallyProducer(scrProducer.getUnitId()) ||
-            scrProducer.getRallyTargetUnit() == scrProducer || scrProducer.getRallyPositionX() == 0) {
+        if (!this.requireGame().getUnitRally().hasRallyPoint(scrProducer)) {
             return false;
         }
 
         point.set(scrProducer.getRallyPositionX(), scrProducer.getRallyPositionY());
 
         return true;
+    }
+
+    /**
+     * Finds the unit a producer's rally point targets: its native rally target unit.
+     *
+     * @param producer the producing unit
+     * @return the target unit, or {@code null} if the producer has no rally point, a point rally point or a target that left the game
+     * @throws IllegalArgumentException if the producer is not an SC:R unit
+     * @throws IllegalStateException    if the system is not attached
+     * @throws NullPointerException     if the world was built without game data
+     */
+    @Override
+    public org.fogofwarlabs.sc4j.engine.entity.@Nullable Unit findRallyTarget(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit producer) {
+        Unit scrProducer = Unit.of(producer);
+
+        return this.requireGame().getUnitRally().hasRallyPoint(scrProducer) ? scrProducer.getRallyTargetUnit() : null;
     }
 
 
@@ -87,7 +103,7 @@ public final class ScrRallyPoints implements RallyPoints {
      */
     @Override
     public @NotNull ActionVerdict checkRallyPoint(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit producer) {
-        return this.checkRallyPoint(producer, OrderTarget.NONE);
+        return this.checkRallyPoint(producer, ScrOrders.get(ScrOrderIds.RALLY_POINT_TILE), OrderTarget.NONE);
     }
 
     /**
@@ -105,7 +121,7 @@ public final class ScrRallyPoints implements RallyPoints {
      */
     @Override
     public @NotNull ActionVerdict setRallyPoint(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit producer, int x, int y) {
-        ActionVerdict verdict = this.checkRallyPoint(producer, this.target.setPoint(x, y));
+        ActionVerdict verdict = this.checkRallyPoint(producer, ScrOrders.get(ScrOrderIds.RALLY_POINT_TILE), this.target.setPoint(x, y));
 
         if (!verdict.isAllowed()) {
             return verdict;
@@ -116,6 +132,32 @@ public final class ScrRallyPoints implements RallyPoints {
         scrProducer.setRallyTargetUnit(null);
         scrProducer.setRallyPositionX(x);
         scrProducer.setRallyPositionY(y);
+
+        return verdict;
+    }
+
+    /**
+     * Sets the rally point of a producer to a unit after checking it ({@link #checkRallyPoint}) with the unit as the target of the rally-to-unit
+     * order: the native rally-to-unit order keeps the unit as the rally target unit and its position as the rally position.
+     *
+     * @param producer the producing unit
+     * @param target   the target unit
+     * @return {@link ActionVerdict#ALLOWED} if the rally point was set, else why not, and nothing changed
+     * @throws IllegalArgumentException if a unit is not an SC:R unit
+     * @throws IllegalStateException    if the system is not attached or the target unit has no sprite
+     * @throws NullPointerException     if the world was built without game data
+     */
+    @Override
+    public @NotNull ActionVerdict setRallyTarget(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit producer,
+                                                 org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit target) {
+        Unit scrTarget = Unit.of(target);
+        ActionVerdict verdict = this.checkRallyPoint(producer, ScrOrders.get(ScrOrderIds.RALLY_POINT_UNIT), this.target.setUnit(scrTarget));
+
+        if (!verdict.isAllowed()) {
+            return verdict;
+        }
+
+        this.requireGame().getUnitRally().setRallyTarget(Unit.of(producer), scrTarget);
 
         return verdict;
     }
@@ -155,12 +197,12 @@ public final class ScrRallyPoints implements RallyPoints {
 
 
     /**
-     * Checks the native order rules of the rally-to-point order with a target ({@link ScrOrderSystem#checkOrder}), then the rally trait of the
-     * producer's type.
+     * Checks the native order rules of a rally order with its target ({@link ScrOrderSystem#checkOrder}), then the rally trait of the producer's
+     * type.
      */
-    private @NotNull ActionVerdict checkRallyPoint(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit producer, @NotNull OrderTarget rallyTarget) {
+    private @NotNull ActionVerdict checkRallyPoint(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit producer,
+                                                   @NotNull OrderType rallyOrder, @NotNull OrderTarget rallyTarget) {
         Game attached = this.requireGame();
-        OrderType rallyOrder = ScrOrders.get(ScrOrderIds.RALLY_POINT_TILE);
         ActionVerdict verdict = ScrOrderSystem.of(attached.getEngineGame()).checkOrder(producer, rallyOrder, rallyTarget, false);
 
         if (!verdict.isAllowed()) {

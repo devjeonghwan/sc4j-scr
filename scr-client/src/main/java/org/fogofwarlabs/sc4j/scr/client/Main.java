@@ -631,7 +631,7 @@ public final class Main {
      * @param platform      the client platform the client runs on
      * @param run           the run of the client
      * @param layout        the client's folders in the mod's files
-     * @param installation  the mod's opened installation, which the client context reads and closes
+     * @param installation  the mod's opened installation, which the client reads and the mod closes
      * @param beaconLink    the run's Beacon.Link, or {@code null} if the run offers none
      * @param textPresenter how the client shows map texts and the texts of other players
      * @param build         the run's build identity, which the desync dumps of network games name
@@ -1056,9 +1056,14 @@ public final class Main {
     private boolean seekSequenceEnded;
 
     /**
-     * The mod's opened installation, or {@code null} when the client opens its own from the game directory.
+     * The mod's opened installation, which the mod closes, or {@code null} when the client opens its own from the game directory.
      */
     private final @Nullable ScrInstallation installation;
+    /**
+     * The installation the client opened itself from the game directory with its client resources, which it closes at its end, or {@code null}
+     * before then and with the mod's installation.
+     */
+    private @Nullable ScrInstallation openedInstallation;
     /**
      * The Beacon.Link sessions of the multiplayer screens: the run's Beacon.Link at the nodes of the runtime's command line.
      */
@@ -1441,11 +1446,12 @@ public final class Main {
 
         this.seekSequenceEnded = false;
 
-        this.installation  = installation;
-        this.beaconLink    = new BeaconLinkAccess(beaconLink);
-        this.textPresenter = textPresenter;
-        this.build         = build;
-        this.clientContext = null;
+        this.installation       = installation;
+        this.openedInstallation = null;
+        this.beaconLink         = new BeaconLinkAccess(beaconLink);
+        this.textPresenter      = textPresenter;
+        this.build              = build;
+        this.clientContext      = null;
 
         this.consoleView = null;
 
@@ -2503,6 +2509,7 @@ public final class Main {
                 this.worldSkin::closeClassicScene,
                 this::closeConsole,
                 () -> closeResource(this.clientContext),
+                () -> closeResource(this.openedInstallation),
                 () -> closeResource(this.renderer),
                 () -> closeResource(this.uploadContext),
                 () -> closeResource(this.session)
@@ -2911,6 +2918,10 @@ public final class Main {
                 }
 
                 throw exception;
+            }
+
+            if (opened != this.installation) {
+                this.openedInstallation = opened;
             }
 
             this.clientContext.setWindow(this.hostWindow);

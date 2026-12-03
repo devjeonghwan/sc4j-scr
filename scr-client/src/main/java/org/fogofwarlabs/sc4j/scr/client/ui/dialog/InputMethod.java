@@ -16,6 +16,9 @@ import java.util.Locale;
  * composition with clauses then moves the caret back to its cursor, one without clauses leaves the caret after its text. A refused character
  * rolls the update back and cancels the composition. It also names the input language of the edit control's language mark. Without a bound
  * input method text input stays off and the input language is {@code 0}.
+ * <p>
+ * Text input is on while an edit control takes text ({@link #setTextInput}); an engine client that also turns the window's input method on and
+ * off keeps it on while its scene reports that state ({@link #isTakingText}).
  */
 public final class InputMethod implements TextCompositionListener {
     private static final int INPUT_JAPANESE = 1;
@@ -73,7 +76,13 @@ public final class InputMethod implements TextCompositionListener {
     public static void setTextInput(boolean enabled) {
         InputMethod binding = current;
 
-        if (binding == null || binding.method.isEnabled() == enabled) {
+        if (binding == null) {
+            return;
+        }
+
+        binding.takingText = enabled;
+
+        if (binding.method.isEnabled() == enabled) {
             return;
         }
 
@@ -86,6 +95,16 @@ public final class InputMethod implements TextCompositionListener {
         if (!enabled) {
             binding.resetComposition();
         }
+    }
+
+    /**
+     * @return {@code true} if an edit control takes text, as the last {@link #setTextInput} call set it for the bound input method, {@code false}
+     *         otherwise and without a bound input method
+     */
+    public static boolean isTakingText() {
+        InputMethod binding = current;
+
+        return binding != null && binding.takingText;
     }
 
     /**
@@ -153,6 +172,11 @@ public final class InputMethod implements TextCompositionListener {
     private final @NotNull Sink sink;
 
     /**
+     * Whether an edit control takes text ({@link #setTextInput}).
+     */
+    private boolean takingText;
+
+    /**
      * The shown composition length to delete during the next update.
      */
     private int compositionLength;
@@ -185,6 +209,8 @@ public final class InputMethod implements TextCompositionListener {
     private InputMethod(@NotNull TextInputMethod method, @NotNull Sink sink) {
         this.method = method;
         this.sink   = sink;
+
+        this.takingText = false;
 
         this.compositionLength = 0;
         this.composing         = false;

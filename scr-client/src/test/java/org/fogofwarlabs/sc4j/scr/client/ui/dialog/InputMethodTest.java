@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.engine.client.host.TextComposition;
 import org.fogofwarlabs.sc4j.engine.client.host.TextCompositionListener;
 import org.fogofwarlabs.sc4j.engine.client.host.TextInputMethod;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
+import org.fogofwarlabs.sc4j.engine.client.platform.HeadlessTextInputMethod;
 import org.fogofwarlabs.sc4j.engine.client.ui.model.TextEditKey;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -14,8 +15,8 @@ import org.junit.jupiter.api.Test;
 import java.util.Locale;
 
 /**
- * Checks the input-language mapping of keyboard layout locales, the language marks, the unbound input method and the caret of a composition
- * shown in an edit control.
+ * Checks the input-language mapping of keyboard layout locales, the language marks, the unbound input method, the caret of a composition shown in
+ * an edit control and the edit control's text input state.
  */
 final class InputMethodTest {
 
@@ -213,6 +214,33 @@ final class InputMethodTest {
             Assertions.assertEquals("ab" + KANA, edit.getText());
             Assertions.assertEquals(4, edit.getCaret());
             Assertions.assertNull(InputMethod.getCompositionClause());
+        } finally {
+            InputMethod.install(new NoTextInputMethod(), new EditSink(edit));
+        }
+    }
+
+    @Test
+    void is_taking_text_should_keep_the_edit_control_state_when_the_input_method_is_turned_off() {
+        HeadlessTextInputMethod method = new HeadlessTextInputMethod();
+        EditText edit = createEdit("");
+
+        InputMethod.install(method, new EditSink(edit));
+
+        try {
+            InputMethod.setTextInput(true);
+
+            Assertions.assertTrue(InputMethod.isTakingText());
+            Assertions.assertTrue(method.isEnabled());
+
+            // An engine client turns the input method off while its scene does not report the focused edit control.
+            method.setEnabled(false);
+
+            Assertions.assertTrue(InputMethod.isTakingText());
+
+            InputMethod.setTextInput(false);
+
+            Assertions.assertFalse(InputMethod.isTakingText());
+            Assertions.assertFalse(method.isEnabled());
         } finally {
             InputMethod.install(new NoTextInputMethod(), new EditSink(edit));
         }

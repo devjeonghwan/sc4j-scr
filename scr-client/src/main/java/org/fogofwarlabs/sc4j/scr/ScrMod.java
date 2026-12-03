@@ -207,8 +207,8 @@ public final class ScrMod implements Mod {
     /**
      * Releases what {@link #load} opened, in reverse order.
      *
-     * @implSpec The client application releases its own resources when it returns; the installation (its data, storage and resource provider)
-     *         is closed here.
+     * @implSpec The client application releases its own resources when it returns and leaves the installation open; the installation (its data,
+     *         storage and resource provider) is closed here, by the mod that opened it.
      */
     @Override
     public void close() {

@@ -136,9 +136,10 @@ final class GlueInterfaceTest {
                                                   layout.getSaveDirectory(),
                                                   layout.getRecentMapsFile());
 
-            try (AudioMixer mixer = new AudioMixer(new SilentAudioDevice(System::nanoTime));
+            try (ScrInstallation installation = ScrInstallation.open(installationPath);
+                 AudioMixer mixer = new AudioMixer(new SilentAudioDevice(System::nanoTime));
                  ClientContext client = ClientContext.open(platform, window.getGraphicsDevice(),
-                                                           layout, ScrInstallation.open(installationPath), LOCALE,
+                                                           layout, installation, LOCALE,
                                                            new UiLayerStack(), () -> null,
                                                            createAudio(mixer), BeaconLinkAccess.NONE, ScrTextPresenter.UNCHANGED,
                                                            BeaconLinkGlueScenario.UNKNOWN_RELEASE);

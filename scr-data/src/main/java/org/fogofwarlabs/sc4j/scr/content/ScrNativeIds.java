@@ -26,21 +26,6 @@ public final class ScrNativeIds {
     }
 
     /**
-     * Returns the SC:R unit type id of a registered unit type: the units.dat entry of a native type, the added type's id
-     * ({@link ScrAddedUnitTypes#CONTENT_INDEX_SHIFT}) of a type after the native ones.
-     *
-     * @param content the content that registered the type
-     * @param type    the unit type
-     * @return the SC:R unit type id
-     * @throws IllegalArgumentException if the content did not register the type
-     */
-    public static int toNativeUnit(@NotNull TypeResolver content, @NotNull UnitType type) {
-        int index = content.requireIndex(type);
-
-        return index >= ScrUnits.COUNT ? index + ScrAddedUnitTypes.CONTENT_INDEX_SHIFT : index;
-    }
-
-    /**
      * Converts a units.dat entry to the stored value of a unit type reference of an engine table.
      *
      * @param nativeId the units.dat entry, {@link ScrUnits#NATIVE_NONE} for none

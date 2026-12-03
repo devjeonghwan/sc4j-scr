@@ -25,9 +25,8 @@ import org.fogofwarlabs.sc4j.engine.terrain.GameTerrain;
 import org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid;
 import org.fogofwarlabs.sc4j.engine.visibility.VisibilitySystem;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrTextPresenter;
-import org.fogofwarlabs.sc4j.scr.client.ui.input.ScrPlacementRules;
+import org.fogofwarlabs.sc4j.scr.client.ui.input.RememberedResources;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.ShownTextUtils;
-import org.fogofwarlabs.sc4j.scr.content.ScrNativeIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrResources;
 import org.fogofwarlabs.sc4j.scr.core.GameSettings;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkUnit;
@@ -50,6 +49,7 @@ import org.fogofwarlabs.sc4j.scr.game.presentation.ImageScriptPreview;
 import org.fogofwarlabs.sc4j.scr.game.presentation.ScrButtonStates;
 import org.fogofwarlabs.sc4j.scr.game.presentation.StatTextOverrides;
 import org.fogofwarlabs.sc4j.scr.game.production.PlacementEvaluator;
+import org.fogofwarlabs.sc4j.scr.game.production.ScrPlacementRules;
 import org.fogofwarlabs.sc4j.scr.game.production.ScrRequirementSystem;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteImage;
@@ -361,7 +361,7 @@ public final class ScrGameView implements GameView {
      */
     public ScrGameView(@NotNull Game game) {
         this.game           = game;
-        this.placementRules = new ScrPlacementRules(this);
+        this.placementRules = new ScrPlacementRules(game, new RememberedResources(this));
 
         this.localPlayer     = NO_LOCAL_PLAYER;
         this.units           = new ArrayList<>();
@@ -492,17 +492,6 @@ public final class ScrGameView implements GameView {
      */
     public @NotNull PlacementEvaluator getUnitPlacement() {
         return this.game.getUnitPlacement();
-    }
-
-    /**
-     * Returns the SC:R unit type id of a unit type of the game: its {@code units.dat} entry, or the id of an added type.
-     *
-     * @param type the unit type
-     * @return the SC:R unit type id
-     * @throws IllegalArgumentException if the game's content has no such unit type
-     */
-    public int getUnitTypeIdentifier(@NotNull UnitType type) {
-        return ScrNativeIds.toNativeUnit(this.game.getEngineGame().getContent().getDefinition(), type);
     }
 
     /**
@@ -1170,7 +1159,8 @@ public final class ScrGameView implements GameView {
      * Finds the rules of where buildings may stand, which the placement footprint shows.
      *
      * @return the placement rules
-     * @implSpec The native placement test of the game as the placement preview runs it ({@link ScrPlacementRules}).
+     * @implSpec The native placement test of the game as the placement preview runs it, with the remembered resources of this view
+     *         ({@link ScrPlacementRules}, {@link RememberedResources}).
      */
     @Override
     public @NotNull PlacementRules findPlacementRules() {
