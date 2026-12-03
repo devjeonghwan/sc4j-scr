@@ -168,10 +168,20 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
      * The command sink of the running tick's command point, or {@code null} outside it.
      */
     private @Nullable CommandSink sink;
+
     /**
-     * The measured host ticks of the next game loop's frame ({@link #setElapsedHostTicks}).
+     * The host clocks read before each tick that runs a frame ({@link #setHostTickSource}), or {@code null} when the readings are given
+     * ({@link #setHostTicks}).
+     */
+    private @Nullable HostTickSource hostTickSource;
+    /**
+     * The measured host ticks of the next game loop's frame, which that frame takes once.
      */
     private int elapsedHostTicks;
+    /**
+     * The host uptime clock of the running or last game loop's frame, which the host display update reads ({@link #getHostTick()}).
+     */
+    private int hostTick;
 
     private int commandIndex;
     /**
@@ -269,7 +279,9 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
         this.dispatch       = new RecordedDispatch();
         this.sink           = null;
 
+        this.hostTickSource   = null;
         this.elapsedHostTicks = 0;
+        this.hostTick         = 0;
 
         this.commandIndex             = 0;
         this.dueIndex                 = 0;
@@ -437,13 +449,40 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
     }
 
     /**
-     * Sets the measured host ticks the unit phase of the next game loop's frame gets; the frame takes them once, a later frame without a new
-     * value gets none (a headless run).
+     * Sets the host clocks that the session reads before each tick that runs a game loop's frame (not before a held paused tick): the elapsed
+     * tick difference the frame's unit phase gets and the host uptime clock of the frame ({@link #getHostTick()}).
+     *
+     * @param hostTickSource the host clocks, or {@code null} to take only the readings given by {@link #setHostTicks}
+     */
+    public void setHostTickSource(@Nullable HostTickSource hostTickSource) {
+        this.hostTickSource = hostTickSource;
+    }
+
+    /**
+     * Sets the host readings of the next game loop's frame: its unit phase takes the elapsed ticks once, a later frame without a new value gets
+     * none (a headless run), and the host uptime clock stays the frame's until the next reading.
      *
      * @param elapsedHostTicks the measured DWORD difference for the unit phase
+     * @param currentHostTick  the host uptime clock of the frame
      */
-    public void setElapsedHostTicks(int elapsedHostTicks) {
+    public void setHostTicks(int elapsedHostTicks, int currentHostTick) {
         this.elapsedHostTicks = elapsedHostTicks;
+        this.hostTick         = currentHostTick;
+    }
+
+    /**
+     * @return the host uptime clock of the running or last game loop's frame, which host display scheduling reads
+     */
+    public int getHostTick() {
+        return this.hostTick;
+    }
+
+    /**
+     * @return {@code true} if the running or last game loop ran a frame, {@code false} if it ran none (a held paused loop, a loop waiting for
+     *         its turn or a loop after the game ended)
+     */
+    public boolean isFrameRunning() {
+        return this.frameRunner.isFrameRunning();
     }
 
 
@@ -615,16 +654,25 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
     }
 
     /**
-     * Prepares the game loop of a tick before the tick runs: clears the interface events the previous loop raised and checks the
-     * established contexts before any pending command is consumed ({@link ReplayFrameRunner#prepareCommands()}).
+     * Prepares the game loop of a tick before the tick runs: reads the host clocks of a tick that is not held ({@link #setHostTickSource}),
+     * clears the interface events the previous loop raised and checks the established contexts before any pending command is consumed
+     * ({@link ReplayFrameRunner#prepareCommands()}).
      *
      * @param game the engine game
      * @param tick the tick
-     * @throws IllegalStateException         if an earlier frame stopped part way
+     * @throws IllegalStateException         if an earlier frame stopped part way, or the host clock's platform call fails
      * @throws UnsupportedOperationException if the world, selection, execution scope, production statistics or foliage state is not established
      */
     @Override
     public void prepare(org.fogofwarlabs.sc4j.engine.game.@NotNull Game game, int tick) {
+        HostTickSource source = this.hostTickSource;
+
+        if (source != null && !game.getClock().isHeld()) {
+            int elapsedTicks = source.readElapsedTicks();
+
+            this.setHostTicks(elapsedTicks, source.readHostTicks());
+        }
+
         this.executedCount = 0;
 
         // Sounds of the previous iteration were drained (or discarded); this iteration's commands and frame raise new ones.
@@ -638,7 +686,7 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
     /**
      * Runs the game loop of a tick at its command point: takes the turn-wait budget, runs the startup turn step in the first loop, delivers
      * the due commands to the sink, runs the loop's turn step and the commands-executed call, then prepares the tick's frame with the measured
-     * host ticks ({@link #setElapsedHostTicks}), or makes the tick run none when the tick is held paused (the paused viewer's loop) or the game
+     * host ticks ({@link #setHostTicks}), or makes the tick run none when the tick is held paused (the paused viewer's loop) or the game
      * ended.
      *
      * @param game the engine game, in its state before the tick's commands

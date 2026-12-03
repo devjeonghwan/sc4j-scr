@@ -3,6 +3,8 @@ package org.fogofwarlabs.sc4j.scr.net.lan;
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.engine.lockstep.PeerTurn;
+import org.fogofwarlabs.sc4j.engine.lockstep.TurnExchange;
 import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
 import org.fogofwarlabs.sc4j.engine.net.lobby.LobbyState;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
@@ -1531,6 +1533,14 @@ public final class LanLobby {
     private final @NotNull String localName;
     private final byte @NotNull [] localBlock;
 
+    /**
+     * The lobby's turn transport over the session and its turn exchanges: a lobby step sends the flushed commands ({@link #takeLobbyTurn()}), a
+     * ready room step the ready command or Keep Alive ({@link #takeBriefingTurn()}).
+     */
+    private final @NotNull LobbyTurnTransport turnTransport;
+    private final @NotNull TurnExchange lobbyTurns;
+    private final @NotNull TurnExchange briefingTurns;
+
     private final @Nullable Setup setup;
     private final @NotNull MeleeGameSetup.PlayerRecord @NotNull [] records;
     /**
@@ -1670,6 +1680,10 @@ public final class LanLobby {
         this.host       = setup != null;
         this.localName  = name;
         this.localBlock = Arrays.copyOf(block, PLAYER_BLOCK_SIZE);
+
+        this.turnTransport = new LobbyTurnTransport(session);
+        this.lobbyTurns    = new TurnExchange(this.turnTransport, this::takeLobbyTurn);
+        this.briefingTurns = new TurnExchange(this.turnTransport, this::takeBriefingTurn);
 
         this.setup               = setup;
         this.records             = new MeleeGameSetup.PlayerRecord[RECORDS];
@@ -2428,8 +2442,8 @@ public final class LanLobby {
             this.lastCompletedStep = now;
 
             // The first two turns go out before any step completes: two turns in transit.
-            this.session.sendTurn(new byte[]{ReplayCommandIds.KEEP_ALIVE});
-            this.session.sendTurn(new byte[]{ReplayCommandIds.KEEP_ALIVE});
+            this.turnTransport.sendTurn(new byte[]{ReplayCommandIds.KEEP_ALIVE});
+            this.turnTransport.sendTurn(new byte[]{ReplayCommandIds.KEEP_ALIVE});
 
             return;
         }
@@ -2438,33 +2452,23 @@ public final class LanLobby {
             return;
         }
 
-        ProviderSession.TurnBatch batch = this.session.receiveTurns(0, RECORDS, PlayerTable.OBSERVER_SLOTS);
+        // The turn sent at a step carries the commands queued before it (takeLobbyTurn); the commands of the consumed turns are executed
+        // afterwards (the host's joined-game handling goes out in the turn of the next step).
+        List<PeerTurn> turns = this.lobbyTurns.exchange(TURNS_IN_TRANSIT);
 
-        if (!batch.isComplete()) {
+        if (turns == null) {
             if (Integer.compareUnsigned(now - this.lastCompletedStep, TIMEOUT) >= 0) {
                 this.timedOut = true;
-                this.handleTimeout(batch);
+                this.handleTimeout(this.turnTransport.getLastBatch());
             }
 
             return;
         }
 
-        // The turn sent at a step carries the commands queued before it; the commands of the consumed turn are executed
-        // afterwards (the host's joined-game handling goes out in the turn of the next step).
         this.lastCompletedStep = now;
 
-        byte[] outgoing = this.flushCommands();
-
-        // Advance the countdown before sending; its final step follows the received commands below.
-        this.countDown();
-        this.session.sendTurn(outgoing);
-
-        for (int slot = 0; slot < RECORDS; slot++) {
-            byte[] turn = batch.getTurn(slot);
-
-            if (turn != null) {
-                this.executeTurn(getSlotIdentifier(slot), turn);
-            }
+        for (PeerTurn turn : turns) {
+            this.executeTurn(turn.getPeer().getNumber(), turn.getTurn());
         }
 
         if (this.countdown == 1) {
@@ -2547,27 +2551,23 @@ public final class LanLobby {
             return false;
         }
 
-        ProviderSession.TurnBatch batch = this.session.receiveTurns(0, RECORDS, PlayerTable.OBSERVER_SLOTS);
+        List<PeerTurn> turns = this.briefingTurns.exchange(TURNS_IN_TRANSIT);
 
-        if (!batch.isComplete()) {
+        if (turns == null) {
             return false;
         }
 
         this.lastCompletedStep = now;
-        this.topUpBriefingTurns();
 
-        for (int slot = 0; slot < RECORDS; slot++) {
-            byte[] turn = batch.getTurn(slot);
-
-            if (turn != null) {
-                this.executeTurn(getSlotIdentifier(slot), turn);
-            }
+        for (PeerTurn turn : turns) {
+            this.executeTurn(turn.getPeer().getNumber(), turn.getTurn());
         }
 
         if (this.briefing != BRIEFING_READY) {
             return false;
         }
 
+        ProviderSession.TurnBatch batch = this.turnTransport.getLastBatch();
         StringBuilder present = new StringBuilder();
 
         for (int index = 0; index < RECORDS; index++) {
@@ -2857,14 +2857,39 @@ public final class LanLobby {
     }
 
     /**
-     * Tops the own turns in transit up to {@link #TURNS_IN_TRANSIT} (out of the game); the first carries the queued ready
-     * command, the others Keep Alive.
+     * Tops the own turns in transit up to {@link #TURNS_IN_TRANSIT} (out of the game) with ready room turns ({@link #takeBriefingTurn()}).
      */
     private void topUpBriefingTurns() {
-        while (this.session.getTurnsInTransit() < TURNS_IN_TRANSIT) {
-            this.session.sendTurn(this.readyQueued ? new byte[]{READY_COMMAND} : new byte[]{ReplayCommandIds.KEEP_ALIVE});
-            this.readyQueued = false;
+        while (this.turnTransport.getTurnsInTransit() < TURNS_IN_TRANSIT) {
+            this.turnTransport.sendTurn(this.takeBriefingTurn());
         }
+    }
+
+    /**
+     * Takes the turn a lobby step sends: the pending commands ({@link #flushCommands()}); the countdown advances after the flush, before the turn
+     * goes out, and its final step follows the received commands ({@link #update()}).
+     *
+     * @return the turn
+     */
+    private byte @NotNull [] takeLobbyTurn() {
+        byte[] outgoing = this.flushCommands();
+
+        this.countDown();
+
+        return outgoing;
+    }
+
+    /**
+     * Takes the turn a ready room step sends: the queued ready command once, otherwise Keep Alive.
+     *
+     * @return the turn
+     */
+    private byte @NotNull [] takeBriefingTurn() {
+        byte[] turn = this.readyQueued ? new byte[]{READY_COMMAND} : new byte[]{ReplayCommandIds.KEEP_ALIVE};
+
+        this.readyQueued = false;
+
+        return turn;
     }
 
     /**

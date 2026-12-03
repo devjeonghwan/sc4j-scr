@@ -15,7 +15,10 @@ import org.fogofwarlabs.sc4j.engine.lockstep.PeerDeparture;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.fogofwarlabs.sc4j.engine.session.ReplayPlayer;
 import org.fogofwarlabs.sc4j.engine.session.SessionFactory;
+import org.fogofwarlabs.sc4j.engine.session.SimulationPacer;
 import org.fogofwarlabs.sc4j.engine.session.SimulationWatchdog;
+import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
+import org.fogofwarlabs.sc4j.engine.simulation.SimulationDriver;
 import org.fogofwarlabs.sc4j.scr.client.audio.ClientAudio;
 import org.fogofwarlabs.sc4j.scr.client.audio.ClientSoundPlayback;
 import org.fogofwarlabs.sc4j.scr.client.glue.lobby.FileBrowserScreen;
@@ -250,6 +253,57 @@ public final class ClientSession implements AutoCloseable {
     private static final int SHARED_VISION_MASK = 0xFFFF;
 
     private static final @NotNull Logger LOGGER = Logger.of(ClientSession.class);
+
+    /**
+     * Presents the game loops that the session's frame steps run ({@link #setFramePresenter}).
+     */
+    @FunctionalInterface
+    public interface FramePresenter {
+        /**
+         * Presents a game loop that a frame step ran, after the session followed the loop and outside the loop's tick.
+         *
+         * @param completed whether the loop completed its frame: it ran one and did not end the game
+         */
+        void presentFrame(boolean completed);
+    }
+
+    /**
+     * Runs the game loops of the started game as the ticks of its engine game session ({@link #getGameSession()}) over the runtime's replay
+     * player ({@link ClientSession#runFrame()}).
+     */
+    private final class FrameDriver implements SimulationDriver {
+        private final @NotNull ReplayPlayer player;
+
+        /**
+         * Creates a {@link FrameDriver} instance over the runtime's replay player.
+         *
+         * @param player the runtime's replay player
+         */
+        private FrameDriver(@NotNull ReplayPlayer player) {
+            this.player = player;
+        }
+
+        /**
+         * @return the simulation the driver runs: the simulation of the replay player's game
+         */
+        @Override
+        public @NotNull Simulation getSimulation() {
+            return this.player.getSimulation();
+        }
+
+
+        /**
+         * Runs the next tick of the simulation if it may run now: a game loop with a frame ({@link ClientSession#runFrame()}), which a live
+         * game runs once the players' turns for its frame arrived.
+         *
+         * @return {@code true} if a new tick ran and completed its frame, {@code false} otherwise (the driver waits for a player's turn, the
+         *         replay finished, or the game ended or stopped)
+         */
+        @Override
+        public boolean runTick() {
+            return ClientSession.this.runFrame();
+        }
+    }
 
     /**
      * Executes the Save Game and Load Game commands of the live session's turns.
@@ -890,6 +944,16 @@ public final class ClientSession implements AutoCloseable {
     private int pausedMode;
     private boolean waitingForTurns;
     /**
+     * Whether the simulation ran a game loop that the session did not follow yet ({@link #onTick}, {@link #followLoop}), and whether that loop
+     * completed its frame.
+     */
+    private boolean loopPending;
+    private boolean loopCompleted;
+    /**
+     * The presenter of the game loops that the frame steps run ({@link #setFramePresenter}), or {@code null} for none.
+     */
+    private @Nullable FramePresenter framePresenter;
+    /**
      * The pacing of the live game's frames and turn waits, which a network game reports once a second ({@link #reportLivePacing()}).
      */
     private final @NotNull LivePacingStatistics pacingStatistics;
@@ -1025,6 +1089,9 @@ public final class ClientSession implements AutoCloseable {
         this.replayPaused       = false;
         this.pausedMode         = PLAYING_TIMING_MODE;
         this.waitingForTurns    = false;
+        this.loopPending        = false;
+        this.loopCompleted      = false;
+        this.framePresenter     = null;
         this.pacingStatistics   = new LivePacingStatistics(System.nanoTime());
         this.turnListener       = null;
 
@@ -1535,6 +1602,11 @@ public final class ClientSession implements AutoCloseable {
         this.replayPaused = paused;
 
         GameSpeed timing = this.runtime.getFrameTiming();
+        ReplayPlayer player = this.runtime.getPlayer();
+
+        if (player != null) {
+            player.setPaused(paused);
+        }
 
         if (paused) {
             this.pausedMode = timing.getMode();
@@ -1633,6 +1705,16 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
+     * @return the pacer of the started game's replay player, which paces its game loops against the host clock, or {@code null} before a
+     *         successful start
+     */
+    public @Nullable SimulationPacer getPacer() {
+        ReplayPlayer player = this.runtime == null ? null : this.runtime.getPlayer();
+
+        return player == null ? null : player.getPacer();
+    }
+
+    /**
      * Sets the client audio the session's sounds play on, from the next replay startup on. A session that is not given one plays no sound.
      *
      * @param audio the client audio, or {@code null} for none
@@ -1675,6 +1757,16 @@ public final class ClientSession implements AutoCloseable {
      */
     public void setTurnListener(@Nullable LongConsumer listener) {
         this.turnListener = listener;
+    }
+
+    /**
+     * Sets the presenter of the game loops that the frame steps run ({@link #stepFrame(boolean)}): it hears each such loop after the session
+     * followed it, outside the loop's tick, also after a replay restart.
+     *
+     * @param framePresenter the presenter, or {@code null} for none
+     */
+    public void setFramePresenter(@Nullable FramePresenter framePresenter) {
+        this.framePresenter = framePresenter;
     }
 
 
@@ -2243,6 +2335,7 @@ public final class ClientSession implements AutoCloseable {
                                                           INSTRUCTION_LIMIT);
 
             this.runtime.setScreenSize(this.screenWidth, this.screenHeight);
+            this.runtime.setHostTickSource(this.hostTiming);
 
             if (this.liveGame == null && this.interactiveReplay) {
                 this.runtime.useNativeReplayLocalPlayer();
@@ -2331,7 +2424,10 @@ public final class ClientSession implements AutoCloseable {
 
             ReplayPlayer player = this.runtime.getPlayer();
 
-            this.gameSession = player == null ? null : this.createGameSession(player);
+            if (player != null) {
+                this.gameSession = this.createGameSession(new FrameDriver(player));
+                player.getSimulation().addTickListener(this::onTick);
+            }
 
             this.soundPlayback.drain(this.view, this.presentation, this.camera);
 
@@ -2353,26 +2449,30 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * Creates the engine game session of the started game through the engine {@link SessionFactory}, over the runtime's replay player, which
-     * runs the game loops of the replay session as the simulation's ticks. Replay playback and an observer's game, which have no engine player of
-     * their own, are replay sessions; a player's live game is a local or network session of its own command path, the local player's commands
-     * queued into the outgoing turn ({@link LocalCommandSink}), which the native turns bring back to the replay session.
+     * Creates the engine game session of the started game through the engine {@link SessionFactory}, over the driver of the runtime's replay
+     * player, which runs the game loops of the replay session as the simulation's ticks. Replay playback and an observer's game, which have no
+     * engine player of their own, are replay sessions; a player's live game is a local or network session of its own command path, the local
+     * player's commands queued into the outgoing turn ({@link LocalCommandSink}), which the native turns bring back to the replay session.
      *
-     * @param player the runtime's replay player
+     * @param driver the driver of the runtime's replay player
      * @return the created {@link GameSession} instance
      */
-    private @NotNull GameSession createGameSession(@NotNull ReplayPlayer player) {
+    private @NotNull GameSession createGameSession(@NotNull FrameDriver driver) {
         org.fogofwarlabs.sc4j.engine.game.Game engineGame = this.state.getEngineGame();
         LiveGame live = this.liveGame;
 
         if (live == null || live.isLocalObserver()) {
-            return SessionFactory.createReplay(player);
+            return SessionFactory.createReplay(driver);
         }
 
         org.fogofwarlabs.sc4j.engine.player.Player localPlayer = engineGame.getPlayer(live.getLocalPlayer());
         CommandSink local = new LocalCommandSink(live, localPlayer);
 
-        return live.isNetworkGame() ? SessionFactory.createNetwork(player, localPlayer, local) : SessionFactory.createLocal(player, localPlayer, local);
+        if (live.isNetworkGame()) {
+            return SessionFactory.createNetwork(driver, localPlayer, local);
+        }
+
+        return SessionFactory.createLocal(driver, localPlayer, local);
     }
 
     /**
@@ -2568,8 +2668,10 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * Executes one replay frame, optionally discarding its sound events, as when seeking or running unpaced.
-     * A stopped or finished game and a missing network player's turn do not complete a frame ({@link #isWaitingForTurns()}).
+     * Executes one replay frame, optionally discarding its sound events, as when seeking or running unpaced: the next tick of the engine game
+     * session ({@link GameSession#runTick()}). After the tick the session follows the loop it ran ({@link #followLoop}), then the presenter
+     * hears the loop ({@link #setFramePresenter}); an exception of the presenter reaches the caller and is no step failure. A stopped or finished
+     * game and a missing network player's turn do not complete a frame ({@link #isWaitingForTurns()}).
      *
      * @param audible whether the frame's sound events are played
      * @return {@code true} if a frame completed, {@code false} otherwise
@@ -2577,12 +2679,70 @@ public final class ClientSession implements AutoCloseable {
     public boolean stepFrame(boolean audible) {
         this.waitingForTurns = false;
 
-        if (!this.canStep()) {
+        GameSession current = this.gameSession;
+
+        if (current == null || !this.canStep()) {
             return false;
         }
 
-        boolean stepping = false;
+        boolean completed;
+        boolean followed;
 
+        this.loopPending = false;
+
+        try {
+            completed = current.runTick();
+            followed  = this.followLoop(audible);
+        } finally {
+            this.refreshPendingCommand();
+        }
+
+        FramePresenter presenter = this.framePresenter;
+
+        if (followed && presenter != null) {
+            presenter.presentFrame(completed);
+        }
+
+        return followed && completed;
+    }
+
+    /**
+     * Runs a game loop of the replay while the viewer's playback is paused ({@link ReplayRuntime#stepPaused()}): the replay commands of the current
+     * frame and the turn step, whose received turn runs the viewer's controls, without a frame; after the tick the session follows the loop
+     * ({@link #followLoop}). A finished replay runs paused loops too; a stopped or ended replay and a live game run none.
+     *
+     * @return {@code true} if the loop ran, {@code false} otherwise
+     */
+    public boolean stepPausedReplay() {
+        ReplaySession replaySession = this.findReplaySession();
+
+        if (this.closed || this.playbackFailure != null || replaySession == null || replaySession.isEnded()) {
+            return false;
+        }
+
+        this.loopPending = false;
+
+        try {
+            boolean ran = this.requireRuntime().stepPaused();
+
+            return this.followLoop(true) && ran;
+        } catch (RuntimeException exception) {
+            this.retainStepFailure(exception);
+
+            return false;
+        } finally {
+            this.refreshPendingCommand();
+        }
+    }
+
+    /**
+     * Runs the next game loop with a frame as the engine game session's tick ({@link FrameDriver}): a live game's loop runs once the players'
+     * turns for its frame arrived, under the watchdog and the pacing statistics ({@link ReplayRuntime#runTick()}). A failed loop is retained as
+     * the stopping reason.
+     *
+     * @return {@code true} if a frame completed, {@code false} otherwise
+     */
+    private boolean runFrame() {
         try {
             if (this.liveGame != null && this.turnListener != null) {
                 this.turnListener.accept(this.state.getCurrentFrame());
@@ -2595,7 +2755,6 @@ public final class ClientSession implements AutoCloseable {
                 return false;
             }
 
-            boolean completed;
             SimulationWatchdog frameWatchdog = this.watchdog;
             long stepStart = System.nanoTime();
 
@@ -2605,10 +2764,8 @@ public final class ClientSession implements AutoCloseable {
                 frameWatchdog.begin(this.state.getCurrentFrame());
             }
 
-            stepping = true;
-
             try {
-                completed = this.requireRuntime().step(this.hostTiming.readElapsedTicks(), this.hostTiming.readHostTicks());
+                return this.requireRuntime().runTick();
             } finally {
                 if (frameWatchdog != null) {
                     frameWatchdog.end();
@@ -2616,12 +2773,48 @@ public final class ClientSession implements AutoCloseable {
 
                 this.pacingStatistics.recordFrame(System.nanoTime() - stepStart);
             }
+        } catch (RuntimeException exception) {
+            this.retainStepFailure(exception);
 
-            if (completed && this.phaseTiming != null) {
+            return false;
+        }
+    }
+
+    /**
+     * Notes a game loop that the simulation ran and whether it completed its frame (it ran one and did not end the game), which the session
+     * follows after the loop's tick ({@link #followLoop}). The listener only reads the game.
+     *
+     * @param game the engine game after the loop
+     * @param tick the tick of the loop
+     */
+    private void onTick(org.fogofwarlabs.sc4j.engine.game.@NotNull Game game, int tick) {
+        ReplaySession replaySession = this.runtime == null ? null : this.runtime.getSession();
+
+        this.loopPending   = true;
+        this.loopCompleted = replaySession != null && replaySession.isFrameRunning() && this.state.getEnd() == null;
+    }
+
+    /**
+     * Follows the game loop that the simulation ran last ({@link #onTick}), after the loop's tick: a loop that completed its frame counts as a
+     * simulation tick of the phase timing and updates a live game's outcome, the loop's sound events play when audible and are discarded
+     * otherwise, and the minimap pings it executed are collected ({@link #takeMinimapPings()}). A failure is retained as the stopping reason.
+     *
+     * @param audible whether the loop's sound events are played
+     * @return {@code true} if the session followed a loop, {@code false} if no loop ran or following it failed
+     */
+    private boolean followLoop(boolean audible) {
+        if (!this.loopPending) {
+            return false;
+        }
+
+        this.loopPending = false;
+
+        try {
+            if (this.loopCompleted && this.phaseTiming != null) {
                 this.phaseTiming.addSimulationTick();
             }
 
-            if (completed && this.liveGame != null) {
+            if (this.loopCompleted && this.liveGame != null) {
                 this.liveGame.updateOutcome(this.state);
             }
 
@@ -2631,47 +2824,13 @@ public final class ClientSession implements AutoCloseable {
                 this.state.getInterfaceLink().getSoundEvents().clear();
             }
 
-            return completed;
-        } catch (RuntimeException exception) {
-            this.retainStepFailure(exception);
-
-            return false;
-        } finally {
-            if (stepping) {
-                this.receiveMinimapPings();
-            }
-
-            this.refreshPendingCommand();
-        }
-    }
-
-    /**
-     * Runs a game loop of the replay while the viewer's playback is paused ({@link ReplayRuntime#stepPaused()}): the replay commands of the current
-     * frame and the turn step, whose received turn runs the viewer's controls, without a frame. A finished replay runs paused loops too; a stopped or
-     * ended replay and a live game run none.
-     *
-     * @return {@code true} if the loop ran, {@code false} otherwise
-     */
-    public boolean stepPausedReplay() {
-        ReplaySession replaySession = this.findReplaySession();
-
-        if (this.closed || this.playbackFailure != null || replaySession == null || replaySession.isEnded()) {
-            return false;
-        }
-
-        try {
-            boolean ran = this.requireRuntime().stepPaused();
-
-            this.requireSoundPlayback().drain(this.view, this.presentation, this.camera);
-
-            return ran;
+            return true;
         } catch (RuntimeException exception) {
             this.retainStepFailure(exception);
 
             return false;
         } finally {
             this.receiveMinimapPings();
-            this.refreshPendingCommand();
         }
     }
 

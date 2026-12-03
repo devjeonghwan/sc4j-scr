@@ -1285,10 +1285,12 @@ public final class Main {
     final @NotNull ReplayPlayback playback;
 
     /**
-     * The frames the running paced pass ran and what its last frame did ({@link #runPacedFrames}).
+     * The frames the running paced pass ran and what its last frame did ({@link #runPacedFrame}), and whether the presentation of its last frame
+     * staged a saved-game load ({@link #presentFrame}).
      */
     private int pacedFrames;
     private int pacedResult;
+    private boolean savedGameStaged;
 
     /**
      * The draw throttle of a live game with a short override frame ({@link ClientSession#isDrawThrottled()}): passes between two drawn frames run
@@ -1663,8 +1665,9 @@ public final class Main {
         this.worldPass      = new ScrWorldPass(worldContext, List.of(this.placementLayer));
         this.playback       = new ReplayPlayback(options.getSpeedIndex());
 
-        this.pacedFrames = 0;
-        this.pacedResult = FRAME_RAN;
+        this.pacedFrames     = 0;
+        this.pacedResult     = FRAME_RAN;
+        this.savedGameStaged = false;
 
         this.presentThrottle       = new PresentThrottle(GameSpeed.THROTTLED_DRAW_INTERVAL);
         this.presentSkipped        = false;
@@ -3019,7 +3022,7 @@ public final class Main {
         ScrTriggerContext triggers = this.requireSession().getView().getTriggerContext();
 
         if (this.requireSession().getEnd() == GameEnd.EUD_FAILURE && !this.sessionEndsWithNotice && triggers != null) {
-            // A step that did not present its trigger events (a seek, a single step) ended the game: its notice shows now.
+            // A step that did not present its trigger events (a seek, a preview step) ended the game: its notice shows now.
             this.showEudFailureNotice(false, ~triggers.getEudFailureAddress());
         }
 
@@ -3102,6 +3105,8 @@ public final class Main {
             this.tickCenterView();
         }
 
+        this.playback.setPacer(this.requireSession().getPacer());
+
         long seekTarget = this.playback.getSeekTarget();
 
         if (seekTarget >= 0) {
@@ -3173,9 +3178,9 @@ public final class Main {
     }
 
     /**
-     * Runs the frames of replay playback due at the playback speed through the engine pacer ({@link ReplayPlayback#runDueFrames}), each with its
-     * presentation ({@link #runDueFrame}), until the pacer has run the due frames, a frame cannot run or the playback budget is spent (after at
-     * least one frame).
+     * Runs the frames of replay playback due at the playback speed through the pacer of the replay player ({@link ReplayPlayback#runDueFrames}),
+     * each with its presentation ({@link #runPacedFrame}), until the pacer has run the due frames, a frame cannot run or the playback budget is
+     * spent (after at least one frame).
      *
      * @param elapsedSeconds the host time since the previous update
      * @param deadline       the host time in nanoseconds when the playback budget is spent
@@ -3184,16 +3189,7 @@ public final class Main {
         this.pacedFrames = 0;
         this.pacedResult = FRAME_RAN;
 
-        this.playback.runDueFrames(elapsedSeconds, this.requireSession().getFrameDuration(), () -> {
-            if (this.pacedFrames > 0 && System.nanoTime() >= deadline) {
-                return false;
-            }
-
-            this.pacedFrames++;
-            this.pacedResult = this.runDueFrame(true);
-
-            return this.pacedResult == FRAME_RAN;
-        });
+        this.playback.runDueFrames(elapsedSeconds, this.requireSession().getFrameDuration(), () -> this.runPacedFrame(true, deadline));
 
         if (this.pacedResult == FRAME_WAITING) {
             this.playback.resetClock();
@@ -3201,61 +3197,62 @@ public final class Main {
     }
 
     /**
-     * Runs the frames of a live game due by its native frame schedule ({@link ReplayPlayback#takeLiveDueFrames}), each with its presentation
-     * ({@link #runDueFrame}). A frame that waits for a player's turn keeps the time of itself and of the later due frames, so the game catches
-     * up once the turn arrived; a spent playback budget keeps the time of the frames it did not run.
+     * Runs the frames of a live game due by its native frame schedule through the pacer of the game's replay player
+     * ({@link ReplayPlayback#runLiveFrames}), each with its presentation ({@link #runPacedFrame}). A frame that waits for a player's turn keeps
+     * the time of itself and of the later due frames, so the game catches up once the turn arrived; a spent playback budget keeps the time of the
+     * frames it did not run.
      *
      * @param elapsedSeconds the host time since the previous update
      * @param deadline       the host time in nanoseconds when the playback budget is spent
      */
     private void runLiveFrames(double elapsedSeconds, long deadline) {
-        int dueFrames = this.playback.takeLiveDueFrames(elapsedSeconds, this.requireSession().getFrameDuration(),
-                                                        this.requireSession().getLiveLagLimit());
+        this.pacedFrames = 0;
+        this.pacedResult = FRAME_RAN;
 
-        for (int frame = 0; frame < dueFrames; frame++) {
-            int result = this.runDueFrame(true);
-
-            if (result == FRAME_WAITING) {
-                this.playback.refundLiveFrames(dueFrames - frame);
-
-                return;
-            }
-
-            if (result != FRAME_RAN) {
-                return;
-            }
-
-            if (System.nanoTime() >= deadline) {
-                this.playback.refundLiveFrames(dueFrames - frame - 1);
-
-                return;
-            }
-        }
+        this.playback.runLiveFrames(elapsedSeconds, this.requireSession().getFrameDuration(), this.requireSession().getLiveLagLimit(),
+                                    () -> this.runPacedFrame(true, deadline));
     }
 
     /**
-     * Runs frames without host-clock pacing (the unlimited playback speed, a live game's fast forward), each with its presentation
-     * ({@link #runDueFrame}), until a frame cannot run or the playback budget is spent (after at least one frame).
+     * Runs frames without host-clock pacing (the unlimited playback speed, a live game's fast forward) through the pacer of the game's replay
+     * player ({@link ReplayPlayback#runUnpacedFrames}), each with its presentation ({@link #runPacedFrame}), until a frame cannot run or the
+     * playback budget is spent (after at least one frame).
      *
      * @param audible  whether the frames' sound events are played
      * @param deadline the host time in nanoseconds when the playback budget is spent
      */
     private void runUnpacedFrames(boolean audible, long deadline) {
-        int result = FRAME_RAN;
+        this.pacedFrames = 0;
+        this.pacedResult = FRAME_RAN;
 
-        for (int frame = 0; result == FRAME_RAN && (frame == 0 || System.nanoTime() < deadline); frame++) {
-            result = this.runDueFrame(audible);
-        }
+        this.playback.runUnpacedFrames(() -> this.runPacedFrame(audible, deadline));
 
-        if (result == FRAME_WAITING) {
+        if (this.pacedResult == FRAME_WAITING) {
             this.playback.resetClock();
         }
     }
 
     /**
-     * Runs one due frame of the session ({@link ClientSession#stepFrame}) with its presentation: the local view, the trigger events, pings,
-     * command errors and, in a live game, alerts, notifications, the outcome and the saved game commands. A frame that ends or stops the playback
-     * shows why (the replay's victory box, the stop message of a live game).
+     * Runs one frame of a paced pass ({@link #runDueFrame}) unless the playback budget is spent after the pass's first frame.
+     *
+     * @param audible  whether the frame's sound events are played
+     * @param deadline the host time in nanoseconds when the playback budget is spent
+     * @return {@code true} if the frame ran and the pass goes on, {@code false} if the pass stops
+     */
+    private boolean runPacedFrame(boolean audible, long deadline) {
+        if (this.pacedFrames > 0 && System.nanoTime() >= deadline) {
+            return false;
+        }
+
+        this.pacedFrames++;
+        this.pacedResult = this.runDueFrame(audible);
+
+        return this.pacedResult == FRAME_RAN;
+    }
+
+    /**
+     * Runs one due frame of the session ({@link ClientSession#stepFrame}), whose step presents the loop it ran ({@link #presentFrame}). A frame
+     * that ends or stops the playback shows why (the replay's victory box, the stop message of a live game).
      *
      * @param audible whether the frame's sound events are played
      * @return {@link #FRAME_RAN} if the frame ran and playback goes on, {@link #FRAME_WAITING} if a network game waits for a player's turn,
@@ -3271,28 +3268,12 @@ public final class Main {
         }
 
         this.supplyLocalView();
+        this.savedGameStaged = false;
 
         boolean stepped = this.requireSession().stepFrame(audible);
 
-        if (stepped) {
-            this.notifyFramePlayed();
-        }
-
-        this.applyLocalViewWrite();
-        // Trigger presentation (text, transmissions, pings, WAV) follows the trigger local player in replays too.
-        this.drainTriggerEvents();
-        this.drainMinimapPings();
-
-        this.drainCommandErrors();
-
-        if (this.requireSession().isLive()) {
-            this.drainAttackAlerts();
-            this.drainNotifications();
-            this.updateOutcome();
-
-            if (this.updateSavedGameCommands()) {
-                return FRAME_STOPPED;
-            }
+        if (this.savedGameStaged) {
+            return FRAME_STOPPED;
         }
 
         if (!stepped && this.requireSession().isWaitingForTurns()) {
@@ -3341,9 +3322,48 @@ public final class Main {
     }
 
     /**
-     * Runs the game loops of a paused replay that are due at the playback speed, without frames ({@link ClientSession#stepPausedReplay()}), through
-     * the engine pacer ({@link ReplayPlayback#runDueFrames}): their turn steps run the viewer's controls, which may continue the playback. Unpaced
-     * playback runs one loop per update.
+     * Presents a game loop that a frame step of the session ran ({@link ClientSession#setFramePresenter}), unless a seek runs it: tells the
+     * game's plugins that a completed frame played, applies the local view writes, then presents the loop's trigger events, pings and command
+     * errors and, in a live game, its alerts, notifications, outcome and saved game commands. A staged saved-game load stops the running pass
+     * ({@link #runDueFrame}).
+     *
+     * @param completed whether the loop completed its frame
+     */
+    private void presentFrame(boolean completed) {
+        ClientSession current = this.session;
+
+        if (current == null || this.playback.getSeekTarget() >= 0) {
+            return;
+        }
+
+        if (completed) {
+            this.notifyFramePlayed();
+        }
+
+        this.applyLocalViewWrite();
+        // Trigger presentation (text, transmissions, pings, WAV) follows the trigger local player in replays too.
+        this.drainTriggerEvents();
+        this.drainMinimapPings();
+
+        this.drainCommandErrors();
+
+        if (!current.isLive()) {
+            return;
+        }
+
+        this.drainAttackAlerts();
+        this.drainNotifications();
+        this.updateOutcome();
+
+        if (this.updateSavedGameCommands()) {
+            this.savedGameStaged = true;
+        }
+    }
+
+    /**
+     * Runs the game loops of a paused replay that are due at the playback speed, without frames ({@link ClientSession#stepPausedReplay()}),
+     * through the pacer of the replay player ({@link ReplayPlayback#runPausedLoops}): their turn steps run the viewer's controls, which may
+     * continue the playback. Unpaced playback runs one loop per update.
      *
      * @param elapsedSeconds the host time since the previous update
      */
@@ -3356,14 +3376,8 @@ public final class Main {
 
         long deadline = System.nanoTime() + PLAYBACK_BUDGET_NANOSECONDS;
 
-        if (this.playback.isUnlimited()) {
-            this.requireSession().stepPausedReplay();
-
-            return;
-        }
-
-        this.playback.runDueFrames(elapsedSeconds, this.requireSession().getFrameDuration(),
-                                   () -> !this.playing && System.nanoTime() < deadline && this.requireSession().stepPausedReplay());
+        this.playback.runPausedLoops(elapsedSeconds, this.requireSession().getFrameDuration(),
+                                     () -> !this.playing && System.nanoTime() < deadline && this.requireSession().stepPausedReplay());
     }
 
     /**
@@ -3565,6 +3579,7 @@ public final class Main {
             this.session  = loadedSession;
             this.renderer = loadedRenderer;
             loadedSession.setPhaseTiming(this.frameTiming);
+            loadedSession.setFramePresenter(this::presentFrame);
             this.replayWriter.startSession();
             loadedSession.setSimulationWatchdog(this.simulationWatchdog);
 
@@ -5421,9 +5436,8 @@ public final class Main {
             public void step() {
                 Main.this.playing = false;
 
-                if (Main.this.session != null && Main.this.requireSession().stepFrame()) {
-                    Main.this.notifyFramePlayed();
-                    Main.this.applyLocalViewWrite();
+                if (Main.this.session != null) {
+                    Main.this.requireSession().stepFrame();
                 }
             }
 

@@ -10,6 +10,7 @@ import org.fogofwarlabs.sc4j.net.Reachability;
 import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
 import org.fogofwarlabs.sc4j.net.discovery.JoinRefusal;
 import org.fogofwarlabs.sc4j.net.discovery.RoomDescription;
+import org.fogofwarlabs.sc4j.net.discovery.RoomList;
 import org.fogofwarlabs.sc4j.scr.game.session.WaitingLink;
 import org.fogofwarlabs.sc4j.scr.net.discovery.LanDiscovery;
 import org.fogofwarlabs.sc4j.scr.net.discovery.LanGameInformation;
@@ -27,9 +28,9 @@ import java.nio.charset.StandardCharsets;
 import java.util.*;
 
 /**
- * Holds the Beacon.Link network of SC:R games: a Beacon.Link session of the SC:R mod's identity, whose room list is the game list (rooms of
- * other mods are never listed), whose published room is the hosted game, and whose overlay carries the game socket's datagrams unchanged on
- * its own port ({@value #STORM_PORT}). There is no LAN discovery and no broadcast.
+ * Holds the Beacon.Link network of SC:R games: a Beacon.Link session of the SC:R mod's identity, whose room list ({@link RoomList} over a
+ * {@link LinkRoomDirectory}) is the game list (rooms of other mods are never listed), whose published room is the hosted game, and whose
+ * overlay carries the game socket's datagrams unchanged on its own port ({@value #STORM_PORT}). There is no LAN discovery and no broadcast.
  * <p>
  * The provider session addresses its peers by IPv4 socket address, and its player information names the address of every player, so that
  * the players of a game reach each other. Over Beacon.Link every participant of a game has one address of the shared address space
@@ -40,9 +41,10 @@ import java.util.*;
  * <p>
  * The host of a game adds every participant whose join its room accepted to its overlay, and sends the room's members with their addresses
  * on the room port ({@value #ROOM_PORT}) together with the game's record (the attributes the LAN discovery advertises). Every member takes
- * the member list as the whole truth: it adds every listed member to its overlay (a full mesh, in which a pair without a direct path finds a
- * relay among the members) and removes the members the host no longer lists. Every member reports to the host the members its channels are
- * open to, and the host's game may start only when every member pair is connected, directly or through a relay ({@link #isReadyToStart()}).
+ * the member list as the whole truth: the listed members are the peers of its {@link MeshCheck}, which adds them to its overlay (a full mesh,
+ * in which a pair without a direct path finds a relay among the members) and removes the members the host no longer lists. Every member
+ * reports to the host the members its channels are open to, and the host's game may start only when every member pair is connected, directly
+ * or through a relay ({@link #isReadyToStart()}).
  * A joiner's host is reachable once its channel is open and its record arrived.
  * <p>
  * In the lobby a member whose channel closed leaves the game. Once the game started ({@link #onGameStarted()}) until the game socket closes,
@@ -70,10 +72,6 @@ public final class BeaconLinkProvider implements NetworkProvider {
     private static final long ANNOUNCE_INTERVAL_MILLISECONDS = 500L;
     private static final long NANOSECONDS_PER_MILLISECOND = 1_000_000L;
     /**
-     * The time of the last search before the first one, so that the first update searches.
-     */
-    private static final long INITIAL_SEARCH_TIME = Long.MIN_VALUE / 2;
-    /**
      * The data a listed game shows for a room without {@link ScrRoomData}: no type, subtype, speed or map size.
      */
     private static final @NotNull ScrRoomData NO_ROOM_DATA = new ScrRoomData(0, 0, 0, 0, 0);
@@ -97,7 +95,8 @@ public final class BeaconLinkProvider implements NetworkProvider {
     private final class GameLink implements DatagramLink<@NotNull InetSocketAddress> {
         private final @NotNull LinkRoomDirectory directory;
         /**
-         * The members' reports of the members their channels are open to, kept by the host.
+         * The full mesh check of the game's members: a host keeps the members' reports of the members their channels are open to, a joiner
+         * connects the members its host names and reports the ones it reaches.
          */
         private final @NotNull MeshCheck<@NotNull LinkParticipant> mesh;
 
@@ -351,7 +350,12 @@ public final class BeaconLinkProvider implements NetworkProvider {
     private final @NotNull BeaconLinkSession session;
     private final @NotNull LinkNetwork network;
 
-    private @Nullable LinkRoomSearch search;
+    /**
+     * The room list of the game list over the session's room directory, which only searches, created at the first search, and the time its
+     * running search started.
+     */
+    private final @NotNull LinkRoomDirectory roomDirectory;
+    private @Nullable RoomList<LinkParticipant> roomList;
     private long searchTime;
     private @NotNull List<@NotNull FoundRoom<LinkParticipant>> rooms;
     private @NotNull List<@NotNull FoundRoom<LinkParticipant>> otherRooms;
@@ -395,10 +399,11 @@ public final class BeaconLinkProvider implements NetworkProvider {
         this.session = session;
         this.network = new LinkNetwork(session);
 
-        this.search     = null;
-        this.searchTime = INITIAL_SEARCH_TIME;
-        this.rooms      = List.of();
-        this.otherRooms = List.of();
+        this.roomDirectory = new LinkRoomDirectory(this.network);
+        this.roomList      = null;
+        this.searchTime    = 0L;
+        this.rooms         = List.of();
+        this.otherRooms    = List.of();
 
         this.link       = null;
         this.book       = new StormAddressBook();
@@ -860,31 +865,47 @@ public final class BeaconLinkProvider implements NetworkProvider {
         };
     }
 
+    /**
+     * Follows the room list of the game list: the first call starts the first search, whose rooms the list takes once it is complete; each later
+     * search starts when the list takes the rooms of the one before ({@link RoomList#update()}), no earlier than a second after that one
+     * started. The session's own rooms are left out; the rooms without a join refusal are the joinable ones, the others are listed apart.
+     *
+     * @param now the current time in milliseconds
+     */
     private void updateSearch(long now) {
-        LinkRoomSearch current = this.search;
+        RoomList<LinkParticipant> list = this.roomList;
 
-        if (current != null && current.isComplete()) {
-            this.rooms      = this.withoutOwnRooms(current.getRooms());
-            this.otherRooms = this.withoutOwnRooms(current.getOtherRooms());
-            this.search     = null;
+        if (list == null) {
+            list = new RoomList<>(this.roomDirectory);
+
+            this.roomList   = list;
+            this.searchTime = now - SEARCH_INTERVAL_MILLISECONDS;
         }
 
-        if (this.search == null && now - this.searchTime >= SEARCH_INTERVAL_MILLISECONDS) {
-            this.search     = this.session.searchRooms();
-            this.searchTime = now;
+        this.roomDirectory.poll();
+
+        if (now - this.searchTime < SEARCH_INTERVAL_MILLISECONDS || !list.update()) {
+            return;
         }
-    }
 
-    private @NotNull List<@NotNull FoundRoom<LinkParticipant>> withoutOwnRooms(@NotNull List<@NotNull FoundRoom<LinkParticipant>> rooms) {
-        List<FoundRoom<LinkParticipant>> found = new ArrayList<>(rooms.size());
+        List<FoundRoom<LinkParticipant>> joinable = new ArrayList<>();
+        List<FoundRoom<LinkParticipant>> other = new ArrayList<>();
 
-        for (FoundRoom<LinkParticipant> room : rooms) {
-            if (!room.getHost().equals(this.session.getParticipant())) {
-                found.add(room);
+        for (FoundRoom<LinkParticipant> room : list.getRooms()) {
+            if (room.getHost().equals(this.session.getParticipant())) {
+                continue;
+            }
+
+            if (room.getJoinRefusal() == null) {
+                joinable.add(room);
+            } else {
+                other.add(room);
             }
         }
 
-        return List.copyOf(found);
+        this.searchTime = now;
+        this.rooms      = List.copyOf(joinable);
+        this.otherRooms = List.copyOf(other);
     }
 
     private void updateHostedRoom(@NotNull GameLink game, long now) {
@@ -1037,18 +1058,18 @@ public final class BeaconLinkProvider implements NetworkProvider {
     }
 
     /**
-     * Tells the host which members this joiner's channels are open to.
+     * Tells the host which members this joiner reaches: the peers of the game's mesh check whose channels are open
+     * ({@link MeshCheck#findReachedPeers()}).
      */
     private void reportChannels(@NotNull GameLink game, @NotNull LinkParticipant host) {
         List<LinkParticipant> connected = new ArrayList<>();
 
-        for (LinkParticipant participant : this.book.getParticipants()) {
-            ParticipantChannel channel = this.session.getOverlay().getChannel(participant);
-
-            if (!participant.equals(host) && channel != null && channel.getState() == ChannelState.OPEN &&
-                connected.size() < StormRoomMessage.MAXIMUM_MEMBERS) {
-                connected.add(participant);
+        for (LinkParticipant peer : game.mesh.findReachedPeers()) {
+            if (connected.size() == StormRoomMessage.MAXIMUM_MEMBERS) {
+                break;
             }
+
+            connected.add(peer);
         }
 
         try {
@@ -1097,27 +1118,36 @@ public final class BeaconLinkProvider implements NetworkProvider {
             } else if (message.getKind() == StormRoomMessage.Kind.GAME) {
                 this.hostRecord = message.getRecord();
             } else {
-                this.applyMembers(message.getMembers(), host);
+                this.applyMembers(game, message.getMembers(), host);
             }
         }
     }
 
     /**
-     * Takes the host's member list as the whole truth: removes the members it no longer lists (in the lobby only; a started game keeps them
-     * until it reports their departure), moves a member to the address the host gives it, and adds the listed members this joiner does not
-     * have yet.
+     * Takes the host's member list as the whole truth: gives each listed member the address the host gives it and opens a new channel to a
+     * member whose channel closed. In the lobby the listed members other than this joiner and the host are the peers of the game's mesh check
+     * ({@link MeshCheck#setPeers}): the ones no longer listed are disconnected, and each new one is connected on its own
+     * ({@link #connectMember}). A started game keeps its members until it reports their departure and keeps a member it lists anew.
      *
+     * @param game    the game link
      * @param members the members with their addresses
      * @param host    the host, which stays
      */
-    private void applyMembers(@NotNull Map<@NotNull LinkParticipant, @NotNull InetSocketAddress> members, @NotNull LinkParticipant host) {
+    private void applyMembers(@NotNull GameLink game, @NotNull Map<@NotNull LinkParticipant, @NotNull InetSocketAddress> members,
+                              @NotNull LinkParticipant host) {
         LinkParticipant self = this.session.getParticipant();
+        List<LinkParticipant> peers = new ArrayList<>(game.mesh.getPeers());
 
-        for (LinkParticipant known : this.book.getParticipants()) {
-            if (!this.gameRunning && !known.equals(host) && !members.containsKey(known)) {
-                LOGGER.info("BEACON.LINK MEMBER LEFT: " + known);
-                this.removeParticipant(known);
+        if (!this.gameRunning) {
+            for (LinkParticipant known : this.book.getParticipants()) {
+                if (!known.equals(host) && !members.containsKey(known)) {
+                    LOGGER.info("BEACON.LINK MEMBER LEFT: " + known);
+                    this.book.remove(known);
+                }
             }
+
+            peers.removeIf(peer -> !members.containsKey(peer));
+            game.mesh.setPeers(peers);
         }
 
         for (Map.Entry<LinkParticipant, InetSocketAddress> member : members.entrySet()) {
@@ -1130,16 +1160,49 @@ public final class BeaconLinkProvider implements NetworkProvider {
 
             if (member.getValue().equals(current)) {
                 this.reopenChannel(participant);
-
-                continue;
-            }
-
-            if (current == null) {
+            } else if (current == null && this.gameRunning) {
                 this.addParticipant(participant, member.getValue());
+            } else if (current == null) {
+                this.connectMember(game, peers, participant, member.getValue());
             } else if (!this.book.put(participant, member.getValue())) {
                 LOGGER.warning("BEACON.LINK MEMBER ADDRESS IGNORED: " + participant + " at " + member.getValue());
             }
         }
+    }
+
+    /**
+     * Connects a new member of the lobby as a peer of the game's mesh check, then gives it its address in the game. A member whose address is
+     * another participant's, or whose connection the overlay refuses, is neither a peer nor in the game's addresses, so that the host's next
+     * member list connects it again.
+     *
+     * @param game        the game link
+     * @param peers       the mesh check's peers, which the connected member joins
+     * @param participant the member
+     * @param address     the member's address in the game
+     */
+    private void connectMember(@NotNull GameLink game, @NotNull List<@NotNull LinkParticipant> peers, @NotNull LinkParticipant participant,
+                               @NotNull InetSocketAddress address) {
+        LinkParticipant holder = this.book.findParticipant(address);
+
+        if (holder != null && !holder.equals(participant)) {
+            LOGGER.warning("BEACON.LINK PARTICIPANT IGNORED: " + participant + " has the address of " + holder);
+
+            return;
+        }
+
+        peers.add(participant);
+
+        try {
+            game.mesh.setPeers(peers);
+        } catch (IllegalArgumentException | IllegalStateException exception) {
+            peers.remove(participant);
+            game.mesh.setPeers(peers);
+            LOGGER.warning("BEACON.LINK PARTICIPANT IGNORED: " + participant + ": " + exception.getMessage());
+
+            return;
+        }
+
+        this.book.put(participant, address);
     }
 
     /**
@@ -1268,6 +1331,7 @@ public final class BeaconLinkProvider implements NetworkProvider {
             this.closeGame(game);
         }
 
+        this.roomDirectory.close();
         this.network.close();
     }
 }

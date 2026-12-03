@@ -25,6 +25,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Checks the live game loop pacing of the speed overrides on two network clients with a simulated host clock: the frames run per drawn frame,
@@ -163,6 +164,7 @@ final class LiveDrawThrottleTest {
 
             this.throttle.setFrameRateLimit(frameRateLimit);
             this.throttle.setActive(runtime.getFrameTiming().isDrawThrottled(), 0);
+            this.playback.setPacer(Objects.requireNonNull(runtime.getPlayer()).getPacer());
         }
 
         /**
@@ -173,27 +175,11 @@ final class LiveDrawThrottleTest {
         private void runPass(int now) {
             int frameDuration = this.runtime.getFrameTiming().getDuration(GameSpeed.FASTEST);
             double elapsedSeconds = (now - this.lastPass) / MILLISECONDS_PER_SECOND;
-            int dueFrames = this.playback.takeLiveDueFrames(elapsedSeconds, frameDuration, GameSpeed.getLagLimit(GameSpeed.FASTEST));
+            int lagLimit = GameSpeed.getLagLimit(GameSpeed.FASTEST);
+
+            this.playback.runLiveFrames(elapsedSeconds, frameDuration, lagLimit, () -> this.runFrame(frameDuration, now));
 
             this.lastPass = now;
-
-            for (int index = 0; index < dueFrames; index++) {
-                long frame = this.runtime.getGame().getCurrentFrame();
-
-                if (!this.game.exchangeTurn(frame)) {
-                    // A frame waiting for a player's turn ran nothing; its time and the time of the later due frames stay owed.
-                    this.playback.refundLiveFrames(dueFrames - index);
-
-                    break;
-                }
-
-                this.runtime.step(frameDuration, now);
-
-                Assertions.assertNull(this.runtime.getFailure(), () -> "frame " + frame + ": " + this.runtime.getFailure());
-                Assertions.assertEquals(frame + 1, this.runtime.getGame().getCurrentFrame());
-
-                this.frameHashes.add(SyncChecksumUtils.calculateUnitHash(this.runtime.getGame()) ^ this.runtime.getGame().getRandom().getState());
-            }
 
             if (!this.throttle.takePresentDue(now)) {
                 this.nextPass = now + PASS_MILLISECONDS;
@@ -208,6 +194,31 @@ final class LiveDrawThrottleTest {
             this.lastDrawn = now;
             this.drawnFrames++;
             this.nextPass = now + this.drawMilliseconds;
+        }
+
+        /**
+         * Runs the next due frame after its turn exchange; a frame waiting for a player's turn runs nothing, and its time and the time of the
+         * later due frames stay owed.
+         *
+         * @param frameDuration the frame duration in milliseconds
+         * @param now           the host time in milliseconds
+         * @return {@code true} if the frame ran, {@code false} if it waits for a turn
+         */
+        private boolean runFrame(int frameDuration, int now) {
+            long frame = this.runtime.getGame().getCurrentFrame();
+
+            if (!this.game.exchangeTurn(frame)) {
+                return false;
+            }
+
+            this.runtime.step(frameDuration, now);
+
+            Assertions.assertNull(this.runtime.getFailure(), () -> "frame " + frame + ": " + this.runtime.getFailure());
+            Assertions.assertEquals(frame + 1, this.runtime.getGame().getCurrentFrame());
+
+            this.frameHashes.add(SyncChecksumUtils.calculateUnitHash(this.runtime.getGame()) ^ this.runtime.getGame().getRandom().getState());
+
+            return true;
         }
     }
 
