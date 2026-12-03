@@ -431,7 +431,7 @@ final class ReplaySessionTest {
      */
     private boolean step(@NotNull ReplaySession session, int elapsedHostTicks) {
         session.clearExecutedCommands();
-        session.setElapsedHostTicks(elapsedHostTicks);
+        session.setHostTicks(elapsedHostTicks, 0);
 
         return this.play(session).runTick() && session.getGame().getEnd() == null;
     }

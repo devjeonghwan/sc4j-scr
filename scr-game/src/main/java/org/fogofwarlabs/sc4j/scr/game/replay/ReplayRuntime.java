@@ -310,6 +310,7 @@ public final class ReplayRuntime {
     private @Nullable GameSourceFile sourceFile;
     private @Nullable ReplayCommandObserver commandObserver;
     private ReplayCommandExecutor.@Nullable PlaybackControl playbackControl;
+    private @Nullable HostTickSource hostTickSource;
 
     /**
      * Whether the engine's replay player runs the started session ({@link #createStart}) instead of a player of the runtime.
@@ -414,6 +415,7 @@ public final class ReplayRuntime {
         this.sourceFile      = null;
         this.commandObserver = null;
         this.playbackControl = null;
+        this.hostTickSource  = null;
 
         this.playback = game != null;
 
@@ -487,8 +489,9 @@ public final class ReplayRuntime {
 
     /**
      * @return the engine replay player that runs the session's game loops as ticks of the game's simulation, or {@code null} until all
-     *         startup effects complete and for a runtime whose session the engine's replay player runs ({@link #createStart}); its pacer runs at
-     *         the game's current frame duration ({@link GameSpeed#getTickRate()})
+     *         startup effects complete and for a runtime whose session the engine's replay player runs ({@link #createStart}); its pacer takes
+     *         the game's frame duration ({@link GameSpeed#getTickRate()}) at the start and when the replay speed is configured
+     *         ({@link #configureSpeed}), and a driver that updates the player sets the current frame duration on the pacer before each update
      */
     public @Nullable ReplayPlayer getPlayer() {
         return this.player;
@@ -574,6 +577,20 @@ public final class ReplayRuntime {
 
         if (this.session != null) {
             this.session.setPlaybackControl(playbackControl);
+        }
+    }
+
+    /**
+     * Sets the host clocks that the session reads before each game loop that runs a frame ({@link ReplaySession#setHostTickSource}); it may be
+     * set before or after {@link #start}.
+     *
+     * @param hostTickSource the host clocks, or {@code null} to take only the readings that {@link #step} gives
+     */
+    public void setHostTickSource(@Nullable HostTickSource hostTickSource) {
+        this.hostTickSource = hostTickSource;
+
+        if (this.session != null) {
+            this.session.setHostTickSource(hostTickSource);
         }
     }
 
@@ -764,6 +781,7 @@ public final class ReplayRuntime {
             ReplaySession replaySession = new ReplaySession(game, this.replay, handler, frameRunner);
 
             replaySession.setPlaybackControl(this.playbackControl);
+            replaySession.setHostTickSource(this.hostTickSource);
             game.markWorldInitialized();
 
             if (!this.playback) {
@@ -819,15 +837,14 @@ public final class ReplayRuntime {
     }
 
     /**
-     * Runs the next game loop with a frame through the replay player ({@link ReplayPlayer#runTick()}), then executes its separate host display
-     * update. A failed call retains its partial state and prevents subsequent attempts.
+     * Runs the next game loop with a frame through the replay player ({@link ReplayPlayer#runTick()}), whose loop reads the host clocks
+     * ({@link #setHostTickSource}), then executes its separate host display update at the frame's host uptime clock
+     * ({@link ReplaySession#getHostTick()}). A failed call retains its partial state and prevents subsequent attempts.
      *
-     * @param elapsedHostTicks the measured unsigned host tick difference for the game phase
-     * @param currentHostTick  the absolute host DWORD clock for display timers
      * @return {@code true} if a replay frame completed, {@code false} otherwise (the replay had finished or the game ended)
      * @throws IllegalStateException if startup is incomplete or an earlier call failed
      */
-    public boolean step(int elapsedHostTicks, int currentHostTick) {
+    public boolean runTick() {
         ReplaySession current = this.session;
         ReplayPlayer driver = this.player;
 
@@ -839,18 +856,15 @@ public final class ReplayRuntime {
             this.phase = "replay game frame";
 
             current.clearExecutedCommands();
-            current.setElapsedHostTicks(elapsedHostTicks);
 
             boolean ran = driver.runTick();
-
-            this.updateTickRate();
 
             if (!ran || this.getGame().getEnd() != null) {
                 return false;
             }
 
             this.phase = "replay display frame";
-            this.display.update(currentHostTick, false, this.colorCycling, 0, 0);
+            this.display.update(current.getHostTick(), false, this.colorCycling, 0, 0);
             this.phase = "running";
 
             return true;
@@ -859,6 +873,26 @@ public final class ReplayRuntime {
 
             throw exception;
         }
+    }
+
+    /**
+     * Runs the next game loop with a frame with given host readings ({@link ReplaySession#setHostTicks}, {@link #runTick()}).
+     *
+     * @param elapsedHostTicks the measured unsigned host tick difference for the game phase
+     * @param currentHostTick  the absolute host DWORD clock for display timers
+     * @return {@code true} if a replay frame completed, {@code false} otherwise (the replay had finished or the game ended)
+     * @throws IllegalStateException if startup is incomplete or an earlier call failed
+     */
+    public boolean step(int elapsedHostTicks, int currentHostTick) {
+        ReplaySession current = this.session;
+
+        if (current == null) {
+            throw Exceptions.newIllegalStateException("Replay execution requires successfully completed startup.");
+        }
+
+        current.setHostTicks(elapsedHostTicks, currentHostTick);
+
+        return this.runTick();
     }
 
     /**
@@ -888,7 +922,6 @@ public final class ReplayRuntime {
 
             boolean ran = driver.runPausedTick() && this.getGame().getEnd() == null;
 
-            this.updateTickRate();
             this.phase = "running";
 
             return ran;
@@ -900,8 +933,8 @@ public final class ReplayRuntime {
     }
 
     /**
-     * Gives the replay player's pacer the game's current frame duration ({@link GameSpeed#getTickRate()}) when it changed: the speed setting, the
-     * replay factor, the speed override and EUD writes of the duration table set it, at run time.
+     * Gives the replay player's pacer the game's current frame duration ({@link GameSpeed#getTickRate()}) when it changed, at the start and when
+     * the replay speed is configured; a driver that paces the player by another frame duration sets the pacer before each update.
      */
     private void updateTickRate() {
         ReplayPlayer driver = this.player;

@@ -1,16 +1,17 @@
 package org.fogofwarlabs.sc4j.scr.client;
 
 import org.fogofwarlabs.sc4j.engine.client.host.HostTickClock;
+import org.fogofwarlabs.sc4j.scr.game.replay.HostTickSource;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Reads the host clocks of a game's frames: the host uptime clock of display scheduling and the elapsed tick difference that the unit phase
- * compares with its host-timing diagnostic range.
+ * Reads the host clocks of a game's frames on the host the client runs on: the host uptime clock of display scheduling and the elapsed tick
+ * difference that the unit phase compares with its host-timing diagnostic range.
  * <p>
  * The elapsed tick difference is the uptime clock minus an earlier reading of the same clock, so it is {@code 0} or a few ticks on every host
  * and the unit phase stays outside the diagnostic range.
  */
-public interface HostTiming {
+public interface HostTiming extends HostTickSource {
     /**
      * Creates a {@link HostTiming} instance of the host the client runs on.
      *
@@ -21,20 +22,4 @@ public interface HostTiming {
     static @NotNull HostTiming create(@NotNull HostTickClock clock) {
         return WindowsHostTiming.isSupported() ? new WindowsHostTiming(clock) : new PortableHostTiming(clock);
     }
-
-    /**
-     * Reads the elapsed tick difference that the unit phase compares with its host-timing diagnostic range.
-     *
-     * @return the wrapped 32-bit difference of the host uptime clock and an earlier reading of the same clock
-     * @throws IllegalStateException if the platform call fails
-     */
-    int readElapsedTicks();
-
-    /**
-     * Reads the host uptime clock used by host display scheduling.
-     *
-     * @return the milliseconds counter, wrapping at {@code 2^32}
-     * @throws IllegalStateException if the platform call fails
-     */
-    int readHostTicks();
 }
