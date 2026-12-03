@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client;
 
 import org.fogofwarlabs.sc4j.manifest.settings.EngineSettings;
+import org.fogofwarlabs.sc4j.manifest.settings.SettingKey;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
 import org.fogofwarlabs.sc4j.scr.client.configuration.ClientLaunchScenario;
@@ -22,10 +23,10 @@ import java.util.List;
 
 /**
  * Verifies the graphics option on a fresh install: HD by default, and every F5 press selects the next graphics and keeps them in the run's options
- * at once, saved under the option the options popup writes ({@code graphics.renderer}), so that the next start reads them.
+ * at once, under the option the options popup writes ({@code graphics.renderer}), so that the next start reads them from the saved options.
  */
 final class GlueStateGraphicsTest {
-    private static final @NotNull String RENDERER = "graphics.renderer";
+    private static final @NotNull SettingKey<GraphicsChoice> RENDERER = SettingKey.of("graphics.renderer", GraphicsChoice.class);
 
     /**
      * The client's graphics as {@code Main} keeps them, recording every selection.
@@ -91,9 +92,12 @@ final class GlueStateGraphicsTest {
             Assertions.assertEquals(expected, glueState.cycleGraphics());
             Assertions.assertEquals(expected, selection.selected.getLast());
 
-            Assertions.assertEquals(expected.getName(), store.getOptions().toSavedValues().get(RENDERER));
+            Assertions.assertEquals(expected, store.getOptions().get(RENDERER));
             Assertions.assertTrue(store.getOptions().getChangeCount() > changes);
-            Assertions.assertEquals(expected.getQuality(), ClientLaunchScenario.createOptions(layout, store).getSceneQuality());
+
+            OptionStore saved = new OptionStore(SettingValues.resolve(ScrOptions.SCHEMA, store.getOptions().toSavedValues()), store.getEngineSettings());
+
+            Assertions.assertEquals(expected.getQuality(), ClientLaunchScenario.createOptions(layout, saved).getSceneQuality());
         }
 
         Assertions.assertEquals(List.of(GraphicsChoice.CLASSIC, GraphicsChoice.HD2, GraphicsChoice.HD), selection.selected);

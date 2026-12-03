@@ -45,7 +45,6 @@ import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.replay.ReplayAutosave;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
 import org.fogofwarlabs.sc4j.engine.session.SimulationWatchdog;
-import org.fogofwarlabs.sc4j.manifest.settings.EngineSettings;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingArgumentsUtils;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
@@ -5980,22 +5979,20 @@ public final class Main {
     }
 
     /**
-     * Applies window master fading over the engine sound volume, changed effect and music gains, unit-speech ducking and game subtitles.
+     * Applies the window's master fade as the engine client's audio fade (the master gain is the engine sound volume times the fade), changed
+     * effect and music gains, unit-speech ducking and game subtitles.
      */
     private void updateSound() {
         SoundSettings sound = this.options.getSoundSettings();
         ClientSession game = this.session;
         boolean active = this.isWindowFocused();
-        int volume = this.requireSceneClient().getRun().getContext().getSettings().get(EngineSettings.SOUND_VOLUME);
-
         ClientAudio audio = this.clientContext == null ? null : this.clientContext.getAudio();
-        float fade = this.masterFade.update(this.getSceneTime(), active, sound.isSoundInBackground());
-        float master = fade * ClientAudio.getGain(volume);
         float effects = sound.getSoundEffectsGain();
 
-        // The bus gains change only when they differ, so they are applied every frame and follow a client audio opened later.
+        this.requireSceneClient().setAudioFade(this.masterFade.update(this.getSceneTime(), active, sound.isSoundInBackground()));
+
+        // The effects bus gain changes only when it differs, so it is applied every frame and follows a client audio opened later.
         if (audio != null) {
-            audio.getMasterBus().setGain(master);
             audio.applySettings();
         }
 

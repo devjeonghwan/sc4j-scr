@@ -29,9 +29,23 @@ import java.util.*;
  * launch options.
  */
 public final class ClientOptions {
-    private static final @NotNull Logger LOGGER = Logger.of(ClientOptions.class);
+    /**
+     * The defaults of the values that the run's options set as well ({@link ScrOptions}): the HD graphics with HD lighting, the remastered audio,
+     * the game speed of the menus, the menu settings of the unit limits and the custom hotkeys, the cursor confined to the window, the strict map
+     * rules, the log threshold and the rolling log file of a visible run.
+     */
+    static final @NotNull GraphicsChoice DEFAULT_RENDERER = GraphicsChoice.HD;
+    static final boolean DEFAULT_HD_LIGHTING = true;
+    static final @NotNull SoundPathResolver.AudioSet DEFAULT_AUDIO_SET = SoundPathResolver.AudioSet.REMASTERED;
+    static final int DEFAULT_GAME_SPEED = 4;
+    static final boolean DEFAULT_EXTENDED_UNIT_LIMITS = true;
+    static final boolean DEFAULT_CUSTOM_HOTKEYS = true;
+    static final boolean DEFAULT_MOUSE_CONFINE = true;
+    static final boolean DEFAULT_MAP_COMPATIBILITY = false;
+    static final @NotNull LogLevel DEFAULT_LOG_LEVEL = LogLevel.INFO;
+    static final boolean DEFAULT_LOG_FILE = true;
 
-    private static final int DEFAULT_GAME_SPEED = 4;
+    private static final @NotNull Logger LOGGER = Logger.of(ClientOptions.class);
 
     private static final int DEFAULT_WINDOW_WIDTH = 1280;
     private static final int DEFAULT_WINDOW_HEIGHT = 800;
@@ -204,8 +218,8 @@ public final class ClientOptions {
         int imageAnimation = readInteger(launchOptions, ScrLaunchOptions.IMAGE_ANIMATION, -1);
         int imageSteps = readInteger(launchOptions, ScrLaunchOptions.IMAGE_STEPS, 0);
         boolean inspectMap = isSet(launchOptions, ScrLaunchOptions.INSPECT_MAP);
-        boolean noGrab = isSet(launchOptions, ScrLaunchOptions.NO_GRAB);
-        boolean mapCompatibility = isSet(launchOptions, ScrLaunchOptions.MAP_COMPATIBILITY);
+        boolean noGrab = readFlag(launchOptions, ScrLaunchOptions.NO_GRAB, !DEFAULT_MOUSE_CONFINE);
+        boolean mapCompatibility = readFlag(launchOptions, ScrLaunchOptions.MAP_COMPATIBILITY, DEFAULT_MAP_COMPATIBILITY);
 
         boolean playRequested = isSet(launchOptions, ScrLaunchOptions.PLAY);
         String speed = launchOptions.find(ScrLaunchOptions.SPEED.getKey());
@@ -229,14 +243,14 @@ public final class ClientOptions {
         int consolePlayer = consoleSlot == null ? -1 : ClientValuesUtils.parseInteger("--console", consoleSlot);
 
         GraphicsChoice renderer = launchOptions.find(ScrLaunchOptions.RENDERER.getKey());
-        HdRenderAssets.Quality sceneQuality = (renderer == null ? GraphicsChoice.HD : renderer).getQuality();
-        boolean hdLighting = !Boolean.FALSE.equals(launchOptions.find(ScrLaunchOptions.HD_LIGHTING.getKey()));
+        HdRenderAssets.Quality sceneQuality = (renderer == null ? DEFAULT_RENDERER : renderer).getQuality();
+        boolean hdLighting = readFlag(launchOptions, ScrLaunchOptions.HD_LIGHTING, DEFAULT_HD_LIGHTING);
         String hdSkinChoice = launchOptions.find(ScrLaunchOptions.HD_SKIN.getKey());
         String hdSkin = hdSkinChoice == null ? null : ClientValuesUtils.parseHdSkin("--hd-skin", hdSkinChoice);
         SoundPathResolver.AudioSet requestedAudioSet = launchOptions.find(ScrLaunchOptions.AUDIO.getKey());
-        SoundPathResolver.AudioSet audioSet = requestedAudioSet == null ? SoundPathResolver.AudioSet.REMASTERED : requestedAudioSet;
+        SoundPathResolver.AudioSet audioSet = requestedAudioSet == null ? DEFAULT_AUDIO_SET : requestedAudioSet;
         LogLevel requestedLogLevel = launchOptions.find(ScrLaunchOptions.LOG_LEVEL.getKey());
-        LogLevel logLevel = requestedLogLevel == null ? LogLevel.INFO : requestedLogLevel;
+        LogLevel logLevel = requestedLogLevel == null ? DEFAULT_LOG_LEVEL : requestedLogLevel;
         String locale = launchOptions.find(ScrLaunchOptions.LOCALE.getKey());
 
         DecimalPair pointer = launchOptions.find(ScrLaunchOptions.POINTER.getKey());
@@ -331,8 +345,8 @@ public final class ClientOptions {
 
         String hotkeyProfile = HotkeyProfile.DEVICE;
         Map<Integer, Integer> hotkeys = new HashMap<>();
-        boolean extendedUnitLimits = true;
-        boolean customHotkeys = true;
+        boolean extendedUnitLimits = DEFAULT_EXTENDED_UNIT_LIMITS;
+        boolean customHotkeys = DEFAULT_CUSTOM_HOTKEYS;
         int gameSpeed = DEFAULT_GAME_SPEED;
         Map<String, Object> createGame = Map.of();
         Boolean logFile = null;
@@ -529,7 +543,7 @@ public final class ClientOptions {
         created.interfaceSettings      = interfaceSettings;
 
         created.logLevel = logLevel;
-        created.logFile  = logFile != null ? logFile : !hidden;
+        created.logFile  = logFile != null ? logFile : !hidden && DEFAULT_LOG_FILE;
 
         return created;
     }
@@ -541,6 +555,12 @@ public final class ClientOptions {
 
     private static boolean isGiven(@NotNull SettingValues launchOptions, @NotNull SettingDefinition<?> option) {
         return launchOptions.hasValue(option.getKey());
+    }
+
+    private static boolean readFlag(@NotNull SettingValues launchOptions, @NotNull BooleanSetting option, boolean absent) {
+        Boolean value = launchOptions.find(option.getKey());
+
+        return value == null ? absent : value;
     }
 
     private static int readInteger(@NotNull SettingValues launchOptions, @NotNull IntegerSetting option, int absent) {
@@ -724,9 +744,9 @@ public final class ClientOptions {
         this.hotkeyProfile = HotkeyProfile.DEVICE;
         this.hotkeys       = Map.of();
 
-        this.audioSet           = SoundPathResolver.AudioSet.REMASTERED;
-        this.extendedUnitLimits = true;
-        this.customHotkeys      = true;
+        this.audioSet           = DEFAULT_AUDIO_SET;
+        this.extendedUnitLimits = DEFAULT_EXTENDED_UNIT_LIMITS;
+        this.customHotkeys      = DEFAULT_CUSTOM_HOTKEYS;
         this.gameSpeed          = DEFAULT_GAME_SPEED;
         this.createGame         = Map.of();
         this.optionStore        = null;
@@ -737,7 +757,7 @@ public final class ClientOptions {
         this.sound                  = new SoundSettings();
         this.interfaceSettings      = new InterfaceSettings();
 
-        this.logLevel = LogLevel.INFO;
+        this.logLevel = DEFAULT_LOG_LEVEL;
         this.logFile  = false;
 
         this.dataDirectory = dataDirectory;
@@ -756,8 +776,8 @@ public final class ClientOptions {
 
         this.hidden           = hidden;
         this.contentScale     = 1;
-        this.noGrab           = false;
-        this.mapCompatibility = false;
+        this.noGrab           = !DEFAULT_MOUSE_CONFINE;
+        this.mapCompatibility = DEFAULT_MAP_COMPATIBILITY;
         this.inspectMap       = inspectMap;
         this.playRequested    = playRequested;
         this.speedIndex       = speedIndex;
