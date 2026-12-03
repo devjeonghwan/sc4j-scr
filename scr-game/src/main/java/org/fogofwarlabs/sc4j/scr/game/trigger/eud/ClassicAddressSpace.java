@@ -473,6 +473,8 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
 
         /**
          * Stores a little-endian DWORD; regions whose domain values are DWORDs override it to store them whole.
+         * <p>
+         * A bound of a trigger location is stored whole ({@link ScrTriggerContext#writeLocationBound}), so the location changes once.
          *
          * @param offset the byte offset of the DWORD, with four bytes inside the region
          * @param value  the DWORD
@@ -480,6 +482,12 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
          */
         @Override
         public void writeDword(int offset, int value) {
+            if (this.triggers != null && ScrTriggerContext.isLocationBoundOffset(offset)) {
+                this.triggers.writeLocationBound(offset, value);
+
+                return;
+            }
+
             if ((offset & ClassicRegion.DWORD_OFFSET_MASK) != 0 || this.coversByteTable(offset)) {
                 ClassicRegion.super.writeDword(offset, value);
 

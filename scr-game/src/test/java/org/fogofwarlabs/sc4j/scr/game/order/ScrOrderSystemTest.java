@@ -8,6 +8,7 @@ import org.fogofwarlabs.sc4j.engine.order.OrderTarget;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrders;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
+import org.fogofwarlabs.sc4j.scr.content.ScrUnits;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.DatTable;
@@ -818,8 +819,6 @@ final class ScrOrderSystemTest {
         ReplayRuntime liveRuntime = startLiveGame();
 
         RunningGameScenario.runInCommandDispatch(liveRuntime, () -> {
-            Assertions.assertNotNull(liveRuntime);
-
             Game game = liveRuntime.getGame();
             Unit unit = createDyingUnit(game);
             OrderPool pool = game.getOrderPool();
@@ -839,8 +838,6 @@ final class ScrOrderSystemTest {
         ReplayRuntime liveRuntime = startLiveGame();
 
         RunningGameScenario.runInCommandDispatch(liveRuntime, () -> {
-            Assertions.assertNotNull(liveRuntime);
-
             Game game = liveRuntime.getGame();
             Unit unit = createDyingUnit(game);
             OrderPool pool = game.getOrderPool();
@@ -856,12 +853,33 @@ final class ScrOrderSystemTest {
     }
 
     @Test
+    void assign_order_should_give_a_unit_type_operand_as_the_target_unit_type() throws IOException {
+        ReplayRuntime liveRuntime = startLiveGame();
+
+        RunningGameScenario.runInCommandDispatch(liveRuntime, () -> {
+            Game game = liveRuntime.getGame();
+            Unit unit = RunningGameScenario.createUnit(game, ScrUnitIds.TERRAN_MARINE, UNIT_POSITION_X, UNIT_POSITION_Y, RunningGameScenario.HUMAN);
+            OrderSystem orders = game.getEngineGame().getSystem(OrderSystem.KEY);
+            OrderTarget operandTarget = OrderTarget.of(UNIT_POSITION_X, UNIT_POSITION_Y, null, ScrUnits.TERRAN_BARRACKS);
+
+            orders.assignOrder(unit, ScrOrders.get(ScrOrderIds.MOVE), operandTarget);
+
+            Assertions.assertEquals(ScrOrderIds.MOVE, unit.getPrimaryOrder());
+            Assertions.assertEquals(ScrUnitIds.TERRAN_BARRACKS, unit.getOrderTargetUnitType());
+            Assertions.assertSame(ScrUnits.TERRAN_BARRACKS, orders.findOrderOperand(unit));
+
+            orders.assignOrder(unit, ScrOrders.get(ScrOrderIds.MOVE), OrderTarget.ofPoint(UNIT_POSITION_X, UNIT_POSITION_Y));
+
+            Assertions.assertEquals(NO_UNIT_TYPE, unit.getOrderTargetUnitType());
+            Assertions.assertNull(orders.findOrderOperand(unit));
+        });
+    }
+
+    @Test
     void issue_untargeted_should_activate_an_idle_order_for_a_living_unit() throws IOException {
         ReplayRuntime liveRuntime = startLiveGame();
 
         RunningGameScenario.runInCommandDispatch(liveRuntime, () -> {
-            Assertions.assertNotNull(liveRuntime);
-
             Game game = liveRuntime.getGame();
             Unit unit = RunningGameScenario.createUnit(game, ScrUnitIds.TERRAN_MARINE, UNIT_POSITION_X, UNIT_POSITION_Y, RunningGameScenario.HUMAN);
             OrderPool pool = game.getOrderPool();

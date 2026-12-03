@@ -3,7 +3,10 @@ package org.fogofwarlabs.sc4j.scr.game.order;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
+import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
+import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
 import org.fogofwarlabs.sc4j.engine.order.OrderTarget;
 import org.fogofwarlabs.sc4j.scr.content.ScrNativeIds;
@@ -15,10 +18,12 @@ import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTypeFlags;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrSimulationPlugins;
 import org.fogofwarlabs.sc4j.scr.game.extension.simulation.OrderDecision;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameFrame;
+import org.fogofwarlabs.sc4j.scr.game.production.UnitTypeIdentifierUtils;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameRulesVersion;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
+import org.fogofwarlabs.sc4j.scr.game.unit.UnitOrderState;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitStatusFlags;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -29,10 +34,15 @@ import org.jetbrains.annotations.Nullable;
  * {@link OrderSystem#KEY}); the SC:R rules call its native forms, which name orders by their {@code orders.dat} BYTE, carry the target unit type
  * and the queue flag, and keep the queue in the native order pool ({@link OrderPool}). The engine operations run the same native routines.
  * <p>
- * The order state is the order state of the SC:R unit: the primary order BYTE names the order type ({@link Unit#getOrderType()}), and the order
- * target point, the target unit and the queue of {@link OrderPool.Order} entries are fields of the unit. The engine operations without an
- * instruction limit run the native routines with the limit of the current frame; the orders run in the unit phase of the SC:R frame sequence,
- * so this system is not a tick phase of the game.
+ * The order state is the order state of the SC:R unit: the primary order BYTE names the order type ({@link Unit#getOrderType()}); the order
+ * target point and the target unit type are unit pool columns ({@link UnitOrderState}); the target unit and the queue of {@link OrderPool.Order}
+ * entries are links of the unit. The target unit type is the operand of the engine orders: a unit type operand of a target
+ * ({@link OrderTarget#findOperand}) becomes the target unit type of the order, and the target unit type of the current order is its operand
+ * ({@link #findOrderOperand}). The engine operations without an instruction limit run the native routines with the limit of the current frame;
+ * the orders run in the unit phase of the SC:R frame sequence, so this system is not a tick phase of the game.
+ * <p>
+ * The orders of a native selection command that gives its units their orders through the player actions ({@link UnitCommands}) are given in
+ * the command's own form: the command tests each unit when it resolves the unit's order, and {@link #issue} gives the order as the command does.
  */
 public final class ScrOrderSystem implements OrderSystem {
     /**
@@ -228,6 +238,26 @@ public final class ScrOrderSystem implements OrderSystem {
     }
 
     /**
+     * Finds the content operand of a unit's current order, such as the building type of a build order ({@link OrderTarget#getOperand()}), so a
+     * behavior reads the operand of the order it runs.
+     * <p>
+     * The SC:R operand is the target unit type of the order ({@link Unit#getOrderTargetUnitType()}): the type a build, morph or train order
+     * makes, and the type a fog right click looks for. A value without a unit type of the content (the none entry, a value an EUD map wrote) gives
+     * no operand.
+     *
+     * @param unit the unit
+     * @return the operand, the unit type of the order, or {@code null} if the current order has none
+     * @throws IllegalArgumentException if the unit is not an SC:R unit
+     * @throws IllegalStateException    if the system is not attached
+     */
+    @Override
+    public @Nullable ContentType findOrderOperand(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit) {
+        TypeRegistry<UnitType> unitTypes = this.requireGame().getEngineGame().getContent().getDefinition().getTypes(UnitType.KIND);
+
+        return UnitTypeIdentifierUtils.findUnitType(unitTypes, Unit.of(unit).getOrderTargetUnitType());
+    }
+
+    /**
      * Moves the target point of a unit's current order, for a behavior that retargets its order.
      *
      * @param unit    the unit
@@ -277,8 +307,9 @@ public final class ScrOrderSystem implements OrderSystem {
     /**
      * Checks whether a unit may take an order now, by the system's {@link org.fogofwarlabs.sc4j.engine.order.OrderValidator}, without giving it.
      * <p>
-     * The SC:R check is the validator of the native order rules ({@link ScrOrderValidator}): the refusals of the native explicit order command for
-     * one unit and, for a queued order, whether the order can be queued ({@code orders.dat}).
+     * The SC:R check is the validator of the native order rules ({@link ScrOrderValidator}): the refusals of the native command that carries the
+     * request, and for a request without native command the refusals of the native explicit order command for one unit and, for a queued order,
+     * whether the order can be queued ({@code orders.dat}).
      *
      * @param request   the request of the order, handed to the validator as it is
      * @param unit      the unit
@@ -318,9 +349,14 @@ public final class ScrOrderSystem implements OrderSystem {
      * Gives a unit an order after checking it ({@link #checkOrder}): the order replaces the unit's orders and becomes current, or with
      * {@code queued} is appended after them. A preview request ({@link ActionRequest#isPreview()}) is only checked and changes nothing.
      * <p>
-     * The SC:R form is {@link #issue(Unit, int, Unit, int, int, int, boolean, int)} with the {@code orders.dat} entry of the type and no target unit
-     * type, with the instruction limit of the current frame. A queued order that would be appended to a full queue or order pool shows its native
-     * status text and gives no order; a preview of it answers {@link ActionVerdict#QUEUE_FULL} and shows nothing.
+     * The SC:R form is {@link #issue(Unit, int, Unit, int, int, int, boolean, int)} with the {@code orders.dat} entry of the type and the unit type
+     * operand of the target as the target unit type, with the instruction limit of the current frame. A queued order that would be appended to a
+     * full queue or order pool ({@link #isQueueFull}) shows its native status text and gives no order; a preview of it answers
+     * {@link ActionVerdict#QUEUE_FULL} and shows nothing.
+     * <p>
+     * The request of a native selection command that gives its orders now ({@link UnitCommands#isGivingOrders}) gives the order in the command's
+     * form ({@link UnitCommands#giveCommandOrder}) without a second check: the command tested the unit when it resolved the order. Such a request
+     * is never a preview.
      *
      * @param request   the request of the order
      * @param unit      the unit
@@ -329,7 +365,7 @@ public final class ScrOrderSystem implements OrderSystem {
      * @param queued    whether the order is appended after the unit's orders instead of replacing them
      * @return {@link ActionVerdict#ALLOWED} if the order was given (or would be, for a preview), {@link ActionVerdict#QUEUE_FULL} if no queued
      *         order is left, else why not
-     * @throws IllegalArgumentException      if a unit is not an SC:R unit
+     * @throws IllegalArgumentException      if a unit is not an SC:R unit or the operand is not registered in the game content
      * @throws IllegalStateException         if the system is not attached or the target unit has no sprite
      * @throws NullPointerException          if the world was built without game data
      * @throws UnsupportedOperationException if the order is unrepresented, the order pool is not initialized or no frame runs
@@ -337,40 +373,47 @@ public final class ScrOrderSystem implements OrderSystem {
     @Override
     public @NotNull ActionVerdict issue(@NotNull ActionRequest request, org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit,
                                        @NotNull OrderType orderType, @NotNull OrderTarget target, boolean queued) {
+        Game attached = this.requireGame();
+        UnitCommands commands = attached.getUnitCommands();
+
+        if (commands.isGivingOrders(request)) {
+            return commands.giveCommandOrder(Unit.of(unit), this.toOrderId(orderType), queued);
+        }
+
         ActionVerdict verdict = this.checkOrder(request, unit, orderType, target, queued);
 
         if (verdict != ActionVerdict.ALLOWED) {
             return verdict;
         }
 
-        Game attached = this.requireGame();
         Unit scrUnit = Unit.of(unit);
-        boolean full = scrUnit.getHighlightedOrderCount() >= GameRulesVersion.HIGHLIGHTED_ORDER_CAPACITY ||
-                       attached.requireOrderPool().isNearlyFull();
+        int orderId = this.toOrderId(orderType);
+        boolean full = queued && this.isQueueFull(scrUnit, orderId);
 
         if (request.isPreview()) {
-            return queued && full && isAppendedAfter(scrUnit.getPrimaryOrder()) ? ActionVerdict.QUEUE_FULL : ActionVerdict.ALLOWED;
+            return full ? ActionVerdict.QUEUE_FULL : ActionVerdict.ALLOWED;
         }
 
         OrderPool.Order last = scrUnit.getLastOrder();
 
-        this.issue(scrUnit, this.toOrderId(orderType), toUnit(target), target.getX(), target.getY(), ScrUnitIds.NONE, queued,
+        this.issue(scrUnit, orderId, toUnit(target), target.getX(), target.getY(), this.toTargetUnitType(target), queued,
                    attached.requireFrame().getInstructionLimit());
 
-        return queued && full && scrUnit.getLastOrder() == last ? ActionVerdict.QUEUE_FULL : ActionVerdict.ALLOWED;
+        return full && scrUnit.getLastOrder() == last ? ActionVerdict.QUEUE_FULL : ActionVerdict.ALLOWED;
     }
 
     /**
      * Replaces a unit's orders with an order the game's rules chose, without checking it: a behavior or a system moves a unit to its next order
-     * through it (a worker that returns its load, a fighter that attacks what came near, a new unit that goes to its rally point).
+     * through it (a worker that returns its load, a fighter that attacks what came near, a new unit that goes to its rally point, an order of a
+     * computer player's script).
      * <p>
-     * The SC:R form is {@link #issue(Unit, int, Unit, int, int, int, boolean, int)} with the {@code orders.dat} entry of the type, no target unit
-     * type, no queueing and the instruction limit of the current frame.
+     * The SC:R form is {@link #issue(Unit, int, Unit, int, int, int, boolean, int)} with the {@code orders.dat} entry of the type, the unit type
+     * operand of the target as the target unit type, no queueing and the instruction limit of the current frame.
      *
      * @param unit      the unit
      * @param orderType the order type
-     * @param target    what the order is aimed at
-     * @throws IllegalArgumentException      if a unit is not an SC:R unit
+     * @param target    what the order is aimed at, with its operand
+     * @throws IllegalArgumentException      if a unit is not an SC:R unit or the operand is not registered in the game content
      * @throws IllegalStateException         if the system is not attached or the target unit has no sprite
      * @throws NullPointerException          if the world was built without game data
      * @throws UnsupportedOperationException if the order is unrepresented, the order pool is not initialized or no frame runs
@@ -379,7 +422,7 @@ public final class ScrOrderSystem implements OrderSystem {
     public void assignOrder(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit, @NotNull OrderType orderType, @NotNull OrderTarget target) {
         Game attached = this.requireGame();
 
-        this.issue(Unit.of(unit), this.toOrderId(orderType), toUnit(target), target.getX(), target.getY(), ScrUnitIds.NONE, false,
+        this.issue(Unit.of(unit), this.toOrderId(orderType), toUnit(target), target.getX(), target.getY(), this.toTargetUnitType(target), false,
                    attached.requireFrame().getInstructionLimit());
     }
 
@@ -511,6 +554,25 @@ public final class ScrOrderSystem implements OrderSystem {
 
             this.activateNext(unit, instructionLimit);
         }
+    }
+
+    /**
+     * Checks whether a queued runtime order ({@link #issue(Unit, int, Unit, int, int, int, int, int, boolean, int)}) finds no room after a unit's
+     * orders: the order is appended there ({@code orders.dat} lets it queue and the unit's primary order keeps the queue), and the unit's
+     * highlighted orders or the order pool are full. The issue then only shows a status text.
+     *
+     * @param unit    the receiving unit
+     * @param orderId the requested order BYTE
+     * @return {@code true} if the queued order finds no room, {@code false} otherwise
+     * @throws IllegalArgumentException      if the primary order of the unit is not a valid order
+     * @throws NullPointerException          if the world was built without game data
+     * @throws UnsupportedOperationException if the order pool is not initialized
+     */
+    boolean isQueueFull(@NotNull Unit unit, int orderId) {
+        Game attached = this.requireGame();
+
+        return (unit.getHighlightedOrderCount() >= GameRulesVersion.HIGHLIGHTED_ORDER_CAPACITY || attached.requireOrderPool().isNearlyFull()) &&
+               attached.requireGameData().getOrderTypes().getCanBeQueued(orderId & BYTE_MASK) != 0 && isAppendedAfter(unit.getPrimaryOrder());
     }
 
     /**
@@ -1096,6 +1158,21 @@ public final class ScrOrderSystem implements OrderSystem {
      */
     private int toOrderId(@NotNull OrderType orderType) {
         return ScrNativeIds.toNative(this.requireGame().getEngineGame().getContent().getDefinition(), orderType);
+    }
+
+    /**
+     * Returns the target unit type of an order for its target: the SC:R unit type id of the target's unit type operand.
+     *
+     * @param target what the order is aimed at, with its operand
+     * @return the unit type id of the operand, or {@link ScrUnitIds#NONE} if the target carries no unit type
+     * @throws IllegalArgumentException if the operand is not registered in the game content
+     */
+    private int toTargetUnitType(@NotNull OrderTarget target) {
+        UnitType operand = target.findOperand(UnitType.KIND);
+
+        return operand != null
+               ? UnitTypeIdentifierUtils.toUnitTypeIdentifier(this.requireGame().getEngineGame().getContent().getDefinition(), operand)
+               : ScrUnitIds.NONE;
     }
 
     private @NotNull Game requireGame() {
