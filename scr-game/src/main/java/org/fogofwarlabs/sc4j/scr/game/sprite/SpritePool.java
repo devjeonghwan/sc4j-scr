@@ -103,7 +103,6 @@ public final class SpritePool {
 
     private final @NotNull EntityAllocator<Sprite> allocator;
     private final @NotNull EntityPool<Sprite> pool;
-    private final @NotNull SpriteSlotPolicy policy;
     /**
      * The free list of the pool, by slot position (sprite index {@code + 1}).
      */
@@ -160,7 +159,6 @@ public final class SpritePool {
 
         this.allocator = allocator;
         this.pool      = spritePool;
-        this.policy    = slotPolicy;
         this.freeSlots = slotPolicy.getLinks();
 
         this.firstRowIndices    = new int[GameMap.MAXIMUM_DIMENSION];
@@ -417,25 +415,14 @@ public final class SpritePool {
      * Removes the free head before initialization, relinks the neighbors through both links and clears the entry's links
      * ({@link SpriteSlotPolicy#unlink}).
      * <p>
-     * A map's memory write can link an allocated sprite into the free list ({@link #setLink}); when it becomes the head, the native pool hands it
-     * out again: it leaves the free list as a free head does, stays allocated with the next generation and is returned, while the allocated count
-     * stays.
+     * A map's memory write can link an allocated sprite into the free list ({@link #setLink}); when it becomes the head, the pool hands it out
+     * again, as its slot policy's rule says ({@link SpriteSlotPolicy#getAllocatedSlotRule()}): it leaves the free list as a free head does, stays
+     * allocated with the next generation and is returned, while the allocated count stays.
      *
      * @return the retained sprite storage, or {@code null} when exhausted
      */
     public @Nullable Sprite allocate() {
-        Sprite head = this.pool.getFirstFree();
-
-        if (head == null || !this.pool.isAllocated(head.getPoolIndex())) {
-            return this.allocator.allocate();
-        }
-
-        int poolIndex = head.getPoolIndex();
-
-        this.policy.unlink(this.freeSlots, poolIndex + 1);
-        this.allocator.setGeneration(poolIndex, this.policy.advanceGeneration(this.pool.getGeneration(poolIndex)));
-
-        return head;
+        return this.allocator.allocate();
     }
 
     /**

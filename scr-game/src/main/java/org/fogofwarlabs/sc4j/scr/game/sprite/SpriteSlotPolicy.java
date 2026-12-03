@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
 import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
 import org.fogofwarlabs.sc4j.engine.column.ColumnTable;
 import org.fogofwarlabs.sc4j.engine.column.IntColumn;
+import org.fogofwarlabs.sc4j.engine.entity.pool.AllocatedSlotRule;
 import org.fogofwarlabs.sc4j.engine.entity.pool.SlotList;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -17,7 +18,8 @@ import org.jetbrains.annotations.Nullable;
  * The free list is doubly linked with a head and a tail, written as natively: a commit removes the head, links its neighbors to each other, moves
  * the tail back when the head was the tail and clears the slot's links, of the free list and of the row list; a freed slot goes right after the
  * head (the tail when the head was the tail), or becomes head and tail of an empty list with its links unchanged; added slots replace the free list
- * with the first added slot as head and tail, every further one inserted right after the head. The size of the engine free list is not kept.
+ * with the first added slot as head and tail, every further one inserted right after the head. The size of the engine free list is not kept. An
+ * allocated sprite that a memory write linked in as the first free slot is handed out again ({@link #getAllocatedSlotRule()}).
  */
 final class SpriteSlotPolicy extends NativeFreeListPolicy {
     /**
@@ -63,6 +65,16 @@ final class SpriteSlotPolicy extends NativeFreeListPolicy {
         this.previousRows = null;
         this.nextRows     = null;
     }
+
+    /**
+     * @return {@link AllocatedSlotRule#REUSE}: a sprite that a map's memory write linked into the free list is handed out again when it is the
+     *         first free slot, staying allocated in its place with the next generation
+     */
+    @Override
+    public @NotNull AllocatedSlotRule getAllocatedSlotRule() {
+        return AllocatedSlotRule.REUSE;
+    }
+
 
     /**
      * Called when the columns of a new pool are created with their defaults, before {@link #initialize}: keeps the row list link columns of the

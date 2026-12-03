@@ -542,7 +542,7 @@ public final class IscriptExecutor {
         VisualState visualState = image.getPool().getVisualState();
 
         // A pending wait only counts down: the runner runs no instruction, so the image needs no target.
-        if (IscriptRunner.countDown(visualState, image)) {
+        if (visualState.countDown(image)) {
             return true;
         }
 
