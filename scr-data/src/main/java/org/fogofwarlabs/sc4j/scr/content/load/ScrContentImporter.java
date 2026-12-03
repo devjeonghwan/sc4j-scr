@@ -19,6 +19,8 @@ import org.fogofwarlabs.sc4j.scr.content.table.ScrContentProperties;
 import org.fogofwarlabs.sc4j.scr.content.table.ScrDatKind;
 import org.fogofwarlabs.sc4j.scr.content.table.ScrDerivedValueUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.*;
+import org.fogofwarlabs.sc4j.scr.data.format.text.TblFile;
+import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceKeys;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.button.ButtonSetOffers;
 import org.jetbrains.annotations.NotNull;
@@ -36,12 +38,15 @@ import java.util.function.ToIntFunction;
  * Every kind is registered in native order, so the index of each type is its DAT entry; the registration fails if an identity would get
  * another index. A definition holds the engine values and the native value of every SC:R property, taken at registration, so every game of
  * the content starts from the same values. A type reference whose DAT value is the native "none" entry is registered as no type; any other
- * value outside its table fails the registration.
+ * value outside its table fails the registration. An image names its sprite sheet ({@link VisualProperties#SPRITE_SHEET}): the GRP key
+ * ({@link ScrResourceKeys#ofGrp}) of its {@code images.tbl} string, or no sheet when it names no string or no valid key.
  * <p>
  * The added unit types of a mod ({@link ScrAddedUnitTypes}) are registered right after the native unit types, in their order, with the
  * values of their registration; their engine index is their SC:R id minus {@link ScrAddedUnitTypes#CONTENT_INDEX_SHIFT}. The added images,
  * sprites and flingy entries of a mod ({@link ScrAddedGraphics}) are registered right after the native entries of their kind, with the
- * values of their registration; their engine index is their id. Without added types and entries the content is the native one.
+ * values of their registration; their engine index is their id. An added image names its own key ({@link ScrResourceKeys#ofImage}) as its
+ * sprite sheet when the mod gives its frames, and the sheet of its base image otherwise. Without added types and entries the content is the
+ * native one.
  */
 public final class ScrContentImporter {
     /**
@@ -65,6 +70,7 @@ public final class ScrContentImporter {
     private final @NotNull DatTable sfxdata;
 
     private final @NotNull AnimationLibrary animations;
+    private final @NotNull TblFile imageNames;
     private final @NotNull ScrAddedUnitTypes addedUnits;
     private final @NotNull ScrAddedGraphics addedGraphics;
 
@@ -87,6 +93,7 @@ public final class ScrContentImporter {
      * @param techdata      the tech type table ({@code techdata.dat})
      * @param sfxdata       the sound type table ({@code sfxdata.dat})
      * @param animations    the animation library of the iscript with the added scripts, whose sets the image types name
+     * @param imageNames    the image file names ({@code images.tbl}), whose GRP paths name the sprite sheets of the image types
      * @param addedUnits    the added unit types registered after the native ones, closed by the registration
      * @param addedGraphics the added images, sprites and flingy entries registered after the native ones, closed by the registration
      */
@@ -100,6 +107,7 @@ public final class ScrContentImporter {
                               @NotNull DatTable techdata,
                               @NotNull DatTable sfxdata,
                               @NotNull AnimationLibrary animations,
+                              @NotNull TblFile imageNames,
                               @NotNull ScrAddedUnitTypes addedUnits,
                               @NotNull ScrAddedGraphics addedGraphics) {
         this.units    = units;
@@ -113,6 +121,7 @@ public final class ScrContentImporter {
         this.sfxdata  = sfxdata;
 
         this.animations    = animations;
+        this.imageNames    = imageNames;
         this.addedUnits    = addedUnits;
         this.addedGraphics = addedGraphics;
 
@@ -333,7 +342,8 @@ public final class ScrContentImporter {
 
     private void registerImages(@NotNull ContentRegistry content) {
         for (int type = 0; type < ScrImages.COUNT; type++) {
-            TypeDefinition<VisualType> definition = this.createImageDefinition(getNativeValues(ScrDatKind.IMAGES, this.images, type), type);
+            TypeDefinition<VisualType> definition = this.createImageDefinition(getNativeValues(ScrDatKind.IMAGES, this.images, type), type,
+                                                                               this.findSpriteSheet(type));
 
             requireNativeOrder(content, content.register(ScrImages.get(type), definition), type);
         }
@@ -344,26 +354,62 @@ public final class ScrContentImporter {
             ScrAddedImage image = added.get(index);
             int id = ScrAddedGraphics.FIRST_IMAGE_ID + index;
 
-            requireNativeOrder(content, content.register(image.getType(), this.createImageDefinition(image::getValue, id)), id);
+            requireNativeOrder(content, content.register(image.getType(), this.createImageDefinition(image::getValue, id, this.findSpriteSheet(id))),
+                               id);
         }
     }
 
     /**
      * Creates the definition of an image from its {@code images.dat} values.
      *
-     * @param values the value of each {@code images.dat} field of the image
-     * @param type   the image id, for the failure messages
+     * @param values      the value of each {@code images.dat} field of the image
+     * @param type        the image id, for the failure messages
+     * @param spriteSheet the sprite sheet of the image ({@link #findSpriteSheet})
      * @return the created {@link TypeDefinition} instance
      * @throws IllegalArgumentException if the script lies outside the animation library
      */
-    private @NotNull TypeDefinition<VisualType> createImageDefinition(@NotNull ToIntFunction<String> values, int type) {
+    private @NotNull TypeDefinition<VisualType> createImageDefinition(@NotNull ToIntFunction<String> values, int type, @NotNull String spriteSheet) {
         TypeDefinition.Builder<VisualType> definition = new TypeDefinition.Builder<>(VisualType.KIND);
 
+        definition.set(VisualProperties.SPRITE_SHEET, spriteSheet);
         definition.set(VisualProperties.ANIMATION_SET, this.resolveAnimationSet(values.applyAsInt(ImagesDat.ISCRIPT), type));
 
         setNativeValues(definition, ScrDatKind.IMAGES, values);
 
         return definition.build();
+    }
+
+    /**
+     * Finds the sprite sheet of an image: the key of an added image whose mod gives its frames, the sheet of the base image of another added
+     * image, and the GRP key of the {@code images.tbl} string of a native image.
+     *
+     * @param image the image id
+     * @return the name of the sprite sheet key, or the empty name when the image names no string or no valid key
+     */
+    private @NotNull String findSpriteSheet(int image) {
+        if (this.addedGraphics.containsImage(image)) {
+            ScrAddedImage added = this.addedGraphics.getImage(image);
+
+            return added.getGraphics() != null ? ScrResourceKeys.ofImage(image).getName() : this.findSpriteSheet(added.getBaseImage());
+        }
+
+        if (image < 0 || image >= ScrImages.COUNT) {
+            return VisualProperties.SPRITE_SHEET.getDefaultValue();
+        }
+
+        int stringIndex = read(ScrDatKind.IMAGES, this.images, ImagesDat.GRAPHICS_FILE, image) - 1;
+
+        if (stringIndex < 0 || stringIndex >= this.imageNames.getStringCount()) {
+            return VisualProperties.SPRITE_SHEET.getDefaultValue();
+        }
+
+        String path = ScrResourceKeys.toImageFilePath(this.imageNames.getString(stringIndex));
+
+        try {
+            return ScrResourceKeys.ofGrp(path).getName();
+        } catch (IllegalArgumentException exception) {
+            return VisualProperties.SPRITE_SHEET.getDefaultValue();
+        }
     }
 
     private void registerSprites(@NotNull ContentRegistry content) {

@@ -16,6 +16,8 @@ dependencies {
 
     // Shared test fixtures: the external inputs and the tier annotations (org.fogofwarlabs.sc4j.scr.core.test).
     testImplementation testFixtures(project(':scr-data'))
+    // The content definition of the installed data, which the renderer reads its image and unit types from (GameData).
+    testImplementation project(':scr-game')
 
     // TrueType rasterization of the interface fonts (stb_truetype); every GPU call goes through the engine render API.
     implementation platform("org.lwjgl:lwjgl-bom:$LWJGL_VERSION")

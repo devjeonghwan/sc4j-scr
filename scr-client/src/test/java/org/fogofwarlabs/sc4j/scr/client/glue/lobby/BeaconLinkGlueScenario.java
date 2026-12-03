@@ -28,6 +28,7 @@ import org.fogofwarlabs.sc4j.scr.client.BeaconLinkAccess;
 import org.fogofwarlabs.sc4j.scr.client.ClientContext;
 import org.fogofwarlabs.sc4j.scr.client.ReleaseState;
 import org.fogofwarlabs.sc4j.scr.client.ReleaseStatus;
+import org.fogofwarlabs.sc4j.scr.client.ScrInstallation;
 import org.fogofwarlabs.sc4j.scr.client.audio.ClientAudio;
 import org.fogofwarlabs.sc4j.scr.client.audio.SoundSettings;
 import org.fogofwarlabs.sc4j.scr.client.configuration.InstallLayout;
@@ -38,7 +39,6 @@ import org.fogofwarlabs.sc4j.scr.client.glue.GlueInterface;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueNavigator;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrDialog;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
-import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -211,7 +211,7 @@ public final class BeaconLinkGlueScenario implements AutoCloseable {
                                               layout.getSaveDirectory(), layout.getRecentMapsFile());
         ClientContext opened = ClientContext.open(platform, device,
                                                   layout,
-                                                  ScrResourceProvider.open(ExternalInput.INSTALLATION.getPath()),
+                                                  ScrInstallation.open(ExternalInput.INSTALLATION.getPath()),
                                                   locale,
                                                   new ClientAudio(new AudioMixer(new SilentAudioDevice(System::nanoTime)), platform.getSoundDecoder(),
                                                                   new SoundSettings()),

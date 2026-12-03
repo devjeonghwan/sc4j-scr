@@ -2,12 +2,18 @@ package org.fogofwarlabs.sc4j.scr.game.state;
 
 import org.fogofwarlabs.sc4j.engine.column.IntColumn;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
+import org.fogofwarlabs.sc4j.engine.content.definition.VisualProperties;
 import org.fogofwarlabs.sc4j.engine.content.property.IntProperty;
+import org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentRegistry;
 import org.fogofwarlabs.sc4j.engine.content.table.GameContent;
 import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
+import org.fogofwarlabs.sc4j.engine.content.type.VisualType;
+import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
+import org.fogofwarlabs.sc4j.engine.resource.ResourceTypes;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
 import org.fogofwarlabs.sc4j.scr.content.*;
 import org.fogofwarlabs.sc4j.scr.content.load.ScrContentImporter;
 import org.fogofwarlabs.sc4j.scr.content.table.ScrDatKind;
@@ -20,6 +26,7 @@ import org.fogofwarlabs.sc4j.scr.data.format.dat.UnitsDat;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.WeaponsDat;
 import org.fogofwarlabs.sc4j.scr.data.format.image.ImageFileWriterUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.text.TblFile;
+import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.ImageIds;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitGroupFlags;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTypeFlags;
@@ -37,8 +44,8 @@ import java.util.HexFormat;
 import java.util.List;
 
 /**
- * Checks installed game data loading: console textures, image and unit tables, image file lookups, special overlay offsets, table copies and
- * the files one game copy is given.
+ * Checks installed game data loading: console textures, image and unit tables, image file lookups, special overlay offsets, table copies, the
+ * files one game copy is given, the registration of its content in a run's game definition and the sprite sheet every image names.
  */
 @RequiresInstallation
 final class GameDataTest {
@@ -420,6 +427,61 @@ final class GameDataTest {
             Assertions.assertEquals(GAME_FILE_OVERLAY_X, (short) gameOffset);
             Assertions.assertEquals(GAME_FILE_OVERLAY_Y, (short) (gameOffset >>> Short.SIZE));
             Assertions.assertEquals(nativeOffset, second.getImageSpecialOverlayOffset(ImageIds.VESPENE_GEYSER, 0, 0));
+        }
+    }
+
+    @Test
+    void register_content_should_bind_the_games_to_the_definition_built_from_it() throws IOException {
+        try (GameData installed = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+            GameDefinition.Builder builder = Game.register(new GameDefinition.Builder());
+
+            installed.registerContent(builder);
+
+            Assertions.assertThrows(IllegalStateException.class, installed::getGameDefinition);
+            Assertions.assertThrows(IllegalStateException.class, () -> installed.registerContent(Game.register(new GameDefinition.Builder())));
+            Assertions.assertTrue(installed.getAddedGraphics().isFrozen());
+
+            GameDefinition definition = builder.build();
+            GameDefinition other = Game.register(new GameDefinition.Builder()).build();
+
+            installed.setGameDefinition(definition);
+            installed.setGameDefinition(definition);
+
+            Assertions.assertSame(definition, installed.getGameDefinition());
+            Assertions.assertSame(definition, installed.createGameCopy().getGameDefinition());
+            Assertions.assertSame(installed.getIscriptLibrary(), definition.getContentDefinition().getAnimations());
+            Assertions.assertEquals(ImagesDat.IMAGE_COUNT, definition.getContentDefinition().getTypes(VisualType.KIND).getCount());
+            Assertions.assertThrows(IllegalStateException.class, () -> installed.setGameDefinition(other));
+        }
+    }
+
+    @Test
+    void set_game_definition_should_refuse_a_definition_without_the_registered_content() throws IOException {
+        try (GameData installed = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+            GameDefinition other = Game.register(new GameDefinition.Builder()).build();
+
+            installed.registerContent(Game.register(new GameDefinition.Builder()));
+
+            Assertions.assertThrows(IllegalArgumentException.class, () -> installed.setGameDefinition(other));
+        }
+    }
+
+    @Test
+    void get_game_definition_should_name_a_loadable_sprite_sheet_for_every_installed_image() throws IOException {
+        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath())) {
+            ScrResourceProvider resources = ScrResourceProvider.borrow(storage);
+            ContentDefinition content = GameData.load(storage).getGameDefinition().getContentDefinition();
+
+            for (int image = 0; image < ImagesDat.IMAGE_COUNT; image++) {
+                VisualType type = content.getTypes(VisualType.KIND).get(image);
+                String sheetName = content.getDefinition(type).get(VisualProperties.SPRITE_SHEET);
+
+                Assertions.assertNotNull(sheetName, "image " + image);
+
+                SpriteSheet sheet = resources.load(ResourceTypes.SPRITE_SHEET, VisualProperties.getSpriteSheetKey(type, sheetName));
+
+                Assertions.assertTrue(sheet.getFrameCount() > 0, "image " + image);
+            }
         }
     }
 }

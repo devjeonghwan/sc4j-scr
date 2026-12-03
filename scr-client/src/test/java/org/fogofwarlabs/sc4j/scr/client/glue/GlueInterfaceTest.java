@@ -10,6 +10,7 @@ import org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform;
 import org.fogofwarlabs.sc4j.engine.client.video.VideoDecoder;
 import org.fogofwarlabs.sc4j.scr.client.BeaconLinkAccess;
 import org.fogofwarlabs.sc4j.scr.client.ClientContext;
+import org.fogofwarlabs.sc4j.scr.client.ScrInstallation;
 import org.fogofwarlabs.sc4j.scr.client.audio.ClientAudio;
 import org.fogofwarlabs.sc4j.scr.client.audio.SoundSettings;
 import org.fogofwarlabs.sc4j.scr.client.configuration.InstallLayout;
@@ -18,7 +19,6 @@ import org.fogofwarlabs.sc4j.scr.client.glue.lobby.BeaconLinkGlueScenario;
 import org.fogofwarlabs.sc4j.scr.client.glue.score.GlueResume;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
-import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.GameTemplate;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -136,7 +136,7 @@ final class GlueInterfaceTest {
                                                   layout.getRecentMapsFile());
 
             try (ClientContext client = ClientContext.open(platform, window.getGraphicsDevice(),
-                                                           layout, ScrResourceProvider.open(installationPath), LOCALE,
+                                                           layout, ScrInstallation.open(installationPath), LOCALE,
                                                            createSilentAudio(), BeaconLinkAccess.NONE, ScrTextPresenter.UNCHANGED,
                                                            BeaconLinkGlueScenario.UNKNOWN_RELEASE);
                  GlueInterface glue = GlueInterface.open(client, LOCALE, folders, openResume)) {

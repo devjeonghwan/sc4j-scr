@@ -3,19 +3,20 @@ package org.fogofwarlabs.sc4j.scr.render.hd;
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice;
+import org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition;
+import org.fogofwarlabs.sc4j.engine.content.type.VisualType;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceTypes;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteFrame;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
+import org.fogofwarlabs.sc4j.engine.resource.text.StringTable;
+import org.fogofwarlabs.sc4j.scr.content.table.ScrDatKind;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.AssetResolver;
-import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
-import org.fogofwarlabs.sc4j.scr.data.format.dat.DatTable;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.ImagesDat;
 import org.fogofwarlabs.sc4j.scr.data.format.image.AnimLights;
 import org.fogofwarlabs.sc4j.scr.data.format.image.DdsFile;
 import org.fogofwarlabs.sc4j.scr.data.format.image.DdsGrpFile;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainMaskTable;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
-import org.fogofwarlabs.sc4j.scr.data.format.text.TblFile;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceKeys;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrImageTypeView;
@@ -88,6 +89,10 @@ public final class HdRenderAssets {
     private static final int MAXIMUM_TILE_IDENTIFIER = 0xFFFF;
 
     /**
+     * The image file names, which name the image-overlay files of the images.
+     */
+    private static final @NotNull String IMAGE_NAMES_FILE = "arr/images.tbl";
+    /**
      * The image-overlay ({@code .lo*}) layout: header with the position count and the first frame's offset.
      */
     private static final int OVERLAY_HEADER_SIZE = 12;
@@ -154,41 +159,44 @@ public final class HdRenderAssets {
      * Creates an {@link HdRenderAssets} instance by loading the assets of a tileset.
      *
      * @param resources the resource provider of the installation, kept open while the assets are used
+     * @param content   the content definition of the games, whose image types the assets draw
      * @param tileset   the map tileset index from {@code 0} through {@code 7}
      * @param quality   the asset quality
      * @return the created {@link HdRenderAssets} instance
      * @throws IOException if an asset is missing or malformed
      */
-    public static @NotNull HdRenderAssets load(@NotNull ScrResourceProvider resources, int tileset, @NotNull Quality quality) throws IOException {
-        return load(resources, tileset, quality, null);
+    public static @NotNull HdRenderAssets load(@NotNull ScrResourceProvider resources, @NotNull ContentDefinition content,
+                                               int tileset, @NotNull Quality quality) throws IOException {
+        return load(resources, content, tileset, quality, null);
     }
 
     /**
      * Creates an {@link HdRenderAssets} instance by loading the tileset assets with animation and light overrides from an optional skin descriptor.
      *
      * @param resources the resource provider of the installation, kept open while the assets are used
+     * @param content   the content definition of the games, whose image types the assets draw
      * @param tileset   the map tileset index from {@code 0} through {@code 7}
      * @param quality   the asset quality
      * @param skin      the skin folder name, or {@code null} for the default anims
      * @return the created {@link HdRenderAssets} instance
      * @throws IOException if an asset is missing or malformed
      */
-    public static @NotNull HdRenderAssets load(@NotNull ScrResourceProvider resources, int tileset, @NotNull Quality quality,
-                                               @Nullable String skin) throws IOException {
-        return load(tileset, HdAnimations.load(resources, quality, skin));
+    public static @NotNull HdRenderAssets load(@NotNull ScrResourceProvider resources, @NotNull ContentDefinition content,
+                                               int tileset, @NotNull Quality quality, @Nullable String skin) throws IOException {
+        return load(content, tileset, HdAnimations.load(resources, quality, skin));
     }
 
     /**
      * Creates an {@link HdRenderAssets} instance by loading the assets of a tileset around already loaded anims (shared with an {@link HdImageSet}).
      *
+     * @param content    the content definition of the games, whose image types the assets draw
      * @param tileset    the map tileset index from {@code 0} through {@code 7}
      * @param animations the anims of the quality and skin
      * @return the created {@link HdRenderAssets} instance
      * @throws IOException if an asset is missing or malformed
      */
-    public static @NotNull HdRenderAssets load(int tileset, @NotNull HdAnimations animations) throws IOException {
+    public static @NotNull HdRenderAssets load(@NotNull ContentDefinition content, int tileset, @NotNull HdAnimations animations) throws IOException {
         ScrResourceProvider resources = animations.getResources();
-        CascStorage storage = resources.getStorage();
         Quality quality = animations.getQuality();
         String skin = animations.getSkin();
 
@@ -197,14 +205,14 @@ public final class HdRenderAssets {
         }
 
         String name = TILESET_NAMES[tileset];
-        byte[] groups = storage.readFile("tileset/" + name + ".cv5");
+        byte[] groups = resources.readFile("tileset/" + name + ".cv5");
 
         if (groups.length % TerrainTileset.CV5_RECORD_SIZE != 0) {
             throw Exceptions.newIOException("Invalid CV5 record size.");
         }
 
-        DdsGrpFile megatiles = DdsGrpFile.parse(storage.readFile(quality.getPrefix() + "TileSet/" + name + ".dds.vr4"));
-        DdsGrpFile creepEdges = DdsGrpFile.parse(storage.readFile(quality.getPrefix() + "TileSet/" + name + ".dds.grp"));
+        DdsGrpFile megatiles = DdsGrpFile.parse(resources.readFile(quality.getPrefix() + "TileSet/" + name + ".dds.vr4"));
+        DdsGrpFile creepEdges = DdsGrpFile.parse(resources.readFile(quality.getPrefix() + "TileSet/" + name + ".dds.grp"));
         SpriteSheet classicCreepEdges = resources.load(ResourceTypes.SPRITE_SHEET, ScrResourceKeys.ofGrp("tileset/" + name + ".grp"));
 
         if (classicCreepEdges.getFrameCount() != creepEdges.getFrameCount()) {
@@ -227,7 +235,7 @@ public final class HdRenderAssets {
                                                                                   tileSize - creepEdges.getFrameHeight(frame)));
         }
 
-        byte[] palette = storage.readFile("tileset/" + name + ".wpe");
+        byte[] palette = RenderAssets.copyPaletteEntries(resources.load(ResourceTypes.PALETTE, ScrResourceKeys.ofPalette("tileset/" + name + ".wpe")));
         SpriteSheet minimapPicture = resources.load(ResourceTypes.SPRITE_SHEET, ScrResourceKeys.ofPcx("game/tminimap.pcx"));
         byte[] minimapColors = RenderAssets.copyIndices(minimapPicture, TEAM_COLOR_COUNT, 1);
         float[] teamColors = new float[TEAM_COLOR_COUNT * COLOR_COMPONENTS];
@@ -241,56 +249,61 @@ public final class HdRenderAssets {
             }
         }
 
-        ScrImageTypeView images = ImagesDat.createTypeTable(storage.readParsed("arr/images.dat", DatTable.class, ImagesDat.createSchema()::parse));
         String maskPath = quality.getPrefix() + "TileSet/" + name + ".tmsk";
         int effect = TILESET_EFFECTS[tileset];
+        byte[] maskContents = effect == EFFECT_NONE ? null : resources.findFile(ScrResourceKeys.ofFile(maskPath));
         TerrainMaskTable waterMasks = null;
         DdsGrpFile waterMaskFrames = null;
         DdsGrpFile waterNormals = null;
         DdsGrpFile waterDetails = null;
         DdsFile noise = null;
 
-        if (effect != EFFECT_NONE && storage.hasFile(maskPath)) {
-            waterMasks      = TerrainMaskTable.parse(storage.readFile(maskPath), megatiles.getFrameCount());
-            waterMaskFrames = DdsGrpFile.parse(storage.readFile(quality.getPrefix() + "TileSet/" + name + "_mask.dds.grp"));
+        if (maskContents != null) {
+            waterMasks      = TerrainMaskTable.parse(maskContents, megatiles.getFrameCount());
+            waterMaskFrames = DdsGrpFile.parse(resources.readFile(quality.getPrefix() + "TileSet/" + name + "_mask.dds.grp"));
 
             if (effect == EFFECT_WATER) {
-                waterNormals = DdsGrpFile.parse(storage.readFile(quality.getPrefix() + "effect/water_normal_2.dds.grp"));
-                waterDetails = DdsGrpFile.parse(storage.readFile(quality.getPrefix() + "effect/water_normal_1.dds.grp"));
+                waterNormals = DdsGrpFile.parse(resources.readFile(quality.getPrefix() + "effect/water_normal_2.dds.grp"));
+                waterDetails = DdsGrpFile.parse(resources.readFile(quality.getPrefix() + "effect/water_normal_1.dds.grp"));
             } else {
-                noise = DdsFile.parse(storage.readFile(quality.getPrefix() + "effect/noise.dds"));
+                noise = DdsFile.parse(resources.readFile(quality.getPrefix() + "effect/noise.dds"));
             }
         }
 
-        TblFile imageNames = storage.readParsed("arr/images.tbl", TblFile.class, TblFile::parse);
-        int[] bunkerAttackOffsets = readBunkerAttackOffsets(storage, images, imageNames);
+        int[] bunkerAttackOffsets = readBunkerAttackOffsets(resources, content);
+        byte[] skinLights = skin == null ? null : resources.findFile(ScrResourceKeys.ofFile("anim/" + skin + "/main.lit"));
 
-        return new HdRenderAssets(storage, quality,
+        return new HdRenderAssets(resources, quality,
                                   groups, megatiles,
                                   creepEdges, creepOffsets,
                                   teamColors, palette,
-                                  animations, OverlayAssets.load(resources, tileset), AnimLights.parse(storage.readFile("anim/main.lit")),
+                                  animations, OverlayAssets.load(resources, tileset), AnimLights.parse(resources.readFile("anim/main.lit")),
                                   waterMasks, waterMaskFrames,
                                   waterNormals, waterDetails, noise,
-                                  skin != null && storage.hasFile("anim/" + skin + "/main.lit")
-                                  ? AnimLights.parse(storage.readFile("anim/" + skin + "/main.lit"))
-                                  : null,
+                                  skinLights == null ? null : AnimLights.parse(skinLights),
                                   bunkerAttackOffsets, name);
     }
 
     /**
-     * Reads the Bunker attack overlay's first-frame signed offsets, one pair per position.
+     * Reads the Bunker attack overlay's first-frame signed offsets, one pair per position: the {@code images.tbl} file the Bunker image's attack
+     * overlay names in the content definition.
      *
-     * @param storage    the borrowed CASC storage
-     * @param images     the image type table
-     * @param imageNames the {@code images.tbl} strings
+     * @param resources the resource provider of the installation
+     * @param content   the content definition of the games
      * @return the packed offsets of frame {@code 0} (horizontal in the low {@code 16} bits, vertical in the high {@code 16} bits)
      * @throws IOException if the resource is missing or malformed
      */
-    private static int @NotNull [] readBunkerAttackOffsets(@NotNull CascStorage storage,
-                                                           @NotNull ScrImageTypeView images, @NotNull TblFile imageNames) throws IOException {
-        String path = "unit/" + imageNames.getString(images.getOverlay(BUNKER_IMAGE, ScrImageTypeView.OVERLAY_ATTACK) - 1).replace('\\', '/');
-        byte[] contents = storage.readFile(path);
+    private static int @NotNull [] readBunkerAttackOffsets(@NotNull ScrResourceProvider resources, @NotNull ContentDefinition content) throws IOException {
+        VisualType bunker = content.getTypes(VisualType.KIND).get(BUNKER_IMAGE);
+        int overlay = content.getDefinition(bunker).get(ScrDatKind.IMAGES.getProperty(ImagesDat.ATTACK_OVERLAY)) instanceof Integer value ? value : 0;
+        StringTable imageNames = resources.load(ResourceTypes.STRING_TABLE, ScrResourceKeys.ofTable(IMAGE_NAMES_FILE));
+
+        if (overlay <= 0 || overlay > imageNames.getSize()) {
+            throw Exceptions.newIOException("The Bunker image has no attack overlay file: {0}", overlay);
+        }
+
+        String path = ScrResourceKeys.toImageFilePath(imageNames.get(overlay - 1));
+        byte[] contents = resources.readFile(path);
         ByteBuffer source = ByteBuffer.wrap(contents).order(ByteOrder.LITTLE_ENDIAN);
 
         if (contents.length < OVERLAY_HEADER_SIZE) {
@@ -332,7 +345,7 @@ public final class HdRenderAssets {
         return LittleEndianUtils.readUnsigned16(groups, TerrainTileset.getMegatileOffset(tileIdentifier));
     }
 
-    private final @NotNull CascStorage storage;
+    private final @NotNull ScrResourceProvider resources;
     private final @NotNull Quality quality;
 
     private final byte @NotNull [] groups;
@@ -361,7 +374,7 @@ public final class HdRenderAssets {
     private final int @NotNull [] bunkerAttackOffsets;
     private final @NotNull String tilesetName;
 
-    private HdRenderAssets(@NotNull CascStorage storage, @NotNull Quality quality,
+    private HdRenderAssets(@NotNull ScrResourceProvider resources, @NotNull Quality quality,
                            byte @NotNull [] groups, @NotNull DdsGrpFile megatiles,
                            @NotNull DdsGrpFile creepEdges, int @NotNull [] creepOffsets,
                            float @NotNull [] teamColors, byte @NotNull [] palette,
@@ -370,8 +383,8 @@ public final class HdRenderAssets {
                            @Nullable DdsGrpFile waterNormals, @Nullable DdsGrpFile waterDetails, @Nullable DdsFile noise,
                            @Nullable AnimLights skinLights,
                            int @NotNull [] bunkerAttackOffsets, @NotNull String tilesetName) {
-        this.storage = storage;
-        this.quality = quality;
+        this.resources = resources;
+        this.quality   = quality;
 
         this.groups       = groups;
         this.megatiles    = megatiles;
@@ -610,6 +623,6 @@ public final class HdRenderAssets {
      * @throws IOException if the foliage data is malformed
      */
     @Nullable HdFoliage loadFoliage() throws IOException {
-        return HdFoliage.load(this.storage, this.quality.getPrefix(), this.animations.getSkin(), this.tilesetName);
+        return HdFoliage.load(this.resources, this.quality.getPrefix(), this.animations.getSkin(), this.tilesetName);
     }
 }

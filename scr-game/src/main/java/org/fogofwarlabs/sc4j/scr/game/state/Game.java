@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.engine.collision.CollisionSystem;
 import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
 import org.fogofwarlabs.sc4j.engine.combat.CombatSystem;
 import org.fogofwarlabs.sc4j.engine.computer.ComputerPlayerSystem;
+import org.fogofwarlabs.sc4j.engine.content.registry.ContentRegistry;
 import org.fogofwarlabs.sc4j.engine.content.table.GameContent;
 import org.fogofwarlabs.sc4j.engine.content.type.Stat;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
@@ -242,9 +243,8 @@ public final class Game implements GameSystem, StateHashContributor {
     }
 
     /**
-     * Creates the definition of the games of installed data: the SC:R simulation ({@link #register}), the SC:R content
-     * imported from the installed DAT tables, animation library, added unit types and added graphics ({@link ScrContentImporter}), the SC:R
-     * per-player properties ({@link PlayerProgressColumns}) and the shield damage layer of every unit type ({@link ScrShieldLayer#INSTANCE}).
+     * Creates the definition of the games of installed data without a run: the SC:R simulation ({@link #register}) and the content of the data
+     * ({@link GameData#registerContent}).
      *
      * @param installed the installed game data
      * @return the created {@link GameDefinition} instance
@@ -252,17 +252,29 @@ public final class Game implements GameSystem, StateHashContributor {
     static @NotNull GameDefinition createDefinition(@NotNull GameData installed) {
         GameDefinition.Builder definition = register(new GameDefinition.Builder());
 
-        new ScrContentImporter(installed.getUnits(), installed.getWeapons(), installed.getFlingy(), installed.getSprites(), installed.getImages(),
-                               installed.getOrders(), installed.getUpgrades(), installed.getTechdata(), installed.getSfxdata(),
-                               installed.getIscriptLibrary(), installed.getAddedUnitTypes(), installed.getAddedGraphics())
-                .register(definition.getContent());
-        PlayerProgressColumns.register(definition.getContent());
-
-        for (UnitType type : definition.getContent().getTypes(UnitType.KIND).getTypes()) {
-            definition.getContent().addDamageLayer(type, ScrShieldLayer.INSTANCE);
-        }
+        installed.registerContent(definition);
 
         return definition.build();
+    }
+
+    /**
+     * Registers the content of installed data: the SC:R content imported from the installed DAT tables, animation library, image names, added
+     * unit types and added graphics ({@link ScrContentImporter}), the SC:R per-player properties ({@link PlayerProgressColumns}) and the shield
+     * damage layer of every unit type ({@link ScrShieldLayer#INSTANCE}).
+     *
+     * @param installed the installed game data
+     * @param content   the open content registry
+     */
+    static void registerContent(@NotNull GameData installed, @NotNull ContentRegistry content) {
+        new ScrContentImporter(installed.getUnits(), installed.getWeapons(), installed.getFlingy(), installed.getSprites(), installed.getImages(),
+                               installed.getOrders(), installed.getUpgrades(), installed.getTechdata(), installed.getSfxdata(),
+                               installed.getIscriptLibrary(), installed.getImageNames(), installed.getAddedUnitTypes(), installed.getAddedGraphics())
+                .register(content);
+        PlayerProgressColumns.register(content);
+
+        for (UnitType type : content.getTypes(UnitType.KIND).getTypes()) {
+            content.addDamageLayer(type, ScrShieldLayer.INSTANCE);
+        }
     }
 
     private static long mix(long hash, long value) {

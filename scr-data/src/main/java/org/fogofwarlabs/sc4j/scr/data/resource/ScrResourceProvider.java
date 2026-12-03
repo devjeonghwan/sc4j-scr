@@ -18,19 +18,14 @@ import org.fogofwarlabs.sc4j.scr.content.ScrAddedGraphics;
 import org.fogofwarlabs.sc4j.scr.content.ScrAddedImage;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.AssetResolver;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
-import org.fogofwarlabs.sc4j.scr.data.format.dat.DatTable;
-import org.fogofwarlabs.sc4j.scr.data.format.dat.ImagesDat;
 import org.fogofwarlabs.sc4j.scr.data.format.image.AnimFile;
-import org.fogofwarlabs.sc4j.scr.data.format.text.TblFile;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogFormat;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogImportUtils;
 import org.fogofwarlabs.sc4j.scr.data.resource.importer.AnimTextureUtils;
-import org.fogofwarlabs.sc4j.scr.data.type.ScrImageTypeView;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
-import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -39,21 +34,27 @@ import java.util.Map;
  * {@code .wpe}, tileset, {@code .tbl}, font and interface files and the HD anims ({@link ScrResourceKeys} names the keys) through the SC:R
  * loaders ({@link ScrResourceLoaders}). It offers the engine types {@link ResourceTypes#SPRITE_SHEET}, {@link ResourceTypes#TEXTURE_SHEET},
  * {@link ResourceTypes#PALETTE}, {@link ResourceTypes#TILE_GRAPHICS}, {@link ResourceTypes#STRING_TABLE}, {@link ResourceTypes#FONT} and
- * {@link ResourceTypes#FILE} (the interface files, which the SC:R dialog format reads, {@link ScrDialogFormat}), and the SC:R type
- * {@link ScrResourceTypes#SKIN}; sounds are not offered. The SD, HD and HD2 qualities and the skins (such as Carbot) are resolved here: a
- * texture sheet key names the quality and skin, whose {@link ScrSkin} the provider keeps.
+ * {@link ResourceTypes#FILE} (the interface files, which the SC:R dialog format reads, {@link ScrDialogFormat}, the files of the storage and the
+ * assets of a quality, skin and locale), and the SC:R type {@link ScrResourceTypes#SKIN}; sounds are not offered. The SD, HD and HD2 qualities
+ * and the skins (such as Carbot) are resolved here: a texture sheet or asset key names the quality and skin, and the provider keeps the
+ * {@link ScrSkin} of a texture sheet key. The SC:R loaders read the raw files without a {@link RawFile} copy ({@link #readFile(ResourceKey)})
+ * and test them without reading them ({@link #containsFile}).
  * <p>
- * A provider either owns its storage, opened from the installation folder on the first load and closed by {@link #close()}, or borrows an open
- * storage that its owner closes. The provider may be shared by loader threads: the loads are synchronized, except the texture sheet loads,
- * which run in parallel on the thread-safe storage. Imported objects are kept by key and returned again, except texture sheets (their blocks
- * are uploaded once and dropped).
+ * A provider reads an open storage that its owner closes. The provider may be shared by loader threads: the loads are synchronized, except the
+ * texture sheet, storage file and asset loads, which run in parallel on the thread-safe storage. Imported objects are kept by key and returned
+ * again, except texture sheets (their blocks are uploaded once and dropped) and storage files and assets.
  */
-public final class ScrResourceProvider implements ResourceProvider, AutoCloseable {
-    private static final @NotNull String UNIT_FOLDER = "unit/";
+public final class ScrResourceProvider implements ResourceProvider {
     private static final @NotNull String TILESET_FOLDER = "tileset/";
     private static final @NotNull String FONT_FOLDER = "font/";
-    private static final @NotNull String IMAGES_DAT = "arr/images.dat";
-    private static final @NotNull String IMAGES_TBL = "arr/images.tbl";
+    /**
+     * The locale of the asset resolver of an unlocalized asset key, whose unlocalized candidates do not use it.
+     */
+    private static final @NotNull String ASSET_LOCALE = "enUS";
+    /**
+     * The skin folder of an asset key that names a skin ends with this separator.
+     */
+    private static final @NotNull String SKIN_FOLDER_SUFFIX = "/";
     /**
      * The segments of a texture sheet key after its prefix: quality, skin and image.
      */
@@ -62,6 +63,14 @@ public final class ScrResourceProvider implements ResourceProvider, AutoCloseabl
      * The segments of a skin key after its prefix: quality and skin.
      */
     private static final int SKIN_KEY_SEGMENTS = 2;
+    /**
+     * The segments of an asset key before its path: quality, skin and locale.
+     */
+    private static final int ASSET_KEY_SEGMENTS = 3;
+    /**
+     * The segment of an asset key that holds its locale.
+     */
+    private static final int ASSET_LOCALE_SEGMENT = 2;
 
     /**
      * Loads the resource of one type under a key.
@@ -122,23 +131,13 @@ public final class ScrResourceProvider implements ResourceProvider, AutoCloseabl
     }
 
     /**
-     * Creates a {@link ScrResourceProvider} instance that opens and owns the storage of an installation on the first load.
-     *
-     * @param installDirectory the StarCraft: Remastered installation folder
-     * @return the created {@link ScrResourceProvider} instance
-     */
-    public static @NotNull ScrResourceProvider open(@NotNull Path installDirectory) {
-        return new ScrResourceProvider(installDirectory, null);
-    }
-
-    /**
      * Creates a {@link ScrResourceProvider} instance on a borrowed open storage.
      *
      * @param storage the open storage; its owner closes it after the provider
      * @return the created {@link ScrResourceProvider} instance
      */
     public static @NotNull ScrResourceProvider borrow(@NotNull CascStorage storage) {
-        return new ScrResourceProvider(null, storage);
+        return new ScrResourceProvider(storage);
     }
 
     /**
@@ -171,7 +170,7 @@ public final class ScrResourceProvider implements ResourceProvider, AutoCloseabl
      * Reads the image id of an image key: the number after its prefix.
      *
      * @param key the image key
-     * @return the {@code images.dat} entry the key names
+     * @return the added image id the key names
      * @throws ResourceNotFoundException if the key has another prefix or its name is not a number
      */
     private static int parseImageId(@NotNull ResourceKey key) throws ResourceNotFoundException {
@@ -187,11 +186,7 @@ public final class ScrResourceProvider implements ResourceProvider, AutoCloseabl
     }
 
 
-    private final @Nullable Path installDirectory;
-    private @Nullable CascStorage storage;
-
-    private @Nullable ScrImageTypeView imageTypes;
-    private @Nullable TblFile imageNames;
+    private final @NotNull CascStorage storage;
     private @NotNull ScrAddedGraphics addedGraphics;
 
     private final @NotNull Map<@NotNull ResourceType<?>, @NotNull KeyLoader<?>> loaders;
@@ -204,12 +199,8 @@ public final class ScrResourceProvider implements ResourceProvider, AutoCloseabl
     private final @NotNull Map<ResourceKey, RawFile> files;
     private final @NotNull Map<ResourceKey, ScrSkin> skins;
 
-    private ScrResourceProvider(@Nullable Path installDirectory, @Nullable CascStorage storage) {
-        this.installDirectory = installDirectory;
-        this.storage          = storage;
-
-        this.imageTypes    = null;
-        this.imageNames    = null;
+    private ScrResourceProvider(@NotNull CascStorage storage) {
+        this.storage       = storage;
         this.addedGraphics = new ScrAddedGraphics(0);
 
         this.loaders = Map.of(ResourceTypes.SPRITE_SHEET, this::loadSpriteSheet,
@@ -231,30 +222,6 @@ public final class ScrResourceProvider implements ResourceProvider, AutoCloseabl
     }
 
     /**
-     * Returns the CASC storage, opening it first when the provider owns it and has not opened it yet. Content the engine
-     * model does not cover yet (sounds, videos, DAT tables) is read from it directly.
-     *
-     * @return the open storage
-     * @throws IOException if the storage cannot be opened
-     */
-    public synchronized @NotNull CascStorage getStorage() throws IOException {
-        CascStorage opened = this.storage;
-
-        if (opened == null) {
-            Path directory = this.installDirectory;
-
-            if (directory == null) {
-                throw Exceptions.newIllegalStateException("The provider has no storage.");
-            }
-
-            opened       = CascStorage.open(directory);
-            this.storage = opened;
-        }
-
-        return opened;
-    }
-
-    /**
      * @return the added graphics whose images the provider loads; without a game, a registration without entries
      */
     public synchronized @NotNull ScrAddedGraphics getAddedGraphics() {
@@ -262,9 +229,9 @@ public final class ScrResourceProvider implements ResourceProvider, AutoCloseabl
     }
 
     /**
-     * Sets the added graphics of the game whose images the provider loads: an image key ({@link ScrResourceKeys#ofImage}) or texture key
-     * ({@link ScrResourceKeys#ofTexture}) of an added image reads the SD GRP or the ANIM file of the quality from the mod files
-     * ({@link org.fogofwarlabs.sc4j.scr.data.resource.ScrModGraphics}), or the base image's installed frames when the mod gives none.
+     * Sets the added graphics whose images the provider loads: an image key ({@link ScrResourceKeys#ofImage}) of an added image reads the SD
+     * GRP of the mod files ({@link ScrModGraphics}), and a texture key ({@link ScrResourceKeys#ofTexture}) the ANIM file of the quality, or the
+     * base image's installed anim when the mod gives none.
      *
      * @param addedGraphics the added graphics, shared and read when an image is loaded
      */
@@ -298,11 +265,72 @@ public final class ScrResourceProvider implements ResourceProvider, AutoCloseabl
     }
 
     /**
-     * Loads a sprite sheet: an image ({@link ScrResourceKeys#ofImage}, its SD GRP), a GRP file or an indexed PCX picture.
+     * Checks whether the storage has a file, without reading it: the raw file ({@link ResourceTypes#FILE}) under its file key
+     * ({@link ScrResourceKeys#ofFile}).
+     *
+     * @param path the CASC path, such as {@code TileSet/foliage.bin}
+     * @return {@code true} if the storage has a file at the path, {@code false} otherwise
+     */
+    public boolean containsFile(@NotNull String path) {
+        return this.containsFile(ScrResourceKeys.ofFile(path));
+    }
+
+    /**
+     * Checks whether the provider has a raw file ({@link ResourceTypes#FILE}) under a key, without reading it.
+     *
+     * @param key the key of the file, such as a file key ({@link ScrResourceKeys#ofFile}) or an asset key ({@link ScrResourceKeys#ofAsset})
+     * @return {@code true} if the provider has a file under the key, {@code false} otherwise
+     */
+    public boolean containsFile(@NotNull ResourceKey key) {
+        return this.findFilePath(key) != null;
+    }
+
+    /**
+     * Reads the contents of the raw file ({@link ResourceTypes#FILE}) under a key when the provider has one, in one storage read.
+     *
+     * @param key the key of the file, such as a file key ({@link ScrResourceKeys#ofFile}) or an asset key ({@link ScrResourceKeys#ofAsset})
+     * @return the file contents, or {@code null} if the provider has no file under the key
+     * @throws IOException if the file cannot be read
+     */
+    public byte @Nullable [] findFile(@NotNull ResourceKey key) throws IOException {
+        String path = this.findFilePath(key);
+
+        return path == null ? null : this.storage.readFile(path);
+    }
+
+    /**
+     * Reads the contents of a file of the storage: the raw file ({@link ResourceTypes#FILE}) under its file key ({@link ScrResourceKeys#ofFile}),
+     * in one storage read.
+     *
+     * @param path the CASC path, such as {@code tileset/jungle.cv5}
+     * @return the file contents
+     * @throws ResourceNotFoundException if the storage has no file at the path
+     * @throws IOException               if the file cannot be read
+     */
+    public byte @NotNull [] readFile(@NotNull String path) throws IOException {
+        return this.readFile(ScrResourceKeys.ofFile(path));
+    }
+
+    /**
+     * Reads the contents of the raw file ({@link ResourceTypes#FILE}) under a key in one storage read: the same contents as {@link #load}, without
+     * the copy that a {@link RawFile} keeps.
+     *
+     * @param key the key of the file, such as a file key ({@link ScrResourceKeys#ofFile}) or an asset key ({@link ScrResourceKeys#ofAsset})
+     * @return the file contents
+     * @throws ResourceNotFoundException if the provider has no file under the key
+     * @throws IOException               if the file cannot be read
+     */
+    public byte @NotNull [] readFile(@NotNull ResourceKey key) throws IOException {
+        return this.storage.readFile(this.requireFilePath(key));
+    }
+
+    /**
+     * Loads a sprite sheet: an added image ({@link ScrResourceKeys#ofImage}, its mod frames), a GRP file or an indexed PCX picture. A native
+     * image names its GRP file through its {@code VisualProperties.SPRITE_SHEET} value, and so does an added image without mod frames.
      *
      * @param key the key of the sprite sheet
      * @return the sprite sheet
-     * @throws ResourceNotFoundException if the key has another prefix, names no image or no file of the storage
+     * @throws ResourceNotFoundException if the key has another prefix, names no added image with mod frames or no file of the storage
      * @throws IOException               if the sprite sheet cannot be read
      */
     private synchronized @NotNull SpriteSheet loadSpriteSheet(@NotNull ResourceKey key) throws IOException {
@@ -314,20 +342,15 @@ public final class ScrResourceProvider implements ResourceProvider, AutoCloseabl
 
         String name = key.getName();
 
-        if (name.startsWith(ScrResourceKeys.IMAGE_PREFIX) && this.addedGraphics.containsImage(parseImageId(key))) {
-            ScrAddedImage added = this.addedGraphics.getImage(parseImageId(key));
+        if (name.startsWith(ScrResourceKeys.IMAGE_PREFIX)) {
+            int imageId = parseImageId(key);
+            ScrModGraphics graphics = this.addedGraphics.containsImage(imageId) ? this.addedGraphics.getImage(imageId).getGraphics() : null;
 
-            sheet = added.getGraphics() == null
-                    ? this.loadSpriteSheet(ScrResourceKeys.ofImage(added.getBaseImage()))
-                    : added.getGraphics().loadSheet();
-        } else if (name.startsWith(ScrResourceKeys.IMAGE_PREFIX)) {
-            String path = this.findImagePath(key);
-
-            try {
-                sheet = this.loadSpriteSheet(ScrResourceKeys.ofGrp(path));
-            } catch (IllegalArgumentException exception) {
-                throw Exceptions.newIOException(exception, "Image {0} names an invalid GRP path: {1}", key, path);
+            if (graphics == null) {
+                throw ResourceNotFoundException.create(ResourceTypes.SPRITE_SHEET, key);
             }
+
+            sheet = graphics.loadSheet();
         } else if (name.startsWith(ScrResourceKeys.GRP_PREFIX)) {
             sheet = ScrResourceLoaders.GRP_SHEET.load(this.createFiles(ResourceTypes.SPRITE_SHEET, key),
                                                       getPath(key, ScrResourceKeys.GRP_PREFIX, ResourceTypes.SPRITE_SHEET));
@@ -379,7 +402,7 @@ public final class ScrResourceProvider implements ResourceProvider, AutoCloseabl
         }
 
         ScrSkin skin = this.loadSkin(ScrResourceKeys.ofSkin(quality, toSkinName(segments[1])));
-        String path = skin.findAnimationPath(this.getStorage(), imageId);
+        String path = skin.findAnimationPath(this.storage, imageId);
 
         if (path == null) {
             throw ResourceNotFoundException.create(ResourceTypes.TEXTURE_SHEET, key);
@@ -422,7 +445,7 @@ public final class ScrResourceProvider implements ResourceProvider, AutoCloseabl
             throw ResourceNotFoundException.create(ScrResourceTypes.SKIN, key);
         }
 
-        skin = ScrSkin.create(this.getStorage(), quality, toSkinName(segments[1]));
+        skin = ScrSkin.create(this.storage, quality, toSkinName(segments[1]));
         this.skins.put(key, skin);
 
         return skin;
@@ -510,16 +533,123 @@ public final class ScrResourceProvider implements ResourceProvider, AutoCloseabl
     }
 
     /**
-     * Loads a raw file: an interface file of {@code SD/rez} ({@link ScrResourceKeys#ofDialog}), whose location ends with
+     * Loads a raw file: a file of the storage ({@link ScrResourceKeys#ofFile}), an asset of a quality, skin and locale
+     * ({@link ScrResourceKeys#ofAsset}) or an interface file of {@code SD/rez} ({@link ScrResourceKeys#ofDialog}), whose location ends with
      * {@value ScrDialogFormat#FILE_SUFFIX}, so a dialog format registry reads it with the SC:R dialog format ({@link ScrDialogFormat}), which
-     * applies the running mod's overlay.
+     * applies the running mod's overlay. Only the interface files are kept.
      *
      * @param key the key of the file
      * @return the file
+     * @throws ResourceNotFoundException if the key has another prefix or names no file of the storage
+     * @throws IOException               if the file cannot be read
+     */
+    private @NotNull RawFile loadFile(@NotNull ResourceKey key) throws IOException {
+        if (key.getName().startsWith(ScrResourceKeys.DIALOG_PREFIX)) {
+            return this.loadDialog(key);
+        }
+
+        String path = this.requireFilePath(key);
+
+        return new RawFile(path, this.storage.readFile(path));
+    }
+
+    /**
+     * Finds the storage path of a raw file: the path of a file key, the first locally available candidate of an asset key
+     * ({@link #resolveAsset}) or the interface file of a dialog key.
+     *
+     * @param key the key of the file
+     * @return the storage path, or {@code null} if the key names no raw file or the storage has no file at its path
+     */
+    private @Nullable String findFilePath(@NotNull ResourceKey key) {
+        String name = key.getName();
+
+        if (name.startsWith(ScrResourceKeys.ASSET_PREFIX)) {
+            return this.resolveAsset(name.substring(ScrResourceKeys.ASSET_PREFIX.length()), false);
+        }
+
+        if (name.startsWith(ScrResourceKeys.ENCODED_ASSET_PREFIX)) {
+            return this.resolveAsset(name.substring(ScrResourceKeys.ENCODED_ASSET_PREFIX.length()), true);
+        }
+
+        String path;
+
+        if (name.startsWith(ScrResourceKeys.FILE_PREFIX)) {
+            path = name.substring(ScrResourceKeys.FILE_PREFIX.length());
+        } else if (name.startsWith(ScrResourceKeys.ENCODED_FILE_PREFIX)) {
+            path = ScrResourceKeys.decodePath(name.substring(ScrResourceKeys.ENCODED_FILE_PREFIX.length()));
+        } else if (name.startsWith(ScrResourceKeys.DIALOG_PREFIX)) {
+            path = ScrDialogImportUtils.getPath(name.substring(ScrResourceKeys.DIALOG_PREFIX.length()));
+        } else {
+            return null;
+        }
+
+        return path != null && this.storage.hasFile(path) ? path : null;
+    }
+
+    /**
+     * Finds the storage path of a raw file, which must exist ({@link #findFilePath}).
+     *
+     * @param key the key of the file
+     * @return the storage path
+     * @throws ResourceNotFoundException if the key names no raw file or the storage has no file at its path
+     */
+    private @NotNull String requireFilePath(@NotNull ResourceKey key) throws ResourceNotFoundException {
+        String path = this.findFilePath(key);
+
+        if (path == null) {
+            throw ResourceNotFoundException.create(ResourceTypes.FILE, key);
+        }
+
+        return path;
+    }
+
+    /**
+     * Resolves an asset key ({@link ScrResourceKeys#ofAsset}) to the first locally available candidate of its path: of its locale, of
+     * {@code enUS}, then unlocalized ({@link AssetResolver#resolveLocalized}), or the unlocalized ones only for {@value ScrResourceKeys#UNLOCALIZED}
+     * ({@link AssetResolver#resolve}).
+     *
+     * @param segments the name of the key after its prefix: quality, skin, locale and path
+     * @param encoded  whether the path is held as hexadecimal digits ({@value ScrResourceKeys#ENCODED_ASSET_PREFIX})
+     * @return the storage path, or {@code null} if the name is not an asset name or no candidate of its path is locally available
+     */
+    private @Nullable String resolveAsset(@NotNull String segments, boolean encoded) {
+        String[] parts = segments.split(String.valueOf(ResourceKey.SEGMENT_SEPARATOR), ASSET_KEY_SEGMENTS + 1);
+        AssetResolver.AssetSet quality;
+
+        try {
+            quality = AssetResolver.AssetSet.valueOf(parts[0]);
+        } catch (IllegalArgumentException exception) {
+            return null;
+        }
+
+        if (parts.length != ASSET_KEY_SEGMENTS + 1) {
+            return null;
+        }
+
+        String path = encoded ? ScrResourceKeys.decodePath(parts[ASSET_KEY_SEGMENTS]) : parts[ASSET_KEY_SEGMENTS];
+
+        if (path == null) {
+            return null;
+        }
+
+        String skin = toSkinName(parts[1]);
+        String locale = parts[ASSET_LOCALE_SEGMENT];
+        boolean localized = !ScrResourceKeys.UNLOCALIZED.equals(locale);
+        AssetResolver resolver = new AssetResolver(this.storage, quality, skin == null ? "" : skin + SKIN_FOLDER_SUFFIX,
+                                                   localized ? locale : ASSET_LOCALE);
+
+        return localized ? resolver.resolveLocalized(path) : resolver.resolve(path);
+    }
+
+    /**
+     * Loads an interface file of {@code SD/rez} ({@link ScrResourceKeys#ofDialog}), read once and kept.
+     *
+     * @param key the key of the interface file
+     * @return the interface file
      * @throws ResourceNotFoundException if the key is not a dialog key or names no interface file of the storage
      * @throws IOException               if the file cannot be read
      */
-    private synchronized @NotNull RawFile loadFile(@NotNull ResourceKey key) throws IOException {
+    private synchronized @NotNull RawFile loadDialog(@NotNull ResourceKey key) throws IOException {
         RawFile file = this.files.get(key);
 
         if (file == null) {
@@ -532,58 +662,7 @@ public final class ScrResourceProvider implements ResourceProvider, AutoCloseabl
         return file;
     }
 
-    /**
-     * Finds the GRP path of an image key: the {@code images.tbl} string of the image's {@code images.dat} GRP reference
-     * below {@code unit/}.
-     *
-     * @param key the image key
-     * @return the CASC path of the image's GRP
-     * @throws ResourceNotFoundException if the key names no image or the image no string
-     * @throws IOException               if {@code images.dat} or {@code images.tbl} cannot be read
-     */
-    private @NotNull String findImagePath(@NotNull ResourceKey key) throws IOException {
-        int imageId = parseImageId(key);
-
-        ScrImageTypeView types = this.imageTypes;
-        TblFile names = this.imageNames;
-
-        if (types == null || names == null) {
-            CascStorage opened = this.getStorage();
-
-            types           = ImagesDat.createTypeTable(opened.readParsed(IMAGES_DAT, DatTable.class, ImagesDat.createSchema()::parse));
-            names           = opened.readParsed(IMAGES_TBL, TblFile.class, TblFile::parse);
-            this.imageTypes = types;
-            this.imageNames = names;
-        }
-
-        if (imageId < 0 || imageId >= types.getCount()) {
-            throw ResourceNotFoundException.create(ResourceTypes.SPRITE_SHEET, key);
-        }
-
-        int stringIndex = types.getGraphicsFile(imageId) - 1;
-
-        if (stringIndex < 0 || stringIndex >= names.getStringCount()) {
-            throw ResourceNotFoundException.create(ResourceTypes.SPRITE_SHEET, key);
-        }
-
-        return UNIT_FOLDER + names.getString(stringIndex).replace('\\', '/');
-    }
-
-    private @NotNull ResourceFiles createFiles(@NotNull ResourceType<?> type, @NotNull ResourceKey key) throws IOException {
-        return new KeyFiles(this.getStorage(), type, key);
-    }
-
-
-    /**
-     * Closes the storage when the provider owns and opened it; a borrowed storage stays open.
-     */
-    @Override
-    public synchronized void close() {
-        CascStorage opened = this.storage;
-
-        if (opened != null && this.installDirectory != null) {
-            this.storage = null;
-            opened.close();
-        }
+    private @NotNull ResourceFiles createFiles(@NotNull ResourceType<?> type, @NotNull ResourceKey key) {
+        return new KeyFiles(this.storage, type, key);
     }
 }

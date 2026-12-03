@@ -623,7 +623,7 @@ public final class Main {
      * @param platform      the client platform the client runs on
      * @param run           the run of the client
      * @param layout        the client root and its folders
-     * @param resources     the mod's resource provider, which the client context reads and closes
+     * @param installation  the mod's opened installation, which the client context reads and closes
      * @param beaconLink    the run's Beacon.Link, or {@code null} if the run offers none
      * @param textPresenter how the client shows map texts and the texts of other players
      * @param build         the run's build identity, which the desync dumps of network games name
@@ -633,7 +633,7 @@ public final class Main {
      * @throws IOException if the client folders cannot be prepared
      */
     static @NotNull Main create(@NotNull ClientPlatform platform, @NotNull ModRun run, @NotNull InstallLayout layout,
-                                @NotNull ScrResourceProvider resources, @Nullable BeaconLink beaconLink, @NotNull ScrTextPresenter textPresenter,
+                                @NotNull ScrInstallation installation, @Nullable BeaconLink beaconLink, @NotNull ScrTextPresenter textPresenter,
                                 @NotNull String build, @NotNull SettingValues launchOptions, @Nullable Path replay) throws IOException {
         ConsoleOutputUtils.install();
 
@@ -646,7 +646,7 @@ public final class Main {
         installTextProbe(options.getInstallLayout());
         LOGGER.info("CLIENT START: {0} replay {1}", String.join(" ", arguments), replay);
 
-        return new Main(platform, options, resources, beaconLink, textPresenter, build);
+        return new Main(platform, options, installation, beaconLink, textPresenter, build);
     }
 
     /**
@@ -1050,9 +1050,9 @@ public final class Main {
     private boolean seekSequenceEnded;
 
     /**
-     * The mod's resource provider, or {@code null} when the client opens its own from the game directory.
+     * The mod's opened installation, or {@code null} when the client opens its own from the game directory.
      */
-    private final @Nullable ScrResourceProvider resources;
+    private final @Nullable ScrInstallation installation;
     /**
      * The Beacon.Link sessions of the multiplayer screens: the run's Beacon.Link at the nodes of the runtime's command line.
      */
@@ -1317,12 +1317,12 @@ public final class Main {
     /**
      * Creates a {@link Main} instance.
      *
-     * @param platform  the client platform the run opens its host, window, audio and video on
-     * @param options   the configured launch and live client settings
-     * @param resources the mod's resource provider, or {@code null} to open one from the game directory
+     * @param platform     the client platform the run opens its host, window, audio and video on
+     * @param options      the configured launch and live client settings
+     * @param installation the mod's opened installation, or {@code null} to open one from the game directory
      */
-    Main(@NotNull ClientPlatform platform, @NotNull ClientOptions options, @Nullable ScrResourceProvider resources) {
-        this(platform, options, resources, null, ScrTextPresenter.UNCHANGED, UNKNOWN_BUILD);
+    Main(@NotNull ClientPlatform platform, @NotNull ClientOptions options, @Nullable ScrInstallation installation) {
+        this(platform, options, installation, null, ScrTextPresenter.UNCHANGED, UNKNOWN_BUILD);
     }
 
     /**
@@ -1330,12 +1330,12 @@ public final class Main {
      *
      * @param platform      the client platform the run opens its host, window, audio and video on
      * @param options       the configured launch and live client settings
-     * @param resources     the mod's resource provider, or {@code null} to open one from the game directory
+     * @param installation  the mod's opened installation, or {@code null} to open one from the game directory
      * @param beaconLink    the run's Beacon.Link, or {@code null} if the run offers none
      * @param textPresenter how the client shows map texts and the texts of other players
      * @param build         the run's build identity, which the desync dumps of network games name
      */
-    Main(@NotNull ClientPlatform platform, @NotNull ClientOptions options, @Nullable ScrResourceProvider resources,
+    Main(@NotNull ClientPlatform platform, @NotNull ClientOptions options, @Nullable ScrInstallation installation,
          @Nullable BeaconLink beaconLink, @NotNull ScrTextPresenter textPresenter, @NotNull String build) {
         this.platform = platform;
 
@@ -1432,7 +1432,7 @@ public final class Main {
 
         this.seekSequenceEnded = false;
 
-        this.resources     = resources;
+        this.installation  = installation;
         this.beaconLink    = new BeaconLinkAccess(beaconLink);
         this.textPresenter = textPresenter;
         this.build         = build;
@@ -2875,15 +2875,23 @@ public final class Main {
      */
     private @NotNull ClientContext requireClientContext() throws IOException {
         if (this.clientContext == null) {
-            ScrResourceProvider provider = this.resources != null
-                                           ? this.resources
-                                           : ScrResourceProvider.open(this.options.requireGameDirectory());
+            GraphicsDevice device = this.requireHostWindow().getGraphicsDevice();
+            ScrInstallation opened = this.installation != null ? this.installation : ScrInstallation.open(this.options.requireGameDirectory());
 
-            this.clientContext = ClientContext.open(this.platform, this.requireHostWindow().getGraphicsDevice(),
-                                                    this.options.getInstallLayout(), provider,
-                                                    this.getTextLocale(), ClientAudio.open(this.platform, this.options.getSoundSettings()),
-                                                    this.beaconLink, this.textPresenter,
-                                                    ReleaseStatus.checkRunningVersion());
+            try {
+                this.clientContext = ClientContext.open(this.platform, device,
+                                                        this.options.getInstallLayout(), opened,
+                                                        this.getTextLocale(), ClientAudio.open(this.platform, this.options.getSoundSettings()),
+                                                        this.beaconLink, this.textPresenter,
+                                                        ReleaseStatus.checkRunningVersion());
+            } catch (IOException | RuntimeException exception) {
+                if (opened != this.installation) {
+                    opened.close();
+                }
+
+                throw exception;
+            }
+
             this.clientContext.setWindow(this.hostWindow);
             // The localized text tables are client data, loaded once at the start (and again for another locale).
             this.loading.enqueue(new TextTablesLoadTask(this.clientContext, this.getTextLocale()));
@@ -3502,8 +3510,9 @@ public final class Main {
             ScrAddedGraphics addedGraphics = loadedSession.getGameData().getAddedGraphics();
 
             loadedRenderer = new WorldRenderer(this.requireHostWindow().getGraphicsDevice());
-            loadedRenderer.loadMap(ScrResourceProvider.borrow(loadedSession.getStorage(), addedGraphics), map.getTileset(), map.getWidth(),
-                                   map.getHeight(), map.copyTileIdentifiersForRendering());
+            loadedRenderer.loadMap(ScrResourceProvider.borrow(loadedSession.getStorage(), addedGraphics),
+                                   loadedSession.getGameData().getGameDefinition().getContentDefinition(),
+                                   map.getTileset(), map.getWidth(), map.getHeight(), map.copyTileIdentifiersForRendering());
 
             int loadedFrameCount = 0;
 

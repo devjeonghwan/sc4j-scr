@@ -257,7 +257,7 @@ public final class GlueInterface implements AutoCloseable {
         GlueAudio audio = null;
 
         try {
-            canvas = new GlueCanvas(client.getResources(),
+            canvas = new GlueCanvas(client.getResources(), storage,
                                     client.getInterfaceRenderer(),
                                     client.getPlatform().getVideoDecoder(),
                                     locale,
