@@ -1,6 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.game.unit;
 
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.scr.content.ScrNativeIds;
+import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMotionUtils;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
@@ -12,8 +14,8 @@ import org.junit.jupiter.api.Test;
 import java.util.Arrays;
 
 /**
- * Checks the engine fields of a unit, unit direction vectors, the rank increase byte and the narrowing, packing and reset ranges of the unit
- * fields.
+ * Checks the engine fields of a unit, the order type of its primary order, unit direction vectors, the rank increase byte and the narrowing,
+ * packing and reset ranges of the unit fields.
  */
 final class UnitTest {
     /**
@@ -108,6 +110,24 @@ final class UnitTest {
         Assertions.assertNull(pool.getPlayer(OWNER_WITHOUT_PLAYER));
         Assertions.assertSame(unit, Unit.of(unit));
         Assertions.assertThrows(IllegalArgumentException.class, () -> Unit.of(new org.fogofwarlabs.sc4j.engine.entity.Unit(1)));
+    }
+
+    @Test
+    void order_type_follows_the_primary_order_column() {
+        UnitPool pool = new UnitPool(1);
+        Unit unit = pool.getUnit(1);
+
+        unit.setPrimaryOrder(ScrOrderIds.MOVE);
+
+        Assertions.assertSame(ScrNativeIds.orderOf(ScrOrderIds.MOVE), unit.getOrderType());
+
+        pool.getPrimaryOrders().set(unit.getIndex(), ScrOrderIds.STOP);
+
+        Assertions.assertSame(ScrNativeIds.orderOf(ScrOrderIds.STOP), unit.getOrderType());
+
+        pool.clear();
+
+        Assertions.assertSame(ScrNativeIds.orderOf(ScrOrderIds.DIE), unit.getOrderType());
     }
 
     @Test
@@ -260,8 +280,8 @@ final class UnitTest {
 
         Assertions.assertEquals(0x0045, unit.getLoadedUnitHandle(0));
         Assertions.assertEquals(0xAB00, unit.getLoadedUnitHandle(1));
-        Assertions.assertThrows(ArrayIndexOutOfBoundsException.class, () -> unit.getLoadedUnitHandle(-1));
-        Assertions.assertThrows(ArrayIndexOutOfBoundsException.class, () -> unit.setLoadedUnitHandle(LOADED_HANDLE_COUNT, 1));
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> unit.getLoadedUnitHandle(-1));
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> unit.setLoadedUnitHandle(LOADED_HANDLE_COUNT, 1));
 
         UnitMemoryScenario.of(unit).writeMemoryInteger(RESOURCE_AREA_INDEX_OFFSET, 0xAABBCCDD);
         unit.setResourceAreaIndex(0x123);

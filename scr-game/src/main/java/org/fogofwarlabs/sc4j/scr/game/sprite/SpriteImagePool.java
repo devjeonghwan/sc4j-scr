@@ -4,26 +4,19 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationLibrary;
 import org.fogofwarlabs.sc4j.engine.animation.system.VisualColumns;
 import org.fogofwarlabs.sc4j.engine.animation.system.VisualState;
-import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
 import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
-import org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.content.type.VisualType;
-import org.fogofwarlabs.sc4j.engine.entity.EntityKind;
 import org.fogofwarlabs.sc4j.engine.entity.EntityFactory;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityAllocator;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.entity.pool.PoolGrowth;
 import org.fogofwarlabs.sc4j.engine.entity.pool.SlotList;
 import org.fogofwarlabs.sc4j.engine.entity.pool.SlotPolicy;
-import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
 import org.fogofwarlabs.sc4j.scr.content.ScrImages;
 import org.fogofwarlabs.sc4j.scr.game.sprite.script.IscriptRunner;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-
-import java.util.ArrayList;
-import java.util.List;
 
 /**
  * Tracks persistent image storage identity, free-list order and recycling.
@@ -37,9 +30,11 @@ import java.util.List;
  * <p>
  * The visual type and the iscript state of the images are the engine {@link VisualState} of the pool ({@link #getVisualState()}), over the visual
  * columns of the image kind ({@link #getVisualColumns()}): one call stack entry, kept on reallocation ({@link ColumnReset#KEEP}), as a native
- * image slot keeps its values until it is initialized. The visual types are the {@code images.dat} entries in their native order
- * ({@link ScrImages}), the same for every pool, inside an engine game or not. The game's iscript interpreter ({@link IscriptRunner}) runs the
- * state raw, with WORD offsets of {@code iscript.bin} as positions; the state has no animation library.
+ * image slot keeps its values until it is initialized. The game declares the columns for its image kind; a pool outside an engine game is
+ * created with their keys ({@link VisualColumns#getKeys()}). The visual types are the {@code images.dat} entries in their native order
+ * ({@link ScrImages}), the same frozen registry for every pool, inside an engine game or not, because a game without game data has no image
+ * content. The game's iscript interpreter ({@link IscriptRunner}) runs the state raw, with WORD offsets of {@code iscript.bin} as positions; the
+ * state has no animation library.
  * <p>
  * Every allocation advances the generation of its slot ({@link #getGeneration(int)}), which tells apart the images that reuse a slot. No
  * simulation rule reads the generations; the SC:R state hash and saved games leave them out, the engine pool hashes and snapshots them.
@@ -57,17 +52,13 @@ public final class SpriteImagePool {
      */
     private static final @NotNull VisualColumns VISUAL_COLUMNS = new VisualColumns(IscriptRunner.CALL_STACK_CAPACITY, ColumnReset.KEEP);
     /**
-     * The keys of the visual columns, the columns of an image pool outside an engine game.
-     */
-    private static final @NotNull List<@NotNull ColumnKey<?>> VISUAL_COLUMN_KEYS = collectVisualColumnKeys();
-    /**
      * The name of the visual type registry of the visual state.
      */
     private static final @NotNull String VISUAL_TYPE_REGISTRY_NAME = "images";
     /**
      * The visual types of the visual state: the {@code images.dat} entries in their native order, so the registry index of a type is its entry.
      */
-    private static final @NotNull TypeRegistry<VisualType> VISUAL_TYPES = createVisualTypes();
+    private static final @NotNull TypeRegistry<VisualType> VISUAL_TYPES = TypeRegistry.of(VISUAL_TYPE_REGISTRY_NAME, ScrImages.getTypes());
 
     /**
      * The slots of a pool on its engine allocator: the allocator, the read view of its pool and its free list.
@@ -102,51 +93,6 @@ public final class SpriteImagePool {
         return VISUAL_COLUMNS;
     }
 
-    /**
-     * Collects the keys of the visual columns as the image kind declares them.
-     *
-     * @return the keys, in declaration order
-     */
-    private static @NotNull List<@NotNull ColumnKey<?>> collectVisualColumnKeys() {
-        List<ColumnKey<?>> keys = new ArrayList<>();
-
-        VISUAL_COLUMNS.declare(new ColumnRegistrar() {
-            @Override
-            public @NotNull ContentDefinition getContentDefinition() {
-                throw Exceptions.newUnsupportedOperationException("The visual columns of an image pool depend on no content.");
-            }
-
-            @Override
-            public boolean hasKind(@NotNull EntityKind<?> kind) {
-                return kind == SpriteImage.KIND;
-            }
-
-            @Override
-            public void addColumn(@NotNull EntityKind<?> kind, @NotNull ColumnKey<?> key) {
-                keys.add(key);
-            }
-        }, SpriteImage.KIND);
-
-        return List.copyOf(keys);
-    }
-
-    /**
-     * Creates the frozen registry of the {@code images.dat} entries in their native order.
-     *
-     * @return the created {@link TypeRegistry} instance
-     */
-    private static @NotNull TypeRegistry<VisualType> createVisualTypes() {
-        TypeRegistry<VisualType> types = new TypeRegistry<>(VISUAL_TYPE_REGISTRY_NAME);
-
-        for (VisualType type : ScrImages.getTypes()) {
-            types.register(type);
-        }
-
-        types.freeze();
-
-        return types;
-    }
-
     private final @NotNull ImageSlotPolicy slotPolicy;
 
     private @Nullable Slots slots;
@@ -163,7 +109,7 @@ public final class SpriteImagePool {
     public SpriteImagePool(int capacity) {
         this();
 
-        this.bind(new EntityAllocator<>(0, INDEX_BASE, this.createFactory(), this.slotPolicy, PoolGrowth.ON_REQUEST, VISUAL_COLUMN_KEYS));
+        this.bind(new EntityAllocator<>(0, INDEX_BASE, this.createFactory(), this.slotPolicy, PoolGrowth.ON_REQUEST, VISUAL_COLUMNS.getKeys()));
         this.establishCapacity(capacity);
     }
 

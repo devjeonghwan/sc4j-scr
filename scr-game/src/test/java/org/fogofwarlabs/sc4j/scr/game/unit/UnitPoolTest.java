@@ -25,7 +25,7 @@ import java.util.HexFormat;
 
 /**
  * Verifies the unit pool: the native list bookkeeping without inferring unit creation order, the free list links that EUD reads and writes,
- * the move of a unit to the front of another owner list and the generation, death state and sprite checks of a resolved unit handle.
+ * the move of a unit to the front of another owner list, the generation, death state and sprite checks of a resolved unit handle.
  */
 final class UnitPoolTest {
     private static final int UNITS = 0x59CCA8;

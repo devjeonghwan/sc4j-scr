@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.unit;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.column.BooleanColumn;
 import org.fogofwarlabs.sc4j.engine.column.Column;
 import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
 import org.fogofwarlabs.sc4j.engine.column.ColumnTable;
@@ -41,11 +42,14 @@ import java.util.stream.Stream;
  * The slots, their allocation flags, generations and the free list are the engine unit pool of the game
  * ({@link org.fogofwarlabs.sc4j.engine.entity.Unit#KIND}, laid out by {@link UnitPoolLayout}), or outside a game an {@link EntityPool} of its own,
  * with the native slot policy ({@link UnitSlotPolicy}); this pool adds the native owner, creation, dead and map-revealer lists and the creation
- * metadata, and keeps the native checks of every operation. The scalar unit fields of the native union are columns of the entity pool, registered by
- * their SC:R systems ({@link LarvaSpawner#COLUMNS}, {@link UnitHarvesting#RESOURCE_COLUMNS}, {@link UnitResearch#RESEARCH_COLUMNS},
- * {@link UnitAddons#ADDON_COLUMNS}, {@link UnitBuildingFlight#LANDING_COLUMNS}, {@link UnitHarvesting#WORKER_COLUMNS},
- * {@link UnitTerranConstruction#REPAIR_COLUMNS}, {@link UnitHangar#HANGAR_COLUMNS} and {@link UnitNuclear#SILO_COLUMNS}), and so are the status
- * timers of the spells ({@link UnitStatusTimers#COLUMNS}); {@link Unit} reads and writes them through its accessors.
+ * metadata, and keeps the native checks of every operation. The vitals, the order, combat, status, build, movement and cargo state and the spare
+ * fields of a unit are columns of the entity pool ({@link UnitVitals#COLUMNS}, {@link UnitOrderState#COLUMNS}, {@link UnitCombatState#COLUMNS},
+ * {@link UnitStatusState#COLUMNS}, {@link UnitBuildState#COLUMNS}, {@link UnitMovementState#COLUMNS}, {@link UnitCargoState#COLUMNS} and
+ * {@link UnitSpareState#COLUMNS}), and so are the scalar unit fields of the native union, registered by their SC:R systems
+ * ({@link LarvaSpawner#COLUMNS}, {@link UnitHarvesting#RESOURCE_COLUMNS}, {@link UnitResearch#RESEARCH_COLUMNS}, {@link UnitAddons#ADDON_COLUMNS},
+ * {@link UnitBuildingFlight#LANDING_COLUMNS}, {@link UnitHarvesting#WORKER_COLUMNS}, {@link UnitTerranConstruction#REPAIR_COLUMNS},
+ * {@link UnitHangar#HANGAR_COLUMNS} and {@link UnitNuclear#SILO_COLUMNS}), and so are the status timers of the spells
+ * ({@link UnitStatusTimers#COLUMNS}); {@link Unit} reads and writes them through its accessors.
  * <p>
  * In a game with game data the units also live in the engine unit lifecycle ({@link #setLifecycle}): a committed unit of a units.dat entry is
  * announced with the type of its entry and the player of its owner BYTE
@@ -81,9 +85,12 @@ public final class UnitPool {
     private static final int GENERATION_BYTE_MASK = 0xFF;
 
     /**
-     * The unit pool columns, in registration order: the columns of the native union, then the status timers.
+     * The unit pool columns, in registration order: the vitals, the order, combat, status, build, movement and cargo state and the spare fields,
+     * the columns of the native union, then the status timers.
      */
     private static final @NotNull List<@NotNull ColumnKey<?>> COLUMNS = Stream.of(
+            UnitVitals.COLUMNS, UnitOrderState.COLUMNS, UnitCombatState.COLUMNS, UnitStatusState.COLUMNS, UnitBuildState.COLUMNS,
+            UnitMovementState.COLUMNS, UnitCargoState.COLUMNS, UnitSpareState.COLUMNS,
             LarvaSpawner.COLUMNS,
             UnitHarvesting.RESOURCE_COLUMNS,
             UnitResearch.RESEARCH_COLUMNS, UnitAddons.ADDON_COLUMNS, UnitBuildingFlight.LANDING_COLUMNS,
@@ -136,12 +143,88 @@ public final class UnitPool {
     }
 
     /**
-     * The slots of a pool on its engine allocator: the allocator, the read view and free list of its pool and the columns of the native union.
+     * The slots of a pool on its engine allocator: the allocator, the read view and free list of its pool and the unit pool columns.
      */
     private static final class Slots {
         private final @NotNull EntityAllocator<org.fogofwarlabs.sc4j.engine.entity.Unit> allocator;
         private final @NotNull EntityPool<org.fogofwarlabs.sc4j.engine.entity.Unit> pool;
         private final @NotNull SlotList freeSlots;
+
+        private final @NotNull IntColumn hitPoints;
+        private final @NotNull IntColumn shieldPoints;
+        private final @NotNull IntColumn energies;
+        private final @NotNull IntColumn damageOverlayCounts;
+        private final @NotNull IntColumn remainingLifetimes;
+        private final @NotNull IntColumn lastAttackingPlayers;
+        private final @NotNull IntColumn wireframeRandomizers;
+        private final @NotNull IntColumn previousVisibleHitPoints;
+        private final @NotNull IntColumn killCounts;
+
+        private final @NotNull IntColumn orderSignals;
+        private final @NotNull IntColumn primaryOrders;
+        private final @NotNull IntColumn primaryOrderStates;
+        private final @NotNull IntColumn orderTargetUnitTypes;
+        private final @NotNull IntColumn orderTargetXs;
+        private final @NotNull IntColumn orderTargetYs;
+        private final @NotNull IntColumn primaryOrderCountdowns;
+        private final @NotNull IntColumn secondaryOrders;
+        private final @NotNull IntColumn secondaryOrderStates;
+        private final @NotNull IntColumn secondaryOrderPositions;
+        private final @NotNull IntColumn classicEventBytes;
+        private final @NotNull IntColumn rallyPositionXs;
+        private final @NotNull IntColumn rallyPositionYs;
+
+        private final @NotNull IntColumn cooldownTimers;
+        private final @NotNull IntColumn spellTargetFlags;
+        private final @NotNull IntColumn nextHitNearTargetIndices;
+        private final @NotNull IntColumn airStrengths;
+        private final @NotNull IntColumn groundStrengths;
+
+        private final @NotNull IntColumn visibilityUpdateCountdowns;
+        private final @NotNull IntColumn statusCycleElapsedFrames;
+        private final @NotNull IntColumn cloakCounters;
+        private final @NotNull IntColumn parasiteFlags;
+        private final @NotNull IntColumn blindnessStates;
+        private final @NotNull IntColumn detectionFlags;
+        private final @NotNull IntColumn currentButtonSets;
+        private final @NotNull IntColumn highlightedOrderCounts;
+        private final @NotNull IntColumn userActionFlags;
+        private final @NotNull IntColumn healingStates;
+        private final @NotNull BooleanColumn cloakedLinkedFlags;
+
+        private final @NotNull IntColumn buildQueueTypes;
+        private final @NotNull IntColumn buildQueueIndices;
+        private final @NotNull IntColumn constructionHitPointIncrements;
+        private final @NotNull IntColumn constructionShieldIncrements;
+        private final @NotNull IntColumn remainingBuildTimes;
+        private final @NotNull IntColumn previousUnitTypes;
+
+        private final @NotNull IntColumn speedIncreaseBytes;
+        private final @NotNull IntColumn speedDecreaseBytes;
+        private final @NotNull IntColumn flingyTypes;
+        private final @NotNull IntColumn movementStates;
+        private final @NotNull IntColumn movementDestinationCountdowns;
+        private final @NotNull IntColumn pathRecalculationCountdowns;
+        private final @NotNull IntColumn terrainCollisionLefts;
+        private final @NotNull IntColumn terrainCollisionTops;
+        private final @NotNull IntColumn terrainCollisionRights;
+        private final @NotNull IntColumn terrainCollisionBottoms;
+        private final @NotNull IntColumn repulsionFlags;
+        private final @NotNull IntColumn repulsionDirections;
+        private final @NotNull IntColumn repulsionCellXs;
+        private final @NotNull IntColumn repulsionCellYs;
+        private final @NotNull IntColumn minimumHorizontalEdgeIndices;
+        private final @NotNull IntColumn maximumHorizontalEdgeIndices;
+        private final @NotNull IntColumn minimumVerticalEdgeIndices;
+        private final @NotNull IntColumn maximumVerticalEdgeIndices;
+        private final @NotNull IntColumn pathIndices;
+
+        private final @NotNull IntColumn loadedUnitHandleExtensionBits;
+        private final @NotNull IntColumn carryingFlags;
+        private final @NotNull IntColumn loadedUnitHandles;
+
+        private final @NotNull IntColumn spareWords;
+        private final @NotNull IntColumn classicUnusedBytes;
 
         private final @NotNull IntColumn larvaSpawnCountdowns;
         private final @NotNull IntColumn secondLarvaSideCounts;
@@ -199,6 +282,82 @@ public final class UnitPool {
             this.pool      = allocator.getPool();
             this.freeSlots = freeSlots;
 
+            this.hitPoints                = this.pool.getColumn(UnitVitals.HIT_POINTS_COLUMN);
+            this.shieldPoints             = this.pool.getColumn(UnitVitals.SHIELD_POINTS_COLUMN);
+            this.energies                 = this.pool.getColumn(UnitVitals.ENERGY_COLUMN);
+            this.damageOverlayCounts      = this.pool.getColumn(UnitVitals.DAMAGE_OVERLAY_COUNT_COLUMN);
+            this.remainingLifetimes       = this.pool.getColumn(UnitVitals.REMAINING_LIFETIME_COLUMN);
+            this.lastAttackingPlayers     = this.pool.getColumn(UnitVitals.LAST_ATTACKING_PLAYER_COLUMN);
+            this.wireframeRandomizers     = this.pool.getColumn(UnitVitals.WIREFRAME_RANDOMIZER_COLUMN);
+            this.previousVisibleHitPoints = this.pool.getColumn(UnitVitals.PREVIOUS_VISIBLE_HIT_POINTS_COLUMN);
+            this.killCounts               = this.pool.getColumn(UnitVitals.KILL_COUNT_COLUMN);
+
+            this.orderSignals            = this.pool.getColumn(UnitOrderState.ORDER_SIGNAL_COLUMN);
+            this.primaryOrders           = this.pool.getColumn(UnitOrderState.PRIMARY_ORDER_COLUMN);
+            this.primaryOrderStates      = this.pool.getColumn(UnitOrderState.PRIMARY_ORDER_STATE_COLUMN);
+            this.orderTargetUnitTypes    = this.pool.getColumn(UnitOrderState.ORDER_TARGET_UNIT_TYPE_COLUMN);
+            this.orderTargetXs           = this.pool.getColumn(UnitOrderState.ORDER_TARGET_X_COLUMN);
+            this.orderTargetYs           = this.pool.getColumn(UnitOrderState.ORDER_TARGET_Y_COLUMN);
+            this.primaryOrderCountdowns  = this.pool.getColumn(UnitOrderState.PRIMARY_ORDER_COUNTDOWN_COLUMN);
+            this.secondaryOrders         = this.pool.getColumn(UnitOrderState.SECONDARY_ORDER_COLUMN);
+            this.secondaryOrderStates    = this.pool.getColumn(UnitOrderState.SECONDARY_ORDER_STATE_COLUMN);
+            this.secondaryOrderPositions = this.pool.getColumn(UnitOrderState.SECONDARY_ORDER_POSITION_COLUMN);
+            this.classicEventBytes       = this.pool.getColumn(UnitOrderState.CLASSIC_EVENT_BYTES_COLUMN);
+            this.rallyPositionXs         = this.pool.getColumn(UnitOrderState.RALLY_POSITION_X_COLUMN);
+            this.rallyPositionYs         = this.pool.getColumn(UnitOrderState.RALLY_POSITION_Y_COLUMN);
+
+            this.cooldownTimers           = this.pool.getColumn(UnitCombatState.COOLDOWN_TIMERS_COLUMN);
+            this.spellTargetFlags         = this.pool.getColumn(UnitCombatState.SPELL_TARGET_FLAGS_COLUMN);
+            this.nextHitNearTargetIndices = this.pool.getColumn(UnitCombatState.NEXT_HIT_NEAR_TARGET_INDEX_COLUMN);
+            this.airStrengths             = this.pool.getColumn(UnitCombatState.AIR_STRENGTH_COLUMN);
+            this.groundStrengths          = this.pool.getColumn(UnitCombatState.GROUND_STRENGTH_COLUMN);
+
+            this.visibilityUpdateCountdowns = this.pool.getColumn(UnitStatusState.VISIBILITY_UPDATE_COUNTDOWN_COLUMN);
+            this.statusCycleElapsedFrames   = this.pool.getColumn(UnitStatusState.STATUS_CYCLE_ELAPSED_COLUMN);
+            this.cloakCounters              = this.pool.getColumn(UnitStatusState.CLOAK_COUNTER_COLUMN);
+            this.parasiteFlags              = this.pool.getColumn(UnitStatusState.PARASITE_FLAGS_COLUMN);
+            this.blindnessStates            = this.pool.getColumn(UnitStatusState.BLINDNESS_STATE_COLUMN);
+            this.detectionFlags             = this.pool.getColumn(UnitStatusState.DETECTION_FLAGS_COLUMN);
+            this.currentButtonSets          = this.pool.getColumn(UnitStatusState.CURRENT_BUTTON_SET_COLUMN);
+            this.highlightedOrderCounts     = this.pool.getColumn(UnitStatusState.HIGHLIGHTED_ORDER_COUNT_COLUMN);
+            this.userActionFlags            = this.pool.getColumn(UnitStatusState.USER_ACTION_FLAGS_COLUMN);
+            this.healingStates              = this.pool.getColumn(UnitStatusState.HEALING_STATE_COLUMN);
+            this.cloakedLinkedFlags         = this.pool.getColumn(UnitStatusState.CLOAKED_LINKED_COLUMN);
+
+            this.buildQueueTypes                = this.pool.getColumn(UnitBuildState.BUILD_QUEUE_TYPES_COLUMN);
+            this.buildQueueIndices              = this.pool.getColumn(UnitBuildState.BUILD_QUEUE_INDEX_COLUMN);
+            this.constructionHitPointIncrements = this.pool.getColumn(UnitBuildState.CONSTRUCTION_HIT_POINT_INCREMENT_COLUMN);
+            this.constructionShieldIncrements   = this.pool.getColumn(UnitBuildState.CONSTRUCTION_SHIELD_INCREMENT_COLUMN);
+            this.remainingBuildTimes            = this.pool.getColumn(UnitBuildState.REMAINING_BUILD_TIME_COLUMN);
+            this.previousUnitTypes              = this.pool.getColumn(UnitBuildState.PREVIOUS_UNIT_TYPE_COLUMN);
+
+            this.speedIncreaseBytes            = this.pool.getColumn(UnitMovementState.SPEED_INCREASE_COLUMN);
+            this.speedDecreaseBytes            = this.pool.getColumn(UnitMovementState.SPEED_DECREASE_COLUMN);
+            this.flingyTypes                   = this.pool.getColumn(UnitMovementState.FLINGY_TYPE_COLUMN);
+            this.movementStates                = this.pool.getColumn(UnitMovementState.MOVEMENT_STATE_COLUMN);
+            this.movementDestinationCountdowns = this.pool.getColumn(UnitMovementState.MOVEMENT_DESTINATION_COUNTDOWN_COLUMN);
+            this.pathRecalculationCountdowns   = this.pool.getColumn(UnitMovementState.PATH_RECALCULATION_COUNTDOWN_COLUMN);
+            this.terrainCollisionLefts         = this.pool.getColumn(UnitMovementState.TERRAIN_COLLISION_LEFT_COLUMN);
+            this.terrainCollisionTops          = this.pool.getColumn(UnitMovementState.TERRAIN_COLLISION_TOP_COLUMN);
+            this.terrainCollisionRights        = this.pool.getColumn(UnitMovementState.TERRAIN_COLLISION_RIGHT_COLUMN);
+            this.terrainCollisionBottoms       = this.pool.getColumn(UnitMovementState.TERRAIN_COLLISION_BOTTOM_COLUMN);
+            this.repulsionFlags                = this.pool.getColumn(UnitMovementState.REPULSION_FLAGS_COLUMN);
+            this.repulsionDirections           = this.pool.getColumn(UnitMovementState.REPULSION_DIRECTION_COLUMN);
+            this.repulsionCellXs               = this.pool.getColumn(UnitMovementState.REPULSION_CELL_X_COLUMN);
+            this.repulsionCellYs               = this.pool.getColumn(UnitMovementState.REPULSION_CELL_Y_COLUMN);
+            this.minimumHorizontalEdgeIndices  = this.pool.getColumn(UnitMovementState.MINIMUM_HORIZONTAL_EDGE_COLUMN);
+            this.maximumHorizontalEdgeIndices  = this.pool.getColumn(UnitMovementState.MAXIMUM_HORIZONTAL_EDGE_COLUMN);
+            this.minimumVerticalEdgeIndices    = this.pool.getColumn(UnitMovementState.MINIMUM_VERTICAL_EDGE_COLUMN);
+            this.maximumVerticalEdgeIndices    = this.pool.getColumn(UnitMovementState.MAXIMUM_VERTICAL_EDGE_COLUMN);
+            this.pathIndices                   = this.pool.getColumn(UnitMovementState.PATH_INDEX_COLUMN);
+
+            this.loadedUnitHandleExtensionBits = this.pool.getColumn(UnitCargoState.LOADED_HANDLE_EXTENSION_BITS_COLUMN);
+            this.carryingFlags                 = this.pool.getColumn(UnitCargoState.CARRYING_FLAGS_COLUMN);
+            this.loadedUnitHandles             = this.pool.getColumn(UnitCargoState.LOADED_HANDLES_COLUMN);
+
+            this.spareWords         = this.pool.getColumn(UnitSpareState.SPARE_WORD_COLUMN);
+            this.classicUnusedBytes = this.pool.getColumn(UnitSpareState.CLASSIC_UNUSED_BYTE_COLUMN);
+
             this.larvaSpawnCountdowns  = this.pool.getColumn(LarvaSpawner.SPAWN_COUNTDOWN_COLUMN);
             this.secondLarvaSideCounts = this.pool.getColumn(LarvaSpawner.SECOND_SIDE_COUNT_COLUMN);
             this.thirdLarvaSideCounts  = this.pool.getColumn(LarvaSpawner.THIRD_SIDE_COUNT_COLUMN);
@@ -246,8 +405,10 @@ public final class UnitPool {
     }
 
     /**
-     * Returns the unit pool columns, in registration order: the columns of the native union and the status timers ({@link UnitStatusTimers}),
-     * which a game declares for its engine unit pool.
+     * Returns the unit pool columns, in registration order: the vitals ({@link UnitVitals}), the order, combat, status, build, movement and cargo
+     * state ({@link UnitOrderState}, {@link UnitCombatState}, {@link UnitStatusState}, {@link UnitBuildState}, {@link UnitMovementState},
+     * {@link UnitCargoState}), the spare fields ({@link UnitSpareState}), the columns of the native union and the status timers
+     * ({@link UnitStatusTimers}), which a game declares for its engine unit pool.
      *
      * @return the column keys
      */
@@ -707,6 +868,482 @@ public final class UnitPool {
      */
     public void setNextOwnerIndexRaw(int poolIndex, int value) {
         this.nextOwnerIndices[poolIndex] = value;
+    }
+
+    /**
+     * @return the hit points DWORD of every slot ({@link Unit#getHitPoints()})
+     */
+    @NotNull IntColumn getHitPoints() {
+        return this.requireSlots().hitPoints;
+    }
+
+    /**
+     * @return the shield points DWORD of every slot ({@link Unit#getShieldPoints()})
+     */
+    @NotNull IntColumn getShieldPoints() {
+        return this.requireSlots().shieldPoints;
+    }
+
+    /**
+     * @return the energy WORD of every slot ({@link Unit#getEnergy()})
+     */
+    @NotNull IntColumn getEnergies() {
+        return this.requireSlots().energies;
+    }
+
+    /**
+     * @return the damage overlay count BYTE of every slot ({@link Unit#getDamageOverlayCount()})
+     */
+    @NotNull IntColumn getDamageOverlayCounts() {
+        return this.requireSlots().damageOverlayCounts;
+    }
+
+    /**
+     * @return the removal timer WORD of every slot ({@link Unit#getRemainingLifetime()})
+     */
+    @NotNull IntColumn getRemainingLifetimes() {
+        return this.requireSlots().remainingLifetimes;
+    }
+
+    /**
+     * @return the last attacking player BYTE of every slot ({@link Unit#getLastAttackingPlayer()})
+     */
+    @NotNull IntColumn getLastAttackingPlayers() {
+        return this.requireSlots().lastAttackingPlayers;
+    }
+
+    /**
+     * @return the wireframe randomizer BYTE of every slot ({@link Unit#getWireframeRandomizer()})
+     */
+    @NotNull IntColumn getWireframeRandomizers() {
+        return this.requireSlots().wireframeRandomizers;
+    }
+
+    /**
+     * @return the previous hit points WORD of every slot ({@link Unit#getPreviousVisibleHitPoints()})
+     */
+    @NotNull IntColumn getPreviousVisibleHitPoints() {
+        return this.requireSlots().previousVisibleHitPoints;
+    }
+
+    /**
+     * @return the kill count of every slot ({@link Unit#getKillCount()})
+     */
+    @NotNull IntColumn getKillCounts() {
+        return this.requireSlots().killCounts;
+    }
+
+    /**
+     * @return the order signal BYTE of every slot ({@link Unit#getOrderSignal()})
+     */
+    @NotNull IntColumn getOrderSignals() {
+        return this.requireSlots().orderSignals;
+    }
+
+    /**
+     * @return the primary order BYTE of every slot ({@link Unit#getPrimaryOrder()})
+     */
+    @NotNull IntColumn getPrimaryOrders() {
+        return this.requireSlots().primaryOrders;
+    }
+
+    /**
+     * @return the primary order state BYTE of every slot ({@link Unit#getPrimaryOrderState()})
+     */
+    @NotNull IntColumn getPrimaryOrderStates() {
+        return this.requireSlots().primaryOrderStates;
+    }
+
+    /**
+     * @return the order target unit type WORD of every slot ({@link Unit#getOrderTargetUnitType()})
+     */
+    @NotNull IntColumn getOrderTargetUnitTypes() {
+        return this.requireSlots().orderTargetUnitTypes;
+    }
+
+    /**
+     * @return the horizontal order target position WORD of every slot ({@link Unit#getOrderTargetX()})
+     */
+    @NotNull IntColumn getOrderTargetXs() {
+        return this.requireSlots().orderTargetXs;
+    }
+
+    /**
+     * @return the vertical order target position WORD of every slot ({@link Unit#getOrderTargetY()})
+     */
+    @NotNull IntColumn getOrderTargetYs() {
+        return this.requireSlots().orderTargetYs;
+    }
+
+    /**
+     * @return the primary order countdown BYTE of every slot ({@link Unit#getPrimaryOrderCountdown()})
+     */
+    @NotNull IntColumn getPrimaryOrderCountdowns() {
+        return this.requireSlots().primaryOrderCountdowns;
+    }
+
+    /**
+     * @return the secondary order BYTE of every slot ({@link Unit#getSecondaryOrder()})
+     */
+    @NotNull IntColumn getSecondaryOrders() {
+        return this.requireSlots().secondaryOrders;
+    }
+
+    /**
+     * @return the secondary order state BYTE of every slot ({@link Unit#getSecondaryOrderState()})
+     */
+    @NotNull IntColumn getSecondaryOrderStates() {
+        return this.requireSlots().secondaryOrderStates;
+    }
+
+    /**
+     * @return the secondary-order position DWORD of every slot ({@link Unit#getSecondaryOrderPosition()})
+     */
+    @NotNull IntColumn getSecondaryOrderPositions() {
+        return this.requireSlots().secondaryOrderPositions;
+    }
+
+    /**
+     * @return the classic event bytes DWORD of every slot ({@link Unit#getClassicEventBytes()})
+     */
+    @NotNull IntColumn getClassicEventBytes() {
+        return this.requireSlots().classicEventBytes;
+    }
+
+    /**
+     * @return the horizontal rally position WORD of every slot ({@link Unit#getRallyPositionX()})
+     */
+    @NotNull IntColumn getRallyPositionXs() {
+        return this.requireSlots().rallyPositionXs;
+    }
+
+    /**
+     * @return the vertical rally position WORD of every slot ({@link Unit#getRallyPositionY()})
+     */
+    @NotNull IntColumn getRallyPositionYs() {
+        return this.requireSlots().rallyPositionYs;
+    }
+
+    /**
+     * @return the four timer bytes DWORD of every slot ({@link Unit#getCooldownTimers()})
+     */
+    @NotNull IntColumn getCooldownTimers() {
+        return this.requireSlots().cooldownTimers;
+    }
+
+    /**
+     * @return the computer spell target BYTE of every slot ({@link Unit#getSpellTargetFlags()})
+     */
+    @NotNull IntColumn getSpellTargetFlags() {
+        return this.requireSlots().spellTargetFlags;
+    }
+
+    /**
+     * @return the next attack-position bullet offset index of every slot ({@link Unit#getNextHitNearTargetIndex()})
+     */
+    @NotNull IntColumn getNextHitNearTargetIndices() {
+        return this.requireSlots().nextHitNearTargetIndices;
+    }
+
+    /**
+     * @return the air strength WORD of every slot ({@link Unit#getAirStrength()})
+     */
+    @NotNull IntColumn getAirStrengths() {
+        return this.requireSlots().airStrengths;
+    }
+
+    /**
+     * @return the ground strength WORD of every slot ({@link Unit#getGroundStrength()})
+     */
+    @NotNull IntColumn getGroundStrengths() {
+        return this.requireSlots().groundStrengths;
+    }
+
+    /**
+     * @return the visibility update countdown BYTE of every slot ({@link Unit#getVisibilityUpdateCountdown()})
+     */
+    @NotNull IntColumn getVisibilityUpdateCountdowns() {
+        return this.requireSlots().visibilityUpdateCountdowns;
+    }
+
+    /**
+     * @return the status timer cycle frame BYTE of every slot ({@link Unit#getStatusCycleElapsed()})
+     */
+    @NotNull IntColumn getStatusCycleElapsedFrames() {
+        return this.requireSlots().statusCycleElapsedFrames;
+    }
+
+    /**
+     * @return the cloaking counter BYTE of every slot ({@link Unit#getCloakCounter()})
+     */
+    @NotNull IntColumn getCloakCounters() {
+        return this.requireSlots().cloakCounters;
+    }
+
+    /**
+     * @return the Parasite player BYTE of every slot ({@link Unit#getParasiteFlags()})
+     */
+    @NotNull IntColumn getParasiteFlags() {
+        return this.requireSlots().parasiteFlags;
+    }
+
+    /**
+     * @return the blindness state BYTE of every slot ({@link Unit#getBlindnessState()})
+     */
+    @NotNull IntColumn getBlindnessStates() {
+        return this.requireSlots().blindnessStates;
+    }
+
+    /**
+     * @return the detecting player DWORD of every slot ({@link Unit#getDetectionFlags()})
+     */
+    @NotNull IntColumn getDetectionFlags() {
+        return this.requireSlots().detectionFlags;
+    }
+
+    /**
+     * @return the button set WORD of every slot ({@link Unit#getCurrentButtonSet()})
+     */
+    @NotNull IntColumn getCurrentButtonSets() {
+        return this.requireSlots().currentButtonSets;
+    }
+
+    /**
+     * @return the highlighted order count BYTE of every slot ({@link Unit#getHighlightedOrderCount()})
+     */
+    @NotNull IntColumn getHighlightedOrderCounts() {
+        return this.requireSlots().highlightedOrderCounts;
+    }
+
+    /**
+     * @return the user action flags BYTE of every slot ({@link Unit#getUserActionFlags()})
+     */
+    @NotNull IntColumn getUserActionFlags() {
+        return this.requireSlots().userActionFlags;
+    }
+
+    /**
+     * @return the Medic healing state BYTE of every slot ({@link Unit#getHealingState()})
+     */
+    @NotNull IntColumn getHealingStates() {
+        return this.requireSlots().healingStates;
+    }
+
+    /**
+     * @return whether each slot is in the cloaked unit list ({@link Unit#isCloakedLinked()})
+     */
+    @NotNull BooleanColumn getCloakedLinkedFlags() {
+        return this.requireSlots().cloakedLinkedFlags;
+    }
+
+    /**
+     * @return the build queue unit type WORDs, {@link Unit#BUILD_QUEUE_SLOTS} per slot, of every slot ({@link Unit#getBuildQueueUnitType(int)})
+     */
+    @NotNull IntColumn getBuildQueueTypes() {
+        return this.requireSlots().buildQueueTypes;
+    }
+
+    /**
+     * @return the build queue slot BYTE of every slot ({@link Unit#getBuildQueueIndex()})
+     */
+    @NotNull IntColumn getBuildQueueIndices() {
+        return this.requireSlots().buildQueueIndices;
+    }
+
+    /**
+     * @return the construction hit point increment WORD of every slot ({@link Unit#getConstructionHitPointIncrement()})
+     */
+    @NotNull IntColumn getConstructionHitPointIncrements() {
+        return this.requireSlots().constructionHitPointIncrements;
+    }
+
+    /**
+     * @return the construction shield increment WORD of every slot ({@link Unit#getConstructionShieldIncrement()})
+     */
+    @NotNull IntColumn getConstructionShieldIncrements() {
+        return this.requireSlots().constructionShieldIncrements;
+    }
+
+    /**
+     * @return the remaining build time WORD of every slot ({@link Unit#getRemainingBuildTime()})
+     */
+    @NotNull IntColumn getRemainingBuildTimes() {
+        return this.requireSlots().remainingBuildTimes;
+    }
+
+    /**
+     * @return the unit type before the last morph of every slot ({@link Unit#getPreviousUnitType()})
+     */
+    @NotNull IntColumn getPreviousUnitTypes() {
+        return this.requireSlots().previousUnitTypes;
+    }
+
+    /**
+     * @return the speed increase BYTE of every slot ({@link Unit#getSpeedIncreaseByte()})
+     */
+    @NotNull IntColumn getSpeedIncreaseBytes() {
+        return this.requireSlots().speedIncreaseBytes;
+    }
+
+    /**
+     * @return the speed decrease BYTE of every slot ({@link Unit#getSpeedDecreaseByte()})
+     */
+    @NotNull IntColumn getSpeedDecreaseBytes() {
+        return this.requireSlots().speedDecreaseBytes;
+    }
+
+    /**
+     * @return the flingy type WORD of every slot ({@link Unit#getFlingyType()})
+     */
+    @NotNull IntColumn getFlingyTypes() {
+        return this.requireSlots().flingyTypes;
+    }
+
+    /**
+     * @return the movement state BYTE of every slot ({@link Unit#getMovementState()})
+     */
+    @NotNull IntColumn getMovementStates() {
+        return this.requireSlots().movementStates;
+    }
+
+    /**
+     * @return the movement destination countdown BYTE of every slot ({@link Unit#getMovementDestinationCountdown()})
+     */
+    @NotNull IntColumn getMovementDestinationCountdowns() {
+        return this.requireSlots().movementDestinationCountdowns;
+    }
+
+    /**
+     * @return the path recalculation countdown BYTE of every slot ({@link Unit#getPathRecalculationCountdown()})
+     */
+    @NotNull IntColumn getPathRecalculationCountdowns() {
+        return this.requireSlots().pathRecalculationCountdowns;
+    }
+
+    /**
+     * @return the left terrain collision edge WORD of every slot ({@link Unit#getTerrainCollisionLeft()})
+     */
+    @NotNull IntColumn getTerrainCollisionLefts() {
+        return this.requireSlots().terrainCollisionLefts;
+    }
+
+    /**
+     * @return the top terrain collision edge WORD of every slot ({@link Unit#getTerrainCollisionTop()})
+     */
+    @NotNull IntColumn getTerrainCollisionTops() {
+        return this.requireSlots().terrainCollisionTops;
+    }
+
+    /**
+     * @return the right terrain collision edge WORD of every slot ({@link Unit#getTerrainCollisionRight()})
+     */
+    @NotNull IntColumn getTerrainCollisionRights() {
+        return this.requireSlots().terrainCollisionRights;
+    }
+
+    /**
+     * @return the bottom terrain collision edge WORD of every slot ({@link Unit#getTerrainCollisionBottom()})
+     */
+    @NotNull IntColumn getTerrainCollisionBottoms() {
+        return this.requireSlots().terrainCollisionBottoms;
+    }
+
+    /**
+     * @return the flyer repulsion flags BYTE of every slot ({@link Unit#getRepulsionFlags()})
+     */
+    @NotNull IntColumn getRepulsionFlags() {
+        return this.requireSlots().repulsionFlags;
+    }
+
+    /**
+     * @return the flyer repulsion direction BYTE of every slot ({@link Unit#getRepulsionDirection()})
+     */
+    @NotNull IntColumn getRepulsionDirections() {
+        return this.requireSlots().repulsionDirections;
+    }
+
+    /**
+     * @return the horizontal flyer repulsion cell BYTE of every slot ({@link Unit#getRepulsionCellX()})
+     */
+    @NotNull IntColumn getRepulsionCellXs() {
+        return this.requireSlots().repulsionCellXs;
+    }
+
+    /**
+     * @return the vertical flyer repulsion cell BYTE of every slot ({@link Unit#getRepulsionCellY()})
+     */
+    @NotNull IntColumn getRepulsionCellYs() {
+        return this.requireSlots().repulsionCellYs;
+    }
+
+    /**
+     * @return the left edge index in the horizontal unit finder list of every slot ({@link Unit#getMinimumHorizontalEdgeIndex()})
+     */
+    @NotNull IntColumn getMinimumHorizontalEdgeIndices() {
+        return this.requireSlots().minimumHorizontalEdgeIndices;
+    }
+
+    /**
+     * @return the right edge index in the horizontal unit finder list of every slot ({@link Unit#getMaximumHorizontalEdgeIndex()})
+     */
+    @NotNull IntColumn getMaximumHorizontalEdgeIndices() {
+        return this.requireSlots().maximumHorizontalEdgeIndices;
+    }
+
+    /**
+     * @return the top edge index in the vertical unit finder list of every slot ({@link Unit#getMinimumVerticalEdgeIndex()})
+     */
+    @NotNull IntColumn getMinimumVerticalEdgeIndices() {
+        return this.requireSlots().minimumVerticalEdgeIndices;
+    }
+
+    /**
+     * @return the bottom edge index in the vertical unit finder list of every slot ({@link Unit#getMaximumVerticalEdgeIndex()})
+     */
+    @NotNull IntColumn getMaximumVerticalEdgeIndices() {
+        return this.requireSlots().maximumVerticalEdgeIndices;
+    }
+
+    /**
+     * @return the path index of every slot, {@code -1} for no path ({@link Unit#getPathIndex()})
+     */
+    @NotNull IntColumn getPathIndices() {
+        return this.requireSlots().pathIndices;
+    }
+
+    /**
+     * @return the loaded unit handle extension bits WORD of every slot ({@link Unit#getLoadedUnitHandleExtensionBits()})
+     */
+    @NotNull IntColumn getLoadedUnitHandleExtensionBits() {
+        return this.requireSlots().loadedUnitHandleExtensionBits;
+    }
+
+    /**
+     * @return the carrying flags BYTE of every slot ({@link Unit#getCarryingFlags()})
+     */
+    @NotNull IntColumn getCarryingFlags() {
+        return this.requireSlots().carryingFlags;
+    }
+
+    /**
+     * @return the loaded unit base handle WORDs of every slot, {@link Unit#LOADED_UNIT_SLOTS} per slot ({@link Unit#getLoadedUnitHandle(int)})
+     */
+    @NotNull IntColumn getLoadedUnitHandles() {
+        return this.requireSlots().loadedUnitHandles;
+    }
+
+    /**
+     * @return the spare WORD of every slot ({@link Unit#getSpareWord()})
+     */
+    @NotNull IntColumn getSpareWords() {
+        return this.requireSlots().spareWords;
+    }
+
+    /**
+     * @return the unused classic BYTE of every slot ({@link Unit#getClassicUnusedByte()})
+     */
+    @NotNull IntColumn getClassicUnusedBytes() {
+        return this.requireSlots().classicUnusedBytes;
     }
 
     /**

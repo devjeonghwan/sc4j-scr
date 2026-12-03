@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.scr.game.sprite.script;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.animation.*;
 import org.fogofwarlabs.sc4j.engine.animation.system.AnimationInterpreter;
+import org.fogofwarlabs.sc4j.engine.animation.system.ContextStack;
 import org.fogofwarlabs.sc4j.engine.animation.system.InstructionBudgetExhaustedException;
 import org.fogofwarlabs.sc4j.engine.animation.system.VisualState;
 import org.fogofwarlabs.sc4j.engine.content.type.AnimationKind;
@@ -13,16 +14,14 @@ import org.fogofwarlabs.sc4j.scr.game.sprite.script.load.ScrIscriptOffsets;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.Arrays;
-
 /**
  * Runs the iscript program of a game on the visual state of an image pool ({@link VisualState}) as an engine {@link AnimationInterpreter}: the
  * instructions are {@link AnimationInstruction}s of the program that run with an {@link AnimationContext} of this runner, whose animated entity is
  * the game's {@link ScrImageTarget} and whose call stack is the one return address of the image. The state holds the native iscript values raw:
  * the animation is the raw animation kind, the iscript header the raw program, the program counter the position as a WORD offset of
  * {@code iscript.bin}, the return address the call entry at level {@code 0} (on the stack while the call depth is {@code 1}) and the wait the wait
- * timer. The runner converts the offsets to program positions and back with the offset map of the program ({@link ScrIscriptOffsets}); contexts
- * are reused, so running allocates nothing.
+ * timer. The runner converts the offsets to program positions and back with the offset map of the program ({@link ScrIscriptOffsets}); the
+ * contexts of the nesting levels are reused ({@link ContextStack}), so running allocates nothing.
  * <p>
  * An update of an image that runs its program does exactly one of these:
  * <ul>
@@ -53,10 +52,6 @@ public final class IscriptRunner implements AnimationInterpreter {
      */
     public static final int CALL_STACK_CAPACITY = 1;
 
-    /**
-     * The number of contexts a runner creates at first, one per nesting level of updates.
-     */
-    private static final int INITIAL_CONTEXT_COUNT = 4;
     /**
      * The level of the return address on an image's call stack.
      */
@@ -315,29 +310,11 @@ public final class IscriptRunner implements AnimationInterpreter {
     }
 
     /**
-     * Counts the wait timer of an image down if it runs its program and waits: the part of an update that runs no instruction. A caller that
-     * prepares something for the instructions of an update calls this first and skips the preparation for a waiting image.
-     *
-     * @param state the visual state of the image's pool
-     * @param image the image
-     * @return {@code true} if the image waited and its timer was counted down, {@code false} if an update would run instructions or the image
-     *         does not run its program
-     */
-    public static boolean countDown(@NotNull VisualState state, @NotNull Entity image) {
-        int wait = state.getWait(image);
-
-        if (wait == 0 || !state.isRunning(image)) {
-            return false;
-        }
-
-        state.setWait(image, wait - 1);
-
-        return true;
-    }
-
-    /**
      * Starts an animation of an image at a WORD offset its iscript header entry gives, as the native animation start does: the animation and the
      * program counter are set, the return address and the wait are cleared and the image runs; the iscript header stays. No instruction runs.
+     * <p>
+     * The state starts the animation raw and keeps the call stack ({@link VisualState#startRaw}), then the return address is cleared, which puts
+     * it on the stack.
      *
      * @param state         the visual state of the image's pool
      * @param image         the image
@@ -345,11 +322,9 @@ public final class IscriptRunner implements AnimationInterpreter {
      * @param offset        the WORD offset the header entry gives for the animation
      */
     public static void startAtOffset(@NotNull VisualState state, @NotNull Entity image, int animationType, int offset) {
-        state.setRawAnimationKind(image, animationType);
-        state.setPosition(image, offset);
+        state.startRaw(image, state.getRawAnimationSet(image), animationType, state.getRawProgram(image), offset, true);
+
         setReturnAddress(state, image, 0);
-        state.setWait(image, 0);
-        state.setRunning(image, true);
     }
 
     /**
@@ -385,8 +360,7 @@ public final class IscriptRunner implements AnimationInterpreter {
     private final int instructionLimit;
     private final @NotNull InstructionBudget unboundedBudget;
 
-    private @Nullable RunnerContext @NotNull [] contexts;
-    private int depth;
+    private final @NotNull ContextStack<RunnerContext> contexts;
 
     /**
      * Creates an {@link IscriptRunner} instance.
@@ -418,8 +392,7 @@ public final class IscriptRunner implements AnimationInterpreter {
         this.instructionLimit = instructionLimit;
         this.unboundedBudget  = new InstructionBudget(Integer.MAX_VALUE);
 
-        this.contexts = new RunnerContext[INITIAL_CONTEXT_COUNT];
-        this.depth    = 0;
+        this.contexts = new ContextStack<>(() -> new RunnerContext(this));
     }
 
     /**
@@ -508,7 +481,7 @@ public final class IscriptRunner implements AnimationInterpreter {
      * @return {@code false} if an instruction of this update ended the program, {@code true} otherwise
      */
     private boolean run(@NotNull VisualState state, @NotNull Entity image, @Nullable InstructionBudget budget) {
-        if (!state.isRunning(image) || countDown(state, image)) {
+        if (!state.isRunning(image) || state.countDown(image)) {
             return true;
         }
 
@@ -519,7 +492,7 @@ public final class IscriptRunner implements AnimationInterpreter {
         }
 
         AnimationProgram running = this.program;
-        RunnerContext context = this.enterContext();
+        RunnerContext context = this.contexts.enter();
 
         context.enter(state, image, budget != null ? budget : this.unboundedBudget);
 
@@ -563,7 +536,7 @@ public final class IscriptRunner implements AnimationInterpreter {
             throw Exceptions.newIllegalStateException("The image {0} ran {1} instructions without a pause in the program {2}.",
                                                       index, this.instructionLimit, running);
         } finally {
-            this.depth--;
+            this.contexts.exit();
         }
     }
 
@@ -575,31 +548,5 @@ public final class IscriptRunner implements AnimationInterpreter {
      */
     private int toPosition(int offset) {
         return offset < ScrIscriptOffsets.OFFSET_COUNT ? this.offsets.getPosition(offset) : this.program.getLength();
-    }
-
-    /**
-     * Takes the context of the next nesting level, creating it the first time the level is reached.
-     *
-     * @return the context
-     */
-    private @NotNull RunnerContext enterContext() {
-        int level = this.depth;
-        RunnerContext[] stack = this.contexts;
-
-        if (level == stack.length) {
-            stack         = Arrays.copyOf(stack, level * 2);
-            this.contexts = stack;
-        }
-
-        RunnerContext context = stack[level];
-
-        if (context == null) {
-            context      = new RunnerContext(this);
-            stack[level] = context;
-        }
-
-        this.depth = level + 1;
-
-        return context;
     }
 }
