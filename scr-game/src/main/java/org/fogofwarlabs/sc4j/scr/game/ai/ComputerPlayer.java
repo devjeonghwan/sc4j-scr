@@ -1,14 +1,18 @@
 package org.fogofwarlabs.sc4j.scr.game.ai;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.UnitsDat;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTypeFlags;
 import org.fogofwarlabs.sc4j.scr.game.save.SaveReferences;
+import org.fogofwarlabs.sc4j.scr.game.state.ScrSnapshotUtils;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.Arrays;
 
@@ -199,6 +203,10 @@ public final class ComputerPlayer {
      * Truncates a field to a WORD.
      */
     private static final int WORD_MASK = 0xFFFF;
+    /**
+     * The state snapshot value of a request without town or guard.
+     */
+    private static final int NO_POOL_INDEX = -1;
     /**
      * The multiplier of each state-hash step.
      */
@@ -1354,6 +1362,85 @@ public final class ComputerPlayer {
         for (int index = 0; index < this.generalCommandRectangle.length; index++) {
             this.generalCommandRectangle[index] = data.getInt(offset + SAVED_GENERAL_COMMAND_RECTANGLE + index * Integer.BYTES);
         }
+    }
+
+    /**
+     * Writes the request queue, which a saved game does not keep: its count, then the priority, kind, type, town, region and guard of every
+     * slot, the town and the guard as their pool index ({@code -1} for none).
+     *
+     * @param writer the writer of the snapshot
+     */
+    void writeRequestSnapshot(@NotNull StateSnapshotWriter writer) {
+        writer.writeInt(this.requestCount);
+        writer.writeBytes(this.requestPriorities);
+        writer.writeBytes(this.requestKinds);
+        ScrSnapshotUtils.writeShorts(writer, this.requestTypes);
+
+        for (ComputerTown town : this.requestTowns) {
+            writer.writeInt(town == null ? NO_POOL_INDEX : town.getPoolIndex());
+        }
+
+        writer.writeInts(this.requestRegions);
+
+        for (ComputerUnitRecord guard : this.requestGuards) {
+            writer.writeInt(guard == null ? NO_POOL_INDEX : guard.getPoolIndex());
+        }
+    }
+
+    /**
+     * Reads the request queue written by {@link #writeRequestSnapshot} back, replacing the current one.
+     *
+     * @param reader the reader of the snapshot
+     * @param towns  the town pool of the computer-player phase
+     * @param guards the guard pool of the computer-player phase
+     * @throws IOException if the snapshot ends early, holds tables of another size, an invalid request count or a pool index outside the pools
+     */
+    void readRequestSnapshot(@NotNull StateSnapshotReader reader,
+                             @NotNull ComputerTown @NotNull [] towns,
+                             @NotNull ComputerUnitRecord @NotNull [] guards) throws IOException {
+        int count = reader.readInt();
+
+        if (count < 0 || count > this.requestPriorities.length) {
+            throw Exceptions.newIOException("Invalid computer request count {0} in the state snapshot.", count);
+        }
+
+        this.requestCount = count;
+        reader.readBytes(this.requestPriorities);
+        reader.readBytes(this.requestKinds);
+        ScrSnapshotUtils.readShorts(reader, this.requestTypes);
+
+        for (int index = 0; index < this.requestTowns.length; index++) {
+            this.requestTowns[index] = readPoolEntry(reader, towns);
+        }
+
+        reader.readInts(this.requestRegions);
+
+        for (int index = 0; index < this.requestGuards.length; index++) {
+            this.requestGuards[index] = readPoolEntry(reader, guards);
+        }
+    }
+
+    /**
+     * Reads a pool entry written as its pool index.
+     *
+     * @param <T>    the entry type
+     * @param reader the reader of the snapshot
+     * @param pool   the pool
+     * @return the entry, or {@code null} for {@link #NO_POOL_INDEX}
+     * @throws IOException if the snapshot ends early or the index lies outside the pool
+     */
+    private static <T> @Nullable T readPoolEntry(@NotNull StateSnapshotReader reader, @NotNull T @NotNull [] pool) throws IOException {
+        int index = reader.readInt();
+
+        if (index == NO_POOL_INDEX) {
+            return null;
+        }
+
+        if (index < 0 || index >= pool.length) {
+            throw Exceptions.newIOException("The state snapshot names the computer pool entry {0}, which the pool does not have.", index);
+        }
+
+        return pool[index];
     }
 
     /**

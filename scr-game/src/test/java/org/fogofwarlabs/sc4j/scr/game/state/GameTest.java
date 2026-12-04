@@ -12,6 +12,8 @@ import org.fogofwarlabs.sc4j.engine.production.RallyPoints;
 import org.fogofwarlabs.sc4j.engine.projectile.ProjectileSystem;
 import org.fogofwarlabs.sc4j.engine.spatial.SpatialIndex;
 import org.fogofwarlabs.sc4j.engine.visibility.VisibilitySystem;
+import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
+import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqArchive;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
@@ -42,6 +44,7 @@ import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteSystem;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
 import org.fogofwarlabs.sc4j.scr.game.test.RecordingSimulationPluginSource;
+import org.fogofwarlabs.sc4j.scr.game.test.SnapshotRoundTripScenario;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContextSystem;
 import org.fogofwarlabs.sc4j.scr.game.unit.ScrUnitRegistrySystem;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
@@ -60,7 +63,8 @@ import java.util.Map;
 /**
  * Tests the SC:R game as the game system of an engine game: the random generator of the setup seed, the frame counter, the tick rate, the frame
  * sequence, the pool sizes, the scenario, map archive and replay sections of the setup, the replay sections and save gate of the game, the views
- * of the SC:R systems under the engine system keys, the data-owning systems, the state hash and the rebuild of the local state.
+ * of the SC:R systems under the engine system keys, the data-owning systems, the state hash, the state snapshot of the game system's own part and
+ * the rebuild of the local state.
  */
 final class GameTest {
     private static final int FRAME = 5;
@@ -390,5 +394,13 @@ final class GameTest {
 
         Assertions.assertFalse(games[0].isSaveAllowed());
         Assertions.assertTrue(Game.create(null, createMap(), 1).isSaveAllowed(), "a game without plugins can be saved");
+    }
+
+    @Test
+    @RequiresInstallation
+    void read_snapshot_should_restore_equal_state_and_ticks() throws IOException {
+        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+            SnapshotRoundTripScenario.checkRoundTrip(gameData, game -> game, SnapshotRoundTripScenario.copyFromLaterGame(gameData, game -> game));
+        }
     }
 }

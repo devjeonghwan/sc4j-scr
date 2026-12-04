@@ -1,17 +1,23 @@
 package org.fogofwarlabs.sc4j.scr.game.path;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
+import org.fogofwarlabs.sc4j.scr.game.state.Game;
+import org.fogofwarlabs.sc4j.scr.game.state.ScrSnapshotUtils;
 import org.fogofwarlabs.sc4j.scr.game.terrain.RegionPathSearch;
 import org.fogofwarlabs.sc4j.scr.game.terrain.TerrainContours;
 import org.fogofwarlabs.sc4j.scr.game.terrain.TerrainRegions;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+
+import java.io.IOException;
 
 /**
  * Owns the path storage of one game: the terrain contours (collision boundaries and regions), the persistent path pool, the local path search and
@@ -22,9 +28,9 @@ import org.jetbrains.annotations.Nullable;
  * computer players ({@link #getStartTerrainContours}).
  * <p>
  * The SC:R game creates its path system with itself, and the engine game registers that instance under {@link #KEY}, so the engine state hash
- * mixes the path state through this system.
+ * and the state snapshot hold the path state through this system.
  */
-public final class PathSystem implements GameSystem, StateHashContributor {
+public final class PathSystem implements GameSystem, StateHashContributor, SnapshotContributor {
     /**
      * The key of the path system of an SC:R game.
      */
@@ -40,6 +46,11 @@ public final class PathSystem implements GameSystem, StateHashContributor {
     private @Nullable RegionPathSearch resourcePathSearch;
 
     /**
+     * The SC:R game of the path system, whose unit pool the unit path workspace refers to, or {@code null} before it attaches.
+     */
+    private @Nullable Game game;
+
+    /**
      * Creates a {@link PathSystem} instance without storage.
      */
     public PathSystem() {
@@ -51,6 +62,8 @@ public final class PathSystem implements GameSystem, StateHashContributor {
         this.unitPath        = null;
 
         this.resourcePathSearch = null;
+
+        this.game = null;
     }
 
     /**
@@ -230,12 +243,14 @@ public final class PathSystem implements GameSystem, StateHashContributor {
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
-     * The path system uses nothing from the engine game: world initialization installs its storage.
+     * Binds the SC:R game system of the game, whose unit pool a snapshot read resolves the unit of the unit path workspace in; world
+     * initialization installs the storage.
      *
      * @param game the game
      */
     @Override
-    public void attach(@NotNull Game game) {
+    public void attach(org.fogofwarlabs.sc4j.engine.game.@NotNull Game game) {
+        this.game = game.getSystem(Game.SYSTEM_KEY);
     }
 
     /**
@@ -294,5 +309,122 @@ public final class PathSystem implements GameSystem, StateHashContributor {
         }
 
         hash.mixLong(contours.getRegions().computeStateHash(0));
+    }
+
+    /**
+     * Writes this part of the simulation state.
+     * <p>
+     * Writes whether the path pool is installed and its records ({@link PathPool#writeSnapshot}), the same for the local path search
+     * ({@link LocalPathSearch#writeSnapshot}), whether the unit path workspace is installed and the unit it considers for collision, then whether
+     * the terrain contours are installed, whether they are the contours the game started with and their footprint controls
+     * ({@link TerrainContours#writeFootprintControls}). The contour boundaries and the regions are built from the map once and are not written.
+     *
+     * @param writer the writer of the snapshot
+     */
+    @Override
+    public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        PathPool paths = this.pathPool;
+
+        writer.writeBoolean(paths != null);
+
+        if (paths != null) {
+            paths.writeSnapshot(writer);
+        }
+
+        LocalPathSearch search = this.localPathSearch;
+
+        writer.writeBoolean(search != null);
+
+        if (search != null) {
+            search.writeSnapshot(writer);
+        }
+
+        UnitPath path = this.unitPath;
+
+        writer.writeBoolean(path != null);
+
+        if (path != null) {
+            ScrSnapshotUtils.writeUnit(writer, path.getConsideredCollisionUnit());
+        }
+
+        TerrainContours contours = this.terrainContours;
+
+        writer.writeBoolean(contours != null);
+
+        if (contours != null) {
+            writer.writeBoolean(contours == this.startTerrainContours);
+            contours.writeFootprintControls(writer);
+        }
+    }
+
+    /**
+     * Reads this part of the simulation state back, replacing the current values: the path records, the local search state, the unit the unit
+     * path workspace considers for collision and the footprint controls of the terrain contours. A snapshot of the start contours brings them
+     * back as the current contours.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the snapshot ends early, differs in which storage is installed or holds replaced contours while the game holds the
+     *                     start contours
+     */
+    @Override
+    public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        PathPool paths = this.pathPool;
+
+        if (ScrSnapshotUtils.readPresence(reader, paths, "path pool")) {
+            paths.readSnapshot(reader);
+        }
+
+        LocalPathSearch search = this.localPathSearch;
+
+        if (ScrSnapshotUtils.readPresence(reader, search, "local path search")) {
+            search.readSnapshot(reader);
+        }
+
+        UnitPath path = this.unitPath;
+
+        if (ScrSnapshotUtils.readPresence(reader, path, "unit path workspace")) {
+            Game attached = this.game;
+
+            path.setConsideredCollisionUnit(ScrSnapshotUtils.readUnit(reader, attached != null ? attached.getUnitSystem().getUnitPool() : null));
+        }
+
+        this.readContours(reader);
+    }
+
+    /**
+     * Reads the terrain contours written by {@link #writeSnapshot}: whether they are installed and whether they are the start contours, then their
+     * footprint controls. A snapshot of the start contours while replaced contours are current makes the start contours current again and drops
+     * the region path search of resource queries.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException           if the snapshot ends early, the game and the snapshot differ in whether the terrain contours are installed, or
+     *                               the snapshot holds replaced contours while the game holds the start contours
+     * @throws IllegalStateException if the terrain contours are installed without start contours
+     */
+    private void readContours(@NotNull StateSnapshotReader reader) throws IOException {
+        TerrainContours contours = this.terrainContours;
+
+        if (!ScrSnapshotUtils.readPresence(reader, contours, "terrain contours")) {
+            return;
+        }
+
+        TerrainContours startContours = this.startTerrainContours;
+
+        if (startContours == null) {
+            throw Exceptions.newIllegalStateException("The terrain contours are installed without start contours.");
+        }
+
+        boolean start = reader.readBoolean();
+
+        if (!start && contours == startContours) {
+            throw Exceptions.newIOException("The state snapshot holds replaced terrain contours, which the game does not hold.");
+        }
+
+        if (start && contours != startContours) {
+            this.terrainContours    = startContours;
+            this.resourcePathSearch = null;
+        }
+
+        (start ? startContours : contours).readFootprintControls(reader);
     }
 }

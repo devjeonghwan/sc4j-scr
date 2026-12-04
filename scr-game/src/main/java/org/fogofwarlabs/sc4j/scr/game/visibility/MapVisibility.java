@@ -1,6 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.game.visibility;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.game.creep.CreepField;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
@@ -8,6 +10,8 @@ import org.fogofwarlabs.sc4j.scr.game.state.GameCheats;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.game.terrain.MapTileFlags;
 import org.jetbrains.annotations.NotNull;
+
+import java.io.IOException;
 
 /**
  * Applies map graphics-cache, visibility reset and reveal-cheat passes. Control fields retain their encoded widths. Input controls and diagnostic
@@ -270,6 +274,28 @@ public final class MapVisibility {
         if ((this.visibilityFlags & DISPLAY_REFRESH_FLAG) == 0) {
             this.visibilityFlags |= DISPLAY_REFRESH_FLAG;
         }
+    }
+
+    /**
+     * Writes the cheat flags and the visibility flags. The visibility override is the game's setting; the graphics and display dirty values
+     * follow the local creep graphics and stay as they are.
+     *
+     * @param writer the writer of the snapshot
+     */
+    public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        writer.writeInt(this.cheatFlags);
+        writer.writeInt(this.visibilityFlags);
+    }
+
+    /**
+     * Reads the values written by {@link #writeSnapshot} back, replacing the current values.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the snapshot ends early
+     */
+    public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        this.cheatFlags      = reader.readInt();
+        this.visibilityFlags = reader.readInt();
     }
 
     /**

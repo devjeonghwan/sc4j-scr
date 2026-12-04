@@ -5,17 +5,23 @@ import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
+import org.fogofwarlabs.sc4j.scr.game.state.ScrSnapshotUtils;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+
+import java.io.IOException;
 
 /**
  * Holds the trigger context of one SC:R game: the trigger scheduling and record state ({@link ScrTriggerContext}), which world initialization
  * installs.
  * <p>
  * The SC:R game creates its trigger context system with itself, and the engine game registers that instance under {@link #KEY}, so the engine
- * state hash mixes the trigger context through this system.
+ * state hash and the state snapshot hold the trigger context through this system.
  */
-public final class ScrTriggerContextSystem implements GameSystem, StateHashContributor {
+public final class ScrTriggerContextSystem implements GameSystem, StateHashContributor, SnapshotContributor {
     /**
      * The key of the trigger context system of an SC:R game.
      */
@@ -73,6 +79,40 @@ public final class ScrTriggerContextSystem implements GameSystem, StateHashContr
 
         if (triggerContext != null) {
             hash.mix(triggerContext.computeStateHash(0));
+        }
+    }
+
+    /**
+     * Writes this part of the simulation state.
+     * <p>
+     * Writes whether the trigger context is installed, then its state ({@link ScrTriggerContext#writeSnapshot}).
+     *
+     * @param writer the writer of the snapshot
+     */
+    @Override
+    public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        ScrTriggerContext triggerContext = this.context;
+
+        writer.writeBoolean(triggerContext != null);
+
+        if (triggerContext != null) {
+            triggerContext.writeSnapshot(writer);
+        }
+    }
+
+    /**
+     * Reads this part of the simulation state back, replacing the current values.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the snapshot ends early, the game and the snapshot differ in whether the trigger context is installed, or the values
+     *                     do not fit the context
+     */
+    @Override
+    public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        ScrTriggerContext triggerContext = this.context;
+
+        if (ScrSnapshotUtils.readPresence(reader, triggerContext, "trigger context")) {
+            triggerContext.readSnapshot(reader);
         }
     }
 }

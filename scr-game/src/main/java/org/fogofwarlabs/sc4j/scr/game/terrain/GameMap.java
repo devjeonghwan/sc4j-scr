@@ -2,11 +2,15 @@ package org.fogofwarlabs.sc4j.scr.game.terrain;
 
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
+import org.fogofwarlabs.sc4j.scr.game.state.ScrSnapshotUtils;
 import org.fogofwarlabs.sc4j.scr.game.visibility.SightGrid;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.io.IOException;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
 import java.nio.ByteOrder;
@@ -844,6 +848,81 @@ public final class GameMap implements SightGrid {
      */
     public void restoreOverlayTileIdentifier(int tileIndex, int tileIdentifier) {
         this.requireOverlayTileIdentifiers()[tileIndex] = tileIdentifier & WORD_MASK;
+    }
+
+    /**
+     * Writes the tile identifiers, then whether the overlays and the tile flags exist and their values, the tile flags without the bits the local
+     * machine keeps.
+     *
+     * @param writer     the writer of the snapshot
+     * @param localFlags the flag bits the local machine keeps, written as {@code 0}
+     */
+    public void writeSnapshot(@NotNull StateSnapshotWriter writer, int localFlags) {
+        writer.writeInts(this.tileIdentifiers);
+
+        int[] overlays = this.overlayTileIdentifiers;
+
+        writer.writeBoolean(overlays != null);
+
+        if (overlays != null) {
+            writer.writeInts(overlays);
+        }
+
+        int[] flags = this.tileFlags;
+
+        writer.writeBoolean(flags != null);
+
+        if (flags != null) {
+            int[] sharedFlags = new int[flags.length];
+
+            for (int tileIndex = 0; tileIndex < flags.length; tileIndex++) {
+                sharedFlags[tileIndex] = flags[tileIndex] & ~localFlags;
+            }
+
+            writer.writeInts(sharedFlags);
+        }
+    }
+
+    /**
+     * Reads the values written by {@link #writeSnapshot} back, replacing the current values as a saved game's tiles and flags do
+     * ({@link #restoreTileIdentifier}, {@link #restoreTileFlags}), so the listeners hear every change. The flag bits the local machine keeps stay
+     * as they are.
+     *
+     * @param reader     the reader of the snapshot
+     * @param localFlags the flag bits the local machine keeps
+     * @throws IOException if the snapshot ends early, holds tables of another size or holds tile flags the map does not have, or the other way
+     *                     round
+     */
+    public void readSnapshot(@NotNull StateSnapshotReader reader, int localFlags) throws IOException {
+        int[] tiles = new int[this.tileIdentifiers.length];
+
+        reader.readInts(tiles);
+
+        for (int tileIndex = 0; tileIndex < tiles.length; tileIndex++) {
+            this.writeTileIdentifier(tileIndex, tiles[tileIndex]);
+        }
+
+        if (reader.readBoolean()) {
+            if (this.overlayTileIdentifiers == null) {
+                this.initializeOverlayTiles();
+            }
+
+            reader.readInts(this.requireOverlayTileIdentifiers());
+        } else {
+            this.overlayTileIdentifiers = null;
+        }
+
+        int[] current = this.tileFlags;
+
+        if (ScrSnapshotUtils.readPresence(reader, current, "tile flags")) {
+            int[] flags = new int[current.length];
+
+            reader.readInts(flags);
+
+            for (int tileIndex = 0; tileIndex < flags.length; tileIndex++) {
+                this.writeTerrainFlags(tileIndex, flags[tileIndex] & ~localFlags | current[tileIndex] & localFlags);
+            }
+        }
     }
 
     /**

@@ -2,19 +2,27 @@ package org.fogofwarlabs.sc4j.scr.game.ai;
 
 import org.fogofwarlabs.sc4j.engine.computer.ComputerController;
 import org.fogofwarlabs.sc4j.engine.computer.ComputerPlayerSystem;
+import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
+import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.game.frame.FrameSequence;
 import org.fogofwarlabs.sc4j.scr.game.frame.ScrFramePhase;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
+import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
+import org.fogofwarlabs.sc4j.scr.game.test.SnapshotRoundTripScenario;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
+import java.util.function.Function;
+
 /**
  * Tests the SC:R computer player system: it is the game's engine computer player system, its step is the computer phase of the world
- * phases, and a playable slot whose player is a computer has the controller of the computer-player phase.
+ * phases, a playable slot whose player is a computer has the controller of the computer-player phase, and its state snapshot restores the
+ * computer-player phase of a running game to equal ticks.
  */
 final class ScrComputerPlayerSystemTest {
     private static final int SCHEDULER_COUNTER_COUNT = 8;
@@ -51,5 +59,15 @@ final class ScrComputerPlayerSystemTest {
         Assertions.assertSame(engineGame.getPlayer(COMPUTER_SLOT), controller.getPlayer());
         Assertions.assertNull(system.getController(engineGame.getPlayer(HUMAN_SLOT)));
         Assertions.assertNull(system.getController(engineGame.getPlayer(PlayerTable.PLAYABLE_PLAYER_SLOTS)));
+    }
+
+    @Test
+    @RequiresInstallation
+    void read_snapshot_should_restore_equal_state_and_ticks() throws IOException {
+        Function<Game, ScrComputerPlayerSystem> part = Game::getComputerPlayers;
+
+        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+            SnapshotRoundTripScenario.checkRoundTrip(gameData, part, SnapshotRoundTripScenario.copyFromLaterGame(gameData, part));
+        }
     }
 }

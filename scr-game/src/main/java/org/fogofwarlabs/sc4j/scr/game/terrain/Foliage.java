@@ -1,13 +1,17 @@
 package org.fogofwarlabs.sc4j.scr.game.terrain;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.FoliageAnimation;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.FoliageDefinition;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.FoliageDistribution;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
+import org.fogofwarlabs.sc4j.scr.game.state.ScrSnapshotUtils;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.Arrays;
 
@@ -660,6 +664,42 @@ public final class Foliage {
         }
     }
 
+
+    /**
+     * Writes the stored cells, the grid size, the random state, whether the grid is populated and the phase. The definitions and the population
+     * inputs are the map's.
+     *
+     * @param writer the writer of the snapshot
+     */
+    public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        ScrSnapshotUtils.writeShorts(writer, this.identifiers);
+        ScrSnapshotUtils.writeShorts(writer, this.anchors);
+        ScrSnapshotUtils.writeShorts(writer, this.flags);
+        writer.writeInt(this.gridWidth);
+        writer.writeInt(this.gridHeight);
+
+        writer.writeInt(this.randomState);
+        writer.writeBoolean(this.gridPopulated);
+        writer.writeBoolean(this.initializationActive);
+    }
+
+    /**
+     * Reads the values written by {@link #writeSnapshot} back, replacing the current values.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the snapshot ends early or holds a grid of another size
+     */
+    public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        ScrSnapshotUtils.readShorts(reader, this.identifiers);
+        ScrSnapshotUtils.readShorts(reader, this.anchors);
+        ScrSnapshotUtils.readShorts(reader, this.flags);
+        this.gridWidth  = reader.readInt();
+        this.gridHeight = reader.readInt();
+
+        this.randomState          = reader.readInt();
+        this.gridPopulated        = reader.readBoolean();
+        this.initializationActive = reader.readBoolean();
+    }
 
     /**
      * Mixes the definitions, the population inputs, the stored cells and the phase into a simulation hash.

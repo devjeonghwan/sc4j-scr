@@ -1,8 +1,12 @@
 package org.fogofwarlabs.sc4j.scr.game.path;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
+import org.fogofwarlabs.sc4j.scr.game.state.ScrSnapshotUtils;
 import org.jetbrains.annotations.NotNull;
 
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.Objects;
 
@@ -659,6 +663,61 @@ public final class PathPool {
         }
 
         this.firstFreeIndex = firstFreeIndex;
+    }
+
+    /**
+     * Writes the path records and the free list: every field of every record, free or not, then the free head.
+     *
+     * @param writer the writer of the snapshot
+     */
+    public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        writer.writeInts(this.sourcePositionOrFreeLink);
+        writer.writeInts(this.waypointPositionOrIdentifier);
+        writer.writeInts(this.destinations);
+        writer.writeInts(this.creationFrames);
+
+        writer.writeInts(this.savedSpeeds);
+        writer.writeInts(this.lastCollisionHandles);
+        writer.writeBytes(this.slideDirections);
+        writer.writeBytes(this.flags);
+        writer.writeBytes(this.timers);
+
+        writer.writeBytes(this.fullRegionCounts);
+        writer.writeBytes(this.regionCounts);
+        writer.writeBytes(this.regionIndices);
+        writer.writeBytes(this.waypointCounts);
+        writer.writeBytes(this.waypointIndices);
+        ScrSnapshotUtils.writeShorts(writer, this.routeCells);
+
+        writer.writeInt(this.firstFreeIndex);
+    }
+
+    /**
+     * Reads the path records and the free list written by {@link #writeSnapshot} back, replacing the current values.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the snapshot ends early or holds another record count
+     */
+    public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        reader.readInts(this.sourcePositionOrFreeLink);
+        reader.readInts(this.waypointPositionOrIdentifier);
+        reader.readInts(this.destinations);
+        reader.readInts(this.creationFrames);
+
+        reader.readInts(this.savedSpeeds);
+        reader.readInts(this.lastCollisionHandles);
+        reader.readBytes(this.slideDirections);
+        reader.readBytes(this.flags);
+        reader.readBytes(this.timers);
+
+        reader.readBytes(this.fullRegionCounts);
+        reader.readBytes(this.regionCounts);
+        reader.readBytes(this.regionIndices);
+        reader.readBytes(this.waypointCounts);
+        reader.readBytes(this.waypointIndices);
+        ScrSnapshotUtils.readShorts(reader, this.routeCells);
+
+        this.firstFreeIndex = reader.readInt();
     }
 
     /**

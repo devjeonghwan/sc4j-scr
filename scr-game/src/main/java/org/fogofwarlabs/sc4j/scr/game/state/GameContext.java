@@ -6,6 +6,9 @@ import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.core.FileNameUtils;
 import org.fogofwarlabs.sc4j.scr.core.TerminatedStringUtils;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
@@ -15,6 +18,7 @@ import org.fogofwarlabs.sc4j.scr.game.trigger.eud.NativeCodeConstants;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.io.IOException;
 import java.util.Arrays;
 
 /**
@@ -24,9 +28,9 @@ import java.util.Arrays;
  * level, the last error string).
  * <p>
  * The SC:R game creates its game context with itself, and the engine game registers that instance under {@link #KEY}, so the engine state hash
- * mixes the context values the later ticks read through this system.
+ * mixes the context values the later ticks read through this system, and the state snapshot holds every value of the context through it.
  */
-public final class GameContext implements GameSystem, StateHashContributor {
+public final class GameContext implements GameSystem, StateHashContributor, SnapshotContributor {
     /**
      * The key of the game context of an SC:R game.
      */
@@ -73,6 +77,10 @@ public final class GameContext implements GameSystem, StateHashContributor {
      * The mask of a BYTE value.
      */
     private static final int BYTE_MASK = 0xFF;
+    /**
+     * The longest table a state snapshot of the context may hold.
+     */
+    private static final int MAXIMUM_SNAPSHOT_LENGTH = 0x1000000;
 
     /**
      * Reads the bytes of a string of a {@code stat_txt} table in the {@code rez\stat_txt.tbl} layout (the string count, the string
@@ -607,5 +615,81 @@ public final class GameContext implements GameSystem, StateHashContributor {
                 hash.mix(Byte.toUnsignedInt(value));
             }
         }
+    }
+
+    /**
+     * Writes this part of the simulation state.
+     * <p>
+     * Writes every value of the context in field order: the context tileset, the game seed, the game header section, the force snapshot, the
+     * pool limits, the elapsed-time base, the lobby, the lobby colors, the pauses, the context storage, the committed {@code stat_txt} table,
+     * the map file, the button sets, the visible fog level and the last error string. The code constants are the installation's.
+     *
+     * @param writer the writer of the snapshot
+     */
+    @Override
+    public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        writer.writeInt(this.contextTileset);
+        writer.writeInt(this.gameSeed);
+
+        ScrSnapshotUtils.writeByteArray(writer, this.gameHeaderSection);
+        ScrSnapshotUtils.writeByteArray(writer, this.forceSnapshot);
+        writer.writeBoolean(this.limits != null);
+
+        if (this.limits != null) {
+            writer.writeInts(this.limits);
+        }
+
+        writer.writeInt(this.elapsedSecondsBase);
+        writer.writeInt(this.elapsedFrameBase);
+        ScrSnapshotUtils.writeByteArray(writer, this.lobbyTypes);
+        ScrSnapshotUtils.writeByteArray(writer, this.lobbyRaces);
+        writer.writeInt(this.lobbySlot);
+
+        writer.writeBytes(this.contextLobbyColors);
+        writer.writeBytes(this.contextPauses);
+        writer.writeBytes(this.contextStorage);
+        writer.writeBoolean(this.contextSnapshotsTaken);
+        ScrSnapshotUtils.writeByteArray(writer, this.statTextTable);
+        ScrSnapshotUtils.writeByteArray(writer, this.mapArchivePath);
+        ScrSnapshotUtils.writeByteArray(writer, this.mapArchiveFile);
+
+        this.hostButtonSets.writeSnapshot(writer);
+        writer.writeInt(this.visibleFogLevel);
+        ScrSnapshotUtils.writeByteArray(writer, this.lastErrorBytes);
+    }
+
+    /**
+     * Reads this part of the simulation state back, replacing the current values. The arrays that other holders share (the game header section
+     * and the force snapshot) are restored in place while they keep their length.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the snapshot ends early or its values do not fit the context
+     */
+    @Override
+    public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        this.contextTileset = reader.readInt();
+        this.gameSeed       = reader.readInt();
+
+        this.gameHeaderSection = ScrSnapshotUtils.readByteArray(reader, this.gameHeaderSection, MAXIMUM_SNAPSHOT_LENGTH);
+        this.forceSnapshot     = ScrSnapshotUtils.readByteArray(reader, this.forceSnapshot, MAXIMUM_SNAPSHOT_LENGTH);
+        this.limits            = reader.readBoolean() ? reader.readIntArray() : null;
+
+        this.elapsedSecondsBase = reader.readInt();
+        this.elapsedFrameBase   = reader.readInt();
+        this.lobbyTypes         = ScrSnapshotUtils.readByteArray(reader, MAXIMUM_SNAPSHOT_LENGTH);
+        this.lobbyRaces         = ScrSnapshotUtils.readByteArray(reader, MAXIMUM_SNAPSHOT_LENGTH);
+        this.lobbySlot          = reader.readInt();
+
+        reader.readBytes(this.contextLobbyColors);
+        reader.readBytes(this.contextPauses);
+        reader.readBytes(this.contextStorage);
+        this.contextSnapshotsTaken = reader.readBoolean();
+        this.statTextTable         = ScrSnapshotUtils.readByteArray(reader, MAXIMUM_SNAPSHOT_LENGTH);
+        this.mapArchivePath        = ScrSnapshotUtils.readByteArray(reader, MAXIMUM_SNAPSHOT_LENGTH);
+        this.mapArchiveFile        = ScrSnapshotUtils.readByteArray(reader, MAXIMUM_SNAPSHOT_LENGTH);
+
+        this.hostButtonSets.readSnapshot(reader);
+        this.visibleFogLevel = reader.readInt();
+        this.lastErrorBytes  = ScrSnapshotUtils.readByteArray(reader, MAXIMUM_SNAPSHOT_LENGTH);
     }
 }

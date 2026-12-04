@@ -31,6 +31,9 @@ import org.fogofwarlabs.sc4j.engine.spatial.SpatialIndex;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.LocalStateRebuilder;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.engine.trigger.TriggerSystem;
 import org.fogofwarlabs.sc4j.engine.visibility.VisibilitySystem;
 import org.fogofwarlabs.sc4j.scr.content.ScrAddedUnitTypes;
@@ -85,6 +88,7 @@ import org.fogofwarlabs.sc4j.scr.game.visibility.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.io.IOException;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -108,9 +112,9 @@ import java.util.Map;
  * local interface bytes of the units and the view marks of the sprites are local columns of their pools ({@link UnitInterfaceState},
  * {@link SpriteViewMarks}); a restore of the game from a snapshot rebuilds the local pools from the restored game ({@link #rebuildLocalState}). The
  * engine state hash covers the state this game system keeps itself through {@link #contributeStateHash}, and the state of each data-owning engine
- * system through that system.
+ * system through that system; the state snapshot holds this game system's own part through {@link #writeSnapshot}.
  */
-public final class Game implements GameSystem, StateHashContributor, LocalStateRebuilder {
+public final class Game implements GameSystem, StateHashContributor, SnapshotContributor, LocalStateRebuilder {
     /**
      * The key of the SC:R game system.
      */
@@ -124,6 +128,10 @@ public final class Game implements GameSystem, StateHashContributor, LocalStateR
      * The one-based {@code stat_txt} identifier of the name of unit type {@code 0}; the names of the other types follow.
      */
     private static final int FIRST_UNIT_NAME_STRING = 1;
+    /**
+     * The state snapshot value of a game that did not end.
+     */
+    private static final int NO_GAME_END = -1;
 
     /**
      * The definition of SC:R games without game data, as {@link #register} sets it up; games with game data use the
@@ -2771,6 +2779,170 @@ public final class Game implements GameSystem, StateHashContributor, LocalStateR
         if (this.selection != null) {
             hash.mixLong(this.selection.computeStateHash());
         }
+    }
+
+    /**
+     * Writes this part of the simulation state.
+     * <p>
+     * Writes the counters this game system keeps (the frame, the turns, the command dispatch markers, the requested speed, the tile update
+     * countdown, the building power refresh), the cheat switch, the world readiness and the reason the game ended, then whether each of the
+     * execution scope, the frame ({@link GameFrame#writeSnapshot}), the map strings ({@link MapStringSection#writeSnapshot}) and the foliage
+     * ({@link Foliage#writeSnapshot}) exists and its state, then the map's tiles and flags ({@link GameMap#writeSnapshot}) without the temporary
+     * creep flag, then the live tables that EUD writes change: whether the unit strength table exists and its strengths
+     * ({@link UnitStrengthTable#getLiveStrengths}), the flee distances and damage multipliers ({@link UnitDamage}) and the costs the cost tests
+     * last stored ({@link CostTests}). The random generator and the tick clock are the engine snapshot's own part; the psi providers, the order
+     * pool, the selection and the projectiles are their owners' part.
+     *
+     * @param writer the writer of the snapshot
+     */
+    @Override
+    public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        Integer powerRefresh = this.buildingPowerRefresh;
+        GameEnd gameEnd = this.end;
+
+        writer.writeInt(this.currentFrame);
+        writer.writeInt(this.turnCount);
+        writer.writeInt(this.commandDispatchMarkerCount);
+        writer.writeInt(this.requestedGameSpeed);
+        writer.writeInt(this.updateTilesCountdown);
+        writer.writeBoolean(powerRefresh != null);
+        writer.writeInt(powerRefresh == null ? 0 : powerRefresh);
+
+        writer.writeBoolean(this.cheatsEnabled);
+        writer.writeBoolean(this.worldInitialized);
+        writer.writeInt(gameEnd == null ? NO_GAME_END : gameEnd.ordinal());
+
+        GameExecutionScope scope = this.executionScope;
+
+        writer.writeBoolean(scope != null);
+
+        if (scope != null) {
+            scope.writeSnapshot(writer);
+        }
+
+        GameFrame gameFrame = this.frame;
+
+        writer.writeBoolean(gameFrame != null);
+
+        if (gameFrame != null) {
+            gameFrame.writeSnapshot(writer);
+        }
+
+        MapStringSection mapStrings = this.interfaceLink.getMessageLines().getMapStringSection();
+
+        writer.writeBoolean(mapStrings != null);
+
+        if (mapStrings != null) {
+            mapStrings.writeSnapshot(writer);
+        }
+
+        Foliage gameFoliage = this.foliage;
+
+        writer.writeBoolean(gameFoliage != null);
+
+        if (gameFoliage != null) {
+            gameFoliage.writeSnapshot(writer);
+        }
+
+        this.map.writeSnapshot(writer, MapTileFlags.TEMPORARY_CREEP);
+
+        UnitStrengthTable strengths = this.unitStrengthTable;
+
+        writer.writeBoolean(strengths != null);
+
+        if (strengths != null) {
+            writer.writeInts(strengths.getLiveStrengths());
+        }
+
+        writer.writeInts(this.unitDamage.getFleeDistances());
+        writer.writeInts(this.unitDamage.getDamageMultipliers());
+        writer.writeInts(this.costTests.getMineralCosts());
+        writer.writeInts(this.costTests.getGasCosts());
+        writer.writeInts(this.costTests.getSupplyCosts());
+    }
+
+    /**
+     * Reads this part of the simulation state back, replacing the current values. The temporary creep flag of the map tiles, which marks the
+     * creep graphics the local view shows, stays as it is.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the snapshot ends early, the game and the snapshot differ in which parts exist, or the values do not fit the parts
+     */
+    @Override
+    public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        this.currentFrame               = reader.readInt();
+        this.turnCount                  = reader.readInt();
+        this.commandDispatchMarkerCount = reader.readInt();
+        this.requestedGameSpeed         = reader.readInt();
+        this.updateTilesCountdown       = reader.readInt();
+
+        boolean powerRefreshPresent = reader.readBoolean();
+        int powerRefresh = reader.readInt();
+
+        this.buildingPowerRefresh = powerRefreshPresent ? powerRefresh : null;
+
+        this.cheatsEnabled    = reader.readBoolean();
+        this.worldInitialized = reader.readBoolean();
+        this.end              = readGameEnd(reader.readInt());
+
+        GameExecutionScope scope = this.executionScope;
+
+        if (ScrSnapshotUtils.readPresence(reader, scope, "execution scope")) {
+            scope.readSnapshot(reader);
+        }
+
+        GameFrame gameFrame = this.frame;
+
+        if (ScrSnapshotUtils.readPresence(reader, gameFrame, "frame")) {
+            gameFrame.readSnapshot(reader, this.unitSystem.getUnitPool());
+        }
+
+        MapStringSection mapStrings = this.interfaceLink.getMessageLines().getMapStringSection();
+
+        if (ScrSnapshotUtils.readPresence(reader, mapStrings, "map string section")) {
+            mapStrings.readSnapshot(reader);
+        }
+
+        Foliage gameFoliage = this.foliage;
+
+        if (ScrSnapshotUtils.readPresence(reader, gameFoliage, "foliage")) {
+            gameFoliage.readSnapshot(reader);
+        }
+
+        this.map.readSnapshot(reader, MapTileFlags.TEMPORARY_CREEP);
+
+        UnitStrengthTable strengths = this.unitStrengthTable;
+
+        if (ScrSnapshotUtils.readPresence(reader, strengths, "unit strength table")) {
+            reader.readInts(strengths.getLiveStrengths());
+        }
+
+        reader.readInts(this.unitDamage.getFleeDistances());
+        reader.readInts(this.unitDamage.getDamageMultipliers());
+        reader.readInts(this.costTests.getMineralCosts());
+        reader.readInts(this.costTests.getGasCosts());
+        reader.readInts(this.costTests.getSupplyCosts());
+    }
+
+    /**
+     * Returns the reason a game ended from its state snapshot value.
+     *
+     * @param ordinal the ordinal of the reason, or {@link #NO_GAME_END}
+     * @return the reason, or {@code null} for a game that did not end
+     * @throws IOException if the value names no reason
+     */
+    private static @Nullable GameEnd readGameEnd(int ordinal) throws IOException {
+        if (ordinal == NO_GAME_END) {
+            return null;
+        }
+
+        GameEnd[] reasons = GameEnd.values();
+
+        if (ordinal < 0 || ordinal >= reasons.length) {
+            throw Exceptions.newIOException("Invalid game end {0} in the state snapshot.", ordinal);
+        }
+
+        return reasons[ordinal];
     }
 
     private void contributeMapHash(@NotNull StateHash hash) {

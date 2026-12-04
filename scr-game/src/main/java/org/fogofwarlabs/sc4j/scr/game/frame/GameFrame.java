@@ -1,6 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.game.frame;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.game.combat.ProjectilePhase;
 import org.fogofwarlabs.sc4j.scr.game.movement.UnitMovement;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
@@ -8,8 +10,12 @@ import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteEffectPool;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteSystem;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
+import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.fogofwarlabs.sc4j.scr.game.visibility.MapVisibility;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+import java.io.IOException;
 
 /**
  * Retains the phase contexts and the world of one game frame: the world phases ({@link ScrFramePhase}) in native order run inside the frame's
@@ -290,6 +296,48 @@ public final class GameFrame {
         if (executionScope != null) {
             executionScope.endFramePhase();
         }
+    }
+
+    /**
+     * Writes the phase, the player types of the frame, the elapsed host ticks, the instruction limit, the building power refresh, the unit phase
+     * context, the movement context and the visibility controls. The viewport is the local machine's; the projectile context is the projectile
+     * pool's part.
+     *
+     * @param writer the writer of the snapshot
+     */
+    public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        writer.writeInt(this.phaseIndex);
+        writer.writeInts(this.playerTypes);
+        writer.writeInts(this.ownerPlayerTypes);
+
+        writer.writeInt(this.elapsedHostTicks);
+        writer.writeInt(this.instructionLimit);
+        writer.writeInt(this.buildingPowerRefresh);
+
+        this.units.writeSnapshot(writer);
+        this.movement.writeSnapshot(writer);
+        this.visibility.writeSnapshot(writer);
+    }
+
+    /**
+     * Reads the values written by {@link #writeSnapshot} back, replacing the current values.
+     *
+     * @param reader   the reader of the snapshot
+     * @param unitPool the unit pool of the game, or {@code null} if the game has none
+     * @throws IOException if the snapshot ends early, holds tables of another size or names a unit slot the pool does not have
+     */
+    public void readSnapshot(@NotNull StateSnapshotReader reader, @Nullable UnitPool unitPool) throws IOException {
+        this.phaseIndex = reader.readInt();
+        reader.readInts(this.playerTypes);
+        reader.readInts(this.ownerPlayerTypes);
+
+        this.elapsedHostTicks     = reader.readInt();
+        this.instructionLimit     = reader.readInt();
+        this.buildingPowerRefresh = reader.readInt();
+
+        this.units.readSnapshot(reader, unitPool);
+        this.movement.readSnapshot(reader);
+        this.visibility.readSnapshot(reader);
     }
 
     /**

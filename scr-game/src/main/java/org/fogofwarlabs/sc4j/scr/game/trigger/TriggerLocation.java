@@ -1,7 +1,12 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger;
 
 import org.fogofwarlabs.sc4j.engine.map.WorldRegion;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.game.map.MapLocation;
+import org.jetbrains.annotations.NotNull;
+
+import java.io.IOException;
 
 /**
  * One location of a game: the current pixel rectangle, name string and elevation flags of a map location ({@link MapLocation}), which Move
@@ -167,5 +172,36 @@ public final class TriggerLocation implements WorldRegion {
         this.top    = top;
         this.right  = right;
         this.bottom = bottom;
+    }
+
+    /**
+     * Writes the bounds, the string and the elevation flags.
+     *
+     * @param writer the writer of the snapshot
+     */
+    void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        writer.writeInt(this.left);
+        writer.writeInt(this.top);
+        writer.writeInt(this.right);
+        writer.writeInt(this.bottom);
+
+        writer.writeInt(this.stringIndex);
+        writer.writeInt(this.elevationFlags);
+    }
+
+    /**
+     * Reads the values written by {@link #writeSnapshot} back, replacing the current values.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the snapshot ends early
+     */
+    void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        this.left   = reader.readInt();
+        this.top    = reader.readInt();
+        this.right  = reader.readInt();
+        this.bottom = reader.readInt();
+
+        this.stringIndex    = reader.readInt();
+        this.elevationFlags = reader.readInt();
     }
 }
