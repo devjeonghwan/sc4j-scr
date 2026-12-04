@@ -191,7 +191,7 @@ final class ComputerAdoptedUnitTest {
             Game game = runtime.getGame();
             Unit queen = RunningGameScenario.createUnit(game, ScrUnitIds.ZERG_QUEEN, QUEEN_POSITION_X, QUEEN_POSITION_Y, COMPUTER);
 
-            ComputerUnitRecordScenario.ensureMilitaryRecord(queen);
+            ComputerUnitRecordScenario.ensureMilitaryRecord(game, queen);
 
             Unit target = RunningGameScenario.createUnit(game, ScrUnitIds.TERRAN_MARINE, TARGET_POSITION_X, TARGET_POSITION_Y, HUMAN);
             Sprite sprite = target.getSpriteOrNull();

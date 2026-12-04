@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.unit;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.scr.game.ai.ComputerUnitRecordPools;
 import org.fogofwarlabs.sc4j.scr.game.order.OrderPool;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteEffect;
@@ -10,7 +11,8 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Commits unit pool slots and sets free slot generations through the construction lifecycle, for tests that isolate later game operations from
- * full construction, and creates unit pools outside a game's unit pool whose links name the sprites, sprite effects and orders of a game.
+ * full construction, creates unit pools outside a game's unit pool whose links name the sprites, sprite effects and orders of a game, and binds
+ * the computer records of unit pools to record pools.
  */
 public final class UnitPoolScenario {
     /**
@@ -155,6 +157,18 @@ public final class UnitPoolScenario {
      */
     public static void bindOrders(@NotNull UnitPool units, @NotNull Game game) {
         units.bindOrders(game.getEngineGame().getPool(OrderPool.Order.KIND));
+    }
+
+    /**
+     * Binds the computer records of a unit pool to record pools ({@link UnitPool#bindComputerRecords}), so the units of the pool can take their
+     * records.
+     *
+     * @param units the unit pool
+     * @param pools the record pools the units take their records from
+     * @throws IllegalStateException if the computer records of the unit pool are bound to other record pools
+     */
+    public static void bindComputerRecords(@NotNull UnitPool units, @NotNull ComputerUnitRecordPools pools) {
+        units.bindComputerRecords(pools);
     }
 
 

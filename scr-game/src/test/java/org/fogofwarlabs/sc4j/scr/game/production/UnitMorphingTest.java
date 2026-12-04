@@ -10,7 +10,9 @@ import org.fogofwarlabs.sc4j.scr.data.format.dat.UnitsDat;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.ButtonSetIds;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTypeFlags;
+import org.fogofwarlabs.sc4j.scr.game.ai.ComputerPlayerPhase;
 import org.fogofwarlabs.sc4j.scr.game.ai.ComputerUnitRecord;
+import org.fogofwarlabs.sc4j.scr.game.ai.ComputerUnitRecordScenario;
 import org.fogofwarlabs.sc4j.scr.game.ai.UnitStrengthTable;
 import org.fogofwarlabs.sc4j.scr.game.order.OrderPool;
 import org.fogofwarlabs.sc4j.scr.game.path.PathPool;
@@ -103,6 +105,12 @@ final class UnitMorphingTest {
     private static final int SECOND_REQUEST_KIND = 22;
     private static final int THIRD_REQUEST_KIND = 33;
     private static final int FIFTH_REQUEST_KIND = 55;
+    /**
+     * The regions and the scheduler counters of the computer-player phase of the refund test, whose record pools hold the record of the morphing
+     * unit.
+     */
+    private static final int COMPUTER_REGION_COUNT = 1;
+    private static final int COMPUTER_COUNTER_COUNT = 8;
     /**
      * The pool index of the active child of the refund test; the morphing unit has pool index {@code 1}.
      */
@@ -340,7 +348,12 @@ final class UnitMorphingTest {
         unit.setThirdBuildQueueType(ScrUnitIds.NONE);
         unit.setFourthBuildQueueType(ScrUnitIds.ZERG_DRONE);
 
-        ComputerUnitRecord record = new ComputerUnitRecord(ComputerUnitRecord.KIND_BUILDING, 0);
+        ComputerPlayerPhase phase = new ComputerPlayerPhase(game, COMPUTER_REGION_COUNT, new int[COMPUTER_COUNTER_COUNT],
+                                                            new int[COMPUTER_REGION_COUNT * PlayerTable.PLAYABLE_PLAYER_SLOTS]);
+
+        game.setComputerPlayerPhase(phase);
+
+        ComputerUnitRecord record = ComputerUnitRecordScenario.takeFreeRecord(phase, ComputerUnitRecord.KIND_BUILDING);
         Object firstRequest = new Object();
         Object thirdRequest = new Object();
 

@@ -8,6 +8,7 @@ import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
 import org.fogofwarlabs.sc4j.scr.game.ai.ComputerUnitRecord;
+import org.fogofwarlabs.sc4j.scr.game.ai.ComputerUnitRecordScenario;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTechnology;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
@@ -154,7 +155,7 @@ final class ScrRequirementSystemTest {
                                     game.getRequirements().checkTechnologyUse(defiler, darkSwarm, HUMAN),
                                     "0xff11 without a record");
 
-            defiler.setComputerRecord(new ComputerUnitRecord(ComputerUnitRecord.KIND_MILITARY, defiler.getIndex()));
+            defiler.setComputerRecord(ComputerUnitRecordScenario.takeFreeRecord(game.requireComputerPlayerPhase(), ComputerUnitRecord.KIND_MILITARY));
 
             try {
                 Assertions.assertEquals(0, game.getRequirements().checkTechnologyUse(defiler, darkSwarm, HUMAN), "0xff11 passes with a record");

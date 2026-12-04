@@ -5,7 +5,9 @@ import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrFlingyTypeView;
+import org.fogofwarlabs.sc4j.scr.game.ai.ComputerPlayerPhase;
 import org.fogofwarlabs.sc4j.scr.game.ai.ComputerUnitRecord;
+import org.fogofwarlabs.sc4j.scr.game.ai.ComputerUnitRecordScenario;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
@@ -181,7 +183,9 @@ final class UnitTargetingTest {
 
                 Assertions.assertTrue(game.getUnitTargeting().canAttackTarget(arbiter, marine));
 
-                arbiter.setComputerRecord(new ComputerUnitRecord(ComputerUnitRecord.KIND_MILITARY, arbiter.getIndex()));
+                ComputerPlayerPhase phase = game.requireComputerPlayerPhase();
+
+                arbiter.setComputerRecord(ComputerUnitRecordScenario.takeFreeRecord(phase, ComputerUnitRecord.KIND_MILITARY));
 
                 Assertions.assertFalse(game.getUnitTargeting().canAttackTarget(arbiter, marine));
             });

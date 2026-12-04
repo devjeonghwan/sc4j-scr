@@ -16,9 +16,13 @@ import org.fogofwarlabs.sc4j.engine.entity.pool.SlotList;
 import org.fogofwarlabs.sc4j.engine.entity.pool.SlotPolicy;
 import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.game.ability.UnitBuildingFlight;
 import org.fogofwarlabs.sc4j.scr.game.ability.UnitHangar;
 import org.fogofwarlabs.sc4j.scr.game.ability.UnitNuclear;
+import org.fogofwarlabs.sc4j.scr.game.ai.ComputerUnitRecord;
+import org.fogofwarlabs.sc4j.scr.game.ai.ComputerUnitRecordPools;
 import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMotion;
 import org.fogofwarlabs.sc4j.scr.game.order.OrderPool;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
@@ -34,6 +38,7 @@ import org.fogofwarlabs.sc4j.scr.game.state.GameLoader;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.io.IOException;
 import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Stream;
@@ -52,8 +57,9 @@ import java.util.stream.Stream;
  * sprite effects and orders of a unit are columns of the entity pool ({@link UnitBaseState#COLUMNS}, {@link UnitVitals#COLUMNS},
  * {@link UnitOrderState#COLUMNS}, {@link UnitCombatState#COLUMNS}, {@link UnitStatusState#COLUMNS}, {@link UnitBuildState#COLUMNS},
  * {@link UnitMovementState#COLUMNS}, {@link UnitCargoState#COLUMNS}, {@link FlingyMotion#COLUMNS}, {@link UnitSpareState#COLUMNS},
- * {@link UnitLinks#COLUMNS}, a link as the slot index of the linked unit, and {@link UnitObjectLinks#COLUMNS}, a link as the entity index of the
- * linked object in the pool the unit pool is bound to), and so are the scalar unit fields of the native union, registered by their SC:R systems
+ * {@link UnitLinks#COLUMNS}, a link as the slot index of the linked unit, {@link UnitObjectLinks#COLUMNS}, a link as the entity index of the
+ * linked object in the pool the unit pool is bound to, and {@link ComputerUnitRecord#UNIT_COLUMNS}, the computer record as its kind and index in
+ * the record pools the unit pool is bound to), and so are the scalar unit fields of the native union, registered by their SC:R systems
  * ({@link LarvaSpawner#COLUMNS}, {@link UnitHarvesting#RESOURCE_COLUMNS}, {@link UnitResearch#RESEARCH_COLUMNS}, {@link UnitAddons#ADDON_COLUMNS},
  * {@link UnitBuildingFlight#LANDING_COLUMNS}, {@link UnitHarvesting#WORKER_COLUMNS}, {@link UnitTerranConstruction#REPAIR_COLUMNS},
  * {@link UnitHangar#HANGAR_COLUMNS} and {@link UnitNuclear#SILO_COLUMNS}), and so are the status timers of the spells
@@ -101,7 +107,7 @@ public final class UnitPool {
     /**
      * The unit pool columns, in registration order: the base state (type, owner, status and path collision flags), the vitals, the order, combat,
      * status, build, movement and cargo state, the flingy motion, the spare fields and skin, the links to other units, the links to sprites,
-     * sprite effects and orders, the columns of the native union, the status timers, then the local interface bytes.
+     * sprite effects and orders, the computer record, the columns of the native union, the status timers, then the local interface bytes.
      */
     private static final @NotNull List<@NotNull ColumnKey<?>> COLUMNS = Stream.of(
             UnitBaseState.COLUMNS,
@@ -109,6 +115,7 @@ public final class UnitPool {
             UnitMovementState.COLUMNS, UnitCargoState.COLUMNS, FlingyMotion.COLUMNS, UnitSpareState.COLUMNS,
             UnitLinks.COLUMNS,
             UnitObjectLinks.COLUMNS,
+            ComputerUnitRecord.UNIT_COLUMNS,
             LarvaSpawner.COLUMNS,
             UnitHarvesting.RESOURCE_COLUMNS,
             UnitResearch.RESEARCH_COLUMNS, UnitAddons.ADDON_COLUMNS, UnitBuildingFlight.LANDING_COLUMNS,
@@ -287,6 +294,8 @@ public final class UnitPool {
         private final @NotNull IntColumn firstOrders;
         private final @NotNull IntColumn lastOrders;
 
+        private final @NotNull IntColumn computerRecords;
+
         private final @NotNull IntColumn larvaSpawnCountdowns;
         private final @NotNull IntColumn secondLarvaSideCounts;
         private final @NotNull IntColumn thirdLarvaSideCounts;
@@ -464,6 +473,8 @@ public final class UnitPool {
             this.firstOrders     = this.pool.getColumn(UnitObjectLinks.FIRST_ORDER_COLUMN);
             this.lastOrders      = this.pool.getColumn(UnitObjectLinks.LAST_ORDER_COLUMN);
 
+            this.computerRecords = this.pool.getColumn(ComputerUnitRecord.UNIT_COLUMN);
+
             this.larvaSpawnCountdowns  = this.pool.getColumn(LarvaSpawner.SPAWN_COUNTDOWN_COLUMN);
             this.secondLarvaSideCounts = this.pool.getColumn(LarvaSpawner.SECOND_SIDE_COUNT_COLUMN);
             this.thirdLarvaSideCounts  = this.pool.getColumn(LarvaSpawner.THIRD_SIDE_COUNT_COLUMN);
@@ -518,8 +529,8 @@ public final class UnitPool {
      * combat, status, build, movement and cargo state ({@link UnitOrderState}, {@link UnitCombatState}, {@link UnitStatusState},
      * {@link UnitBuildState}, {@link UnitMovementState}, {@link UnitCargoState}), the flingy motion ({@link FlingyMotion}), the spare fields and
      * skin ({@link UnitSpareState}), the links to other units ({@link UnitLinks}), the links to sprites, sprite effects and orders
-     * ({@link UnitObjectLinks}), the columns of the native union, the status timers ({@link UnitStatusTimers}), then the local interface bytes
-     * ({@link UnitInterfaceState}), which a game declares for its engine unit pool.
+     * ({@link UnitObjectLinks}), the computer record ({@link ComputerUnitRecord#UNIT_COLUMNS}), the columns of the native union, the status timers
+     * ({@link UnitStatusTimers}), then the local interface bytes ({@link UnitInterfaceState}), which a game declares for its engine unit pool.
      *
      * @return the column keys
      */
@@ -570,11 +581,13 @@ public final class UnitPool {
 
     /**
      * The pools the object links of the units resolve through ({@link UnitObjectLinks}): the sprites, the sprite effects and the orders the pool
-     * is bound to ({@link #bindSprites}, {@link #bindSpriteEffects}, {@link #bindOrders}).
+     * is bound to ({@link #bindSprites}, {@link #bindSpriteEffects}, {@link #bindOrders}), and the record pools the computer records of the units
+     * resolve through ({@link ComputerUnitRecord#UNIT_COLUMN}, {@link #bindComputerRecords}).
      */
     private final @NotNull LinkTargetPool<Sprite> spriteLinkTargets;
     private final @NotNull LinkTargetPool<SpriteEffect> spriteEffectLinkTargets;
     private final @NotNull LinkTargetPool<OrderPool.Order> orderLinkTargets;
+    private final @NotNull ComputerRecordLinkTargets computerRecordLinkTargets;
 
     private final int @NotNull [] firstOwnerIndices;
     private final int @NotNull [] previousOwnerIndices;
@@ -633,9 +646,10 @@ public final class UnitPool {
         this.retiredCount = 0;
         this.creationTags = new int[slotCapacity + 1];
 
-        this.spriteLinkTargets       = new LinkTargetPool<>(Sprite.KIND);
-        this.spriteEffectLinkTargets = new LinkTargetPool<>(SpriteEffect.KIND);
-        this.orderLinkTargets        = new LinkTargetPool<>(OrderPool.Order.KIND);
+        this.spriteLinkTargets         = new LinkTargetPool<>(Sprite.KIND);
+        this.spriteEffectLinkTargets   = new LinkTargetPool<>(SpriteEffect.KIND);
+        this.orderLinkTargets          = new LinkTargetPool<>(OrderPool.Order.KIND);
+        this.computerRecordLinkTargets = new ComputerRecordLinkTargets();
 
         this.firstOwnerIndices    = new int[PlayerTable.PLAYER_SLOTS];
         this.previousOwnerIndices = new int[slotCapacity + 1];
@@ -808,6 +822,17 @@ public final class UnitPool {
      */
     void bindOrders(@NotNull EntityPool<OrderPool.Order> orders) {
         this.orderLinkTargets.bind(orders);
+    }
+
+    /**
+     * Binds the computer records of the units ({@link ComputerUnitRecord#UNIT_COLUMN}) to the record pools they resolve through, as
+     * {@link #bindSprites} binds the sprite links. A unit of a pool that is not bound takes no computer record.
+     *
+     * @param pools the record pools
+     * @throws IllegalStateException if the computer records are bound to other record pools
+     */
+    void bindComputerRecords(@NotNull ComputerUnitRecordPools pools) {
+        this.computerRecordLinkTargets.bind(pools);
     }
 
     /**
@@ -1832,6 +1857,20 @@ public final class UnitPool {
     }
 
     /**
+     * @return the resolver of the computer record links, bound by {@link #bindComputerRecords}
+     */
+    @NotNull ComputerRecordLinkTargets getComputerRecordLinkTargets() {
+        return this.computerRecordLinkTargets;
+    }
+
+    /**
+     * @return the computer record reference of every slot, {@code 0} for none ({@link Unit#getComputerRecord()})
+     */
+    @NotNull IntColumn getComputerRecords() {
+        return this.requireSlots().computerRecords;
+    }
+
+    /**
      * @return the Larva spawn countdown BYTE of every slot ({@link Unit#getLarvaSpawnCountdown()})
      */
     @NotNull IntColumn getLarvaSpawnCountdowns() {
@@ -2816,6 +2855,118 @@ public final class UnitPool {
         this.retiredCount = 0;
 
         this.requireSlots().allocator.clear();
+    }
+
+    /**
+     * Writes the state of the pool that is not the engine unit pool to a state snapshot: the native capacity, the retired slots, the creation
+     * tags, the owner lists, the creation lists with their grounded, hidden and dead heads and tails, and the map-revealer list. The slots, their
+     * columns, allocation flags, generations and the free list are the engine unit pool, which the engine game writes.
+     *
+     * @param writer the writer of the snapshot
+     */
+    void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        writer.writeInt(this.capacity);
+        writer.writeInt(this.retiredCount);
+        writer.writeInts(this.creationTags);
+
+        writer.writeInts(this.firstOwnerIndices);
+        writer.writeInts(this.previousOwnerIndices);
+        writer.writeInts(this.nextOwnerIndices);
+
+        writer.writeInts(this.nextCreatedIndices);
+        writer.writeInts(this.previousCreatedIndices);
+        writer.writeInt(this.firstGroundedIndex);
+        writer.writeInt(this.lastGroundedIndex);
+        writer.writeInt(this.firstHiddenIndex);
+        writer.writeInt(this.lastHiddenIndex);
+        writer.writeInt(this.firstDeadIndex);
+        writer.writeInt(this.lastDeadIndex);
+
+        writer.writeBooleans(this.revealers);
+        writer.writeInt(this.firstRevealerIndex);
+        writer.writeInt(this.lastRevealerIndex);
+    }
+
+    /**
+     * Reads the state of the pool that is not the engine unit pool back from a state snapshot ({@link #writeSnapshot}), replacing the current
+     * values, then checks that the computer record reference of every slot ({@link ComputerUnitRecord#UNIT_COLUMN}), which the engine unit pool
+     * holds, names a record of the bound record pools.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the snapshot ends early, holds another capacity or retired count, a link outside the pool or an unknown computer record
+     */
+    void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        int snapshotCapacity = reader.readInt();
+
+        if (snapshotCapacity != this.capacity) {
+            throw Exceptions.newIOException("The state snapshot holds a unit pool of {0} units where the game holds {1}.",
+                                            snapshotCapacity, this.capacity);
+        }
+
+        int snapshotRetiredCount = reader.readInt();
+
+        if (snapshotRetiredCount < 0 || snapshotRetiredCount > this.capacity) {
+            throw Exceptions.newIOException("The state snapshot holds {0} retired units of a pool of {1} units.",
+                                            snapshotRetiredCount, this.capacity);
+        }
+
+        this.retiredCount = snapshotRetiredCount;
+
+        reader.readInts(this.creationTags);
+
+        this.readSnapshotSlots(reader, this.firstOwnerIndices);
+        this.readSnapshotSlots(reader, this.previousOwnerIndices);
+        this.readSnapshotSlots(reader, this.nextOwnerIndices);
+
+        this.readSnapshotSlots(reader, this.nextCreatedIndices);
+        this.readSnapshotSlots(reader, this.previousCreatedIndices);
+        this.firstGroundedIndex = this.readSnapshotSlot(reader);
+        this.lastGroundedIndex  = this.readSnapshotSlot(reader);
+        this.firstHiddenIndex   = this.readSnapshotSlot(reader);
+        this.lastHiddenIndex    = this.readSnapshotSlot(reader);
+        this.firstDeadIndex     = this.readSnapshotSlot(reader);
+        this.lastDeadIndex      = this.readSnapshotSlot(reader);
+
+        reader.readBooleans(this.revealers);
+        this.firstRevealerIndex = this.readSnapshotSlot(reader);
+        this.lastRevealerIndex  = this.readSnapshotSlot(reader);
+
+        this.checkSnapshotComputerRecords();
+    }
+
+    private void readSnapshotSlots(@NotNull StateSnapshotReader reader, int @NotNull [] slots) throws IOException {
+        reader.readInts(slots);
+
+        for (int poolIndex : slots) {
+            this.checkSnapshotSlot(poolIndex);
+        }
+    }
+
+    private int readSnapshotSlot(@NotNull StateSnapshotReader reader) throws IOException {
+        int poolIndex = reader.readInt();
+
+        this.checkSnapshotSlot(poolIndex);
+
+        return poolIndex;
+    }
+
+    private void checkSnapshotSlot(int poolIndex) throws IOException {
+        if (poolIndex < 0 || poolIndex > this.capacity) {
+            throw Exceptions.newIOException("The state snapshot links unit slot {0} of a pool of {1} units.", poolIndex, this.capacity);
+        }
+    }
+
+    private void checkSnapshotComputerRecords() throws IOException {
+        IntColumn computerRecords = this.requireSlots().computerRecords;
+
+        for (int poolIndex = 1; poolIndex < computerRecords.getLength(); poolIndex++) {
+            int reference = computerRecords.get(poolIndex);
+
+            if (!this.computerRecordLinkTargets.canResolve(reference)) {
+                throw Exceptions.newIOException("The computer record reference 0x{0} of unit slot {1} in the state snapshot names no record.",
+                                                Integer.toHexString(reference), poolIndex);
+            }
+        }
     }
 
     /**
