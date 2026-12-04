@@ -1239,8 +1239,10 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
 
             for (int player = this.getNextActivePlayer(WALK_START); player < PlayerTable.PLAYABLE_PLAYER_SLOTS;
                  player = this.getNextActivePlayer(player)) {
-                for (ScrRunningTrigger record : this.playerRecords[player]) {
-                    mirror.append(player, record);
+                ScrRunningTrigger[] records = this.playerRecords[player];
+
+                for (int index = 0; index < records.length; index++) {
+                    mirror.append(player, index, records[index]);
                 }
             }
 
@@ -1248,6 +1250,21 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         }
 
         return this.triggerMirror.getRegions();
+    }
+
+    /**
+     * Returns the classic address the allocator gives the allocation after the trigger nodes of the classic trigger lists: past the last node the
+     * lists were created with ({@link #getClassicTriggerRegions}), which a released list does not move.
+     *
+     * @return the classic address after the trigger nodes
+     * @throws UnsupportedOperationException if the classic trigger lists have not been created
+     */
+    public int getClassicTriggerAllocationEnd() {
+        if (this.triggerMirror == null) {
+            throw Exceptions.newUnsupportedOperationException("The classic trigger lists have not been created.");
+        }
+
+        return this.triggerMirror.getNextBase();
     }
 
     /**
@@ -2825,9 +2842,9 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     /**
      * Writes the trigger state a later update reads: the waits and the countdowns, the evaluation state, the running records of every trigger
      * player ({@link ScrRunningTrigger#writeSnapshot}), the evaluation controls, the switches, the mission objectives, the unit properties, the
-     * locations ({@link TriggerLocation#writeSnapshot}), the count cache ({@link UnitAccounting.TriggerSnapshot#writeSnapshot}), the EUD state
-     * and the leaderboard. The bound players and tables are the game's; the classic address space of the EUD emulation keeps its own storage;
-     * the decoded record and walk caches, the condition operands and the trigger events are rebuilt or filled by each update.
+     * locations ({@link TriggerLocation#writeSnapshot}), the count cache ({@link UnitAccounting.TriggerSnapshot#writeSnapshot}), the EUD state,
+     * the leaderboard and the EUD emulation ({@link #writeEmulationSnapshot}). The bound players and tables are the game's; the decoded record and
+     * walk caches, the condition operands and the trigger events are rebuilt or filled by each update.
      *
      * @param writer the writer of the snapshot
      */
@@ -2908,6 +2925,8 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         writer.writeInt(this.leaderboardComputers);
 
         writer.writeBoolean(this.centerViewPending);
+
+        this.writeEmulationSnapshot(writer);
     }
 
     /**
@@ -2915,7 +2934,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
      * its executions, which read their values in place; a list of another length is created again from the written records.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the snapshot ends early, holds tables of another size or an invalid record count
+     * @throws IOException if the snapshot ends early, holds tables of another size, an invalid record count or EUD emulation state that does not fit
      */
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
         reader.readBytes(this.waitingPlayers);
@@ -2986,6 +3005,8 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         this.leaderboardComputers = reader.readInt();
 
         this.centerViewPending = reader.readBoolean();
+
+        this.readEmulationSnapshot(reader);
     }
 
     /**
@@ -3038,13 +3059,10 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
             ScrRunningTrigger[] playerList = this.playerRecords[player];
 
             if (playerList.length != count) {
-                byte[] empty = new byte[TriggerRecordCodec.RECORD_SIZE];
-
                 playerList = new ScrRunningTrigger[count];
 
                 for (int index = 0; index < count; index++) {
-                    playerList[index] = TriggerRecordCodec.createExecution(TriggerRecordCodec.decodeDefinition(empty, 0), empty, 0);
-                    playerList[index].bind(this, player);
+                    playerList[index] = this.createRecordExecution(player);
                 }
 
                 this.playerRecords[player] = playerList;
@@ -3054,6 +3072,22 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
                 record.readSnapshot(reader);
             }
         }
+    }
+
+    /**
+     * Creates a {@link ScrRunningTrigger} instance of a zeroed record, bound to this context and a player, which a snapshot read fills
+     * ({@link ScrRunningTrigger#readSnapshot}).
+     *
+     * @param player the player whose list holds the execution
+     * @return the created {@link ScrRunningTrigger} instance
+     */
+    @NotNull ScrRunningTrigger createRecordExecution(int player) {
+        byte[] empty = new byte[TriggerRecordCodec.RECORD_SIZE];
+        ScrRunningTrigger execution = TriggerRecordCodec.createExecution(TriggerRecordCodec.decodeDefinition(empty, 0), empty, 0);
+
+        execution.bind(this, player);
+
+        return execution;
     }
 
     /**
@@ -3079,6 +3113,88 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         }
 
         snapshot.readSnapshot(reader);
+    }
+
+    /**
+     * Writes the state of the EUD emulation: whether the context has the classic address space, then its trigger lists
+     * ({@link ClassicTriggerMirror#writeSnapshot}) and its regions ({@link ClassicAddressSpace#writeSnapshot}), then whether the fallback record
+     * of the classic trigger walk has an execution, and its state ({@link ScrRunningTrigger#writeSnapshot}).
+     *
+     * @param writer the writer of the snapshot
+     */
+    private void writeEmulationSnapshot(@NotNull StateSnapshotWriter writer) {
+        ClassicAddressSpace space = this.extendedDeathsOperations instanceof ClassicAddressSpace classic ? classic : null;
+
+        if (writer.writePresence(space)) {
+            if (writer.writePresence(this.triggerMirror)) {
+                this.triggerMirror.writeSnapshot(writer, this);
+            }
+
+            space.writeSnapshot(writer);
+        }
+
+        if (writer.writePresence(this.emptyTrigger)) {
+            this.emptyTrigger.writeSnapshot(writer);
+        }
+    }
+
+    /**
+     * Reads the EUD emulation state written by {@link #writeEmulationSnapshot}. A snapshot with the classic address space restores it
+     * ({@link #readAddressSpaceSnapshot}); a snapshot without it drops the context's address space and trigger lists, which are created again at
+     * their next use. The fallback record execution is restored or dropped the same way, and the walk caches are cleared.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the snapshot ends early, holds an address space where the context uses other operations or values that do not fit
+     */
+    private void readEmulationSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        for (WalkCache cache : this.walkCaches) {
+            cache.clear();
+        }
+
+        if (reader.readBoolean()) {
+            this.readAddressSpaceSnapshot(reader);
+        } else if (this.extendedDeathsOperations instanceof ClassicAddressSpace) {
+            this.extendedDeathsOperations = null;
+            this.triggerMirror            = null;
+        }
+
+        if (reader.readBoolean()) {
+            this.requireFallbackTrigger().readSnapshot(reader);
+        } else {
+            this.emptyTrigger = null;
+        }
+    }
+
+    /**
+     * Reads the classic address space and its trigger lists written by {@link #writeEmulationSnapshot}. A context without an address space reads
+     * the trigger lists first and creates the address space around them ({@link ExtendedDeathsUtils#getExtendedDeathsOperations}), so the
+     * regions allocated after the trigger nodes take the addresses of the written game.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the snapshot ends early, holds an address space where the context uses other operations or values that do not fit
+     */
+    private void readAddressSpaceSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        ClassicAddressSpace space;
+
+        if (this.extendedDeathsOperations == null) {
+            this.triggerMirror = reader.readBoolean() ? ClassicTriggerMirror.createFromSnapshot(reader, this) : null;
+
+            try {
+                space = (ClassicAddressSpace) ExtendedDeathsUtils.getExtendedDeathsOperations(this);
+            } catch (IllegalArgumentException exception) {
+                throw Exceptions.newIOException(exception, "The state snapshot holds classic trigger nodes that overlap other regions.");
+            }
+        } else if (this.extendedDeathsOperations instanceof ClassicAddressSpace classic) {
+            space = classic;
+
+            if (reader.readPresence(this.triggerMirror, "classic trigger lists")) {
+                this.triggerMirror.readSnapshot(reader, this, space);
+            }
+        } else {
+            throw Exceptions.newIOException("The state snapshot holds the classic EUD address space where the context uses other operations.");
+        }
+
+        space.readSnapshot(reader);
     }
 
     /**

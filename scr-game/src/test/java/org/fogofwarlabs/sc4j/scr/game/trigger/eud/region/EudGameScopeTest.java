@@ -35,8 +35,8 @@ final class EudGameScopeTest {
             Assertions.assertNotNull(firstOverlayData);
 
             space.add(ClassicHostByteTableRegion.createImageDamageOverlayRegion(firstOverlayData));
-            space.add(new ClassicStorageRegion(LocalInterfaceState.SCROLL_STEPS_ADDRESS,
-                                               first.getInterfaceLink().getLocalInterface().getScrollStepBytes()));
+            space.add(ClassicStorageRegion.createHostRegion(LocalInterfaceState.SCROLL_STEPS_ADDRESS,
+                                                            first.getInterfaceLink().getLocalInterface().getScrollStepBytes()));
 
             space.writeDword(0x662350, 1234 << 8);
             space.writeDword(0x515B70 + 13 * 4, 7);

@@ -2,6 +2,8 @@ package org.fogofwarlabs.sc4j.scr.game.trigger.eud.unit;
 
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerScores;
@@ -10,12 +12,14 @@ import org.fogofwarlabs.sc4j.scr.game.sprite.SpritePool;
 import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerModifiers;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicAccessFailure;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicRegion;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicSnapshotUtils;
 import org.fogofwarlabs.sc4j.scr.game.unit.NativeUnitFields;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.io.IOException;
 import java.util.Arrays;
 
 /**
@@ -521,6 +525,38 @@ public final class ClassicUnitTableRegion implements ClassicRegion {
         int second = modifier == TriggerModifiers.SET_TO ? amount : PlayerScores.modify(first, modifier, amount);
 
         writeTimerPair(unit, first, second);
+    }
+
+    /**
+     * Writes this part of the simulation state.
+     * <p>
+     * Writes the flagged sprite, union, kind and pointer shadows ({@link ClassicSnapshotUtils#writeShadows}) and the nonzero padding bytes; the
+     * units are the pool's.
+     *
+     * @param writer the writer of the snapshot
+     */
+    @Override
+    public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        ClassicSnapshotUtils.writeShadows(writer, this.spriteShadowValues, this.spriteShadowSet);
+        ClassicSnapshotUtils.writeShadows(writer, this.unionShadowValues, this.unionShadowSet);
+        ClassicSnapshotUtils.writeShadows(writer, this.kindShadowValues, this.kindShadowSet);
+        ClassicSnapshotUtils.writeShadows(writer, this.pointerShadowValues, this.pointerShadowSet);
+        ClassicSnapshotUtils.writeNonZero(writer, this.paddingBytes);
+    }
+
+    /**
+     * Reads this part of the simulation state back, replacing the current values.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the snapshot ends early or holds a shadow or byte outside the table
+     */
+    @Override
+    public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        ClassicSnapshotUtils.readShadows(reader, this.spriteShadowValues, this.spriteShadowSet);
+        ClassicSnapshotUtils.readShadows(reader, this.unionShadowValues, this.unionShadowSet);
+        ClassicSnapshotUtils.readShadows(reader, this.kindShadowValues, this.kindShadowSet);
+        ClassicSnapshotUtils.readShadows(reader, this.pointerShadowValues, this.pointerShadowSet);
+        ClassicSnapshotUtils.readNonZero(reader, this.paddingBytes);
     }
 
     private int readKind(int offset, @NotNull Unit unit, int field) {

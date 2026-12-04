@@ -7,6 +7,7 @@ import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameExecutionScope;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.player.UnitAccounting;
+import org.fogofwarlabs.sc4j.scr.game.replay.GameSourceFile;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
@@ -63,6 +64,26 @@ public final class RunningGameScenario {
      */
     public static @NotNull ReplayRuntime start(@NotNull GameData gameData) throws IOException {
         return run(createRuntime(readReplay(), gameData));
+    }
+
+    /**
+     * Starts a replay of the test resources as a client plays it back, with the local interface state a client supplies before session startup
+     * and the replay file as the game's source file, and runs it to the start frame.
+     *
+     * @param gameData the installed game data, which must stay open while the runtime is used
+     * @param replay   the replay resource name ({@link GameTestResources}), a replay that contains its map
+     * @return the started replay runtime
+     * @throws IOException if the replay or the installed text files cannot be read
+     */
+    public static @NotNull ReplayRuntime startClientReplay(@NotNull GameData gameData, @NotNull String replay) throws IOException {
+        Path path = GameTestResources.getPath(replay);
+        byte[] contents = Files.readAllBytes(path);
+        ReplayRuntime runtime = createRuntime(ReplayFile.parse(contents), gameData);
+
+        LiveMapGameScenario.prepareInterface(runtime.getGame());
+        runtime.setSourceFile(GameSourceFile.create(path, contents));
+
+        return run(runtime);
     }
 
     /**
