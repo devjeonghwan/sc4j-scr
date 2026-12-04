@@ -30,8 +30,10 @@ import org.fogofwarlabs.sc4j.scr.game.path.PathSystem;
 import org.fogofwarlabs.sc4j.scr.game.path.ScrPathfindingSystem;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.ScrEconomySystem;
+import org.fogofwarlabs.sc4j.scr.game.presentation.LocalSelection;
 import org.fogofwarlabs.sc4j.scr.game.production.ScrProductionSystem;
 import org.fogofwarlabs.sc4j.scr.game.production.ScrRallyPoints;
+import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
 import org.fogofwarlabs.sc4j.scr.game.resource.ScrHarvestSystem;
 import org.fogofwarlabs.sc4j.scr.game.resource.ScrResourceAreaSystem;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
@@ -44,6 +46,7 @@ import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteSystem;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
 import org.fogofwarlabs.sc4j.scr.game.test.RecordingSimulationPluginSource;
+import org.fogofwarlabs.sc4j.scr.game.test.RunningGameScenario;
 import org.fogofwarlabs.sc4j.scr.game.test.SnapshotRoundTripScenario;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContextSystem;
 import org.fogofwarlabs.sc4j.scr.game.unit.ScrUnitRegistrySystem;
@@ -58,13 +61,15 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 
 /**
  * Tests the SC:R game as the game system of an engine game: the random generator of the setup seed, the frame counter, the tick rate, the frame
  * sequence, the pool sizes, the scenario, map archive and replay sections of the setup, the replay sections and save gate of the game, the views
- * of the SC:R systems under the engine system keys, the data-owning systems, the state hash, the state snapshot of the game system's own part and
- * the rebuild of the local state.
+ * of the SC:R systems under the engine system keys, the data-owning systems, the state hash, the state snapshot of the game system's own part, a
+ * capture of the snapshot that changes nothing and the rebuild of the local state.
  */
 final class GameTest {
     private static final int FRAME = 5;
@@ -144,6 +149,68 @@ final class GameTest {
         }
 
         return ReplayFile.parse(writer.write());
+    }
+
+    /**
+     * Starts the running game of {@link RunningGameScenario}, gives both of its players a psi provider and selects the units of the human player in
+     * the shared and the local selection, with their circles and health bars.
+     *
+     * @param gameData the installed game data, which must stay open while the runtime is used
+     * @return the started runtime
+     * @throws IOException if the replay cannot be read
+     */
+    private static @NotNull ReplayRuntime startWithProvidersAndSelection(@NotNull GameData gameData) throws IOException {
+        ReplayRuntime runtime = RunningGameScenario.start(gameData);
+        Game game = runtime.getGame();
+
+        RunningGameScenario.createPsiProviders(runtime);
+
+        Unit[] units = RunningGameScenario.findSelectableUnits(game, RunningGameScenario.HUMAN);
+
+        game.requireSelection().select(game, RunningGameScenario.HUMAN, units);
+        game.getInterfaceLink().getLocalSelection().showSelection(units);
+        game.getSelectionImages().changeLocalSelection(new Unit[LocalSelection.CAPACITY], units);
+
+        Assertions.assertNotEquals(0, game.getSelectionImages().getCirclePool().getAllocatedCount());
+        Assertions.assertNotEquals(0, game.getSelectionImages().getHealthBarPool().getAllocatedCount());
+
+        return runtime;
+    }
+
+    /**
+     * Describes the psi providers and the selection images of a game: the providers in list order with their psi field sprites, the numbers of
+     * allocated circles and health bars, and the flags, selection index, flash timer and image list of every sprite slot.
+     *
+     * @param game the game
+     * @return the description, compared with {@link Object#equals}
+     */
+    private static @NotNull List<Object> describeProvidersAndSelectionImages(@NotNull Game game) {
+        List<Object> description = new ArrayList<>();
+        UnitPool units = game.getUnitSystem().requireUnitPool();
+        SpritePool sprites = game.getSpriteSystem().requireSpritePool();
+        int firstProviderIndex = game.getPsi().getFirstProviderIndex();
+        Unit provider = firstProviderIndex == 0 ? null : units.getUnit(firstProviderIndex);
+
+        while (provider != null) {
+            description.add(provider);
+            description.add(provider.getPsiFieldSprite());
+
+            provider = provider.getNextPsiProvider();
+        }
+
+        description.add(game.getSelectionImages().getCirclePool().getAllocatedCount());
+        description.add(game.getSelectionImages().getHealthBarPool().getAllocatedCount());
+
+        for (int poolIndex = 0; poolIndex < sprites.getCapacity(); poolIndex++) {
+            Sprite sprite = sprites.getSprite(poolIndex);
+
+            description.add(sprite.getFlags());
+            description.add(sprite.getSelectionIndex());
+            description.add(sprite.getFlashTimer());
+            description.add(List.copyOf(sprite.getImages()));
+        }
+
+        return description;
     }
 
 
@@ -401,6 +468,14 @@ final class GameTest {
     void read_snapshot_should_restore_equal_state_and_ticks() throws IOException {
         try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
             SnapshotRoundTripScenario.checkRoundTrip(gameData, game -> game, SnapshotRoundTripScenario.copyFromLaterGame(gameData, game -> game));
+        }
+    }
+
+    @Test
+    @RequiresInstallation
+    void write_snapshot_should_change_no_psi_provider_selection_image_or_later_tick() throws IOException {
+        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+            SnapshotRoundTripScenario.checkCapture(() -> startWithProvidersAndSelection(gameData), GameTest::describeProvidersAndSelectionImages);
         }
     }
 }

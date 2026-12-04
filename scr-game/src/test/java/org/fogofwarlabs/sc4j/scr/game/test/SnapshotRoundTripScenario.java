@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.test;
 
+import org.fogofwarlabs.sc4j.engine.game.system.SystemSet;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
@@ -14,7 +15,8 @@ import java.util.function.Function;
 /**
  * Checks the state snapshot side of one part of a running game (the game of {@link RunningGameScenario}, or one a {@link GameStarter} starts), as a
  * restore uses it: two equal games start, a change replaces the state of the part in the second one, the part of the second game reads the snapshot
- * of the part of the first one back, and then both games hash equal and run equal ticks.
+ * of the part of the first one back, and then both games hash equal and run equal ticks. It also checks that a capture of every snapshot side of a
+ * running game changes nothing ({@link #checkCapture}).
  */
 public final class SnapshotRoundTripScenario {
     /**
@@ -130,6 +132,39 @@ public final class SnapshotRoundTripScenario {
             step(target);
 
             Assertions.assertEquals(computeStateHash(source), computeStateHash(target), "frame " + frame + " after the restore");
+        }
+    }
+
+    /**
+     * Checks that a capture of every snapshot side of a game changes nothing: every system of the first of two games a starter started that is a
+     * snapshot side writes its snapshot, and then the engine state hash and the described local state of the first game are as before, and the two
+     * games hash equal after each of the following frames.
+     *
+     * @param starter     starts each game
+     * @param description describes the state of a game that the engine state hash leaves out, compared with {@link Object#equals}
+     * @throws IOException if the replay cannot be read or a snapshot cannot be written
+     */
+    public static void checkCapture(@NotNull GameStarter starter, @NotNull Function<Game, ?> description) throws IOException {
+        ReplayRuntime captured = starter.start();
+        ReplayRuntime uncaptured = starter.start();
+
+        SystemSet systems = captured.getGame().getEngineGame().getSystems();
+        Object described = description.apply(captured.getGame());
+
+        for (int index = 0; index < systems.getCount(); index++) {
+            if (systems.get(index) instanceof SnapshotContributor contributor) {
+                capture(captured, game -> contributor);
+            }
+        }
+
+        Assertions.assertEquals(described, description.apply(captured.getGame()), "the capture changes the state the hash leaves out");
+        Assertions.assertEquals(computeStateHash(uncaptured), computeStateHash(captured));
+
+        for (int frame = 0; frame < CHECKED_FRAMES; frame++) {
+            step(captured);
+            step(uncaptured);
+
+            Assertions.assertEquals(computeStateHash(uncaptured), computeStateHash(captured), "frame " + frame + " after the capture");
         }
     }
 
