@@ -149,18 +149,20 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
     }
 
     /**
-     * Creates an engine replay player over the starts of a replay's games, each over a new game ({@link #createStart}), that seeks back: its
-     * pause runs the game loops as held paused ticks ({@link ReplayPlayer.PauseMode#PAUSED_TICKS}), and a seek back restores the nearest
-     * snapshot of its timeline and runs only the replay's own game loops from there, without the ones the playback ran paused
-     * ({@link ReplayPlayer.SeekBackMode#DROP_HELD_TICKS}).
+     * Creates an engine replay player over the starts of a replay's games, each over a new game ({@link #createStart}), whose pause runs the
+     * game loops as held paused ticks ({@link ReplayPlayer.PauseMode#PAUSED_TICKS}). With an interval of {@code 1} or more the player seeks
+     * back: its timeline captures a snapshot every interval, its ticks run unrecorded through the timeline, and a seek back restores the nearest
+     * snapshot and runs only the replay's own game loops from there, without the ones the playback ran paused
+     * ({@link ReplayPlayer.SeekBackMode#DROP_HELD_TICKS}). With {@link ReplayPlayer#FORWARD_ONLY} the player has no timeline, the simulation
+     * records every tick and the player seeks forward only.
      *
      * @param starts           creates the start of the playback over a new game
-     * @param snapshotInterval the ticks between two snapshots of the player's timeline, at least {@code 1}
+     * @param snapshotInterval the ticks between two snapshots of the player's timeline, at least {@code 1}, or {@link ReplayPlayer#FORWARD_ONLY}
      * @return the created player
      * @throws IOException              if the replay's start does not fit the created game
-     * @throws IllegalArgumentException if the interval is below {@code 1}
+     * @throws IllegalArgumentException if the interval is negative
      */
-    static @NotNull ReplayPlayer createSeekingPlayer(ReplayStart.@NotNull Factory starts, int snapshotInterval) throws IOException {
+    static @NotNull ReplayPlayer createReplayPlayer(ReplayStart.@NotNull Factory starts, int snapshotInterval) throws IOException {
         ReplayPlayer player = new ReplayPlayer(starts, ReplayPlayer.PauseMode.PAUSED_TICKS, snapshotInterval);
 
         player.setSeekBackMode(ReplayPlayer.SeekBackMode.DROP_HELD_TICKS);
@@ -504,11 +506,11 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
 
 
     /**
-     * Creates the engine replay player of this session's game that plays forward only: it runs the game loops as ticks of the simulation, with
-     * this session as its inputs and its end, and while the viewer's playback is paused as held paused ticks
-     * ({@link ReplayPlayer.PauseMode#PAUSED_TICKS}). The player's timeline holds every tick as confirmed ({@link Timeline#confirm}), so it
-     * captures no snapshot and keeps no tick's inputs; the player seeks forward only. The session listens to the simulation's ticks for the last
-     * completed frame.
+     * Creates the engine replay player of this session's game that plays forward only ({@link ReplayPlayer#FORWARD_ONLY}): it runs the game
+     * loops as ticks of the simulation, with this session as its inputs and its end, and while the viewer's playback is paused as held paused
+     * ticks ({@link ReplayPlayer.PauseMode#PAUSED_TICKS}). The player has no timeline and captures no snapshot: it runs the simulation directly,
+     * so the simulation records every tick ({@link Simulation#tick}), and it seeks forward only. The session listens to the simulation's ticks
+     * for the last completed frame.
      *
      * @param simulation the simulation of the game that ran the startup phases as setup ticks, without inputs yet
      * @return the created player
@@ -516,20 +518,15 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
      * @throws IllegalStateException    if the simulation has inputs or ran a regular tick
      */
     public @NotNull ReplayPlayer createPlayer(@NotNull Simulation simulation) {
-        ReplayPlayer player = this.createPausedTicksPlayer(simulation);
-        Timeline timeline = player.findTimeline();
-
-        if (timeline != null) {
-            timeline.confirm(Integer.MAX_VALUE);
-        }
-
-        return player;
+        return this.createPausedTicksPlayer(simulation, ReplayPlayer.FORWARD_ONLY);
     }
 
     /**
      * Creates the engine replay player of this session's game that seeks back: as {@link #createPlayer} does, with a timeline that captures a
-     * snapshot every {@link ReplayPlayer#DEFAULT_SNAPSHOT_INTERVAL} ticks, so that a seek back restores the nearest snapshot and runs only the
-     * replay's own game loops from there, without the ones the playback ran paused ({@link ReplayPlayer.SeekBackMode#DROP_HELD_TICKS}).
+     * snapshot every {@link ReplayPlayer#DEFAULT_SNAPSHOT_INTERVAL} ticks and keeps at most {@link ReplayPlayer#DEFAULT_SNAPSHOT_BYTE_LIMIT}
+     * bytes of them, past which it thins the older ones ({@link Timeline#setSnapshotByteLimit}). The ticks run unrecorded through the timeline,
+     * and a seek back restores the nearest kept snapshot and runs only the replay's own game loops from there, without the ones the playback ran
+     * paused ({@link ReplayPlayer.SeekBackMode#DROP_HELD_TICKS}).
      *
      * @param simulation the simulation of the game that ran the startup phases as setup ticks, without inputs yet
      * @return the created player
@@ -537,7 +534,7 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
      * @throws IllegalStateException    if the simulation has inputs or ran a regular tick
      */
     @NotNull ReplayPlayer createSeekingPlayer(@NotNull Simulation simulation) {
-        ReplayPlayer player = this.createPausedTicksPlayer(simulation);
+        ReplayPlayer player = this.createPausedTicksPlayer(simulation, ReplayPlayer.DEFAULT_SNAPSHOT_INTERVAL);
 
         player.setSeekBackMode(ReplayPlayer.SeekBackMode.DROP_HELD_TICKS);
 
@@ -546,19 +543,18 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
 
     /**
      * Creates the engine replay player of this session's game over its start ({@link #createStart}), whose pause runs held paused ticks
-     * ({@link ReplayPlayer.PauseMode#PAUSED_TICKS}) and whose timeline takes a snapshot every {@link ReplayPlayer#DEFAULT_SNAPSHOT_INTERVAL}
-     * ticks.
+     * ({@link ReplayPlayer.PauseMode#PAUSED_TICKS}).
      *
-     * @param simulation the simulation of the game that ran the startup phases as setup ticks, without inputs yet
+     * @param simulation       the simulation of the game that ran the startup phases as setup ticks, without inputs yet
+     * @param snapshotInterval the ticks between two snapshots of the player's timeline, at least {@code 1}, or {@link ReplayPlayer#FORWARD_ONLY}
      * @return the created player
      * @throws IllegalArgumentException if the simulation runs another game
      * @throws IllegalStateException    if the simulation has inputs or ran a regular tick
      */
-    private @NotNull ReplayPlayer createPausedTicksPlayer(@NotNull Simulation simulation) {
+    private @NotNull ReplayPlayer createPausedTicksPlayer(@NotNull Simulation simulation, int snapshotInterval) {
         ReplayStart start = this.createStart(simulation);
 
-        return new ReplayPlayer(start.getSimulation(), start.getInputs(), start.getEnd(), ReplayPlayer.PauseMode.PAUSED_TICKS,
-                                ReplayPlayer.DEFAULT_SNAPSHOT_INTERVAL);
+        return new ReplayPlayer(start.getSimulation(), start.getInputs(), start.getEnd(), ReplayPlayer.PauseMode.PAUSED_TICKS, snapshotInterval);
     }
 
     /**

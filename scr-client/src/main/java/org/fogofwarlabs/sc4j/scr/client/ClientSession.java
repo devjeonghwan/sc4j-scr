@@ -1541,11 +1541,24 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * @return {@code true} if a failure stopped the playback ({@link #getStatus()} holds it until a restart, {@link #reset()}), {@code false}
-     *         otherwise
+     * Checks whether a failure stopped the playback: {@link #getStatus()} holds it until a restart ({@link #reset()}) or a seek back that ends
+     * it ({@link #canSeekBackPastFailure()}).
+     *
+     * @return {@code true} if a failure stopped the playback, {@code false} otherwise
      */
     public boolean hasPlaybackFailure() {
         return this.playbackFailure != null;
+    }
+
+    /**
+     * Checks whether a seek back ({@link #requestSeek}) ends the failure that stopped the playback: a game loop that failed in the simulation's
+     * tick runner of a replay player that seeks back ({@link ReplayRuntime#canSeekBackPastFailure()}). The seek back restores a snapshot taken
+     * before the failed loop, which ends the failure.
+     *
+     * @return {@code true} if a seek back ends the playback failure, {@code false} otherwise
+     */
+    public boolean canSeekBackPastFailure() {
+        return !this.closed && this.playbackFailure != null && this.runtime != null && this.runtime.canSeekBackPastFailure();
     }
 
     /**
@@ -2963,8 +2976,10 @@ public final class ClientSession implements AutoCloseable {
      * what it derived from the later loops: their minimap pings and queued sounds. What the viewer chose carries over, as at a restart: the
      * local selection is emptied before the restore, the reveal and the players the vision dialog unchecked stay
      * ({@link LocalVision#keepViewerChoice}), and the playback goes on unpaused at the speed setting and factor it played at. A new seek
-     * replaces the running one. A seek forward of a session that cannot step and any seek after a failed game loop start none; only a restart
-     * ({@link #reset()}) leaves a failed game loop. A failed restore is retained as the stopping reason.
+     * replaces the running one. A seek back after a game loop that failed in the simulation's tick runner ({@link #canSeekBackPastFailure()})
+     * restores a snapshot before the failed loop, which ends the failure, and the session drops the stopping reason. A seek forward of a session
+     * that cannot step and any other seek after a failure start none; only a restart ({@link #reset()}) leaves such a failure. A failed restore is
+     * retained as the stopping reason.
      *
      * @param frame the frame to reach
      */
@@ -2972,11 +2987,15 @@ public final class ClientSession implements AutoCloseable {
         ReplaySession replaySession = this.findReplaySession();
         ReplayRuntime current = this.runtime;
 
-        if (this.closed || this.playbackFailure != null || replaySession == null || current == null) {
+        if (this.closed || replaySession == null || current == null) {
             return;
         }
 
         boolean back = frame < replaySession.getLastCompletedFrame();
+
+        if (this.playbackFailure != null && !(back && this.canSeekBackPastFailure())) {
+            return;
+        }
 
         if (!back && !this.canStep()) {
             return;
@@ -2999,6 +3018,12 @@ public final class ClientSession implements AutoCloseable {
             this.retainStepFailure(exception);
 
             return;
+        }
+
+        // The restore before the failed game loop ended the runtime's failure.
+        if (this.playbackFailure != null && current.getFailure() == null) {
+            this.playbackFailure = null;
+            this.failureBoundary = null;
         }
 
         if (back) {

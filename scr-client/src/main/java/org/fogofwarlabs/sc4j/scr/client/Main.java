@@ -4514,8 +4514,10 @@ public final class Main {
 
     /**
      * Starts the seek of the replay to a frame ({@link ClientSession#requestSeek}). A seek back restores the game from a snapshot and goes on
-     * unpaused, with the loaded palette; the camera stays where it is. A seek back after a failure that stopped the playback restarts the session
-     * on the start screen first ({@link #restartAtStartScreen}), and the seek runs forward from the replay's start.
+     * unpaused, with the loaded palette; the camera stays where it is. A seek back after a game loop that failed in the simulation's tick runner
+     * restores a snapshot before the failed loop, which ends the failure ({@link ClientSession#canSeekBackPastFailure()}). A seek back after any
+     * other failure that stopped the playback (a failed restore or start) restarts the session on the start screen first
+     * ({@link #restartAtStartScreen}), and the seek runs forward from the replay's start.
      *
      * @param seekTarget the frame to reach
      * @throws IOException if the restarted replay does not start
@@ -4524,7 +4526,7 @@ public final class Main {
         ClientSession current = this.requireSession();
         boolean back = seekTarget < current.getLastCompletedFrame();
 
-        if (back && current.hasPlaybackFailure()) {
+        if (back && current.hasPlaybackFailure() && !current.canSeekBackPastFailure()) {
             this.restartAtStartScreen();
         }
 

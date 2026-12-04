@@ -52,8 +52,7 @@ final class ScrTerrainLayersTest {
 
         Assertions.assertNotNull(playback);
 
-        return playback.createPlayer(setup -> Game.create(setup.getOptions().get(GameSetup.OPTION)).getEngineGame(),
-                                     ReplayPlayer.DEFAULT_SNAPSHOT_INTERVAL);
+        return playback.createPlayer(setup -> Game.create(setup.getOptions().get(GameSetup.OPTION)).getEngineGame(), ReplayPlayer.FORWARD_ONLY);
     }
 
     /**

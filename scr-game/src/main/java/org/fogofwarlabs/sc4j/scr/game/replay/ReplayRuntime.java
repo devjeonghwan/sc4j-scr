@@ -31,9 +31,13 @@ import java.util.List;
 import java.util.function.BooleanSupplier;
 
 /**
- * Owns one fresh offline replay startup attempt and its retained partial world. A failed phase is terminal; callers must
- * construct a new runtime to reset it. The replay player of a runtime that seeks back ({@link #setSeekBack}) restores the nearest snapshot of
- * its timeline for a seek back of replay playback ({@link #requestSeek}); the player of any other runtime plays forward only.
+ * Owns one fresh offline replay startup attempt and its retained partial world. The replay player of a runtime that seeks back
+ * ({@link #setSeekBack}) restores the nearest snapshot of its timeline for a seek back of replay playback ({@link #requestSeek}); the player of
+ * any other runtime plays forward only, and its simulation records every tick.
+ * <p>
+ * A failed phase is terminal and callers construct a new runtime to reset it, with one exception: after a game loop that failed in the
+ * simulation's tick runner, a seek back restores a snapshot taken before the failed loop, which ends the failure, and the runtime runs again
+ * ({@link #canSeekBackPastFailure()}).
  */
 public final class ReplayRuntime {
     private static final int VIEWPORT_WIDTH_INDEX = 2;
@@ -383,6 +387,10 @@ public final class ReplayRuntime {
     private @NotNull String phase;
     private boolean started;
     private @Nullable Exception failure;
+    /**
+     * Whether the retained failure is a failed restore of a seek back ({@link #requestSeek}), which no later seek back ends.
+     */
+    private boolean restoreFailed;
 
     private @Nullable ReplaySession session;
     private @Nullable ReplayPlayer player;
@@ -490,9 +498,10 @@ public final class ReplayRuntime {
 
         this.playback = game != null;
 
-        this.phase   = "constructed";
-        this.started = false;
-        this.failure = null;
+        this.phase         = "constructed";
+        this.started       = false;
+        this.failure       = null;
+        this.restoreFailed = false;
 
         this.session         = null;
         this.player          = null;
@@ -547,10 +556,23 @@ public final class ReplayRuntime {
     }
 
     /**
-     * @return the retained failure, or {@code null} before a failure
+     * @return the retained failure, or {@code null} before a failure and after a seek back that ended it ({@link #canSeekBackPastFailure()})
      */
     public @Nullable Exception getFailure() {
         return this.failure;
+    }
+
+    /**
+     * Checks whether a seek back ({@link #requestSeek}) ends the retained failure: a game loop that failed in the simulation's tick runner
+     * ({@link Simulation#isFailed()}) of a replay player that seeks back ({@link #setSeekBack}), with no failed restore since. The seek back
+     * restores a snapshot taken before the failed loop, which ends the failure.
+     *
+     * @return {@code true} if a seek back ends the retained failure, {@code false} otherwise
+     */
+    public boolean canSeekBackPastFailure() {
+        ReplayPlayer driver = this.player;
+
+        return this.failure != null && !this.restoreFailed && this.seekBack && driver != null && driver.getSimulation().isFailed();
     }
 
     /**
@@ -680,9 +702,10 @@ public final class ReplayRuntime {
 
     /**
      * Sets whether the replay player seeks back ({@link #requestSeek}): such a player's timeline captures a snapshot of the game every
-     * {@link ReplayPlayer#DEFAULT_SNAPSHOT_INTERVAL} ticks, and a seek back restores the nearest one and runs only the replay's own game loops
-     * from there, without the ones the playback ran paused ({@link ReplaySession#createSeekingPlayer}); any other player (the default) plays
-     * forward only and captures no snapshot ({@link ReplaySession#createPlayer}).
+     * {@link ReplayPlayer#DEFAULT_SNAPSHOT_INTERVAL} ticks and keeps at most {@link ReplayPlayer#DEFAULT_SNAPSHOT_BYTE_LIMIT} bytes of them, and a
+     * seek back restores the nearest kept one and runs only the replay's own game loops from there, without the ones the playback ran paused
+     * ({@link ReplaySession#createSeekingPlayer}); any other player (the default) plays forward only, captures no snapshot and lets the simulation
+     * record every tick ({@link ReplaySession#createPlayer}).
      *
      * @param seekBack whether the replay player seeks back
      * @throws IllegalStateException if startup has already been attempted
@@ -922,10 +945,10 @@ public final class ReplayRuntime {
     /**
      * Runs the next game loop with a frame through the replay player ({@link ReplayPlayer#runTick()}), whose loop reads the host clock
      * ({@link #setHostTickSource}), then executes its separate host display update ({@link ReplayDisplay#update}). A failed call retains its
-     * partial state and prevents subsequent attempts.
+     * partial state and its failure ({@link #getFailure()}), which prevents subsequent attempts.
      *
      * @return {@code true} if a replay frame completed, {@code false} otherwise (the replay had finished or the game ended)
-     * @throws IllegalStateException if startup is incomplete or an earlier call failed
+     * @throws IllegalStateException if startup is incomplete or a failure is retained
      */
     public boolean runTick() {
         ReplaySession current = this.session;
@@ -963,7 +986,7 @@ public final class ReplayRuntime {
      *
      * @param elapsedHostTicks the measured unsigned host tick difference for the game phase
      * @return {@code true} if a replay frame completed, {@code false} otherwise (the replay had finished or the game ended)
-     * @throws IllegalStateException if startup is incomplete or an earlier call failed
+     * @throws IllegalStateException if startup is incomplete or a failure is retained
      */
     public boolean step(int elapsedHostTicks) {
         ReplaySession current = this.session;
@@ -989,16 +1012,20 @@ public final class ReplayRuntime {
      * player's start as the frame lies after the start's frame. The seek then runs from the restored game, without the game loops the playback
      * ran paused ({@link ReplayPlayer.SeekBackMode#DROP_HELD_TICKS}); the player's pacer takes the restored game's frame duration. A player that
      * plays forward only starts no seek for a frame at or before the last completed frame.
+     * <p>
+     * After a game loop that failed in the simulation's tick runner ({@link #canSeekBackPastFailure()}) only such a seek back runs: the restored
+     * snapshot lies before the failed loop, so the restore ends the tick runner's failure, the runtime drops the retained failure and the seek runs
+     * from the restored game.
      *
      * @param frame the frame to reach, clamped to the replay's frame count
      * @throws IOException           if a snapshot does not fit the game; the failure is retained and the runtime runs no further game loop
-     * @throws IllegalStateException if startup is incomplete, the runtime runs a live game, or an earlier call failed
+     * @throws IllegalStateException if startup is incomplete, the runtime runs a live game, or a failure is retained that the seek does not end
      */
     public void requestSeek(long frame) throws IOException {
         ReplaySession current = this.session;
         ReplayPlayer driver = this.player;
 
-        if (current == null || driver == null || this.failure != null) {
+        if (current == null || driver == null) {
             throw Exceptions.newIllegalStateException("Replay execution requires successfully completed startup.");
         }
 
@@ -1006,17 +1033,30 @@ public final class ReplayRuntime {
             throw Exceptions.newIllegalStateException("Only replay playback seeks.");
         }
 
+        boolean back = frame < current.getLastCompletedFrame() && this.seekBack;
+
+        if (this.failure != null && !(back && this.canSeekBackPastFailure())) {
+            throw Exceptions.newIllegalStateException("A failed replay seeks only back past a failed game loop.");
+        }
+
         this.cancelSeek();
 
-        if (frame < current.getLastCompletedFrame() && this.seekBack) {
+        if (back) {
             long restoredTick = driver.getStartTick() + Math.max(0, frame - this.playerStartFrame);
 
             try {
                 driver.requestSeek(Math.toIntExact(restoredTick));
             } catch (IOException | RuntimeException exception) {
-                this.failure = exception;
+                this.failure       = exception;
+                this.restoreFailed = true;
 
                 throw exception;
+            }
+
+            // The restored snapshot lies before the failed game loop, so the restore ended the tick runner's failure.
+            if (this.failure != null && !driver.getSimulation().isFailed()) {
+                this.failure = null;
+                this.phase   = "running";
             }
         }
 
@@ -1042,13 +1082,13 @@ public final class ReplayRuntime {
      * pacer, whose turn steps run without a frame. The update asks the gate before each loop and stops at the first loop it refuses, when the
      * playback resumes or at the replay's end; a finished replay's paused loops go on, so its viewer's controls still run. Each loop the gate
      * lets run starts with no executed commands, as {@link #runTick()} does. A seek whose ticks ran short of its frame asks the player for the
-     * frames still missing ({@link #requestSeek}). A failed call retains its partial state and prevents subsequent attempts.
+     * frames still missing ({@link #requestSeek}). A failed call retains its partial state and its failure ({@link #getFailure()}), which
+     * prevents subsequent attempts.
      *
      * @param elapsedMilliseconds the host time since the last update in milliseconds
      * @param tickGate            asked before each loop: {@code true} if the loop may run, {@code false} if the update stops
      * @return the game loops that ran
-     * @throws IllegalStateException if startup is incomplete, an earlier call failed, the runtime runs a live game, or the playback neither seeks
-     *                               nor is paused
+     * @throws IllegalStateException if startup is incomplete, a failure is retained, the runtime runs a live game, or the player neither seeks nor is paused
      */
     public int update(long elapsedMilliseconds, @NotNull BooleanSupplier tickGate) {
         ReplaySession current = this.session;

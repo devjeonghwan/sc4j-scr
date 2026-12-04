@@ -25,7 +25,7 @@ import java.util.List;
 
 /**
  * Checks that the engine playback of a {@code .rep} file, the format's playback on games the engine creates from its setups, plays the replay as
- * the replay runtime does, on every game it starts and after a seek back.
+ * the replay runtime does, on every game it starts and after a seek back, also past snapshots that a small snapshot byte limit thinned.
  */
 @RequiresInstallation
 final class ScrReplayPlaybackTest {
@@ -42,6 +42,10 @@ final class ScrReplayPlaybackTest {
      */
     private static final int PAUSE_TICK = 600;
     private static final int PAUSED_TICKS = 8;
+    /**
+     * The ticks between two snapshots of the thinning test's player, so that its play to the seek's start captures many snapshots.
+     */
+    private static final int RETENTION_SNAPSHOT_INTERVAL = 100;
 
     /**
      * Creates the SC:R games of setups, as the mod's playback games do.
@@ -82,10 +86,12 @@ final class ScrReplayPlaybackTest {
         GoldenValues expected = resources.getReplayRun(source).getEndValues();
 
         GamePlayback playback = readPlayback(resources.getGameData(), source);
-        ReplayPlayer first = playback.createPlayer(GAMES, ReplayPlayer.DEFAULT_SNAPSHOT_INTERVAL);
-        ReplayPlayer second = playback.createPlayer(GAMES, ReplayPlayer.DEFAULT_SNAPSHOT_INTERVAL);
+        ReplayPlayer first = playback.createPlayer(GAMES, ReplayPlayer.FORWARD_ONLY);
+        ReplayPlayer second = playback.createPlayer(GAMES, ReplayPlayer.FORWARD_ONLY);
 
         Assertions.assertNotSame(first.getSimulation().getGame(), second.getSimulation().getGame());
+        Assertions.assertNull(first.findTimeline(), "A forward-only player keeps no timeline.");
+        Assertions.assertFalse(first.canSeekBack());
 
         playToEnd(first);
         assertEndValues(expected, first);
@@ -145,7 +151,7 @@ final class ScrReplayPlaybackTest {
         GoldenValues expected = resources.getReplayRun(source).getEndValues();
 
         GamePlayback playback = readPlayback(resources.getGameData(), source);
-        ReplayPlayer straight = playback.createPlayer(GAMES, ReplayPlayer.DEFAULT_SNAPSHOT_INTERVAL);
+        ReplayPlayer straight = playback.createPlayer(GAMES, ReplayPlayer.FORWARD_ONLY);
         ReplayPlayer player = playback.createPlayer(GAMES, ReplayPlayer.DEFAULT_SNAPSHOT_INTERVAL);
 
         Assertions.assertEquals(ReplayPlayer.SeekBackMode.DROP_HELD_TICKS, player.getSeekBackMode());
@@ -164,5 +170,40 @@ final class ScrReplayPlaybackTest {
 
         playToEnd(player);
         assertEndValues(expected, player);
+    }
+
+    /**
+     * A seeking player keeps the default snapshot byte limit. A limit of the start snapshot's bytes thins its timeline to the oldest and the
+     * newest snapshot, and a seek back far behind the newest restores the start and reaches the state of straight play.
+     */
+    @ExtendWith(GameResourcesExtension.class)
+    @Test
+    void a_seek_back_past_thinned_snapshots_reaches_the_state_of_straight_play(@NotNull InstallationTestResources resources) throws Exception {
+        GamePlayback playback = readPlayback(resources.getGameData(), GameTestResources.getPath(GameTestResources.REPLAY_PVP_FORTRESS));
+        ReplayPlayer straight = playback.createPlayer(GAMES, ReplayPlayer.FORWARD_ONLY);
+        ReplayPlayer player = playback.createPlayer(GAMES, RETENTION_SNAPSHOT_INTERVAL);
+        Timeline timeline = player.findTimeline();
+
+        Assertions.assertNotNull(timeline);
+        Assertions.assertEquals(ReplayPlayer.DEFAULT_SNAPSHOT_BYTE_LIMIT, timeline.getSnapshotByteLimit());
+        Assertions.assertTrue(player.runTick());
+        Assertions.assertEquals(1, timeline.getSnapshotCount());
+
+        int startTick = player.getStartTick();
+
+        timeline.setSnapshotByteLimit(timeline.getCosts().getSnapshotBytes());
+        player.seek(SEEK_FROM_TICK);
+
+        Assertions.assertEquals(2, timeline.getSnapshotCount(), "Only the oldest and the newest snapshot stay.");
+        Assertions.assertEquals(startTick, timeline.getOldestTick());
+        Assertions.assertEquals(startTick, timeline.findSnapshotTick(SEEK_TO_TICK));
+
+        player.seek(SEEK_TO_TICK);
+        straight.seek(SEEK_TO_TICK);
+
+        Assertions.assertEquals(1, timeline.getRestoreCount());
+        Assertions.assertEquals(straight.getTick(), player.getTick());
+        Assertions.assertEquals(readCompletedFrames(straight), readCompletedFrames(player));
+        Assertions.assertEquals(straight.getSimulation().getGame().computeStateHash(), player.getSimulation().getGame().computeStateHash());
     }
 }
