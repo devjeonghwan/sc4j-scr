@@ -145,7 +145,7 @@ final class AddedUnitTypeTest {
         while (game.getCurrentFrame() < lastFrame) {
             Assertions.assertTrue(runtime.step(0, game.getCurrentFrame() * runtime.getFrameDuration()));
 
-            hashes.add(game.computeStateHash());
+            hashes.add(game.getEngineGame().computeStateHash());
         }
 
         runtimes.add(runtime);
@@ -314,7 +314,7 @@ final class AddedUnitTypeTest {
                 Assertions.assertTrue(runtime.step(0, game.getCurrentFrame() * runtime.getFrameDuration()));
                 Assertions.assertNull(runtime.getFailure());
 
-                hashes.add(game.computeStateHash());
+                hashes.add(game.getEngineGame().computeStateHash());
             }
         }
 

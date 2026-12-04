@@ -410,13 +410,13 @@ public final class SaveGameRoundTripScenario {
                 break;
             }
 
-            long firstHash = first.getRuntime().getGame().computeStateHash();
+            long firstHash = first.getRuntime().getGame().getEngineGame().computeStateHash();
 
-            if (continuationMismatchFrame < 0 && saved.getGame().computeStateHash() != firstHash) {
+            if (continuationMismatchFrame < 0 && saved.getGame().getEngineGame().computeStateHash() != firstHash) {
                 continuationMismatchFrame = saved.getGame().getCurrentFrame();
             }
 
-            if (second.getRuntime().getGame().computeStateHash() != firstHash) {
+            if (second.getRuntime().getGame().getEngineGame().computeStateHash() != firstHash) {
                 hashMismatchFrame = first.getRuntime().getGame().getCurrentFrame();
 
                 break;

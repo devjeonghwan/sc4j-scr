@@ -9,6 +9,7 @@ import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.path.PathfindingSystem;
 import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
 import org.fogofwarlabs.sc4j.engine.production.RallyPoints;
+import org.fogofwarlabs.sc4j.engine.projectile.ProjectileSystem;
 import org.fogofwarlabs.sc4j.engine.spatial.SpatialIndex;
 import org.fogofwarlabs.sc4j.engine.visibility.VisibilitySystem;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
@@ -18,26 +19,34 @@ import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayHeaderBuilder;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayWriter;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.ImageIds;
 import org.fogofwarlabs.sc4j.scr.game.combat.ScrCombatSystem;
+import org.fogofwarlabs.sc4j.scr.game.combat.ScrProjectileSystem;
 import org.fogofwarlabs.sc4j.scr.game.creep.ScrCreepSystem;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.movement.ScrCollisionSystem;
 import org.fogofwarlabs.sc4j.scr.game.movement.ScrMovementSystem;
+import org.fogofwarlabs.sc4j.scr.game.path.PathSystem;
 import org.fogofwarlabs.sc4j.scr.game.path.ScrPathfindingSystem;
+import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.ScrEconomySystem;
 import org.fogofwarlabs.sc4j.scr.game.production.ScrProductionSystem;
 import org.fogofwarlabs.sc4j.scr.game.production.ScrRallyPoints;
 import org.fogofwarlabs.sc4j.scr.game.resource.ScrHarvestSystem;
+import org.fogofwarlabs.sc4j.scr.game.resource.ScrResourceAreaSystem;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteEffect;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteEffectPool;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteImage;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteImagePool;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpritePool;
+import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteSystem;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
 import org.fogofwarlabs.sc4j.scr.game.test.RecordingSimulationPluginSource;
+import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContextSystem;
+import org.fogofwarlabs.sc4j.scr.game.unit.ScrUnitRegistrySystem;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
+import org.fogofwarlabs.sc4j.scr.game.unit.UnitSystem;
 import org.fogofwarlabs.sc4j.scr.game.unit.finder.ScrSpatialIndex;
 import org.fogofwarlabs.sc4j.scr.game.visibility.ScrSightSystem;
 import org.fogofwarlabs.sc4j.scr.game.visibility.ScrVisibilitySystem;
@@ -51,7 +60,7 @@ import java.util.Map;
 /**
  * Tests the SC:R game as the game system of an engine game: the random generator of the setup seed, the frame counter, the tick rate, the frame
  * sequence, the pool sizes, the scenario, map archive and replay sections of the setup, the replay sections and save gate of the game, the views
- * of the SC:R systems under the engine system keys, the creep and sight systems, the state hash and the rebuild of the local state.
+ * of the SC:R systems under the engine system keys, the data-owning systems, the state hash and the rebuild of the local state.
  */
 final class GameTest {
     private static final int FRAME = 5;
@@ -148,7 +157,8 @@ final class GameTest {
         Assertions.assertEquals(0, engineGame.getClock().getTick());
         Assertions.assertEquals(GameSpeed.FASTEST_DURATION, engineGame.getDefinition().getTickRate().getMilliseconds());
         Assertions.assertEquals(FRAME_STEP_COUNT, engineGame.getTickRunner().getPhases().getCount());
-        Assertions.assertEquals(UnitPool.MAXIMUM_CAPACITY, engineGame.getPool(org.fogofwarlabs.sc4j.engine.entity.Unit.KIND).getCapacity());
+        Assertions.assertEquals(UnitPool.getEngineCapacity(UnitPool.MAXIMUM_CAPACITY),
+                                engineGame.getPool(org.fogofwarlabs.sc4j.engine.entity.Unit.KIND).getCapacity());
         Assertions.assertNull(game.getUnitSystem().getUnitPool());
     }
 
@@ -158,9 +168,12 @@ final class GameTest {
         Game game = Game.create(new GameSetup.Builder(null, createMap(), 1).setLimits(limits).build());
 
         Assertions.assertEquals(UNITS, game.getUnitSystem().requireUnitPool().getCapacity());
-        Assertions.assertEquals(UNITS, game.getEngineGame().getPool(org.fogofwarlabs.sc4j.engine.entity.Unit.KIND).getCapacity());
+        Assertions.assertEquals(UnitPool.getEngineCapacity(UNITS),
+                                game.getEngineGame().getPool(org.fogofwarlabs.sc4j.engine.entity.Unit.KIND).getCapacity());
         Assertions.assertSame(game.getUnitSystem().requireUnitPool().getUnit(1),
                               game.getEngineGame().getPool(org.fogofwarlabs.sc4j.engine.entity.Unit.KIND).get(1));
+        Assertions.assertSame(game.getUnitSystem().requireUnitPool().getStandInUnit(),
+                              game.getEngineGame().getPool(org.fogofwarlabs.sc4j.engine.entity.Unit.KIND).get(UnitPool.getEngineCapacity(UNITS)));
         Assertions.assertEquals(0, game.getEngineGame().getPool(Projectile.KIND).getCapacity());
     }
 
@@ -195,28 +208,46 @@ final class GameTest {
         Assertions.assertInstanceOf(ScrPathfindingSystem.class, engineGame.getSystem(PathfindingSystem.KEY));
         Assertions.assertInstanceOf(ScrMovementSystem.class, engineGame.getSystem(MovementSystem.KEY));
         Assertions.assertInstanceOf(ScrCombatSystem.class, engineGame.getSystem(CombatSystem.KEY));
+        Assertions.assertInstanceOf(ScrProjectileSystem.class, engineGame.getSystem(ProjectileSystem.KEY));
         Assertions.assertInstanceOf(ScrProductionSystem.class, engineGame.getSystem(ProductionSystem.KEY));
+        Assertions.assertEquals(0, engineGame.getSystem(ProjectileSystem.KEY).getActiveCount(), "no bullet flies before the first frame");
     }
 
     @Test
-    void create_should_register_the_creep_and_sight_systems_of_the_game_as_engine_systems() {
+    void create_should_register_the_data_owning_systems_of_the_game_as_engine_systems() {
         Game game = Game.create(null, createMap(), 1);
         org.fogofwarlabs.sc4j.engine.game.Game engineGame = game.getEngineGame();
 
+        Assertions.assertSame(game.getPlayerTable(), engineGame.getSystem(PlayerTable.KEY));
+        Assertions.assertSame(game.getPathSystem(), engineGame.getSystem(PathSystem.KEY));
+        Assertions.assertSame(game.getUnitRegistrySystem(), engineGame.getSystem(ScrUnitRegistrySystem.KEY));
+        Assertions.assertSame(game.getUnitSystem(), engineGame.getSystem(UnitSystem.KEY));
+        Assertions.assertSame(game.getGameContext(), engineGame.getSystem(GameContext.KEY));
+        Assertions.assertSame(game.getSpriteSystem(), engineGame.getSystem(SpriteSystem.KEY));
         Assertions.assertSame(game.getCreepSystem(), engineGame.getSystem(ScrCreepSystem.KEY));
         Assertions.assertSame(game.getSightSystem(), engineGame.getSystem(ScrSightSystem.KEY));
+        Assertions.assertNull(engineGame.getSystem(ScrTriggerContextSystem.KEY).getContext());
+        Assertions.assertNull(engineGame.getSystem(ScrResourceAreaSystem.KEY).getAreas());
     }
 
     @Test
-    void engine_state_hash_should_change_with_the_game_state_hash() {
+    void engine_state_hash_changes_with_the_state_of_the_game_system() {
         Game game = Game.create(null, createMap(), 1);
-        long engineHash = game.getEngineGame().computeStateHash();
-        long gameHash = game.computeStateHash();
+        long hash = game.getEngineGame().computeStateHash();
 
         game.incrementTurnCount();
 
-        Assertions.assertNotEquals(gameHash, game.computeStateHash());
-        Assertions.assertNotEquals(engineHash, game.getEngineGame().computeStateHash());
+        Assertions.assertNotEquals(hash, game.getEngineGame().computeStateHash());
+    }
+
+    @Test
+    void engine_state_hash_changes_with_the_state_of_a_data_owning_system() {
+        Game game = Game.create(null, createMap(), 1);
+        long hash = game.getEngineGame().computeStateHash();
+
+        game.getGameContext().setLastErrorBytes(new byte[]{1});
+
+        Assertions.assertNotEquals(hash, game.getEngineGame().computeStateHash());
     }
 
     @Test

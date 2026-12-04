@@ -6,8 +6,8 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Represents an SC:R entity that the flingy motion moves, a unit or a bullet: its position is the engine position of the entity and its
- * motion state is its {@link FlingyMotion}. The accessors read and write the motion state; an entity whose native fields are narrower
- * overrides the setters and narrows the value.
+ * motion state is the row of its entity index in the flingy motion columns of its pool ({@link FlingyMotion}). The accessors read and write
+ * the motion state; an entity whose native fields are narrower overrides the setters and narrows the value.
  */
 public interface FlingyEntity {
     /**
@@ -29,7 +29,12 @@ public interface FlingyEntity {
     void setPosition(int positionX, int positionY);
 
     /**
-     * @return the motion state of the entity
+     * @return the entity index, the row of the entity in the flingy motion columns of its pool
+     */
+    int getIndex();
+
+    /**
+     * @return the flingy motion columns of the entity's pool
      */
     @NotNull FlingyMotion getFlingyMotion();
 
@@ -37,23 +42,23 @@ public interface FlingyEntity {
      * @return the motion profile that drives the object's motion, or {@code null} for none
      */
     default @Nullable MotionProfile getMotionProfile() {
-        return this.getFlingyMotion().getMotionProfile();
+        return this.getFlingyMotion().getMotionProfile(this.getIndex());
     }
 
     /**
-     * Sets the motion profile that drives the object's motion.
+     * Sets the motion profile that drives the object's motion to the profile of a {@code flingy.dat} entry.
      *
-     * @param motionProfile the motion profile, or {@code null} for none
+     * @param entry the {@code flingy.dat} entry; any other value sets no motion profile
      */
-    default void setMotionProfile(@Nullable MotionProfile motionProfile) {
-        this.getFlingyMotion().setMotionProfile(motionProfile);
+    default void setMotionProfileEntry(int entry) {
+        this.getFlingyMotion().setMotionProfileEntry(this.getIndex(), entry);
     }
 
     /**
      * @return the movement control of the motion
      */
     default int getMovementControl() {
-        return this.getFlingyMotion().getMovementControl();
+        return this.getFlingyMotion().getMovementControl(this.getIndex());
     }
 
     /**
@@ -62,14 +67,14 @@ public interface FlingyEntity {
      * @param movementControl the movement control
      */
     default void setMovementControl(int movementControl) {
-        this.getFlingyMotion().setMovementControl(movementControl);
+        this.getFlingyMotion().setMovementControl(this.getIndex(), movementControl);
     }
 
     /**
      * @return the movement flags ({@link FlingyMovementFlags})
      */
     default int getMovementFlags() {
-        return this.getFlingyMotion().getMovementFlags();
+        return this.getFlingyMotion().getMovementFlags(this.getIndex());
     }
 
     /**
@@ -78,14 +83,14 @@ public interface FlingyEntity {
      * @param movementFlags the movement flags
      */
     default void setMovementFlags(int movementFlags) {
-        this.getFlingyMotion().setMovementFlags(movementFlags);
+        this.getFlingyMotion().setMovementFlags(this.getIndex(), movementFlags);
     }
 
     /**
      * @return the direction the object faces, in direction steps clockwise from up
      */
     default int getHeading() {
-        return this.getFlingyMotion().getHeading();
+        return this.getFlingyMotion().getHeading(this.getIndex());
     }
 
     /**
@@ -94,14 +99,14 @@ public interface FlingyEntity {
      * @param heading the direction
      */
     default void setHeading(int heading) {
-        this.getFlingyMotion().setHeading(heading);
+        this.getFlingyMotion().setHeading(this.getIndex(), heading);
     }
 
     /**
      * @return the direction the object turns to
      */
     default int getTargetHeading() {
-        return this.getFlingyMotion().getTargetHeading();
+        return this.getFlingyMotion().getTargetHeading(this.getIndex());
     }
 
     /**
@@ -110,14 +115,14 @@ public interface FlingyEntity {
      * @param targetHeading the direction
      */
     default void setTargetHeading(int targetHeading) {
-        this.getFlingyMotion().setTargetHeading(targetHeading);
+        this.getFlingyMotion().setTargetHeading(this.getIndex(), targetHeading);
     }
 
     /**
      * @return the turn rate in direction steps per tick
      */
     default int getTurnRate() {
-        return this.getFlingyMotion().getTurnRate();
+        return this.getFlingyMotion().getTurnRate(this.getIndex());
     }
 
     /**
@@ -126,14 +131,14 @@ public interface FlingyEntity {
      * @param turnRate the turn rate
      */
     default void setTurnRate(int turnRate) {
-        this.getFlingyMotion().setTurnRate(turnRate);
+        this.getFlingyMotion().setTurnRate(this.getIndex(), turnRate);
     }
 
     /**
      * @return the direction the object moves in
      */
     default int getMovementDirection() {
-        return this.getFlingyMotion().getMovementDirection();
+        return this.getFlingyMotion().getMovementDirection(this.getIndex());
     }
 
     /**
@@ -142,14 +147,14 @@ public interface FlingyEntity {
      * @param movementDirection the direction
      */
     default void setMovementDirection(int movementDirection) {
-        this.getFlingyMotion().setMovementDirection(movementDirection);
+        this.getFlingyMotion().setMovementDirection(this.getIndex(), movementDirection);
     }
 
     /**
      * @return the direction toward the current waypoint
      */
     default int getDesiredMovementDirection() {
-        return this.getFlingyMotion().getDesiredMovementDirection();
+        return this.getFlingyMotion().getDesiredMovementDirection(this.getIndex());
     }
 
     /**
@@ -158,14 +163,14 @@ public interface FlingyEntity {
      * @param desiredMovementDirection the direction
      */
     default void setDesiredMovementDirection(int desiredMovementDirection) {
-        this.getFlingyMotion().setDesiredMovementDirection(desiredMovementDirection);
+        this.getFlingyMotion().setDesiredMovementDirection(this.getIndex(), desiredMovementDirection);
     }
 
     /**
      * @return the top speed, fixed-point with eight fraction bits
      */
     default int getTopSpeed() {
-        return this.getFlingyMotion().getTopSpeed();
+        return this.getFlingyMotion().getTopSpeed(this.getIndex());
     }
 
     /**
@@ -174,14 +179,14 @@ public interface FlingyEntity {
      * @param topSpeed the top speed, fixed-point with eight fraction bits
      */
     default void setTopSpeed(int topSpeed) {
-        this.getFlingyMotion().setTopSpeed(topSpeed);
+        this.getFlingyMotion().setTopSpeed(this.getIndex(), topSpeed);
     }
 
     /**
      * @return the current speed, fixed-point with eight fraction bits
      */
     default int getCurrentSpeed() {
-        return this.getFlingyMotion().getCurrentSpeed();
+        return this.getFlingyMotion().getCurrentSpeed(this.getIndex());
     }
 
     /**
@@ -190,14 +195,14 @@ public interface FlingyEntity {
      * @param currentSpeed the speed, fixed-point with eight fraction bits
      */
     default void setCurrentSpeed(int currentSpeed) {
-        this.getFlingyMotion().setCurrentSpeed(currentSpeed);
+        this.getFlingyMotion().setCurrentSpeed(this.getIndex(), currentSpeed);
     }
 
     /**
      * @return the speed the motion accelerates to, fixed-point with eight fraction bits
      */
     default int getNextSpeed() {
-        return this.getFlingyMotion().getNextSpeed();
+        return this.getFlingyMotion().getNextSpeed(this.getIndex());
     }
 
     /**
@@ -206,14 +211,14 @@ public interface FlingyEntity {
      * @param nextSpeed the speed, fixed-point with eight fraction bits
      */
     default void setNextSpeed(int nextSpeed) {
-        this.getFlingyMotion().setNextSpeed(nextSpeed);
+        this.getFlingyMotion().setNextSpeed(this.getIndex(), nextSpeed);
     }
 
     /**
      * @return the acceleration per tick, fixed-point with eight fraction bits
      */
     default int getAcceleration() {
-        return this.getFlingyMotion().getAcceleration();
+        return this.getFlingyMotion().getAcceleration(this.getIndex());
     }
 
     /**
@@ -222,14 +227,14 @@ public interface FlingyEntity {
      * @param acceleration the acceleration, fixed-point with eight fraction bits
      */
     default void setAcceleration(int acceleration) {
-        this.getFlingyMotion().setAcceleration(acceleration);
+        this.getFlingyMotion().setAcceleration(this.getIndex(), acceleration);
     }
 
     /**
      * @return the horizontal velocity, fixed-point with eight fraction bits
      */
     default int getVelocityX() {
-        return this.getFlingyMotion().getVelocityX();
+        return this.getFlingyMotion().getVelocityX(this.getIndex());
     }
 
     /**
@@ -238,14 +243,14 @@ public interface FlingyEntity {
      * @param velocityX the velocity, fixed-point with eight fraction bits
      */
     default void setVelocityX(int velocityX) {
-        this.getFlingyMotion().setVelocityX(velocityX);
+        this.getFlingyMotion().setVelocityX(this.getIndex(), velocityX);
     }
 
     /**
      * @return the vertical velocity, fixed-point with eight fraction bits
      */
     default int getVelocityY() {
-        return this.getFlingyMotion().getVelocityY();
+        return this.getFlingyMotion().getVelocityY(this.getIndex());
     }
 
     /**
@@ -254,14 +259,14 @@ public interface FlingyEntity {
      * @param velocityY the velocity, fixed-point with eight fraction bits
      */
     default void setVelocityY(int velocityY) {
-        this.getFlingyMotion().setVelocityY(velocityY);
+        this.getFlingyMotion().setVelocityY(this.getIndex(), velocityY);
     }
 
     /**
      * @return the horizontal position, fixed-point with eight fraction bits
      */
     default int getFixedPositionX() {
-        return this.getFlingyMotion().getFixedPositionX();
+        return this.getFlingyMotion().getFixedPositionX(this.getIndex());
     }
 
     /**
@@ -270,14 +275,14 @@ public interface FlingyEntity {
      * @param fixedPositionX the fixed-point position
      */
     default void setFixedPositionX(int fixedPositionX) {
-        this.getFlingyMotion().setFixedPositionX(fixedPositionX);
+        this.getFlingyMotion().setFixedPositionX(this.getIndex(), fixedPositionX);
     }
 
     /**
      * @return the vertical position, fixed-point with eight fraction bits
      */
     default int getFixedPositionY() {
-        return this.getFlingyMotion().getFixedPositionY();
+        return this.getFlingyMotion().getFixedPositionY(this.getIndex());
     }
 
     /**
@@ -286,14 +291,14 @@ public interface FlingyEntity {
      * @param fixedPositionY the fixed-point position
      */
     default void setFixedPositionY(int fixedPositionY) {
-        this.getFlingyMotion().setFixedPositionY(fixedPositionY);
+        this.getFlingyMotion().setFixedPositionY(this.getIndex(), fixedPositionY);
     }
 
     /**
      * @return the horizontal map position of the movement destination
      */
     default int getMovementDestinationX() {
-        return this.getFlingyMotion().getMovementDestinationX();
+        return this.getFlingyMotion().getMovementDestinationX(this.getIndex());
     }
 
     /**
@@ -302,14 +307,14 @@ public interface FlingyEntity {
      * @param movementDestinationX the position
      */
     default void setMovementDestinationX(int movementDestinationX) {
-        this.getFlingyMotion().setMovementDestinationX(movementDestinationX);
+        this.getFlingyMotion().setMovementDestinationX(this.getIndex(), movementDestinationX);
     }
 
     /**
      * @return the vertical map position of the movement destination
      */
     default int getMovementDestinationY() {
-        return this.getFlingyMotion().getMovementDestinationY();
+        return this.getFlingyMotion().getMovementDestinationY(this.getIndex());
     }
 
     /**
@@ -318,14 +323,14 @@ public interface FlingyEntity {
      * @param movementDestinationY the position
      */
     default void setMovementDestinationY(int movementDestinationY) {
-        this.getFlingyMotion().setMovementDestinationY(movementDestinationY);
+        this.getFlingyMotion().setMovementDestinationY(this.getIndex(), movementDestinationY);
     }
 
     /**
      * @return the horizontal map position of the current waypoint
      */
     default int getMovementWaypointX() {
-        return this.getFlingyMotion().getMovementWaypointX();
+        return this.getFlingyMotion().getMovementWaypointX(this.getIndex());
     }
 
     /**
@@ -334,14 +339,14 @@ public interface FlingyEntity {
      * @param movementWaypointX the position
      */
     default void setMovementWaypointX(int movementWaypointX) {
-        this.getFlingyMotion().setMovementWaypointX(movementWaypointX);
+        this.getFlingyMotion().setMovementWaypointX(this.getIndex(), movementWaypointX);
     }
 
     /**
      * @return the vertical map position of the current waypoint
      */
     default int getMovementWaypointY() {
-        return this.getFlingyMotion().getMovementWaypointY();
+        return this.getFlingyMotion().getMovementWaypointY(this.getIndex());
     }
 
     /**
@@ -350,14 +355,14 @@ public interface FlingyEntity {
      * @param movementWaypointY the position
      */
     default void setMovementWaypointY(int movementWaypointY) {
-        this.getFlingyMotion().setMovementWaypointY(movementWaypointY);
+        this.getFlingyMotion().setMovementWaypointY(this.getIndex(), movementWaypointY);
     }
 
     /**
      * @return the horizontal map position the object turns to when it stands on its waypoint
      */
     default int getDirectionTargetX() {
-        return this.getFlingyMotion().getDirectionTargetX();
+        return this.getFlingyMotion().getDirectionTargetX(this.getIndex());
     }
 
     /**
@@ -366,14 +371,14 @@ public interface FlingyEntity {
      * @param directionTargetX the position
      */
     default void setDirectionTargetX(int directionTargetX) {
-        this.getFlingyMotion().setDirectionTargetX(directionTargetX);
+        this.getFlingyMotion().setDirectionTargetX(this.getIndex(), directionTargetX);
     }
 
     /**
      * @return the vertical map position the object turns to when it stands on its waypoint
      */
     default int getDirectionTargetY() {
-        return this.getFlingyMotion().getDirectionTargetY();
+        return this.getFlingyMotion().getDirectionTargetY(this.getIndex());
     }
 
     /**
@@ -382,13 +387,13 @@ public interface FlingyEntity {
      * @param directionTargetY the position
      */
     default void setDirectionTargetY(int directionTargetY) {
-        this.getFlingyMotion().setDirectionTargetY(directionTargetY);
+        this.getFlingyMotion().setDirectionTargetY(this.getIndex(), directionTargetY);
     }
 
     /**
      * Resets every motion field to its initial value: no motion profile, every direction, speed, flag and coordinate {@code 0}.
      */
     default void resetMotion() {
-        this.getFlingyMotion().reset();
+        this.getFlingyMotion().reset(this.getIndex());
     }
 }

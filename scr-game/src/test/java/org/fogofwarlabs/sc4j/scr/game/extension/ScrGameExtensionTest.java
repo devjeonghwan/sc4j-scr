@@ -59,11 +59,11 @@ final class ScrGameExtensionTest {
         runtime.start(0, 0);
 
         new ReplayRunScenario(runtime, GameSpeed.FASTEST_DURATION, frame -> {
-            hashes.add(game.computeStateHash());
+            hashes.add(game.getEngineGame().computeStateHash());
             live.exchangeTurn(frame);
         }).runTo(FRAMES);
 
-        hashes.add(game.computeStateHash());
+        hashes.add(game.getEngineGame().computeStateHash());
 
         return hashes;
     }

@@ -257,6 +257,10 @@ public final class ProjectilePhase {
          * The links of both bullet lists, by slot position (bullet index {@code + 1}).
          */
         private final @NotNull SlotList links;
+        /**
+         * The flingy motion columns of the pool, which every bullet of the pool is bound to ({@link Bullet#getFlingyMotion()}).
+         */
+        private final @NotNull FlingyMotion flingyMotion;
 
         /**
          * Whether the empty active lists were established before the first frame.
@@ -302,7 +306,7 @@ public final class ProjectilePhase {
          *
          * @param allocator the allocator of the empty pool, for example the game's ({@link Game#findBulletAllocator()})
          * @param capacity  the effective bullet limit
-         * @throws IllegalArgumentException if {@code capacity} is not positive
+         * @throws IllegalArgumentException if {@code capacity} is not positive or the pool lacks a flingy motion column
          * @throws IllegalStateException    if the pool is not empty or its policy is not the native bullet policy
          */
         public Context(@NotNull EntityAllocator<Projectile> allocator, int capacity) {
@@ -318,10 +322,12 @@ public final class ProjectilePhase {
 
             this.nativeCapacity = capacity;
 
-            this.allocator = allocator;
-            this.pool      = bulletPool;
-            this.links     = policy.getLinks();
+            this.allocator    = allocator;
+            this.pool         = bulletPool;
+            this.links        = policy.getLinks();
+            this.flingyMotion = new FlingyMotion(bulletPool);
 
+            bulletPool.addCapacityListener((pool, previousCapacity) -> this.bindMotion(previousCapacity));
             allocator.grow(capacity);
 
             this.emptyListsInitialized = false;
@@ -442,6 +448,18 @@ public final class ProjectilePhase {
             this.allocator.grow(first + count + 1);
 
             return first;
+        }
+
+        /**
+         * Binds the bullets of the pool from an index on to the flingy motion columns of the pool. The capacity listener of the context calls it
+         * after every change of the pool's capacity, a growth or a snapshot restore, with the capacity before the change.
+         *
+         * @param first the index of the first bullet to bind
+         */
+        private void bindMotion(int first) {
+            for (int index = first; index < this.pool.getCapacity(); index++) {
+                this.getBullet(index).bindMotion(this.flingyMotion);
+            }
         }
 
         /**
@@ -734,7 +752,11 @@ public final class ProjectilePhase {
         int nearTargetIndex;
 
         int flingyType;
-        private final @NotNull FlingyMotion flingyMotion;
+        /**
+         * The flingy motion columns of the bullet's pool, bound by the projectile storage of the pool when the pool creates the bullet
+         * ({@link Context}).
+         */
+        private @Nullable FlingyMotion flingyMotion;
 
         Bullet(int index) {
             super(index);
@@ -761,7 +783,7 @@ public final class ProjectilePhase {
             this.nearTargetIndex      = 0;
 
             this.flingyType   = 0;
-            this.flingyMotion = new FlingyMotion();
+            this.flingyMotion = null;
         }
 
         /**
@@ -790,7 +812,7 @@ public final class ProjectilePhase {
             this.nearTargetIndex      = 0;
 
             this.flingyType = 0;
-            this.flingyMotion.reset();
+            this.resetMotion();
         }
 
         /**
@@ -925,11 +947,27 @@ public final class ProjectilePhase {
         }
 
         /**
-         * @return the flingy motion state of the bullet
+         * @return the flingy motion columns of the entity's pool
+         * @throws IllegalStateException if the bullet is not in a projectile storage
          */
         @Override
         public @NotNull FlingyMotion getFlingyMotion() {
-            return this.flingyMotion;
+            FlingyMotion motion = this.flingyMotion;
+
+            if (motion == null) {
+                throw Exceptions.newIllegalStateException("The bullet {0} is not in a projectile storage.", this.getIndex());
+            }
+
+            return motion;
+        }
+
+        /**
+         * Binds the bullet to the flingy motion columns of its pool.
+         *
+         * @param flingyMotion the flingy motion columns of the bullet's pool
+         */
+        void bindMotion(@NotNull FlingyMotion flingyMotion) {
+            this.flingyMotion = flingyMotion;
         }
 
         /**

@@ -154,7 +154,11 @@ final class TriggerUnitActionsTest {
 
                 Assertions.assertNotNull(actions.createUnit(ScrUnitIds.TERRAN_MARINE, MARINE_X, MARINE_Y, RunningGameScenario.HUMAN,
                                                             RunningGameScenario.INSTRUCTION_LIMIT));
+
+                long hash = game.getEngineGame().computeStateHash();
+
                 Assertions.assertTrue(actions.findCreatePosition(ScrUnitIds.TERRAN_MARINE, MARINE_X, MARINE_Y, RunningGameScenario.HUMAN, position));
+                Assertions.assertEquals(hash, game.getEngineGame().computeStateHash(), "the search changes no game state");
 
                 Unit second = actions.createUnit(ScrUnitIds.TERRAN_MARINE, MARINE_X, MARINE_Y, RunningGameScenario.HUMAN,
                                                  RunningGameScenario.INSTRUCTION_LIMIT);

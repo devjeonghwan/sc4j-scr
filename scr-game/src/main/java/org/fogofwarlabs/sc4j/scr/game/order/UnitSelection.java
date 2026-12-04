@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.game.order;
 
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.SelectionRequest;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
@@ -184,7 +185,7 @@ public final class UnitSelection {
 
     private static long mix(long hash, int @NotNull [] values) {
         for (int value : values) {
-            hash = (hash ^ Integer.toUnsignedLong(value)) * Game.STATE_HASH_PRIME;
+            hash = (hash ^ Integer.toUnsignedLong(value)) * StateHash.PRIME;
         }
 
         return hash;
@@ -773,14 +774,14 @@ public final class UnitSelection {
      * @return the diagnostic hash
      */
     public long computeStateHash() {
-        long hash = Game.STATE_HASH_OFFSET_BASIS;
+        long hash = StateHash.OFFSET_BASIS;
 
-        hash = (hash ^ this.unitPool.getCapacity()) * Game.STATE_HASH_PRIME;
-        hash = (hash ^ (this.scopeAccountingEnabled ? 1 : 0)) * Game.STATE_HASH_PRIME;
-        hash = (hash ^ this.teamSize) * Game.STATE_HASH_PRIME;
+        hash = (hash ^ this.unitPool.getCapacity()) * StateHash.PRIME;
+        hash = (hash ^ (this.scopeAccountingEnabled ? 1 : 0)) * StateHash.PRIME;
+        hash = (hash ^ this.teamSize) * StateHash.PRIME;
 
         if (this.statistics != null) {
-            hash = (hash ^ Integer.toUnsignedLong(this.statistics.computeStateHash(1))) * Game.STATE_HASH_PRIME;
+            hash = (hash ^ Integer.toUnsignedLong(this.statistics.computeStateHash(1))) * StateHash.PRIME;
         }
 
         for (int[] selection : this.selections) {
@@ -797,7 +798,7 @@ public final class UnitSelection {
 
         for (int playerIndex = 0; playerIndex < PlayerTable.PLAYABLE_PLAYER_SLOTS; playerIndex++) {
             for (int groupIndex = 0; groupIndex < CONTROL_GROUP_COUNT; groupIndex++) {
-                hash = (hash ^ this.countRecordHandles(playerIndex * RECORDS_PER_PLAYER + groupIndex)) * Game.STATE_HASH_PRIME;
+                hash = (hash ^ this.countRecordHandles(playerIndex * RECORDS_PER_PLAYER + groupIndex)) * StateHash.PRIME;
             }
         }
 
@@ -812,8 +813,8 @@ public final class UnitSelection {
         hash = mix(hash, this.scopeChanges);
 
         for (int playerIndex = 0; playerIndex < PlayerTable.PLAYABLE_PLAYER_SLOTS; playerIndex++) {
-            hash = (hash ^ Float.floatToRawIntBits(this.scopeFloatTotals[playerIndex])) * Game.STATE_HASH_PRIME;
-            hash = (hash ^ Float.floatToRawIntBits(this.scopeFloatChanges[playerIndex])) * Game.STATE_HASH_PRIME;
+            hash = (hash ^ Float.floatToRawIntBits(this.scopeFloatTotals[playerIndex])) * StateHash.PRIME;
+            hash = (hash ^ Float.floatToRawIntBits(this.scopeFloatChanges[playerIndex])) * StateHash.PRIME;
         }
 
         return hash;

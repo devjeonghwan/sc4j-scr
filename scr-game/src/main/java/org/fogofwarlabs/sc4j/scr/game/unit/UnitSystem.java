@@ -3,22 +3,38 @@ package org.fogofwarlabs.sc4j.scr.game.unit;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
+import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
+import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
+import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
+import org.fogofwarlabs.sc4j.scr.game.order.OrderPool;
+import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
+import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.unit.finder.SearchCounter;
 import org.fogofwarlabs.sc4j.scr.game.unit.finder.UnitSpatialIndex;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Owns the unit storage of one game: the unit pool, the unit finder (spatial index) with the host's search counter, the
- * unit registry and the creation inputs of the current phase.
+ * Owns the unit storage of one game: the unit pool, the unit finder (spatial index) with the host's search counter and the creation inputs of
+ * the current phase.
  * <p>
  * The pool of a game is its engine unit pool ({@link UnitPoolLayout}); it is returned once its native capacity is established: by the setup's
  * unit limit, or by world initialization ({@link #initializeUnitPool}). The finder is created by world initialization and stays
  * {@code null} until then.
+ * <p>
+ * The SC:R game creates its unit system with itself, and the engine game registers that instance under {@link #KEY}, so the engine state hash
+ * mixes the unit state through this system.
  */
-public final class UnitSystem {
+public final class UnitSystem implements GameSystem, StateHashContributor {
+    /**
+     * The key of the unit system of an SC:R game.
+     */
+    public static final @NotNull SystemKey<UnitSystem> KEY = SystemKey.of("scr-units", UnitSystem.class);
+
     private @Nullable UnitPool unitPool;
     /**
      * The unit pool over the engine unit pool of the game, before its native capacity may be established; {@code null} outside an engine game.
@@ -31,7 +47,6 @@ public final class UnitSystem {
      */
     private @NotNull SearchCounter unitFinderSearchCounter;
 
-    private @Nullable UnitRegistry unitRegistry;
     private @Nullable UnitCreationContext unitCreationContext;
     /**
      * The players of the game by slot index ({@link #setPlayers}), which the pool resolves the engine owners from.
@@ -49,7 +64,6 @@ public final class UnitSystem {
         this.unitSpatialIndex        = null;
         this.unitFinderSearchCounter = unitFinderSearchCounter;
 
-        this.unitRegistry        = null;
         this.unitCreationContext = null;
         this.players             = new Player[0];
     }
@@ -121,43 +135,6 @@ public final class UnitSystem {
     }
 
     /**
-     * @return the established registry context, or {@code null} before its initialization
-     */
-    public @Nullable UnitRegistry getUnitRegistry() {
-        return this.unitRegistry;
-    }
-
-    /**
-     * Returns the unit registry of an initialized world.
-     *
-     * @return the unit registry
-     * @throws UnsupportedOperationException if the unit registry is not initialized
-     */
-    public @NotNull UnitRegistry requireUnitRegistry() {
-        UnitRegistry unitRegistry = this.unitRegistry;
-
-        if (unitRegistry == null) {
-            throw Exceptions.newUnsupportedOperationException("The unit registry is not initialized.");
-        }
-
-        return unitRegistry;
-    }
-
-    /**
-     * Sets the registry before owner population.
-     *
-     * @param registry the established registry context
-     * @throws IllegalStateException if a registry context is already installed
-     */
-    public void setUnitRegistry(@NotNull UnitRegistry registry) {
-        if (this.unitRegistry != null) {
-            throw Exceptions.newIllegalStateException("Native registry storage is already initialized.");
-        }
-
-        this.unitRegistry = registry;
-    }
-
-    /**
      * @return the established unit-creation inputs for the current phase, or {@code null} if unknown
      */
     public @Nullable UnitCreationContext getUnitCreationContext() {
@@ -189,6 +166,24 @@ public final class UnitSystem {
         this.unitCreationContext = context;
     }
 
+
+    /**
+     * Resolves what this system uses from the game. Called once, after every system exists.
+     * <p>
+     * Hands the players of the engine game to this system and its unit pool, the engine owners of the native owner BYTEs ({@link #setPlayers}).
+     *
+     * @param game the game
+     */
+    @Override
+    public void attach(@NotNull Game game) {
+        Player[] gamePlayers = new Player[game.getPlayerCount()];
+
+        for (int index = 0; index < gamePlayers.length; index++) {
+            gamePlayers[index] = game.getPlayer(index);
+        }
+
+        this.setPlayers(gamePlayers);
+    }
 
     /**
      * Sets the players of the game, the engine owners of the native owner BYTEs, on this system and its unit pool.
@@ -245,7 +240,7 @@ public final class UnitSystem {
     /**
      * Creates the unit pool over the engine unit pool of the game before that pool exists ({@link UnitPoolLayout}).
      *
-     * @param slotCapacity the capacity of the engine unit pool
+     * @param slotCapacity the unit slots of the engine unit pool, which has one slot more for the stand-in unit ({@link UnitPool#getEngineCapacity(int)})
      * @param established  whether the slot capacity is the native capacity, which a setup's unit limit establishes; otherwise world
      *                     initialization establishes it ({@link #initializeUnitPool})
      * @return the created pool, not bound to its slots yet
@@ -297,5 +292,117 @@ public final class UnitSystem {
         this.unitSpatialIndex = new UnitSpatialIndex(this.unitPool, this.unitFinderSearchCounter);
 
         this.unitSpatialIndex.initializeQueryBounds(units);
+    }
+
+    /**
+     * Mixes this part of the simulation state into the hash.
+     * <p>
+     * Mixes whether the unit finder is created, its query bounds, its sorted edges and its flying unit counts, then whether the unit pool is
+     * initialized, its lists and the slot state, hashed fields ({@link Unit#computeStateHash}) and links of every slot, then whether the creation
+     * inputs of the current phase are established and their state ({@link UnitCreationContext#computeStateHash}).
+     *
+     * @param hash the hash being computed
+     */
+    @Override
+    public void contributeStateHash(@NotNull StateHash hash) {
+        this.contributeSpatialIndexHash(hash);
+        this.contributeUnitPoolHash(hash);
+
+        UnitCreationContext creationContext = this.unitCreationContext;
+
+        hash.mixBoolean(creationContext != null);
+
+        if (creationContext != null) {
+            hash.mix(creationContext.computeStateHash(0));
+        }
+    }
+
+    private void contributeSpatialIndexHash(@NotNull StateHash hash) {
+        UnitSpatialIndex spatialIndex = this.unitSpatialIndex;
+
+        hash.mixBoolean(spatialIndex != null);
+
+        if (spatialIndex == null) {
+            return;
+        }
+
+        hash.mixBoolean(spatialIndex.hasQueryBounds());
+        hash.mix(spatialIndex.getMinimumQueryDimension(true));
+        hash.mix(spatialIndex.getMinimumQueryDimension(false));
+        hash.mix(spatialIndex.getCount());
+
+        for (int edgeIndex = 0; edgeIndex < spatialIndex.getCount(); edgeIndex++) {
+            hash.mix(spatialIndex.getUnitIndex(true, edgeIndex));
+            hash.mix(spatialIndex.getCoordinate(true, edgeIndex));
+            hash.mix(spatialIndex.getUnitIndex(false, edgeIndex));
+            hash.mix(spatialIndex.getCoordinate(false, edgeIndex));
+        }
+
+        byte[] flyingCounts = spatialIndex.getFlyingUnitCounts();
+
+        hash.mix(flyingCounts == null ? -1 : flyingCounts.length);
+
+        if (flyingCounts != null) {
+            for (byte count : flyingCounts) {
+                hash.mix(Byte.toUnsignedInt(count));
+            }
+        }
+    }
+
+    private void contributeUnitPoolHash(@NotNull StateHash hash) {
+        UnitPool pool = this.unitPool;
+
+        hash.mixBoolean(pool != null);
+
+        if (pool == null) {
+            return;
+        }
+
+        hash.mix(pool.getCapacity());
+        hash.mix(pool.getFirstFreeIndex());
+        hash.mix(pool.getAllocatedCount());
+        hash.mix(pool.getFirstCreatedIndex(false));
+        hash.mix(pool.getFirstCreatedIndex(true));
+        hash.mix(pool.getFirstDeadIndex());
+        hash.mix(pool.getLastDeadIndex());
+        hash.mix(pool.getLastCreatedIndex(false));
+        hash.mix(pool.getLastCreatedIndex(true));
+
+        for (int owner = 0; owner < PlayerTable.PLAYER_SLOTS; owner++) {
+            hash.mix(pool.getFirstOwnerIndex(owner));
+        }
+
+        for (int poolIndex = 1; poolIndex <= pool.getCapacity(); poolIndex++) {
+            Unit unit = pool.getUnit(poolIndex);
+
+            hash.mix(pool.getGeneration(poolIndex));
+            hash.mix(pool.getNextFreeIndex(poolIndex));
+            hash.mix(pool.getPreviousOwnerIndex(poolIndex));
+            hash.mix(pool.getNextOwnerIndex(poolIndex));
+            hash.mix(pool.getCreationTag(poolIndex));
+            hash.mix(pool.getPreviousCreatedIndex(poolIndex));
+            hash.mix(pool.getNextCreatedIndex(poolIndex));
+            hash.mixBoolean(pool.isAllocated(poolIndex));
+            hash.mixLong(unit.computeStateHash(0));
+
+            Sprite sprite = unit.getSpriteOrNull();
+            Unit subunit = unit.getSubunit();
+
+            hash.mix(sprite == null ? -1 : sprite.getPoolIndex());
+            hash.mix(subunit == null ? 0 : subunit.getIndex());
+
+            Unit targetUnit = unit.getOrderTargetUnit();
+            Unit parentUnit = unit.getParentUnit();
+            Unit movementTargetUnit = unit.getMovementTargetUnit();
+            OrderPool.Order firstOrder = unit.getFirstOrder();
+            OrderPool.Order lastOrder = unit.getLastOrder();
+
+            hash.mix(targetUnit == null ? 0 : targetUnit.getIndex());
+            hash.mix(parentUnit == null ? 0 : parentUnit.getIndex());
+            hash.mix(movementTargetUnit == null ? 0 : movementTargetUnit.getIndex());
+            hash.mix(unit.getPathIndex());
+            hash.mix(firstOrder == null ? -1 : firstOrder.getPoolIndex());
+            hash.mix(lastOrder == null ? -1 : lastOrder.getPoolIndex());
+        }
     }
 }

@@ -742,11 +742,11 @@ final class ClientSessionTest {
             Assertions.assertSame(pendingCommand, session.getPendingCommand());
             Assertions.assertTrue(session.getStatus().contains("completed frame 1, state frame 2"));
 
-            long interruptedHash = runningState.computeStateHash();
+            long interruptedHash = runningState.getEngineGame().computeStateHash();
             String interruptionStatus = session.getStatus();
 
             Assertions.assertFalse(session.stepFrame());
-            Assertions.assertEquals(interruptedHash, runningState.computeStateHash());
+            Assertions.assertEquals(interruptedHash, runningState.getEngineGame().computeStateHash());
             Assertions.assertEquals(interruptionStatus, session.getStatus());
 
             ClientCamera camera = session.getCamera();
@@ -835,7 +835,7 @@ final class ClientSessionTest {
     void session_retains_inputs_without_executing_uninitialized_world() throws IOException {
         for (int commandType : new int[]{KEEP_ALIVE_COMMAND_TYPE, PAUSE_COMMAND_TYPE}) {
             try (ClientSession session = this.loadSession(commandType, COMMAND_FRAME)) {
-                long initialHash = session.getGame().computeStateHash();
+                long initialHash = session.getGame().getEngineGame().computeStateHash();
                 GameLoader.InitializationRequest request = session.getInitializationRequests().getFirst();
 
                 Assertions.assertEquals(GameLoader.InitializationRoute.UNIT_RECORD, request.getRoute());
@@ -849,12 +849,12 @@ final class ClientSessionTest {
                 Assertions.assertFalse(session.stepFrame());
                 Assertions.assertEquals(0, session.getGame().getCurrentFrame());
                 Assertions.assertEquals(0, session.getGame().getCommandDispatchMarkerCount());
-                Assertions.assertEquals(initialHash, session.getGame().computeStateHash());
+                Assertions.assertEquals(initialHash, session.getGame().getEngineGame().computeStateHash());
                 Assertions.assertTrue(session.getStatus().contains("world initialization"));
 
                 session.reset();
 
-                Assertions.assertEquals(initialHash, session.getGame().computeStateHash());
+                Assertions.assertEquals(initialHash, session.getGame().getEngineGame().computeStateHash());
                 Assertions.assertSame(request, session.getInitializationRequests().getFirst());
             }
         }
@@ -863,14 +863,14 @@ final class ClientSessionTest {
     @Test
     void session_blocks_every_step_when_parser_skipped_command_block() throws IOException {
         try (ClientSession session = this.loadSession(UNKNOWN_COMMAND_TYPE, SKIPPED_COMMAND_FRAME)) {
-            long initialHash = session.getGame().computeStateHash();
+            long initialHash = session.getGame().getEngineGame().computeStateHash();
 
             Assertions.assertEquals(1, session.getReplay().getUnknownTypeCount());
             Assertions.assertNull(session.getPendingCommand());
             Assertions.assertNull(session.getPendingSelection());
             Assertions.assertFalse(session.canStep());
             Assertions.assertFalse(session.stepFrame());
-            Assertions.assertEquals(initialHash, session.getGame().computeStateHash());
+            Assertions.assertEquals(initialHash, session.getGame().getEngineGame().computeStateHash());
             Assertions.assertTrue(session.getStatus().contains("inspection only"));
         }
     }
@@ -878,7 +878,7 @@ final class ClientSessionTest {
     @Test
     void selection_and_camera_do_not_change_simulation_state() throws IOException {
         try (ClientSession session = this.loadSession(PAUSE_COMMAND_TYPE, 0)) {
-            long initialHash = session.getGame().computeStateHash();
+            long initialHash = session.getGame().getEngineGame().computeStateHash();
 
             session.getCamera().setViewportSize(INSPECTION_VIEWPORT_SIZE, INSPECTION_VIEWPORT_SIZE);
             session.getCamera().centerOn(SYNTHETIC_UNIT_POSITION, SYNTHETIC_UNIT_POSITION);
@@ -898,7 +898,7 @@ final class ClientSessionTest {
             session.clearSelection();
 
             Assertions.assertNull(session.getSelectedPlacement());
-            Assertions.assertEquals(initialHash, session.getGame().computeStateHash());
+            Assertions.assertEquals(initialHash, session.getGame().getEngineGame().computeStateHash());
         }
     }
 
@@ -923,7 +923,7 @@ final class ClientSessionTest {
                                    .put((byte) SELECTION_HANDLE_COUNT).putInt(MAXIMUM_HANDLE).putInt(HIGH_BIT_HANDLE).array();
 
         try (ClientSession session = this.loadSession(SELECT_121_COMMAND_TYPE, COMMAND_FRAME, OTHER_ISSUER, payload)) {
-            long initialHash = session.getGame().computeStateHash();
+            long initialHash = session.getGame().getEngineGame().computeStateHash();
             ReplayCommand command = session.getPendingCommand();
             ReplaySelectionCommand selection = session.getPendingSelection();
 
@@ -941,14 +941,14 @@ final class ClientSessionTest {
             Assertions.assertFalse(session.getReplay().getLimits().hasExplicitSection());
             Assertions.assertNull(session.getPendingCommandError());
             Assertions.assertNull(session.getSelectedPlacement());
-            Assertions.assertEquals(initialHash, session.getGame().computeStateHash());
+            Assertions.assertEquals(initialHash, session.getGame().getEngineGame().computeStateHash());
             Assertions.assertFalse(session.stepFrame());
             Assertions.assertFalse(session.stepFrame());
 
-            long stoppedHash = session.getGame().computeStateHash();
+            long stoppedHash = session.getGame().getEngineGame().computeStateHash();
 
             Assertions.assertFalse(session.stepFrame());
-            Assertions.assertEquals(stoppedHash, session.getGame().computeStateHash());
+            Assertions.assertEquals(stoppedHash, session.getGame().getEngineGame().computeStateHash());
             Assertions.assertSame(command, session.getPendingCommand());
             Assertions.assertSame(selection, session.getPendingSelection());
             Assertions.assertNull(session.getSelectedPlacement());
@@ -956,7 +956,7 @@ final class ClientSessionTest {
             session.reset();
 
             Assertions.assertSame(command, session.getPendingCommand());
-            Assertions.assertEquals(initialHash, session.getGame().computeStateHash());
+            Assertions.assertEquals(initialHash, session.getGame().getEngineGame().computeStateHash());
         }
     }
 
@@ -971,7 +971,7 @@ final class ClientSessionTest {
         }
 
         try (ClientSession session = this.loadSession(SELECT_ADD_COMMAND_TYPE, 0, SYNTHETIC_RECORD_INDEX, payload.array())) {
-            long initialHash = session.getGame().computeStateHash();
+            long initialHash = session.getGame().getEngineGame().computeStateHash();
             ReplaySelectionCommand selection = session.getPendingSelection();
 
             Assertions.assertNotNull(selection);
@@ -982,7 +982,7 @@ final class ClientSessionTest {
             Assertions.assertFalse(session.canStep());
             Assertions.assertFalse(session.stepFrame());
             Assertions.assertNull(session.getSelectedPlacement());
-            Assertions.assertEquals(initialHash, session.getGame().computeStateHash());
+            Assertions.assertEquals(initialHash, session.getGame().getEngineGame().computeStateHash());
         }
     }
 
@@ -992,7 +992,7 @@ final class ClientSessionTest {
                                                       SYNTHETIC_RECORD_INDEX,
                                                       new byte[0],
                                                       HIGH_BIT_PLAYER_INDEX, SYNTHETIC_RECORD_INDEX)) {
-            long initialHash = session.getGame().computeStateHash();
+            long initialHash = session.getGame().getEngineGame().computeStateHash();
             ReplayCommandIssuer issuer = session.getPendingCommandIssuer();
 
             Assertions.assertNotNull(issuer);
@@ -1000,7 +1000,7 @@ final class ClientSessionTest {
             Assertions.assertEquals(SYNTHETIC_RECORD_INDEX, issuer.getRecordIndex());
             Assertions.assertEquals(HIGH_BIT_PLAYER_INDEX, issuer.getCommandPlayerIndex());
             Assertions.assertFalse(session.stepFrame());
-            Assertions.assertEquals(initialHash, session.getGame().computeStateHash());
+            Assertions.assertEquals(initialHash, session.getGame().getEngineGame().computeStateHash());
 
             session.reset();
 
@@ -1011,7 +1011,7 @@ final class ClientSessionTest {
 
             Assertions.assertNotNull(resetIssuer);
             Assertions.assertEquals(expectedPlayerIndex, resetIssuer.getCommandPlayerIndex());
-            Assertions.assertEquals(initialHash, session.getGame().computeStateHash());
+            Assertions.assertEquals(initialHash, session.getGame().getEngineGame().computeStateHash());
         }
 
         try (ClientSession session = this.loadSession(PAUSE_COMMAND_TYPE, 0,
@@ -1031,13 +1031,13 @@ final class ClientSessionTest {
     void select_placement_for_inspection_should_not_create_or_mutate_game_units() throws IOException {
         try (ClientSession session = this.loadSession(PAUSE_COMMAND_TYPE, 0)) {
             ChkUnit placement = session.getPlacements().getFirst();
-            long initialHash = session.getGame().computeStateHash();
+            long initialHash = session.getGame().getEngineGame().computeStateHash();
 
             Assertions.assertSame(placement, session.selectPlacementForInspection(0));
             Assertions.assertSame(placement, session.getSelectedPlacement());
             Assertions.assertThrows(IndexOutOfBoundsException.class, () -> session.selectPlacementForInspection(1));
             Assertions.assertSame(placement, session.getSelectedPlacement());
-            Assertions.assertEquals(initialHash, session.getGame().computeStateHash());
+            Assertions.assertEquals(initialHash, session.getGame().getEngineGame().computeStateHash());
             Assertions.assertFalse(session.stepFrame());
         }
     }
@@ -1068,7 +1068,7 @@ final class ClientSessionTest {
             payload.put((byte) QUEUE_FLAGS);
 
             try (ClientSession session = this.loadSession(commandType, 0, SYNTHETIC_RECORD_INDEX, payload.array())) {
-                long initialHash = session.getGame().computeStateHash();
+                long initialHash = session.getGame().getEngineGame().computeStateHash();
                 ReplayTargetCommand target = session.getPendingTarget();
 
                 Assertions.assertNotNull(target);
@@ -1085,7 +1085,7 @@ final class ClientSessionTest {
                 Assertions.assertFalse(session.canStep());
                 Assertions.assertFalse(session.stepFrame());
                 Assertions.assertNull(session.getSelectedPlacement());
-                Assertions.assertEquals(initialHash, session.getGame().computeStateHash());
+                Assertions.assertEquals(initialHash, session.getGame().getEngineGame().computeStateHash());
 
                 session.reset();
 

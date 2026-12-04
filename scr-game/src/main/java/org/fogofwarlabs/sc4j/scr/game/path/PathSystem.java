@@ -1,8 +1,15 @@
 package org.fogofwarlabs.sc4j.scr.game.path;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
+import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
+import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
 import org.fogofwarlabs.sc4j.scr.game.terrain.RegionPathSearch;
 import org.fogofwarlabs.sc4j.scr.game.terrain.TerrainContours;
+import org.fogofwarlabs.sc4j.scr.game.terrain.TerrainRegions;
+import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -13,8 +20,16 @@ import org.jetbrains.annotations.Nullable;
  * World initialization installs the terrain and unit path storage. Resource queries allocate their region search workspace lazily. Contours
  * built again for changed map tiles ({@link #replaceTerrainContours}) replace the current ones; the contours the game started with stay for the
  * computer players ({@link #getStartTerrainContours}).
+ * <p>
+ * The SC:R game creates its path system with itself, and the engine game registers that instance under {@link #KEY}, so the engine state hash
+ * mixes the path state through this system.
  */
-public final class PathSystem {
+public final class PathSystem implements GameSystem, StateHashContributor {
+    /**
+     * The key of the path system of an SC:R game.
+     */
+    public static final @NotNull SystemKey<PathSystem> KEY = SystemKey.of("scr-paths", PathSystem.class);
+
     private @Nullable TerrainContours terrainContours;
     private @Nullable TerrainContours startTerrainContours;
 
@@ -210,5 +225,74 @@ public final class PathSystem {
         }
 
         return this.resourcePathSearch;
+    }
+
+    /**
+     * Resolves what this system uses from the game. Called once, after every system exists.
+     * <p>
+     * The path system uses nothing from the engine game: world initialization installs its storage.
+     *
+     * @param game the game
+     */
+    @Override
+    public void attach(@NotNull Game game) {
+    }
+
+    /**
+     * Mixes this part of the simulation state into the hash.
+     * <p>
+     * Mixes whether the path pool is installed and its state ({@link PathPool#computeStateHash}), the same for the local path search
+     * ({@link LocalPathSearch#computeStateHash}), the slot of the unit the unit path workspace considers for collision ({@code 0} for none),
+     * then whether the terrain contours are installed, their boundaries of every direction, their controls and the state of their regions
+     * ({@link TerrainRegions#computeStateHash}).
+     *
+     * @param hash the hash being computed
+     */
+    @Override
+    public void contributeStateHash(@NotNull StateHash hash) {
+        PathPool paths = this.pathPool;
+
+        hash.mixBoolean(paths != null);
+
+        if (paths != null) {
+            hash.mix(paths.computeStateHash(0));
+        }
+
+        LocalPathSearch search = this.localPathSearch;
+
+        hash.mixBoolean(search != null);
+
+        if (search != null) {
+            hash.mix(search.computeStateHash(0));
+        }
+
+        UnitPath path = this.unitPath;
+        Unit collisionUnit = path != null ? path.getConsideredCollisionUnit() : null;
+
+        hash.mix(collisionUnit == null ? 0 : collisionUnit.getIndex());
+
+        TerrainContours contours = this.terrainContours;
+
+        hash.mixBoolean(contours != null);
+
+        if (contours == null) {
+            return;
+        }
+
+        for (int direction = 0; direction < TerrainContours.DIRECTION_COUNT; direction++) {
+            int boundaryCount = contours.getBoundaryCount(direction);
+
+            hash.mix(boundaryCount);
+
+            for (int boundaryIndex = 0; boundaryIndex < boundaryCount; boundaryIndex++) {
+                hash.mixLong(contours.getBoundary(direction, boundaryIndex));
+            }
+        }
+
+        for (int controlIndex = 0; controlIndex < TerrainContours.CONTROL_COUNT; controlIndex++) {
+            hash.mix(contours.getControl(controlIndex));
+        }
+
+        hash.mixLong(contours.getRegions().computeStateHash(0));
     }
 }

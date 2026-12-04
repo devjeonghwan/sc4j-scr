@@ -13,10 +13,11 @@ import org.jetbrains.annotations.NotNull;
  * Lays out the engine unit pool of each SC:R game ({@link org.fogofwarlabs.sc4j.engine.entity.Unit#KIND}): its slots are the SC:R units of the
  * game's {@link UnitPool}, whose slot policy keeps the native free list that EUD writes steer, so the engine pool is the only unit store.
  * <p>
- * The layout asks the game's unit system for the pool ({@link UnitSystem#createSlotPool}): a setup with pool limits gives the pool the unit
- * limit as its capacity, established at once; a setup without limits gives it {@link UnitPool#MAXIMUM_CAPACITY} slots, and the native capacity
- * is established later ({@link UnitSystem#initializeUnitPool}). The engine pool has the same capacity ({@link GameSetup#createEngineSetup()}).
- * The created allocator is bound to the pool ({@link UnitPool#bind}).
+ * The layout asks the game's unit system for the pool ({@link UnitSystem#createSlotPool}): a setup with pool limits gives the pool the unit limit as
+ * its capacity, established at once; a setup without limits gives it {@link UnitPool#MAXIMUM_CAPACITY} slots, and the native capacity is established
+ * later ({@link UnitSystem#initializeUnitPool}). The engine pool has these slots and the stand-in slot after them
+ * ({@link UnitPool#getEngineCapacity(int)}, {@link GameSetup#createEngineSetup()}). The created allocator is bound to the pool
+ * ({@link UnitPool#bind}).
  */
 public final class UnitPoolLayout implements PoolLayout<org.fogofwarlabs.sc4j.engine.entity.Unit> {
     /**

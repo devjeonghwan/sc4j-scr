@@ -680,7 +680,7 @@ public final class UnitStorageConstructor {
         }
 
         if ((requestedType & WORD_MASK) != ScrUnitIds.ZERG_LARVA && creation.isRegistryPresent()) {
-            UnitRegistry registry = this.game.getUnitSystem().getUnitRegistry();
+            UnitRegistry registry = this.game.getUnitRegistrySystem().getRegistry();
 
             if (registry == null) {
                 throw Exceptions.newIllegalStateException("The unit registry is created with the game, before any unit.");

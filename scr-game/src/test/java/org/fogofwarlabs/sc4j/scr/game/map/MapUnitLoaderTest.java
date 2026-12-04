@@ -615,7 +615,7 @@ final class MapUnitLoaderTest {
         phaseContext.initializeLurkerHitHistory();
         phaseContext.getDisplayState().initializeDisplayRefresh(new long[DISPLAY_REFRESH_VALUE_COUNT]);
 
-        UnitRegistry replayRegistry = game.getUnitSystem().getUnitRegistry();
+        UnitRegistry replayRegistry = game.getUnitRegistrySystem().getRegistry();
 
         Assertions.assertNotNull(replayRegistry);
 

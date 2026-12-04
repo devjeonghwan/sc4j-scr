@@ -200,7 +200,7 @@ final class PreplacedUnitLoaderUtilsTest {
 
                 Assertions.assertNotNull(registryPool);
 
-                game.getUnitSystem().setUnitRegistry(new UnitRegistry(registryPool));
+                game.getUnitRegistrySystem().setRegistry(new UnitRegistry(registryPool));
                 game.setFoliage(gameData.createFoliage(MAP_SIZE, 0));
 
                 UnitAccounting accounting = PlayerProgressTestUtils.createUnitAccounting();

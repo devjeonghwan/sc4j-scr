@@ -29,7 +29,7 @@ import java.util.stream.IntStream;
 /**
  * Checks the projectile list updates, the Halo Rockets creation limit and the cover tile of the miss chance of {@link ProjectilePhase}, the
  * unsigned halt distance test of a fast bullet, the creation of a bullet with given target, flingy entry and heading, and its detonation, and
- * the bullets as the slots of an engine projectile pool in the native free-list order.
+ * the bullets as the slots of an engine projectile pool in the native free-list order, with their flingy motion in the columns of the pool.
  */
 final class ProjectilePhaseTest {
     /**
@@ -122,6 +122,11 @@ final class ProjectilePhaseTest {
     private static final int @NotNull [] SMALL_FREE_ORDER = {0, 3, 2, 1};
     private static final int ADDED_CHAIN_LENGTH = 2;
     private static final int @NotNull [] ADDED_FREE_ORDER = {4, 6, 5};
+
+    /**
+     * A heading outside the BYTE a bullet keeps.
+     */
+    private static final int WRAPPED_HEADING = 0x1FF;
 
     @Test
     void bullet_and_flingy_updates_require_established_lists_and_context() {
@@ -273,7 +278,7 @@ final class ProjectilePhaseTest {
             Assertions.assertEquals(ScrWeaponIds.GEMINI_MISSILES, first.getWeapon());
             Assertions.assertSame(source, first.getSourceUnit());
 
-            long hash = game.computeStateHash();
+            long hash = game.getEngineGame().computeStateHash();
 
             first.setTargetPosition(WRAPPED_TARGET_X, NEGATIVE_TARGET_Y);
             first.setRemainingTime(WRAPPED_REMAINING_TIME);
@@ -281,7 +286,7 @@ final class ProjectilePhaseTest {
             Assertions.assertEquals((short) WRAPPED_TARGET_X, first.getTargetX());
             Assertions.assertEquals(NEGATIVE_TARGET_Y, first.getTargetY());
             Assertions.assertEquals(Byte.toUnsignedInt((byte) WRAPPED_REMAINING_TIME), first.getRemainingTime());
-            Assertions.assertNotEquals(hash, game.computeStateHash(), "the writes are game state");
+            Assertions.assertNotEquals(hash, game.getEngineGame().computeStateHash(), "the writes are game state");
         }
     }
 
@@ -309,7 +314,7 @@ final class ProjectilePhaseTest {
 
                 Assertions.assertNotNull(bullet);
 
-                hashes[run] = game.computeStateHash();
+                hashes[run] = game.getEngineGame().computeStateHash();
             }
 
             Assertions.assertEquals(hashes[0], hashes[1]);
@@ -404,6 +409,44 @@ final class ProjectilePhaseTest {
         Assertions.assertArrayEquals(ADDED_FREE_ORDER, readFreeOrder(context));
         Assertions.assertSame(pool.getFirstFree(), context.getBullet(first));
         Assertions.assertThrows(IllegalStateException.class, () -> new ProjectilePhase.Context(allocator, SMALL_BULLET_CAPACITY));
+    }
+
+    @Test
+    void the_bullets_keep_their_flingy_motion_in_the_columns_of_their_pool() {
+        ProjectilePhase.Context context = new ProjectilePhase.Context(SMALL_BULLET_CAPACITY);
+        ProjectilePhase.Bullet bullet = context.getBullet(1);
+
+        bullet.setHeading(WRAPPED_HEADING);
+
+        int first = context.expandFreeList(ADDED_CHAIN_LENGTH);
+
+        Assertions.assertEquals(Byte.toUnsignedInt((byte) WRAPPED_HEADING), bullet.getHeading());
+        Assertions.assertEquals(Byte.toUnsignedInt((byte) WRAPPED_HEADING), bullet.getFlingyMotion().getHeading(bullet.getIndex()));
+        Assertions.assertEquals(0, context.getBullet(0).getHeading());
+        Assertions.assertSame(bullet.getFlingyMotion(), context.getBullet(0).getFlingyMotion());
+        Assertions.assertSame(bullet.getFlingyMotion(), context.getBullet(first).getFlingyMotion(), "an added bullet shares the columns");
+
+        bullet.resetMotion();
+
+        Assertions.assertEquals(0, bullet.getHeading());
+        Assertions.assertNull(bullet.getMotionProfile());
+    }
+
+    @Test
+    void bullets_that_a_growth_of_the_pool_adds_share_the_flingy_motion_columns() {
+        EntityAllocator<Projectile> allocator = BulletPoolLayout.createAllocator();
+        ProjectilePhase.Context context = new ProjectilePhase.Context(allocator, SMALL_BULLET_CAPACITY);
+        ProjectilePhase.Bullet bullet = context.getBullet(0);
+
+        allocator.grow(SMALL_BULLET_CAPACITY + ADDED_CHAIN_LENGTH);
+
+        ProjectilePhase.Bullet added = context.getBullet(SMALL_BULLET_CAPACITY + ADDED_CHAIN_LENGTH - 1);
+
+        added.setHeading(WRAPPED_HEADING);
+
+        Assertions.assertSame(bullet.getFlingyMotion(), added.getFlingyMotion());
+        Assertions.assertEquals(Byte.toUnsignedInt((byte) WRAPPED_HEADING), added.getHeading());
+        Assertions.assertEquals(0, bullet.getHeading());
     }
 
     private static int @NotNull [] readFreeOrder(ProjectilePhase.@NotNull Context context) {

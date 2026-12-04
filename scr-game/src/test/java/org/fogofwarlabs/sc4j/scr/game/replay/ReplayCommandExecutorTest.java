@@ -327,7 +327,7 @@ final class ReplayCommandExecutorTest {
 
         Assertions.assertEquals(1, typed.getCommandDispatchMarkerCount());
         Assertions.assertEquals(recorded.getCommandDispatchMarkerCount(), typed.getCommandDispatchMarkerCount());
-        Assertions.assertEquals(recorded.computeStateHash(), typed.computeStateHash());
+        Assertions.assertEquals(recorded.getEngineGame().computeStateHash(), typed.getEngineGame().computeStateHash());
     }
 
     @Test
@@ -339,22 +339,22 @@ final class ReplayCommandExecutorTest {
         state.getPlayerTable().setPlayer(0, new Player(HIGH_BIT_COMMAND_PLAYER_INDEX, ISSUER, PlayerTypes.NONE, 0, 0));
         state.getRandom().setEnabled(1);
 
-        long initialHash = state.computeStateHash();
+        long initialHash = state.getEngineGame().computeStateHash();
 
         Assertions.assertTrue(executor.canExecute(state, command));
-        Assertions.assertEquals(initialHash, state.computeStateHash());
+        Assertions.assertEquals(initialHash, state.getEngineGame().computeStateHash());
 
         executor.execute(state, command);
 
         Assertions.assertEquals(1, state.getCommandDispatchMarkerCount());
 
-        long firstMarkerHash = state.computeStateHash();
+        long firstMarkerHash = state.getEngineGame().computeStateHash();
 
         for (int previousCounter : new int[]{1, 2, Integer.MAX_VALUE, Integer.MIN_VALUE, -1}) {
             state.setCommandDispatchMarkerCount(previousCounter);
             executor.execute(state, command);
 
-            Assertions.assertEquals(firstMarkerHash, state.computeStateHash());
+            Assertions.assertEquals(firstMarkerHash, state.getEngineGame().computeStateHash());
         }
 
         Assertions.assertEquals(0, state.getCurrentFrame());
@@ -478,11 +478,11 @@ final class ReplayCommandExecutorTest {
 
         for (int length : new int[]{0, ReplayFile.BUILD_PAYLOAD - 1, ReplayFile.BUILD_PAYLOAD + 1}) {
             ReplayCommand command = new ReplayCommand(0, ISSUER, ReplayCommandIds.BUILD, new byte[length]);
-            long previousHash = state.computeStateHash();
+            long previousHash = state.getEngineGame().computeStateHash();
 
             Assertions.assertFalse(executor.canExecute(state, command));
             Assertions.assertThrows(UnsupportedOperationException.class, () -> executor.execute(state, command));
-            Assertions.assertEquals(previousHash, state.computeStateHash());
+            Assertions.assertEquals(previousHash, state.getEngineGame().computeStateHash());
         }
 
         state.setCommandDispatchMarkerCount(STALE_MARKER_COUNT);
@@ -530,11 +530,11 @@ final class ReplayCommandExecutorTest {
 
         for (byte[] payload : new byte[][]{new byte[0], new byte[]{64}, new byte[]{64, 0, 0}}) {
             ReplayCommand command = new ReplayCommand(0, ISSUER, ReplayCommandIds.TRAIN, payload);
-            long previousHash = state.computeStateHash();
+            long previousHash = state.getEngineGame().computeStateHash();
 
             Assertions.assertFalse(executor.canExecute(state, command));
             Assertions.assertThrows(UnsupportedOperationException.class, () -> executor.execute(state, command));
-            Assertions.assertEquals(previousHash, state.computeStateHash());
+            Assertions.assertEquals(previousHash, state.getEngineGame().computeStateHash());
         }
 
         state.setCommandDispatchMarkerCount(STALE_MARKER_COUNT);
@@ -574,19 +574,19 @@ final class ReplayCommandExecutorTest {
                 new ReplayCommand(0, -1, ReplayCommandIds.KEEP_ALIVE, new byte[0]),
                 new ReplayCommand(0, MAXIMUM_ISSUER + 1, ReplayCommandIds.KEEP_ALIVE, new byte[0])
         }) {
-            long previousHash = state.computeStateHash();
+            long previousHash = state.getEngineGame().computeStateHash();
 
             Assertions.assertFalse(executor.canExecute(state, command));
             Assertions.assertThrows(UnsupportedOperationException.class, () -> executor.execute(state, command));
-            Assertions.assertEquals(previousHash, state.computeStateHash());
+            Assertions.assertEquals(previousHash, state.getEngineGame().computeStateHash());
         }
 
         ReplayCommand unmatched = new ReplayCommand(0, MAXIMUM_ISSUER, ReplayCommandIds.KEEP_ALIVE, new byte[0]);
-        long previousHash = state.computeStateHash();
+        long previousHash = state.getEngineGame().computeStateHash();
 
         Assertions.assertFalse(executor.canExecute(state, unmatched));
         Assertions.assertDoesNotThrow(() -> executor.execute(state, unmatched));
-        Assertions.assertEquals(previousHash, state.computeStateHash());
+        Assertions.assertEquals(previousHash, state.getEngineGame().computeStateHash());
     }
 
     @Test
@@ -629,10 +629,10 @@ final class ReplayCommandExecutorTest {
             state.setCommandDispatchMarkerCount(STALE_MARKER_COUNT);
 
             ReplayCommand replace = createSelectionCommand(firstOpcode, SECOND_UNIT_HANDLE, FIRST_UNIT_HANDLE, SECOND_UNIT_HANDLE);
-            long before = state.computeStateHash();
+            long before = state.getEngineGame().computeStateHash();
 
             Assertions.assertTrue(executor.canExecute(state, replace));
-            Assertions.assertEquals(before, state.computeStateHash());
+            Assertions.assertEquals(before, state.getEngineGame().computeStateHash());
 
             executor.execute(state, replace);
 
@@ -849,11 +849,11 @@ final class ReplayCommandExecutorTest {
                                              new ReplayCommand(0, ISSUER, ReplayCommandIds.SELECT_121, new byte[]{1})};
 
         for (ReplayCommand command : malformedCommands) {
-            long before = state.computeStateHash();
+            long before = state.getEngineGame().computeStateHash();
 
             Assertions.assertFalse(executor.canExecute(state, command));
             Assertions.assertThrows(UnsupportedOperationException.class, () -> executor.execute(state, command));
-            Assertions.assertEquals(before, state.computeStateHash());
+            Assertions.assertEquals(before, state.getEngineGame().computeStateHash());
         }
 
         state.setCommandDispatchMarkerCount(99);
@@ -871,12 +871,12 @@ final class ReplayCommandExecutorTest {
             selection.setHistoryTimestamp(0, historyIndex, MAXIMUM_HISTORY_TIMESTAMP);
         }
 
-        long before = state.computeStateHash();
+        long before = state.getEngineGame().computeStateHash();
 
         Assertions.assertFalse(executor.canExecute(state, createSelectionCommand(ReplayCommandIds.SELECT_ADD_121, SECOND_UNIT_HANDLE)));
         Assertions.assertThrows(UnsupportedOperationException.class,
                                 () -> executor.execute(state, createSelectionCommand(ReplayCommandIds.SELECT_ADD_121, SECOND_UNIT_HANDLE)));
-        Assertions.assertEquals(before, state.computeStateHash());
+        Assertions.assertEquals(before, state.getEngineGame().computeStateHash());
     }
 
     @Test
@@ -897,11 +897,11 @@ final class ReplayCommandExecutorTest {
 
         ReplayCommandExecutor executor = new ReplayCommandExecutor();
         ReplayCommand command = createSelectionCommand(ReplayCommandIds.SELECT_121, FIRST_UNIT_HANDLE);
-        long before = state.computeStateHash();
+        long before = state.getEngineGame().computeStateHash();
 
         Assertions.assertFalse(executor.canExecute(state, command));
         Assertions.assertThrows(UnsupportedOperationException.class, () -> executor.execute(state, command));
-        Assertions.assertEquals(before, state.computeStateHash());
+        Assertions.assertEquals(before, state.getEngineGame().computeStateHash());
 
         state.markWorldInitialized();
 
@@ -1021,13 +1021,13 @@ final class ReplayCommandExecutorTest {
         for (ReplayCommand command : commands) {
             state.setCommandDispatchMarkerCount(0);
 
-            long before = state.computeStateHash();
+            long before = state.getEngineGame().computeStateHash();
 
             Assertions.assertTrue(executor.canExecute(state, command), Integer.toHexString(command.getTypeId()));
 
             executor.execute(state, command);
 
-            Assertions.assertEquals(before, state.computeStateHash(), Integer.toHexString(command.getTypeId()));
+            Assertions.assertEquals(before, state.getEngineGame().computeStateHash(), Integer.toHexString(command.getTypeId()));
         }
 
         Assertions.assertFalse(executor.canExecute(state, new ReplayCommand(0, ISSUER, ReplayCommandIds.LATENCY, new byte[0])));
@@ -1178,11 +1178,11 @@ final class ReplayCommandExecutorTest {
 
         for (byte[] payload : new byte[][]{{0, 0, 0, 0, 0, 106, 0}, {(byte) 0xBC, 0, 0, 0, 0, 106, 0}, {30, 1, 0, 0, 0, 106, 0}}) {
             ReplayCommand command = new ReplayCommand(0, ISSUER, ReplayCommandIds.BUILD, payload);
-            long before = state.computeStateHash();
+            long before = state.getEngineGame().computeStateHash();
 
             Assertions.assertTrue(executor.canExecute(state, command));
             Assertions.assertDoesNotThrow(() -> executor.execute(state, command));
-            Assertions.assertEquals(before, state.computeStateHash());
+            Assertions.assertEquals(before, state.getEngineGame().computeStateHash());
         }
     }
 
@@ -1198,12 +1198,12 @@ final class ReplayCommandExecutorTest {
 
         System.arraycopy(text, 0, payload, 1, text.length);
 
-        long before = state.computeStateHash();
+        long before = state.getEngineGame().computeStateHash();
 
         executor.execute(state, new ReplayCommand(CHAT_FRAME, ISSUER, ReplayCommandIds.CHAT, payload));
 
         Assertions.assertFalse(state.isOperationCwal());
-        Assertions.assertEquals(before, state.computeStateHash());
+        Assertions.assertEquals(before, state.getEngineGame().computeStateHash());
 
         ReplayCommand shortChat = new ReplayCommand(CHAT_FRAME, ISSUER, ReplayCommandIds.CHAT, new byte[ReplayFile.CHAT_MESSAGE_SIZE]);
 
@@ -1215,6 +1215,6 @@ final class ReplayCommandExecutorTest {
         fullPayload[0] = 2;
         executor.execute(state, new ReplayCommand(CHAT_FRAME, ISSUER, ReplayCommandIds.CHAT, fullPayload));
 
-        Assertions.assertEquals(before, state.computeStateHash());
+        Assertions.assertEquals(before, state.getEngineGame().computeStateHash());
     }
 }

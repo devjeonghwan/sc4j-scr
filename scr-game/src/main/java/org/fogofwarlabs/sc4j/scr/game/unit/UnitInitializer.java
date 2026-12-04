@@ -103,9 +103,9 @@ public final class UnitInitializer implements UnitEnergyLimits {
     }
 
     /**
-     * Gives a unit outside the pool slots ({@link UnitPool#getStandInUnit()}) the type and the state a new unit of the type has when it is placed,
-     * as far as the placement rules read it: the unit type, the status flags the initialization sets from the type ({@link #initialize}) and the
-     * ground elevation path flag of the type's elevation. The other fields keep their values.
+     * Gives the stand-in unit after the unit slots ({@link UnitPool#getStandInUnit()}) the type and the state a new unit of the type has when it
+     * is placed, as far as the placement rules read it: the unit type, the status flags the initialization sets from the type ({@link #initialize})
+     * and the ground elevation path flag of the type's elevation. The other fields keep their values.
      *
      * @param units    the unit type table
      * @param unit     the stand-in unit

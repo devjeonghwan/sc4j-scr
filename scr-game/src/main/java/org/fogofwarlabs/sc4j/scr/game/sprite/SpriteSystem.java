@@ -2,6 +2,12 @@ package org.fogofwarlabs.sc4j.scr.game.sprite;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityAllocator;
+import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
+import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
+import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
+import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -22,8 +28,16 @@ import org.jetbrains.annotations.Nullable;
  * ({@link #rebuildSecondarySpriteEffects}); the setup's limits establish it when the engine pool is created. The view marks of the sprites, which
  * also follow the local player, are local columns of the engine sprite pool ({@link SpriteViewMarks}); they exist before the pool, because its
  * sprites name them, and are bound to it when it is created ({@link #setSpriteAllocator}).
+ * <p>
+ * The SC:R game creates its sprite system with itself, and the engine game registers that instance under {@link #KEY}, so the engine state hash
+ * mixes the sprite state through this system.
  */
-public final class SpriteSystem {
+public final class SpriteSystem implements GameSystem, StateHashContributor {
+    /**
+     * The key of the sprite system of an SC:R game.
+     */
+    public static final @NotNull SystemKey<SpriteSystem> KEY = SystemKey.of("scr-sprites", SpriteSystem.class);
+
     private @Nullable SpriteImagePool imageStorage;
     private @Nullable SpriteImagePool imagePool;
     private @Nullable EntityAllocator<Sprite> spriteAllocator;
@@ -325,6 +339,164 @@ public final class SpriteSystem {
 
             spriteEffect.setLife(sprites.getFogUnitType(poolIndex));
             secondaryPool.finishInitialization(spriteEffect, sprites.getSprite(poolIndex));
+        }
+    }
+
+    /**
+     * Resolves what this system uses from the game. Called once, after every system exists.
+     * <p>
+     * The sprite system uses nothing from the engine game: the layouts of the engine pools bind its storage when the pools are created.
+     *
+     * @param game the game
+     */
+    @Override
+    public void attach(@NotNull Game game) {
+    }
+
+    /**
+     * Mixes this part of the simulation state into the hash.
+     * <p>
+     * Mixes the slot of the startup sprite effect ({@code -1} for none), then for the sprite effect, sprite and image pools whether each is
+     * created, its free list and slot state and the hashed fields of every slot. The values that follow the local player stay out: the
+     * secondary sprite effects and the selection images, which their local pools hold. The sprite and image sections still follow the fog sprites
+     * of the local vision, which take sprites and images from the shared pools in local order.
+     *
+     * @param hash the hash being computed
+     */
+    @Override
+    public void contributeStateHash(@NotNull StateHash hash) {
+        SpriteEffect startup = this.startupSpriteEffect;
+
+        hash.mix(startup == null ? -1 : startup.getPoolIndex());
+
+        this.contributeSpriteEffectHash(hash);
+        this.contributeSpriteHash(hash);
+        this.contributeImageHash(hash);
+    }
+
+    private void contributeSpriteEffectHash(@NotNull StateHash hash) {
+        SpriteEffectPool spriteEffects = this.spriteEffectPool;
+
+        hash.mixBoolean(spriteEffects != null);
+
+        if (spriteEffects == null) {
+            return;
+        }
+
+        hash.mix(spriteEffects.getCapacity());
+        hash.mix(spriteEffects.getAllocatedCount());
+        hash.mix(spriteEffects.getFirstFreeIndex());
+        hash.mix(spriteEffects.getLastFreeIndex());
+        hash.mix(spriteEffects.getFirstActiveIndex());
+        hash.mix(spriteEffects.getLastActiveIndex());
+
+        for (int poolIndex = 0; poolIndex < spriteEffects.getCapacity(); poolIndex++) {
+            SpriteEffect spriteEffect = spriteEffects.getSpriteEffect(poolIndex);
+            Sprite sprite = spriteEffect.getSpriteOrNull();
+
+            hash.mix(spriteEffects.getPreviousIndex(poolIndex));
+            hash.mix(spriteEffects.getNextIndex(poolIndex));
+            hash.mixBoolean(spriteEffects.isAllocated(poolIndex));
+            hash.mixBoolean(spriteEffects.isActive(poolIndex));
+            hash.mix(spriteEffect.getLife());
+            hash.mix(sprite == null ? -1 : sprite.getPoolIndex());
+        }
+    }
+
+    private void contributeSpriteHash(@NotNull StateHash hash) {
+        SpritePool sprites = this.spritePool;
+
+        hash.mixBoolean(sprites != null);
+
+        if (sprites == null) {
+            return;
+        }
+
+        hash.mix(sprites.getCapacity());
+        hash.mix(sprites.getFirstFreeIndex());
+        hash.mix(sprites.getAllocatedCount());
+
+        for (int rowIndex = 0; rowIndex < GameMap.MAXIMUM_DIMENSION; rowIndex++) {
+            hash.mix(sprites.getFirstRowIndex(rowIndex));
+            hash.mix(sprites.getLastRowIndex(rowIndex));
+        }
+
+        for (int poolIndex = 0; poolIndex < sprites.getCapacity(); poolIndex++) {
+            Sprite sprite = sprites.getSprite(poolIndex);
+            SpriteImage mainImage = sprite.getMainImage();
+
+            hash.mixBoolean(sprites.isAllocated(poolIndex));
+            hash.mix(sprites.getNextFreeIndex(poolIndex));
+            hash.mix(sprites.getNextRowIndex(poolIndex));
+            hash.mix(sprites.getPreviousRowIndex(poolIndex));
+            hash.mix(sprites.getRowIndex(poolIndex));
+            hash.mixBoolean(sprites.isRegistered(poolIndex));
+            hash.mix(sprites.getRegistrationValue(poolIndex));
+            hash.mix(sprite.getSpriteTypeId());
+            hash.mix(sprite.getX());
+            hash.mix(sprite.getY());
+            hash.mix(sprite.getElevationLevel());
+            hash.mix(sprite.getVisibilityFlags());
+            hash.mix(sprite.getSharedFlags());
+            hash.mix(sprite.getOwner());
+            hash.mix(sprite.getWidth());
+            hash.mix(sprite.getHeight());
+
+            hash.mix(mainImage == null ? -1 : mainImage.getIndex());
+
+            // The selection images come from their own pools and follow the local player; a save leaves them out too.
+            int imageCount = 0;
+
+            for (SpriteImage image : sprite.getImages()) {
+                if (!SelectionImages.isSelectionImage(image)) {
+                    imageCount++;
+                }
+            }
+
+            hash.mix(imageCount);
+
+            for (SpriteImage image : sprite.getImages()) {
+                if (!SelectionImages.isSelectionImage(image)) {
+                    hash.mix(image.getIndex());
+                }
+            }
+        }
+    }
+
+    private void contributeImageHash(@NotNull StateHash hash) {
+        SpriteImagePool images = this.imagePool;
+
+        hash.mixBoolean(images != null);
+
+        if (images == null) {
+            return;
+        }
+
+        hash.mix(images.getCapacity());
+        hash.mix(images.getFirstFreeIndex());
+        hash.mix(images.getAllocatedCount());
+
+        for (int poolIndex = 0; poolIndex < images.getCapacity(); poolIndex++) {
+            SpriteImage image = images.getImage(poolIndex);
+
+            hash.mix(images.getNextFreeIndex(poolIndex));
+            hash.mixBoolean(images.isAllocated(poolIndex));
+            hash.mix(image.getImageTypeId());
+            hash.mixBoolean(image.hasGraphics());
+            hash.mix(image.getScriptIdentifier());
+            hash.mix(image.getColorRemappingIndex());
+            hash.mix(image.getFrameIndex());
+            hash.mix(image.getFrameIndexOffset());
+            hash.mix(image.getOffsetX());
+            hash.mix(image.getOffsetY());
+            hash.mix(image.getFlags());
+            hash.mix(image.getModifier());
+            hash.mix(image.getModifierData1());
+            hash.mix(image.getModifierData2());
+            hash.mix(image.getAnimationType());
+            hash.mix(image.getProgramCounter());
+            hash.mix(image.getReturnAddress());
+            hash.mix(image.getWait());
         }
     }
 

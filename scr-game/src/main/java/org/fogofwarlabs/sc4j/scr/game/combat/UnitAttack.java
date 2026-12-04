@@ -1104,6 +1104,20 @@ public final class UnitAttack {
     }
 
     /**
+     * Creates one bullet of the weapon where its behavior places it, with the weapon's own launch offset ({@link #launch(Unit, int, int, int)}).
+     *
+     * @param unit             the attacking unit, whose order target the bullet takes
+     * @param weapon           the {@code weapons.dat} index
+     * @param instructionLimit the bullet sprite budget
+     * @return {@code true} if a bullet was created, {@code false} otherwise
+     * @throws IllegalStateException if the weapon launches from the unit and the unit has no sprite
+     * @throws NullPointerException  if the world was built without game data
+     */
+    boolean launch(@NotNull Unit unit, int weapon, int instructionLimit) {
+        return this.launch(unit, weapon, WEAPON_FORWARD_OFFSET, instructionLimit);
+    }
+
+    /**
      * Creates one bullet of the weapon where its behavior places it: at the target appearance point, at the order target position or at the
      * forward and upward offsets from the unit; an appear-at-target-unit weapon without an order target and a weapon that launches no bullets
      * ({@link ProjectilePhase#launchesBullets}) create none.
@@ -1112,10 +1126,11 @@ public final class UnitAttack {
      * @param weapon           the {@code weapons.dat} index
      * @param forwardOffset    the launch offset, or {@code -1} for the weapon's own offset
      * @param instructionLimit the bullet sprite budget
+     * @return {@code true} if a bullet was created, {@code false} otherwise
      * @throws IllegalStateException if the weapon launches from the unit and the unit has no sprite
      * @throws NullPointerException  if the world was built without game data
      */
-    private void launch(@NotNull Unit unit, int weapon, int forwardOffset, int instructionLimit) {
+    private boolean launch(@NotNull Unit unit, int weapon, int forwardOffset, int instructionLimit) {
         ScrWeaponTypeView weapons = this.game.requireGameData().getWeaponTypes();
         int behavior = weapons.getBehavior(weapon);
         int positionX;
@@ -1125,7 +1140,7 @@ public final class UnitAttack {
             Unit target = unit.getOrderTargetUnit();
 
             if (target == null) {
-                return;
+                return false;
             }
 
             long position = this.getTargetAppearancePosition(unit, target);
@@ -1144,9 +1159,11 @@ public final class UnitAttack {
             positionY = sprite.getY() + (int) (vector >>> FlingyMotionUtils.DIRECTION_VECTOR_VERTICAL_SHIFT) - (byte) weapons.getUpwardOffset(weapon);
         }
 
-        if (this.game.getProjectilePhase().launchesBullets(weapon)) {
-            this.game.getProjectilePhase().create(unit, weapon, positionX, positionY, instructionLimit);
+        if (!this.game.getProjectilePhase().launchesBullets(weapon)) {
+            return false;
         }
+
+        return this.game.getProjectilePhase().create(unit, weapon, positionX, positionY, instructionLimit) != null;
     }
 
 

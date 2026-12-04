@@ -947,7 +947,7 @@ public final class ReplayRuntime {
             GameFrame frame = this.startup.createFrame(units);
 
             game.requireExecutionScope().finishInitialization();
-            game.getUnitSystem().requireUnitRegistry().finishInitialization();
+            game.getUnitRegistrySystem().requireRegistry().finishInitialization();
             game.requireFoliage().finishInitialization();
             game.requireCreepField().finishInitialization();
 

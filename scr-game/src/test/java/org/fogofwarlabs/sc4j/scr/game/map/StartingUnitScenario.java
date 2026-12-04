@@ -124,7 +124,7 @@ public final class StartingUnitScenario {
 
         Assertions.assertNotNull(registryPool);
 
-        game.getUnitSystem().setUnitRegistry(new UnitRegistry(registryPool));
+        game.getUnitRegistrySystem().setRegistry(new UnitRegistry(registryPool));
         game.getPathSystem().setTerrainContours(TerrainContours.create(map, terrain));
         game.setUnitStrengthTable(new UnitStrengthTable(gameData.getUnitTypes(), gameData.getWeaponTypes()));
 
