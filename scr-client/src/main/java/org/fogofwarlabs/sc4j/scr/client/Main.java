@@ -3744,13 +3744,6 @@ public final class Main {
             this.requireSession().completeTransmission();
         }
 
-        int[] cycledPalette = this.requireSession().updateColorCycle(this.options.getInterfaceSettings().isColorCycling(),
-                                                                     this.requireHostWindow().isMinimized());
-
-        if (cycledPalette != null && this.renderer != null) {
-            this.renderer.setPaletteColors(cycledPalette);
-        }
-
         this.playback.setPacer(this.requireSession().getPacer());
 
         long seekTarget = this.playback.getSeekTarget();
@@ -5369,10 +5362,10 @@ public final class Main {
 
     /**
      * Builds the game screen of the shown game when its game session or the world interface changed: the session's camera with the native
-     * scroll ({@link ScrCameraDriver}), the native selection ({@link ScrScreenSelection}), the world interface's issuer, no engine world layer
-     * (the client's world pass draws the world), the console panels as HUD parts at the console's dialogs ({@link ScrHudLayout}), the engine
-     * notices, the client's input route, the native scroll's pointer ({@link #createScrollPointer}), the world interface's cursor resolver and
-     * the client's cursor presenter ({@link ScrCursorPresenter}).
+     * scroll ({@link ScrCameraDriver}), the native selection ({@link ScrScreenSelection}), the world interface's issuer, the colour cycle of the
+     * display palette as the only world layer ({@link #createColorCycleLayer}; the client's world pass draws the world), the console panels as HUD
+     * parts at the console's dialogs ({@link ScrHudLayout}), the engine notices, the client's input route, the native scroll's pointer
+     * ({@link #createScrollPointer}), the world interface's cursor resolver and the client's cursor presenter ({@link ScrCursorPresenter}).
      *
      * @throws IOException if the text tables cannot be read
      */
@@ -5403,7 +5396,7 @@ public final class Main {
                 .setCameraDriver(context -> this.cameraDriver)
                 .setSelection(context -> new ScrScreenSelection(world, selection, camera, this.gameClientState::cancelSelectionBox))
                 .setIssuer(context -> world.getIssuer())
-                .setWorldView(context -> new WorldView(List.of()))
+                .setWorldView(context -> new WorldView(List.of(this.createColorCycleLayer(shown))))
                 .setHud(context -> this.createHud(context, shown, console, view))
                 .setInput(this.gameClientState::createInputRoute)
                 .setPointer(this.scrollPointer)
@@ -5447,6 +5440,63 @@ public final class Main {
         }
 
         return created;
+    }
+
+    /**
+     * Creates a {@link ScrColorCycleLayer} instance that cycles the display palette of the shown session's game: on the session's host clock,
+     * under the ColorCycle option, the host window's minimized state and the game's pause, its colours shown by the world renderer.
+     *
+     * @param session the shown session
+     * @return the created {@link ScrColorCycleLayer} instance
+     */
+    private @NotNull ScrColorCycleLayer createColorCycleLayer(@NotNull ClientSession session) {
+        int[] colors = new int[PaletteAnimation.COLOR_COUNT];
+
+        return new ScrColorCycleLayer(session.getHostTickClock(), new ScrColorCycleLayer.Context() {
+            /**
+             * @return the display palette of the shown game, or {@code null} while no palette cycles
+             */
+            @Override
+            public @Nullable PaletteAnimation findCyclingPalette() {
+                return session.findCyclingPalette();
+            }
+
+            /**
+             * @return {@code true} if the ColorCycle option is on, {@code false} otherwise
+             */
+            @Override
+            public boolean isColorCycling() {
+                return Main.this.options.getInterfaceSettings().isColorCycling();
+            }
+
+            /**
+             * @return {@code true} if the host window is minimized, {@code false} otherwise
+             */
+            @Override
+            public boolean isMinimized() {
+                return Main.this.requireHostWindow().isMinimized();
+            }
+
+            /**
+             * @return {@code true} if a trigger phase gate pauses the game, {@code false} otherwise
+             */
+            @Override
+            public boolean isGamePaused() {
+                return session.isGamePaused();
+            }
+
+            /**
+             * Shows the current colours of the cycled palette.
+             */
+            @Override
+            public void showPaletteColors() {
+                WorldRenderer shownRenderer = Main.this.renderer;
+
+                if (shownRenderer != null && session.copyDisplayPalette(colors)) {
+                    shownRenderer.setPaletteColors(colors);
+                }
+            }
+        });
     }
 
     /**

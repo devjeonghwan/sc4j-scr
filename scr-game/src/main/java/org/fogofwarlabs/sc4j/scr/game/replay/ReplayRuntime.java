@@ -457,10 +457,6 @@ public final class ReplayRuntime {
 
     private int screenWidth;
     private int screenHeight;
-    /**
-     * Whether the host loop advances palette cycles.
-     */
-    private boolean colorCycling;
     private @Nullable GameSourceFile sourceFile;
     private @Nullable ReplayCommandObserver commandObserver;
     private ReplayCommandExecutor.@Nullable PlaybackControl playbackControl;
@@ -489,6 +485,7 @@ public final class ReplayRuntime {
      */
     private @Nullable PlayerRuntimes playerRuntimes;
     private @Nullable ReplayFrameRunner frameRunner;
+    private @Nullable PaletteAnimation displayPalette;
     private @Nullable ReplayDisplay display;
     private @Nullable ReplayCommandExecutor commandExecutor;
 
@@ -581,7 +578,6 @@ public final class ReplayRuntime {
 
         this.screenWidth     = StartScreenUtils.DEFAULT_SCREEN_WIDTH;
         this.screenHeight    = StartScreenUtils.DEFAULT_SCREEN_HEIGHT;
-        this.colorCycling    = true;
         this.sourceFile      = null;
         this.commandObserver = null;
         this.playbackControl = null;
@@ -598,6 +594,7 @@ public final class ReplayRuntime {
         this.player          = null;
         this.playerRuntimes  = null;
         this.frameRunner     = null;
+        this.displayPalette  = null;
         this.display         = null;
         this.commandExecutor = null;
 
@@ -700,10 +697,10 @@ public final class ReplayRuntime {
     }
 
     /**
-     * @return the cycled display palette, or {@code null} before startup
+     * @return the display palette of the game's tileset, or {@code null} before startup
      */
     public @Nullable PaletteAnimation getDisplayPalette() {
-        return this.display == null ? null : this.display.getPalette();
+        return this.displayPalette;
     }
 
     /**
@@ -726,15 +723,6 @@ public final class ReplayRuntime {
 
         this.screenWidth  = screenWidth;
         this.screenHeight = screenHeight;
-    }
-
-    /**
-     * Sets whether the host loop advances palette cycles.
-     *
-     * @param colorCycling whether the palette cycles
-     */
-    public void setColorCycling(boolean colorCycling) {
-        this.colorCycling = colorCycling;
     }
 
     /**
@@ -924,12 +912,11 @@ public final class ReplayRuntime {
                 palette[colorIndex] = LittleEndianUtils.readInt32(paletteBytes, colorIndex * PALETTE_ENTRY_BYTES);
             }
 
-            this.display = new ReplayDisplay(game,
-                                             PaletteAnimation.createForTileset(game.getMap().getTileset(), palette, 0),
-                                             this.initialization.createFrameIndicators(),
-                                             (int) this.replay.getHeader().getFrames(),
-                                             this.initialization.getFrameTiming().getDuration(this.replay.getHeader().getSpeed()),
-                                             0);
+            this.displayPalette = PaletteAnimation.createForTileset(game.getMap().getTileset(), palette, 0);
+            this.display        = new ReplayDisplay(game,
+                                                    this.initialization.createFrameIndicators(),
+                                                    (int) this.replay.getHeader().getFrames(),
+                                                    this.initialization.getFrameTiming().getDuration(this.replay.getHeader().getSpeed()));
 
             GameFrame frame = this.startup.createFrame(units);
 
@@ -945,7 +932,7 @@ public final class ReplayRuntime {
                 this.phase = "startup game phase " + phaseIndex;
                 this.simulation.setupTick();
                 this.phase = "startup display phase " + phaseIndex;
-                this.display.update(currentHostTick, false, this.colorCycling, 0, 0);
+                this.display.update(currentHostTick);
             }
 
             this.phase = "startup completion";
@@ -1068,20 +1055,6 @@ public final class ReplayRuntime {
         this.playerRuntimes = playerRuntimes;
 
         return created;
-    }
-
-    /**
-     * Runs the host loop's color cycling step between game frames ({@link ReplayDisplay#updatePalette}).
-     *
-     * @param currentHostTick the absolute host DWORD clock
-     * @param minimized       whether the window is minimized
-     * @param paused          whether the game is paused
-     * @return {@code true} if the palette advanced, {@code false} otherwise
-     */
-    public boolean updateColorCycle(int currentHostTick, boolean minimized, boolean paused) {
-        ReplayDisplay current = this.display;
-
-        return current != null && this.failure == null && current.updatePalette(currentHostTick, minimized, this.colorCycling, paused ? 1 : 0);
     }
 
     /**
@@ -1342,6 +1315,6 @@ public final class ReplayRuntime {
      */
     private void runDisplayFrame(@NotNull ReplaySession current, @NotNull ReplayDisplay currentDisplay) {
         this.phase = "replay display frame";
-        currentDisplay.update(current.getHostTick(), false, this.colorCycling, 0, 0);
+        currentDisplay.update(current.getHostTick());
     }
 }

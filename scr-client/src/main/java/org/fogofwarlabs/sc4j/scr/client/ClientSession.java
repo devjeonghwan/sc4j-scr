@@ -1796,6 +1796,13 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
+     * @return the host uptime clock of the client platform ({@link #setHostTickClock})
+     */
+    public @NotNull HostTickClock getHostTickClock() {
+        return this.hostTickClock;
+    }
+
+    /**
      * Sets the host uptime clock of the client platform, which the host timing of the next replay startup reads. A session that is not given one
      * reads the monotonic clock of the process ({@link MonotonicHostTickClock}).
      *
@@ -3963,6 +3970,15 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
+     * @return the started game's display palette, or {@code null} before the start and after a runtime failure
+     */
+    public @Nullable PaletteAnimation findCyclingPalette() {
+        ReplayRuntime current = this.runtime;
+
+        return current == null || current.getFailure() != null ? null : current.getDisplayPalette();
+    }
+
+    /**
      * Copies the current display palette of the game, color cycling applied.
      *
      * @param colors receives {@code 256} packed {@code 0x00BBGGRR} colors
@@ -3981,43 +3997,6 @@ public final class ClientSession implements AutoCloseable {
         }
 
         return true;
-    }
-
-    /**
-     * Advances the runtime palette using the host clock, minimization state and trigger pause state.
-     *
-     * @param colorCycling whether the palette cycles
-     * @param minimized    whether the window is minimized
-     * @return the cycled palette ({@code 256} packed {@code 0x00BBGGRR} colors) when it advanced, else {@code null}
-     * @throws NullPointerException if an elapsed palette update has no display palette
-     */
-    public int @Nullable [] updateColorCycle(boolean colorCycling, boolean minimized) {
-        ReplayRuntime current = this.runtime;
-        HostTiming timing = this.hostTiming;
-
-        if (current == null || timing == null) {
-            return null;
-        }
-
-        current.setColorCycling(colorCycling);
-
-        if (!current.updateColorCycle(timing.readHostTicks(), minimized, this.isGamePaused())) {
-            return null;
-        }
-
-        PaletteAnimation palette = current.getDisplayPalette();
-
-        if (palette == null) {
-            throw Exceptions.newNullPointerException();
-        }
-
-        int[] colors = new int[PaletteAnimation.COLOR_COUNT];
-
-        for (int index = 0; index < colors.length; index++) {
-            colors[index] = palette.getColor(index);
-        }
-
-        return colors;
     }
 
     /**
