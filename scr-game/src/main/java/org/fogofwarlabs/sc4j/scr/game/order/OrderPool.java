@@ -18,6 +18,7 @@ import org.fogofwarlabs.sc4j.scr.data.type.ScrOrderTypeView;
 import org.fogofwarlabs.sc4j.scr.game.save.SaveReferences;
 import org.fogofwarlabs.sc4j.scr.game.state.GameRulesVersion;
 import org.fogofwarlabs.sc4j.scr.game.state.GameSetup;
+import org.fogofwarlabs.sc4j.scr.game.state.ScrSnapshotUtils;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.jetbrains.annotations.NotNull;
@@ -34,7 +35,9 @@ import java.util.List;
  * engine game. Its slot policy keeps the native free list in the pool's links ({@link OrderSlotPolicy}), and the queue of each unit lives in the
  * links of its allocated orders. The game establishes the pool with its order limit ({@link GameSetup#ORDER_LIMIT}). Allocation commits the
  * free-list head; a freed order is inserted after the head, so the free list is not in index order. The pool is created before its slots, because
- * its orders name it: it is bound to the allocator of its slots ({@link #bind}) and then grows to its capacity ({@link #establishCapacity}).
+ * its orders name it: it is bound to the allocator of its slots ({@link #bind}) and then grows to its capacity ({@link #establishCapacity}). The
+ * engine pool snapshots the orders and their links; the native capacity and the units of the orders are the pool's snapshot side
+ * ({@link #writeSnapshot}).
  */
 public final class OrderPool {
     /**
@@ -101,7 +104,8 @@ public final class OrderPool {
      * <p>
      * The order is an engine {@link Entity} of an order pool ({@link #KIND}): its index is the pool index, and its links of the free list or queue
      * are the links of its pool's slot ({@link OrderSlotPolicy}). The snapshot and the state hash of the order are its order BYTE, target unit type
-     * and target point; its owner and target unit are references the SC:R state hash and saved games carry.
+     * and target point; its owner and target unit are references the SC:R state hash and saved games carry and the pool's snapshot side writes
+     * ({@link OrderPool#writeSnapshot}).
      */
     public static final class Order extends Entity {
         /**
@@ -759,6 +763,53 @@ public final class OrderPool {
             for (Order order = unit.getFirstOrder(); order != null && order.owner == null; order = order.getNext()) {
                 order.owner = unit;
             }
+        }
+    }
+
+    /**
+     * Writes the state of the pool that its orders and links do not hold: the native capacity, and the owner and target unit of every order.
+     *
+     * @param writer the writer of the snapshot
+     */
+    void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        Slots bound = this.requireSlots();
+        int capacity = bound.pool.getCapacity();
+
+        writer.writeInt(this.nativeCapacity);
+        writer.writeInt(capacity);
+
+        for (int poolIndex = 0; poolIndex < capacity; poolIndex++) {
+            Order order = bound.pool.get(poolIndex);
+
+            ScrSnapshotUtils.writeUnit(writer, order.owner);
+            ScrSnapshotUtils.writeUnit(writer, order.targetUnit);
+        }
+    }
+
+    /**
+     * Reads the state written by {@link #writeSnapshot} into the pool, after its orders and the units were read.
+     *
+     * @param reader the reader of the snapshot
+     * @param units  the unit pool of the game, or {@code null} if the game has none
+     * @throws IOException if the snapshot ends, its native capacity or capacity differs from the pool's, or a unit names no unit of the game
+     */
+    void readSnapshot(@NotNull StateSnapshotReader reader, @Nullable UnitPool units) throws IOException {
+        Slots bound = this.requireSlots();
+        int savedNativeCapacity = reader.readInt();
+
+        if (savedNativeCapacity != this.nativeCapacity) {
+            throw Exceptions.newIOException("The state snapshot has an order limit of {0}, the game {1}.", savedNativeCapacity, this.nativeCapacity);
+        }
+
+        int capacity = bound.pool.getCapacity();
+
+        reader.readLength(capacity);
+
+        for (int poolIndex = 0; poolIndex < capacity; poolIndex++) {
+            Order order = bound.pool.get(poolIndex);
+
+            order.owner      = ScrSnapshotUtils.readUnit(reader, units);
+            order.targetUnit = ScrSnapshotUtils.readUnit(reader, units);
         }
     }
 

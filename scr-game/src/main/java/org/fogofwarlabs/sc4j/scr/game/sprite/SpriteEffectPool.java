@@ -5,9 +5,12 @@ import org.fogofwarlabs.sc4j.engine.entity.pool.EntityAllocator;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.entity.pool.PoolGrowth;
 import org.fogofwarlabs.sc4j.engine.entity.pool.SlotList;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.io.IOException;
 import java.util.List;
 
 /**
@@ -17,7 +20,8 @@ import java.util.List;
  * ({@link SpriteEffect#KIND}), the game's local secondary sprite effect pool of the fog sprites ({@link SpriteEffect#SECONDARY_KIND}), or a pool of
  * its own outside an engine game. Its slot policy keeps the native free list in the pool's links ({@link SpriteEffectSlotPolicy});
  * the active list lives in the links of the allocated slots that have a sprite, with its ends kept here. An allocation commits the free head, and a
- * sprite effect without a sprite is freed through the allocator.
+ * sprite effect without a sprite is freed through the allocator. The engine pool snapshots the slots and their links; the ends of the active list
+ * and the sprites of the slots are the pool's snapshot side ({@link #writeSnapshot}).
  * <p>
  * This establishes storage only. The startup sprite allocation must still execute before {@code THG2}.
  */
@@ -31,6 +35,42 @@ public final class SpriteEffectPool {
      * The life that allocation stores in a slot before sprite creation.
      */
     private static final int INITIAL_LIFE = 1;
+    /**
+     * The state snapshot value of a reference to no sprite effect ({@link #writeSpriteEffect}).
+     */
+    private static final int NO_SPRITE_EFFECT = -1;
+
+    /**
+     * Writes a reference to a sprite effect of a sprite effect pool as its pool index, {@code -1} for none.
+     *
+     * @param writer       the writer of the snapshot
+     * @param spriteEffect the sprite effect, or {@code null} for none
+     */
+    static void writeSpriteEffect(@NotNull StateSnapshotWriter writer, @Nullable SpriteEffect spriteEffect) {
+        writer.writeInt(spriteEffect == null ? NO_SPRITE_EFFECT : spriteEffect.getPoolIndex());
+    }
+
+    /**
+     * Reads a reference written by {@link #writeSpriteEffect}: the sprite effect of the pool index in a sprite effect pool.
+     *
+     * @param reader        the reader of the snapshot
+     * @param spriteEffects the sprite effect pool of the game, or {@code null} if the game has none
+     * @return the sprite effect, or {@code null} if the reference names none
+     * @throws IOException if the snapshot ends or the index names no sprite effect of the pool
+     */
+    static @Nullable SpriteEffect readSpriteEffect(@NotNull StateSnapshotReader reader, @Nullable SpriteEffectPool spriteEffects) throws IOException {
+        int poolIndex = reader.readInt();
+
+        if (poolIndex == NO_SPRITE_EFFECT) {
+            return null;
+        }
+
+        if (spriteEffects == null || poolIndex < 0 || poolIndex >= spriteEffects.getCapacity()) {
+            throw Exceptions.newIOException("The state snapshot names the sprite effect {0}, which the game does not have.", poolIndex);
+        }
+
+        return spriteEffects.getSpriteEffect(poolIndex);
+    }
 
     private final @NotNull EntityAllocator<SpriteEffect> allocator;
     private final @NotNull EntityPool<SpriteEffect> pool;
@@ -344,5 +384,51 @@ public final class SpriteEffectPool {
         spriteEffect.setSprite(null);
 
         this.allocator.free(spriteEffect);
+    }
+
+    /**
+     * Writes the state of the pool that its slots do not hold: the ends of the active list and the sprite of every slot.
+     *
+     * @param writer the writer of the snapshot
+     */
+    void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        writer.writeInt(this.firstActiveIndex);
+        writer.writeInt(this.lastActiveIndex);
+
+        int capacity = this.pool.getCapacity();
+
+        writer.writeInt(capacity);
+
+        for (int poolIndex = 0; poolIndex < capacity; poolIndex++) {
+            SpritePool.writeSprite(writer, this.pool.get(poolIndex).getSpriteOrNull());
+        }
+    }
+
+    /**
+     * Reads the state written by {@link #writeSnapshot} into the pool, after its slots and the sprites were read. The snapshot fits the pool when
+     * its capacity is the pool's and the ends of the active list and the sprites name entries the game has.
+     *
+     * @param reader  the reader of the snapshot
+     * @param sprites the sprite pool of the game, or {@code null} if the game has none
+     * @throws IOException if the snapshot ends early or does not fit the pool
+     */
+    void readSnapshot(@NotNull StateSnapshotReader reader, @Nullable SpritePool sprites) throws IOException {
+        int capacity = this.pool.getCapacity();
+        int firstActive = reader.readInt();
+        int lastActive = reader.readInt();
+
+        if (firstActive < -1 || firstActive >= capacity || lastActive < -1 || lastActive >= capacity) {
+            throw Exceptions.newIOException("The state snapshot gives the sprite effect active list the ends {0} and {1}, the pool has {2} slots.",
+                                            firstActive, lastActive, capacity);
+        }
+
+        this.firstActiveIndex = firstActive;
+        this.lastActiveIndex  = lastActive;
+
+        reader.readLength(capacity);
+
+        for (int poolIndex = 0; poolIndex < capacity; poolIndex++) {
+            this.pool.get(poolIndex).setSprite(SpritePool.readSprite(reader, sprites));
+        }
     }
 }

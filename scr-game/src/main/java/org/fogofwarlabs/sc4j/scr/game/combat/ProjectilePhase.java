@@ -5,6 +5,8 @@ import org.fogofwarlabs.sc4j.engine.entity.Projectile;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityAllocator;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.entity.pool.SlotList;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrWeaponIds;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayLimits;
@@ -22,11 +24,14 @@ import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMovementFlags;
 import org.fogofwarlabs.sc4j.scr.game.movement.StandardFlingyMotionStep;
 import org.fogofwarlabs.sc4j.scr.game.save.SaveReferences;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
+import org.fogofwarlabs.sc4j.scr.game.sprite.SpritePool;
 import org.fogofwarlabs.sc4j.scr.game.sprite.script.IscriptExecutor;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
+import org.fogofwarlabs.sc4j.scr.game.state.ScrSnapshotUtils;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.game.terrain.MapTileFlags;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
+import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitStatusFlags;
 import org.fogofwarlabs.sc4j.scr.game.unit.finder.UnitSpatialIndex;
 import org.fogofwarlabs.sc4j.scr.game.visibility.SpriteVisibility;
@@ -243,7 +248,8 @@ public final class ProjectilePhase {
      * <p>
      * The bullets are the slots of an engine projectile pool ({@link BulletPoolLayout}): the game's pool, or a pool of the context's own outside an
      * engine game. Its slot policy keeps the native free list and the active list in the same links ({@link BulletSlotPolicy}); a creation
-     * commits the first free slot and a released bullet is freed through the allocator.
+     * commits the first free slot and a released bullet is freed through the allocator. The engine pool snapshots the bullets and their links and
+     * motion columns; the list state of the context and the references of the bullets are the context's snapshot side ({@link #writeSnapshot}).
      */
     public static final class Context {
         /**
@@ -699,6 +705,85 @@ public final class ProjectilePhase {
         }
 
         /**
+         * Writes the state of the context that the bullets and their pool do not hold: the native capacity, the list state, the previous spinning
+         * launch, and the sprite and units of every bullet. No bullet runs between two ticks, so the current bullet is not written.
+         *
+         * @param writer the writer of the snapshot
+         */
+        void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+            writer.writeInt(this.nativeCapacity);
+
+            writer.writeBoolean(this.emptyListsInitialized);
+            writer.writeInt(this.firstActive);
+            writer.writeInt(this.activeCount);
+            writer.writeLong(this.generation);
+
+            ScrSnapshotUtils.writeUnit(writer, this.previousSource);
+            writer.writeBoolean(this.previousClockwise);
+
+            int capacity = this.pool.getCapacity();
+
+            writer.writeInt(capacity);
+
+            for (int index = 0; index < capacity; index++) {
+                Bullet bullet = this.getBullet(index);
+
+                SpritePool.writeSprite(writer, bullet.sprite);
+                ScrSnapshotUtils.writeUnit(writer, bullet.ownerUnit);
+                ScrSnapshotUtils.writeUnit(writer, bullet.targetUnit);
+                ScrSnapshotUtils.writeUnit(writer, bullet.previousBounceTarget);
+            }
+        }
+
+        /**
+         * Reads the state written by {@link #writeSnapshot} into the context, after the bullets, the units and the sprites were read. No bullet runs
+         * after the read. The snapshot fits the context when its native capacity and capacity are the context's and the first active bullet, the
+         * sprites and the units name entries the game has.
+         *
+         * @param reader  the reader of the snapshot
+         * @param units   the unit pool of the game, or {@code null} if the game has none
+         * @param sprites the sprite pool of the game, or {@code null} if the game has none
+         * @throws IOException if the snapshot ends early or does not fit the context
+         */
+        void readSnapshot(@NotNull StateSnapshotReader reader, @Nullable UnitPool units, @Nullable SpritePool sprites) throws IOException {
+            int savedNativeCapacity = reader.readInt();
+
+            if (savedNativeCapacity != this.nativeCapacity) {
+                throw Exceptions.newIOException("The state snapshot has a bullet limit of {0}, the game {1}.",
+                                                savedNativeCapacity, this.nativeCapacity);
+            }
+
+            int capacity = this.pool.getCapacity();
+            boolean listsInitialized = reader.readBoolean();
+            int savedFirstActive = reader.readInt();
+
+            if (savedFirstActive < NO_BULLET || savedFirstActive >= capacity) {
+                throw Exceptions.newIOException("The state snapshot names the first active bullet {0}, which the game does not have.",
+                                                savedFirstActive);
+            }
+
+            this.emptyListsInitialized = listsInitialized;
+            this.firstActive           = savedFirstActive;
+            this.activeCount           = reader.readInt();
+            this.generation            = reader.readLong();
+
+            this.previousSource    = ScrSnapshotUtils.readUnit(reader, units);
+            this.previousClockwise = reader.readBoolean();
+            this.currentBullet     = null;
+
+            reader.readLength(capacity);
+
+            for (int index = 0; index < capacity; index++) {
+                Bullet bullet = this.getBullet(index);
+
+                bullet.sprite               = SpritePool.readSprite(reader, sprites);
+                bullet.ownerUnit            = ScrSnapshotUtils.readUnit(reader, units);
+                bullet.targetUnit           = ScrSnapshotUtils.readUnit(reader, units);
+                bullet.previousBounceTarget = ScrSnapshotUtils.readUnit(reader, units);
+            }
+        }
+
+        /**
          * Sets the next link of a bullet without relinking its neighbors.
          */
         private void setNext(int index, int next) {
@@ -728,6 +813,9 @@ public final class ProjectilePhase {
      * A bullet that joins the active list takes the next generation of its context ({@link #getGeneration()}), a serial that tells bullets
      * apart that reuse an entry. The generations are bookkeeping of the bullet table: no simulation rule reads them, the state hash and saved
      * games leave them out.
+     * <p>
+     * The snapshot of the bullet holds its position and every scalar field, the generation among them; its sprite and units are the projectile
+     * context's snapshot side ({@link Context#writeSnapshot}), and its motion is the columns of its pool.
      */
     public static final class Bullet extends Projectile implements FlingyEntity {
         boolean active;
@@ -1108,6 +1196,68 @@ public final class ProjectilePhase {
         @Override
         public void setDirectionTargetY(int directionTargetY) {
             FlingyEntity.super.setDirectionTargetY(directionTargetY & WORD_MASK);
+        }
+
+        /**
+         * Writes this part of the simulation state.
+         * <p>
+         * Writes the position, whether the bullet is active and its generation, the owner, weapon and behavior, the order state and signal, the
+         * remaining time and the hit flags, the target position, the remaining bounces and the near target index, and the flingy type.
+         *
+         * @param writer the writer of the snapshot
+         */
+        @Override
+        public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+            super.writeSnapshot(writer);
+
+            writer.writeBoolean(this.active);
+            writer.writeLong(this.generation);
+
+            writer.writeInt(this.owner);
+            writer.writeInt(this.weapon);
+            writer.writeInt(this.behavior);
+
+            writer.writeInt(this.orderState);
+            writer.writeInt(this.orderSignal);
+            writer.writeInt(this.remainingTime);
+            writer.writeInt(this.hitFlags);
+
+            writer.writeInt(this.targetX);
+            writer.writeInt(this.targetY);
+            writer.writeInt(this.remainingBounces);
+            writer.writeInt(this.nearTargetIndex);
+
+            writer.writeInt(this.flingyType);
+        }
+
+        /**
+         * Reads this part of the simulation state back, replacing the current values.
+         *
+         * @param reader the reader of the snapshot
+         * @throws IOException if the snapshot ends early
+         */
+        @Override
+        public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+            super.readSnapshot(reader);
+
+            this.active     = reader.readBoolean();
+            this.generation = reader.readLong();
+
+            this.owner    = reader.readInt();
+            this.weapon   = reader.readInt();
+            this.behavior = reader.readInt();
+
+            this.orderState    = reader.readInt();
+            this.orderSignal   = reader.readInt();
+            this.remainingTime = reader.readInt();
+            this.hitFlags      = reader.readInt();
+
+            this.targetX          = reader.readInt();
+            this.targetY          = reader.readInt();
+            this.remainingBounces = reader.readInt();
+            this.nearTargetIndex  = reader.readInt();
+
+            this.flingyType = reader.readInt();
         }
     }
 

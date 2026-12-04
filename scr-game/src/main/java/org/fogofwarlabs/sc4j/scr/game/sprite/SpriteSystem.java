@@ -2,14 +2,19 @@ package org.fogofwarlabs.sc4j.scr.game.sprite;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityAllocator;
-import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
+import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+
+import java.io.IOException;
 
 /**
  * Owns the sprite storage of one game: the image, sprite, sprite-effect and secondary sprite-effect pools and the sprite effect that startup
@@ -30,13 +35,16 @@ import org.jetbrains.annotations.Nullable;
  * sprites name them, and are bound to it when it is created ({@link #setSpriteAllocator}).
  * <p>
  * The SC:R game creates its sprite system with itself, and the engine game registers that instance under {@link #KEY}, so the engine state hash
- * mixes the sprite state through this system.
+ * mixes the sprite state through this system. The engine game snapshots the slots and columns of the pools; this system's snapshot writes the rest
+ * of the sprite state, the startup sprite effect and the snapshot sides of the pools ({@link #writeSnapshot}), and reads it after the pools.
  */
-public final class SpriteSystem implements GameSystem, StateHashContributor {
+public final class SpriteSystem implements GameSystem, StateHashContributor, SnapshotContributor {
     /**
      * The key of the sprite system of an SC:R game.
      */
     public static final @NotNull SystemKey<SpriteSystem> KEY = SystemKey.of("scr-sprites", SpriteSystem.class);
+
+    private @Nullable Game game;
 
     private @Nullable SpriteImagePool imageStorage;
     private @Nullable SpriteImagePool imagePool;
@@ -56,6 +64,8 @@ public final class SpriteSystem implements GameSystem, StateHashContributor {
      * Creates a {@link SpriteSystem} instance without storage, with view marks that are not bound to a sprite pool yet.
      */
     public SpriteSystem() {
+        this.game = null;
+
         this.imageStorage          = null;
         this.imagePool             = null;
         this.spriteAllocator       = null;
@@ -345,12 +355,77 @@ public final class SpriteSystem implements GameSystem, StateHashContributor {
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
-     * The sprite system uses nothing from the engine game: the layouts of the engine pools bind its storage when the pools are created.
+     * Binds the SC:R game system of the game, whose game data a snapshot read loads the graphics of the images with; the layouts of the engine
+     * pools bind the storage when the pools are created.
      *
      * @param game the game
      */
     @Override
-    public void attach(@NotNull Game game) {
+    public void attach(org.fogofwarlabs.sc4j.engine.game.@NotNull Game game) {
+        this.game = game.getSystem(Game.SYSTEM_KEY);
+    }
+
+    /**
+     * Writes this part of the simulation state.
+     * <p>
+     * Writes the startup sprite effect ({@link SpriteEffectPool#writeSpriteEffect}), then for the sprite effect, sprite and image pools whether each
+     * is created and its snapshot side: the ends of the active list and the sprites of the sprite effects ({@link SpriteEffectPool#writeSnapshot}),
+     * the native capacity, the row lists and the image lists of the sprites ({@link SpritePool#writeSnapshot}), and the graphics and the sprites of
+     * the images ({@link SpriteImagePool#writeSnapshot}). The slots and columns of the pools are the engine pools' part. The local pools stay out:
+     * the secondary sprite effects and the selection images, which a restore rebuilds from the restored game.
+     *
+     * @param writer the writer of the snapshot
+     */
+    @Override
+    public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        SpriteEffectPool spriteEffects = this.spriteEffectPool;
+        SpritePool sprites = this.spritePool;
+        SpriteImagePool images = this.imagePool;
+
+        SpriteEffectPool.writeSpriteEffect(writer, this.startupSpriteEffect);
+
+        if (writer.writePresence(spriteEffects)) {
+            spriteEffects.writeSnapshot(writer);
+        }
+
+        if (writer.writePresence(sprites)) {
+            sprites.writeSnapshot(writer, images);
+        }
+
+        if (writer.writePresence(images)) {
+            images.writeSnapshot(writer);
+        }
+    }
+
+    /**
+     * Reads this part of the simulation state back, replacing the current values: the startup sprite effect and the snapshot sides of the pools,
+     * after the engine game read their slots and columns. The snapshot fits the game when it agrees on which pools are created and on their
+     * capacities, names entries the game has and holds graphics the game data loads.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the snapshot ends early or does not fit the game
+     */
+    @Override
+    public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        SpriteEffectPool spriteEffects = this.spriteEffectPool;
+        SpritePool sprites = this.spritePool;
+        SpriteImagePool images = this.imagePool;
+
+        this.startupSpriteEffect = SpriteEffectPool.readSpriteEffect(reader, spriteEffects);
+
+        if (reader.readPresence(spriteEffects, "sprite effect pool")) {
+            spriteEffects.readSnapshot(reader, sprites);
+        }
+
+        if (reader.readPresence(sprites, "sprite pool")) {
+            sprites.readSnapshot(reader, images);
+        }
+
+        if (reader.readPresence(images, "image pool")) {
+            Game attached = this.game;
+
+            images.readSnapshot(reader, sprites, attached == null ? null : attached.getGameData());
+        }
     }
 
     /**

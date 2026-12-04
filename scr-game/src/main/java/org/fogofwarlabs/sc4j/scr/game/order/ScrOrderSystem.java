@@ -11,6 +11,9 @@ import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
 import org.fogofwarlabs.sc4j.engine.order.OrderTarget;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.content.ScrNativeIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
@@ -32,6 +35,8 @@ import org.fogofwarlabs.sc4j.scr.game.visibility.UnitBurrowing;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.io.IOException;
+
 /**
  * Issues, queues and activates the orders of units: the untargeted orders that replace a queue, the runtime orders that replace or extend a queue,
  * and the activation of the queue head. This is the SC:R {@link OrderSystem} of the game ({@link Game#register} registers it under
@@ -48,8 +53,11 @@ import org.jetbrains.annotations.Nullable;
  * The orders of a native selection command that gives its units their orders through the player actions ({@link UnitCommands}) are given in
  * the command's own form: the command tests each unit when it resolves the unit's order, and the group form of the order system
  * ({@link #issue(GroupOrder, org.fogofwarlabs.sc4j.engine.entity.Unit, OrderType)}) gives the order as the command does.
+ * <p>
+ * The SC:R game hashes the order pool; the engine game snapshots its orders and links with the pool, and this system's snapshot writes the rest
+ * of the order pool, its native capacity and the units of the orders ({@link #writeSnapshot}).
  */
-public final class ScrOrderSystem implements OrderSystem {
+public final class ScrOrderSystem implements OrderSystem, SnapshotContributor {
     /**
      * The {@code stat_txt} id of the full-queue text.
      */
@@ -186,6 +194,43 @@ public final class ScrOrderSystem implements OrderSystem {
 
         this.game      = attached;
         this.validator = new ScrOrderValidator(attached);
+    }
+
+    /**
+     * Writes this part of the simulation state.
+     * <p>
+     * Writes whether the game has its order pool, and with it the pool's snapshot side ({@link OrderPool#writeSnapshot}): the native capacity and
+     * the owner and target unit of every order. The orders and their links are the engine order pool's part.
+     *
+     * @param writer the writer of the snapshot
+     * @throws IllegalStateException if the system is not attached
+     */
+    @Override
+    public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        OrderPool orders = this.requireGame().getOrderPool();
+
+        if (writer.writePresence(orders)) {
+            orders.writeSnapshot(writer);
+        }
+    }
+
+    /**
+     * Reads this part of the simulation state back, replacing the current values: the units of the orders, after the engine game read the orders
+     * and the units. The snapshot fits the game when it agrees on whether the game has its order pool and on the order limit, and names units the
+     * game has.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException           if the snapshot ends early or does not fit the game
+     * @throws IllegalStateException if the system is not attached
+     */
+    @Override
+    public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        Game attached = this.requireGame();
+        OrderPool orders = attached.getOrderPool();
+
+        if (reader.readPresence(orders, "order pool")) {
+            orders.readSnapshot(reader, attached.getUnitSystem().getUnitPool());
+        }
     }
 
     /**

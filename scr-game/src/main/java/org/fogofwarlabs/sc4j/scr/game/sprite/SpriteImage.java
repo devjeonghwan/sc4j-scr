@@ -39,7 +39,9 @@ import java.nio.ByteBuffer;
  * the sprite. The native {@code images.dat} ID stays the stored value (EUD and saves read it); every write of it also sets the visual type of the
  * visual state ({@code null} for a free slot or an ID outside {@code images.dat}) and keeps the iscript state.
  * <p>
- * The state hash and the snapshot of the image are its frame index and offset; the pool hashes and snapshots the visual state with its columns.
+ * The state hash of the image is its frame index and offset, and its snapshot holds every stored scalar field; the pool hashes and snapshots the
+ * visual state with its columns. The sprite and the graphics are references the SC:R state hash carries and the image pool's snapshot side writes
+ * ({@link SpriteImagePool#writeSnapshot}).
  */
 public final class SpriteImage extends Entity {
     /**
@@ -437,7 +439,8 @@ public final class SpriteImage extends Entity {
 
 
     /**
-     * Sets the owning sprite; only the sprite attaches and detaches its images.
+     * Sets the owning sprite; only the sprite attaches and detaches its images, and the image pool's snapshot read restores the reference
+     * ({@link SpriteImagePool#readSnapshot}).
      *
      * @param sprite the owning sprite, or {@code null} to detach the image
      */
@@ -745,28 +748,54 @@ public final class SpriteImage extends Entity {
     /**
      * Writes this part of the simulation state.
      * <p>
-     * Writes the frame index and the offset.
+     * Writes the {@code images.dat} ID, the frame index, the frame index offset, the offset, the flags, the modifier and its data, the color
+     * remapping index and the frozen map coordinate. The visual state is its pool's part; the sprite and the graphics are the image pool's.
      *
      * @param writer the writer of the snapshot
      */
     @Override
     public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        writer.writeInt(this.imageTypeId);
+
         writer.writeInt(this.frameIndex);
+        writer.writeInt(this.frameIndexOffset);
         writer.writeInt(this.offsetX);
         writer.writeInt(this.offsetY);
+
+        writer.writeInt(this.flags);
+
+        writer.writeInt(this.modifier);
+        writer.writeInt(this.modifierData1);
+        writer.writeInt(this.modifierData2);
+        writer.writeInt(this.colorRemappingIndex);
+
+        writer.writeInt(this.frozenMapY);
     }
 
     /**
-     * Reads this part of the simulation state back, replacing the current values.
+     * Reads this part of the simulation state back, replacing the current values. The visual type of the visual state stays as it is; the pool
+     * reads it with its columns.
      *
      * @param reader the reader of the snapshot
      * @throws IOException if the snapshot ends early
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
-        this.frameIndex = reader.readInt();
-        this.offsetX    = reader.readInt();
-        this.offsetY    = reader.readInt();
+        this.imageTypeId = reader.readInt();
+
+        this.frameIndex       = reader.readInt();
+        this.frameIndexOffset = reader.readInt();
+        this.offsetX          = reader.readInt();
+        this.offsetY          = reader.readInt();
+
+        this.flags = reader.readInt();
+
+        this.modifier            = reader.readInt();
+        this.modifierData1       = reader.readInt();
+        this.modifierData2       = reader.readInt();
+        this.colorRemappingIndex = reader.readInt();
+
+        this.frozenMapY = reader.readInt();
     }
 
     /**
