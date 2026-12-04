@@ -363,9 +363,9 @@ final class HdTerrainEffect implements AutoCloseable {
 
 
     /**
-     * Advances the effect frame, fade and elapsed time from the presentation clock.
+     * Advances the effect frame, fade and elapsed time from the scene time.
      *
-     * @param nowMilliseconds the presentation clock in milliseconds
+     * @param nowMilliseconds the scene time of the client's frame in milliseconds
      */
     void update(long nowMilliseconds) {
         if (this.lastUpdateMilliseconds == 0) {

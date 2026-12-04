@@ -536,6 +536,10 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      */
     private static final int RESOURCE_TIMER = 1;
     /**
+     * The counting timer identifier of the observer statistics rows.
+     */
+    private static final int STATISTICS_TIMER = 1;
+    /**
      * The paused replay-text blink interval in milliseconds.
      */
     private static final long PAUSED_BLINK_INTERVAL = 600;
@@ -983,8 +987,6 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      * The observer page's CSS scale of the last drawn frame ({@link ObserverConsoleUtils#getPageScale}).
      */
     private float observerPageScale;
-    private @Nullable String @NotNull [] observerNames;
-    private int @NotNull [] observerApm;
 
     private final @NotNull ScrResourceProvider resources;
     private final @NotNull InterfaceRenderer renderer;
@@ -1157,8 +1159,6 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         this.pointerY              = -1;
         this.sideBar               = new ReplaySideBar();
         this.observerPageScale     = 1;
-        this.observerNames         = new String[PlayerTable.PLAYABLE_PLAYER_SLOTS];
-        this.observerApm           = new int[PlayerTable.PLAYABLE_PLAYER_SLOTS];
 
         this.resources     = resources;
         this.renderer      = renderer;
@@ -2158,14 +2158,26 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     }
 
     /**
-     * Sets the replay statistics inputs: player names by slot and the APM of each slot.
+     * Updates the replay statistics rows from the game: rebuilds the rows for another game view with the names, takes each slot's supply,
+     * workers and APM, and arms the counting timer that moves the shown minerals and gas on the interface timer pump ({@link #pumpTimers}).
      *
+     * @param view  the game view
      * @param names the names by slot from the replay header
      * @param apm   the APM of slots {@code 0..7}
      */
-    public void setObserverInputs(@Nullable String @NotNull [] names, int @NotNull [] apm) {
-        this.observerNames = names.clone();
-        this.observerApm   = apm.clone();
+    public void updateObserverStatistics(@NotNull ScrGameView view, @Nullable String @NotNull [] names, int @NotNull [] apm) {
+        if (this.observerStatistics.getView() != view) {
+            GluText strings = this.gluText;
+
+            this.observerStatistics.reset(view, names, strings == null ? "Computer" : strings.get("slotCOMPUTER"));
+        }
+
+        this.observerStatistics.update(apm);
+
+        if (!this.timers.isArmed(this.observerStatistics, STATISTICS_TIMER)) {
+            this.timers.arm(this.observerStatistics, STATISTICS_TIMER, ResourceBar.TICK_INTERVAL,
+                            (int) this.sceneClock.getAsLong(), clock -> this.observerStatistics.tick());
+        }
     }
 
     /**
@@ -5276,7 +5288,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         this.observerPageScale = pageScale;
 
         if (this.sideBar.isShown(ReplaySideBar.Pane.STATISTICS)) {
-            this.drawObserverStatistics(model, console, pageScale);
+            this.drawObserverStatistics(console, pageScale);
         }
 
         if (this.sideBar.isShown(ReplaySideBar.Pane.PRODUCTION)) {
@@ -5420,23 +5432,14 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     }
 
     /**
-     * Updates observer statistics and draws each row with its player name, resource, worker, supply and APM values.
+     * Draws each observer statistics row ({@link #updateObserverStatistics}) with its player name, resource, worker, supply and APM values.
      * The rows are laid out by {@link ResourceRowLayout} ({@link #placeStatisticsRow}), and the pane grows to the widest row.
      */
-    private void drawObserverStatistics(@NotNull ConsoleModel model, @NotNull ConsoleLayout console, float css) throws IOException {
-        ScrGameView view = model.getView();
-
-        if (this.observerStatistics.getView() != view) {
-            GluText strings = this.gluText;
-
-            this.observerStatistics.reset(view, this.observerNames, strings == null ? "Computer" : strings.get("slotCOMPUTER"));
-        }
-
-        this.observerStatistics.update(System.nanoTime(), this.observerApm);
-
+    private void drawObserverStatistics(@NotNull ConsoleLayout console, float css) throws IOException {
+        ScrGameView view = this.observerStatistics.getView();
         List<ObserverStatistics.Row> rows = this.observerStatistics.getRows();
 
-        if (rows.isEmpty() || this.assets == null) {
+        if (view == null || rows.isEmpty() || this.assets == null) {
             return;
         }
 
@@ -5859,6 +5862,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         IgnoreException.execute(
                 () -> this.timers.killAll(this.leaderboard),
                 () -> this.timers.killAll(this.resourceBar),
+                () -> this.timers.killAll(this.observerStatistics),
                 () -> this.timers.killAll(this.minimapPings)
         );
     }

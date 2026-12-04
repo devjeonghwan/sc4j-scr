@@ -68,6 +68,10 @@ final class AddedImageLoadingTest {
      * The render-thread time of one loading frame.
      */
     private static final long LOADING_BUDGET_NANOSECONDS = 16_000_000L;
+    /**
+     * The scene time of the drawn frame in milliseconds.
+     */
+    private static final long SCENE_TIME_MILLISECONDS = 1_000L;
     private static final @NotNull String RENDER_SMOKE_PROPERTY = "sc4j.render.smoke";
     private static final @NotNull String RENDER_SMOKE_MESSAGE = "Pass -Psc4j.render.smoke=true to run the GPU check.";
 
@@ -191,7 +195,7 @@ final class AddedImageLoadingTest {
 
                         Assertions.assertEquals(fileReads, added.getFileReadCount(), "The game creates the added images without reading their frames.");
 
-                        checkFirstFrame(world, skin.prepareHdScene(true, false), game, added, "HD2");
+                        checkFirstFrame(world, skin.prepareHdScene(true, false, SCENE_TIME_MILLISECONDS), game, added, "HD2");
                         Assertions.assertEquals(textureBytes, images.getTextureBytes(), "HD2: the first frame uploads no image.");
 
                         world.setRenderScaleLimit(1);

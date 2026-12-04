@@ -1801,7 +1801,8 @@ public final class Main {
         }
 
         return this.worldSkin.prepareHdScene(this.options.getGraphicsSettings().isSmoothTurning(),
-                                             this.options.getGraphicsSettings().isEnvironmentEffects());
+                                             this.options.getGraphicsSettings().isEnvironmentEffects(),
+                                             this.getSceneTime());
     }
 
     /**
@@ -6488,7 +6489,7 @@ public final class Main {
     }
 
     /**
-     * Passes the replay statistics panel its player names (by slot) and each slot's APM from the replay commands.
+     * Updates the replay statistics panel from the game with its player names (by slot) and each slot's APM from the replay commands.
      */
     private void updateObserverInputs() {
         ReplayHeader header = this.requireSession().getReplay().getHeader();
@@ -6506,10 +6507,10 @@ public final class Main {
             }
         }
 
-        this.requireConsoleView().setObserverInputs(
-                names, this.apmTracker.update(this.requireSession().getView().getCurrentFrame(),
-                                              GameSpeed.getBaseDuration(Math.clamp(header.getSpeed(), 0, GameSpeed.FASTEST)))
-        );
+        ScrGameView view = this.requireSession().getView();
+        int[] apm = this.apmTracker.update(view.getCurrentFrame(), GameSpeed.getBaseDuration(Math.clamp(header.getSpeed(), 0, GameSpeed.FASTEST)));
+
+        this.requireConsoleView().updateObserverStatistics(view, names, apm);
     }
 
     /**

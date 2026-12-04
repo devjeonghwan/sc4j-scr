@@ -103,7 +103,6 @@ public final class HdSceneRenderer implements SceneRenderer {
      * The upload time after which a streaming frame defers further new images to the next frame.
      */
     private static final long UPLOAD_BUDGET_NANOSECONDS = 3_000_000;
-    private static final long NANOSECONDS_PER_MILLISECOND = 1_000_000L;
     /**
      * Prints draw-call statistics every {@code 600} frames when the system property {@code sc4j.hdStatistics} is {@code true}.
      */
@@ -535,6 +534,10 @@ public final class HdSceneRenderer implements SceneRenderer {
     private int lightingDebugView;
     private boolean smoothTurning;
     private boolean environmentEffects;
+    /**
+     * The scene time of the drawn frame in milliseconds, which the terrain effect animates by ({@link #setSceneTime}).
+     */
+    private long sceneTime;
     private boolean streaming;
     private @Nullable ImageOverlayOffsets imageOverlayOffsets;
     private boolean preloading;
@@ -706,6 +709,7 @@ public final class HdSceneRenderer implements SceneRenderer {
         this.lightingDebugView   = 0;
         this.smoothTurning       = true;
         this.environmentEffects  = true;
+        this.sceneTime           = 0L;
         this.streaming           = false;
         this.imageOverlayOffsets = null;
         this.preloading          = false;
@@ -937,6 +941,15 @@ public final class HdSceneRenderer implements SceneRenderer {
      */
     public void setSmoothTurning(boolean enabled) {
         this.smoothTurning = enabled;
+    }
+
+    /**
+     * Sets the scene time of the frame to draw, which the water and heat effect of the terrain animates by.
+     *
+     * @param milliseconds the scene time of the client's frame in milliseconds
+     */
+    public void setSceneTime(long milliseconds) {
+        this.sceneTime = milliseconds;
     }
 
     /**
@@ -1191,7 +1204,7 @@ public final class HdSceneRenderer implements SceneRenderer {
 
         this.drawCreepEdges(tileIdentifiers, mapWidth, mapHeight, firstColumn, firstRow, lastColumn, lastRow, MODE_EDGE_EFFECT);
         this.flush();
-        this.water.update(System.nanoTime() / NANOSECONDS_PER_MILLISECOND);
+        this.water.update(this.sceneTime);
         this.water.draw(this.requireSceneTarget(),
                         this.sceneWidth, this.sceneHeight,
                         this.world.getViewWidth(), this.world.getViewHeight(),

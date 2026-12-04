@@ -70,6 +70,13 @@ final class GameMapTest {
     private static final int ALL_ONES_WORD = 0xFFFF;
 
     /**
+     * A creep variant, the creep bit of a tile WORD and a tile of the CV5 group {@code 2} with the same tile bits.
+     */
+    private static final int CREEP_VARIANT = 5;
+    private static final int TILE_CREEP_BIT = 0x8000;
+    private static final int GROUP_TWO_TILE = 0x25;
+
+    /**
      * Creates a {@link TerrainTileset} instance whose raw high megatile differs from its masked low megatile.
      *
      * @return the created {@link TerrainTileset} instance
@@ -133,6 +140,18 @@ final class GameMapTest {
         Assertions.assertThrows(IllegalStateException.class, map::initializeOverlayTiles);
         Assertions.assertEquals(0x8001, map.getOverlayTileIdentifier(0));
         Assertions.assertEquals(18, map.getTileIdentifier(0));
+    }
+
+    @Test
+    void get_shared_tile_id_should_clear_the_variant_of_a_creep_tile_only() {
+        int creepTile = TerrainTileset.CREEP_TILE + CREEP_VARIANT;
+        int[] tiles = {creepTile, creepTile | TILE_CREEP_BIT, GROUP_TWO_TILE};
+        GameMap map = new GameMap(tiles.length, 1, 0, tiles);
+
+        Assertions.assertEquals(TerrainTileset.CREEP_TILE, map.getSharedTileId(0));
+        Assertions.assertEquals(TerrainTileset.CREEP_TILE | TILE_CREEP_BIT, map.getSharedTileId(1), "the creep bit is shared");
+        Assertions.assertEquals(GROUP_TWO_TILE, map.getSharedTileId(2));
+        Assertions.assertEquals(creepTile, map.getTileIdentifier(0), "the map keeps the drawn variant");
     }
 
     @Test

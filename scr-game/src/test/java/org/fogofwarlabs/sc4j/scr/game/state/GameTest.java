@@ -99,6 +99,13 @@ final class GameTest {
     private static final int ALERT_MARK = 100;
     private static final int LOCAL_EVENT_BYTES = 0x1234;
 
+    /**
+     * Two creep variants, and a tile of the CV5 group {@code 2}.
+     */
+    private static final int CREEP_VARIANT = 2;
+    private static final int OTHER_CREEP_VARIANT = 7;
+    private static final int GROUP_TWO_TILE = 0x22;
+
     private static @NotNull GameMap createMap() {
         return new GameMap(1, 1, 0, new int[1]);
     }
@@ -346,6 +353,25 @@ final class GameTest {
 
         Assertions.assertEquals(Sprite.FLAG_HIDDEN, sprite.getSharedFlags());
         Assertions.assertNotEquals(hash, engineGame.computeStateHash(), "The other sprite flags are in the engine state hash.");
+    }
+
+    @Test
+    void engine_state_hash_should_leave_out_the_variant_of_a_creep_tile() {
+        Game game = Game.create(null, createMap(), 1);
+        org.fogofwarlabs.sc4j.engine.game.Game engineGame = game.getEngineGame();
+        GameMap map = game.getMap();
+
+        map.setCreepVariant(0, CREEP_VARIANT);
+
+        long hash = engineGame.computeStateHash();
+
+        map.setCreepVariant(0, OTHER_CREEP_VARIANT);
+
+        Assertions.assertEquals(hash, engineGame.computeStateHash(), "The creep variant stays out of the engine state hash.");
+
+        map.setTileIdentifier(0, GROUP_TWO_TILE);
+
+        Assertions.assertNotEquals(hash, engineGame.computeStateHash(), "The tile identifiers of the other groups are in the engine state hash.");
     }
 
     @Test
