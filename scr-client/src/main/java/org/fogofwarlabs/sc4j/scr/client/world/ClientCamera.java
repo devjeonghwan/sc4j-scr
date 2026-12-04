@@ -501,8 +501,7 @@ public final class ClientCamera {
         }
 
         this.camera.setScreenSize(width, height);
-        this.camera.setViewInsets(this.viewport.getGameLeft(), 0,
-                                  Math.max(0, width - this.viewport.getGameRight()), Math.max(0, height - this.viewport.getPlayRows()));
+        this.camera.setViewInsets(this.viewport.getGameLeft(), 0, this.viewport.getViewInsetRight(width), this.viewport.getViewInsetBottom(height));
         this.camera.setZoom(zoom);
         this.camera.moveTo(x, y);
     }

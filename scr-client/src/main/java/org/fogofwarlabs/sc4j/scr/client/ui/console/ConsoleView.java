@@ -123,21 +123,25 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      */
     public static final int MINIMAP_PIXEL_SCALE_INDEX = 6;
     /**
-     * The index of the left edge in a rectangle of {@link #findDialogRectangle} and {@link #findControlRectangle}.
+     * The index of the left edge in a rectangle of {@link #findDialogRectangle}, {@link #findControlRectangle} and {@link #findDialogBounds}.
      */
     public static final int RECTANGLE_LEFT_INDEX = 0;
     /**
-     * The index of the top edge in a rectangle of {@link #findDialogRectangle} and {@link #findControlRectangle}.
+     * The index of the top edge in a rectangle of {@link #findDialogRectangle}, {@link #findControlRectangle} and {@link #findDialogBounds}.
      */
     public static final int RECTANGLE_TOP_INDEX = 1;
     /**
-     * The index of the width in a rectangle of {@link #findDialogRectangle} and {@link #findControlRectangle}.
+     * The index of the width in a rectangle of {@link #findDialogRectangle}, {@link #findControlRectangle} and {@link #findDialogBounds}.
      */
     public static final int RECTANGLE_WIDTH_INDEX = 2;
     /**
-     * The index of the height in a rectangle of {@link #findDialogRectangle} and {@link #findControlRectangle}.
+     * The index of the height in a rectangle of {@link #findDialogRectangle}, {@link #findControlRectangle} and {@link #findDialogBounds}.
      */
     public static final int RECTANGLE_HEIGHT_INDEX = 3;
+    /**
+     * The length of a rectangle of {@link #findDialogRectangle}, {@link #findControlRectangle} and {@link #findDialogBounds}.
+     */
+    public static final int RECTANGLE_LENGTH = 4;
     /**
      * The index of the minimap bitmap's left screen column in the result of {@link #placeMinimap}.
      */
@@ -649,6 +653,28 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
                minimap[MINIMAP_LOCAL_X_INDEX] >= 0 && minimap[MINIMAP_LOCAL_Y_INDEX] >= 0 &&
                minimap[MINIMAP_LOCAL_X_INDEX] < minimap[MINIMAP_WIDTH_INDEX] &&
                minimap[MINIMAP_LOCAL_Y_INDEX] < minimap[MINIMAP_HEIGHT_INDEX];
+    }
+
+    /**
+     * Converts the pointer of a minimap geometry to the map pixel column a minimap press there targets: the pointer's column on the minimap
+     * bitmap, held inside the bitmap, times the map pixels per minimap pixel.
+     *
+     * @param minimap the minimap geometry of {@link #getMinimapGeometry}
+     * @return the map pixel column
+     */
+    public static int toMinimapTargetX(int @NotNull [] minimap) {
+        return Math.clamp(minimap[MINIMAP_LOCAL_X_INDEX], 0, minimap[MINIMAP_WIDTH_INDEX] - 1) * minimap[MINIMAP_PIXEL_SCALE_INDEX];
+    }
+
+    /**
+     * Converts the pointer of a minimap geometry to the map pixel row a minimap press there targets: the pointer's row on the minimap bitmap,
+     * held inside the bitmap, times the map pixels per minimap pixel.
+     *
+     * @param minimap the minimap geometry of {@link #getMinimapGeometry}
+     * @return the map pixel row
+     */
+    public static int toMinimapTargetY(int @NotNull [] minimap) {
+        return Math.clamp(minimap[MINIMAP_LOCAL_Y_INDEX], 0, minimap[MINIMAP_HEIGHT_INDEX] - 1) * minimap[MINIMAP_PIXEL_SCALE_INDEX];
     }
 
     /**
@@ -1223,6 +1249,31 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         }
 
         return false;
+    }
+
+    /**
+     * Finds the screen rectangle of a console dialog as it was last laid out ({@link #layOut}), in the window pixels the console draws it at. The
+     * panels of the observer console are not given.
+     *
+     * @param dialog the dialog
+     * @param bounds receives the left, top, width and height
+     * @return {@code true} if the laid-out console shows the dialog, {@code false} if the dialog is hidden, the console shows the replay controls
+     *         or is not laid out yet, the bounds then unchanged
+     */
+    public boolean findDialogBounds(ScrConsolePlacement.@NotNull Dialog dialog, float @NotNull [] bounds) {
+        DialogLayout shown = this.findShownDialog(dialog);
+        ConsoleLayout console = this.layout;
+
+        if (shown == null || console == null || this.layoutReplay) {
+            return false;
+        }
+
+        bounds[RECTANGLE_LEFT_INDEX]   = console.toScreenX(shown.getX());
+        bounds[RECTANGLE_TOP_INDEX]    = console.toScreenY(shown.getY());
+        bounds[RECTANGLE_WIDTH_INDEX]  = shown.getWidth() * console.getScale();
+        bounds[RECTANGLE_HEIGHT_INDEX] = shown.getHeight() * console.getScale();
+
+        return true;
     }
 
     /**
@@ -2174,40 +2225,25 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     }
 
     /**
-     * Draws the console of the model over a screen rectangle.
+     * Lays the console of the model out on the screen without drawing it: loads the layout and the art of the model's race, sizes the HD layout to
+     * the interface width and places the dialogs where the console placement puts them. A console laid out for the same race, width and
+     * placement stays as it is; {@link #draw} lays the console out first as well. The dialogs' screen rectangles ({@link #findDialogBounds}) then
+     * show this layout.
      *
      * @param model    the console model, updated for the current frame
      * @param viewport the client's screen geometry: the window, the interface and the game view
-     * @param camera   the camera, for the minimap's view frame ({@link GameViewport#getMapView})
      * @throws IOException           if an interface image cannot be decoded
      * @throws IllegalStateException if the console art of the race is not loaded
      */
-    public void draw(@NotNull ConsoleModel model, @NotNull GameViewport viewport, @NotNull ClientCamera camera) throws IOException {
-        float width = viewport.getWindowWidth();
-        float height = viewport.getWindowHeight();
-        float[] view = viewport.getMapView(camera);
-        float viewLeft = view[GameViewport.MAP_VIEW_LEFT_INDEX];
-        float viewTop = view[GameViewport.MAP_VIEW_TOP_INDEX];
-        float viewWidth = view[GameViewport.MAP_VIEW_WIDTH_INDEX];
-        float viewHeight = view[GameViewport.MAP_VIEW_HEIGHT_INDEX];
+    public void layOut(@NotNull ConsoleModel model, @NotNull GameViewport viewport) throws IOException {
         InterfaceAssets loaded = this.assets;
 
         if (loaded == null) {
             return;
         }
 
-        // The interface loop pumps the client's timer list once; in game this is the console's frame.
-        this.timers.pump((int) this.sceneClock.getAsLong());
-
-        this.pictureView = model.getView();
-
-        // Text path, shared with the renderer's developer text.
-        this.fonts.setViewport(getAssetSet(this.hdScale), width, height);
-
         int race = Math.clamp(model.getRace(), 0, ScrRaceIds.PLAYABLE_COUNT - 1);
         boolean replay = model.getPerspective() == CommandCard.Perspective.NATIVE_REPLAY;
-
-        this.rememberedBuildings.update(model.getView(), model.getView().getCurrentFrame());
 
         if (race != this.layoutRace || replay != this.layoutReplay) {
             // A failed load is tried again on the next draw.
@@ -2253,8 +2289,6 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         }
 
         if (replay) {
-            this.drawObserver(model, loaded, viewport, viewLeft, viewTop, viewWidth, viewHeight);
-
             return;
         }
 
@@ -2287,6 +2321,55 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         this.layout = console;
 
         console.setViewport(viewport);
+    }
+
+    /**
+     * Draws the console of the model over a screen rectangle, laid out first ({@link #layOut}).
+     *
+     * @param model    the console model, updated for the current frame
+     * @param viewport the client's screen geometry: the window, the interface and the game view
+     * @param camera   the camera, for the minimap's view frame ({@link GameViewport#getMapView})
+     * @throws IOException           if an interface image cannot be decoded
+     * @throws IllegalStateException if the console art of the race is not loaded
+     */
+    public void draw(@NotNull ConsoleModel model, @NotNull GameViewport viewport, @NotNull ClientCamera camera) throws IOException {
+        float width = viewport.getWindowWidth();
+        float height = viewport.getWindowHeight();
+        float[] view = viewport.getMapView(camera);
+        float viewLeft = view[GameViewport.MAP_VIEW_LEFT_INDEX];
+        float viewTop = view[GameViewport.MAP_VIEW_TOP_INDEX];
+        float viewWidth = view[GameViewport.MAP_VIEW_WIDTH_INDEX];
+        float viewHeight = view[GameViewport.MAP_VIEW_HEIGHT_INDEX];
+        InterfaceAssets loaded = this.assets;
+
+        if (loaded == null) {
+            return;
+        }
+
+        // The interface loop pumps the client's timer list once; in game this is the console's frame.
+        this.timers.pump((int) this.sceneClock.getAsLong());
+
+        this.pictureView = model.getView();
+
+        // Text path, shared with the renderer's developer text.
+        this.fonts.setViewport(getAssetSet(this.hdScale), width, height);
+
+        this.rememberedBuildings.update(model.getView(), model.getView().getCurrentFrame());
+        this.layOut(model, viewport);
+
+        if (this.layoutReplay) {
+            this.drawObserver(model, loaded, viewport, viewLeft, viewTop, viewWidth, viewHeight);
+
+            return;
+        }
+
+        int race = this.layoutRace;
+        ConsoleArt art = this.consoleArt;
+        ConsoleLayout console = this.layout;
+
+        if (art == null || console == null) {
+            throw Exceptions.newIllegalStateException("The console art of race {0} is not loaded.", race);
+        }
 
         ScrConsolePlacement shownPlacement = this.placement;
 

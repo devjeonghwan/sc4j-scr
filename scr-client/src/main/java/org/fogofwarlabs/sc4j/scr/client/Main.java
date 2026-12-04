@@ -23,9 +23,12 @@ import org.fogofwarlabs.sc4j.engine.client.cursor.CursorContext;
 import org.fogofwarlabs.sc4j.engine.client.cursor.CursorSurface;
 import org.fogofwarlabs.sc4j.engine.client.display.DisplayScale;
 import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
+import org.fogofwarlabs.sc4j.engine.client.game.CursorResolver;
+import org.fogofwarlabs.sc4j.engine.client.game.GameScreen;
 import org.fogofwarlabs.sc4j.engine.client.game.ScreenInput;
 import org.fogofwarlabs.sc4j.engine.client.host.*;
 import org.fogofwarlabs.sc4j.engine.client.host.DisplayMode;
+import org.fogofwarlabs.sc4j.engine.client.hud.HudLayer;
 import org.fogofwarlabs.sc4j.engine.client.input.*;
 import org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform;
 import org.fogofwarlabs.sc4j.engine.client.platform.GammaControl;
@@ -35,15 +38,19 @@ import org.fogofwarlabs.sc4j.engine.client.render.SharedGraphicsContext;
 import org.fogofwarlabs.sc4j.engine.client.render.Texture;
 import org.fogofwarlabs.sc4j.engine.client.scene.LoadingService;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiKey;
+import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
 import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
 import org.fogofwarlabs.sc4j.engine.client.ui.model.TextClipboard;
 import org.fogofwarlabs.sc4j.engine.client.ui.model.TextEditOperation;
 import org.fogofwarlabs.sc4j.engine.client.ui.model.WindowClipboard;
+import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.fogofwarlabs.sc4j.engine.client.video.VideoClipDecoder;
+import org.fogofwarlabs.sc4j.engine.client.world.layer.WorldView;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.replay.ReplayAutosave;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
+import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.fogofwarlabs.sc4j.engine.session.SimulationWatchdog;
 import org.fogofwarlabs.sc4j.engine.simulation.TickEffects;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition;
@@ -72,6 +79,7 @@ import org.fogofwarlabs.sc4j.scr.client.ui.command.CommandCard;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.CommandInput;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.EncodedCommandSink;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.HotkeyPress;
+import org.fogofwarlabs.sc4j.scr.client.ui.command.InterfaceSelection;
 import org.fogofwarlabs.sc4j.scr.client.ui.console.*;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.*;
 import org.fogofwarlabs.sc4j.scr.client.ui.input.*;
@@ -1088,6 +1096,10 @@ public final class Main {
 
     @Nullable WorldInterface worldInterface;
     private @Nullable ScrCursorResolver cursorResolver;
+    /**
+     * The game screen of the shown game over the world interface, or {@code null} before the console model.
+     */
+    private @Nullable GameScreen gameScreen;
 
     private boolean systemCursorHidden;
 
@@ -1464,6 +1476,7 @@ public final class Main {
 
         this.worldInterface = null;
         this.cursorResolver = null;
+        this.gameScreen     = null;
 
         this.systemCursorHidden = false;
 
@@ -1915,6 +1928,24 @@ public final class Main {
 
                 return layout == null || Main.this.requireSession().isLive() && Main.this.isGamePopupOpen() ||
                        Main.this.centerViewScroll.isActive() || Main.this.gameClientState.isPointerConfined();
+            }
+
+            /**
+             * @return the window column of the pointer while it is in the window ({@link #isScrollPointerInWindow}), else
+             *         {@link ScrCameraDriver#NO_POINTER}
+             */
+            @Override
+            public float getPointerX() {
+                return Main.this.isScrollPointerInWindow() ? Main.this.pointerHorizontal : ScrCameraDriver.NO_POINTER;
+            }
+
+            /**
+             * @return the window row of the pointer while it is in the window ({@link #isScrollPointerInWindow}), else
+             *         {@link ScrCameraDriver#NO_POINTER}
+             */
+            @Override
+            public float getPointerY() {
+                return Main.this.isScrollPointerInWindow() ? Main.this.pointerVertical : ScrCameraDriver.NO_POINTER;
             }
 
             /**
@@ -3195,11 +3226,32 @@ public final class Main {
             return;
         }
 
-        // The client's animated zoom (wheel zoom, /zoom) advances on real time before the scroll reads the camera.
-        this.requireSession().getCamera().advanceZoom(elapsedSeconds);
+        ClientCamera camera = this.requireSession().getCamera();
+        GameScreen screen = this.getGameScreen();
 
-        for (int tick = 0; tick < this.interfaceTicksDue; tick++) {
-            this.tickCameraScroll();
+        // The client's animated zoom (wheel zoom, /zoom) advances on real time before the scroll reads the camera.
+        camera.advanceZoom(elapsedSeconds);
+
+        float startX = camera.getX();
+        float startY = camera.getY();
+
+        // The screen's parts move the camera by the native scroll once per interface tick. Before the screen is built, the driver takes the native
+        // scroll steps alone; it reads the host's pointer and keys.
+        if (screen != null) {
+            screen.updateParts(Math.round(elapsedSeconds * MILLISECONDS_PER_SECOND), this.interfaceTicksDue);
+        } else {
+            for (int tick = 0; tick < this.interfaceTicksDue; tick++) {
+                this.cameraDriver.updateTick(ScrCameraDriver.NO_POINTER, ScrCameraDriver.NO_POINTER, false);
+            }
+        }
+
+        if (this.interfaceTicksDue > 0) {
+            LOGGER.debug(() -> "CAMERA SCROLL: " + startX + "," + startY + " -> " + camera.getX() + "," + camera.getY() +
+                               " ticks " + this.interfaceTicksDue +
+                               " edge " + this.cameraDriver.getScrollEdgeX() + "," + this.cameraDriver.getScrollEdgeY() +
+                               " pointer " + this.pointerHorizontal + "," + this.pointerVertical +
+                               " inWindow " + this.isScrollPointerInWindow() +
+                               " view " + this.viewWidth + "x" + this.viewHeight);
         }
 
         this.advancePlayback(elapsedSeconds);
@@ -4861,6 +4913,7 @@ public final class Main {
         }
 
         this.gameClientState.closeDialogs();
+        this.closeGameScreen();
 
         if (this.consoleView != null) {
             this.consoleView.close();
@@ -4876,6 +4929,118 @@ public final class Main {
         this.consoleModel   = null;
         this.worldInterface = null;
         this.cursorResolver = null;
+    }
+
+    /**
+     * @return the game screen of the shown game session, or {@code null} while none is built for it
+     */
+    @Nullable GameScreen getGameScreen() {
+        GameScreen screen = this.gameScreen;
+
+        return screen != null && this.session != null && screen.getSession() == this.requireSession().getGameSession() ? screen : null;
+    }
+
+    /**
+     * Builds the game screen of the shown game when its game session or the world interface changed: the session's camera with the native
+     * scroll ({@link ScrCameraDriver}), the native selection ({@link ScrScreenSelection}), the world interface's issuer, no engine world layer
+     * (the client's world pass draws the world), the console panels as HUD parts at the rectangles where the console lays them out
+     * ({@link ScrHudLayout}), the engine notices, the client's input route and the world interface's cursor resolver.
+     *
+     * @throws IOException if the text tables cannot be read
+     */
+    private void ensureGameScreen() throws IOException {
+        ClientSession shown = this.requireSession();
+        GameSession gameSession = shown.getGameSession();
+        WorldInterface world = this.worldInterface;
+        GameScreen screen = this.gameScreen;
+
+        if (gameSession == null || world == null || screen != null && screen.getSession() == gameSession && screen.getIssuer() == world.getIssuer()) {
+            return;
+        }
+
+        this.closeGameScreen();
+
+        ClientContext client = this.requireClientContext();
+        SceneClient scene = this.requireSceneClient();
+        ScrGameView view = shown.getView();
+        ClientCamera camera = shown.getCamera();
+        ConsoleView console = this.requireConsoleView();
+        InterfaceSelection selection = this.requireConsoleModel().getSelection();
+        ScrContentNames names = new ScrContentNames(view, client.getTextTables(this.getTextLocale()).getStatText());
+        ScrCursorResolver resolver = this.cursorResolver;
+        GameScreen created = new GameScreen.Builder(gameSession, view, scene.getCanvas(), scene.getLayers(),
+                                                    client.getGameFonts().getFont(InterfaceFonts.NORMAL), camera.getCamera().getProjection(), names,
+                                                    GameLocaleUtils.toLocale(shown.getLocale()))
+                .setCamera(camera.getCamera())
+                .setCameraDriver(context -> this.cameraDriver)
+                .setSelection(context -> new ScrScreenSelection(world, selection, camera, this.gameClientState::cancelSelectionBox))
+                .setIssuer(context -> world.getIssuer())
+                .setWorldView(context -> new WorldView(List.of()))
+                .setHud(context -> this.createHud(context, console, view))
+                .setInput(context -> this.gameClientState.getInputRoute())
+                .build();
+
+        if (resolver != null) {
+            created.setCursorResolver(resolver);
+        }
+
+        this.gameScreen = created;
+    }
+
+    /**
+     * Creates the HUD of the game screen: the console plate, the resource display, the minimap and the selection display over the areas where
+     * the console draws them, placed by {@link ScrHudLayout}.
+     *
+     * @param context the context of the screen being built
+     * @param console the console that draws the panels
+     * @param view    the game view of the shown game
+     * @return the created {@link HudLayer} instance
+     */
+    private @NotNull HudLayer createHud(GameScreen.@NotNull PartContext context, @NotNull ConsoleView console, @NotNull ScrGameView view) {
+        HudLayer created = new HudLayer(Theme.builder().set(Widget.FONT, context.getFont()).build(), context.getTexts());
+
+        created.setHudLayout(new ScrHudLayout(this.gameViewport, console::findDialogBounds, this::isConsoleDrawn));
+        created.setConsolePlate(new ScrConsolePlate());
+        created.setResourceDisplay(new ScrResourceDisplay());
+        created.setMinimapDisplay(new ScrMinimapDisplay(console, view.getMapWidth(), view.getMapHeight()));
+        created.setSelectionDisplay(new ScrSelectionDisplay());
+
+        return created;
+    }
+
+    /**
+     * Lays the game screen out on the window, for the camera's view insets and the HUD parts' bounds, while the window has a size.
+     */
+    private void layOutGameScreen() {
+        GameScreen screen = this.getGameScreen();
+        int width = this.gameViewport.getWindowWidth();
+        int height = this.gameViewport.getWindowHeight();
+
+        if (screen != null && width > 0 && height > 0) {
+            screen.layOut(width, height);
+        }
+    }
+
+    /**
+     * @return {@code true} if the console is drawn: shown, and not hidden by the game's plugins, {@code false} otherwise
+     */
+    private boolean isConsoleDrawn() {
+        ScrGameView gameView = this.requireSession().getView();
+
+        return this.isConsoleShown() && (!gameView.hasPlugins() || !gameView.isConsoleHidden());
+    }
+
+    /**
+     * Closes the game screen, which stops hearing the simulation and closes its HUD parts.
+     */
+    private void closeGameScreen() {
+        GameScreen screen = this.gameScreen;
+
+        this.gameScreen = null;
+
+        if (screen != null) {
+            screen.close();
+        }
     }
 
     /**
@@ -5125,6 +5290,8 @@ public final class Main {
             CommandCard.Perspective perspective = this.consoleReplayControls ? CommandCard.Perspective.NATIVE_REPLAY : CommandCard.Perspective.PLAYER;
             GameSpeed timing = this.requireSession().getFrameTiming();
 
+            this.ensureGameScreen();
+
             this.requireConsoleModel().update(this.consolePlayer, perspective, !this.playing, timing.getSpeedIndex(), timing.getFactor());
             // Hide tooltips while the game menu is open.
             this.consoleView.setSideBarTooltipsHidden(this.isGamePopupOpen());
@@ -5209,13 +5376,16 @@ public final class Main {
                 this.drawScreenOverlay(gameView.findScreenOverlay(), this.screenOverlay);
             }
 
-            if (!plugins || !gameView.isConsoleHidden()) {
+            if (this.isConsoleDrawn()) {
                 SpriteSheet resourceIcons = plugins ? gameView.findResourceIcons() : null;
                 boolean iconPalette = resourceIcons != null && this.requireSession().copyDisplayPalette(this.screenOverlayCycled);
 
                 this.consoleView.setPlacement(placement);
                 this.consoleView.setResourceIcons(iconPalette ? resourceIcons : null, this.screenOverlayCycled);
                 this.consoleView.setTargetResumer(this::beginConsoleTarget);
+                // The console lays its dialogs out, the screen places the HUD's parts at the dialogs' rectangles, and the console draws.
+                this.consoleView.layOut(this.consoleModel, this.gameViewport);
+                this.layOutGameScreen();
                 this.consoleView.draw(this.consoleModel, this.gameViewport, camera);
 
                 if (placement != null) {
@@ -5225,6 +5395,8 @@ public final class Main {
                 if (pluginPainter != null && this.consoleView.placeMinimap(this.minimapPlacement)) {
                     this.drawMinimapLists(gameView, pluginPainter);
                 }
+            } else {
+                this.layOutGameScreen();
             }
 
             if (pluginPainter != null) {
@@ -5446,7 +5618,8 @@ public final class Main {
             return;
         }
 
-        ScrCursorResolver resolver = this.cursorResolver;
+        GameScreen screen = this.getGameScreen();
+        CursorResolver resolver = screen != null ? screen.getCursorResolver() : this.cursorResolver;
 
         if (this.worldInterface == null || resolver == null) {
             this.clientContext.getCursor().hide();
@@ -8415,27 +8588,18 @@ public final class Main {
         }
     }
 
-    private void tickCameraScroll() {
-        ClientCamera camera = this.requireSession().getCamera();
-        float startX = camera.getX();
-        float startY = camera.getY();
-        // An input script drives the pointer of a hidden window, which never has the focus. No edge scroll from a position never reported, or from a
-        // cursor outside the client area (an unconfined cursor off the window does not scroll).
-        boolean inWindow = (this.pointerFixed || this.pointerKnown) &&
-                           (this.pointerFixed || this.isWindowFocused()) &&
-                           this.pointerHorizontal >= 0 && this.pointerVertical >= 0 && this.pointerHorizontal < this.viewWidth &&
-                           this.pointerVertical < this.viewHeight;
-        float pointerX = inWindow ? this.pointerHorizontal : ScrCameraDriver.NO_POINTER;
-        float pointerY = inWindow ? this.pointerVertical : ScrCameraDriver.NO_POINTER;
-
-        this.cameraDriver.updateTick(pointerX, pointerY, false);
-        LOGGER.debug(() -> "CAMERA SCROLL: " + startX + "," + startY + " -> " + camera.getX() + "," + camera.getY() +
-                           " edge " + this.cameraDriver.getScrollEdgeX() + "," + this.cameraDriver.getScrollEdgeY() +
-                           " pointer " + this.pointerHorizontal + "," + this.pointerVertical +
-                           " inWindow " + inWindow + " known " + this.pointerKnown +
-                           " fixed " + this.pointerFixed +
-                           " focused " + this.isWindowFocused() +
-                           " view " + this.viewWidth + "x" + this.viewHeight);
+    /**
+     * Tests whether the native scroll reads the pointer: a position was reported and lies inside the client area while the window has the focus.
+     * An input script drives the pointer of a hidden window, which never has the focus; a cursor outside the client area (an unconfined cursor off
+     * the window) does not scroll.
+     *
+     * @return {@code true} if the pointer is in the window, {@code false} otherwise
+     */
+    private boolean isScrollPointerInWindow() {
+        return (this.pointerFixed || this.pointerKnown) &&
+               (this.pointerFixed || this.isWindowFocused()) &&
+               this.pointerHorizontal >= 0 && this.pointerVertical >= 0 && this.pointerHorizontal < this.viewWidth &&
+               this.pointerVertical < this.viewHeight;
     }
 
     /**
