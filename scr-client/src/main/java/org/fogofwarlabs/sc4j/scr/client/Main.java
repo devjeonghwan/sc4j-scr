@@ -5778,7 +5778,7 @@ public final class Main {
             console.setSideBarTooltipsHidden(this.isGamePopupOpen());
 
             if (perspective == CommandCard.Perspective.NATIVE_REPLAY) {
-                this.updateObserverInputs();
+                this.updateObserverStatistics();
             }
 
             ReplayHeader header = this.requireSession().getReplay().getHeader();
@@ -6491,7 +6491,7 @@ public final class Main {
     /**
      * Updates the replay statistics panel from the game with its player names (by slot) and each slot's APM from the replay commands.
      */
-    private void updateObserverInputs() {
+    private void updateObserverStatistics() {
         ReplayHeader header = this.requireSession().getReplay().getHeader();
 
         if (this.apmTracker == null || this.apmSession != this.session) {
