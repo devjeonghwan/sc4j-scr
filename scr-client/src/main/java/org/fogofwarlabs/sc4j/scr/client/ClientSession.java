@@ -3232,7 +3232,7 @@ public final class ClientSession implements AutoCloseable {
 
         this.loopPending   = true;
         this.loopTick      = tick;
-        this.loopCompleted = replaySession != null && replaySession.isFrameRunning() && this.state.getEnd() == null;
+        this.loopCompleted = replaySession != null && replaySession.isFrameCompleted();
     }
 
     /**

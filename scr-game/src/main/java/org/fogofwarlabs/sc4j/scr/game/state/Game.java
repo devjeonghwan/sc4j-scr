@@ -16,6 +16,7 @@ import org.fogofwarlabs.sc4j.engine.economy.HarvestSystem;
 import org.fogofwarlabs.sc4j.engine.entity.Projectile;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityAllocator;
 import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
+import org.fogofwarlabs.sc4j.engine.game.GameFactory;
 import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
@@ -122,6 +123,11 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
      * The key of the SC:R game system.
      */
     public static final @NotNull SystemKey<Game> SYSTEM_KEY = SystemKey.of("scr.game", Game.class);
+    /**
+     * Creates the engine games of setups that carry an SC:R setup ({@link GameSetup#OPTION}): the engine game of the SC:R game of that setup
+     * ({@link #create(GameSetup)}).
+     */
+    public static final @NotNull GameFactory FACTORY = setup -> create(setup.getOptions().get(GameSetup.OPTION)).getEngineGame();
 
     /**
      * The cheat option byte that permits cheats.

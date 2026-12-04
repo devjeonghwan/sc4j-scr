@@ -495,11 +495,12 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
     }
 
     /**
-     * @return {@code true} if the running or last game loop ran a frame, {@code false} if it ran none (a held paused loop, a loop waiting for
-     *         its turn or a loop after the game ended)
+     * @return {@code true} if the running or last game loop completed its frame: it ran one and did not end the game
+     *         ({@link ReplayFrameRunner#isFrameCompleted()}), {@code false} otherwise (a held paused loop, a loop waiting for its turn, a loop
+     *         that ended the game or one after it)
      */
-    public boolean isFrameRunning() {
-        return this.frameRunner.isFrameRunning();
+    public boolean isFrameCompleted() {
+        return this.frameRunner.isFrameCompleted();
     }
 
 
@@ -609,14 +610,14 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
     /**
      * Called after a tick ran, for the first time or again after a restore.
      * <p>
-     * A game loop that ran a frame and did not end the game completes its frame ({@link #getLastCompletedFrame()}).
+     * A game loop that ran a frame and did not end the game completes its frame ({@link #isFrameCompleted()}, {@link #getLastCompletedFrame()}).
      *
      * @param game the game in its state after the tick
      * @param tick the tick, {@code 0} for the first
      */
     @Override
     public void onTick(org.fogofwarlabs.sc4j.engine.game.@NotNull Game game, int tick) {
-        if (this.game.getEnd() == null && this.frameRunner.isFrameRunning()) {
+        if (this.frameRunner.isFrameCompleted()) {
             this.lastCompletedFrame = this.game.getCurrentFrame();
         }
     }

@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.test;
 
+import org.fogofwarlabs.sc4j.engine.file.GamePlayback;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
@@ -11,6 +12,7 @@ import org.fogofwarlabs.sc4j.scr.game.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.player.UnitAccounting;
 import org.fogofwarlabs.sc4j.scr.game.replay.GameSourceFile;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
+import org.fogofwarlabs.sc4j.scr.game.replay.ScrReplayFormat;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
@@ -32,8 +34,8 @@ import java.util.List;
 /**
  * Runs the Terran-versus-computer replay ({@link GameTestResources#REPLAY_TERRAN_VS_COMPUTER}) to an early frame, as a replay or as a live game of
  * its human player, and creates completed units in its running game, inside a command dispatch, for the tests that check one routine on such units.
- * It also gives the players of a running game psi providers, finds the units of a player that a selection can hold, and counts the turn steps of
- * any game as its session does.
+ * It also reads a replay of the test resources as an engine playback, gives the players of a running game psi providers, finds the units of a
+ * player that a selection can hold, and counts the turn steps of any game as its session does.
  */
 public final class RunningGameScenario {
     /**
@@ -147,6 +149,22 @@ public final class RunningGameScenario {
         Assertions.assertNotNull(mapData, "The replay has no map data.");
 
         return new ReplayRuntime(replay, ChkFile.parseTolerant(mapData), gameData, VIEWPORT_WIDTH, VIEWPORT_HEIGHT, INSTRUCTION_LIMIT);
+    }
+
+    /**
+     * Reads a replay of the test resources as an engine playback of the native replay format ({@link ScrReplayFormat#readPlayback}).
+     *
+     * @param gameData the installed game data, which must stay open while the playback is used
+     * @param replay   the replay resource name ({@link GameTestResources}), a replay that contains its map
+     * @return the read playback
+     * @throws IOException if the replay cannot be read
+     */
+    public static @NotNull GamePlayback readPlayback(@NotNull GameData gameData, @NotNull String replay) throws IOException {
+        GamePlayback playback = new ScrReplayFormat(gameData).readPlayback(Files.readAllBytes(GameTestResources.getPath(replay)));
+
+        Assertions.assertNotNull(playback, "The replay has no playback.");
+
+        return playback;
     }
 
     /**

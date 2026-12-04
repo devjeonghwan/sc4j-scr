@@ -1,24 +1,21 @@
 package org.fogofwarlabs.sc4j.scr.game.replay;
 
 import org.fogofwarlabs.sc4j.engine.file.GamePlayback;
-import org.fogofwarlabs.sc4j.engine.game.GameFactory;
 import org.fogofwarlabs.sc4j.engine.session.ReplayPlayer;
 import org.fogofwarlabs.sc4j.engine.timeline.Timeline;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.core.test.golden.GoldenValues;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
-import org.fogofwarlabs.sc4j.scr.game.state.GameData;
-import org.fogofwarlabs.sc4j.scr.game.state.GameSetup;
 import org.fogofwarlabs.sc4j.scr.game.test.GameResourcesExtension;
 import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
 import org.fogofwarlabs.sc4j.scr.game.test.InstallationTestResources;
 import org.fogofwarlabs.sc4j.scr.game.test.ReplayRunScenario;
+import org.fogofwarlabs.sc4j.scr.game.test.RunningGameScenario;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -42,19 +39,6 @@ final class ScrReplayPlaybackTest {
      */
     private static final int PAUSE_TICK = 600;
     private static final int PAUSED_TICKS = 8;
-
-    /**
-     * Creates the SC:R games of setups, as the mod's playback games do.
-     */
-    private static final @NotNull GameFactory GAMES = setup -> Game.create(setup.getOptions().get(GameSetup.OPTION)).getEngineGame();
-
-    private static @NotNull GamePlayback readPlayback(@NotNull GameData installed, @NotNull Path source) throws Exception {
-        GamePlayback playback = new ScrReplayFormat(installed).readPlayback(Files.readAllBytes(source));
-
-        Assertions.assertNotNull(playback);
-
-        return playback;
-    }
 
     private static void playToEnd(@NotNull ReplayPlayer player) {
         while (player.runTick()) {
@@ -81,9 +65,9 @@ final class ScrReplayPlaybackTest {
         Path source = GameTestResources.getPath(GameTestResources.REPLAY_PVP_FORTRESS);
         GoldenValues expected = resources.getReplayRun(source).getEndValues();
 
-        GamePlayback playback = readPlayback(resources.getGameData(), source);
-        ReplayPlayer first = playback.createPlayer(GAMES, ReplayPlayer.DEFAULT_SNAPSHOT_INTERVAL);
-        ReplayPlayer second = playback.createPlayer(GAMES, ReplayPlayer.DEFAULT_SNAPSHOT_INTERVAL);
+        GamePlayback playback = RunningGameScenario.readPlayback(resources.getGameData(), GameTestResources.REPLAY_PVP_FORTRESS);
+        ReplayPlayer first = playback.createPlayer(Game.FACTORY, ReplayPlayer.DEFAULT_SNAPSHOT_INTERVAL);
+        ReplayPlayer second = playback.createPlayer(Game.FACTORY, ReplayPlayer.DEFAULT_SNAPSHOT_INTERVAL);
 
         Assertions.assertNotSame(first.getSimulation().getGame(), second.getSimulation().getGame());
 
@@ -104,7 +88,8 @@ final class ScrReplayPlaybackTest {
         Path source = GameTestResources.getPath(GameTestResources.REPLAY_PVP_FORTRESS);
         GoldenValues expected = resources.getReplayRun(source).getEndValues();
 
-        ReplayPlayer player = readPlayback(resources.getGameData(), source).createPlayer(GAMES, ReplayPlayer.DEFAULT_SNAPSHOT_INTERVAL);
+        GamePlayback playback = RunningGameScenario.readPlayback(resources.getGameData(), GameTestResources.REPLAY_PVP_FORTRESS);
+        ReplayPlayer player = playback.createPlayer(Game.FACTORY, ReplayPlayer.DEFAULT_SNAPSHOT_INTERVAL);
         List<org.fogofwarlabs.sc4j.engine.game.Game> previousGames = new ArrayList<>();
 
         player.addListener(new ReplayPlayer.Listener() {
@@ -144,9 +129,9 @@ final class ScrReplayPlaybackTest {
         Path source = GameTestResources.getPath(GameTestResources.REPLAY_PVP_FORTRESS);
         GoldenValues expected = resources.getReplayRun(source).getEndValues();
 
-        GamePlayback playback = readPlayback(resources.getGameData(), source);
-        ReplayPlayer straight = playback.createPlayer(GAMES, ReplayPlayer.DEFAULT_SNAPSHOT_INTERVAL);
-        ReplayPlayer player = playback.createPlayer(GAMES, ReplayPlayer.DEFAULT_SNAPSHOT_INTERVAL);
+        GamePlayback playback = RunningGameScenario.readPlayback(resources.getGameData(), GameTestResources.REPLAY_PVP_FORTRESS);
+        ReplayPlayer straight = playback.createPlayer(Game.FACTORY, ReplayPlayer.DEFAULT_SNAPSHOT_INTERVAL);
+        ReplayPlayer player = playback.createPlayer(Game.FACTORY, ReplayPlayer.DEFAULT_SNAPSHOT_INTERVAL);
 
         Assertions.assertEquals(ReplayPlayer.SeekBackMode.DROP_HELD_TICKS, player.getSeekBackMode());
 

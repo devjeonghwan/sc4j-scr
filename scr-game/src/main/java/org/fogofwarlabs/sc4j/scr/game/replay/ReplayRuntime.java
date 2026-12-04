@@ -46,10 +46,10 @@ public final class ReplayRuntime {
     private static final long NO_SEEK_FRAME = -1;
 
     /**
-     * Follows the replay player of the runtime: runs the host display update of each game loop that a seek runs, as a game loop with a frame
-     * does after its tick ({@link #runTick()}), and gives the player's pacer the frame duration of the game a restore brought back.
+     * Follows the restores of the simulation of the runtime's replay player: gives the player's pacer the frame duration of the game a restore
+     * brought back.
      */
-    private final class PlayerListener implements ReplayPlayer.Listener, TickListener {
+    private final class PlayerListener implements TickListener {
         /**
          * Creates a {@link PlayerListener} instance.
          */
@@ -57,25 +57,9 @@ public final class ReplayRuntime {
         }
 
         /**
-         * Called after each tick a seek runs on its way to the target: the playback reached {@link ReplayPlayer#getTick()} of the ticks from
-         * the first tick of the seek's run up to the target.
-         * <p>
-         * Runs the host display update of the loop's frame, unless the loop ended the game.
-         *
-         * @param player     the player
-         * @param firstTick  the tick the seek's run started at: the playback's tick, the tick a seek back restored, or the replay's start tick
-         *                   after a restart
-         * @param targetTick the tick the seek brings the playback to
-         */
-        @Override
-        public void onSeekProgress(@NotNull ReplayPlayer player, int firstTick, int targetTick) {
-            ReplayRuntime.this.updateSeekDisplay();
-        }
-
-        /**
          * Called after a tick ran, for the first time or again after a restore.
          * <p>
-         * Does nothing: the runtime follows the ticks through its session and the player's updates.
+         * Does nothing: the runtime follows the ticks through its session and its host display ({@link ReplayDisplay}).
          *
          * @param game the game in its state after the tick
          * @param tick the tick, {@code 0} for the first
@@ -761,7 +745,7 @@ public final class ReplayRuntime {
     /**
      * Executes the ordered frame-zero startup phases with actual installed UI resources. Failure retains the affected phase
      * and closes the random scope without retrying it. The game phases run as setup ticks of the runtime's simulation
-     * ({@link #getSimulation()}), which its tick listeners hear.
+     * ({@link #getSimulation()}), which its tick listeners hear, the host display ({@link ReplayDisplay}) among them.
      * <p>
      * A replay or observer start whose local view was not supplied places the game start's screen of the first human
      * ({@link ReplayInitialization#findStartScreenPlayer()}) with the set screen size ({@link #setScreenSize}, {@link StartScreenUtils}),
@@ -799,9 +783,12 @@ public final class ReplayRuntime {
                                                         this.initialization.getLocalPlayer(),
                                                         this.initialization.getFrameTiming().getSpeedIndex());
 
-            this.display = new ReplayDisplay(game,
-                                             (int) this.replay.getHeader().getFrames(),
-                                             this.initialization.getFrameTiming().getDuration(this.replay.getHeader().getSpeed()));
+            ReplayDisplay replayDisplay = new ReplayDisplay(game,
+                                                            (int) this.replay.getHeader().getFrames(),
+                                                            this.initialization.getFrameTiming().getDuration(this.replay.getHeader().getSpeed()));
+
+            this.display = replayDisplay;
+            this.simulation.addTickListener(replayDisplay);
 
             GameFrame frame = this.startup.createFrame(units);
 
@@ -816,8 +803,6 @@ public final class ReplayRuntime {
             for (int phaseIndex = 0; phaseIndex < STARTUP_PHASE_COUNT; phaseIndex++) {
                 this.phase = "startup game phase " + phaseIndex;
                 this.simulation.setupTick();
-                this.phase = "startup display phase " + phaseIndex;
-                this.display.update();
             }
 
             this.phase = "startup completion";
@@ -864,7 +849,7 @@ public final class ReplayRuntime {
             game.markWorldInitialized();
 
             if (!this.playback) {
-                this.player           = this.createPlayer(replaySession);
+                this.player           = this.createPlayer(replaySession, replayDisplay);
                 this.playerStartFrame = replaySession.getLastCompletedFrame();
             }
 
@@ -881,7 +866,8 @@ public final class ReplayRuntime {
 
     /**
      * Creates the start of the engine's replay player over the started session ({@link ReplaySession#createStart}): the simulation of the game
-     * after the startup phases, which ran as its setup ticks, with the session as its inputs and its end.
+     * after the startup phases, which ran as its setup ticks, with the session as its inputs and its end. The host display listens to the
+     * simulation after the session ({@link ReplayDisplay}).
      *
      * @return the created start
      * @throws IllegalStateException if the runtime runs a player of its own, or startup is incomplete or failed
@@ -892,37 +878,53 @@ public final class ReplayRuntime {
         }
 
         ReplaySession current = this.session;
+        ReplayDisplay currentDisplay = this.display;
 
-        if (current == null || this.failure != null) {
+        if (current == null || currentDisplay == null || this.failure != null) {
             throw Exceptions.newIllegalStateException("Replay execution requires successfully completed startup.");
         }
 
-        return current.createStart(this.simulation);
+        ReplayStart start = current.createStart(this.simulation);
+
+        this.moveDisplayBehindSession(currentDisplay);
+
+        return start;
     }
 
     /**
      * Creates the replay player of the runtime over its started session and its simulation, after the startup phases and without inputs yet,
      * whose pause runs held paused ticks: a player that seeks back through the snapshots of its timeline ({@link #setSeekBack},
-     * {@link ReplaySession#createSeekingPlayer}) or one that plays forward only ({@link ReplaySession#createPlayer}). The runtime follows the
-     * player's seeks and restores ({@link PlayerListener}).
+     * {@link ReplaySession#createSeekingPlayer}) or one that plays forward only ({@link ReplaySession#createPlayer}). The host display listens to
+     * the simulation after the session ({@link ReplayDisplay}), and the runtime follows the restores ({@link PlayerListener}).
      *
      * @param replaySession the started session
+     * @param replayDisplay the host display, which heard the startup phases
      * @return the created player
      */
-    private @NotNull ReplayPlayer createPlayer(@NotNull ReplaySession replaySession) {
+    private @NotNull ReplayPlayer createPlayer(@NotNull ReplaySession replaySession, @NotNull ReplayDisplay replayDisplay) {
         ReplayPlayer created = this.seekBack ? replaySession.createSeekingPlayer(this.simulation) : replaySession.createPlayer(this.simulation);
-        PlayerListener listener = new PlayerListener();
 
-        created.addListener(listener);
-        this.simulation.addTickListener(listener);
+        this.moveDisplayBehindSession(replayDisplay);
+        this.simulation.addTickListener(new PlayerListener());
 
         return created;
     }
 
     /**
+     * Moves the host display behind the replay session among the tick listeners of the simulation, once the start of the session's player added
+     * the session ({@link ReplaySession#createStart}): the display heard the startup phases and follows each game loop after the session.
+     *
+     * @param replayDisplay the host display
+     */
+    private void moveDisplayBehindSession(@NotNull ReplayDisplay replayDisplay) {
+        this.simulation.removeTickListener(replayDisplay);
+        this.simulation.addTickListener(replayDisplay);
+    }
+
+    /**
      * Runs the next game loop with a frame through the replay player ({@link ReplayPlayer#runTick()}), whose loop reads the host clock
-     * ({@link #setHostTickSource}), then executes its separate host display update ({@link ReplayDisplay#update}). A failed call retains its
-     * partial state and prevents subsequent attempts.
+     * ({@link #setHostTickSource}) and is followed by its host display update ({@link ReplayDisplay}). A failed call retains its partial state
+     * and prevents subsequent attempts.
      *
      * @return {@code true} if a replay frame completed, {@code false} otherwise (the replay had finished or the game ended)
      * @throws IllegalStateException if startup is incomplete or an earlier call failed
@@ -930,9 +932,8 @@ public final class ReplayRuntime {
     public boolean runTick() {
         ReplaySession current = this.session;
         ReplayPlayer driver = this.player;
-        ReplayDisplay currentDisplay = this.display;
 
-        if (current == null || driver == null || currentDisplay == null || this.failure != null) {
+        if (current == null || driver == null || this.failure != null) {
             throw Exceptions.newIllegalStateException("Replay execution requires successfully completed startup.");
         }
 
@@ -947,7 +948,6 @@ public final class ReplayRuntime {
                 return false;
             }
 
-            this.runDisplayFrame(currentDisplay);
             this.phase = "running";
 
             return true;
@@ -979,7 +979,7 @@ public final class ReplayRuntime {
 
     /**
      * Starts a seek of replay playback to a frame, which the updates run ({@link #update}): the replay player runs the game loops for at most its
-     * seek budget per update ({@link ReplayPlayer#requestSeek}), each followed by its host display update, as {@link #runTick()} runs it. A
+     * seek budget per update ({@link ReplayPlayer#requestSeek}), each followed by its host display update ({@link ReplayDisplay}). A
      * game loop completes at most one frame, and none while the trigger phase gate (Pause Game) holds the frame, so the player is asked for as
      * many ticks as frames remain, and again for the frames still missing once those ticks ran. The seek ends when the last completed frame
      * reaches the frame or the replay ends.
@@ -1131,30 +1131,5 @@ public final class ReplayRuntime {
             // A seek forward restores nothing.
             throw Exceptions.newUncheckedIOException(exception);
         }
-    }
-
-    /**
-     * Runs the host display update of the game loop that a seek ran last ({@link #runDisplayFrame}), unless the loop ended the game.
-     */
-    private void updateSeekDisplay() {
-        ReplaySession current = this.session;
-        ReplayDisplay currentDisplay = this.display;
-
-        if (current == null || currentDisplay == null || this.getGame().getEnd() != null) {
-            return;
-        }
-
-        this.runDisplayFrame(currentDisplay);
-        this.phase = "replay game frame";
-    }
-
-    /**
-     * Runs the host display update of the game loop that ran last ({@link ReplayDisplay#update}).
-     *
-     * @param currentDisplay the host display
-     */
-    private void runDisplayFrame(@NotNull ReplayDisplay currentDisplay) {
-        this.phase = "replay display frame";
-        currentDisplay.update();
     }
 }

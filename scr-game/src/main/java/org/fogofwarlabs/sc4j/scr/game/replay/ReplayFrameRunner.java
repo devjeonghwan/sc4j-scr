@@ -135,11 +135,11 @@ public final class ReplayFrameRunner implements SnapshotContributor {
     }
 
     /**
-     * @return {@code true} if the current tick runs a frame, paused or not ({@link #prepareFrame}), {@code false} if it runs none
-     *         ({@link #skipFrame})
+     * @return {@code true} if the current or last tick completed its frame: it ran one, paused or not ({@link #prepareFrame}), and the game did
+     *         not end, {@code false} otherwise (a tick without a frame, {@link #skipFrame}, or a game that ended)
      */
-    public boolean isFrameRunning() {
-        return this.frameRuns;
+    public boolean isFrameCompleted() {
+        return this.frameRuns && this.game.getEnd() == null;
     }
 
     /**

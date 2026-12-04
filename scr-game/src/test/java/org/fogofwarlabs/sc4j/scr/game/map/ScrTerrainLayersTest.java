@@ -9,22 +9,19 @@ import org.fogofwarlabs.sc4j.engine.terrain.TerrainLayerKey;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.game.creep.CreepField;
-import org.fogofwarlabs.sc4j.scr.game.replay.ScrReplayFormat;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
-import org.fogofwarlabs.sc4j.scr.game.state.GameSetup;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.game.terrain.MapTileFlags;
 import org.fogofwarlabs.sc4j.scr.game.test.GameResourcesExtension;
 import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
 import org.fogofwarlabs.sc4j.scr.game.test.InstallationTestResources;
+import org.fogofwarlabs.sc4j.scr.game.test.RunningGameScenario;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -46,14 +43,9 @@ final class ScrTerrainLayersTest {
     private static final @NotNull TerrainLayerKey GROUND_PASSABILITY = TerrainLayerKey.ofPassability(MovementLayer.GROUND);
 
     private static @NotNull ReplayPlayer createPlayer(@NotNull InstallationTestResources resources) throws IOException {
-        Path source = GameTestResources.getPath(GameTestResources.REPLAY_ZVZ_COMPUTER_SHORT);
+        GamePlayback playback = RunningGameScenario.readPlayback(resources.getGameData(), GameTestResources.REPLAY_ZVZ_COMPUTER_SHORT);
 
-        GamePlayback playback = new ScrReplayFormat(resources.getGameData()).readPlayback(Files.readAllBytes(source));
-
-        Assertions.assertNotNull(playback);
-
-        return playback.createPlayer(setup -> Game.create(setup.getOptions().get(GameSetup.OPTION)).getEngineGame(),
-                                     ReplayPlayer.DEFAULT_SNAPSHOT_INTERVAL);
+        return playback.createPlayer(Game.FACTORY, ReplayPlayer.DEFAULT_SNAPSHOT_INTERVAL);
     }
 
     /**
