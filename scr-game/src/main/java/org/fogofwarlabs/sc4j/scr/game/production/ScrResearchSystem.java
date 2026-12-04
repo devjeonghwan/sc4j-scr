@@ -1,19 +1,25 @@
 package org.fogofwarlabs.sc4j.scr.game.production;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost;
 import org.fogofwarlabs.sc4j.engine.content.type.TechType;
 import org.fogofwarlabs.sc4j.engine.content.type.UpgradeType;
 import org.fogofwarlabs.sc4j.engine.production.ResearchSystem;
 import org.fogofwarlabs.sc4j.scr.content.ScrNativeIds;
+import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrResources;
+import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandIds;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrTechTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUpgradeTypeView;
+import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTypeFlags;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
+import org.fogofwarlabs.sc4j.scr.game.replay.ScrCommandType;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitQueries;
+import org.fogofwarlabs.sc4j.scr.game.unit.UnitStatusFlags;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -29,6 +35,11 @@ import org.jetbrains.annotations.Nullable;
  * The level costs and times are the native ones: the base value plus the factor times the levels the owner already has. The operations without an
  * instruction limit run the native routines with the limit of the current frame. The research advances in the unit phase of the SC:R frame
  * sequence, so this system is not a tick phase of the game.
+ * <p>
+ * The native Tech, Upgrade, Cancel Tech and Cancel Upgrade commands reach this system through the player actions with their request, which the
+ * request forms tell apart by the command's type byte ({@link ScrCommandType#findId}): a request of one of them gets the form of the command for
+ * the unit, with the instruction limit of the current frame; its preview runs the tests of the form without their side effects, so it gets the
+ * verdict of the execution. A request without native command gets the forms of the engine.
  */
 public final class ScrResearchSystem implements ResearchSystem {
     private @Nullable Game game;
@@ -253,6 +264,59 @@ public final class ScrResearchSystem implements ResearchSystem {
     }
 
     /**
+     * Starts researching a tech at a producer for the request of an action: the research of the player actions
+     * ({@link org.fogofwarlabs.sc4j.engine.action.PlayerActions#research}), which checked before that the request's player owns the producer. A
+     * preview request ({@link ActionRequest#isPreview()}) is only checked and changes nothing; the player actions check a research with it. A game
+     * whose research rules depend on the command that carries the request, such as its own command checks, overrides this form.
+     * <p>
+     * A request of the native Tech command starts the research in the form of the command: the research requirements of the producer's owner
+     * ({@link ScrRequirementSystem#checkResearch}), then for an executing request the native start ({@link UnitResearch#startResearch}), which
+     * tests and spends the cost and shows the text of a failed test, and the Research Tech order, with the instruction limit of the current
+     * frame; a preview tests the owner's minerals and gas in place of the start. A request without native command is checked
+     * ({@link #checkResearch}) for a preview and starts the research otherwise
+     * ({@link #startResearch(org.fogofwarlabs.sc4j.engine.entity.Unit, TechType)}).
+     *
+     * @param request  the request of the action: the issuing player, the command that carries it and whether it is a preview
+     * @param producer the producing unit
+     * @param tech     the tech
+     * @return {@link ActionVerdict#ALLOWED} if the research started (or would start, for a preview), else why not, and nothing changed
+     * @throws IllegalArgumentException      if the producer is not an SC:R unit
+     * @throws IllegalStateException         if the system is not attached
+     * @throws NullPointerException          if the world was built without game data
+     * @throws UnsupportedOperationException if no frame runs for an executing request
+     */
+    @Override
+    public @NotNull ActionVerdict startResearch(@NotNull ActionRequest request, org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit producer,
+                                                @NotNull TechType tech) {
+        if (ScrCommandType.findId(request) != ReplayCommandIds.TECH) {
+            return ResearchSystem.super.startResearch(request, producer, tech);
+        }
+
+        Game game = this.requireGame();
+        Unit unit = Unit.of(producer);
+        int technology = this.toNative(tech);
+        int requirement = game.getRequirements().checkResearch(unit, technology, unit.getOwnerIndex());
+
+        if (requirement != 0) {
+            return ActionVerdict.ofRequirement(ScrRequirementResult.of(requirement));
+        }
+
+        if (request.isPreview()) {
+            return this.checkResources(unit, this.getCost(tech));
+        }
+
+        int instructionLimit = game.requireFrame().getInstructionLimit();
+
+        if (!game.getUnitResearch().startResearch(unit, technology, instructionLimit)) {
+            return this.checkStartCost(unit, this.getCost(tech));
+        }
+
+        game.getOrders().issueUntargeted(unit, ScrOrderIds.RESEARCH_TECH, instructionLimit);
+
+        return ActionVerdict.ALLOWED;
+    }
+
+    /**
      * Starts the next level of an upgrade at a producer after checking it ({@link #checkUpgrade}) and spending its cost.
      * <p>
      * The native start ({@link UnitResearch#startUpgrade}) with the instruction limit of the current frame.
@@ -277,6 +341,61 @@ public final class ScrResearchSystem implements ResearchSystem {
         boolean started = game.getUnitResearch().startUpgrade(Unit.of(producer), this.toNative(upgrade), game.requireFrame().getInstructionLimit());
 
         return started ? ActionVerdict.ALLOWED : ActionVerdict.UNSUPPORTED;
+    }
+
+    /**
+     * Starts the next level of an upgrade at a producer for the request of an action: the upgrade of the player actions
+     * ({@link org.fogofwarlabs.sc4j.engine.action.PlayerActions#upgrade}), which checked before that the request's player owns the producer. A
+     * preview request ({@link ActionRequest#isPreview()}) is only checked and changes nothing; the player actions check an upgrade with it. A game
+     * whose research rules depend on the command that carries the request, such as its own command checks, overrides this form.
+     * <p>
+     * A request of the native Upgrade command starts the upgrade in the form of the command: the upgrade requirements of the producer's owner
+     * ({@link ScrRequirementSystem#checkUpgrade}), then for an executing request the native start ({@link UnitResearch#startUpgrade}), which tests
+     * and spends the cost and shows the text of a failed test, and the Upgrade order, with the instruction limit of the current frame; a preview
+     * tests the owner's minerals and gas for the next level in place of the start. A request without native command is checked
+     * ({@link #checkUpgrade}) for a preview and starts the upgrade otherwise
+     * ({@link #startUpgrade(org.fogofwarlabs.sc4j.engine.entity.Unit, UpgradeType)}).
+     *
+     * @param request  the request of the action: the issuing player, the command that carries it and whether it is a preview
+     * @param producer the producing unit
+     * @param upgrade  the upgrade
+     * @return {@link ActionVerdict#ALLOWED} if the upgrade started (or would start, for a preview), else why not, and nothing changed
+     * @throws IllegalArgumentException      if the producer is not an SC:R unit
+     * @throws IllegalStateException         if the system is not attached
+     * @throws NullPointerException          if the world was built without game data
+     * @throws UnsupportedOperationException if no frame runs for an executing request
+     */
+    @Override
+    public @NotNull ActionVerdict startUpgrade(@NotNull ActionRequest request, org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit producer,
+                                               @NotNull UpgradeType upgrade) {
+        if (ScrCommandType.findId(request) != ReplayCommandIds.UPGRADE) {
+            return ResearchSystem.super.startUpgrade(request, producer, upgrade);
+        }
+
+        Game game = this.requireGame();
+        Unit unit = Unit.of(producer);
+        int upgradeId = this.toNative(upgrade);
+        int requirement = game.getRequirements().checkUpgrade(unit, upgradeId, unit.getOwnerIndex());
+
+        if (requirement != 0) {
+            return ActionVerdict.ofRequirement(ScrRequirementResult.of(requirement));
+        }
+
+        int level = game.getPlayerTable().requirePlayerUpgrades().getLevel(unit.getOwnerIndex(), upgradeId);
+
+        if (request.isPreview()) {
+            return this.checkResources(unit, this.getCost(upgrade, level + 1));
+        }
+
+        int instructionLimit = game.requireFrame().getInstructionLimit();
+
+        if (!game.getUnitResearch().startUpgrade(unit, upgradeId, instructionLimit)) {
+            return this.checkStartCost(unit, this.getCost(upgrade, level + 1));
+        }
+
+        game.getOrders().issueUntargeted(unit, ScrOrderIds.UPGRADE, instructionLimit);
+
+        return ActionVerdict.ALLOWED;
     }
 
     /**
@@ -312,6 +431,35 @@ public final class ScrResearchSystem implements ResearchSystem {
         return false;
     }
 
+    /**
+     * Cancels the research of a producer, a tech or an upgrade, for the request of an action: the research cancel of the player actions
+     * ({@link org.fogofwarlabs.sc4j.engine.action.PlayerActions#cancelResearch}), which checked before that the request's player owns the
+     * producer. A preview request ({@link ActionRequest#isPreview()}) is only checked and changes nothing. A game whose research rules depend on
+     * the command that carries the request, such as separate commands for a tech and an upgrade, overrides this form.
+     * <p>
+     * A request of the native Cancel Tech or Cancel Upgrade command cancels in the form of the command: only a completed building cancels, the
+     * tech it researches for Cancel Tech ({@link UnitResearch#cancelResearch(Unit, boolean, int)}) and the upgrade for Cancel Upgrade
+     * ({@link UnitResearch#cancelUpgrade(Unit, boolean, int)}), with a full refund and the instruction limit of the current frame for an
+     * executing request. A request without native command is answered by whether the producer researches ({@link #isResearching}) for a preview
+     * and cancels whichever runs otherwise ({@link #cancelResearch(org.fogofwarlabs.sc4j.engine.entity.Unit)}).
+     *
+     * @param request  the request of the action: the issuing player, the command that carries it and whether it is a preview
+     * @param producer the producing unit
+     * @return {@link ActionVerdict#ALLOWED} if the research was cancelled (or would be), {@link ActionVerdict#INVALID_TARGET} if none runs, else why not
+     * @throws IllegalArgumentException      if the producer is not an SC:R unit
+     * @throws IllegalStateException         if the system is not attached
+     * @throws NullPointerException          if the world was built without game data
+     * @throws UnsupportedOperationException if no frame runs for an executing request
+     */
+    @Override
+    public @NotNull ActionVerdict cancelResearch(@NotNull ActionRequest request, org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit producer) {
+        return switch (ScrCommandType.findId(request)) {
+            case ReplayCommandIds.CANCEL_TECH -> this.cancelTechnology(request, Unit.of(producer));
+            case ReplayCommandIds.CANCEL_UPGRADE -> this.cancelUpgrade(request, Unit.of(producer));
+            default -> ResearchSystem.super.cancelResearch(request, producer);
+        };
+    }
+
     private static @NotNull ResourceCost createCost(int minerals, int gas) {
         return new ResourceCost.Builder().add(ScrResources.MINERALS, minerals).add(ScrResources.GAS, gas).build();
     }
@@ -319,6 +467,63 @@ public final class ScrResearchSystem implements ResearchSystem {
     private static boolean isBusy(@NotNull Unit unit) {
         return UnitQueries.isProducing(unit) || unit.getResearchType() != UnitResearch.NO_TECHNOLOGY ||
                unit.getUpgradeType() != UnitResearch.NO_UPGRADE;
+    }
+
+    /**
+     * Cancels the tech of a producer in the form of the native Cancel Tech command
+     * ({@link #cancelResearch(ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit)}); a preview only checks.
+     */
+    private @NotNull ActionVerdict cancelTechnology(@NotNull ActionRequest request, @NotNull Unit unit) {
+        if (!this.isCompletedBuilding(unit) || unit.getResearchType() == UnitResearch.NO_TECHNOLOGY) {
+            return ActionVerdict.INVALID_TARGET;
+        }
+
+        if (request.isPreview()) {
+            return ActionVerdict.ALLOWED;
+        }
+
+        Game game = this.requireGame();
+
+        game.getUnitResearch().cancelResearch(unit, false, game.requireFrame().getInstructionLimit());
+
+        return ActionVerdict.ALLOWED;
+    }
+
+    /**
+     * Cancels the upgrade of a producer in the form of the native Cancel Upgrade command
+     * ({@link #cancelResearch(ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit)}); a preview only checks.
+     */
+    private @NotNull ActionVerdict cancelUpgrade(@NotNull ActionRequest request, @NotNull Unit unit) {
+        if (!this.isCompletedBuilding(unit) || unit.getUpgradeType() == UnitResearch.NO_UPGRADE) {
+            return ActionVerdict.INVALID_TARGET;
+        }
+
+        if (request.isPreview()) {
+            return ActionVerdict.ALLOWED;
+        }
+
+        Game game = this.requireGame();
+
+        game.getUnitResearch().cancelUpgrade(unit, false, game.requireFrame().getInstructionLimit());
+
+        return ActionVerdict.ALLOWED;
+    }
+
+    /**
+     * Checks whether a unit is a completed {@code units.dat} building.
+     */
+    private boolean isCompletedBuilding(@NotNull Unit unit) {
+        return (this.requireGame().requireGameData().getUnitTypes().getFlags(unit.getUnitId()) & UnitTypeFlags.BUILDING) != 0 &&
+               (unit.getStatus() & UnitStatusFlags.COMPLETED) != 0;
+    }
+
+    /**
+     * Returns why the native start of a research refused a producer whose requirement script passed: the missing minerals or gas of a cost.
+     */
+    private @NotNull ActionVerdict checkStartCost(@NotNull Unit unit, @NotNull ResourceCost cost) {
+        ActionVerdict verdict = this.checkResources(unit, cost);
+
+        return verdict.isAllowed() ? ActionVerdict.UNSUPPORTED : verdict;
     }
 
     /**

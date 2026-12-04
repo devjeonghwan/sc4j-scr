@@ -1,6 +1,9 @@
 package org.fogofwarlabs.sc4j.scr.game.production;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
+import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
+import org.fogofwarlabs.sc4j.engine.action.PlayerActions;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
@@ -18,6 +21,7 @@ import org.fogofwarlabs.sc4j.scr.game.path.PathPool;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.player.UnitAccounting;
 import org.fogofwarlabs.sc4j.scr.game.presentation.NotificationEvents;
+import org.fogofwarlabs.sc4j.scr.game.replay.ScrCommandType;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteEffect;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteImage;
@@ -110,6 +114,11 @@ public final class UnitConstruction {
      */
     private static final int MINIMUM_MORPH_HIT_POINTS = 1 << HIT_POINT_FRACTION_BITS;
 
+    /**
+     * The queue slot the cancel commands name in the cancel of the player actions; the cancellation of a unit takes no slot.
+     */
+    private static final int CANCEL_SLOT = 0;
+
     private final @NotNull Game game;
 
     /**
@@ -122,32 +131,33 @@ public final class UnitConstruction {
     }
 
     /**
-     * Applies the cancel-construction and cancel-morph commands. The morph variant stops at the first selected unit owned by another player,
-     * returning {@code false} even after earlier cancellations.
+     * Applies the Cancel Build and Cancel Morph commands through the player actions ({@link PlayerActions#cancel}) with the command's request,
+     * whose construction form runs the native cancellation of each unit ({@link ScrConstructionSystem#cancelConstruction(ActionRequest,
+     * org.fogofwarlabs.sc4j.engine.entity.Unit)}). Cancel Build cancels the single selected unit of the request's player and reports success once
+     * the player owns it; Cancel Morph cancels every selected unit that is not destroyed and stops at the first unit of another player, returning
+     * {@code false} even after earlier cancellations.
      *
-     * @param owner            the command player
-     * @param allSelected      whether every selected unit is canceled rather than only a single selection
-     * @param instructionLimit the order, morph, creation, completion, animation, sprite and hit point budget
+     * @param request     the request of the command
+     * @param allSelected whether every selected unit is canceled rather than only a single selection
      * @return {@code true} if the command reports success, {@code false} otherwise
-     * @throws UnsupportedOperationException if the selection storage is missing
+     * @throws IllegalArgumentException      if the request is a preview
+     * @throws UnsupportedOperationException if the selection storage is missing or no frame runs
      */
-    public boolean cancelSelected(int owner, boolean allSelected, int instructionLimit) {
-        UnitSelection selection = this.game.getSelection();
+    public boolean cancelSelected(@NotNull ActionRequest request, boolean allSelected) {
+        ScrCommandType.requireExecution(request);
 
-        if (selection == null) {
-            throw Exceptions.newUnsupportedOperationException("Cancel commands require initialized selection storage.");
-        }
+        int owner = request.getPlayer().getIndex();
+        UnitSelection selection = this.game.requireSelection();
+        PlayerActions actions = this.game.getEngineGame().getPlayerActions();
 
         if (!allSelected) {
             Unit unit = selection.getSelectedUnit(owner, 0);
 
-            if (unit == null || selection.getSelectedUnit(owner, 1) != null || unit.getOwnerIndex() != owner) {
+            if (unit == null || selection.getSelectedUnit(owner, 1) != null) {
                 return false;
             }
 
-            this.cancelBuildingUnit(unit, instructionLimit);
-
-            return true;
+            return actions.cancel(request, unit, CANCEL_SLOT) != ActionVerdict.NOT_OWNED;
         }
 
         boolean canceled = false;
@@ -163,11 +173,13 @@ public final class UnitConstruction {
                 continue;
             }
 
-            if (unit.getOwnerIndex() != owner) {
+            ActionVerdict verdict = actions.cancel(request, unit, CANCEL_SLOT);
+
+            if (verdict == ActionVerdict.NOT_OWNED) {
                 return false;
             }
 
-            if (this.cancelBuildingUnit(unit, instructionLimit)) {
+            if (verdict.isAllowed()) {
                 canceled = true;
             }
         }
@@ -176,35 +188,26 @@ public final class UnitConstruction {
     }
 
     /**
-     * Cancels an eligible incomplete unit or building, shared by cancel commands, production queue cancellation and the computer's reaction to a hit.
+     * Checks whether the cancellation of an incomplete unit or building ({@link #cancelBuildingUnit}) takes a unit, without its side effects.
      * <p>
      * A dying or completed unit, a Guardian, Lurker, Devourer, Mutalisk or Hydralisk, and a Nydus Canal linked to an exit
-     * ({@link UnitQueries#getLinkedUnit}) are not canceled; a Nydus Canal without an exit is.
-     * <p>
-     * Incomplete Terran and Protoss buildings refund {@code 3/4} and die; incomplete units refund fully and die. An Egg, Cocoon or Lurker Egg refunds
-     * the type in its current queue slot ({@link UnitQueries#getQueueSlotType}), the empty type {@code 228} included; a Cocoon or Lurker Egg reverts
-     * to its previous unit through a {@link ScrOrderIds#ZERG_BIRTH} order. An incomplete unit that is not a grounded building is canceled only when
-     * it can queue the {@link ScrOrderIds#DIE} order ({@link OrderPool#canQueueDieOrder}). An incomplete Zerg building morph reverts to its completed
-     * previous building with its hit points retained; a Drone-built Zerg building refunds {@code 3/4}, restores the Drone with its hit points before
-     * construction and removes the building's creep provider, and a canceled Extractor instead creates a new Drone and dies.
+     * ({@link UnitQueries#getLinkedUnit}) are not canceled; a Nydus Canal without an exit is. An incomplete unit that is not a grounded building
+     * is canceled only when it can queue the {@link ScrOrderIds#DIE} order ({@link OrderPool#canQueueDieOrder}).
      *
-     * @param unit             the incomplete unit
-     * @param instructionLimit the order, morph, creation, completion, animation, sprite and hit point budget
-     * @return {@code true} if the unit was canceled, {@code false} otherwise
-     * @throws IllegalStateException if the order pool is missing for a unit that is not a grounded building, or if a reverting Cocoon or Lurker Egg has no sprite
-     * @throws NullPointerException  if the world was built without game data
+     * @param unit the incomplete unit
+     * @return {@code true} if the cancellation takes the unit, {@code false} otherwise
+     * @throws IllegalStateException if the order pool is missing for a unit that is not a grounded building
      */
-    public boolean cancelBuildingUnit(@NotNull Unit unit, int instructionLimit) {
+    boolean canCancelBuildingUnit(@NotNull Unit unit) {
         // The Die order prevents a second cancellation and refund, even before its order state advances.
         if (unit.getPrimaryOrder() == ScrOrderIds.DIE) {
             return false;
         }
 
-        int status = unit.getStatus();
         int unitType = unit.getUnitId();
         int baseType = this.game.getBaseType(unitType);
 
-        if ((status & UnitStatusFlags.COMPLETED) != 0 || baseType == ScrUnitIds.ZERG_GUARDIAN || baseType == ScrUnitIds.ZERG_LURKER ||
+        if ((unit.getStatus() & UnitStatusFlags.COMPLETED) != 0 || baseType == ScrUnitIds.ZERG_GUARDIAN || baseType == ScrUnitIds.ZERG_LURKER ||
             baseType == ScrUnitIds.ZERG_DEVOURER) {
             return false;
         }
@@ -218,6 +221,43 @@ public final class UnitConstruction {
             return false;
         }
 
+        if (UnitQueries.isGroundedBuilding(unit)) {
+            return true;
+        }
+
+        OrderPool orders = this.game.getOrderPool();
+
+        if (orders == null) {
+            throw Exceptions.newIllegalStateException("Unit cancellation requires an established order pool.");
+        }
+
+        // A unit that cannot queue the Die order is not canceled.
+        return orders.canQueueDieOrder(unit);
+    }
+
+    /**
+     * Cancels an eligible incomplete unit or building, shared by cancel commands, production queue cancellation and the computer's reaction to a hit.
+     * <p>
+     * The unit is canceled when {@link #canCancelBuildingUnit} takes it. Incomplete Terran and Protoss buildings refund {@code 3/4} and die;
+     * incomplete units refund fully and die. An Egg, Cocoon or Lurker Egg refunds the type in its current queue slot
+     * ({@link UnitQueries#getQueueSlotType}), the empty type {@code 228} included; a Cocoon or Lurker Egg reverts to its previous unit through a
+     * {@link ScrOrderIds#ZERG_BIRTH} order. An incomplete Zerg building morph reverts to its completed previous building with its hit points
+     * retained; a Drone-built Zerg building refunds {@code 3/4}, restores the Drone with its hit points before construction and removes the
+     * building's creep provider, and a canceled Extractor instead creates a new Drone and dies.
+     *
+     * @param unit             the incomplete unit
+     * @param instructionLimit the order, morph, creation, completion, animation, sprite and hit point budget
+     * @return {@code true} if the unit was canceled, {@code false} otherwise
+     * @throws IllegalStateException if the order pool is missing for a unit that is not a grounded building, or if a reverting Cocoon or Lurker Egg has no sprite
+     * @throws NullPointerException  if the world was built without game data
+     */
+    public boolean cancelBuildingUnit(@NotNull Unit unit, int instructionLimit) {
+        if (!this.canCancelBuildingUnit(unit)) {
+            return false;
+        }
+
+        int unitType = unit.getUnitId();
+        int baseType = this.game.getBaseType(unitType);
         ScrUnitTypeView units = this.game.requireGameData().getUnitTypes();
         Player player = this.game.getPlayerTable().requirePlayer(unit.getOwnerIndex());
 
@@ -231,17 +271,6 @@ public final class UnitConstruction {
             player.setMinerals(player.getMinerals() + units.getMineralCost(unitType) * REFUND_QUARTERS / QUARTER_DIVISOR);
             player.setGas(player.getGas() + units.getGasCost(unitType) * REFUND_QUARTERS / QUARTER_DIVISOR);
         } else {
-            OrderPool orders = this.game.getOrderPool();
-
-            if (orders == null) {
-                throw Exceptions.newIllegalStateException("Unit cancellation requires an established order pool.");
-            }
-
-            // A unit that cannot queue the Die order is not canceled.
-            if (!orders.canQueueDieOrder(unit)) {
-                return false;
-            }
-
             int refundType = unitType;
 
             if (units.isEgg(unitType)) {

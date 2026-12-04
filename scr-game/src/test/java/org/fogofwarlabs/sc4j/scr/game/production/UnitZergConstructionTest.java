@@ -1,18 +1,24 @@
 package org.fogofwarlabs.sc4j.scr.game.production;
 
+import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
+import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
+import org.fogofwarlabs.sc4j.scr.content.ScrUnits;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.DatTable;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.UnitsDat;
+import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandIds;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.SelectionRequest;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.game.ai.UnitStrengthTable;
 import org.fogofwarlabs.sc4j.scr.game.creep.CreepField;
 import org.fogofwarlabs.sc4j.scr.game.creep.CreepRecession;
+import org.fogofwarlabs.sc4j.scr.game.frame.GameFrame;
+import org.fogofwarlabs.sc4j.scr.game.frame.GameFrameScenario;
 import org.fogofwarlabs.sc4j.scr.game.order.OrderPool;
 import org.fogofwarlabs.sc4j.scr.game.order.UnitSelection;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
@@ -20,6 +26,7 @@ import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.player.ProductionStatistics;
 import org.fogofwarlabs.sc4j.scr.game.player.UnitAccounting;
 import org.fogofwarlabs.sc4j.scr.game.presentation.CommandErrorEvents;
+import org.fogofwarlabs.sc4j.scr.game.replay.NativeCommandScenario;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.state.GameRulesVersion;
@@ -426,6 +433,13 @@ final class UnitZergConstructionTest {
         hatchery.setThirdLarvaSideCount(THIRD_LARVA_SIDE_COUNT);
         hatchery.setFourthLarvaSideCount(FOURTH_LARVA_SIDE_COUNT);
 
+        UnitPoolScenario.commitInitializedUnits(pool, UNIT_POOL_INDEX);
+
+        GameFrame gameFrame = GameFrameScenario.createFrame(game, gameData);
+
+        gameFrame.prepare(0, gameFrame.getViewport(), INSTRUCTION_LIMIT);
+        game.setFrame(gameFrame);
+
         UnitSelection selection = new UnitSelection(pool, false, NO_TEAM_SIZE, LOCAL_PLAYER);
 
         game.setSelection(selection);
@@ -436,8 +450,13 @@ final class UnitZergConstructionTest {
 
         Player player = game.getPlayerTable().getPlayer(PLAYER);
 
-        Assertions.assertTrue(game.getUnitProduction().morphBuilding(PLAYER, ScrUnitIds.ZERG_LAIR, INSTRUCTION_LIMIT));
+        ActionRequest request = NativeCommandScenario.createRequest(game, PLAYER, ReplayCommandIds.BUILDING_MORPH);
+
         Assertions.assertNotNull(player);
+        Assertions.assertSame(ActionVerdict.ALLOWED, game.getEngineGame().getPlayerActions().checkTraining(request, hatchery, ScrUnits.ZERG_LAIR));
+        Assertions.assertEquals(ScrUnitIds.NONE, hatchery.getFirstBuildQueueType());
+        Assertions.assertEquals(STARTING_MINERALS, player.getMinerals());
+        Assertions.assertTrue(game.getUnitProduction().morph(request, ScrUnitIds.ZERG_LAIR));
 
         Assertions.assertEquals(STARTING_MINERALS, player.getMinerals());
         Assertions.assertEquals(STARTING_GAS, player.getGas());

@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.game.production;
 
 import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
+import org.fogofwarlabs.sc4j.engine.action.PlayerActions;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.production.AttachedFootprint;
 import org.fogofwarlabs.sc4j.engine.production.ConstructionSystem;
@@ -13,17 +14,20 @@ import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnits;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandIds;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.game.ability.TwoUnitGameScenario;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameFrameScenario;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
+import org.fogofwarlabs.sc4j.scr.game.replay.NativeCommandScenario;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.test.RunningGameScenario;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
+import org.fogofwarlabs.sc4j.scr.game.unit.UnitPoolScenario;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitStatusFlags;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -36,7 +40,8 @@ import java.io.IOException;
  * preview request, with or without a requested order, that only checks, the requested order of a request without command, which is checked as
  * the worker's own build order or refused, the add-on order of a building with its add-on and building sites and its target at the building's
  * footprint, the add-on the building then places in a running game, the construction type and building of a worker's build order and of a
- * building's add-on order, and the construction time of a building.
+ * building's add-on order, the construction time of a building, and the native cancel commands that the player actions route by the completed
+ * status of a building, whose previews get the verdicts of their execution and change nothing.
  */
 @RequiresInstallation
 final class ScrConstructionSystemTest {
@@ -74,6 +79,10 @@ final class ScrConstructionSystemTest {
      * The most frames the running game runs until the Factory places its add-on.
      */
     private static final int PLACEMENT_FRAMES = 30;
+    /**
+     * The recorded slot of the cancel commands.
+     */
+    private static final int CANCEL_SLOT = 0;
 
     /**
      * Empties the build queue of a scenario unit, as a new native unit has it.
@@ -431,6 +440,42 @@ final class ScrConstructionSystemTest {
             Assertions.assertEquals(data.getUnitTypes().getBuildTime(ScrUnitIds.TERRAN_SUPPLY_DEPOT), construction.getConstructionTotalTime(depot));
             Assertions.assertEquals(0, construction.getConstructionTotalTime(scv));
             Assertions.assertFalse(construction.cancelConstruction(scv));
+        }
+    }
+
+    @Test
+    void cancel_should_route_the_native_cancel_commands_by_the_completed_status_of_the_building() throws IOException {
+        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+            Game game = TwoUnitGameScenario.createGame(data, ScrUnitIds.ZERG_HATCHERY, ScrUnitIds.ZERG_ZERGLING);
+            UnitPool pool = game.getUnitSystem().requireUnitPool();
+            Unit hatchery = pool.getUnit(TwoUnitGameScenario.CASTER_INDEX);
+            PlayerActions actions = game.getEngineGame().getPlayerActions();
+            ActionRequest otherRequest = NativeCommandScenario.createRequest(game, TwoUnitGameScenario.OTHER_PLAYER, ReplayCommandIds.CANCEL_BUILD);
+            ActionRequest cancelBuild = NativeCommandScenario.createRequest(game, TwoUnitGameScenario.PLAYER, ReplayCommandIds.CANCEL_BUILD);
+            ActionRequest cancelMorph = NativeCommandScenario.createRequest(game, TwoUnitGameScenario.PLAYER, ReplayCommandIds.CANCEL_MORPH);
+            ActionRequest cancelTrain = NativeCommandScenario.createRequest(game, TwoUnitGameScenario.PLAYER, ReplayCommandIds.CANCEL_TRAIN);
+
+            UnitPoolScenario.commitInitializedUnits(pool, TwoUnitGameScenario.TARGET_INDEX);
+            game.setFrame(GameFrameScenario.createFrame(game, data));
+
+            Assertions.assertSame(ActionVerdict.NOT_OWNED, actions.cancel(otherRequest, hatchery, CANCEL_SLOT));
+            Assertions.assertSame(ActionVerdict.INVALID_TARGET, actions.cancel(cancelBuild.getPreview(), hatchery, CANCEL_SLOT));
+            Assertions.assertSame(ActionVerdict.INVALID_TARGET, actions.cancel(cancelBuild, hatchery, CANCEL_SLOT));
+            Assertions.assertSame(ActionVerdict.INVALID_TARGET, actions.cancel(cancelMorph.getPreview(), hatchery, CANCEL_SLOT));
+            Assertions.assertSame(ActionVerdict.INVALID_TARGET, actions.cancel(cancelMorph, hatchery, CANCEL_SLOT));
+            Assertions.assertSame(ActionVerdict.UNSUPPORTED, actions.cancel(cancelTrain.getPreview(), hatchery, CANCEL_SLOT));
+            Assertions.assertSame(ActionVerdict.UNSUPPORTED, actions.cancel(cancelTrain, hatchery, CANCEL_SLOT));
+            Assertions.assertEquals(ScrUnitIds.ZERG_HATCHERY, hatchery.getUnitId());
+            Assertions.assertNotEquals(ScrOrderIds.DIE, hatchery.getPrimaryOrder());
+
+            hatchery.setStatus(hatchery.getStatus() & ~UnitStatusFlags.COMPLETED);
+
+            Assertions.assertSame(ActionVerdict.NOT_COMPLETE, actions.cancel(cancelTrain.getPreview(), hatchery, CANCEL_SLOT));
+            Assertions.assertSame(ActionVerdict.NOT_COMPLETE, actions.cancel(cancelTrain, hatchery, CANCEL_SLOT));
+            Assertions.assertSame(ActionVerdict.ALLOWED, actions.cancel(cancelBuild.getPreview(), hatchery, CANCEL_SLOT));
+            Assertions.assertSame(ActionVerdict.ALLOWED, actions.cancel(cancelMorph.getPreview(), hatchery, CANCEL_SLOT));
+            Assertions.assertEquals(ScrUnitIds.ZERG_HATCHERY, hatchery.getUnitId());
+            Assertions.assertNotEquals(ScrOrderIds.DIE, hatchery.getPrimaryOrder());
         }
     }
 
