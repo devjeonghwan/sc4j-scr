@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.client;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.json.JsonReader;
+import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.fogofwarlabs.sc4j.engine.session.SimulationPacer;
 import org.fogofwarlabs.sc4j.scr.client.world.ClientCamera;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
@@ -238,8 +239,8 @@ final class ClientSessionTest {
     private static final int PLAYED_FRAMES = 2000;
     private static final int SWITCH_FRAME = 1000;
     /**
-     * The seek and step targets as fractions of the replay's frames: a seek to two thirds, back to one third, steps to one half, muted steps
-     * from the start to one quarter and a seek to one half.
+     * The seek and step targets as fractions of the replay's frames: a seek to two thirds, back to one third, steps to one half, a seek back to
+     * one quarter, muted steps to one third and a seek to one half.
      */
     private static final int TWO_THIRDS_MULTIPLIER = 2;
     private static final int THIRD_DIVISOR = 3;
@@ -269,6 +270,11 @@ final class ClientSessionTest {
      */
     private static final int PAUSE_FRAME = 24;
     private static final int PAUSED_LOOPS = 8;
+    /**
+     * The frame a seek back from the paused frame brings the replay to, and a frame after the paused frame that the replay plays to after it.
+     */
+    private static final int SEEK_BACK_FRAME = 12;
+    private static final int AFTER_PAUSE_FRAME = 48;
     /**
      * The screen top-left corners centered on the start location in the screen width and the 383-row play view, and with the tall screen clamped
      * to the map.
@@ -399,19 +405,37 @@ final class ClientSessionTest {
     }
 
     /**
-     * Seeks the replay forward to a frame through the seek of its replay player, one seek budget per update, as the viewer does.
+     * Seeks the replay to a frame through the seek of its replay player, one seek budget per update, as the viewer does; a frame before the last
+     * completed frame restarts the replay first.
      *
      * @param session the playback session
      * @param frame   the target frame
+     * @throws IOException if the restarted replay does not start
      */
-    private static void seekToFrame(@NotNull ClientSession session, long frame) {
-        session.requestSeek(frame);
+    private static void seekToFrame(@NotNull ClientSession session, long frame) throws IOException {
+        boolean back = frame < session.getLastCompletedFrame();
+
+        Assertions.assertEquals(back, session.requestSeek(frame), session.getStatus());
 
         while (session.isSeeking() && session.updateSeek() > 0) {
         }
 
         Assertions.assertFalse(session.isSeeking(), session.getStatus());
         Assertions.assertEquals(frame, session.getLastCompletedFrame(), session.getStatus());
+    }
+
+    /**
+     * Reads the tick of the started game's simulation: the game loops the replay player ran since the replay's start.
+     *
+     * @param session the playback session
+     * @return the tick
+     */
+    private static int readTick(@NotNull ClientSession session) {
+        GameSession gameSession = session.getGameSession();
+
+        Assertions.assertNotNull(gameSession, session.getStatus());
+
+        return gameSession.getSimulation().getTick();
     }
 
     /**
@@ -1204,8 +1228,8 @@ final class ClientSessionTest {
     }
 
     /**
-     * Playback speed and seeking cannot change replay results: forward seeks of the replay player, backward seeks through a session restart,
-     * muted fast forward and ordinary stepping reach the same final frame and RNG state.
+     * Playback speed and seeking cannot change replay results: forward seeks of the replay player, backward seeks through a restart of the
+     * replay player on a new game, muted fast forward and ordinary stepping reach the same final frame and RNG state.
      */
     @Test
     void seeking_and_muted_fast_forward_reach_same_final_state() throws Exception {
@@ -1231,11 +1255,10 @@ final class ClientSessionTest {
             long total = session.getReplay().getHeader().getFrames();
 
             seekToFrame(session, total * TWO_THIRDS_MULTIPLIER / THIRD_DIVISOR);
-            session.reset();
             seekToFrame(session, total / THIRD_DIVISOR);
             advanceToFrame(session, total / HALF_DIVISOR, true);
-            session.reset();
-            advanceToFrame(session, total / QUARTER_DIVISOR, false);
+            seekToFrame(session, total / QUARTER_DIVISOR);
+            advanceToFrame(session, total / THIRD_DIVISOR, false);
             seekToFrame(session, total / HALF_DIVISOR);
 
             while (session.stepFrame(true)) {
@@ -1245,6 +1268,59 @@ final class ClientSessionTest {
         }
 
         Assertions.assertEquals(straight, seeking);
+    }
+
+    /**
+     * A seek back restarts the replay on a new game that keeps the vision dialog's choice and runs only the replay's own game loops: the paused
+     * loops the viewer ran before the seek do not run again, so the replay reaches a later frame at the tick and in the state of straight
+     * playback.
+     */
+    @Test
+    void request_seek_should_restart_on_a_new_game_without_the_paused_loops_when_seeking_back() throws IOException {
+        Path replay = GameTestResources.getPath(GameTestResources.REPLAY_PVP_FORTRESS);
+        int straightTick;
+        String straight;
+
+        try (ClientSession session = ClientSession.load(ExternalInput.INSTALLATION.getPath(), replay)) {
+            session.getCamera().setViewportSize(PLAYBACK_VIEWPORT_WIDTH, PLAYBACK_VIEWPORT_HEIGHT);
+            session.startReplay();
+            advanceToFrame(session, AFTER_PAUSE_FRAME, true);
+
+            straightTick = readTick(session);
+            straight     = describeFinalState(session);
+        }
+
+        try (ClientSession session = ClientSession.load(ExternalInput.INSTALLATION.getPath(), replay)) {
+            session.getCamera().setViewportSize(PLAYBACK_VIEWPORT_WIDTH, PLAYBACK_VIEWPORT_HEIGHT);
+            session.startReplay();
+            advanceToFrame(session, PAUSE_FRAME, true);
+            session.setReplayPaused(true);
+
+            SimulationPacer pacer = session.getPacer();
+
+            Assertions.assertNotNull(pacer);
+
+            long loopsMilliseconds = (long) pacer.getTickRate().getMilliseconds() * PAUSED_LOOPS;
+
+            Assertions.assertEquals(PAUSED_LOOPS, session.updatePausedReplay(loopsMilliseconds, () -> true), session.getStatus());
+
+            Game paused = session.getGame();
+
+            paused.getLocalVision().acceptDialog(FIRST_PLAYER, false);
+            seekToFrame(session, SEEK_BACK_FRAME);
+
+            Game restarted = session.getGame();
+
+            Assertions.assertNotSame(paused, restarted, "A seek back restarts the replay on a new game.");
+            Assertions.assertSame(pacer, session.getPacer(), "The replay player moves to the new game.");
+            Assertions.assertEquals(FIRST_PLAYER, restarted.getLocalVision().getReplayMask(), "The players the dialog unchecked stay hidden.");
+            Assertions.assertTrue(session.canStep(), session.getStatus());
+
+            advanceToFrame(session, AFTER_PAUSE_FRAME, true);
+
+            Assertions.assertEquals(straightTick, readTick(session), "The paused loops do not run again.");
+            Assertions.assertEquals(straight, describeFinalState(session));
+        }
     }
 
     @Test

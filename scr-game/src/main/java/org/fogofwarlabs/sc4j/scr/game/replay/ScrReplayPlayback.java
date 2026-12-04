@@ -26,7 +26,7 @@ import java.io.UncheckedIOException;
  * <p>
  * A setup carries the session's start state (the random generators and the creation context), which the game created from it and the replay's
  * startup share, so every game starts from a setup of its own. An SC:R game takes no snapshots: the engine's replay player seeks back by a
- * restart on a new game ({@link #createStart}).
+ * restart on a new game ({@link #createStart}), which runs the replay's own game loops without the ones the playback ran paused.
  */
 public final class ScrReplayPlayback implements GamePlayback {
     /**
@@ -139,13 +139,15 @@ public final class ScrReplayPlayback implements GamePlayback {
      * @return the created player
      * @throws IllegalArgumentException if the factory has no map of the replay or the interval is below {@code 1}
      * @throws IOException              if the replay's start does not fit the game
-     * @implSpec The player's pause runs the game loops as held paused ticks ({@link ReplayPlayer.PauseMode#PAUSED_TICKS}), as the session's
-     *         viewer pauses; its pacer runs at the replay's frame duration ({@link ReplayInitialization#getFrameTiming()}). An SC:R game takes
-     *         no snapshots, so the interval is checked and not used: a seek back restarts the playback on a new game.
+     * @implSpec The player of a replay session's games ({@link ReplaySession#createRestartingPlayer}): its pause runs the game loops as held
+     *         paused ticks ({@link ReplayPlayer.PauseMode#PAUSED_TICKS}), as the session's viewer pauses; its pacer runs at the replay's frame
+     *         duration ({@link ReplayInitialization#getFrameTiming()}). An SC:R game takes no snapshots, so the interval is checked and not used:
+     *         a seek back restarts the playback on a new game, which runs only the replay's own game loops and drops the paused ones
+     *         ({@link ReplayPlayer.SeekBackMode#DROP_HELD_TICKS}), as a restarted replay runs only its recorded frames.
      */
     @Override
     public @NotNull ReplayPlayer createPlayer(@NotNull GameFactory games, int snapshotInterval) throws IOException {
-        ReplayPlayer player = new ReplayPlayer(() -> this.createStart(games), ReplayPlayer.PauseMode.PAUSED_TICKS, snapshotInterval);
+        ReplayPlayer player = ReplaySession.createRestartingPlayer(() -> this.createStart(games), snapshotInterval);
 
         player.getPacer().setTickRate(this.initialization.getFrameTiming().getTickRate());
 

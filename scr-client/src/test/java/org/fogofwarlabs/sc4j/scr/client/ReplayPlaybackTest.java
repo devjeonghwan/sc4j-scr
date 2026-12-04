@@ -42,9 +42,8 @@ final class ReplayPlaybackTest {
     private static final int SLOW_DOWN_PRESSES = 10;
 
     /**
-     * Seek requests from a completed frame: a forward target and a negative target.
+     * Seek requests: a forward target and a negative target.
      */
-    private static final int COMPLETED_FRAME = 100;
     private static final int FORWARD_SEEK_TARGET = 500;
     private static final int NEGATIVE_SEEK_TARGET = -5;
     /**
@@ -327,21 +326,18 @@ final class ReplayPlaybackTest {
     }
 
     @Test
-    void request_seek_should_restart_only_for_backward_seeks() {
+    void request_seek_should_keep_the_target_clamped_at_zero_until_the_seek_finishes() {
         ReplayPlayback playback = new ReplayPlayback(ReplayPlayback.getNormalSpeedIndex());
 
         Assertions.assertEquals(-1, playback.getSeekTarget());
 
-        playback.requestSeek(FORWARD_SEEK_TARGET, COMPLETED_FRAME);
+        playback.requestSeek(FORWARD_SEEK_TARGET);
 
         Assertions.assertEquals(FORWARD_SEEK_TARGET, playback.getSeekTarget());
-        Assertions.assertFalse(playback.takeSeekRestart());
 
-        playback.requestSeek(NEGATIVE_SEEK_TARGET, COMPLETED_FRAME);
+        playback.requestSeek(NEGATIVE_SEEK_TARGET);
 
         Assertions.assertEquals(0, playback.getSeekTarget());
-        Assertions.assertTrue(playback.takeSeekRestart());
-        Assertions.assertFalse(playback.takeSeekRestart());
 
         playback.finishSeek();
 
@@ -354,16 +350,16 @@ final class ReplayPlaybackTest {
 
         Assertions.assertFalse(playback.takeSeekStart());
 
-        playback.requestSeek(FORWARD_SEEK_TARGET, COMPLETED_FRAME);
+        playback.requestSeek(FORWARD_SEEK_TARGET);
 
         Assertions.assertTrue(playback.takeSeekStart());
         Assertions.assertFalse(playback.takeSeekStart());
 
-        playback.requestSeek(NEGATIVE_SEEK_TARGET, COMPLETED_FRAME);
+        playback.requestSeek(NEGATIVE_SEEK_TARGET);
 
         Assertions.assertTrue(playback.takeSeekStart());
 
-        playback.requestSeek(FORWARD_SEEK_TARGET, COMPLETED_FRAME);
+        playback.requestSeek(FORWARD_SEEK_TARGET);
         playback.finishSeek();
 
         Assertions.assertFalse(playback.takeSeekStart());
@@ -394,7 +390,7 @@ final class ReplayPlaybackTest {
         Assertions.assertFalse(playback.canSendReplaySeek(PAST_END_SEEK_TARGET, NEAR_END_COMPLETED_FRAME, SEEK_TOTAL_FRAMES, FASTEST_SPEED));
         Assertions.assertTrue(playback.canSendReplaySeek(PAST_END_SEEK_TARGET, SEEK_COMPLETED_FRAME, SEEK_TOTAL_FRAMES, SLOWEST_SPEED));
 
-        playback.requestSeek(SECOND_SEEK_TARGET, SEEK_COMPLETED_FRAME);
+        playback.requestSeek(SECOND_SEEK_TARGET);
 
         // The previous target is not reached yet: no second seek.
         Assertions.assertFalse(playback.canSendReplaySeek(EARLIER_SEEK_TARGET, SEEK_COMPLETED_FRAME, SEEK_TOTAL_FRAMES, FASTEST_SPEED));

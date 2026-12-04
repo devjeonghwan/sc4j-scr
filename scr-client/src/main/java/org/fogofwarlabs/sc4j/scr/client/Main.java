@@ -2403,7 +2403,7 @@ public final class Main {
             this.interfaceClockStale = true;
 
             if (this.options.getSeekFrame() >= 0 && this.session != null && this.requireSession().isPlaybackRequested()) {
-                this.playback.requestSeek(this.options.getSeekFrame(), this.requireSession().getLastCompletedFrame());
+                this.playback.requestSeek(this.options.getSeekFrame());
                 this.seekSequenceIndex = 0;
             }
 
@@ -2675,7 +2675,7 @@ public final class Main {
         this.seekSequenceIndex++;
 
         if (this.seekSequenceIndex < targets.length) {
-            this.playback.requestSeek(targets[this.seekSequenceIndex], completed);
+            this.playback.requestSeek(targets[this.seekSequenceIndex]);
         } else {
             this.seekSequenceIndex = -1;
             this.seekSequenceEnded = true;
@@ -3306,14 +3306,10 @@ public final class Main {
         long seekTarget = this.playback.getSeekTarget();
 
         if (seekTarget >= 0) {
-            if (this.playback.takeSeekRestart()) {
-                // The restarted replay (end code 6) starts unpaused, with the loaded palette.
-                if (this.renderer != null) {
-                    this.renderer.setPaletteGrayscale(false);
-                }
-
+            // The replay player runs the seek's frames within its seek budget per update; a seek back runs forward from the restart.
+            if (this.playback.takeSeekStart()) {
                 try {
-                    this.restartAtStartScreen();
+                    this.startSeek(seekTarget);
                 } catch (IOException | RuntimeException exception) {
                     this.errorMessage = "Seek restart failed: " + exception.getMessage();
                     this.requireSession().cancelSeek();
@@ -3321,11 +3317,6 @@ public final class Main {
 
                     return;
                 }
-            }
-
-            // The replay player runs the seek's frames within its seek budget per update; a seek back runs forward from the restart.
-            if (this.playback.takeSeekStart()) {
-                this.requireSession().requestSeek(seekTarget);
             }
 
             this.requireSession().updateSeek();
@@ -4086,6 +4077,42 @@ public final class Main {
             return;
         }
 
+        this.showStartScreen(screenWidth, screenHeight);
+    }
+
+    /**
+     * Starts the seek of the replay to a frame ({@link ClientSession#requestSeek}). A seek back restarts the replay on a new game at its start
+     * (end code 6), unpaused and with the loaded palette, on the start screen of the displayed game screen size
+     * ({@link ClientSession#setScreenSize}), which the camera then shows at its current scale.
+     *
+     * @param seekTarget the frame to reach
+     * @throws IOException if the restarted replay does not start
+     */
+    private void startSeek(long seekTarget) throws IOException {
+        ClientCamera camera = this.requireSession().getCamera();
+        int screenWidth = this.gameViewport.getViewTileWidth(camera.getZoom());
+        int screenHeight = this.gameViewport.getViewTileHeight(camera.getZoom());
+
+        this.requireSession().setScreenSize(screenWidth, screenHeight);
+
+        if (!this.requireSession().requestSeek(seekTarget)) {
+            return;
+        }
+
+        if (this.renderer != null) {
+            this.renderer.setPaletteGrayscale(false);
+        }
+
+        this.showStartScreen(screenWidth, screenHeight);
+    }
+
+    /**
+     * Shows the game start's screen of the started game ({@link ClientSession#placeStartScreen}) with the camera at its current scale.
+     *
+     * @param screenWidth  the displayed game screen width in map pixels
+     * @param screenHeight the displayed game screen height in map pixels
+     */
+    private void showStartScreen(int screenWidth, int screenHeight) {
         int[] start = this.requireSession().placeStartScreen(screenWidth, screenHeight);
 
         if (start != null) {
@@ -5099,7 +5126,7 @@ public final class Main {
             @Override
             public void seekReplay(int targetFrame) {
                 if (Main.this.session != null) {
-                    Main.this.playback.requestSeek(Integer.toUnsignedLong(targetFrame), Main.this.requireSession().getLastCompletedFrame());
+                    Main.this.playback.requestSeek(Integer.toUnsignedLong(targetFrame));
                 }
             }
         });
@@ -5733,7 +5760,7 @@ public final class Main {
             public long seek(long frame) {
                 long target = Math.clamp(frame, 0, Main.this.requireSession().getReplay().getHeader().getFrames());
 
-                Main.this.playback.requestSeek(target, Main.this.requireSession().getLastCompletedFrame());
+                Main.this.playback.requestSeek(target);
 
                 return target;
             }
@@ -8834,8 +8861,7 @@ public final class Main {
 
         double fraction = Math.clamp((this.pointerHorizontal - TIMELINE_HORIZONTAL_INSET) / (this.viewWidth - TIMELINE_HORIZONTAL_INSETS), 0, 1);
 
-        this.playback.requestSeek(Math.round(fraction * this.requireSession().getReplay().getHeader().getFrames()),
-                                  this.requireSession().getLastCompletedFrame());
+        this.playback.requestSeek(Math.round(fraction * this.requireSession().getReplay().getHeader().getFrames()));
 
         return true;
     }

@@ -15,6 +15,7 @@ import org.fogofwarlabs.sc4j.engine.lockstep.LockstepTransport;
 import org.fogofwarlabs.sc4j.engine.lockstep.PeerDeparture;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.fogofwarlabs.sc4j.engine.session.ReplayPlayer;
+import org.fogofwarlabs.sc4j.engine.session.ReplayStart;
 import org.fogofwarlabs.sc4j.engine.session.SessionFactory;
 import org.fogofwarlabs.sc4j.engine.session.SimulationPacer;
 import org.fogofwarlabs.sc4j.engine.session.SimulationWatchdog;
@@ -365,6 +366,75 @@ public final class ClientSession implements AutoCloseable {
             if (Files.isRegularFile(file)) {
                 ClientSession.this.requestedLoad = file;
             }
+        }
+    }
+
+    /**
+     * Restarts the replay on a new game for a seek back ({@link #requestSeek}): creates the runtime of the new game, set up as the session sets
+     * up the replay's first runtime, and moves the session to it once the replay player restarted on it.
+     */
+    private final class ReplayRestarts implements ReplayRuntime.Restarts, ReplayPlayer.Listener {
+        /**
+         * The runtime of the new game and its host timing, from their creation until the session moves to them.
+         */
+        private @Nullable ReplayRuntime restartedRuntime;
+        private @Nullable HostTiming restartTiming;
+
+        /**
+         * Creates a {@link ReplayRestarts} instance without a restart.
+         */
+        private ReplayRestarts() {
+            this.restartedRuntime = null;
+            this.restartTiming    = null;
+        }
+
+        /**
+         * Creates the runtime of a new game of the replay, set up as the host set up the runtime before it, without starting it: the seek back
+         * starts it with its host clocks ({@link ReplayRuntime#setHostTickSource}) and moves the replay player to it.
+         * <p>
+         * The new runtime has a host timing of its own and the vision of the game before it ({@link LocalVision#restartReplay}), and is set up
+         * as the replay's first runtime ({@link ClientSession#prepareRuntime}).
+         *
+         * @return the created runtime
+         * @throws IOException if a required installed resource or the source file cannot be read
+         */
+        @Override
+        public @NotNull ReplayRuntime createRuntime() throws IOException {
+            HostTiming restartTiming = HostTiming.create(ClientSession.this.hostTickClock);
+            ReplayRuntime restarted = ClientSession.this.createRuntime();
+
+            ClientSession.this.prepareRuntime(restarted, restartTiming, ClientSession.this.state.getLocalVision());
+
+            this.restartedRuntime = restarted;
+            this.restartTiming    = restartTiming;
+
+            return restarted;
+        }
+
+        /**
+         * Called when a seek back restarted the playback on a new game at the replay's start ({@link ReplayStart.Factory}), before the seek
+         * runs the new game's ticks: the player's simulation ({@link ReplayPlayer#getSimulation()}) now runs the new game, and whatever shows or
+         * reads the previous game moves to the new one.
+         * <p>
+         * Moves the session to the runtime of the new game the replay player restarted on ({@link ClientSession#moveToRestart}).
+         *
+         * @param player       the player
+         * @param previousGame the game the playback ran before
+         * @throws IllegalStateException if the player restarted on a game whose runtime this object did not create
+         */
+        @Override
+        public void onRestarted(@NotNull ReplayPlayer player, org.fogofwarlabs.sc4j.engine.game.@NotNull Game previousGame) {
+            ReplayRuntime restarted = this.restartedRuntime;
+            HostTiming restartTiming = this.restartTiming;
+
+            if (restarted == null || restartTiming == null || restarted.getGame().getEngineGame() != player.getSimulation().getGame()) {
+                throw Exceptions.newIllegalStateException("The replay restarted on a game whose runtime the session did not create.");
+            }
+
+            this.restartedRuntime = null;
+            this.restartTiming    = null;
+
+            ClientSession.this.moveToRestart(restarted, restartTiming, player);
         }
     }
 
@@ -940,6 +1010,10 @@ public final class ClientSession implements AutoCloseable {
      * The options' speed setting that the interactive viewer starts a replay at.
      */
     private int replaySpeedSetting;
+    /**
+     * The replay viewer's playback that every runtime of the session takes ({@link #setReplayPlaybackControl}), or {@code null} for none.
+     */
+    private ReplayCommandExecutor.@Nullable PlaybackControl playbackControl;
     private @NotNull MusicRotation musicRotation;
     private int screenWidth;
     private int screenHeight;
@@ -1097,6 +1171,7 @@ public final class ClientSession implements AutoCloseable {
         this.liveGame            = null;
         this.interactiveReplay   = false;
         this.replaySpeedSetting  = GameSpeed.PRISTINE_SPEED;
+        this.playbackControl     = null;
         this.musicRotation       = new MusicRotation();
         this.screenWidth         = StartScreenUtils.DEFAULT_SCREEN_WIDTH;
         this.screenHeight        = StartScreenUtils.DEFAULT_SCREEN_HEIGHT;
@@ -1636,11 +1711,14 @@ public final class ClientSession implements AutoCloseable {
 
     /**
      * Sets the replay viewer's playback that recorded Pause and Resume commands pause and continue and the received turns' Replay Speed and Replay
-     * Seek commands pause, continue and seek ({@link ReplayRuntime#setPlaybackControl}).
+     * Seek commands pause, continue and seek ({@link ReplayRuntime#setPlaybackControl}): on the started runtime and on every runtime the session
+     * starts later, also on the new game of a seek back ({@link #requestSeek}).
      *
      * @param playbackControl the viewer's playback, or {@code null} for none
      */
     public void setReplayPlaybackControl(ReplayCommandExecutor.@Nullable PlaybackControl playbackControl) {
+        this.playbackControl = playbackControl;
+
         if (this.runtime != null) {
             this.runtime.setPlaybackControl(playbackControl);
         }
@@ -1752,7 +1830,7 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * Sets the displayed game screen size with which the next startup, also a replay restart ({@link #reset}), places the start
+     * Sets the displayed game screen size with which the next startup, also a replay restart ({@link #reset}, a seek back), places the start
      * screen of a replay ({@link ReplayRuntime#setScreenSize}). A session that is not given one uses the default screen size.
      *
      * @param screenWidth  the game screen width in map pixels
@@ -2310,7 +2388,16 @@ public final class ClientSession implements AutoCloseable {
      * them again on its next frame.
      */
     public void stampInterfaceClock() {
-        LocalInterfaceState localInterface = this.state.getInterfaceLink().getLocalInterface();
+        this.stampInterfaceClock(this.state);
+    }
+
+    /**
+     * Stamps a game's interface clock at the time of the interface clock ({@link #stampInterfaceClock()}).
+     *
+     * @param game the game
+     */
+    private void stampInterfaceClock(@NotNull Game game) {
+        LocalInterfaceState localInterface = game.getInterfaceLink().getLocalInterface();
         int now = (int) this.interfaceClock.getAsLong();
 
         localInterface.startInterfaceTick(now);
@@ -2319,7 +2406,8 @@ public final class ClientSession implements AutoCloseable {
 
     /**
      * Starts the common replay runtime with the measured host timing; a restart applies the vision before it to the new world before it runs
-     * ({@link LocalVision#restartReplay}). Retains startup failures for inspection without publishing an executable world.
+     * ({@link LocalVision#restartReplay}). Retains startup failures for inspection without publishing an executable world. The replay player
+     * of replay playback restarts on a new game for a seek back ({@link #requestSeek}).
      *
      * @param previousVision the vision of the replay before a restart, or {@code null} for a first start
      * @throws IllegalStateException if the session is closed or startup was already requested
@@ -2335,7 +2423,7 @@ public final class ClientSession implements AutoCloseable {
         try {
             this.hostTiming = HostTiming.create(this.hostTickClock);
 
-            // One set of sound channels per session: a seek restart reuses it instead of creating it again.
+            // One set of sound channels per session: a restart and the new game of a seek back reuse it instead of creating it again.
             if (this.soundPlayback == null) {
                 this.soundPlayback = new ClientSoundPlayback(this.soundDecoder, this.audio);
                 this.soundPlayback.setPhaseTiming(this.phaseTiming);
@@ -2343,98 +2431,14 @@ public final class ClientSession implements AutoCloseable {
 
             this.soundPlayback.setEnabled(this.soundEffectsEnabled);
 
-            this.runtime = this.liveGame == null
-                           ? new ReplayRuntime(this.replay,
-                                               this.mapFile,
-                                               this.gameData,
-                                               this.musicRotation,
-                                               this.camera.getViewportWidth(), this.camera.getViewportHeight(),
-                                               INSTRUCTION_LIMIT)
-                           : ReplayRuntime.createLiveGame(this.replay,
-                                                          this.mapFile,
-                                                          this.gameData,
-                                                          this.liveGame.getLocalPlayer(),
-                                                          this.liveGame.getLocalSlot(),
-                                                          this.liveGame.isNetworkGame(),
-                                                          this.liveGame.getTeamSlotRaces(),
-                                                          this.musicRotation,
-                                                          this.camera.getViewportWidth(), this.camera.getViewportHeight(),
-                                                          INSTRUCTION_LIMIT);
+            this.runtime = this.createRuntime();
 
-            this.runtime.setScreenSize(this.screenWidth, this.screenHeight);
-            this.runtime.setHostTickSource(this.hostTiming);
+            this.useGame(this.runtime.getGame());
+            this.prepareRuntime(this.runtime, this.hostTiming, previousVision);
 
-            if (this.liveGame == null && this.interactiveReplay) {
-                this.runtime.useNativeReplayLocalPlayer();
-            }
+            ReplayRestarts restarts = this.liveGame == null ? new ReplayRestarts() : null;
 
-            this.state        = this.runtime.getGame();
-            this.view         = new ScrGameView(this.state);
-            this.presentation = new ScrPresentation(this.state);
-            this.attachCodeConstants(this.state);
-
-            if (previousVision != null) {
-                this.state.getLocalVision().restartReplay(previousVision);
-            }
-
-            // The message lines are written from the first trigger pass on, before any console exists: the localized
-            // texts, the host clock, the subtitle option and the local layout are session inputs.
-            Game messageState = this.state;
-            MessageLines messageLines = messageState.getInterfaceLink().getMessageLines();
-
-            messageLines.setHostClock(() -> (int) this.interfaceClock.getAsLong());
-            messageLines.setSubtitles(this.gameSubtitles);
-
-            if (this.messageLayout != null) {
-                messageLines.setLayout(this.messageLayout);
-            }
-
-            if (this.textTables != null) {
-                this.textTables.install(messageLines);
-            }
-
-            byte[] chatPalette = this.gameData.loadTerrainPalette(this.mapFile.getTileset());
-
-            messageLines.setNameColors(slot -> getChatNameColor(messageState, chatPalette, slot));
-            messageLines.setTeamForceNames(slot -> this.isTeamGame()
-                                                   ? this.getForceDisplayName(messageState.getPlayerTable().requirePlayer(slot).getTeam())
-                                                   : null);
-
-            // The game loads from the replay file or the map file; a network setup comes from the lobby without a path, and its
-            // session keeps the local copy of the map.
-            Path sourcePath = this.liveGame == null ? this.replayPath
-                                                    : this.liveGame.getSetup().getMapPath() != null
-                                                      ? this.liveGame.getSetup().getMapPath()
-                                                      : this.mapArchive;
-
-            MpqArchive setupArchive = this.liveGame == null ? null : this.liveGame.getSetup().getMapArchive();
-
-            // A live game's setup already holds the map file it opened; the source file shares its content.
-            if (setupArchive != null && sourcePath != null) {
-                this.runtime.setSourceFile(GameSourceFile.create(sourcePath, setupArchive.getArchiveData()));
-            } else if (sourcePath != null) {
-                this.runtime.setSourceFile(GameSourceFile.read(sourcePath));
-            }
-
-            if (this.liveGame != null) {
-                this.liveGame.startSession(this.state, this.runtime.getFrameTiming());
-            }
-
-            if (this.liveGame != null && this.liveGame.isNetworkGame()) {
-                ClientCamera view = this.camera;
-
-                this.liveGame.setSyncSource(this.state, () -> Math.max(0, (int) view.getY() / TerrainTileset.TILE_SIZE));
-            }
-
-            this.stampInterfaceClock();
-
-            LocalInterfaceState localInterface = this.state.getInterfaceLink().getLocalInterface();
-
-            localInterface.setInterfaceSelection(new int[InterfaceSelection.CAPACITY]);
-            localInterface.setPortraitRefresh(1);
-            localInterface.setChatLabel(new byte[LocalInterfaceState.CHAT_LABEL_SIZE]);
-            localInterface.setStatusPanelCache(new int[LocalInterfaceState.STATUS_PANEL_CACHE_DWORDS]);
-
+            this.runtime.setRestarts(restarts);
             this.runtime.start(this.hostTiming.readElapsedTicks(), this.hostTiming.readHostTicks());
 
             SaveGameFile saved = this.restoredGame;
@@ -2452,25 +2456,14 @@ public final class ClientSession implements AutoCloseable {
             CommandRegistry<ScrCommandType<?>> commandTypes = this.runtime.getCommandTypes();
 
             if (player != null && commandTypes != null) {
-                Simulation simulation = player.getSimulation();
-                ScrSoundPlayer soundPlayer = new ScrSoundPlayer(this.state.getEngineGame().getContent().getDefinition(),
-                                                                this.soundPlayback,
-                                                                this.view, this.presentation, this.camera);
+                this.followGame(player, commandTypes);
 
-                this.gameSession         = this.createGameSession(new FrameDriver(player), commandTypes);
-                this.tickEffects         = simulation.getEffects();
-                this.soundEffectListener = new ScrSoundEffectListener(this.tickEffects, this.state.getInterfaceLink().getSoundEvents(), soundPlayer);
-
-                simulation.addTickListener(this.soundEffectListener);
-                simulation.addTickListener(this::onTick);
-
-                this.soundEffectListener.playHeld();
+                if (restarts != null) {
+                    player.addListener(restarts);
+                }
             }
 
-            // The viewer's speed setting is the replay's speed and the speed its trigger Waits count down with.
-            if (this.liveGame == null && this.interactiveReplay && this.runtime.getFailure() == null) {
-                this.runtime.configureSpeed(this.replaySpeedSetting, START_TIMING_FACTOR, PLAYING_TIMING_MODE);
-            }
+            this.configureViewerSpeed(this.runtime);
 
             if (this.runtime.getFailure() != null) {
                 this.playbackFailure = "Startup " + this.runtime.getPhase() + ": " + this.runtime.getFailure().getMessage();
@@ -2482,6 +2475,154 @@ public final class ClientSession implements AutoCloseable {
         }
 
         this.refreshPendingCommand();
+    }
+
+    /**
+     * Creates the runtime of a new game of the session: a replay's or a live game's.
+     *
+     * @return the created runtime, neither set up nor started
+     * @throws IOException                   if a required installed resource cannot be loaded
+     * @throws UnsupportedOperationException if the replay stream skipped unknown command blocks
+     */
+    private @NotNull ReplayRuntime createRuntime() throws IOException {
+        LiveGame live = this.liveGame;
+
+        if (live == null) {
+            return new ReplayRuntime(this.replay,
+                                     this.mapFile,
+                                     this.gameData,
+                                     this.musicRotation,
+                                     this.camera.getViewportWidth(), this.camera.getViewportHeight(),
+                                     INSTRUCTION_LIMIT);
+        }
+
+        return ReplayRuntime.createLiveGame(this.replay,
+                                            this.mapFile,
+                                            this.gameData,
+                                            live.getLocalPlayer(),
+                                            live.getLocalSlot(),
+                                            live.isNetworkGame(),
+                                            live.getTeamSlotRaces(),
+                                            this.musicRotation,
+                                            this.camera.getViewportWidth(), this.camera.getViewportHeight(),
+                                            INSTRUCTION_LIMIT);
+    }
+
+    /**
+     * Sets up a created runtime for its start: the screen size of its start screen, its host timing, the replay viewer's local player, the
+     * session's code constants, the vision of the game before a restart ({@link LocalVision#restartReplay}), the message lines, the source
+     * file, a live game's session, the interface clock stamp, the local interface and the replay viewer's playback.
+     *
+     * @param created        the created runtime
+     * @param timing         the host timing of the runtime's game
+     * @param previousVision the vision of the replay before a restart, or {@code null} for a first start
+     * @throws IOException if the terrain palette or the source file cannot be read
+     */
+    private void prepareRuntime(@NotNull ReplayRuntime created, @NotNull HostTiming timing, @Nullable LocalVision previousVision) throws IOException {
+        Game game = created.getGame();
+
+        created.setScreenSize(this.screenWidth, this.screenHeight);
+        created.setHostTickSource(timing);
+
+        if (this.liveGame == null && this.interactiveReplay) {
+            created.useNativeReplayLocalPlayer();
+        }
+
+        this.attachCodeConstants(game);
+
+        if (previousVision != null) {
+            game.getLocalVision().restartReplay(previousVision);
+        }
+
+        // The message lines are written from the first trigger pass on, before any console exists: the localized
+        // texts, the host clock, the subtitle option and the local layout are session inputs.
+        MessageLines messageLines = game.getInterfaceLink().getMessageLines();
+
+        messageLines.setHostClock(() -> (int) this.interfaceClock.getAsLong());
+        messageLines.setSubtitles(this.gameSubtitles);
+
+        if (this.messageLayout != null) {
+            messageLines.setLayout(this.messageLayout);
+        }
+
+        if (this.textTables != null) {
+            this.textTables.install(messageLines);
+        }
+
+        byte[] chatPalette = this.gameData.loadTerrainPalette(this.mapFile.getTileset());
+
+        messageLines.setNameColors(slot -> getChatNameColor(game, chatPalette, slot));
+        messageLines.setTeamForceNames(slot -> this.isTeamGame()
+                                               ? this.getForceDisplayName(game.getPlayerTable().requirePlayer(slot).getTeam())
+                                               : null);
+
+        // The game loads from the replay file or the map file; a network setup comes from the lobby without a path, and its
+        // session keeps the local copy of the map.
+        Path sourcePath = this.liveGame == null ? this.replayPath
+                                                : this.liveGame.getSetup().getMapPath() != null
+                                                  ? this.liveGame.getSetup().getMapPath()
+                                                  : this.mapArchive;
+
+        MpqArchive setupArchive = this.liveGame == null ? null : this.liveGame.getSetup().getMapArchive();
+
+        // A live game's setup already holds the map file it opened; the source file shares its content.
+        if (setupArchive != null && sourcePath != null) {
+            created.setSourceFile(GameSourceFile.create(sourcePath, setupArchive.getArchiveData()));
+        } else if (sourcePath != null) {
+            created.setSourceFile(GameSourceFile.read(sourcePath));
+        }
+
+        if (this.liveGame != null) {
+            this.liveGame.startSession(game, created.getFrameTiming());
+        }
+
+        if (this.liveGame != null && this.liveGame.isNetworkGame()) {
+            ClientCamera view = this.camera;
+
+            this.liveGame.setSyncSource(game, () -> Math.max(0, (int) view.getY() / TerrainTileset.TILE_SIZE));
+        }
+
+        this.stampInterfaceClock(game);
+
+        LocalInterfaceState localInterface = game.getInterfaceLink().getLocalInterface();
+
+        localInterface.setInterfaceSelection(new int[InterfaceSelection.CAPACITY]);
+        localInterface.setPortraitRefresh(1);
+        localInterface.setChatLabel(new byte[LocalInterfaceState.CHAT_LABEL_SIZE]);
+        localInterface.setStatusPanelCache(new int[LocalInterfaceState.STATUS_PANEL_CACHE_DWORDS]);
+
+        created.setPlaybackControl(this.playbackControl);
+    }
+
+    /**
+     * Follows the game of the runtime's replay player: the engine game session over the player ({@link #createGameSession}), the tick effect
+     * journal of the player's simulation with the listener that submits the loops' sounds to it, and the session's own tick listener
+     * ({@link #onTick}); the sounds the startup phases raised play at once ({@link ScrSoundEffectListener#playHeld()}).
+     *
+     * @param player       the runtime's replay player
+     * @param commandTypes the native command types of the runtime's command dispatcher
+     * @throws IllegalStateException if the session has no sound playback
+     */
+    private void followGame(@NotNull ReplayPlayer player, @NotNull CommandRegistry<ScrCommandType<?>> commandTypes) {
+        ClientSoundPlayback sounds = this.soundPlayback;
+
+        if (sounds == null) {
+            throw Exceptions.newIllegalStateException("The session's sound playback is created at the replay's start.");
+        }
+
+        Simulation simulation = player.getSimulation();
+        ScrSoundPlayer soundPlayer = new ScrSoundPlayer(this.state.getEngineGame().getContent().getDefinition(),
+                                                        sounds,
+                                                        this.view, this.presentation, this.camera);
+
+        this.gameSession         = this.createGameSession(new FrameDriver(player), commandTypes);
+        this.tickEffects         = simulation.getEffects();
+        this.soundEffectListener = new ScrSoundEffectListener(this.tickEffects, this.state.getInterfaceLink().getSoundEvents(), soundPlayer);
+
+        simulation.addTickListener(this.soundEffectListener);
+        simulation.addTickListener(this::onTick);
+
+        this.soundEffectListener.playHeld();
     }
 
     /**
@@ -2779,22 +2920,36 @@ public final class ClientSession implements AutoCloseable {
 
     /**
      * Starts a seek of the replay to a frame, which {@link #updateSeek()} runs ({@link ReplayRuntime#requestSeek}): the game loops up to the frame
-     * run without presentation and their sounds are discarded. Only a seek forward runs; a frame at or before the last completed frame starts
-     * none, so the caller resets the session ({@link #reset()}) before a seek back. A new seek replaces the running one. A session that cannot
-     * step starts none.
+     * run without presentation and their sounds are discarded. A frame before the last completed frame first restarts the replay on a new game
+     * at its start, also after a failed step or at the replay's end: the new game takes the vision of the game before
+     * ({@link LocalVision#restartReplay}) and places its start screen with the set screen size ({@link #setScreenSize}), the session moves to it
+     * unpaused at the speed setting and factor it played at, and the seek runs the replay's own frames from the start, without the game loops
+     * the playback ran paused. A new seek replaces the running one. A seek forward of a session that cannot step starts none.
      *
      * @param frame the frame to reach
+     * @return {@code true} if the replay restarted on a new game, whose start screen the caller shows ({@link #placeStartScreen}), {@code false}
+     *         otherwise
+     * @throws IOException if the new game's runtime cannot be created or its startup fails; the session then stays on the game it plays
      */
-    public void requestSeek(long frame) {
-        if (!this.canStep()) {
-            return;
+    public boolean requestSeek(long frame) throws IOException {
+        ReplaySession replaySession = this.findReplaySession();
+        ReplayRuntime previous = this.runtime;
+
+        if (this.closed || replaySession == null || previous == null) {
+            return false;
+        }
+
+        if (frame >= replaySession.getLastCompletedFrame() && !this.canStep()) {
+            return false;
         }
 
         try {
-            this.requireRuntime().requestSeek(frame);
+            previous.requestSeek(frame);
         } catch (RuntimeException exception) {
             this.retainStepFailure(exception);
         }
+
+        return this.runtime != previous;
     }
 
     /**
@@ -3092,14 +3247,8 @@ public final class ClientSession implements AutoCloseable {
         LocalVision previousVision = this.state.getLocalVision();
         GameSpeed previousTiming = this.runtime == null ? null : this.runtime.getFrameTiming();
 
-        this.minimapPings.clear();
-
-        this.replayPaused = false;
-        this.pausedMode   = PLAYING_TIMING_MODE;
-        this.state        = initialState;
-        this.view         = new ScrGameView(initialState);
-        this.presentation = new ScrPresentation(initialState);
-
+        this.clearRestartState();
+        this.useGame(initialState);
         this.attachCodeConstants(initialState);
 
         this.runtime             = null;
@@ -3107,8 +3256,6 @@ public final class ClientSession implements AutoCloseable {
         this.tickEffects         = null;
         this.soundEffectListener = null;
         this.hostTiming          = null;
-        this.playbackFailure     = null;
-        this.failureBoundary     = null;
         this.playbackRequested   = false;
 
         if (restartPlayback) {
@@ -3120,8 +3267,75 @@ public final class ClientSession implements AutoCloseable {
         }
 
         this.refreshPendingCommand();
+    }
 
+    /**
+     * Moves the session to the runtime of the new game that a seek back restarted the replay player on ({@link ReplayRestarts}), as a restarted
+     * replay starts: unpaused, without the selected placement, the minimap pings and the failure of the game before, with the game session,
+     * the tick effects and the sound listener over the player's new simulation, and at the speed setting and factor the viewer played at.
+     *
+     * @param restarted the runtime of the new game, started
+     * @param timing    the host timing of the new game
+     * @param player    the replay player, which runs the new game
+     * @throws IllegalStateException if the new game's startup is incomplete
+     */
+    private void moveToRestart(@NotNull ReplayRuntime restarted, @NotNull HostTiming timing, @NotNull ReplayPlayer player) {
+        GameSpeed previousTiming = this.requireRuntime().getFrameTiming();
+        CommandRegistry<ScrCommandType<?>> commandTypes = restarted.getCommandTypes();
+
+        if (commandTypes == null) {
+            throw Exceptions.newIllegalStateException("The restarted replay has no command types before its startup completed.");
+        }
+
+        this.clearRestartState();
+        player.setPaused(false);
+
+        this.runtime    = restarted;
+        this.hostTiming = timing;
+
+        this.useGame(restarted.getGame());
+        this.followGame(player, commandTypes);
+
+        // The restart configures the viewer's speed setting first, as a start does, then the setting and factor it played at.
+        this.configureViewerSpeed(restarted);
+        this.restoreReplaySpeed(previousTiming.getSpeedIndex(), previousTiming.getFactor());
+        this.refreshPendingCommand();
+    }
+
+    /**
+     * Clears what the session keeps of the game before a restart: the minimap pings, the replay pause, the failure and the selected placement.
+     */
+    private void clearRestartState() {
+        this.minimapPings.clear();
+
+        this.replayPaused      = false;
+        this.pausedMode        = PLAYING_TIMING_MODE;
+        this.playbackFailure   = null;
+        this.failureBoundary   = null;
         this.selectedPlacement = null;
+    }
+
+    /**
+     * Makes a game the session's game state, with a new view and presentation over it.
+     *
+     * @param game the game
+     */
+    private void useGame(@NotNull Game game) {
+        this.state        = game;
+        this.view         = new ScrGameView(game);
+        this.presentation = new ScrPresentation(game);
+    }
+
+    /**
+     * Configures the speed a started replay's viewer starts at: the viewer's speed setting with factor {@code 1}, which is the replay's speed and
+     * the speed its trigger Waits count down with. A live game, a replay without the interactive viewer and a failed start keep their speed.
+     *
+     * @param started the started runtime
+     */
+    private void configureViewerSpeed(@NotNull ReplayRuntime started) {
+        if (this.liveGame == null && this.interactiveReplay && started.getFailure() == null) {
+            started.configureSpeed(this.replaySpeedSetting, START_TIMING_FACTOR, PLAYING_TIMING_MODE);
+        }
     }
 
     /**

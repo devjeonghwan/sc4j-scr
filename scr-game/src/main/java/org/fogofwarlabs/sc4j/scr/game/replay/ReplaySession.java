@@ -27,6 +27,7 @@ import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.ArrayList;
@@ -139,6 +140,27 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
             }
         }
     }
+
+    /**
+     * Creates an engine replay player over the starts of a replay's games, each over a new game ({@link #createStart}): its pause runs the game
+     * loops as held paused ticks ({@link ReplayPlayer.PauseMode#PAUSED_TICKS}), and since the game takes no snapshots, a seek back restarts it on
+     * a new game, which runs only the replay's own game loops and drops the ones the playback ran paused
+     * ({@link ReplayPlayer.SeekBackMode#DROP_HELD_TICKS}).
+     *
+     * @param starts           creates the start of the playback over a new game, once now and once for every restart
+     * @param snapshotInterval the ticks between two snapshots of the player's timeline, at least {@code 1}
+     * @return the created player
+     * @throws IOException              if the replay's start does not fit the created game
+     * @throws IllegalArgumentException if the interval is below {@code 1}
+     */
+    static @NotNull ReplayPlayer createRestartingPlayer(ReplayStart.@NotNull Factory starts, int snapshotInterval) throws IOException {
+        ReplayPlayer player = new ReplayPlayer(starts, ReplayPlayer.PauseMode.PAUSED_TICKS, snapshotInterval);
+
+        player.setSeekBackMode(ReplayPlayer.SeekBackMode.DROP_HELD_TICKS);
+
+        return player;
+    }
+
 
     private final @NotNull Game game;
     private final @NotNull ReplayFile replay;
