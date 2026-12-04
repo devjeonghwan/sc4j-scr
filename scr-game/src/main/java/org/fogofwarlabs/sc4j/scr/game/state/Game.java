@@ -147,8 +147,8 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
      * engine stat modifiers ({@link ScrStatModifierUtils}), the terrain layers in the tile flags ({@link ScrTerrainLayers}), the SC:R random
      * generator ({@link LcgRandom#FACTORY}), the tick rate of the fastest game speed ({@link GameSpeed#getTickRate(int)}), no unit counts of the
      * engine unit lifecycle (the native accounting writes the engine count properties), the SC:R unit pool as the engine unit pool
-     * ({@link UnitPoolLayout}, {@link UnitPool#MAXIMUM_CAPACITY} unit slots unless the setup's unit limit sets them, and the stand-in slot after
-     * them, {@link UnitPool#getEngineCapacity(int)}), the bullets as the empty engine projectile pool of {@link BulletPoolLayout}, the images, the
+     * ({@link UnitPoolLayout}, {@link UnitPool#MAXIMUM_CAPACITY} unit slots unless the setup's unit limit sets them, and a scratch slot for the
+     * stand-in unit, {@link UnitPool#acquireScratch()}), the bullets as the empty engine projectile pool of {@link BulletPoolLayout}, the images, the
      * sprites, the sprite effects and the orders as the empty pools of their own kinds ({@link SpriteImage#KIND} of {@link SpriteImagePoolLayout},
      * {@link Sprite#KIND} of {@link SpritePoolLayout}, {@link SpriteEffect#KIND} of {@link SpriteEffectPoolLayout#INSTANCE},
      * {@link OrderPool.Order#KIND} of {@link OrderPoolLayout}), the state that follows the local player as the empty local pools of their own kinds,
@@ -185,8 +185,9 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
         return ScrHooks.register(definition).setRandomFactory(LcgRandom.FACTORY)
                        .setTickRate(GameSpeed.getTickRate(GameSpeed.FASTEST))
                        .setCountingUnits(false)
-                       .setPoolCapacity(org.fogofwarlabs.sc4j.engine.entity.Unit.KIND, UnitPool.getEngineCapacity(UnitPool.MAXIMUM_CAPACITY))
+                       .setPoolCapacity(org.fogofwarlabs.sc4j.engine.entity.Unit.KIND, UnitPool.MAXIMUM_CAPACITY)
                        .setPoolLayout(org.fogofwarlabs.sc4j.engine.entity.Unit.KIND, UnitPoolLayout.INSTANCE)
+                       .setScratchSlot(org.fogofwarlabs.sc4j.engine.entity.Unit.KIND, true)
                        .setPoolCapacity(Projectile.KIND, 0)
                        .setPoolLayout(Projectile.KIND, BulletPoolLayout.INSTANCE)
                        .addEntityKind(SpriteImage.KIND)

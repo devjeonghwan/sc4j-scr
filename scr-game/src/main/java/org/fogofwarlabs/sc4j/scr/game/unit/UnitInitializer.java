@@ -103,15 +103,20 @@ public final class UnitInitializer implements UnitEnergyLimits {
     }
 
     /**
-     * Gives the stand-in unit after the unit slots ({@link UnitPool#getStandInUnit()}) the type and the state a new unit of the type has when it
-     * is placed, as far as the placement rules read it: the unit type, the status flags the initialization sets from the type ({@link #initialize})
-     * and the ground elevation path flag of the type's elevation. The other fields keep their values.
+     * Gives the stand-in unit ({@link UnitPool#acquireScratch()}) the state a new unit of the type has when it is placed, as far as the placement
+     * rules read it: position {@code (0, 0)}, the native unit field outside the unit pool columns ({@link Unit#clearStorage()}), the unit type, the
+     * status flags the initialization sets from the type ({@link #initialize}) and the ground elevation path flag of the type's elevation. The other
+     * unit pool columns keep their defaults. The engine owner, type, type index, lifecycle state and release time keep the values of a new slot
+     * (no owner, no type, {@link org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState#REMOVED}): only the engine unit lifecycle writes them, and
+     * the stand-in unit never enters it.
      *
      * @param units    the unit type table
      * @param unit     the stand-in unit
      * @param unitType the unit type
      */
     public static void prepareStandIn(@NotNull ScrUnitTypeView units, @NotNull Unit unit, int unitType) {
+        unit.clearStorage();
+
         unit.setUnitId(unitType);
         unit.setStatus(applyTypeStatus(units, unitType, unitType, 0));
         unit.setPathCollisionFlags(0);

@@ -545,8 +545,9 @@ public final class UnitPositioning {
     /**
      * Finds the position the free-position search gives a new unit of a type placed at a point: the search of
      * {@link #find(Unit, int, int, int[])} for a unit of the type with the state its initialization gives it
-     * ({@link UnitInitializer#prepareStandIn}), whose position has to share the terrain component of the point. The search leaves no command
-     * error and resets the stand-in unit when it ends ({@link UnitPool#resetStandInUnit()}).
+     * ({@link UnitInitializer#prepareStandIn}), whose position has to share the terrain component of the point. That unit is the stand-in unit of
+     * the unit pool ({@link UnitPool#acquireScratch()}), released when the search ends ({@link UnitPool#releaseScratch}); the search leaves no
+     * command error.
      *
      * @param unitType  the unit type
      * @param positionX the requested horizontal WORD coordinate
@@ -554,16 +555,17 @@ public final class UnitPositioning {
      * @param result    the two WORD output coordinates, written only on success
      * @return {@code true} if a free position was found, {@code false} otherwise
      * @throws IllegalArgumentException      if the result has fewer than two coordinates
+     * @throws IllegalStateException         if the stand-in unit is held
      * @throws NullPointerException          if the world was built without game data
      * @throws UnsupportedOperationException if required placement storage is unavailable or the search repeats its steps
      */
     public boolean findPlacement(int unitType, int positionX, int positionY, int @NotNull [] result) {
         UnitPool pool = this.game.getUnitSystem().requireUnitPool();
-        Unit standIn = pool.getStandInUnit();
-
-        UnitInitializer.prepareStandIn(this.game.requireGameData().getUnitTypes(), standIn, unitType);
+        Unit standIn = pool.acquireScratch();
 
         try {
+            UnitInitializer.prepareStandIn(this.game.requireGameData().getUnitTypes(), standIn, unitType);
+
             return this.search(standIn,
                                positionX, positionY,
                                (short) (positionX - DEFAULT_SEARCH_HALF_SIZE), (short) (positionY - DEFAULT_SEARCH_HALF_SIZE),
@@ -573,7 +575,7 @@ public final class UnitPositioning {
                                false,
                                result);
         } finally {
-            pool.resetStandInUnit();
+            pool.releaseScratch(standIn);
         }
     }
 

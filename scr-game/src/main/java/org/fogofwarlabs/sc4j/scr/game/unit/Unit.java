@@ -227,15 +227,15 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
     private final @NotNull UnitPool pool;
 
     /**
-     * Creates a {@link Unit} instance for one persistent slot of its pool.
+     * Creates a {@link Unit} instance for one persistent slot of its pool, or for the pool's stand-in unit ({@link UnitPool#acquireScratch()}).
      *
      * @param pool  the owning pool, which creates every slot
-     * @param index the positive slot index assigned by the owning pool
-     * @throws IllegalArgumentException if the slot index is less than {@code 1}
+     * @param index the positive slot index assigned by the owning pool, or {@code 0} for the stand-in unit
+     * @throws IllegalArgumentException if the slot index is negative
      */
     Unit(@NotNull UnitPool pool, int index) {
-        if (index < 1) {
-            throw Exceptions.newIllegalArgumentException("Unit pool index must be positive: {0}", index);
+        if (index < 0) {
+            throw Exceptions.newIllegalArgumentException("Unit pool index must not be negative: {0}", index);
         }
 
         super(index);
@@ -3659,10 +3659,10 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
     }
 
     /**
-     * Zeroes the field of the slot that is not a unit pool column, the position, as a saved game's unit reader clears the whole unit array before it
-     * restores the saved units. {@link UnitPool#clear()} resets the unit pool columns of the slot to their defaults, so a cleared slot also has
-     * type, owner, status and path collision flags {@code 0}, no flingy motion, skin {@code 0}, no links to other units, sprites, sprite effects or
-     * orders, no computer record, no path ({@code -1}) and no local interface bytes.
+     * Zeroes the position, the native unit field that is not a unit pool column. {@link UnitPool#clear()} zeroes every slot before a saved game's
+     * units are restored and resets the unit pool columns of the slot to their defaults, so a cleared slot also has type, owner, status and path
+     * collision flags {@code 0}, no flingy motion, skin {@code 0}, no links to other units, sprites, sprite effects or orders, no computer record,
+     * no path ({@code -1}) and no local interface bytes. {@link UnitInitializer#prepareStandIn} zeroes the stand-in unit.
      */
     void clearStorage() {
         this.setPosition(0, 0);

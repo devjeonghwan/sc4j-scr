@@ -286,7 +286,7 @@ public final class UnitSystem implements GameSystem, StateHashContributor, Snaps
     /**
      * Creates the unit pool over the engine unit pool of the game before that pool exists ({@link UnitPoolLayout}).
      *
-     * @param slotCapacity the unit slots of the engine unit pool, which has one slot more for the stand-in unit ({@link UnitPool#getEngineCapacity(int)})
+     * @param slotCapacity the unit slots of the engine unit pool
      * @param established  whether the slot capacity is the native capacity, which a setup's unit limit establishes; otherwise world
      *                     initialization establishes it ({@link #initializeUnitPool})
      * @return the created pool, not bound to its slots yet
