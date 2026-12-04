@@ -30,8 +30,7 @@ import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
 import org.fogofwarlabs.sc4j.scr.client.BeaconLinkAccess;
 import org.fogofwarlabs.sc4j.scr.client.ClientContext;
 import org.fogofwarlabs.sc4j.scr.client.ScrInstallation;
-import org.fogofwarlabs.sc4j.scr.client.audio.ClientAudio;
-import org.fogofwarlabs.sc4j.scr.client.audio.SoundSettings;
+import org.fogofwarlabs.sc4j.scr.client.audio.FixedVolume;
 import org.fogofwarlabs.sc4j.scr.client.configuration.ClientLaunchScenario;
 import org.fogofwarlabs.sc4j.scr.client.configuration.InstallLayout;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrTextPresenter;
@@ -224,7 +223,7 @@ public final class BeaconLinkGlueScenario implements AutoCloseable {
                                              this.installation,
                                              locale,
                                              new UiLayerStack(), () -> null,
-                                             new ClientAudio(this.mixer, platform.getSoundDecoder(), new SoundSettings()),
+                                             FixedVolume.createFullAudio(this.mixer, platform.getSoundDecoder()),
                                              new BeaconLinkAccess(this.beaconLink),
                                              ScrTextPresenter.UNCHANGED,
                                              releaseStatus);

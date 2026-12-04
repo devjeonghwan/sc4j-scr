@@ -14,6 +14,7 @@ import org.junit.jupiter.api.io.TempDir;
 import java.io.IOException;
 import java.net.URL;
 import java.net.URLClassLoader;
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -49,6 +50,10 @@ final class ScrDialogFormatTest {
     private static final byte @NotNull [] CONTROLS_OVERLAY = """
                                                              {"children": [{"type": "LTEXT", "id": 6, "rect": [0, 0, 50, 10], "content": "note"}]}
                                                              """.getBytes(StandardCharsets.UTF_8);
+    /**
+     * Bytes before a dialog in a buffer, which a parse of the buffer's remaining bytes does not read.
+     */
+    private static final byte @NotNull [] BUFFER_PREFIX = "not a dialog".getBytes(StandardCharsets.UTF_8);
     private static final @NotNull String DIALOG_NAME = "gluTest";
 
     private static final @NotNull ControlKindRegistry REGISTRY = ScrControlKinds.createRegistry();
@@ -91,6 +96,21 @@ final class ScrDialogFormatTest {
         Assertions.assertSame(title, ScrDialogControlUtils.findControl(definition, 3));
         Assertions.assertNull(ScrDialogControlUtils.findControl(definition, 0));
         Assertions.assertThrows(IOException.class, () -> ScrDialogFormat.parse("[]".getBytes(StandardCharsets.UTF_8), "list", REGISTRY));
+    }
+
+    @Test
+    void parse_should_read_the_remaining_bytes_of_a_read_only_buffer_and_leave_the_buffer_as_it_was() throws IOException {
+        int length = BUFFER_PREFIX.length + DIALOG.length;
+        ByteBuffer view = ByteBuffer.allocate(length).put(BUFFER_PREFIX).put(DIALOG).position(BUFFER_PREFIX.length).asReadOnlyBuffer();
+        DialogDefinition fromArray = ScrDialogFormat.parse(DIALOG, "fallback", REGISTRY);
+        DialogDefinition fromBuffer = ScrDialogFormat.parse(view, "fallback", REGISTRY);
+
+        Assertions.assertEquals(fromArray.getName(), fromBuffer.getName());
+        Assertions.assertEquals(fromArray.getWidth(), fromBuffer.getWidth());
+        Assertions.assertEquals(fromArray.getControls().stream().map(ControlDefinition::getId).toList(),
+                                fromBuffer.getControls().stream().map(ControlDefinition::getId).toList());
+        Assertions.assertEquals(BUFFER_PREFIX.length, view.position());
+        Assertions.assertEquals(length, view.limit());
     }
 
     @Test

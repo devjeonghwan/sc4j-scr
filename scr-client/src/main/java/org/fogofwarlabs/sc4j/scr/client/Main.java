@@ -49,6 +49,7 @@ import org.fogofwarlabs.sc4j.engine.simulation.TickEffects;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingArgumentsUtils;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
+import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
 import org.fogofwarlabs.sc4j.scr.client.audio.*;
 import org.fogofwarlabs.sc4j.scr.client.configuration.*;
 import org.fogofwarlabs.sc4j.scr.client.cursor.GameCursor;
@@ -3077,7 +3078,7 @@ public final class Main {
             GraphicsDevice device = this.requireHostWindow().getGraphicsDevice();
             ScrInstallation opened = this.installation != null ? this.installation : ScrInstallation.open(this.options.requireGameDirectory());
             SceneClient client = this.requireSceneClient();
-            ClientAudio audio = new ClientAudio(client.getAudio(), this.platform.getSoundDecoder(), this.options.getSoundSettings());
+            ClientAudio audio = this.createClientAudio(client);
             // The run's release check; a run without one (a tool run) knows no latest release.
             ReleaseStatus found = client.getRun().getServices().findReleaseStatus();
             ReleaseStatus release = found != null ? found : ReleaseStatus.of(Sc4jVersion.CURRENT, ReleaseState.UNKNOWN, null);
@@ -3101,6 +3102,9 @@ public final class Main {
                 this.openedInstallation = opened;
             }
 
+            // The sound effects bus takes its volume's gain now, before any sound plays, and follows it until the engine client closes.
+            client.bindVolume(audio.getEffectsBus(), audio.getEffectsVolume());
+
             this.clientContext.setWindow(this.hostWindow);
             // The localized text tables are client data, loaded once at the start (and again for another locale).
             this.loading.enqueue(new TextTablesLoadTask(this.clientContext, this.getTextLocale()));
@@ -3108,6 +3112,27 @@ public final class Main {
         }
 
         return this.clientContext;
+    }
+
+    /**
+     * Creates a {@link ClientAudio} instance on the engine client's mixer with the music and sound effects volumes of the client's options: the
+     * run's options while the client keeps the menus' choices in them, else the defaults of the options, as a hidden run and {@code --help} read
+     * nothing of the run.
+     *
+     * @param client the engine client
+     * @return the created {@link ClientAudio} instance
+     */
+    private @NotNull ClientAudio createClientAudio(@NotNull SceneClient client) {
+        OptionStore store = this.options.getOptionStore();
+        SettingValues values;
+
+        try {
+            values = store != null ? store.getOptions() : SettingValues.ofDefaults(ScrOptions.SCHEMA);
+        } catch (SettingValuesException exception) {
+            throw Exceptions.newIllegalStateException(exception, "The client options have invalid defaults: {0}", exception.getMessage());
+        }
+
+        return new ClientAudio(client.getAudio(), this.platform.getSoundDecoder(), values);
     }
 
     /**
@@ -6032,22 +6057,17 @@ public final class Main {
     }
 
     /**
-     * Applies the window's master fade as the engine client's audio fade (the master gain is the engine sound volume times the fade), changed
-     * effect and music gains, unit-speech ducking and game subtitles.
+     * Applies the window's master fade as the engine client's audio fade (the master gain is the engine sound volume times the fade), stops the
+     * trigger and game sounds when the sound effects turn silent, and applies the unit-speech ducking and the game subtitles. The sound effects
+     * bus and the music follow the volumes of the client audio themselves ({@link ClientAudio}).
      */
     private void updateSound() {
         SoundSettings sound = this.options.getSoundSettings();
         ClientSession game = this.session;
         boolean active = this.isWindowFocused();
-        ClientAudio audio = this.clientContext == null ? null : this.clientContext.getAudio();
         float effects = sound.getSoundEffectsGain();
 
         this.requireSceneClient().setAudioFade(this.masterFade.update(this.getSceneTime(), active, sound.isSoundInBackground()));
-
-        // The effects bus gain changes only when it differs, so it is applied every frame and follows a client audio opened later.
-        if (audio != null) {
-            audio.applySettings();
-        }
 
         if (effects != this.appliedEffectsGain) {
             this.appliedEffectsGain = effects;
@@ -6068,9 +6088,6 @@ public final class Main {
         }
 
         Music music = this.clientContext.getMusic();
-
-        music.applySettings();
-
         boolean muted = game != null && game.getPresentation().getInterfaceLink().getLocalInterface().getUnitSpeechMuted() != 0;
 
         if (muted != this.musicDucked) {

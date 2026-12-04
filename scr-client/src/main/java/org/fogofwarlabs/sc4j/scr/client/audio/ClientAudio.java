@@ -1,19 +1,24 @@
 package org.fogofwarlabs.sc4j.scr.client.audio;
 
 import org.fogofwarlabs.sc4j.engine.app.SceneClient;
+import org.fogofwarlabs.sc4j.engine.app.SettingVolume;
 import org.fogofwarlabs.sc4j.engine.client.audio.AudioBus;
 import org.fogofwarlabs.sc4j.engine.client.audio.AudioMixer;
 import org.fogofwarlabs.sc4j.engine.client.audio.SoundDecoder;
+import org.fogofwarlabs.sc4j.engine.client.audio.VolumeSource;
+import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
+import org.fogofwarlabs.sc4j.scr.client.configuration.ScrOptions;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Holds the SC:R mixer groups on the engine client's {@link AudioMixer}: the master bus (every sound; cinematic audio plays on it alone), the music
- * bus and the sound effects bus (game, interface, glue and trigger sounds). Percentage volumes become linear gains within a group. The mixer is the
- * engine client's ({@link SceneClient#getAudio()}), one device for the engine and the client, which the client shell closes; the engine client
- * sets the master gain from its sound volume and the audio fade the client sets ({@link SceneClient#setAudioFade}).
+ * Holds the SC:R mixer groups on the engine client's {@link AudioMixer} and the volumes the user sets for them: the master bus (every sound;
+ * cinematic audio plays on it alone), the music bus and the sound effects bus (game, interface, glue and trigger sounds). Percentage volumes
+ * become linear gains within a group. The mixer is the engine client's ({@link SceneClient#getAudio()}), one device for the engine and the
+ * client, which the client shell closes; the engine client sets the master gain from its sound volume and the audio fade the client sets
+ * ({@link SceneClient#setAudioFade}).
  * <p>
- * The group gains follow the client's {@link SoundSettings} from the start: the audio opens at the saved sound effect gain and the music
- * created on it at the saved music volume, before any sound plays.
+ * The sound effects bus follows its volume once the engine client binds it ({@link SceneClient#bindVolume(AudioBus, VolumeSource)}), the music
+ * bus follows its volume through the music player ({@link Music}), both from their gain at the start, before any sound plays.
  */
 public final class ClientAudio {
     /**
@@ -34,26 +39,48 @@ public final class ClientAudio {
 
     private final @NotNull AudioMixer mixer;
     private final @NotNull SoundDecoder decoder;
-    private final @NotNull SoundSettings sound;
+
     private final @NotNull AudioBus musicBus;
     private final @NotNull AudioBus effectsBus;
 
+    private final @NotNull VolumeSource musicVolume;
+    private final @NotNull VolumeSource effectsVolume;
+
     /**
-     * Creates a {@link ClientAudio} instance with the music and sound effect buses on a mixer, which stays its owner's, and applies the sound
-     * settings to them.
+     * Creates a {@link ClientAudio} instance with the music and sound effect buses on a mixer, which stays its owner's, and the volumes of the
+     * client's options: the music volume ({@link ScrOptions#MUSIC_VOLUME}) silenced by the music switch ({@link ScrOptions#MUSIC_ENABLED}),
+     * and the sound effects volume ({@link ScrOptions#SOUND_EFFECTS_VOLUME}) silenced by the sound effects switch
+     * ({@link ScrOptions#SOUND_EFFECTS_ENABLED}).
      *
      * @param mixer   the mixer: the engine client's, or a test's own
      * @param decoder the decoder of the sound files (WAVE, Ogg Vorbis), the client platform's
-     * @param sound   the client's sound settings, which the group gains follow
+     * @param options the client's options, of {@link ScrOptions#SCHEMA}
+     * @throws IllegalArgumentException if the options have no volume or switch option of the music or the sound effects
      */
-    public ClientAudio(@NotNull AudioMixer mixer, @NotNull SoundDecoder decoder, @NotNull SoundSettings sound) {
-        this.mixer      = mixer;
-        this.decoder    = decoder;
-        this.sound      = sound;
+    public ClientAudio(@NotNull AudioMixer mixer, @NotNull SoundDecoder decoder, @NotNull SettingValues options) {
+        this(mixer, decoder,
+             new SettingVolume(options, ScrOptions.MUSIC_VOLUME, ScrOptions.MUSIC_ENABLED),
+             new SettingVolume(options, ScrOptions.SOUND_EFFECTS_VOLUME, ScrOptions.SOUND_EFFECTS_ENABLED));
+    }
+
+    /**
+     * Creates a {@link ClientAudio} instance with the music and sound effect buses on a mixer, which stays its owner's, and their volumes.
+     *
+     * @param mixer         the mixer: the engine client's, or a test's own
+     * @param decoder       the decoder of the sound files (WAVE, Ogg Vorbis), the client platform's
+     * @param musicVolume   the music volume, which the music follows
+     * @param effectsVolume the sound effects volume, which the engine client binds the sound effects bus to
+     */
+    public ClientAudio(@NotNull AudioMixer mixer, @NotNull SoundDecoder decoder,
+                       @NotNull VolumeSource musicVolume, @NotNull VolumeSource effectsVolume) {
+        this.mixer   = mixer;
+        this.decoder = decoder;
+
         this.musicBus   = mixer.createBus();
         this.effectsBus = mixer.createBus();
 
-        this.applySettings();
+        this.musicVolume   = musicVolume;
+        this.effectsVolume = effectsVolume;
     }
 
     /**
@@ -68,13 +95,6 @@ public final class ClientAudio {
      */
     public @NotNull SoundDecoder getSoundDecoder() {
         return this.decoder;
-    }
-
-    /**
-     * @return the client's sound settings, which the group gains follow
-     */
-    public @NotNull SoundSettings getSoundSettings() {
-        return this.sound;
     }
 
     /**
@@ -99,12 +119,18 @@ public final class ClientAudio {
         return this.effectsBus;
     }
 
+    /**
+     * @return the music volume, which the music follows ({@link Music})
+     */
+    public @NotNull VolumeSource getMusicVolume() {
+        return this.musicVolume;
+    }
 
     /**
-     * Applies the sound effect gain of the sound settings to the sound effects bus; the music applies the music volume itself
-     * ({@link Music#applySettings}).
+     * @return the sound effects volume, which the engine client binds the sound effects bus to
+     *         ({@link SceneClient#bindVolume(AudioBus, VolumeSource)})
      */
-    public void applySettings() {
-        this.effectsBus.setGain(this.sound.getSoundEffectsGain());
+    public @NotNull VolumeSource getEffectsVolume() {
+        return this.effectsVolume;
     }
 }
