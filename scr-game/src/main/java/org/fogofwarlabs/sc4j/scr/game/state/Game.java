@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.state;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.animation.effect.SoundEffects;
 import org.fogofwarlabs.sc4j.engine.collision.CollisionSystem;
 import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
 import org.fogofwarlabs.sc4j.engine.combat.CombatSystem;
@@ -153,10 +154,11 @@ public final class Game implements GameSystem, StateHashContributor, LocalStateR
      * system keys (economy, harvesting, spatial index, visibility, collision, path finding, movement, combat, projectiles over the native bullet list
      * ({@link ScrProjectileSystem}), production, research, rally points and construction, which hold no state), the SC:R trigger system
      * ({@link ScrTriggerSystem}, the game's {@link TriggerSystem}), the SC:R computer player system ({@link ScrComputerPlayerSystem}, the game's
-     * {@link ComputerPlayerSystem}), the SC:R hooks ({@link ScrHooks#register}), the tick phases in native order: the steps of its
-     * {@link FrameSequence}, each world phase a step of its own between the world brackets, with the trigger system's phase between the foliage and
-     * the display clock steps, and the world start of a setup that has one: the world initialization, which attaches the map
-     * ({@link WorldStart#INITIALIZER}), and the map objects ({@link WorldStart#POPULATOR}).
+     * {@link ComputerPlayerSystem}), the SC:R sound effects ({@link UnitSounds}, the game's {@link SoundEffects}), the SC:R hooks
+     * ({@link ScrHooks#register}), the tick phases in native order: the steps of its {@link FrameSequence}, each world phase a step of its own
+     * between the world brackets, with the trigger system's phase between the foliage and the display clock steps, and the world start of a setup
+     * that has one: the world initialization, which attaches the map ({@link WorldStart#INITIALIZER}), and the map objects
+     * ({@link WorldStart#POPULATOR}).
      *
      * @param definition the open definition builder
      * @return the definition builder
@@ -230,6 +232,7 @@ public final class Game implements GameSystem, StateHashContributor, LocalStateR
                        .useSystem(ConstructionSystem.KEY, context -> new ScrConstructionSystem())
                        .useSystem(TriggerSystem.KEY, context -> new ScrTriggerSystem())
                        .useSystem(ComputerPlayerSystem.KEY, context -> new ScrComputerPlayerSystem())
+                       .useSystem(SoundEffects.KEY, context -> context.require(SYSTEM_KEY).unitSounds)
                        .addTickPhase(SYSTEM_KEY, game -> game.frameSequence.getPhase(FrameSequence.Step.FRAME_START))
                        .addTickPhase(SYSTEM_KEY, game -> game.frameSequence.getPhase(FrameSequence.Step.PRODUCTION_STATISTICS))
                        .addTickPhase(SYSTEM_KEY, game -> game.frameSequence.getPhase(FrameSequence.Step.WORLD_BEGIN))

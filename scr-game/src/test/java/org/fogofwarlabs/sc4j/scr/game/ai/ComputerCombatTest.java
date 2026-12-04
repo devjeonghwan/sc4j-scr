@@ -114,20 +114,20 @@ final class ComputerCombatTest {
 
             int hitPoints = marine.getHitPoints();
 
-            game.getInterfaceLink().getSoundEvents().clear();
+            game.getUnitSounds().clear();
 
             Assertions.assertTrue(game.getComputerCombat().useStimPack(marine, RunningGameScenario.INSTRUCTION_LIMIT));
             Assertions.assertEquals(hitPoints - STIM_PACK_HIT_POINT_COST, marine.getHitPoints());
 
-            Assertions.assertEquals(1, game.getInterfaceLink().getSoundEvents().getCount());
-            Assertions.assertTrue(game.getInterfaceLink().getSoundEvents().getSoundId(0) == FIRST_STIM_PACK_SOUND ||
-                                  game.getInterfaceLink().getSoundEvents().getSoundId(0) == SECOND_STIM_PACK_SOUND);
+            Assertions.assertEquals(1, game.getUnitSounds().getCount());
+            Assertions.assertTrue(game.getUnitSounds().getValues(0).getSoundId() == FIRST_STIM_PACK_SOUND ||
+                                  game.getUnitSounds().getValues(0).getSoundId() == SECOND_STIM_PACK_SOUND);
 
             Sprite stimSprite = marine.getSpriteOrNull();
 
             Assertions.assertNotNull(stimSprite);
 
-            Assertions.assertEquals(stimSprite.getX(), game.getInterfaceLink().getSoundEvents().getPositionX(0));
+            Assertions.assertEquals(stimSprite.getX(), game.getUnitSounds().getX(0));
             Assertions.assertEquals(STIMMED_SPEED_INCREASE, marine.getSpeedIncreaseByte());
             Assertions.assertFalse(game.getComputerCombat().useStimPack(marine, RunningGameScenario.INSTRUCTION_LIMIT),
                                    "A stimmed Marine does not stim again.");

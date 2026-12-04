@@ -7,7 +7,7 @@ import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrImageAnimation;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrImageSheet;
 import org.fogofwarlabs.sc4j.scr.game.presentation.InterfaceLink;
-import org.fogofwarlabs.sc4j.scr.game.presentation.SoundEvents;
+import org.fogofwarlabs.sc4j.scr.game.presentation.UnitSounds;
 import org.fogofwarlabs.sc4j.scr.game.session.NativeWaitRule;
 import org.fogofwarlabs.sc4j.scr.game.session.PauseNotice;
 import org.fogofwarlabs.sc4j.scr.game.session.WaitRule;
@@ -267,11 +267,11 @@ public interface ScrGamePlugin {
     }
 
     /**
-     * Finds the sound file a played sound event plays instead of its sound table entry ({@link SoundEvents}): a WAVE or Ogg Vorbis file on the
+     * Finds the sound file a played game sound plays instead of its sound table entry ({@link UnitSounds}): a WAVE or Ogg Vorbis file on the
      * map sound channels, at the volume of its position. The sound ids from {@value SfxdataDat#SOUND_COUNT} up have no table entry and are free
      * for plugins; they fade to silence outside the screen. The same array is returned while the sound is unchanged.
      *
-     * @param soundId the sound id of a played sound event
+     * @param soundId the sound id of a played game sound
      * @return the sound file, or {@code null} for the sound table entry
      */
     default byte @Nullable [] findSoundFile(int soundId) {

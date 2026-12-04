@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.audio;
 
+import org.fogofwarlabs.sc4j.engine.animation.effect.SoundEffectListener;
 import org.fogofwarlabs.sc4j.engine.client.audio.*;
 import org.fogofwarlabs.sc4j.engine.client.lwjgl.LwjglPlatform;
 import org.fogofwarlabs.sc4j.engine.client.video.VideoDecoder;
@@ -26,7 +27,7 @@ import org.fogofwarlabs.sc4j.scr.data.resource.ScrSoundFiles;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrSoundTypeView;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameExecutionScope;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTechnology;
-import org.fogofwarlabs.sc4j.scr.game.presentation.SoundEvents;
+import org.fogofwarlabs.sc4j.scr.game.presentation.UnitSounds;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
 import org.fogofwarlabs.sc4j.scr.game.session.LiveGame;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
@@ -58,10 +59,10 @@ import java.util.stream.Stream;
 /**
  * Verifies that the sounds of a Stim Pack command, a single-unit Unload command and an Unload All order in a headless
  * live single-player game survive the frame increment of their game loop and reach the client's playback layer through
- * the tick effect journal ({@link ScrSoundEffectListener}, {@link ClientSoundPlayback#playEvent}), that the sounds of the
- * startup phases play at the first play step before the sounds of the first loop, and that the playback's decisions for
- * replays on a silent device on a simulated clock (which sound plays on which channel at which gain and position, which
- * channel stops) match their recorded traces.
+ * the tick effect journal ({@link SoundEffectListener}, {@link ScrSoundPlayer}, {@link ClientSoundPlayback#playEvent}), that
+ * the sounds of the startup phases play at the first play step before the sounds of the first loop, that a muted sound
+ * player plays none of the sounds it gets, and that the playback's decisions for replays on a silent device on a simulated
+ * clock (which sound plays on which channel at which gain and position, which channel stops) match their recorded traces.
  */
 @RequiresInstallation
 final class ClientSoundPlaybackTest {
@@ -112,11 +113,12 @@ final class ClientSoundPlaybackTest {
      */
     private static final int TERRAN_TRANSPORT_UNLOAD_SOUND = 44;
     /**
-     * The sounds raised after each setup tick and after the first game loop of a replay, which its start and first loop do not raise, and the
-     * slot index of their source unit.
+     * The sounds raised after each setup tick, after the first game loop and after every game loop of a replay, which its start and first loops
+     * do not raise, and the slot index of their source unit.
      */
     private static final int SETUP_TICK_SOUND = FIRST_STIM_SOUND;
     private static final int FIRST_LOOP_SOUND = TERRAN_TRANSPORT_UNLOAD_SOUND;
+    private static final int LOOP_SOUND = TERRAN_TRANSPORT_UNLOAD_SOUND;
     private static final int SOUND_SOURCE_INDEX = 1;
 
     /**
@@ -372,22 +374,76 @@ final class ClientSoundPlaybackTest {
     }
 
     /**
-     * Creates a sound effect listener for the audible loops of a runtime and adds it to the simulation of the runtime; added before the start,
-     * it hears the startup phases.
+     * Reads a replay of the test resources.
+     *
+     * @param replay the replay, a {@link GameTestResources} name
+     * @return the replay
+     * @throws IOException if the replay cannot be read
+     */
+    private static @NotNull ReplayFile readReplay(@NotNull String replay) throws IOException {
+        return ReplayFile.parse(Files.readAllBytes(GameTestResources.getPath(replay)));
+    }
+
+    /**
+     * Reads the map a replay carries.
+     *
+     * @param replayFile the replay
+     * @return the map
+     * @throws IOException if the map cannot be parsed
+     */
+    private static @NotNull ChkFile readMap(@NotNull ReplayFile replayFile) throws IOException {
+        byte[] mapContents = replayFile.getMapData();
+
+        Assertions.assertNotNull(mapContents);
+
+        return ChkFile.parseTolerant(mapContents);
+    }
+
+    /**
+     * Creates the runtime of a replay with the viewport and the instruction limit of the running game scenario, not started.
+     *
+     * @param replayFile the replay
+     * @param map        the map of the replay
+     * @param gameData   the game data
+     * @return the created {@link ReplayRuntime} instance
+     * @throws IOException if a required installed resource cannot be loaded
+     */
+    private static @NotNull ReplayRuntime createReplayRuntime(@NotNull ReplayFile replayFile, @NotNull ChkFile map, @NotNull GameData gameData) throws IOException {
+        return new ReplayRuntime(replayFile,
+                                 map,
+                                 gameData,
+                                 RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
+                                 RunningGameScenario.INSTRUCTION_LIMIT);
+    }
+
+    /**
+     * Creates a sound playback without audio output, whose observer still sees every played event.
+     *
+     * @param files the installed sound files
+     * @return the created {@link ClientSoundPlayback} instance
+     */
+    private static @NotNull ClientSoundPlayback createPlayback(@NotNull ScrSoundFiles files) {
+        return new ClientSoundPlayback(new LwjglPlatform(VideoDecoder.NONE).getSoundDecoder(), files, null);
+    }
+
+    /**
+     * Creates the engine sound listener with a sound player of a runtime's game and adds it to the simulation of the runtime; added before the
+     * start, it hears the startup phases.
      *
      * @param runtime  the runtime
      * @param playback the playback that plays the sounds
      * @param camera   the camera used to resolve sound positions
+     * @return the sound player of the listener
      */
-    private static void listenToSounds(@NotNull ReplayRuntime runtime, @NotNull ClientSoundPlayback playback, @NotNull ClientCamera camera) {
+    private static @NotNull ScrSoundPlayer listenToSounds(@NotNull ReplayRuntime runtime, @NotNull ClientSoundPlayback playback,
+                                                          @NotNull ClientCamera camera) {
         Game game = runtime.getGame();
         Simulation simulation = runtime.getSimulation();
-        ScrSoundPlayer soundPlayer = new ScrSoundPlayer(game.getEngineGame().getContent().getDefinition(),
-                                                        playback,
-                                                        new ScrGameView(game), new ScrPresentation(game), camera);
-        ScrSoundEffectListener listener = new ScrSoundEffectListener(simulation.getEffects(), game.getInterfaceLink().getSoundEvents(), soundPlayer);
+        ScrSoundPlayer soundPlayer = new ScrSoundPlayer(playback, new ScrGameView(game), new ScrPresentation(game), camera);
 
-        simulation.addTickListener(listener);
+        simulation.addTickListener(new SoundEffectListener(simulation.getEffects(), soundPlayer));
+
+        return soundPlayer;
     }
 
     /**
@@ -436,17 +492,9 @@ final class ClientSoundPlaybackTest {
      * @throws IOException if the replay cannot be read
      */
     private static @NotNull String recordTrace(@NotNull GameData gameData, @NotNull ScrSoundFiles files, @NotNull String replay) throws IOException {
-        ReplayFile replayFile = ReplayFile.parse(Files.readAllBytes(GameTestResources.getPath(replay)));
-        byte[] mapContents = replayFile.getMapData();
-
-        Assertions.assertNotNull(mapContents);
-
-        ChkFile map = ChkFile.parseTolerant(mapContents);
-        ReplayRuntime runtime = new ReplayRuntime(replayFile,
-                                                  map,
-                                                  gameData,
-                                                  RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
-                                                  RunningGameScenario.INSTRUCTION_LIMIT);
+        ReplayFile replayFile = readReplay(replay);
+        ChkFile map = readMap(replayFile);
+        ReplayRuntime runtime = createReplayRuntime(replayFile, map, gameData);
 
         runtime.start(0, TRACE_START_HOST_TICK);
 
@@ -459,7 +507,8 @@ final class ClientSoundPlaybackTest {
         StringBuilder deviceTrace = new StringBuilder();
         long[] time = {0L};
         ScrSoundTypeView sounds = gameData.getSoundTypes();
-        SoundEvents events = game.getInterfaceLink().getSoundEvents();
+        UnitSounds held = game.getUnitSounds();
+        int[] firstSound = {0, 0};
 
         int cameraLoop = TRACE_SKIPPED_LOOPS - TRACE_CAMERA_LOOPS;
 
@@ -472,6 +521,12 @@ final class ClientSoundPlaybackTest {
         try (AudioMixer mixer = new AudioMixer(device);
              ClientSoundPlayback playback = new ClientSoundPlayback(decoder, files, FixedVolume.createFullAudio(mixer, decoder))) {
             TickEffects effects = runtime.getSimulation().getEffects();
+
+            // Takes the position of the first sound of each loop before the sound listener drops the loop's sounds.
+            runtime.getSimulation().addTickListener((engineGame, tick) -> {
+                firstSound[0] = held.getCount() > 0 ? held.getX(0) : 0;
+                firstSound[1] = held.getCount() > 0 ? held.getY(0) : 0;
+            });
 
             listenToSounds(runtime, playback, camera);
 
@@ -496,14 +551,18 @@ final class ClientSoundPlaybackTest {
                 time[0] = loop * FRAME_DURATION * NANOSECONDS_PER_MILLISECOND;
                 device.setLoop(loop);
 
+                // The camera follows only the sounds of a loop that ran: a step past the replay's end runs none.
+                firstSound[0] = 0;
+                firstSound[1] = 0;
+
                 runtime.step(FRAME_DURATION, loop * FRAME_DURATION);
 
-                boolean positioned = events.getCount() > 0 && (events.getPositionX(0) != 0 || events.getPositionY(0) != 0);
+                boolean positioned = firstSound[0] != 0 || firstSound[1] != 0;
 
                 if (positioned && loop - cameraLoop >= TRACE_CAMERA_LOOPS) {
                     cameraLoop = loop;
-                    camera.centerOn(events.getPositionX(0), events.getPositionY(0));
-                    trace.append(loop).append(" camera ").append(events.getPositionX(0)).append(' ').append(events.getPositionY(0)).append('\n');
+                    camera.centerOn(firstSound[0], firstSound[1]);
+                    trace.append(loop).append(" camera ").append(firstSound[0]).append(' ').append(firstSound[1]).append('\n');
                 }
 
                 effects.play();
@@ -511,9 +570,6 @@ final class ClientSoundPlaybackTest {
                 trace.append(eventTrace).append(deviceTrace);
                 eventTrace.setLength(0);
                 deviceTrace.setLength(0);
-
-                // The camera follows only the sounds of a loop that ran: a step past the replay's end runs none.
-                events.clear();
 
                 if (runtime.getFailure() != null || runtime.getSession() == null || runtime.getSession().isEnded()) {
                     break;
@@ -553,23 +609,14 @@ final class ClientSoundPlaybackTest {
 
     @Test
     void setup_tick_sounds_play_at_the_first_play_step_before_the_sounds_of_the_first_loop() throws IOException {
-        ReplayFile replayFile = ReplayFile.parse(Files.readAllBytes(GameTestResources.getPath(GameTestResources.REPLAY_TERRAN_VS_COMPUTER)));
-        byte[] mapContents = replayFile.getMapData();
-
-        Assertions.assertNotNull(mapContents);
-
-        ChkFile map = ChkFile.parseTolerant(mapContents);
+        ReplayFile replayFile = readReplay(GameTestResources.REPLAY_TERRAN_VS_COMPUTER);
+        ChkFile map = readMap(replayFile);
 
         try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath());
              GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath());
-             ClientSoundPlayback playback = new ClientSoundPlayback(new LwjglPlatform(VideoDecoder.NONE).getSoundDecoder(),
-                                                                    new ScrSoundFiles(ScrResourceProvider.borrow(storage)), null)) {
-            ReplayRuntime runtime = new ReplayRuntime(replayFile,
-                                                      map,
-                                                      gameData,
-                                                      RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
-                                                      RunningGameScenario.INSTRUCTION_LIMIT);
-            SoundEvents events = runtime.getGame().getInterfaceLink().getSoundEvents();
+             ClientSoundPlayback playback = createPlayback(new ScrSoundFiles(ScrResourceProvider.borrow(storage)))) {
+            ReplayRuntime runtime = createReplayRuntime(replayFile, map, gameData);
+            UnitSounds sounds = runtime.getGame().getUnitSounds();
             org.fogofwarlabs.sc4j.engine.entity.Unit source = new org.fogofwarlabs.sc4j.engine.entity.Unit(SOUND_SOURCE_INDEX);
             int[] setupTicks = {0};
             int[] loops = {0};
@@ -580,13 +627,13 @@ final class ClientSoundPlaybackTest {
                 @Override
                 public void onSetupTick(org.fogofwarlabs.sc4j.engine.game.@NotNull Game game) {
                     setupTicks[0]++;
-                    events.add(SETUP_TICK_SOUND, source, 0, 0);
+                    sounds.playWithoutPosition(SETUP_TICK_SOUND, source);
                 }
 
                 @Override
                 public void onTick(org.fogofwarlabs.sc4j.engine.game.@NotNull Game game, int tick) {
                     if (loops[0]++ == 0) {
-                        events.add(FIRST_LOOP_SOUND, source, 0, 0);
+                        sounds.playWithoutPosition(FIRST_LOOP_SOUND, source);
                     }
                 }
             });
@@ -617,6 +664,56 @@ final class ClientSoundPlaybackTest {
             expected.add(FIRST_LOOP_SOUND);
 
             Assertions.assertEquals(expected, heard, "each setup tick's sound plays once, before the sound of the first loop");
+        }
+    }
+
+    @Test
+    void a_muted_sound_player_plays_none_of_the_sounds_of_its_loops() throws IOException {
+        ReplayFile replayFile = readReplay(GameTestResources.REPLAY_TERRAN_VS_COMPUTER);
+        ChkFile map = readMap(replayFile);
+
+        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath());
+             GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath());
+             ClientSoundPlayback playback = createPlayback(new ScrSoundFiles(ScrResourceProvider.borrow(storage)))) {
+            ReplayRuntime runtime = createReplayRuntime(replayFile, map, gameData);
+
+            runtime.start(0, TRACE_START_HOST_TICK);
+
+            Assertions.assertNull(runtime.getFailure());
+
+            UnitSounds sounds = runtime.getGame().getUnitSounds();
+            org.fogofwarlabs.sc4j.engine.entity.Unit source = new org.fogofwarlabs.sc4j.engine.entity.Unit(SOUND_SOURCE_INDEX);
+            TickEffects effects = runtime.getSimulation().getEffects();
+            List<Integer> heard = new ArrayList<>();
+
+            // Raises one sound after each loop, before the sound listener takes it.
+            runtime.getSimulation().addTickListener((engineGame, tick) -> sounds.playWithoutPosition(LOOP_SOUND, source));
+
+            ScrSoundPlayer soundPlayer = listenToSounds(runtime, playback, new ClientCamera(map.getWidth() * TILE_SIZE, map.getHeight() * TILE_SIZE));
+
+            // No audio in tests: the observer still sees every played event.
+            playback.setEnabled(false);
+            playback.setObserver((soundId, sourceUnitType, positionX, positionY, volume, available) -> {
+                if (soundId == LOOP_SOUND) {
+                    heard.add(soundId);
+                }
+            });
+
+            soundPlayer.setAudible(false);
+
+            Assertions.assertTrue(runtime.step(FRAME_DURATION, 0));
+
+            effects.play();
+
+            Assertions.assertEquals(List.of(), heard, "a muted loop plays no sound");
+
+            soundPlayer.setAudible(true);
+
+            Assertions.assertTrue(runtime.step(FRAME_DURATION, FRAME_DURATION));
+
+            effects.play();
+
+            Assertions.assertEquals(List.of(LOOP_SOUND), heard, "the next audible loop plays only its own sound");
         }
     }
 
@@ -655,7 +752,7 @@ final class ClientSoundPlaybackTest {
 
             ScrSoundFiles files = new ScrSoundFiles(ScrResourceProvider.borrow(storage));
 
-            try (ClientSoundPlayback playback = new ClientSoundPlayback(new LwjglPlatform(VideoDecoder.NONE).getSoundDecoder(), files, null)) {
+            try (ClientSoundPlayback playback = createPlayback(files)) {
                 TickEffects effects = live.getSimulation().getEffects();
 
                 listenToSounds(live, playback, camera);
