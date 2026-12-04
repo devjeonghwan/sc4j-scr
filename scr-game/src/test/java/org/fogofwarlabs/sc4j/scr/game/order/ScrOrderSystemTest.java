@@ -2,7 +2,10 @@ package org.fogofwarlabs.sc4j.scr.game.order;
 
 import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
+import org.fogofwarlabs.sc4j.engine.action.GroupVerdicts;
+import org.fogofwarlabs.sc4j.engine.action.PlayerActions;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
+import org.fogofwarlabs.sc4j.engine.order.OrderResolver;
 import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
 import org.fogofwarlabs.sc4j.engine.order.OrderTarget;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
@@ -50,7 +53,8 @@ import java.util.List;
 
 /**
  * Checks initial order assignment, subunit inheritance, queued target activation, the order pool capacity tests, untargeted order activation
- * for living units and units whose death has been requested, and the preview of an order on the engine order path.
+ * for living units and units whose death has been requested, the preview of an order on the engine order path and a group order without a
+ * selection command.
  */
 @RequiresInstallation
 final class ScrOrderSystemTest {
@@ -814,6 +818,35 @@ final class ScrOrderSystemTest {
         Assertions.assertSame(ActionVerdict.QUEUE_FULL, orders.issue(preview, defiler, move, point, true));
         Assertions.assertSame(ActionVerdict.ALLOWED, orders.issue(preview, defiler, move, point, false));
         Assertions.assertNull(defiler.getFirstOrder());
+    }
+
+    @Test
+    void issue_should_check_and_give_a_group_order_without_a_selection_command_as_an_order_on_its_own() throws IOException {
+        ReplayRuntime liveRuntime = startLiveGame();
+
+        RunningGameScenario.runInCommandDispatch(liveRuntime, () -> {
+            Game game = liveRuntime.getGame();
+            Unit marine = RunningGameScenario.createUnit(game, ScrUnitIds.TERRAN_MARINE, UNIT_POSITION_X, UNIT_POSITION_Y, RunningGameScenario.HUMAN);
+            PlayerActions actions = game.getEngineGame().getPlayerActions();
+            ActionRequest request = ActionRequest.of(game.getEngineGame().getPlayer(RunningGameScenario.HUMAN));
+            OrderTarget point = OrderTarget.ofPoint(MOVE_TARGET_X, MOVE_TARGET_Y);
+            List<Unit> units = List.of(marine);
+            GroupVerdicts verdicts = new GroupVerdicts();
+
+            // A group state of another class is not a selection command's: the order is checked and given at the requested point.
+            Assertions.assertSame(ActionVerdict.ALLOWED,
+                                  actions.issueGroupOrder(request, units, ScrOrders.get(ScrOrderIds.MOVE), point, false,
+                                                          OrderResolver.REQUESTED, new Object(), verdicts));
+            Assertions.assertEquals(MOVE_ORDER, marine.getPrimaryOrder());
+            Assertions.assertEquals(MOVE_TARGET_X, marine.getOrderTargetX());
+            Assertions.assertEquals(MOVE_TARGET_Y, marine.getOrderTargetY());
+            Assertions.assertEquals(0, marine.getUserActionFlags() & Unit.USER_ACTION_COMMANDED);
+
+            // The order rules refuse an order the explicit order command excludes.
+            Assertions.assertSame(ActionVerdict.UNSUPPORTED,
+                                  actions.issueGroupOrder(request, units, ScrOrders.get(ScrOrderIds.DIE), point, false, verdicts));
+            Assertions.assertEquals(MOVE_ORDER, marine.getPrimaryOrder());
+        });
     }
 
     @Test

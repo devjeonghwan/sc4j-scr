@@ -43,10 +43,10 @@ import java.util.AbstractList;
  * orders and the context-dependent right click with its default order.
  * <p>
  * Stop, Hold Position, Nothing, Return Cargo and the explicit order command give the selected units of the request's player their orders through
- * the player actions ({@link PlayerActions#issueGroupOrder}) with the command's request, in selection order: the command's resolver tests each
- * unit by the command's rules and chooses the unit's order, and the order system gives the order in the command's form ({@link #giveCommandOrder})
- * while the command runs ({@link #isGivingOrders}). The right click changes the rally point and the subunit order of a selected unit before its
- * owner is tested, so it orders its units itself.
+ * the player actions ({@link PlayerActions#issueGroupOrder}) with the command's request and the command's state ({@link CommandState}), in
+ * selection order: the command's resolver tests each unit by the command's rules and chooses the unit's order from the group order, and the
+ * order system gives the order in the command's form ({@link #giveCommandOrder}). The right click changes the rally point and the subunit order
+ * of a selected unit before its owner is tested, so it orders its units itself.
  * <p>
  * The rules of each command for one unit ({@link #checkStop}, {@link #checkHoldPosition}, {@link #checkNothing}, {@link #checkReturnCargo},
  * {@link #checkExplicitOrder}) are the ones the order validator applies to a preview of the command ({@link ScrOrderValidator}); the commands
@@ -76,33 +76,139 @@ public final class UnitCommands {
     private static final int RALLY_INSTRUCTION_LIMIT = 1;
 
     /**
-     * Chooses the order a selected unit takes for a selection command from the requested order and the command target. The player actions
-     * resolve each unit of a group order through the group form ({@link OrderResolver}), which passes the group's requested order and target.
+     * The state of one selection command, which the player actions hand to the command's resolver and to the order system with the group order
+     * ({@link GroupOrder#findState}). The command sets whether it is the explicit order command, the requested target unit type, whether the
+     * requested order can be obstructed and the order animation budget when it starts; while it runs, the state keeps the formation of the group, the
+     * rally target that the first rally producer of a rally on no unit sets, and whether a unit accepted the command. The requested order, the
+     * command position, the target unit and the player are the group order's. {@link UnitCommands} keeps one instance and starts it again for
+     * each command.
      */
-    @FunctionalInterface
-    private interface UnitOrderResolver extends OrderResolver {
-        /**
-         * Chooses the order a selected unit takes.
-         *
-         * @param unit      the selected unit
-         * @param orderType the requested order
-         * @param target    the command target
-         * @return the order the unit takes, or {@code null} if the unit takes none
-         */
-        @Nullable OrderType resolve(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit, @NotNull OrderType orderType,
-                                    @NotNull OrderTarget target);
+    static final class CommandState {
+        private boolean explicit;
+        private int targetUnitType;
+        private boolean canBeObstructed;
+        private int instructionLimit;
+
+        private @Nullable UnitGroupMovement groupMovement;
+        private @Nullable Unit rallyTarget;
+        private boolean accepted;
 
         /**
-         * Chooses the order a unit of a group order takes: the order the unit takes for the group's requested order type and target.
-         *
-         * @param group the group order that runs: its request, its requested order type ({@link GroupOrder#getOrderType()}), its target and the
-         *              state the game keeps for the group
-         * @param unit  the unit
-         * @return the order type the unit takes, or {@code null} if the unit takes no order for the request
+         * Creates a {@link CommandState} instance of no command.
          */
-        @Override
-        default @Nullable OrderType resolve(@NotNull GroupOrder group, org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit) {
-            return this.resolve(unit, group.getOrderType(), group.getTarget());
+        CommandState() {
+            this.explicit         = false;
+            this.targetUnitType   = ScrUnitIds.NONE;
+            this.canBeObstructed  = false;
+            this.instructionLimit = 0;
+
+            this.groupMovement = null;
+            this.rallyTarget   = null;
+            this.accepted      = false;
+        }
+
+        /**
+         * @return {@code true} if the command is the explicit order command, {@code false} otherwise
+         */
+        boolean isExplicit() {
+            return this.explicit;
+        }
+
+        /**
+         * @return the requested target unit type of the explicit order command, {@link ScrUnitIds#NONE} for none
+         */
+        int getTargetUnitType() {
+            return this.targetUnitType;
+        }
+
+        /**
+         * @return {@code true} if the requested order can be obstructed, so the group's destinations move off blocked terrain, {@code false}
+         *         otherwise
+         */
+        boolean canBeObstructed() {
+            return this.canBeObstructed;
+        }
+
+        /**
+         * @return the order animation budget of the command
+         */
+        int getInstructionLimit() {
+            return this.instructionLimit;
+        }
+
+        /**
+         * @return the formation of the group, or {@code null} until a unit of the command takes a point order
+         */
+        @Nullable UnitGroupMovement getGroupMovement() {
+            return this.groupMovement;
+        }
+
+        /**
+         * Sets the formation of the group, which the first unit that takes a point order creates.
+         *
+         * @param groupMovement the formation
+         */
+        void setGroupMovement(@NotNull UnitGroupMovement groupMovement) {
+            this.groupMovement = groupMovement;
+        }
+
+        /**
+         * @return the first rally producer of a rally on no unit, which every later unit of the command rallies to, or {@code null} until one
+         *         sets its rally point
+         */
+        @Nullable Unit getRallyTarget() {
+            return this.rallyTarget;
+        }
+
+        /**
+         * Sets the first rally producer of a rally on no unit as the rally target of the command.
+         *
+         * @param rallyTarget the rally producer
+         */
+        void setRallyTarget(@NotNull Unit rallyTarget) {
+            this.rallyTarget = rallyTarget;
+        }
+
+        /**
+         * @return {@code true} if a unit accepted the command, {@code false} otherwise
+         */
+        boolean isAccepted() {
+            return this.accepted;
+        }
+
+
+        /**
+         * Records that a unit accepted the command.
+         */
+        void markAccepted() {
+            this.accepted = true;
+        }
+
+        /**
+         * Starts the state of a command: sets what the command requests and clears what the previous command kept.
+         *
+         * @param explicit         whether the command is the explicit order command
+         * @param targetUnitType   the requested target unit type, {@link ScrUnitIds#NONE} for none
+         * @param canBeObstructed  whether the requested order can be obstructed
+         * @param instructionLimit the order animation budget
+         */
+        void start(boolean explicit, int targetUnitType, boolean canBeObstructed, int instructionLimit) {
+            this.explicit         = explicit;
+            this.targetUnitType   = targetUnitType;
+            this.canBeObstructed  = canBeObstructed;
+            this.instructionLimit = instructionLimit;
+
+            this.groupMovement = null;
+            this.rallyTarget   = null;
+            this.accepted      = false;
+        }
+
+        /**
+         * Ends the command: drops the formation and the rally target.
+         */
+        void finish() {
+            this.groupMovement = null;
+            this.rallyTarget   = null;
         }
     }
 
@@ -234,32 +340,43 @@ public final class UnitCommands {
         return (unit.getCarryingFlags() & CarryingFlags.GAS) != 0 ? ScrOrderIds.RETURN_GAS : -1;
     }
 
+    /**
+     * Returns the player index of a selection command: the player of the group order's request.
+     *
+     * @param group the group order of the command
+     * @return the command player
+     */
+    private static int getCommandPlayer(@NotNull GroupOrder group) {
+        return group.getRequest().getPlayer().getIndex();
+    }
+
+    /**
+     * Finds the target unit of a selection command: the group order's target unit, else the first rally producer of a rally on no unit once it
+     * set its rally point ({@link CommandState#getRallyTarget}).
+     *
+     * @param group   the group order of the command
+     * @param command the state of the command
+     * @return the target unit, or {@code null} for none
+     */
+    private static @Nullable Unit findCommandTarget(@NotNull GroupOrder group, @NotNull CommandState command) {
+        Unit target = ScrOrderSystem.toUnit(group.getTarget());
+
+        return target != null ? target : command.getRallyTarget();
+    }
+
 
     private final @NotNull Game game;
 
     private final @NotNull SelectedUnits selectedUnits;
     private final @NotNull MutableOrderTarget groupTarget;
+    private final @NotNull CommandState commandState;
     private final @NotNull GroupVerdicts groupVerdicts;
 
-    private final @NotNull UnitOrderResolver stopResolver;
-    private final @NotNull UnitOrderResolver holdPositionResolver;
-    private final @NotNull UnitOrderResolver nothingResolver;
-    private final @NotNull UnitOrderResolver returnCargoResolver;
-    private final @NotNull UnitOrderResolver orderResolver;
-
-    private @Nullable ActionRequest commandRequest;
-    private int commandOwner;
-    private boolean commandExplicit;
-    private int commandOrder;
-    private int commandPositionX;
-    private int commandPositionY;
-    private @Nullable Unit commandTarget;
-    private int commandTargetUnitType;
-    private boolean commandObstructed;
-    private int commandInstructionLimit;
-
-    private @Nullable UnitGroupMovement groupMovement;
-    private boolean commandAccepted;
+    private final @NotNull OrderResolver stopResolver;
+    private final @NotNull OrderResolver holdPositionResolver;
+    private final @NotNull OrderResolver nothingResolver;
+    private final @NotNull OrderResolver returnCargoResolver;
+    private final @NotNull OrderResolver orderResolver;
 
     private @Nullable ActionRequest constructionRequest;
     private int constructionOrder;
@@ -275,6 +392,7 @@ public final class UnitCommands {
 
         this.selectedUnits = new SelectedUnits();
         this.groupTarget   = new MutableOrderTarget();
+        this.commandState  = new CommandState();
         this.groupVerdicts = new GroupVerdicts();
 
         this.stopResolver         = this::resolveStop;
@@ -282,20 +400,6 @@ public final class UnitCommands {
         this.nothingResolver      = this::resolveNothing;
         this.returnCargoResolver  = this::resolveReturnCargo;
         this.orderResolver        = this::resolveOrder;
-
-        this.commandRequest          = null;
-        this.commandOwner            = 0;
-        this.commandExplicit         = false;
-        this.commandOrder            = ScrOrderIds.NOTHING;
-        this.commandPositionX        = 0;
-        this.commandPositionY        = 0;
-        this.commandTarget           = null;
-        this.commandTargetUnitType   = ScrUnitIds.NONE;
-        this.commandObstructed       = false;
-        this.commandInstructionLimit = 0;
-
-        this.groupMovement   = null;
-        this.commandAccepted = false;
 
         this.constructionRequest          = null;
         this.constructionOrder            = ScrOrderIds.NOTHING;
@@ -335,8 +439,7 @@ public final class UnitCommands {
      * at the site directly. The other construction orders go through the player actions ({@link PlayerActions#build}) with the command's request
      * at the footprint center of the tiles, and while the command runs ({@link #isConstructing}) the construction system gives them in the
      * command's form with the command's order and instruction limit ({@link ScrConstructionSystem#orderConstruction(Unit, int, int, int, int, int)}).
-     * A builder without engine owner or a building type without engine type, such as an added unit type, takes the construction in the command's
-     * form directly.
+     * A building type without engine type, a unit type id without content type, takes the construction in the command's form directly.
      *
      * @param request          the request of the command
      * @param orderId          the construction order
@@ -385,7 +488,7 @@ public final class UnitCommands {
         TypeRegistry<UnitType> types = this.game.getEngineGame().getContent().getDefinition().getTypes(UnitType.KIND);
         UnitType type = UnitTypeIdentifierUtils.findUnitType(types, unitType);
 
-        if (type == null || builder.getOwner() == null) {
+        if (type == null) {
             ScrConstructionSystem.of(this.game.getEngineGame()).orderConstruction(builder, orderId, unitType, tileX, tileY, instructionLimit);
 
             return true;
@@ -541,16 +644,9 @@ public final class UnitCommands {
 
         TypeRegistry<UnitType> unitTypes = this.game.getEngineGame().getContent().getDefinition().getTypes(UnitType.KIND);
         UnitType operand = target == null ? UnitTypeIdentifierUtils.findUnitType(unitTypes, targetUnitType) : null;
+        boolean canBeObstructed = this.game.requireGameData().getOrderTypes().getCanBeObstructed(orderId) != 0;
 
-        this.commandExplicit         = true;
-        this.commandOrder            = orderId;
-        this.commandPositionX        = positionX;
-        this.commandPositionY        = positionY;
-        this.commandTarget           = target;
-        this.commandTargetUnitType   = targetUnitType;
-        this.commandObstructed       = this.game.requireGameData().getOrderTypes().getCanBeObstructed(orderId) != 0;
-        this.commandInstructionLimit = instructionLimit;
-
+        this.commandState.start(true, targetUnitType, canBeObstructed, instructionLimit);
         this.groupTarget.setOperand(operand);
 
         return this.giveGroupOrder(request, selection, orderType, queue, this.orderResolver);
@@ -672,7 +768,11 @@ public final class UnitCommands {
                 this.game.getOrders().issue(unit, orderId, null, positionX, positionY, targetUnitType, queue, instructionLimit);
             } else if (target == null) {
                 if (groupMovement == null) {
-                    groupMovement = new UnitGroupMovement(this.game, owner, positionX, positionY, true);
+                    try {
+                        groupMovement = new UnitGroupMovement(this.game, this.selectedUnits.select(selection, owner), positionX, positionY, true);
+                    } finally {
+                        this.selectedUnits.release();
+                    }
                 }
 
                 int destination = groupMovement.calculatePosition(this.game, unit, positionX, positionY);
@@ -791,53 +891,42 @@ public final class UnitCommands {
     }
 
     /**
-     * Checks whether a request is the request of the selection command that gives its units their orders now: the order system gives the
-     * orders of that request in the command's form ({@link #giveCommandOrder}). A preview request never is.
+     * Gives a unit of a selection command's group order the order the command chose for it, in the command's form: Stop, Hold Position, Nothing
+     * and Return Cargo issue the untargeted order; the explicit order command sets a rally producer's rally point for a rally point order and
+     * otherwise issues the order at the command target, a point order without target type at the unit's destination in the group's formation,
+     * with the subunit's attack order for {@code AttackDefault}. A unit of the explicit order command is marked as commanded, also a unit that is
+     * no rally producer. The order system gives the units of a selection command their orders through it
+     * ({@link ScrOrderSystem#issue(GroupOrder, org.fogofwarlabs.sc4j.engine.entity.Unit, OrderType)}).
      *
-     * @param request the request of an order
-     * @return {@code true} if the request is the running selection command's, {@code false} otherwise
-     */
-    boolean isGivingOrders(@NotNull ActionRequest request) {
-        return this.commandRequest == request;
-    }
-
-    /**
-     * Gives a unit of the running selection command ({@link #isGivingOrders}) the order the command chose for it, in the command's form: Stop,
-     * Hold Position, Nothing and Return Cargo issue the untargeted order; the explicit order command sets a rally producer's rally point for a
-     * rally point order and otherwise issues the order at the command target, a point order at the unit's group destination, with the subunit's
-     * attack order for {@code AttackDefault}. A unit of the explicit order command is marked as commanded, also a unit that is no rally producer.
-     *
+     * @param group   the group order of the command: the request, the requested order, the command target and whether the orders are queued
+     * @param command the state of the command
      * @param unit    the unit, which the command tested when it chose the order
      * @param orderId the order the command chose for the unit
-     * @param queued  whether the order is appended after the unit's orders instead of replacing them
      * @return {@link ActionVerdict#ALLOWED} if the unit took the order or its rally point, {@link ActionVerdict#UNSUPPORTED} for a rally point
      *         order to a unit that is no rally producer, {@link ActionVerdict#QUEUE_FULL} if no queued order was left for the unit
-     * @throws IllegalStateException         if no selection command runs or a unit target of a rally point has no sprite
+     * @throws IllegalStateException         if the group order does not run or a unit target of a rally point has no sprite
      * @throws NullPointerException          if the world was built without game data
      * @throws UnsupportedOperationException if the order is unrepresented or the order pool is not initialized
      */
-    @NotNull ActionVerdict giveCommandOrder(@NotNull Unit unit, int orderId, boolean queued) {
-        if (this.commandRequest == null) {
-            throw Exceptions.newIllegalStateException("No selection command gives its orders.");
-        }
-
-        if (this.commandExplicit && (orderId == ScrOrderIds.RALLY_POINT_UNIT || orderId == ScrOrderIds.RALLY_POINT_TILE)) {
-            return this.giveCommandRally(unit, orderId);
+    @NotNull ActionVerdict giveCommandOrder(@NotNull GroupOrder group, @NotNull CommandState command, @NotNull Unit unit, int orderId) {
+        if (command.isExplicit() && (orderId == ScrOrderIds.RALLY_POINT_UNIT || orderId == ScrOrderIds.RALLY_POINT_TILE)) {
+            return this.giveCommandRally(group, command, unit, orderId);
         }
 
         ScrOrderSystem orders = this.game.getOrders();
+        boolean queued = group.isQueued();
         boolean full = queued && orders.isQueueFull(unit, orderId);
         OrderPool.Order last = unit.getLastOrder();
 
-        if (this.commandExplicit) {
-            this.issueCommandOrder(unit, orderId, queued);
+        if (command.isExplicit()) {
+            this.issueCommandOrder(group, command, unit, orderId);
 
             unit.setUserActionFlags(unit.getUserActionFlags() | Unit.USER_ACTION_COMMANDED);
         } else {
-            orders.issue(unit, orderId, null, 0, 0, ScrUnitIds.NONE, queued, this.commandInstructionLimit);
+            orders.issue(unit, orderId, null, 0, 0, ScrUnitIds.NONE, queued, command.getInstructionLimit());
         }
 
-        this.commandAccepted = true;
+        command.markAccepted();
 
         return full && unit.getLastOrder() == last ? ActionVerdict.QUEUE_FULL : ActionVerdict.ALLOWED;
     }
@@ -1329,20 +1418,12 @@ public final class UnitCommands {
      * @throws UnsupportedOperationException if the selection storage is missing
      */
     private boolean giveUntargetedOrder(@NotNull ActionRequest request, @NotNull OrderType orderType, boolean queue, int instructionLimit,
-                                        @NotNull UnitOrderResolver resolver) {
+                                        @NotNull OrderResolver resolver) {
         requireExecution(request);
 
         UnitSelection selection = this.game.requireSelection();
 
-        this.commandExplicit         = false;
-        this.commandOrder            = ScrNativeIds.toNative(this.game.getEngineGame().getContent().getDefinition(), orderType);
-        this.commandPositionX        = 0;
-        this.commandPositionY        = 0;
-        this.commandTarget           = null;
-        this.commandTargetUnitType   = ScrUnitIds.NONE;
-        this.commandObstructed       = false;
-        this.commandInstructionLimit = instructionLimit;
-
+        this.commandState.start(false, ScrUnitIds.NONE, false, instructionLimit);
         this.groupTarget.setNone().setOperand(null);
 
         return this.giveGroupOrder(request, selection, orderType, queue, resolver);
@@ -1350,8 +1431,8 @@ public final class UnitCommands {
 
     /**
      * Runs a selection command over the selected units of the request's player through the player actions
-     * ({@link PlayerActions#issueGroupOrder}), in selection order: the resolver tests each unit and chooses its order, and the order system gives
-     * the order in the command's form ({@link #giveCommandOrder}).
+     * ({@link PlayerActions#issueGroupOrder}) with the command's state, in selection order: the resolver tests each unit and chooses its order,
+     * and the order system gives the order in the command's form ({@link #giveCommandOrder}).
      *
      * @param request   the request of the command
      * @param selection the selection storage
@@ -1361,48 +1442,42 @@ public final class UnitCommands {
      * @return {@code true} if any selected unit accepted the order, {@code false} otherwise
      */
     private boolean giveGroupOrder(@NotNull ActionRequest request, @NotNull UnitSelection selection, @NotNull OrderType orderType, boolean queue,
-                                   @NotNull UnitOrderResolver resolver) {
-        int owner = request.getPlayer().getIndex();
-
-        this.commandRequest  = request;
-        this.commandOwner    = owner;
-        this.commandAccepted = false;
-
+                                   @NotNull OrderResolver resolver) {
         try {
-            SelectedUnits units = this.selectedUnits.select(selection, owner);
+            SelectedUnits units = this.selectedUnits.select(selection, request.getPlayer().getIndex());
             PlayerActions actions = this.game.getEngineGame().getPlayerActions();
 
-            actions.issueGroupOrder(request, units, orderType, this.groupTarget, queue, resolver, this.groupVerdicts);
+            actions.issueGroupOrder(request, units, orderType, this.groupTarget, queue, resolver, this.commandState, this.groupVerdicts);
 
-            return this.commandAccepted;
+            return this.commandState.isAccepted();
         } finally {
-            this.commandRequest = null;
-            this.commandTarget  = null;
-            this.groupMovement  = null;
-
+            this.commandState.finish();
             this.selectedUnits.release();
         }
     }
 
     /**
      * Issues the order the explicit order command chose for a unit at the command target: a point order without a target type goes to the
-     * unit's group destination, and the subunit of a unit that takes {@code AttackDefault} gets its own attack order at the same target.
+     * unit's destination in the group's formation, which the command state keeps from the first such unit on and which is measured over the
+     * group's units ({@link GroupOrder#getUnits()}), and the subunit of a unit that takes {@code AttackDefault} gets its own attack order at the
+     * same target. Every order requests the command position.
      *
+     * @param group   the group order of the command
+     * @param command the state of the command
      * @param unit    the unit
      * @param orderId the order the command chose for the unit
-     * @param queue   whether to append a queueable order
      * @throws NullPointerException          if the world was built without game data
      * @throws IllegalStateException         if the target unit has no sprite
      * @throws UnsupportedOperationException if the order is unrepresented or the order pool is not initialized
      */
-    private void issueCommandOrder(@NotNull Unit unit, int orderId, boolean queue) {
-        Unit target = this.commandTarget;
-        int positionX = this.commandPositionX;
-        int positionY = this.commandPositionY;
+    private void issueCommandOrder(@NotNull GroupOrder group, @NotNull CommandState command, @NotNull Unit unit, int orderId) {
+        Unit target = findCommandTarget(group, command);
+        int positionX = group.getTarget().getX();
+        int positionY = group.getTarget().getY();
         Unit subunit = unit.getSubunit();
         int subunitOrder = ScrOrderIds.NOTHING;
 
-        if (this.commandOrder == ScrOrderIds.ATTACK_DEFAULT && subunit != null &&
+        if (subunit != null && this.getRequestedOrder(group) == ScrOrderIds.ATTACK_DEFAULT &&
             this.game.getBaseType(unit.getUnitId()) != ScrUnitIds.TERRAN_MEDIC) {
             subunitOrder = this.getAttackOrder(subunit, target);
         }
@@ -1410,59 +1485,82 @@ public final class UnitCommands {
         int orderX = positionX;
         int orderY = positionY;
 
-        if (target == null && this.commandTargetUnitType == ScrUnitIds.NONE) {
-            if (this.groupMovement == null) {
-                this.groupMovement = new UnitGroupMovement(this.game, this.commandOwner, positionX, positionY, this.commandObstructed);
+        if (target == null && command.getTargetUnitType() == ScrUnitIds.NONE) {
+            UnitGroupMovement groupMovement = command.getGroupMovement();
+
+            if (groupMovement == null) {
+                groupMovement = new UnitGroupMovement(this.game, group.getUnits(), positionX, positionY, command.canBeObstructed());
+
+                command.setGroupMovement(groupMovement);
             }
 
-            int destination = this.groupMovement.calculatePosition(this.game, unit, positionX, positionY);
+            int destination = groupMovement.calculatePosition(this.game, unit, positionX, positionY);
 
             orderX = destination & WORD_MASK;
             orderY = destination >>> POSITION_VERTICAL_SHIFT;
         }
 
-        int orderUnitType = target != null ? ScrUnitIds.NONE : this.commandTargetUnitType;
-        int instructionLimit = this.commandInstructionLimit;
+        int orderUnitType = target != null ? ScrUnitIds.NONE : command.getTargetUnitType();
+        boolean queued = group.isQueued();
+        int instructionLimit = command.getInstructionLimit();
 
-        this.game.getOrders().issue(unit, orderId, target, orderX, orderY, positionX, positionY, orderUnitType, queue, instructionLimit);
+        this.game.getOrders().issue(unit, orderId, target, orderX, orderY, positionX, positionY, orderUnitType, queued, instructionLimit);
 
         if (subunitOrder != ScrOrderIds.NOTHING) {
-            this.game.getOrders().issue(subunit, subunitOrder, target, orderX, orderY, positionX, positionY, orderUnitType, queue, instructionLimit);
+            this.game.getOrders().issue(subunit, subunitOrder, target, orderX, orderY, positionX, positionY, orderUnitType, queued, instructionLimit);
         }
     }
 
     /**
      * Gives a unit of the explicit order command its rally point order: a rally producer sets its rally point, to the command target or, for a
-     * rally on no unit, to the first producer, which every later unit of the command then rallies to. Every unit is marked as commanded.
+     * rally on no unit, to the first producer, which the command state keeps and every later unit of the command then rallies to; a tile rally
+     * sets the command position. Every unit is marked as commanded.
      *
+     * @param group   the group order of the command
+     * @param command the state of the command
      * @param unit    the unit
      * @param orderId the rally point order, {@link ScrOrderIds#RALLY_POINT_UNIT} or {@link ScrOrderIds#RALLY_POINT_TILE}
      * @return {@link ActionVerdict#ALLOWED} if the unit is a rally producer, {@link ActionVerdict#UNSUPPORTED} otherwise
      * @throws IllegalStateException if a unit target has no sprite
      * @throws NullPointerException  if the world was built without game data
      */
-    private @NotNull ActionVerdict giveCommandRally(@NotNull Unit unit, int orderId) {
+    private @NotNull ActionVerdict giveCommandRally(@NotNull GroupOrder group, @NotNull CommandState command, @NotNull Unit unit, int orderId) {
         boolean rallyProducer = this.game.requireGameData().getUnitTypes().isRallyProducer(unit.getUnitId());
 
         if (rallyProducer) {
-            this.commandAccepted = true;
+            command.markAccepted();
 
             if (orderId == ScrOrderIds.RALLY_POINT_UNIT) {
-                if (this.commandTarget == null) {
-                    this.commandTarget = unit;
+                Unit target = findCommandTarget(group, command);
+
+                if (target == null) {
+                    target = unit;
+
+                    command.setRallyTarget(unit);
                 }
 
-                this.game.getUnitRally().setRallyTarget(unit, this.commandTarget);
+                this.game.getUnitRally().setRallyTarget(unit, target);
             } else {
                 unit.setRallyTargetUnit(null);
-                unit.setRallyPositionX(this.commandPositionX);
-                unit.setRallyPositionY(this.commandPositionY);
+                unit.setRallyPositionX(group.getTarget().getX());
+                unit.setRallyPositionY(group.getTarget().getY());
             }
         }
 
         unit.setUserActionFlags(unit.getUserActionFlags() | Unit.USER_ACTION_COMMANDED);
 
         return rallyProducer ? ActionVerdict.ALLOWED : ActionVerdict.UNSUPPORTED;
+    }
+
+    /**
+     * Returns the {@code orders.dat} entry of the order a selection command requested ({@link GroupOrder#getOrderType()}).
+     *
+     * @param group the group order of the command
+     * @return the requested order
+     * @throws IllegalArgumentException if the order type is not registered in the game content
+     */
+    private int getRequestedOrder(@NotNull GroupOrder group) {
+        return ScrNativeIds.toNative(this.game.getEngineGame().getContent().getDefinition(), group.getOrderType());
     }
 
     /**
@@ -1505,78 +1603,73 @@ public final class UnitCommands {
     }
 
     /**
-     * Tests a selected unit for Stop by the rules of Stop ({@link #checkStop}).
+     * Tests a unit of the Stop command by the rules of Stop ({@link #checkStop}) for the command player.
      *
-     * @param unit      the selected unit
-     * @param orderType the requested order, Stop
-     * @param target    the command target, none
+     * @param group the group order of the command, which requests Stop
+     * @param unit  the selected unit
      * @return Stop, or {@code null} if the unit does not stop
      */
-    private @Nullable OrderType resolveStop(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit, @NotNull OrderType orderType,
-                                            @NotNull OrderTarget target) {
-        return this.checkStop(Unit.of(unit), this.commandOwner) == ActionVerdict.ALLOWED ? orderType : null;
+    private @Nullable OrderType resolveStop(@NotNull GroupOrder group, org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit) {
+        return this.checkStop(Unit.of(unit), getCommandPlayer(group)) == ActionVerdict.ALLOWED ? group.getOrderType() : null;
     }
 
     /**
-     * Tests a selected unit for Hold Position by the rules of Hold Position ({@link #checkHoldPosition}).
+     * Tests a unit of the Hold Position command by the rules of Hold Position ({@link #checkHoldPosition}) for the command player.
      *
-     * @param unit      the selected unit
-     * @param orderType the requested order, Hold Position
-     * @param target    the command target, none
+     * @param group the group order of the command, which requests Hold Position
+     * @param unit  the selected unit
      * @return the hold-position order of the unit's base type, or {@code null} if the unit takes none
      */
-    private @Nullable OrderType resolveHoldPosition(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit, @NotNull OrderType orderType,
-                                                    @NotNull OrderTarget target) {
+    private @Nullable OrderType resolveHoldPosition(@NotNull GroupOrder group, org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit) {
         Unit scrUnit = Unit.of(unit);
 
-        return this.checkHoldPosition(scrUnit, this.commandOwner) == ActionVerdict.ALLOWED ? ScrOrders.get(this.getHoldPositionOrder(scrUnit)) : null;
+        return this.checkHoldPosition(scrUnit, getCommandPlayer(group)) == ActionVerdict.ALLOWED
+               ? ScrOrders.get(this.getHoldPositionOrder(scrUnit))
+               : null;
     }
 
     /**
-     * Tests a selected unit for Nothing by the rules of Nothing ({@link #checkNothing}).
+     * Tests a unit of the Nothing command by the rules of Nothing ({@link #checkNothing}) for the command player.
      *
-     * @param unit      the selected unit
-     * @param orderType the requested order, Nothing
-     * @param target    the command target, none
+     * @param group the group order of the command, which requests Nothing
+     * @param unit  the selected unit
      * @return Nothing, or {@code null} if the unit does not take it
      */
-    private @Nullable OrderType resolveNothing(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit, @NotNull OrderType orderType,
-                                               @NotNull OrderTarget target) {
-        return this.checkNothing(Unit.of(unit), this.commandOwner) == ActionVerdict.ALLOWED ? orderType : null;
+    private @Nullable OrderType resolveNothing(@NotNull GroupOrder group, org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit) {
+        return this.checkNothing(Unit.of(unit), getCommandPlayer(group)) == ActionVerdict.ALLOWED ? group.getOrderType() : null;
     }
 
     /**
-     * Tests a selected unit for Return Cargo by the rules of Return Cargo ({@link #checkReturnCargo}).
+     * Tests a unit of the Return Cargo command by the rules of Return Cargo ({@link #checkReturnCargo}) for the command player.
      *
-     * @param unit      the selected unit
-     * @param orderType the requested order, ReturnMinerals
-     * @param target    the command target, none
+     * @param group the group order of the command, which requests ReturnMinerals
+     * @param unit  the selected unit
      * @return the return order of the unit's load, or {@code null} if the unit takes none
      */
-    private @Nullable OrderType resolveReturnCargo(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit, @NotNull OrderType orderType,
-                                                   @NotNull OrderTarget target) {
+    private @Nullable OrderType resolveReturnCargo(@NotNull GroupOrder group, org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit) {
         Unit scrUnit = Unit.of(unit);
 
-        return this.checkReturnCargo(scrUnit, this.commandOwner) == ActionVerdict.ALLOWED ? ScrOrders.get(getReturnCargoOrder(scrUnit)) : null;
+        return this.checkReturnCargo(scrUnit, getCommandPlayer(group)) == ActionVerdict.ALLOWED ? ScrOrders.get(getReturnCargoOrder(scrUnit)) : null;
     }
 
     /**
-     * Tests a selected unit for the explicit order command by its rules for the requested order ({@link #checkExplicitOrder}); the unit takes
-     * the order the command chooses for it ({@link #getCommandOrder}).
+     * Tests a unit of the explicit order command by the command's rules for the requested order ({@link #checkExplicitOrder}) for the command
+     * player and the command target ({@link #findCommandTarget}); the unit takes the order the command chooses for it ({@link #getCommandOrder}).
      *
-     * @param unit      the selected unit
-     * @param orderType the requested order
-     * @param target    the command target
+     * @param group the group order of the command, with the command's state
+     * @param unit  the selected unit
      * @return the order of the unit, or {@code null} if the unit takes none
+     * @throws IllegalStateException if the group order has no command state
      */
-    private @Nullable OrderType resolveOrder(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit, @NotNull OrderType orderType,
-                                             @NotNull OrderTarget target) {
+    private @Nullable OrderType resolveOrder(@NotNull GroupOrder group, org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit) {
         Unit scrUnit = Unit.of(unit);
+        int orderId = this.getRequestedOrder(group);
+        Unit target = findCommandTarget(group, group.requireState(CommandState.class));
 
-        if (this.checkExplicitOrder(scrUnit, this.commandOrder, this.commandOwner, this.commandTarget) != ActionVerdict.ALLOWED) {
+        if (this.checkExplicitOrder(scrUnit, orderId, getCommandPlayer(group), target) != ActionVerdict.ALLOWED) {
             return null;
         }
 
-        return ScrNativeIds.orderOf(this.getCommandOrder(scrUnit, this.commandOrder, this.commandTarget));
+        return ScrNativeIds.orderOf(this.getCommandOrder(scrUnit, orderId, target));
     }
 }

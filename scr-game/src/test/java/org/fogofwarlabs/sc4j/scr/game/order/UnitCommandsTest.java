@@ -78,10 +78,14 @@ final class UnitCommandsTest {
     private static final int RALLY_X = 400;
     private static final int RALLY_Y = 500;
     /**
-     * The point of a right click without a target.
+     * The point of a right click without a target and of a move order.
      */
     private static final int MOVE_TARGET_X = 500;
     private static final int MOVE_TARGET_Y = 600;
+    /**
+     * The number of selected units of the group formation test, which divides the sum of their positions into the center of the group.
+     */
+    private static final int GROUP_UNIT_COUNT = 2;
     /**
      * The movement destination of a moving unit that is stopped.
      */
@@ -784,6 +788,44 @@ final class UnitCommandsTest {
                                              false,
                                              INSTRUCTION_LIMIT));
         Assertions.assertEquals(HEAL_MOVE_ORDER, attacker.getPrimaryOrder());
+    }
+
+    @Test
+    void order_should_move_the_selected_units_to_their_places_in_the_group_formation() {
+        Game game = createDuelGame(ScrUnitIds.ZERG_MUTALISK, ScrUnitIds.ZERG_MUTALISK);
+        UnitPool pool = game.getUnitSystem().requireUnitPool();
+        Unit first = pool.getUnit(CombatGameScenario.FIRST_UNIT_INDEX);
+        Unit second = pool.getUnit(CombatGameScenario.SECOND_UNIT_INDEX);
+        UnitSelection selection = game.requireSelection();
+
+        second.setOwnerIndex(0);
+        selection.execute(game,
+                          new SelectionRequest(SelectionRequest.Operation.REPLACE,
+                                               HANDLE_WIDTH_BYTES,
+                                               new long[]{Integer.toUnsignedLong(pool.getHandle(first.getIndex())),
+                                                          Integer.toUnsignedLong(pool.getHandle(second.getIndex()))}),
+                          0);
+
+        Assertions.assertSame(second, selection.getSelectedUnit(0, 1));
+        Assertions.assertTrue(game.getUnitCommands().order(requestOf(game, 0),
+                                                           ScrOrderIds.MOVE,
+                                                           MOVE_TARGET_X, MOVE_TARGET_Y,
+                                                           null,
+                                                           ScrUnitIds.NONE,
+                                                           false,
+                                                           INSTRUCTION_LIMIT));
+
+        // Each flyer keeps its offset from the center of the group.
+        int offsetX = MOVE_TARGET_X - (CombatGameScenario.FIRST_UNIT_X + CombatGameScenario.SECOND_UNIT_X) / GROUP_UNIT_COUNT;
+        int offsetY = MOVE_TARGET_Y - (CombatGameScenario.FIRST_UNIT_Y + CombatGameScenario.SECOND_UNIT_Y) / GROUP_UNIT_COUNT;
+
+        Assertions.assertEquals(MOVE_ORDER, first.getPrimaryOrder());
+        Assertions.assertEquals(CombatGameScenario.FIRST_UNIT_X + offsetX, first.getOrderTargetX());
+        Assertions.assertEquals(CombatGameScenario.FIRST_UNIT_Y + offsetY, first.getOrderTargetY());
+        Assertions.assertEquals(MOVE_ORDER, second.getPrimaryOrder());
+        Assertions.assertEquals(CombatGameScenario.SECOND_UNIT_X + offsetX, second.getOrderTargetX());
+        Assertions.assertEquals(CombatGameScenario.SECOND_UNIT_Y + offsetY, second.getOrderTargetY());
+        Assertions.assertEquals(COMMANDED_ACTION_FLAG, second.getUserActionFlags() & Unit.USER_ACTION_COMMANDED);
     }
 
     @Test

@@ -451,7 +451,7 @@ public final class ScrConstructionSystem implements ConstructionSystem {
      * Orders a worker to construct a building type at a site in the form of the native build command, after the command tested the worker with
      * the command's order ({@link UnitOrderEligibility#canPlace}): the running build command's request
      * ({@link #orderConstruction(ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit, UnitType, int, int)}) and a build command that the
-     * engine cannot order, for a worker without engine owner or a type without engine type, take this form.
+     * engine cannot order, for a type without engine type, take this form.
      * <p>
      * The site is checked as {@link #checkConstruction(org.fogofwarlabs.sc4j.engine.entity.Unit, UnitType, int, int)} checks it, and the first
      * failing placement code shows its text on the status line of the worker's owner. Then the native placement gives the worker the command's
