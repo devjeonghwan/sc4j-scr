@@ -18,8 +18,8 @@ import java.util.function.LongToIntFunction;
  * <p>
  * Replay playback speed only changes how many deterministic game frames run per client second: the game's frame duration paces the frames, a
  * speed below normal lengthens the pacer's tick duration, a speed above normal is the pacer's speed multiplier, and the unlimited speed runs as
- * many frames as the per-render budget allows. A seek runs the frames from the current or restarted state, because the simulation has no saved
- * snapshots; the replay player's seek runs them ({@link ClientSession#requestSeek}).
+ * many frames as the per-render budget allows. A seek runs the frames from the current state or, back, from the nearest snapshot of the replay
+ * player's timeline; the replay player's seek runs them ({@link ClientSession#requestSeek}).
  * <p>
  * A live game keeps the native frame schedule ({@link #runLiveFrames}): owed time is carried across passes up to the lag limit, a pass runs at
  * most {@value #MAXIMUM_LIVE_FRAMES_PER_PASS} frames, and a frame that waits for a missing turn keeps its time.
@@ -363,7 +363,7 @@ public final class ReplayPlayback {
 
     /**
      * Requests playback to reach a completed frame. The request replaces a pending seek and starts anew on the replay player
-     * ({@link #takeSeekStart()}), whose seek restarts the replay first for a frame before the completed frame it starts at
+     * ({@link #takeSeekStart()}), whose seek restores the nearest snapshot first for a frame before the completed frame it starts at
      * ({@link ClientSession#requestSeek}).
      *
      * @param targetFrame the completed frame to reach, clamped at {@code 0}

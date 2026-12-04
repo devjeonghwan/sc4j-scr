@@ -4,10 +4,15 @@ import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
 import org.fogofwarlabs.sc4j.engine.lockstep.SyncMismatch;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandIds;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+
+import java.io.IOException;
 
 /**
  * Retains the Sync records of a game and their diagnostic hash inputs in a fixed ring: in a multiplayer session each record
@@ -20,8 +25,11 @@ import org.jetbrains.annotations.Nullable;
  * <p>
  * Only a multiplayer session alternates the unit and resource kinds and takes drawing values. Outside one (single player
  * and replay playback) every record has kind {@code 0}, whose hash is the record index, and its drawing values stay clear.
+ * <p>
+ * The state snapshot holds the records and the drawing values of the next records ({@link #writeSnapshot}); the states the records of a
+ * multiplayer session hashed are diagnostics outside it.
  */
-public final class SyncRing {
+public final class SyncRing implements SnapshotContributor {
     /**
      * The records in the ring.
      */
@@ -51,6 +59,22 @@ public final class SyncRing {
     private static final int MINIMAP_COUNT_BYTE = 6;
 
     private static final int BYTE_MASK = 0xFF;
+
+    /**
+     * Reads a visibility block of the snapshot ({@link #writeSnapshot}) into a new array: records may share a block, so none is read in place.
+     *
+     * @param reader the reader of the snapshot
+     * @return the read block
+     * @throws IOException if the snapshot ends early or the block has another length
+     */
+    private static int @NotNull [] readVisibility(@NotNull StateSnapshotReader reader) throws IOException {
+        int[] block = new int[SyncChecksumUtils.SPRITE_ROWS];
+
+        reader.readInts(block);
+
+        return block;
+    }
+
 
     private final int localSlot;
     private final boolean multiplayer;
@@ -403,6 +427,87 @@ public final class SyncRing {
         }
 
         return failed.isEmpty() ? null : String.format("record %d (update %d):%s", index, this.findUpdate(index), failed);
+    }
+
+    /**
+     * Writes this part of the simulation state: the number of records made and whether the next record's drawing values were sampled, each
+     * record's WORD, kind, drawing values, visibility block, frame and hashes, and the drawing values of the next records. The states the
+     * records of a multiplayer session hashed ({@link SyncState}) are diagnostics and are not written.
+     *
+     * @param writer the writer of the snapshot
+     */
+    @Override
+    public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        writer.writeInt(this.updates);
+        writer.writeBoolean(this.sampled);
+
+        writer.writeInts(this.words);
+        writer.writeInts(this.kinds);
+        writer.writeInts(this.folds);
+        writer.writeInts(this.rows);
+        writer.writeInts(this.counts);
+        writer.writeInts(this.parities);
+
+        for (int[] block : this.visibility) {
+            writer.writeInts(block);
+        }
+
+        writer.writeLongs(this.frames);
+        writer.writeInts(this.kindHashes);
+        writer.writeInts(this.rowHashes);
+
+        writer.writeBoolean(this.drawingDue);
+        writer.writeInt(this.drawnRow);
+        writer.writeInt(this.drawnFold);
+        writer.writeInts(this.drawnVisibility);
+
+        writer.writeInt(this.sampledFold);
+        writer.writeInt(this.sampledRow);
+        writer.writeInt(this.sampledCount);
+        writer.writeInt(this.sampledParity);
+        writer.writeInts(this.sampledVisibility);
+        writer.writeInt(this.previousCount);
+        writer.writeInt(this.previousParity);
+    }
+
+    /**
+     * Reads this part of the simulation state back, replacing the values {@link #writeSnapshot} writes.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the snapshot ends early or one of its arrays has another length
+     */
+    @Override
+    public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        this.updates = reader.readInt();
+        this.sampled = reader.readBoolean();
+
+        reader.readInts(this.words);
+        reader.readInts(this.kinds);
+        reader.readInts(this.folds);
+        reader.readInts(this.rows);
+        reader.readInts(this.counts);
+        reader.readInts(this.parities);
+
+        for (int index = 0; index < RECORDS; index++) {
+            this.visibility[index] = readVisibility(reader);
+        }
+
+        reader.readLongs(this.frames);
+        reader.readInts(this.kindHashes);
+        reader.readInts(this.rowHashes);
+
+        this.drawingDue      = reader.readBoolean();
+        this.drawnRow        = reader.readInt();
+        this.drawnFold       = reader.readInt();
+        this.drawnVisibility = readVisibility(reader);
+
+        this.sampledFold       = reader.readInt();
+        this.sampledRow        = reader.readInt();
+        this.sampledCount      = reader.readInt();
+        this.sampledParity     = reader.readInt();
+        this.sampledVisibility = readVisibility(reader);
+        this.previousCount     = reader.readInt();
+        this.previousParity    = reader.readInt();
     }
 
     /**

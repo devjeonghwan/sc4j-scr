@@ -1,6 +1,9 @@
 package org.fogofwarlabs.sc4j.scr.game.presentation;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.core.TerminatedStringUtils;
 import org.fogofwarlabs.sc4j.scr.game.map.MapStringSection;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
@@ -10,6 +13,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
@@ -19,8 +23,11 @@ import java.util.function.IntUnaryOperator;
 
 /**
  * Holds the displayed message lines, their expiry ticks, styles and local text inputs.
+ * <p>
+ * The lines, which map memory reads see, are part of the game's state snapshot ({@link #writeSnapshot}): a restored game shows and reads the
+ * lines the captured game had.
  */
-public final class MessageLines {
+public final class MessageLines implements SnapshotContributor {
     /**
      * The number of lines, including the two lines outside the rotation.
      */
@@ -1259,6 +1266,51 @@ public final class MessageLines {
         if (listener != null && previous != (byte) value && (line < ROTATING_LINES || line == SYSTEM_LINE)) {
             listener.onLineMemoryWritten(line);
         }
+    }
+
+    /**
+     * Writes this part of the simulation state: the bytes, deadlines, styles, colors and trigger flags of every line and the next rotating line.
+     *
+     * @param writer the writer of the snapshot
+     */
+    @Override
+    public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        writer.writeBytes(this.lines);
+        writer.writeInts(this.deadlines);
+        writer.writeInts(this.styles);
+        writer.writeInts(this.colors);
+        writer.writeBytes(this.triggerFlags);
+        writer.writeInt(this.nextLine);
+    }
+
+    /**
+     * Reads this part of the simulation state back, replacing the current values, and tells the text listener that every rotating line and the
+     * system line were written ({@link TextListener#onLineWritten}).
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the snapshot ends early or one of its arrays has another length
+     */
+    @Override
+    public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        reader.readBytes(this.lines);
+        reader.readInts(this.deadlines);
+        reader.readInts(this.styles);
+        reader.readInts(this.colors);
+        reader.readBytes(this.triggerFlags);
+
+        this.nextLine = reader.readInt();
+
+        TextListener listener = this.textListener;
+
+        if (listener == null) {
+            return;
+        }
+
+        for (int line = 0; line < ROTATING_LINES; line++) {
+            listener.onLineWritten(line);
+        }
+
+        listener.onLineWritten(SYSTEM_LINE);
     }
 
     private void markUnknown(@NotNull String reason) {

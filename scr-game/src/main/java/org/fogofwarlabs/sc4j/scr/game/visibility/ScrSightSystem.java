@@ -21,8 +21,9 @@ import java.io.IOException;
  * peers and stays with the game.
  * <p>
  * The SC:R game creates its sight system with itself, and the engine game registers that instance under {@link #KEY}, so the engine state hash
- * mixes the sight coverage through this system and its snapshot holds the shared vision masks, the only part of the coverage that changes after
- * world initialization: the sight records follow from the map width.
+ * mixes the sight coverage through this system and its snapshot holds the parts of the coverage that change after world initialization: the
+ * shared vision masks and the cached flags of the sight records ({@link SightCoverage#writeSnapshot}); the other record fields follow from the
+ * map width.
  */
 public final class ScrSightSystem implements GameSystem, StateHashContributor, SnapshotContributor {
     /**
@@ -109,7 +110,7 @@ public final class ScrSightSystem implements GameSystem, StateHashContributor, S
     /**
      * Writes this part of the simulation state.
      * <p>
-     * Writes whether the sight coverage is installed, then the shared vision mask of every player slot.
+     * Writes whether the sight coverage is installed, then its state ({@link SightCoverage#writeSnapshot}).
      *
      * @param writer the writer of the snapshot
      */
@@ -117,31 +118,25 @@ public final class ScrSightSystem implements GameSystem, StateHashContributor, S
     public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
         SightCoverage sightCoverage = this.coverage;
 
-        if (!writer.writePresence(sightCoverage)) {
-            return;
-        }
-
-        for (int playerIndex = 0; playerIndex < PlayerTable.PLAYER_SLOTS; playerIndex++) {
-            writer.writeInt(sightCoverage.getSharedVisionMask(playerIndex));
+        if (writer.writePresence(sightCoverage)) {
+            sightCoverage.writeSnapshot(writer);
         }
     }
 
     /**
-     * Reads this part of the simulation state back, replacing the current values: the shared vision masks of an installed sight coverage.
+     * Reads this part of the simulation state back, replacing the current values: the state of an installed sight coverage
+     * ({@link SightCoverage#readSnapshot}).
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the snapshot ends early or its sight coverage is installed where this system's is not, or the other way round
+     * @throws IOException if the snapshot ends early, its sight coverage is installed where this system's is not or the other way round, or it
+     *                     holds another number of sight records
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
         SightCoverage sightCoverage = this.coverage;
 
-        if (!reader.readPresence(sightCoverage, "sight coverage")) {
-            return;
-        }
-
-        for (int playerIndex = 0; playerIndex < PlayerTable.PLAYER_SLOTS; playerIndex++) {
-            sightCoverage.setSharedVisionMask(playerIndex, reader.readInt());
+        if (reader.readPresence(sightCoverage, "sight coverage")) {
+            sightCoverage.readSnapshot(reader);
         }
     }
 }

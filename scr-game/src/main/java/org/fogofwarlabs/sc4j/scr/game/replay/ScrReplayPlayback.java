@@ -25,8 +25,8 @@ import java.io.UncheckedIOException;
  * the inputs, the end and a tick listener of the player. The session runs at the default game screen size, without a viewer.
  * <p>
  * A setup carries the session's start state (the random generators and the creation context), which the game created from it and the replay's
- * startup share, so every game starts from a setup of its own. An SC:R game takes no snapshots: the engine's replay player seeks back by a
- * restart on a new game ({@link #createStart}), which runs the replay's own game loops without the ones the playback ran paused.
+ * startup share, so every game starts from a setup of its own. An SC:R game takes snapshots: the engine's replay player seeks back by restoring
+ * the nearest snapshot of its timeline, from which it runs the replay's own game loops without the ones the playback ran paused.
  */
 public final class ScrReplayPlayback implements GamePlayback {
     /**
@@ -132,22 +132,22 @@ public final class ScrReplayPlayback implements GamePlayback {
 
     /**
      * Creates the player of the replay: the driver that the engine's replay task and replay scene run, over the start of a new game
-     * ({@link #createStart}). The player creates another start for every seek back of a game that cannot snapshot.
+     * ({@link #createStart}).
      *
      * @param games            creates the games of the playback from their setups
      * @param snapshotInterval the ticks between two snapshots of the player's timeline, at least {@code 1}
      * @return the created player
      * @throws IllegalArgumentException if the factory has no map of the replay or the interval is below {@code 1}
      * @throws IOException              if the replay's start does not fit the game
-     * @implSpec The player of a replay session's games ({@link ReplaySession#createRestartingPlayer}): its pause runs the game loops as held
+     * @implSpec The player of a replay session's games ({@link ReplaySession#createSeekingPlayer}): its pause runs the game loops as held
      *         paused ticks ({@link ReplayPlayer.PauseMode#PAUSED_TICKS}), as the session's viewer pauses; its pacer runs at the replay's frame
-     *         duration ({@link ReplayInitialization#getFrameTiming()}). An SC:R game takes no snapshots, so the interval is checked and not used:
-     *         a seek back restarts the playback on a new game, which runs only the replay's own game loops and drops the paused ones
+     *         duration ({@link ReplayInitialization#getFrameTiming()}). An SC:R game takes snapshots, so a seek back restores the nearest
+     *         snapshot of the player's timeline and runs only the replay's own game loops from there, without the paused ones
      *         ({@link ReplayPlayer.SeekBackMode#DROP_HELD_TICKS}), as a restarted replay runs only its recorded frames.
      */
     @Override
     public @NotNull ReplayPlayer createPlayer(@NotNull GameFactory games, int snapshotInterval) throws IOException {
-        ReplayPlayer player = ReplaySession.createRestartingPlayer(() -> this.createStart(games), snapshotInterval);
+        ReplayPlayer player = ReplaySession.createSeekingPlayer(() -> this.createStart(games), snapshotInterval);
 
         player.getPacer().setTickRate(this.initialization.getFrameTiming().getTickRate());
 

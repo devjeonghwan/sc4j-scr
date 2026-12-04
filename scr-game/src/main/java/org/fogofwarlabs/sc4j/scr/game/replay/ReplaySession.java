@@ -10,6 +10,10 @@ import org.fogofwarlabs.sc4j.engine.session.ReplayStart;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.simulation.TickInputs;
 import org.fogofwarlabs.sc4j.engine.simulation.TickListener;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
+import org.fogofwarlabs.sc4j.engine.timeline.Timeline;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommand;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandIds;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandUtils;
@@ -79,8 +83,11 @@ import java.util.function.IntSupplier;
  * Each run of due commands hands them, at the tick's command point, to the simulation's command sink in one command dispatch, every record as a
  * {@link RecordedCommandType} command whose player is the engine player of the record its issuer resolves to (the neutral player for an issuer
  * without one); the command handler runs each record as it is. A command that fails fails the engine tick, so the game runs no further tick.
+ * <p>
+ * The session's state between ticks is part of its game's state snapshot ({@link Game#writeSnapshot}, {@link #writeSnapshot}), so that the ticks
+ * a restored game runs again take the commands and turns they took the first time.
  */
-public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListener {
+public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListener, SnapshotContributor {
     /**
      * The block frame when no block is loaded.
      */
@@ -142,18 +149,18 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
     }
 
     /**
-     * Creates an engine replay player over the starts of a replay's games, each over a new game ({@link #createStart}): its pause runs the game
-     * loops as held paused ticks ({@link ReplayPlayer.PauseMode#PAUSED_TICKS}), and since the game takes no snapshots, a seek back restarts it on
-     * a new game, which runs only the replay's own game loops and drops the ones the playback ran paused
+     * Creates an engine replay player over the starts of a replay's games, each over a new game ({@link #createStart}), that seeks back: its
+     * pause runs the game loops as held paused ticks ({@link ReplayPlayer.PauseMode#PAUSED_TICKS}), and a seek back restores the nearest
+     * snapshot of its timeline and runs only the replay's own game loops from there, without the ones the playback ran paused
      * ({@link ReplayPlayer.SeekBackMode#DROP_HELD_TICKS}).
      *
-     * @param starts           creates the start of the playback over a new game, once now and once for every restart
+     * @param starts           creates the start of the playback over a new game
      * @param snapshotInterval the ticks between two snapshots of the player's timeline, at least {@code 1}
      * @return the created player
      * @throws IOException              if the replay's start does not fit the created game
      * @throws IllegalArgumentException if the interval is below {@code 1}
      */
-    static @NotNull ReplayPlayer createRestartingPlayer(ReplayStart.@NotNull Factory starts, int snapshotInterval) throws IOException {
+    static @NotNull ReplayPlayer createSeekingPlayer(ReplayStart.@NotNull Factory starts, int snapshotInterval) throws IOException {
         ReplayPlayer player = new ReplayPlayer(starts, ReplayPlayer.PauseMode.PAUSED_TICKS, snapshotInterval);
 
         player.setSeekBackMode(ReplayPlayer.SeekBackMode.DROP_HELD_TICKS);
@@ -326,6 +333,8 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
         // The session start is the game start, which stores the turn-wait budget.
         this.timing.resetTurnBudget();
 
+        this.game.setReplaySession(this);
+
         if (outgoingTurn != null && loopbackTurns != null) {
             outgoingTurn.setTurnSender(loopbackTurns, LiveGame.LATENCY_TURNS);
 
@@ -495,9 +504,11 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
 
 
     /**
-     * Creates the engine replay player of this session's game: it runs the game loops as ticks of the simulation (forward only, since the
-     * game takes no snapshots), with this session as its inputs and its end, and while the viewer's playback is paused as held paused ticks
-     * ({@link ReplayPlayer.PauseMode#PAUSED_TICKS}). The session listens to the simulation's ticks for the last completed frame.
+     * Creates the engine replay player of this session's game that plays forward only: it runs the game loops as ticks of the simulation, with
+     * this session as its inputs and its end, and while the viewer's playback is paused as held paused ticks
+     * ({@link ReplayPlayer.PauseMode#PAUSED_TICKS}). The player's timeline holds every tick as confirmed ({@link Timeline#confirm}), so it
+     * captures no snapshot and keeps no tick's inputs; the player seeks forward only. The session listens to the simulation's ticks for the last
+     * completed frame.
      *
      * @param simulation the simulation of the game that ran the startup phases as setup ticks, without inputs yet
      * @return the created player
@@ -505,6 +516,45 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
      * @throws IllegalStateException    if the simulation has inputs or ran a regular tick
      */
     public @NotNull ReplayPlayer createPlayer(@NotNull Simulation simulation) {
+        ReplayPlayer player = this.createPausedTicksPlayer(simulation);
+        Timeline timeline = player.findTimeline();
+
+        if (timeline != null) {
+            timeline.confirm(Integer.MAX_VALUE);
+        }
+
+        return player;
+    }
+
+    /**
+     * Creates the engine replay player of this session's game that seeks back: as {@link #createPlayer} does, with a timeline that captures a
+     * snapshot every {@link ReplayPlayer#DEFAULT_SNAPSHOT_INTERVAL} ticks, so that a seek back restores the nearest snapshot and runs only the
+     * replay's own game loops from there, without the ones the playback ran paused ({@link ReplayPlayer.SeekBackMode#DROP_HELD_TICKS}).
+     *
+     * @param simulation the simulation of the game that ran the startup phases as setup ticks, without inputs yet
+     * @return the created player
+     * @throws IllegalArgumentException if the simulation runs another game
+     * @throws IllegalStateException    if the simulation has inputs or ran a regular tick
+     */
+    @NotNull ReplayPlayer createSeekingPlayer(@NotNull Simulation simulation) {
+        ReplayPlayer player = this.createPausedTicksPlayer(simulation);
+
+        player.setSeekBackMode(ReplayPlayer.SeekBackMode.DROP_HELD_TICKS);
+
+        return player;
+    }
+
+    /**
+     * Creates the engine replay player of this session's game over its start ({@link #createStart}), whose pause runs held paused ticks
+     * ({@link ReplayPlayer.PauseMode#PAUSED_TICKS}) and whose timeline takes a snapshot every {@link ReplayPlayer#DEFAULT_SNAPSHOT_INTERVAL}
+     * ticks.
+     *
+     * @param simulation the simulation of the game that ran the startup phases as setup ticks, without inputs yet
+     * @return the created player
+     * @throws IllegalArgumentException if the simulation runs another game
+     * @throws IllegalStateException    if the simulation has inputs or ran a regular tick
+     */
+    private @NotNull ReplayPlayer createPausedTicksPlayer(@NotNull Simulation simulation) {
         ReplayStart start = this.createStart(simulation);
 
         return new ReplayPlayer(start.getSimulation(), start.getInputs(), start.getEnd(), ReplayPlayer.PauseMode.PAUSED_TICKS,
@@ -568,6 +618,82 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
     public void onTick(org.fogofwarlabs.sc4j.engine.game.@NotNull Game game, int tick) {
         if (this.game.getEnd() == null && this.frameRunner.isFrameRunning()) {
             this.lastCompletedFrame = this.game.getCurrentFrame();
+        }
+    }
+
+    /**
+     * Writes this part of the simulation state, between ticks: the command cursor (the next command, the command index the due commands end
+     * at, the loaded block's frame and end and whether it has not run), whether the startup turn step is pending, the latency setting and the
+     * last completed frame, then the replay command buffer ({@link ReplayCommandBuffer#writeSnapshot}) and, in replay playback, the local
+     * player's turns in transit ({@link LoopbackTurns#writeSnapshot}), the outgoing turn ({@link OutgoingTurnBuffer#writeSnapshot}) and the Sync
+     * records its Sync commands carry ({@link SyncRing#writeSnapshot}). The due commands all ran by the end of a tick, so none is written.
+     *
+     * @param writer the writer of the snapshot
+     */
+    @Override
+    public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        writer.writeInt(this.commandIndex);
+        writer.writeInt(this.dueEnd);
+        writer.writeInt(this.blockFrame);
+        writer.writeInt(this.blockEnd);
+        writer.writeBoolean(this.blockPending);
+        writer.writeBoolean(this.startupTurnPending);
+        writer.writeInt(this.latency);
+        writer.writeInt(this.lastCompletedFrame);
+
+        this.commandBuffer.writeSnapshot(writer);
+
+        LoopbackTurns loopback = this.loopbackTurns;
+
+        if (writer.writePresence(loopback)) {
+            loopback.writeSnapshot(writer);
+            this.game.getInterfaceLink().getOutgoingTurn().writeSnapshot(writer);
+        }
+
+        SyncRing ring = this.syncRing;
+
+        if (writer.writePresence(ring)) {
+            ring.writeSnapshot(writer);
+        }
+    }
+
+    /**
+     * Reads this part of the simulation state back, replacing the current values: the session goes on from the restored tick without due
+     * commands, executed commands or a loaded block's commands read ahead.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the snapshot ends early, or the session and the snapshot differ in whether they run replay playback
+     */
+    @Override
+    public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        this.commandIndex       = reader.readInt();
+        this.dueEnd             = reader.readInt();
+        this.blockFrame         = reader.readInt();
+        this.blockEnd           = reader.readInt();
+        this.blockPending       = reader.readBoolean();
+        this.startupTurnPending = reader.readBoolean();
+        this.latency            = reader.readInt();
+        this.lastCompletedFrame = reader.readInt();
+
+        this.dueCommands.clear();
+        this.loadedCommands.clear();
+
+        this.dueIndex      = 0;
+        this.executedCount = 0;
+
+        this.commandBuffer.readSnapshot(reader);
+
+        LoopbackTurns loopback = this.loopbackTurns;
+
+        if (reader.readPresence(loopback, "loopback turns")) {
+            loopback.readSnapshot(reader);
+            this.game.getInterfaceLink().getOutgoingTurn().readSnapshot(reader);
+        }
+
+        SyncRing ring = this.syncRing;
+
+        if (reader.readPresence(ring, "Sync records")) {
+            ring.readSnapshot(reader);
         }
     }
 

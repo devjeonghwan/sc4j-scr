@@ -406,16 +406,17 @@ final class ClientSessionTest {
 
     /**
      * Seeks the replay to a frame through the seek of its replay player, one seek budget per update, as the viewer does; a frame before the last
-     * completed frame restarts the replay first.
+     * completed frame restores a snapshot of the same game first.
      *
      * @param session the playback session
      * @param frame   the target frame
-     * @throws IOException if the restarted replay does not start
      */
-    private static void seekToFrame(@NotNull ClientSession session, long frame) throws IOException {
-        boolean back = frame < session.getLastCompletedFrame();
+    private static void seekToFrame(@NotNull ClientSession session, long frame) {
+        Game game = session.getGame();
 
-        Assertions.assertEquals(back, session.requestSeek(frame), session.getStatus());
+        session.requestSeek(frame);
+
+        Assertions.assertSame(game, session.getGame(), "A seek keeps the game.");
 
         while (session.isSeeking() && session.updateSeek() > 0) {
         }
@@ -820,6 +821,7 @@ final class ClientSessionTest {
             Assertions.assertFalse(session.canStep());
             Assertions.assertFalse(session.stepFrame());
             Assertions.assertEquals(-1, session.getLastCompletedFrame());
+            Assertions.assertTrue(session.hasPlaybackFailure());
             Assertions.assertTrue(session.getStatus().startsWith("Startup "));
             Assertions.assertThrows(IllegalStateException.class, session::startReplay);
 
@@ -828,6 +830,7 @@ final class ClientSessionTest {
             Assertions.assertTrue(session.isPlaybackRequested());
             Assertions.assertFalse(session.canStep());
             Assertions.assertEquals(-1, session.getLastCompletedFrame());
+            Assertions.assertTrue(session.hasPlaybackFailure(), "The restarted replay fails its startup again.");
         }
     }
 
@@ -1228,8 +1231,8 @@ final class ClientSessionTest {
     }
 
     /**
-     * Playback speed and seeking cannot change replay results: forward seeks of the replay player, backward seeks through a restart of the
-     * replay player on a new game, muted fast forward and ordinary stepping reach the same final frame and RNG state.
+     * Playback speed and seeking cannot change replay results: forward seeks of the replay player, backward seeks through a snapshot of the
+     * replay player's timeline, muted fast forward and ordinary stepping reach the same final frame and RNG state.
      */
     @Test
     void seeking_and_muted_fast_forward_reach_same_final_state() throws Exception {
@@ -1271,12 +1274,12 @@ final class ClientSessionTest {
     }
 
     /**
-     * A seek back restarts the replay on a new game that keeps the vision dialog's choice and runs only the replay's own game loops: the paused
+     * A seek back restores a snapshot of the same game, keeps the vision dialog's choice and runs only the replay's own game loops: the paused
      * loops the viewer ran before the seek do not run again, so the replay reaches a later frame at the tick and in the state of straight
      * playback.
      */
     @Test
-    void request_seek_should_restart_on_a_new_game_without_the_paused_loops_when_seeking_back() throws IOException {
+    void request_seek_should_restore_the_same_game_without_the_paused_loops_when_seeking_back() throws IOException {
         Path replay = GameTestResources.getPath(GameTestResources.REPLAY_PVP_FORTRESS);
         int straightTick;
         String straight;
@@ -1304,16 +1307,13 @@ final class ClientSessionTest {
 
             Assertions.assertEquals(PAUSED_LOOPS, session.updatePausedReplay(loopsMilliseconds, () -> true), session.getStatus());
 
-            Game paused = session.getGame();
+            Game game = session.getGame();
 
-            paused.getLocalVision().acceptDialog(FIRST_PLAYER, false);
+            game.getLocalVision().acceptDialog(FIRST_PLAYER, false);
             seekToFrame(session, SEEK_BACK_FRAME);
 
-            Game restarted = session.getGame();
-
-            Assertions.assertNotSame(paused, restarted, "A seek back restarts the replay on a new game.");
-            Assertions.assertSame(pacer, session.getPacer(), "The replay player moves to the new game.");
-            Assertions.assertEquals(FIRST_PLAYER, restarted.getLocalVision().getReplayMask(), "The players the dialog unchecked stay hidden.");
+            Assertions.assertSame(pacer, session.getPacer(), "The replay player keeps its pacer.");
+            Assertions.assertEquals(FIRST_PLAYER, game.getLocalVision().getReplayMask(), "The players the dialog unchecked stay hidden.");
             Assertions.assertTrue(session.canStep(), session.getStatus());
 
             advanceToFrame(session, AFTER_PAUSE_FRAME, true);

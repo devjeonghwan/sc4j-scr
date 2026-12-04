@@ -3729,7 +3729,7 @@ public final class Main {
         long seekTarget = this.playback.getSeekTarget();
 
         if (seekTarget >= 0) {
-            // The replay player runs the seek's frames within its seek budget per update; a seek back runs forward from the restart.
+            // The replay player runs the seek's frames within its seek budget per update; a seek back runs forward from the restored snapshot.
             if (this.playback.takeSeekStart()) {
                 try {
                     this.startSeek(seekTarget);
@@ -4510,29 +4510,27 @@ public final class Main {
     }
 
     /**
-     * Starts the seek of the replay to a frame ({@link ClientSession#requestSeek}). A seek back restarts the replay on a new game at its start
-     * (end code 6), unpaused and with the loaded palette, on the start screen of the displayed game screen size
-     * ({@link ClientSession#setScreenSize}), which the camera then shows at its current scale.
+     * Starts the seek of the replay to a frame ({@link ClientSession#requestSeek}). A seek back restores the game from a snapshot and goes on
+     * unpaused, with the loaded palette; the camera stays where it is. A seek back after a failure that stopped the playback restarts the session
+     * on the start screen first ({@link #restartAtStartScreen}), and the seek runs forward from the replay's start.
      *
      * @param seekTarget the frame to reach
      * @throws IOException if the restarted replay does not start
      */
     private void startSeek(long seekTarget) throws IOException {
-        ClientCamera camera = this.requireSession().getCamera();
-        int screenWidth = this.gameViewport.getViewTileWidth(camera.getZoom());
-        int screenHeight = this.gameViewport.getViewTileHeight(camera.getZoom());
+        ClientSession current = this.requireSession();
+        boolean back = seekTarget < current.getLastCompletedFrame();
 
-        this.requireSession().setScreenSize(screenWidth, screenHeight);
-
-        if (!this.requireSession().requestSeek(seekTarget)) {
-            return;
+        if (back && current.hasPlaybackFailure()) {
+            this.restartAtStartScreen();
         }
 
-        if (this.renderer != null) {
+        current.requestSeek(seekTarget);
+
+        // A seek back that did not fail goes on unpaused.
+        if (back && !current.hasPlaybackFailure() && this.renderer != null) {
             this.renderer.setPaletteGrayscale(false);
         }
-
-        this.showStartScreen(screenWidth, screenHeight);
     }
 
     /**
@@ -5721,7 +5719,7 @@ public final class Main {
             }
 
             /**
-             * Seeks the viewer's playback to a frame: a frame before the current one restarts the replay first.
+             * Seeks the viewer's playback to a frame: a frame before the current one restores the game from a snapshot first.
              *
              * @param targetFrame the frame to reach, the replay's frame count at most
              */

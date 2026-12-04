@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.replay;
 
 import org.fogofwarlabs.sc4j.engine.session.ReplayPlayer;
+import org.fogofwarlabs.sc4j.engine.timeline.Timeline;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.core.test.golden.GoldenValues;
@@ -158,9 +159,11 @@ final class ReplayRuntimeTest {
     private static final int PAUSED_SEEK_LOOPS = 24;
     private static final int MAXIMUM_SEEK_LOOPS = 1000;
     /**
-     * The frame the replay plays to before a seek back to {@link #SEEK_FRAME}.
+     * The frame the replay plays to before a seek back, past two snapshots of the replay player's timeline, and the frame of the seek back,
+     * after the first of them.
      */
-    private static final int SEEK_BACK_FROM_FRAME = 96;
+    private static final int SEEK_BACK_FROM_FRAME = 2400;
+    private static final int SEEK_BACK_FRAME = 1200;
 
     /**
      * Runs a replay with the given host spacing and records state checkpoints.
@@ -636,63 +639,73 @@ final class ReplayRuntimeTest {
     }
 
     /**
-     * A seek back restarts the replay player on the runtime of a new game that the restarts create, which runs the seek from the replay's start;
-     * the runtime before keeps its game and no longer holds the player. Without restarts the player plays forward only.
+     * A seek back of a runtime that seeks back restores the nearest snapshot of its replay player's timeline on the same game and runs the seek
+     * from there to the state of a straight playback, computer players included; a runtime that plays forward only keeps no snapshot and starts
+     * no seek back.
      */
     @RequiresInstallation
     @Test
-    void request_seek_should_move_the_player_to_the_runtime_of_a_new_game_when_seeking_back() throws IOException {
+    void request_seek_should_restore_the_same_game_from_a_snapshot_when_seeking_back() throws IOException {
         try (GameData gameData = GameData.load(CascStorage.open(ExternalInput.INSTALLATION.getPath()))) {
-            ReplayFile replay = readReplay(GameTestResources.REPLAY_PVP_FORTRESS);
+            ReplayFile replay = readReplay(GameTestResources.REPLAY_TERRAN_VS_COMPUTER);
+            ReplayRuntime straight = RunningGameScenario.createRuntime(replay, gameData);
             ReplayRuntime forward = RunningGameScenario.createRuntime(replay, gameData);
             ReplayRuntime runtime = RunningGameScenario.createRuntime(replay, gameData);
-            List<ReplayRuntime> restarts = new ArrayList<>();
 
+            straight.start(0);
             forward.start(0);
-
-            runtime.setRestarts(() -> {
-                ReplayRuntime restarted = RunningGameScenario.createRuntime(replay, gameData);
-
-                restarts.add(restarted);
-
-                return restarted;
-            });
+            runtime.setSeekBack(true);
             runtime.start(0);
 
             ReplayPlayer forwardPlayer = forward.getPlayer();
             ReplayPlayer player = runtime.getPlayer();
-            ReplaySession previous = runtime.getSession();
+            ReplaySession straightSession = straight.getSession();
+            ReplaySession forwardSession = forward.getSession();
+            ReplaySession session = runtime.getSession();
+            Game game = runtime.getGame();
 
             Assertions.assertNotNull(forwardPlayer);
             Assertions.assertNotNull(player);
-            Assertions.assertNotNull(previous);
-            Assertions.assertFalse(forwardPlayer.canSeekBack());
-            Assertions.assertTrue(player.canSeekBack());
+            Assertions.assertNotNull(straightSession);
+            Assertions.assertNotNull(forwardSession);
+            Assertions.assertNotNull(session);
 
             for (int frame = 0; frame < SEEK_BACK_FROM_FRAME; frame++) {
+                Assertions.assertTrue(forward.runTick(), forward.getPhase());
                 Assertions.assertTrue(runtime.runTick(), runtime.getPhase());
             }
 
-            runtime.requestSeek(SEEK_FRAME);
+            Timeline forwardTimeline = forwardPlayer.findTimeline();
+            Timeline timeline = player.findTimeline();
 
-            Assertions.assertEquals(1, restarts.size());
+            Assertions.assertNotNull(timeline);
+            Assertions.assertTrue(forwardTimeline == null || forwardTimeline.getSnapshotCount() == 0, "A forward-only player keeps no snapshot.");
 
-            ReplayRuntime restarted = restarts.getFirst();
-            ReplaySession session = restarted.getSession();
+            forward.requestSeek(SEEK_BACK_FRAME);
 
-            Assertions.assertNull(runtime.getPlayer());
-            Assertions.assertSame(player, restarted.getPlayer());
-            Assertions.assertSame(restarted.getGame().getEngineGame(), player.getSimulation().getGame());
-            Assertions.assertNotNull(session);
+            Assertions.assertFalse(forward.isSeeking());
+            Assertions.assertEquals(SEEK_BACK_FROM_FRAME, forwardSession.getLastCompletedFrame());
 
-            for (int loop = 0; loop < MAXIMUM_SEEK_LOOPS && restarted.isSeeking(); loop++) {
-                restarted.update(0, () -> true);
+            runtime.requestSeek(SEEK_BACK_FRAME);
+
+            Assertions.assertEquals(1, timeline.getRestoreCount());
+            Assertions.assertSame(game, runtime.getGame());
+            Assertions.assertSame(player, runtime.getPlayer());
+
+            for (int loop = 0; loop < MAXIMUM_SEEK_LOOPS && runtime.isSeeking(); loop++) {
+                runtime.update(0, () -> true);
             }
 
-            Assertions.assertFalse(restarted.isSeeking());
-            Assertions.assertNull(restarted.getFailure());
-            Assertions.assertEquals(SEEK_FRAME, session.getLastCompletedFrame());
-            Assertions.assertEquals(SEEK_BACK_FROM_FRAME, previous.getLastCompletedFrame(), "The runtime before keeps its game.");
+            Assertions.assertFalse(runtime.isSeeking());
+            Assertions.assertNull(runtime.getFailure());
+            Assertions.assertEquals(SEEK_BACK_FRAME, session.getLastCompletedFrame());
+
+            while (straightSession.getLastCompletedFrame() < SEEK_BACK_FRAME) {
+                Assertions.assertTrue(straight.runTick(), straight.getPhase());
+            }
+
+            Assertions.assertEquals(straight.getSimulation().getTick(), runtime.getSimulation().getTick());
+            Assertions.assertEquals(straight.getSimulation().getGame().computeStateHash(), runtime.getSimulation().getGame().computeStateHash());
         }
     }
 
