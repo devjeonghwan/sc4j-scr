@@ -269,11 +269,11 @@ final class IscriptImageCreationTest {
 
         Assertions.assertSame(gameData.getGrpFile(SHADOW_IMAGE), image.getGraphics());
 
-        long initialHash = game.computeStateHash();
+        long initialHash = game.getEngineGame().computeStateHash();
 
         Assertions.assertNull(game.getIscriptExecutor().createImage(sprite, null, MISSING_IMAGE_TYPE, 0, 0, 0, null, INSTRUCTION_LIMIT));
 
-        Assertions.assertEquals(initialHash, game.computeStateHash());
+        Assertions.assertEquals(initialHash, game.getEngineGame().computeStateHash());
         Assertions.assertEquals(0, game.getRandom().getTotalRandomCounts());
     }
 

@@ -370,7 +370,7 @@ final class AddedBuildingMorphTest {
         for (int frame = 0; playback.step(GameSpeed.FASTEST_DURATION, frame * GameSpeed.FASTEST_DURATION); frame++) {
             Assertions.assertNull(playback.getFailure());
 
-            hashes.add(game.computeStateHash());
+            hashes.add(game.getEngineGame().computeStateHash());
         }
 
         UnitAccounting accounting = game.getPlayerTable().requireUnitAccounting();

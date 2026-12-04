@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
 import org.fogofwarlabs.sc4j.engine.column.ColumnTable;
 import org.fogofwarlabs.sc4j.engine.column.IntColumn;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
@@ -495,14 +496,6 @@ public final class UnitAccounting {
         return race * PlayerTable.PLAYER_SLOTS + player;
     }
 
-    private static long mixHash(long hash, int value) {
-        hash ^= Integer.toUnsignedLong(value);
-        hash *= Game.STATE_HASH_PRIME;
-        hash ^= hash >>> Game.STATE_HASH_FOLD_SHIFT;
-
-        return hash;
-    }
-
     private final int @NotNull [] unitCounts;
     private final int @NotNull [] completedUnitCounts;
     private final int @NotNull [] producedUnitCounts;
@@ -734,73 +727,70 @@ public final class UnitAccounting {
 
 
     /**
-     * Mixes the represented counters into a deterministic domain-state hash.
+     * Mixes the represented counters into the hash, each as an unsigned {@code 32}-bit value.
      *
-     * @param hash the preceding hash
-     * @return the hash including accounting state
+     * @param hash the hash being computed
      */
-    public long computeStateHash(long hash) {
+    public void contributeStateHash(@NotNull StateHash hash) {
         for (int value : this.unitCounts) {
-            hash = mixHash(hash, value);
+            hash.mix(value);
         }
 
         for (int value : this.completedUnitCounts) {
-            hash = mixHash(hash, value);
+            hash.mix(value);
         }
 
         for (int value : this.producedUnitCounts) {
-            hash = mixHash(hash, value);
+            hash.mix(value);
         }
 
         for (int value : this.unitProductionScores) {
-            hash = mixHash(hash, value);
+            hash.mix(value);
         }
 
         for (int value : this.buildingCounts) {
-            hash = mixHash(hash, value);
+            hash.mix(value);
         }
 
         for (int value : this.completedBuildingCounts) {
-            hash = mixHash(hash, value);
+            hash.mix(value);
         }
 
         for (int value : this.producedBuildingCounts) {
-            hash = mixHash(hash, value);
+            hash.mix(value);
         }
 
         for (int value : this.buildingProductionScores) {
-            hash = mixHash(hash, value);
+            hash.mix(value);
         }
 
         for (int value : this.factoryCounts) {
-            hash = mixHash(hash, value);
+            hash.mix(value);
         }
 
         for (int value : this.completedFactoryCounts) {
-            hash = mixHash(hash, value);
+            hash.mix(value);
         }
 
         for (int value : this.supplyProvided) {
-            hash = mixHash(hash, value);
+            hash.mix(value);
         }
 
         for (int value : this.supplyUsed) {
-            hash = mixHash(hash, value);
+            hash.mix(value);
         }
 
         for (int value : this.supplyCaps) {
-            hash = mixHash(hash, value);
+            hash.mix(value);
         }
 
         for (int index = 0; index < PlayerUnitCounts.NATIVE_COUNT; index++) {
-            hash = mixHash(hash, this.typeCounts.getByNativeIndex(index));
+            hash.mix(this.typeCounts.getByNativeIndex(index));
         }
 
         for (int index = 0; index < PlayerUnitCounts.NATIVE_COUNT; index++) {
-            hash = mixHash(hash, this.completedTypeCounts.getByNativeIndex(index));
+            hash.mix(this.completedTypeCounts.getByNativeIndex(index));
         }
-
-        return hash;
     }
 
     /**

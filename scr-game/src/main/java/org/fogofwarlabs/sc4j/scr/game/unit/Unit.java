@@ -37,16 +37,16 @@ import java.util.Objects;
  * A {@link Unit} is one persistent slot of its {@link UnitPool}: the slot outlives the individual units, and a partial initialization keeps the
  * fields it does not touch. Width-specific setters retain the low BYTE or WORD; coordinates are signed and speeds use fixed-point integer arithmetic.
  * Allocation, generation and recycling belong to the owning {@link UnitPool}, over the engine unit pool of the game ({@link UnitPoolLayout})
- * whose slots are the units: the slot index is the entity index ({@link #getIndex()}) and the generation is kept by the pool. The vitals, the
- * order, combat, status, build, movement and cargo state, the spare fields, the links to other units, the scalar fields of the native union and
- * the status timers are columns of that pool ({@link UnitPool#getColumns()}): the holders {@link UnitVitals}, {@link UnitOrderState},
- * {@link UnitCombatState}, {@link UnitStatusState}, {@link UnitBuildState}, {@link UnitMovementState}, {@link UnitCargoState},
+ * whose slots are the units: the slot index is the entity index ({@link #getIndex()}) and the generation is kept by the pool. The unit type, the
+ * owner, the status and path collision flags, the vitals, the order, combat, status, build, movement and cargo state, the flingy motion, the spare
+ * fields, the links to other units, the scalar fields of the native union and the status timers are columns of that pool
+ * ({@link UnitPool#getColumns()}): the holders {@link UnitBaseState}, {@link UnitVitals}, {@link UnitOrderState}, {@link UnitCombatState},
+ * {@link UnitStatusState}, {@link UnitBuildState}, {@link UnitMovementState}, {@link UnitCargoState}, {@link FlingyMotion},
  * {@link UnitSpareState}, {@link UnitLinks} and {@link UnitStatusTimers} and the SC:R systems of the native union define them, and the local
  * interface bytes (the alert mark and the local event bytes) are local columns of the pool, which follow the local player
  * ({@link UnitInterfaceState}). The accessors read and write the columns; a link holds the slot index of the linked unit, so a unit links only
- * units of its own pool. The order type follows the primary order column ({@link #getOrderType()}). The unit type, the owner, the status and path
- * collision flags, the flingy motion ({@link #getFlingyMotion()}), the skin and the links to sprites, orders and the computer player's record are
- * fields of the unit.
+ * units of its own pool. The order type follows the primary order column ({@link #getOrderType()}). The skin and the links to sprites, orders and
+ * the computer player's record are fields of the unit.
  */
 public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit implements FlingyEntity {
     /**
@@ -222,15 +222,7 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
 
 
     private final @NotNull UnitPool pool;
-    private int unitId;
-    private int owner;
     private @Nullable Sprite sprite;
-
-    private int status;
-
-    private final @NotNull FlingyMotion flingyMotion;
-
-    private int pathCollisionFlags;
 
     private @Nullable ComputerUnitRecord computerRecord;
     /**
@@ -260,15 +252,7 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
         super(index);
 
         this.pool   = pool;
-        this.setUnitId(0);
-        this.setOwnerIndex(0);
         this.sprite = null;
-
-        this.status = 0;
-
-        this.flingyMotion = new FlingyMotion();
-
-        this.pathCollisionFlags = 0;
 
         this.computerRecord = null;
         this.skin           = 0;
@@ -300,7 +284,7 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
      * @return the native unit type WORD, the units.dat entry of the unit type or any value EUD wrote
      */
     public int getUnitId() {
-        return this.unitId;
+        return this.pool.getUnitTypes().get(this.getIndex());
     }
 
     /**
@@ -312,10 +296,12 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
      * @param value the unit type, truncated to a WORD
      */
     public void setUnitId(int value) {
-        this.unitId = value & WORD_MASK;
+        int unitId = value & WORD_MASK;
+
+        this.pool.getUnitTypes().set(this.getIndex(), unitId);
 
         if (this.isInGame()) {
-            this.pool.changeType(this, this.unitId);
+            this.pool.changeType(this, unitId);
         }
     }
 
@@ -323,7 +309,7 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
      * @return the native owner BYTE: the player slot of the owner, or any value EUD wrote
      */
     public int getOwnerIndex() {
-        return this.owner;
+        return this.pool.getOwners().get(this.getIndex());
     }
 
     /**
@@ -334,10 +320,12 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
      * @param value the owner player slot, truncated to a BYTE
      */
     public void setOwnerIndex(int value) {
-        this.owner = value & BYTE_MASK;
+        int owner = value & BYTE_MASK;
+
+        this.pool.getOwners().set(this.getIndex(), owner);
 
         if (this.isInGame()) {
-            this.pool.transferOwner(this, this.pool.getPlayer(this.owner));
+            this.pool.transferOwner(this, this.pool.getPlayer(owner));
         }
     }
 
@@ -484,11 +472,11 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
     }
 
     /**
-     * @return the flingy motion state of the unit
+     * @return the flingy motion columns of the entity's pool
      */
     @Override
     public @NotNull FlingyMotion getFlingyMotion() {
-        return this.flingyMotion;
+        return this.pool.getFlingyMotion();
     }
 
     /**
@@ -824,7 +812,7 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
      * @return the unit status flags ({@link UnitStatusFlags}), distinct from the CHK flags
      */
     public int getStatus() {
-        return this.status;
+        return this.pool.getStatuses().get(this.getIndex());
     }
 
     /**
@@ -837,7 +825,7 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
      * @param value the complete status flag word
      */
     public void setStatus(int value) {
-        this.status = value;
+        this.pool.getStatuses().set(this.getIndex(), value);
 
         boolean completed = (value & UnitStatusFlags.COMPLETED) != 0;
         UnitLifecycleState state = this.getLifecycleState();
@@ -1009,7 +997,7 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
     public void setFlingyType(int value) {
         this.pool.getFlingyTypes().set(this.getIndex(), value & WORD_MASK);
 
-        this.setMotionProfile(ScrNativeIds.flingyOf(this.getFlingyType()));
+        this.setMotionProfileEntry(this.getFlingyType());
     }
 
     /**
@@ -1130,7 +1118,7 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
      * @return the path collision flags byte
      */
     public int getPathCollisionFlags() {
-        return this.pathCollisionFlags;
+        return this.pool.getPathCollisionFlags().get(this.getIndex());
     }
 
     /**
@@ -1139,7 +1127,7 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
      * @param value the flags, truncated to a BYTE
      */
     public void setPathCollisionFlags(int value) {
-        this.pathCollisionFlags = value & BYTE_MASK;
+        this.pool.getPathCollisionFlags().set(this.getIndex(), value & BYTE_MASK);
     }
 
     /**
@@ -3465,8 +3453,8 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
         hash = STATE_HASH_MULTIPLIER * hash + this.pool.getPreviousPsiProviders().get(this.getIndex());
         hash = STATE_HASH_MULTIPLIER * hash + this.pool.getNextPsiProviders().get(this.getIndex());
         hash = STATE_HASH_MULTIPLIER * hash + (this.psiFieldSprite == null ? 0 : this.psiFieldSprite.getPoolIndex() + 1);
-        hash = STATE_HASH_MULTIPLIER * hash + this.unitId;
-        hash = STATE_HASH_MULTIPLIER * hash + this.owner;
+        hash = STATE_HASH_MULTIPLIER * hash + this.getUnitId();
+        hash = STATE_HASH_MULTIPLIER * hash + this.getOwnerIndex();
         hash = STATE_HASH_MULTIPLIER * hash + this.getPositionX();
         hash = STATE_HASH_MULTIPLIER * hash + this.getPositionY();
         hash = STATE_HASH_MULTIPLIER * hash + this.getHitPoints();
@@ -3486,7 +3474,7 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
         hash = STATE_HASH_MULTIPLIER * hash + this.getHeading();
         hash = STATE_HASH_MULTIPLIER * hash + this.getNextSpeed();
         hash = STATE_HASH_MULTIPLIER * hash + this.getOrderSignal();
-        hash = STATE_HASH_MULTIPLIER * hash + this.status;
+        hash = STATE_HASH_MULTIPLIER * hash + this.getStatus();
         hash = STATE_HASH_MULTIPLIER * hash + this.getSpeedIncreaseByte();
         hash = STATE_HASH_MULTIPLIER * hash + this.getSpeedDecreaseByte();
         hash = STATE_HASH_MULTIPLIER * hash + this.getMovementDirection();
@@ -3549,7 +3537,7 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
 
         hash = STATE_HASH_MULTIPLIER * hash + this.getMovementDestinationCountdown();
         hash = STATE_HASH_MULTIPLIER * hash + this.getPathRecalculationCountdown();
-        hash = STATE_HASH_MULTIPLIER * hash + this.pathCollisionFlags;
+        hash = STATE_HASH_MULTIPLIER * hash + this.getPathCollisionFlags();
         hash = STATE_HASH_MULTIPLIER * hash + this.getTerrainCollisionLeft();
         hash = STATE_HASH_MULTIPLIER * hash + this.getTerrainCollisionTop();
         hash = STATE_HASH_MULTIPLIER * hash + this.getTerrainCollisionRight();
@@ -3642,9 +3630,10 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
     }
 
     /**
-     * Zeroes the fields of the slot, as a saved game's unit reader clears the whole unit array before it restores the saved units.
-     * {@link UnitPool#clear()} resets the unit pool columns of the slot to their defaults, so a cleared slot also has no links to other units, no
-     * path ({@code -1}) and no local interface bytes.
+     * Zeroes the fields of the slot that are not unit pool columns, as a saved game's unit reader clears the whole unit array before it restores
+     * the saved units. {@link UnitPool#clear()} resets the unit pool columns of the slot to their defaults, so a cleared slot also has type,
+     * owner, status and path collision flags {@code 0}, no flingy motion, no links to other units, no path ({@code -1}) and no local interface
+     * bytes.
      */
     void clearStorage() {
         this.nukeDot        = null;
@@ -3656,17 +3645,9 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
         this.lastOrder  = null;
         this.firstOrder = null;
 
-        this.pathCollisionFlags = 0;
-
-        this.resetMotion();
-
-        this.status = 0;
-
         this.setPosition(0, 0);
 
         this.sprite = null;
-        this.setOwnerIndex(0);
-        this.setUnitId(0);
     }
 
     /**

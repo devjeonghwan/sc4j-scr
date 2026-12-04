@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.session;
 
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
@@ -203,7 +204,11 @@ final class LiveGameReplayTest {
 
         Assertions.assertNotNull(accounting);
 
-        hash = accounting.computeStateHash(hash);
+        StateHash accountingHash = new StateHash();
+
+        accounting.contributeStateHash(accountingHash);
+
+        hash = hash * SIMULATION_HASH_MULTIPLIER + accountingHash.getValue();
 
         ProductionStatistics statistics = state.getPlayerTable().getProductionStatistics();
 
@@ -275,10 +280,14 @@ final class LiveGameReplayTest {
 
         Assertions.assertNotNull(accounting);
 
-        text.append(accounting.computeStateHash(0));
+        StateHash accountingHash = new StateHash();
+
+        accounting.contributeStateHash(accountingHash);
+
+        text.append(accountingHash.getValue());
         text.append(" reg=");
 
-        UnitRegistry registry = state.getUnitSystem().getUnitRegistry();
+        UnitRegistry registry = state.getUnitRegistrySystem().getRegistry();
 
         Assertions.assertNotNull(registry);
 

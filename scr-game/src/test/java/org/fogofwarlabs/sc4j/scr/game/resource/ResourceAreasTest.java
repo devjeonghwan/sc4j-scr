@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.resource;
 
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
@@ -19,6 +20,7 @@ import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.game.terrain.TerrainContours;
 import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
 import org.fogofwarlabs.sc4j.scr.game.test.RunningGameScenario;
+import org.fogofwarlabs.sc4j.scr.game.test.SystemSnapshotScenario;
 import org.fogofwarlabs.sc4j.scr.game.unit.*;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -31,8 +33,8 @@ import java.nio.file.Files;
 import java.util.Arrays;
 
 /**
- * Checks how the periodic resource-area update marks the areas that buildings occupy, and that the area tables of an initialized replay map ignore
- * the capture padding and reject out-of-bounds updates.
+ * Checks how the periodic resource-area update marks the areas that buildings occupy, the copy of the areas through the state snapshot, and that
+ * the area tables of an initialized replay map ignore the capture padding and reject out-of-bounds updates.
  */
 @RequiresInstallation
 final class ResourceAreasTest {
@@ -150,6 +152,14 @@ final class ResourceAreasTest {
         areas.initialize(startPositions, playerTypes);
     }
 
+    private static long computeStateHash(@NotNull ResourceAreas areas) {
+        StateHash hash = new StateHash();
+
+        areas.contributeStateHash(hash);
+
+        return hash.getValue();
+    }
+
 
     @Test
     void update_should_mark_at_most_one_unoccupied_area_per_building() throws Exception {
@@ -169,6 +179,34 @@ final class ResourceAreasTest {
             Assertions.assertEquals(OCCUPIED_FLAG, areas.getOccupancyFlags(1), "area 1");
             Assertions.assertEquals(OCCUPIED_FLAG, areas.getOccupancyFlags(2), "area 2");
             Assertions.assertEquals(0, areas.getOccupancyFlags(3), "area 3");
+        }
+    }
+
+    @Test
+    void snapshot_copies_the_resource_areas_into_the_installed_areas_of_another_game() throws Exception {
+        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+            TerrainTileset terrain = MineralSearchScenario.createWalkableTileset();
+            Game sourceGame = createGame(gameData, terrain);
+            Game targetGame = createGame(gameData, terrain);
+            Game emptyGame = createGame(gameData, terrain);
+            ResourceAreas source = new ResourceAreas(sourceGame, terrain);
+            ResourceAreas target = new ResourceAreas(targetGame, terrain);
+
+            placeUnit(sourceGame, ScrUnitIds.TERRAN_COMMAND_CENTER, BUILDING_VERTICAL_POSITIONS[0]);
+            initializeAreas(source);
+            source.update();
+            sourceGame.setResourceAreas(source);
+            targetGame.setResourceAreas(target);
+
+            ScrResourceAreaSystem sourceSystem = sourceGame.getEngineGame().getSystem(ScrResourceAreaSystem.KEY);
+            ScrResourceAreaSystem emptySystem = emptyGame.getEngineGame().getSystem(ScrResourceAreaSystem.KEY);
+
+            SystemSnapshotScenario.copySnapshot(sourceSystem, targetGame.getEngineGame().getSystem(ScrResourceAreaSystem.KEY));
+
+            Assertions.assertEquals(AREA_HORIZONTAL_POSITIONS.length, target.getAreaCount());
+            Assertions.assertEquals(OCCUPIED_FLAG, target.getOccupancyFlags(1));
+            Assertions.assertEquals(computeStateHash(source), computeStateHash(target));
+            Assertions.assertThrows(IOException.class, () -> SystemSnapshotScenario.copySnapshot(sourceSystem, emptySystem));
         }
     }
 

@@ -76,14 +76,14 @@ final class ReplayCommandIssuerTest {
         state.getPlayerTable().setPlayer(1, new Player(HIGH_BIT_COMMAND_PLAYER_INDEX, ISSUER, PlayerTypes.NONE, 0, 0));
         state.getPlayerTable().setPlayer(2, new Player(3, ISSUER, PlayerTypes.HUMAN, 1, 0));
 
-        long previousHash = state.computeStateHash();
+        long previousHash = state.getEngineGame().computeStateHash();
 
         ReplayCommandIssuer issuer = ReplayCommandIssuer.resolve(state, ISSUER);
 
         Assertions.assertEquals(ReplayCommandIssuer.Status.RESOLVED, issuer.getStatus());
         Assertions.assertEquals(1, issuer.getRecordIndex());
         Assertions.assertEquals(HIGH_BIT_COMMAND_PLAYER_INDEX, issuer.getCommandPlayerIndex());
-        Assertions.assertEquals(previousHash, state.computeStateHash());
+        Assertions.assertEquals(previousHash, state.getEngineGame().computeStateHash());
     }
 
     @Test

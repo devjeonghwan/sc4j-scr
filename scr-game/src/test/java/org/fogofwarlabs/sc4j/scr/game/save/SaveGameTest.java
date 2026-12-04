@@ -989,7 +989,7 @@ final class SaveGameTest {
             int mismatch = -1;
 
             while (SaveGameRoundTripScenario.stepFrame(simulated) & SaveGameRoundTripScenario.stepFrame(loaded)) {
-                if (simulated.getGame().computeStateHash() != loaded.getGame().computeStateHash()) {
+                if (simulated.getGame().getEngineGame().computeStateHash() != loaded.getGame().getEngineGame().computeStateHash()) {
                     mismatch = simulated.getGame().getCurrentFrame();
 
                     break;

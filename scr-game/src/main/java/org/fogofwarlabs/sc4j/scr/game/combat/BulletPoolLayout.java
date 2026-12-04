@@ -7,15 +7,15 @@ import org.fogofwarlabs.sc4j.engine.entity.pool.PoolGrowth;
 import org.fogofwarlabs.sc4j.engine.entity.pool.SlotPolicy;
 import org.fogofwarlabs.sc4j.engine.game.PoolLayout;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemContext;
+import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMotion;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.jetbrains.annotations.NotNull;
-
-import java.util.List;
 
 /**
  * Lays out the engine projectile pool of each SC:R game ({@link Projectile#KIND}): its slots are the game's bullets
  * ({@link ProjectilePhase.Bullet}), zero-based as the native bullet table, and its slot policy keeps the native bullet lists
- * ({@link BulletSlotPolicy}). The pool starts empty and grows only when asked: to the bullet limit when the game's projectile storage is
+ * ({@link BulletSlotPolicy}); it holds the flingy motion columns of the bullets ({@link FlingyMotion#COLUMNS}), which the game declares for
+ * the kind. The pool starts empty and grows only when asked: to the bullet limit when the game's projectile storage is
  * created ({@link ProjectilePhase.Context}), and by the entries the EUD emulation adds to the free list. The created allocator goes to the
  * game ({@link Game#setBulletAllocator}).
  */
@@ -31,12 +31,13 @@ public final class BulletPoolLayout implements PoolLayout<Projectile> {
     private static final int INDEX_BASE = 0;
 
     /**
-     * Creates the allocator of a projectile storage outside an engine game: an empty pool of this layout's factory, policy and growth.
+     * Creates the allocator of a projectile storage outside an engine game: an empty pool of this layout's factory, policy and growth, with the
+     * flingy motion columns.
      *
      * @return the created {@link EntityAllocator} instance
      */
     static @NotNull EntityAllocator<Projectile> createAllocator() {
-        return new EntityAllocator<>(0, INDEX_BASE, ProjectilePhase.Bullet::new, new BulletSlotPolicy(), PoolGrowth.ON_REQUEST, List.of());
+        return new EntityAllocator<>(0, INDEX_BASE, ProjectilePhase.Bullet::new, new BulletSlotPolicy(), PoolGrowth.ON_REQUEST, FlingyMotion.COLUMNS);
     }
 
     private BulletPoolLayout() {

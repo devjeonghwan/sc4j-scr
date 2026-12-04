@@ -283,13 +283,13 @@ public final class ReplayStartup {
         this.projectiles = bulletAllocator == null ? new ProjectilePhase.Context(bulletLimit) : new ProjectilePhase.Context(bulletAllocator, bulletLimit);
         this.projectiles.initializeEmptyLists();
 
-        this.game.getUnitSystem().requireUnitRegistry().populateReplayOwners(this.game, initialization.getFrameTiming().getFrameDuration());
+        this.game.getUnitRegistrySystem().requireRegistry().populateReplayOwners(this.game, initialization.getFrameTiming().getFrameDuration());
 
         ObserverOverlay observer = gameData.loadObserverOverlay();
 
-        this.game.getUnitSystem().requireUnitRegistry().bindReplaySubscriber(observer.getRecordIdentifier(),
-                                                                             observer.getRecordType(),
-                                                                             observer.getBindingRuntimeFlags());
+        this.game.getUnitRegistrySystem().requireRegistry().bindReplaySubscriber(observer.getRecordIdentifier(),
+                                                                                 observer.getRecordType(),
+                                                                                 observer.getBindingRuntimeFlags());
 
         ProductionStatistics statistics = this.game.getPlayerTable().requireProductionStatistics();
 

@@ -198,7 +198,7 @@ final class ReplayRuntimeTest {
 
             if (completed % CHECKPOINT_FRAME_INTERVAL == 0 || sessionAfterStep.isFinished()) {
                 checkpoints.add(completed + " " + runtime.getGame().getRandom().getState() + "/" +
-                                runtime.getGame().getRandom().getTotalRandomCounts() + " " + runtime.getGame().computeStateHash());
+                                runtime.getGame().getRandom().getTotalRandomCounts() + " " + runtime.getGame().getEngineGame().computeStateHash());
             }
         }
 
@@ -314,11 +314,11 @@ final class ReplayRuntimeTest {
             Assertions.assertFalse(state.hasInitializedWorldState());
             Assertions.assertNull(runtime.getSession());
 
-            long interruptedHash = state.computeStateHash();
+            long interruptedHash = state.getEngineGame().computeStateHash();
 
             Assertions.assertThrows(IllegalStateException.class, () -> runtime.start(0, STARTUP_HOST_TICK + 1));
             Assertions.assertThrows(IllegalStateException.class, () -> runtime.step(0, STARTUP_HOST_TICK + 1));
-            Assertions.assertEquals(interruptedHash, state.computeStateHash());
+            Assertions.assertEquals(interruptedHash, state.getEngineGame().computeStateHash());
         }
     }
 

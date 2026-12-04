@@ -451,7 +451,7 @@ final class UnitCompletionTest {
 
             Assertions.assertNotNull(registryPool);
 
-            game.getUnitSystem().setUnitRegistry(new UnitRegistry(registryPool));
+            game.getUnitRegistrySystem().setRegistry(new UnitRegistry(registryPool));
 
             Assertions.assertNotNull(gameData);
 
@@ -531,7 +531,7 @@ final class UnitCompletionTest {
 
             Assertions.assertNotNull(pool);
 
-            game.getUnitSystem().setUnitRegistry(new UnitRegistry(pool));
+            game.getUnitRegistrySystem().setRegistry(new UnitRegistry(pool));
 
             Assertions.assertNotNull(gameData);
 
@@ -618,7 +618,7 @@ final class UnitCompletionTest {
 
             Assertions.assertNotNull(pool);
 
-            game.getUnitSystem().setUnitRegistry(new UnitRegistry(pool));
+            game.getUnitRegistrySystem().setRegistry(new UnitRegistry(pool));
             game.setFoliage(gameData.createFoliage(MAP_DIMENSION, 0));
             game.getPathSystem().setTerrainContours(TerrainContours.create(map, terrain));
             game.setUnitStrengthTable(new UnitStrengthTable(gameData.getUnitTypes(), gameData.getWeaponTypes()));

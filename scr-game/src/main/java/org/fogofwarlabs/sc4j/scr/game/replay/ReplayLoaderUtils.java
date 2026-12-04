@@ -395,7 +395,7 @@ public final class ReplayLoaderUtils {
         game.getUnitSystem().requireUnitSpatialIndex().initializeFlyingUnits();
 
         if (context.isRegistryPresent()) {
-            game.getUnitSystem().setUnitRegistry(new UnitRegistry(game.getUnitSystem().requireUnitPool()));
+            game.getUnitRegistrySystem().setRegistry(new UnitRegistry(game.getUnitSystem().requireUnitPool()));
         }
 
         // A game started from a saved game reads its contours with the pathing part; its terrain may be the one EUD

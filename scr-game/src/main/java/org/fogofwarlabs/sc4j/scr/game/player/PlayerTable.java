@@ -2,6 +2,10 @@ package org.fogofwarlabs.sc4j.scr.game.player;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
+import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
+import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -16,8 +20,16 @@ import java.util.List;
  * <p>
  * The tables other than the slots and start locations are installed by world initialization and stay {@code null} until then. The class also owns the
  * player slot numbers every game package uses.
+ * <p>
+ * The SC:R game creates its player table with itself, and the engine game registers that instance under {@link #KEY}, so the engine state hash
+ * mixes the per-player state through this system.
  */
-public final class PlayerTable {
+public final class PlayerTable implements GameSystem, StateHashContributor {
+    /**
+     * The key of the player table of an SC:R game.
+     */
+    public static final @NotNull SystemKey<PlayerTable> KEY = SystemKey.of("scr-players", PlayerTable.class);
+
     /**
      * The number of player slots, including the unused and the neutral slots.
      */
@@ -225,11 +237,14 @@ public final class PlayerTable {
     }
 
     /**
+     * Resolves what this system uses from the game. Called once, after every system exists.
+     * <p>
      * Binds the engine game of the table: the engine relations ({@link Game#getRelations()}) mirror the player relations, those installed now and
-     * those installed later ({@link #setPlayerRelations}). The SC:R game calls this when it attaches to its engine game.
+     * those installed later ({@link #setPlayerRelations}).
      *
-     * @param game the engine game
+     * @param game the game
      */
+    @Override
     public void attach(@NotNull Game game) {
         this.engineGame = game;
 
@@ -503,6 +518,73 @@ public final class PlayerTable {
         }
 
         return this.playerColorRows;
+    }
+
+    /**
+     * Mixes this part of the simulation state into the hash.
+     * <p>
+     * Mixes whether the player relations are installed, their state ({@link PlayerRelations#computeStateHash}), then for the upgrades, the unit
+     * accounting and the production statistics whether each is installed and its state, then the hashed values of every player slot ({@code -1}
+     * for an empty one) and the owner and position of every start location.
+     *
+     * @param hash the hash being computed
+     */
+    @Override
+    public void contributeStateHash(@NotNull StateHash hash) {
+        PlayerRelations relations = this.playerRelations;
+
+        hash.mixBoolean(relations != null);
+
+        if (relations != null) {
+            hash.mix(relations.computeStateHash(0));
+        }
+
+        PlayerUpgrades upgrades = this.playerUpgrades;
+
+        hash.mixBoolean(upgrades != null);
+
+        if (upgrades != null) {
+            hash.mix(upgrades.computeStateHash(0));
+        }
+
+        UnitAccounting accounting = this.unitAccounting;
+
+        hash.mixBoolean(accounting != null);
+
+        if (accounting != null) {
+            accounting.contributeStateHash(hash);
+        }
+
+        ProductionStatistics statistics = this.productionStatistics;
+
+        hash.mixBoolean(statistics != null);
+
+        if (statistics != null) {
+            hash.mix(statistics.computeStateHash(0));
+        }
+
+        for (Player player : this.players) {
+            if (player == null) {
+                hash.mix(-1);
+            } else {
+                hash.mix(player.getCommandPlayerIndex());
+                hash.mix(player.getId());
+                hash.mix(player.getType());
+                hash.mix(player.getRace());
+                hash.mix(player.getTeam());
+                hash.mix(player.getVictoryState());
+                hash.mix(player.getMinerals());
+                hash.mix(player.getGatheredMinerals());
+                hash.mix(player.getGatheredGas());
+                hash.mix(player.getGas());
+            }
+        }
+
+        for (StartLocation startLocation : this.startLocations) {
+            hash.mix(startLocation.getOwner());
+            hash.mix(startLocation.getX());
+            hash.mix(startLocation.getY());
+        }
     }
 
     /**

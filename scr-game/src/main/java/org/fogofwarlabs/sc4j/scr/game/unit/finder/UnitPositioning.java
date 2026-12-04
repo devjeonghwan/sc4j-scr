@@ -14,6 +14,7 @@ import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.terrain.*;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitInitializer;
+import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitStatusFlags;
 import org.jetbrains.annotations.NotNull;
 
@@ -545,7 +546,7 @@ public final class UnitPositioning {
      * Finds the position the free-position search gives a new unit of a type placed at a point: the search of
      * {@link #find(Unit, int, int, int[])} for a unit of the type with the state its initialization gives it
      * ({@link UnitInitializer#prepareStandIn}), whose position has to share the terrain component of the point. The search leaves no command
-     * error.
+     * error and resets the stand-in unit when it ends ({@link UnitPool#resetStandInUnit()}).
      *
      * @param unitType  the unit type
      * @param positionX the requested horizontal WORD coordinate
@@ -557,18 +558,23 @@ public final class UnitPositioning {
      * @throws UnsupportedOperationException if required placement storage is unavailable or the search repeats its steps
      */
     public boolean findPlacement(int unitType, int positionX, int positionY, int @NotNull [] result) {
-        Unit standIn = this.game.getUnitSystem().requireUnitPool().getStandInUnit();
+        UnitPool pool = this.game.getUnitSystem().requireUnitPool();
+        Unit standIn = pool.getStandInUnit();
 
         UnitInitializer.prepareStandIn(this.game.requireGameData().getUnitTypes(), standIn, unitType);
 
-        return this.search(standIn,
-                           positionX, positionY,
-                           (short) (positionX - DEFAULT_SEARCH_HALF_SIZE), (short) (positionY - DEFAULT_SEARCH_HALF_SIZE),
-                           (short) (positionX + (DEFAULT_SEARCH_HALF_SIZE - 1)), (short) (positionY + (DEFAULT_SEARCH_HALF_SIZE - 1)),
-                           false,
-                           true, positionX, positionY,
-                           false,
-                           result);
+        try {
+            return this.search(standIn,
+                               positionX, positionY,
+                               (short) (positionX - DEFAULT_SEARCH_HALF_SIZE), (short) (positionY - DEFAULT_SEARCH_HALF_SIZE),
+                               (short) (positionX + (DEFAULT_SEARCH_HALF_SIZE - 1)), (short) (positionY + (DEFAULT_SEARCH_HALF_SIZE - 1)),
+                               false,
+                               true, positionX, positionY,
+                               false,
+                               result);
+        } finally {
+            pool.resetStandInUnit();
+        }
     }
 
     /**

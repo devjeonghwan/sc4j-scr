@@ -479,11 +479,11 @@ final class ReplaySessionTest {
                                                   replay,
                                                   (currentState, command) -> Assertions.fail("Unready world dispatched."),
                                                   createFrameRunner(state));
-        long before = state.computeStateHash();
+        long before = state.getEngineGame().computeStateHash();
 
         Assertions.assertThrows(UnsupportedOperationException.class, () -> this.step(session, GameSpeed.FASTEST_DURATION));
         Assertions.assertEquals(0, session.getNextCommandIndex());
-        Assertions.assertEquals(before, state.computeStateHash());
+        Assertions.assertEquals(before, state.getEngineGame().computeStateHash());
     }
 
     @Test
@@ -514,10 +514,10 @@ final class ReplaySessionTest {
         Assertions.assertNotNull(statisticsAfterFrameFailure);
         Assertions.assertEquals(2, statisticsAfterFrameFailure.getSampleCount());
 
-        long interruptedHash = state.computeStateHash();
+        long interruptedHash = state.getEngineGame().computeStateHash();
 
         Assertions.assertThrows(IllegalStateException.class, () -> this.step(session, GameSpeed.FASTEST_DURATION));
-        Assertions.assertEquals(interruptedHash, state.computeStateHash());
+        Assertions.assertEquals(interruptedHash, state.getEngineGame().computeStateHash());
     }
 
     @Test
@@ -552,10 +552,10 @@ final class ReplaySessionTest {
         Assertions.assertNotNull(statisticsAfterCommandFailure);
         Assertions.assertEquals(1, statisticsAfterCommandFailure.getSampleCount());
 
-        long failedHash = state.computeStateHash();
+        long failedHash = state.getEngineGame().computeStateHash();
 
         Assertions.assertThrows(IllegalStateException.class, () -> this.step(session, GameSpeed.FASTEST_DURATION));
-        Assertions.assertEquals(failedHash, state.computeStateHash());
+        Assertions.assertEquals(failedHash, state.getEngineGame().computeStateHash());
         Assertions.assertEquals(List.of(replay.getCommands().get(0), replay.getCommands().get(1)), attempts);
     }
 

@@ -19,6 +19,7 @@ import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.ability.UnitBuildingFlight;
 import org.fogofwarlabs.sc4j.scr.game.ability.UnitHangar;
 import org.fogofwarlabs.sc4j.scr.game.ability.UnitNuclear;
+import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMotion;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.production.LarvaSpawner;
 import org.fogofwarlabs.sc4j.scr.game.production.UnitAddons;
@@ -43,10 +44,11 @@ import java.util.stream.Stream;
  * The slots, their allocation flags, generations and the free list are the engine unit pool of the game
  * ({@link org.fogofwarlabs.sc4j.engine.entity.Unit#KIND}, laid out by {@link UnitPoolLayout}), or outside a game an {@link EntityPool} of its own,
  * with the native slot policy ({@link UnitSlotPolicy}); this pool adds the native owner, creation, dead and map-revealer lists and the creation
- * metadata, and keeps the native checks of every operation. The vitals, the order, combat, status, build, movement and cargo state, the spare
- * fields and the links to other units of a unit are columns of the entity pool ({@link UnitVitals#COLUMNS}, {@link UnitOrderState#COLUMNS},
- * {@link UnitCombatState#COLUMNS}, {@link UnitStatusState#COLUMNS}, {@link UnitBuildState#COLUMNS}, {@link UnitMovementState#COLUMNS},
- * {@link UnitCargoState#COLUMNS}, {@link UnitSpareState#COLUMNS} and {@link UnitLinks#COLUMNS}, a link as the slot index of the linked unit), and
+ * metadata, and keeps the native checks of every operation. The type, owner, status and path collision flags, the vitals, the order, combat,
+ * status, build, movement and cargo state, the flingy motion, the spare fields and the links to other units of a unit are columns of the entity
+ * pool ({@link UnitBaseState#COLUMNS}, {@link UnitVitals#COLUMNS}, {@link UnitOrderState#COLUMNS}, {@link UnitCombatState#COLUMNS},
+ * {@link UnitStatusState#COLUMNS}, {@link UnitBuildState#COLUMNS}, {@link UnitMovementState#COLUMNS}, {@link UnitCargoState#COLUMNS},
+ * {@link FlingyMotion#COLUMNS}, {@link UnitSpareState#COLUMNS} and {@link UnitLinks#COLUMNS}, a link as the slot index of the linked unit), and
  * so are the scalar unit fields of the native union, registered by their SC:R systems
  * ({@link LarvaSpawner#COLUMNS}, {@link UnitHarvesting#RESOURCE_COLUMNS}, {@link UnitResearch#RESEARCH_COLUMNS}, {@link UnitAddons#ADDON_COLUMNS},
  * {@link UnitBuildingFlight#LANDING_COLUMNS}, {@link UnitHarvesting#WORKER_COLUMNS}, {@link UnitTerranConstruction#REPAIR_COLUMNS},
@@ -54,6 +56,10 @@ import java.util.stream.Stream;
  * ({@link UnitStatusTimers#COLUMNS}). The local interface bytes, which follow the local player, are local columns of the entity pool
  * ({@link UnitInterfaceState#COLUMNS}), which it leaves out of its state hash and its snapshot. {@link Unit} reads and writes the columns through its
  * accessors.
+ * <p>
+ * The engine pool has one slot more than the unit slots ({@link #getEngineCapacity(int)}): the last slot holds the stand-in unit
+ * ({@link #getStandInUnit()}), which the pool never allocates, lists or indexes. Outside a query that uses it, the stand-in slot holds the column
+ * defaults ({@link #resetStandInUnit()}), so the state hash and the snapshot of the engine pool see the same values in every game.
  * <p>
  * In a game with game data the units also live in the engine unit lifecycle ({@link #setLifecycle}): a committed unit whose type WORD has a
  * content type, a units.dat entry or a unit type added after them, is announced with that type and the player of its owner BYTE
@@ -89,12 +95,14 @@ public final class UnitPool {
     private static final int GENERATION_BYTE_MASK = 0xFF;
 
     /**
-     * The unit pool columns, in registration order: the vitals, the order, combat, status, build, movement and cargo state, the spare fields, the
-     * links to other units, the columns of the native union, the status timers, then the local interface bytes.
+     * The unit pool columns, in registration order: the base state (type, owner, status and path collision flags), the vitals, the order, combat,
+     * status, build, movement and cargo state, the flingy motion, the spare fields, the links to other units, the columns of the native union,
+     * the status timers, then the local interface bytes.
      */
     private static final @NotNull List<@NotNull ColumnKey<?>> COLUMNS = Stream.of(
+            UnitBaseState.COLUMNS,
             UnitVitals.COLUMNS, UnitOrderState.COLUMNS, UnitCombatState.COLUMNS, UnitStatusState.COLUMNS, UnitBuildState.COLUMNS,
-            UnitMovementState.COLUMNS, UnitCargoState.COLUMNS, UnitSpareState.COLUMNS,
+            UnitMovementState.COLUMNS, UnitCargoState.COLUMNS, FlingyMotion.COLUMNS, UnitSpareState.COLUMNS,
             UnitLinks.COLUMNS,
             LarvaSpawner.COLUMNS,
             UnitHarvesting.RESOURCE_COLUMNS,
@@ -155,6 +163,12 @@ public final class UnitPool {
         private final @NotNull EntityAllocator<org.fogofwarlabs.sc4j.engine.entity.Unit> allocator;
         private final @NotNull EntityPool<org.fogofwarlabs.sc4j.engine.entity.Unit> pool;
         private final @NotNull SlotList freeSlots;
+
+        private final @NotNull IntColumn unitTypes;
+        private final @NotNull IntColumn owners;
+        private final @NotNull IntColumn statuses;
+        private final @NotNull IntColumn pathCollisionFlags;
+        private final @NotNull FlingyMotion flingyMotion;
 
         private final @NotNull IntColumn hitPoints;
         private final @NotNull IntColumn shieldPoints;
@@ -319,6 +333,12 @@ public final class UnitPool {
             this.allocator = allocator;
             this.pool      = allocator.getPool();
             this.freeSlots = freeSlots;
+
+            this.unitTypes          = this.pool.getColumn(UnitBaseState.UNIT_TYPE_COLUMN);
+            this.owners             = this.pool.getColumn(UnitBaseState.OWNER_COLUMN);
+            this.statuses           = this.pool.getColumn(UnitBaseState.STATUS_COLUMN);
+            this.pathCollisionFlags = this.pool.getColumn(UnitBaseState.PATH_COLLISION_FLAGS_COLUMN);
+            this.flingyMotion       = new FlingyMotion(this.pool);
 
             this.hitPoints                = this.pool.getColumn(UnitVitals.HIT_POINTS_COLUMN);
             this.shieldPoints             = this.pool.getColumn(UnitVitals.SHIELD_POINTS_COLUMN);
@@ -488,6 +508,16 @@ public final class UnitPool {
     }
 
     /**
+     * Returns the capacity of the engine unit pool of a unit pool: its unit slots and the slot of the stand-in unit ({@link #getStandInUnit()}).
+     *
+     * @param slotCapacity the unit slots
+     * @return the engine pool capacity, {@code slotCapacity + 1}
+     */
+    public static int getEngineCapacity(int slotCapacity) {
+        return slotCapacity + 1;
+    }
+
+    /**
      * The slots of the engine pool ({@link #bind}); a native capacity below it leaves the slots above the native capacity outside the free list.
      */
     private final int slotCapacity;
@@ -517,10 +547,6 @@ public final class UnitPool {
      */
     private int retiredCount;
     private final int @NotNull [] creationTags;
-    /**
-     * The unit outside the slots that stands in for a unit of a type that does not exist yet ({@link #getStandInUnit()}).
-     */
-    private @NotNull Unit standInUnit;
 
     private final int @NotNull [] firstOwnerIndices;
     private final int @NotNull [] previousOwnerIndices;
@@ -551,14 +577,14 @@ public final class UnitPool {
     public UnitPool(int capacity) {
         this(capacity, capacity);
 
-        this.bind(new EntityAllocator<>(capacity, this.createFactory(), this.slotPolicy, COLUMNS));
+        this.bind(new EntityAllocator<>(getEngineCapacity(capacity), this.createFactory(), this.slotPolicy, COLUMNS));
     }
 
     /**
      * Creates a {@link UnitPool} instance for an engine unit pool that does not exist yet: the pool's factory ({@link #createFactory()}) and
      * slot policy ({@link #getSlotPolicy()}) create its slots, then the pool is bound to its allocator ({@link #bind}).
      *
-     * @param slotCapacity the capacity of the engine unit pool
+     * @param slotCapacity the unit slots of the engine unit pool, which has one slot more for the stand-in unit
      * @param capacity     the native capacity, at most the slot capacity
      * @throws IllegalArgumentException if a capacity is outside the supported {@code 0..8191} range or the native capacity exceeds the slot
      *                                  capacity
@@ -578,7 +604,6 @@ public final class UnitPool {
         this.unitTypes    = null;
         this.retiredCount = 0;
         this.creationTags = new int[slotCapacity + 1];
-        this.standInUnit  = new Unit(this, capacity + 1);
 
         this.firstOwnerIndices    = new int[PlayerTable.PLAYER_SLOTS];
         this.previousOwnerIndices = new int[slotCapacity + 1];
@@ -615,35 +640,33 @@ public final class UnitPool {
     }
 
     /**
-     * Binds this pool to the allocator of its slots, created with this pool's factory and slot policy. A native capacity below the slot
-     * capacity starts its free list over ({@link #establishCapacity}).
+     * Binds this pool to the allocator of its slots, created with this pool's factory and slot policy. The free list starts over with the
+     * native capacity ({@link #establishCapacity}), which leaves the stand-in slot outside it.
      *
      * @param allocator the allocator, whose pool holds the unit pool columns ({@link #getColumns()})
      * @throws IllegalStateException    if the pool is already bound
-     * @throws IllegalArgumentException if the allocator has another capacity than the slot capacity or lacks a unit pool column
+     * @throws IllegalArgumentException if the allocator's capacity is not the engine capacity of the slots or it lacks a unit pool column
      */
     void bind(@NotNull EntityAllocator<org.fogofwarlabs.sc4j.engine.entity.Unit> allocator) {
         if (this.slots != null) {
             throw Exceptions.newIllegalStateException("The unit pool is already bound to its slots.");
         }
 
-        if (allocator.getPool().getCapacity() != this.slotCapacity) {
+        if (allocator.getPool().getCapacity() != getEngineCapacity(this.slotCapacity)) {
             throw Exceptions.newIllegalArgumentException("The unit slots hold {0} units, not {1}.", allocator.getPool().getCapacity(),
-                                                         this.slotCapacity);
+                                                         getEngineCapacity(this.slotCapacity));
         }
 
         Slots bound = new Slots(allocator, this.slotPolicy.getFreeSlots());
 
         this.slots = bound;
 
-        if (this.capacity != this.slotCapacity) {
-            this.relinkFreeSlots(bound);
-        }
+        this.relinkFreeSlots(bound);
     }
 
     /**
      * Establishes the native capacity of a pool before any of its slots is used: the free list starts over as
-     * {@code 1, capacity, capacity - 1, ..., 2}, the slots above the capacity stay outside it and the stand-in unit follows the last slot.
+     * {@code 1, capacity, capacity - 1, ..., 2} and the slots above the capacity stay outside it.
      *
      * @param capacity the native capacity, at most the slot capacity
      * @throws IllegalArgumentException if the capacity is negative or exceeds the slot capacity
@@ -660,8 +683,7 @@ public final class UnitPool {
             throw Exceptions.newIllegalStateException("The native unit capacity is established before any unit is allocated.");
         }
 
-        this.capacity    = capacity;
-        this.standInUnit = new Unit(this, capacity + 1);
+        this.capacity = capacity;
 
         if (bound != null) {
             this.relinkFreeSlots(bound);
@@ -669,7 +691,7 @@ public final class UnitPool {
     }
 
     private void relinkFreeSlots(@NotNull Slots bound) {
-        for (int poolIndex = 1; poolIndex <= this.slotCapacity; poolIndex++) {
+        for (int poolIndex = 1; poolIndex <= getEngineCapacity(this.slotCapacity); poolIndex++) {
             bound.freeSlots.setNext(poolIndex, SlotList.NONE);
             bound.freeSlots.setPrevious(poolIndex, SlotList.NONE);
         }
@@ -747,13 +769,29 @@ public final class UnitPool {
     }
 
     /**
-     * Returns the unit of this pool outside its slots, with the index after the last slot: the pool never allocates, lists or indexes it, and it
-     * has no sprite. A query that needs a unit of a type that does not exist yet gives it that type ({@link UnitInitializer#prepareStandIn}).
+     * Returns the unit of the engine pool's last slot, after the unit slots: the pool never allocates, lists or indexes it, and it has no
+     * sprite. A query that needs a unit of a type that does not exist yet gives it that type ({@link UnitInitializer#prepareStandIn}) and resets
+     * it when it ends ({@link #resetStandInUnit()}).
      *
      * @return the stand-in unit, the same instance for the pool's lifetime
+     * @throws IllegalStateException if the pool is not bound to its slots
      */
     public @NotNull Unit getStandInUnit() {
-        return this.standInUnit;
+        return this.getSlot(getEngineCapacity(this.slotCapacity));
+    }
+
+    /**
+     * Resets every column of the stand-in unit's slot ({@link #getStandInUnit()}) to its default.
+     *
+     * @throws IllegalStateException if the pool is not bound to its slots
+     */
+    public void resetStandInUnit() {
+        ColumnTable columns = this.requireSlots().pool.getColumns();
+        int standInIndex = getEngineCapacity(this.slotCapacity);
+
+        for (int columnIndex = 0; columnIndex < columns.getCount(); columnIndex++) {
+            columns.getColumn(columnIndex).reset(standInIndex);
+        }
     }
 
     /**
@@ -955,6 +993,41 @@ public final class UnitPool {
      */
     public void setNextOwnerIndexRaw(int poolIndex, int value) {
         this.nextOwnerIndices[poolIndex] = value;
+    }
+
+    /**
+     * @return the native unit type WORD of every slot ({@link Unit#getUnitId()})
+     */
+    @NotNull IntColumn getUnitTypes() {
+        return this.requireSlots().unitTypes;
+    }
+
+    /**
+     * @return the native owner BYTE of every slot ({@link Unit#getOwnerIndex()})
+     */
+    @NotNull IntColumn getOwners() {
+        return this.requireSlots().owners;
+    }
+
+    /**
+     * @return the status flags of every slot ({@link Unit#getStatus()})
+     */
+    @NotNull IntColumn getStatuses() {
+        return this.requireSlots().statuses;
+    }
+
+    /**
+     * @return the path collision flags BYTE of every slot ({@link Unit#getPathCollisionFlags()})
+     */
+    @NotNull IntColumn getPathCollisionFlags() {
+        return this.requireSlots().pathCollisionFlags;
+    }
+
+    /**
+     * @return the flingy motion columns of the slots ({@link Unit#getFlingyMotion()})
+     */
+    @NotNull FlingyMotion getFlingyMotion() {
+        return this.requireSlots().flingyMotion;
     }
 
     /**
@@ -2558,7 +2631,8 @@ public final class UnitPool {
 
     /**
      * Clears every slot before loading saved units. The units in the engine unit lifecycle leave it first (removed, the dying ones released);
-     * allocation, lists, generations, the unit pool columns and unsaved creation metadata are reset.
+     * allocation, lists, generations, the unit pool columns, the stand-in slot ({@link #resetStandInUnit()}) and unsaved creation metadata are
+     * reset.
      */
     public void clear() {
         org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle units = this.lifecycle;
@@ -2586,6 +2660,8 @@ public final class UnitPool {
                 column.reset(poolIndex);
             }
         }
+
+        this.resetStandInUnit();
 
         this.lastRevealerIndex  = 0;
         this.firstRevealerIndex = 0;

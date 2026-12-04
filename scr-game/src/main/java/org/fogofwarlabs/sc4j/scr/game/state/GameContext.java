@@ -2,6 +2,10 @@ package org.fogofwarlabs.sc4j.scr.game.state;
 
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
+import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
+import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
 import org.fogofwarlabs.sc4j.scr.core.FileNameUtils;
 import org.fogofwarlabs.sc4j.scr.core.TerminatedStringUtils;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
@@ -14,12 +18,20 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Arrays;
 
 /**
- * Owns the parts of the game context and the host values of one game that no simulation system owns: the
+ * Owns the parts of the game context and the host values of one game that no other simulation system owns: the
  * game-start snapshots, the lobby the game started from, the map file, the committed {@code stat_txt} table, the pool
  * limits, the elapsed-time base, and the host tables that EUD writes reach (code constants, button sets, the visible fog
  * level, the last error string).
+ * <p>
+ * The SC:R game creates its game context with itself, and the engine game registers that instance under {@link #KEY}, so the engine state hash
+ * mixes the context values the later ticks read through this system.
  */
-public final class GameContext {
+public final class GameContext implements GameSystem, StateHashContributor {
+    /**
+     * The key of the game context of an SC:R game.
+     */
+    public static final @NotNull SystemKey<GameContext> KEY = SystemKey.of("scr-context", GameContext.class);
+
     /**
      * The size of the game context, the game structure a saved game keeps.
      */
@@ -559,5 +571,41 @@ public final class GameContext {
      */
     public void markContextSnapshotsTaken() {
         this.contextSnapshotsTaken = true;
+    }
+
+    /**
+     * Resolves what this system uses from the game. Called once, after every system exists.
+     * <p>
+     * The game context uses nothing from the engine game: the SC:R game and world initialization set its values.
+     *
+     * @param game the game
+     */
+    @Override
+    public void attach(org.fogofwarlabs.sc4j.engine.game.@NotNull Game game) {
+    }
+
+    /**
+     * Mixes this part of the simulation state into the hash.
+     * <p>
+     * Mixes the context tileset an EUD write replaced, if one did, then the length of the last error string ({@code -1} while its value is
+     * unknown) and its bytes.
+     *
+     * @param hash the hash being computed
+     */
+    @Override
+    public void contributeStateHash(@NotNull StateHash hash) {
+        if (this.hasContextTilesetOverride()) {
+            hash.mix(this.contextTileset);
+        }
+
+        byte[] error = this.lastErrorBytes;
+
+        hash.mix(error == null ? -1 : error.length);
+
+        if (error != null) {
+            for (byte value : error) {
+                hash.mix(Byte.toUnsignedInt(value));
+            }
+        }
     }
 }
