@@ -9,11 +9,15 @@ import org.fogofwarlabs.sc4j.engine.entity.pool.EntityAllocator;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.entity.pool.PoolGrowth;
 import org.fogofwarlabs.sc4j.engine.entity.pool.SlotList;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.io.IOException;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Stream;
@@ -33,6 +37,9 @@ import java.util.stream.Stream;
  * <p>
  * Every allocation advances the generation of its slot ({@link #getGeneration(int)}), which tells apart the sprites that reuse a slot. No
  * simulation rule reads the generations; the SC:R state hash and saved games leave them out, the engine pool hashes and snapshots them.
+ * <p>
+ * The engine pool snapshots the slots with their columns; the row heads and tails and the image lists of the sprites are the pool's snapshot side
+ * ({@link #writeSnapshot}), which the sprite system writes after every pool.
  */
 public final class SpritePool {
     /**
@@ -52,6 +59,10 @@ public final class SpritePool {
      * The bit position of the creation-tag BYTE in the fog metadata, just above the unit type WORD.
      */
     private static final int FOG_CREATION_TAG_SHIFT = Short.SIZE;
+    /**
+     * The state snapshot value of a reference to no sprite ({@link #writeSprite}).
+     */
+    private static final int NO_SPRITE = -1;
     /**
      * The row whose list holds a sprite, {@code -1} for none.
      */
@@ -104,6 +115,56 @@ public final class SpritePool {
      */
     public static int decodeRow(int y, int mapHeight) {
         return Math.max(0, Math.min((short) y / TerrainTileset.TILE_SIZE, mapHeight - 1));
+    }
+
+    /**
+     * Writes a reference to a sprite of a sprite pool as its pool index, {@code -1} for none.
+     *
+     * @param writer the writer of the snapshot
+     * @param sprite the sprite, or {@code null} for none
+     */
+    public static void writeSprite(@NotNull StateSnapshotWriter writer, @Nullable Sprite sprite) {
+        writer.writeInt(sprite == null ? NO_SPRITE : sprite.getPoolIndex());
+    }
+
+    /**
+     * Reads a reference written by {@link #writeSprite}: the sprite of the pool index in a sprite pool.
+     *
+     * @param reader  the reader of the snapshot
+     * @param sprites the sprite pool of the game, or {@code null} if the game has none
+     * @return the sprite, or {@code null} if the reference names none
+     * @throws IOException if the snapshot ends or the index names no sprite of the pool
+     */
+    public static @Nullable Sprite readSprite(@NotNull StateSnapshotReader reader, @Nullable SpritePool sprites) throws IOException {
+        int poolIndex = reader.readInt();
+
+        if (poolIndex == NO_SPRITE) {
+            return null;
+        }
+
+        if (sprites == null || poolIndex < 0 || poolIndex >= sprites.getCapacity()) {
+            throw Exceptions.newIOException("The state snapshot names the sprite {0}, which the game does not have.", poolIndex);
+        }
+
+        return sprites.getSprite(poolIndex);
+    }
+
+    /**
+     * Checks the row heads or tails a state snapshot holds: every entry is a sprite of the pool or {@code -1} for none.
+     *
+     * @param rowIndices the row heads or tails
+     * @param capacity   the capacity of the pool
+     * @throws IOException if an entry names no sprite of the pool
+     */
+    private static void requireRowIndices(int @NotNull [] rowIndices, int capacity) throws IOException {
+        for (int rowIndex = 0; rowIndex < rowIndices.length; rowIndex++) {
+            int poolIndex = rowIndices[rowIndex];
+
+            if (poolIndex < -1 || poolIndex >= capacity) {
+                throw Exceptions.newIOException("The state snapshot links the sprite {0} into the row {1}, which the game does not have.",
+                                                poolIndex, rowIndex);
+            }
+        }
     }
 
     private final @NotNull EntityAllocator<Sprite> allocator;
@@ -687,6 +748,104 @@ public final class SpritePool {
         this.recycleFailedInitialization(sprite);
 
         return true;
+    }
+
+    /**
+     * Writes the state of the pool that its slots and columns do not hold: the native capacity, the head and tail of every row list, and the image
+     * list and main image of every sprite. The images of an image list are the images of the image pool; the selection images of the local pools
+     * are left out, as the game rebuilds them from the selections ({@link SelectionImages#rebuildNodes}).
+     *
+     * @param writer the writer of the snapshot
+     * @param images the image pool of the game, or {@code null} if the game has none
+     */
+    void writeSnapshot(@NotNull StateSnapshotWriter writer, @Nullable SpriteImagePool images) {
+        writer.writeInt(this.nativeCapacity);
+
+        writer.writeInts(this.firstRowIndices);
+        writer.writeInts(this.lastRowIndices);
+
+        int capacity = this.pool.getCapacity();
+
+        writer.writeInt(capacity);
+
+        for (int poolIndex = 0; poolIndex < capacity; poolIndex++) {
+            Sprite sprite = this.pool.get(poolIndex);
+            List<SpriteImage> spriteImages = sprite.getImages();
+            int imageCount = 0;
+
+            SpriteImagePool.writeImage(writer, sprite.getMainImage());
+
+            for (int imageIndex = 0; imageIndex < spriteImages.size(); imageIndex++) {
+                if (spriteImages.get(imageIndex).getPool() == images) {
+                    imageCount++;
+                }
+            }
+
+            writer.writeInt(imageCount);
+
+            for (int imageIndex = 0; imageIndex < spriteImages.size(); imageIndex++) {
+                SpriteImage image = spriteImages.get(imageIndex);
+
+                if (image.getPool() == images) {
+                    SpriteImagePool.writeImage(writer, image);
+                }
+            }
+        }
+    }
+
+    /**
+     * Reads the state written by {@link #writeSnapshot} into the pool, after its slots, its columns and the images were read. Every sprite's image
+     * list then holds the images of the image pool; the game rebuilds the selection images of the local pools after the read. The snapshot fits
+     * the pool when its native capacity and capacity are the pool's and the rows and the image lists name entries the game has.
+     *
+     * @param reader the reader of the snapshot
+     * @param images the image pool of the game, or {@code null} if the game has none
+     * @throws IOException if the snapshot ends early or does not fit the pool
+     */
+    void readSnapshot(@NotNull StateSnapshotReader reader, @Nullable SpriteImagePool images) throws IOException {
+        int savedNativeCapacity = reader.readInt();
+
+        if (savedNativeCapacity != this.nativeCapacity) {
+            throw Exceptions.newIOException("The state snapshot has a native sprite capacity of {0}, the game {1}.",
+                                            savedNativeCapacity, this.nativeCapacity);
+        }
+
+        int capacity = this.pool.getCapacity();
+
+        reader.readInts(this.firstRowIndices);
+        reader.readInts(this.lastRowIndices);
+
+        requireRowIndices(this.firstRowIndices, capacity);
+        requireRowIndices(this.lastRowIndices, capacity);
+
+        reader.readLength(capacity);
+
+        int imageCapacity = images == null ? 0 : images.getCapacity();
+        List<SpriteImage> spriteImages = new ArrayList<>();
+
+        for (int poolIndex = 0; poolIndex < capacity; poolIndex++) {
+            SpriteImage mainImage = SpriteImagePool.readImage(reader, images);
+            int imageCount = reader.readInt();
+
+            if (imageCount < 0 || imageCount > imageCapacity) {
+                throw Exceptions.newIOException("The state snapshot gives the sprite {0} {1} images, the image pool has {2}.",
+                                                poolIndex, imageCount, imageCapacity);
+            }
+
+            spriteImages.clear();
+
+            for (int imageIndex = 0; imageIndex < imageCount; imageIndex++) {
+                SpriteImage image = SpriteImagePool.readImage(reader, images);
+
+                if (image == null) {
+                    throw Exceptions.newIOException("The state snapshot lists no image in the image list of the sprite {0}.", poolIndex);
+                }
+
+                spriteImages.add(image);
+            }
+
+            this.pool.get(poolIndex).restoreSavedImages(spriteImages, mainImage);
+        }
     }
 
     /**

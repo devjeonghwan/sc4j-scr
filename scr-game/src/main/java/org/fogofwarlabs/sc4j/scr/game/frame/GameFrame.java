@@ -301,7 +301,7 @@ public final class GameFrame {
     /**
      * Writes the phase, the player types of the frame, the elapsed host ticks, the instruction limit, the building power refresh, the unit phase
      * context, the movement context and the visibility controls. The viewport is the local machine's; the projectile context is the projectile
-     * pool's part.
+     * system's part ({@link org.fogofwarlabs.sc4j.scr.game.combat.ScrProjectileSystem#writeSnapshot}).
      *
      * @param writer the writer of the snapshot
      */

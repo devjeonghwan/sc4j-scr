@@ -24,9 +24,10 @@ import java.util.List;
  * {@link #setY} and {@link #setVisibilityFlags} store it unchanged.
  * <p>
  * The sprite is an engine {@link Entity} of the SC:R sprite pool ({@link #KIND}): its index is the pool index. The snapshot and the state hash of
- * the sprite are its scalar fields; its image list and main image are references the SC:R state hash and saved games carry. The selection flags,
- * the flash timer and the selection index follow the local player: they are the view marks of the sprite, local columns of its pool
- * ({@link SpriteViewMarks}), and the sprite's flags field holds the other flags ({@link #getSharedFlags()}).
+ * the sprite are its scalar fields; its image list and main image are references the SC:R state hash and saved games carry and the sprite pool's
+ * snapshot side writes ({@link SpritePool#writeSnapshot}). The selection flags, the flash timer and the selection index follow the local player:
+ * they are the view marks of the sprite, local columns of its pool ({@link SpriteViewMarks}), and the sprite's flags field holds the other flags
+ * ({@link #getSharedFlags()}).
  */
 public final class Sprite extends Entity {
     /**
@@ -592,7 +593,8 @@ public final class Sprite extends Entity {
     }
 
     /**
-     * Attaches a saved sprite's images, read from the image pool section, in list order from the head to the tail, with the primary image.
+     * Attaches a saved sprite's images, read from the image pool section or a state snapshot, in list order from the head to the tail, with the
+     * primary image.
      *
      * @param images    the images from head to tail
      * @param mainImage the primary image, or {@code null}

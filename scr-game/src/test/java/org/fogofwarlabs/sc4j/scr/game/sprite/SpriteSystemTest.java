@@ -1,16 +1,28 @@
 package org.fogofwarlabs.sc4j.scr.game.sprite;
 
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
+import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
+import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
+import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.state.GameSetup;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
+import org.fogofwarlabs.sc4j.scr.game.test.CombinedSnapshotPart;
+import org.fogofwarlabs.sc4j.scr.game.test.SnapshotRoundTripScenario;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Function;
+
 /**
- * Checks that a game's sprite and image storage are the slots of its engine sprite and image pools, and its secondary sprite effect storage the slots
- * of its local engine pool.
+ * Checks that a game's sprite and image storage are the slots of its engine sprite and image pools, its secondary sprite effect storage the slots
+ * of its local engine pool, and that the state snapshot of the sprite system with the images, sprites and sprite effects restores a running game to
+ * equal ticks.
  */
 final class SpriteSystemTest {
     /**
@@ -38,6 +50,39 @@ final class SpriteSystemTest {
      * The life of the allocated secondary sprite effect: a fog sprite's unit type.
      */
     private static final int FOG_SPRITE_LIFE = 0x6A;
+
+    /**
+     * Creates the snapshot part of the sprite storage of a game: every image, sprite and sprite effect, then the sprite system, whose snapshot
+     * side resolves the references between them.
+     *
+     * @param game the game
+     * @return the created snapshot part
+     */
+    private static @NotNull CombinedSnapshotPart createSnapshotPart(@NotNull Game game) {
+        SpriteSystem sprites = game.getSpriteSystem();
+        SpriteImagePool images = sprites.requireImagePool();
+        SpritePool spritePool = sprites.requireSpritePool();
+        SpriteEffectPool spriteEffects = sprites.getSpriteEffectPool();
+        List<SnapshotContributor> parts = new ArrayList<>();
+
+        Assertions.assertNotNull(spriteEffects);
+
+        for (int poolIndex = 0; poolIndex < images.getCapacity(); poolIndex++) {
+            parts.add(images.getImage(poolIndex));
+        }
+
+        for (int poolIndex = 0; poolIndex < spritePool.getCapacity(); poolIndex++) {
+            parts.add(spritePool.getSprite(poolIndex));
+        }
+
+        for (int poolIndex = 0; poolIndex < spriteEffects.getCapacity(); poolIndex++) {
+            parts.add(spriteEffects.getSpriteEffect(poolIndex));
+        }
+
+        parts.add(sprites);
+
+        return new CombinedSnapshotPart(parts);
+    }
 
     @Test
     void the_sprite_and_image_storage_of_a_game_are_the_slots_of_its_engine_sprite_and_image_pools() {
@@ -93,5 +138,15 @@ final class SpriteSystemTest {
 
         Assertions.assertSame(engineGame.getPool(SpriteEffect.SECONDARY_KIND).get(spriteEffect.getIndex()), spriteEffect);
         Assertions.assertEquals(hash, engineGame.computeStateHash(), "The local pool stays out of the engine state hash.");
+    }
+
+    @RequiresInstallation
+    @Test
+    void read_snapshot_should_restore_equal_state_and_ticks() throws IOException {
+        Function<Game, CombinedSnapshotPart> part = SpriteSystemTest::createSnapshotPart;
+
+        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+            SnapshotRoundTripScenario.checkRoundTrip(gameData, part, SnapshotRoundTripScenario.copyFromLaterGame(gameData, part));
+        }
     }
 }

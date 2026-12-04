@@ -13,10 +13,16 @@ import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.entity.pool.PoolGrowth;
 import org.fogofwarlabs.sc4j.engine.entity.pool.SlotList;
 import org.fogofwarlabs.sc4j.engine.entity.pool.SlotPolicy;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.content.ScrImages;
+import org.fogofwarlabs.sc4j.scr.data.format.image.GrpFile;
 import org.fogofwarlabs.sc4j.scr.game.sprite.script.IscriptRunner;
+import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+
+import java.io.IOException;
 
 /**
  * Tracks persistent image storage identity, free-list order and recycling.
@@ -40,6 +46,9 @@ import org.jetbrains.annotations.Nullable;
  * Every allocation advances the generation of its slot ({@link #getGeneration(int)}), which tells apart the images that reuse a slot. No
  * simulation rule reads the generations; the SC:R state hash and saved games leave them out, the engine pool hashes and snapshots them.
  * <p>
+ * The engine pool snapshots the slots with their columns; the references the images do not write, their sprites and graphics, are the pool's
+ * snapshot side ({@link #writeSnapshot}), which the sprite system writes after every pool.
+ * <p>
  * Capacity must be supplied from established runtime state. This pool does not initialize the original graphics tables, viewport, sprite pool or
  * world schedule.
  */
@@ -60,6 +69,10 @@ public final class SpriteImagePool {
      * The visual types of the visual state: the {@code images.dat} entries in their native order, so the registry index of a type is its entry.
      */
     private static final @NotNull TypeRegistry<VisualType> VISUAL_TYPES = TypeRegistry.of(VISUAL_TYPE_REGISTRY_NAME, ScrImages.getTypes());
+    /**
+     * The state snapshot value of a reference to no image ({@link #writeImage}).
+     */
+    private static final int NO_IMAGE = -1;
 
     /**
      * The slots of a pool on its engine allocator: the allocator, the read view of its pool and its free list.
@@ -92,6 +105,55 @@ public final class SpriteImagePool {
      */
     public static @NotNull VisualColumns getVisualColumns() {
         return VISUAL_COLUMNS;
+    }
+
+    /**
+     * Writes a reference to an image of an image pool as its pool index, {@code -1} for none.
+     *
+     * @param writer the writer of the snapshot
+     * @param image  the image, or {@code null} for none
+     */
+    static void writeImage(@NotNull StateSnapshotWriter writer, @Nullable SpriteImage image) {
+        writer.writeInt(image == null ? NO_IMAGE : image.getIndex());
+    }
+
+    /**
+     * Reads a reference written by {@link #writeImage}: the image of the pool index in an image pool.
+     *
+     * @param reader the reader of the snapshot
+     * @param images the image pool of the game, or {@code null} if the game has none
+     * @return the image, or {@code null} if the reference names none
+     * @throws IOException if the snapshot ends or the index names no image of the pool
+     */
+    static @Nullable SpriteImage readImage(@NotNull StateSnapshotReader reader, @Nullable SpriteImagePool images) throws IOException {
+        int poolIndex = reader.readInt();
+
+        if (poolIndex == NO_IMAGE) {
+            return null;
+        }
+
+        if (images == null || poolIndex < 0 || poolIndex >= images.getCapacity()) {
+            throw Exceptions.newIOException("The state snapshot names the image {0}, which the game does not have.", poolIndex);
+        }
+
+        return images.getImage(poolIndex);
+    }
+
+    /**
+     * Loads the frames of an image whose snapshot says it has graphics: the frames of its {@code images.dat} ID.
+     *
+     * @param gameData    the game data, or {@code null} for a game without game data
+     * @param imageTypeId the {@code images.dat} ID of the image
+     * @return the frames
+     * @throws IOException if the game has no game data or the frames cannot be loaded
+     */
+    private static @NotNull GrpFile loadGraphics(@Nullable GameData gameData, int imageTypeId) throws IOException {
+        if (gameData == null) {
+            throw Exceptions.newIOException("The state snapshot holds the graphics of the image type {0}, which the game has no game data for.",
+                                            imageTypeId);
+        }
+
+        return gameData.getGrpFile(imageTypeId);
     }
 
     private final @NotNull ImageSlotPolicy slotPolicy;
@@ -307,6 +369,50 @@ public final class SpriteImagePool {
         image.setGraphics(null);
 
         bound.allocator.free(image);
+    }
+
+    /**
+     * Writes the references of every slot that the slot's image does not write itself: whether it has graphics and its sprite. The graphics are
+     * the frames of the image's {@code images.dat} ID, which a read loads again.
+     *
+     * @param writer the writer of the snapshot
+     */
+    void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        Slots bound = this.requireSlots();
+        int capacity = bound.pool.getCapacity();
+
+        writer.writeInt(capacity);
+
+        for (int poolIndex = 0; poolIndex < capacity; poolIndex++) {
+            SpriteImage image = bound.pool.get(poolIndex);
+
+            writer.writePresence(image.getGraphics());
+            SpritePool.writeSprite(writer, image.getSprite());
+        }
+    }
+
+    /**
+     * Reads the references written by {@link #writeSnapshot} into the slots, after the slots and the sprites were read. The snapshot fits the pool
+     * when its capacity is the pool's, the references name sprites the game has and the game data loads the graphics.
+     *
+     * @param reader   the reader of the snapshot
+     * @param sprites  the sprite pool of the game, or {@code null} if the game has none
+     * @param gameData the game data that loads the graphics, or {@code null} for a game without game data
+     * @throws IOException if the snapshot ends early or does not fit the pool
+     */
+    void readSnapshot(@NotNull StateSnapshotReader reader, @Nullable SpritePool sprites, @Nullable GameData gameData) throws IOException {
+        Slots bound = this.requireSlots();
+        int capacity = bound.pool.getCapacity();
+
+        reader.readLength(capacity);
+
+        for (int poolIndex = 0; poolIndex < capacity; poolIndex++) {
+            SpriteImage image = bound.pool.get(poolIndex);
+            boolean graphics = reader.readBoolean();
+
+            image.setSprite(SpritePool.readSprite(reader, sprites));
+            image.setGraphics(graphics ? loadGraphics(gameData, image.getImageTypeId()) : null);
+        }
     }
 
     /**

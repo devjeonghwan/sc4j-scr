@@ -8,6 +8,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.order.OrderResolver;
 import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
 import org.fogofwarlabs.sc4j.engine.order.OrderTarget;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrders;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
@@ -29,8 +30,10 @@ import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.state.GameRulesVersion;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
+import org.fogofwarlabs.sc4j.scr.game.test.CombinedSnapshotPart;
 import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
 import org.fogofwarlabs.sc4j.scr.game.test.RunningGameScenario;
+import org.fogofwarlabs.sc4j.scr.game.test.SnapshotRoundTripScenario;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitDiagnosticAssert;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitMemoryScenario;
@@ -49,11 +52,13 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Function;
 
 /**
  * Checks initial order assignment, subunit inheritance, queued target activation, the order pool capacity tests, untargeted order activation
  * for living units and units whose death has been requested, the preview of an order on the engine order path, the check and the append of a
- * queued order on the trusted order path and a group order without a selection command.
+ * queued order on the trusted order path, a group order without a selection command, and that the state snapshot of the order system with the
+ * orders restores a running game to equal ticks.
  */
 @RequiresInstallation
 final class ScrOrderSystemTest {
@@ -378,6 +383,28 @@ final class ScrOrderSystemTest {
         Assertions.assertEquals(NO_UNIT_TYPE, unit.getOrderTargetUnitType());
         Assertions.assertEquals(0, unit.getOrderTargetX());
         Assertions.assertEquals(0, unit.getOrderTargetY());
+    }
+
+    /**
+     * Creates the snapshot part of the order pool of a game: every order, then the order system, whose snapshot side resolves the units of the
+     * orders.
+     *
+     * @param game the game
+     * @return the created snapshot part
+     */
+    private static @NotNull CombinedSnapshotPart createSnapshotPart(@NotNull Game game) {
+        OrderPool pool = game.getOrderPool();
+        List<SnapshotContributor> parts = new ArrayList<>();
+
+        Assertions.assertNotNull(pool);
+
+        for (int poolIndex = 0; poolIndex < pool.getCapacity(); poolIndex++) {
+            parts.add(pool.getOrder(poolIndex));
+        }
+
+        parts.add(ScrOrderSystem.of(game.getEngineGame()));
+
+        return new CombinedSnapshotPart(parts);
     }
 
 
@@ -1002,5 +1029,15 @@ final class ScrOrderSystemTest {
             Assertions.assertEquals(0, unit.getOrderTargetX());
             Assertions.assertEquals(0, unit.getOrderTargetY());
         });
+    }
+
+    @Test
+    void read_snapshot_should_restore_equal_state_and_ticks() throws IOException {
+        Function<Game, CombinedSnapshotPart> part = ScrOrderSystemTest::createSnapshotPart;
+        GameData installedData = gameData;
+
+        Assertions.assertNotNull(installedData);
+
+        SnapshotRoundTripScenario.checkRoundTrip(installedData, part, SnapshotRoundTripScenario.copyFromLaterGame(installedData, part));
     }
 }
