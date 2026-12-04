@@ -13,7 +13,6 @@ import org.fogofwarlabs.sc4j.scr.game.order.UnitOrderEligibility;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.player.UnitAccounting;
-import org.fogofwarlabs.sc4j.scr.game.presentation.GameDisplayState;
 import org.fogofwarlabs.sc4j.scr.game.presentation.InterfaceLink;
 import org.fogofwarlabs.sc4j.scr.game.presentation.LocalInterfaceMode;
 import org.fogofwarlabs.sc4j.scr.game.presentation.LocalSelection;
@@ -95,7 +94,7 @@ public final class UnitPhase {
     private static final int HASH_MULTIPLIER = 31;
 
     /**
-     * Retains unit scheduling, recent lurker hit history and shared display-state ownership.
+     * Retains unit scheduling and recent lurker hit history.
      */
     public static final class Context {
         private int primaryRedistributionTimer;
@@ -106,8 +105,6 @@ public final class UnitPhase {
         private @Nullable Unit @Nullable [] lurkerHitTargets;
         private int lurkerHitWindowIndex;
         private int lurkerHitCount;
-
-        private final @NotNull GameDisplayState displayState;
 
         /**
          * Creates a {@link Context} instance with the retained order-redistribution timers. The pool initializer supplies
@@ -125,8 +122,6 @@ public final class UnitPhase {
             this.lurkerHitTargets     = null;
             this.lurkerHitWindowIndex = 0;
             this.lurkerHitCount       = 0;
-
-            this.displayState = new GameDisplayState();
         }
 
         /**
@@ -155,13 +150,6 @@ public final class UnitPhase {
          */
         public int getLurkerHitCount() {
             return this.lurkerHitCount;
-        }
-
-        /**
-         * @return the single display-state owner shared with host display updates
-         */
-        public @NotNull GameDisplayState getDisplayState() {
-            return this.displayState;
         }
 
 
@@ -222,7 +210,7 @@ public final class UnitPhase {
         }
 
         /**
-         * Mixes the scheduling and retained source/target identities into a diagnostic hash; the display state is local to the peer and stays out.
+         * Mixes the scheduling and retained source/target identities into a diagnostic hash.
          *
          * @param hash the preceding diagnostic hash
          * @return the hash including scheduling and retained source/target identities
@@ -388,7 +376,7 @@ public final class UnitPhase {
 
         // Reads the building power gate after visible-unit orders so power changes from this loop are applied in this frame.
         if (buildingPowerRefresh || this.game.requireBuildingPowerRefresh() != 0) {
-            this.refreshBuildingPower(context, ownerPlayerTypes, instructionLimit);
+            this.refreshBuildingPower(ownerPlayerTypes, instructionLimit);
         }
 
         advanceLurkerHitHistory(context);
@@ -430,29 +418,28 @@ public final class UnitPhase {
     }
 
     /**
-     * Refreshes the building power ({@link #refreshBuildingPower(Context, int[], int)}) with an unlimited instruction budget.
+     * Refreshes the building power ({@link #refreshBuildingPower(int[], int)}) with an unlimited instruction budget.
      *
-     * @param context          the explicitly supplied display controls
      * @param ownerPlayerTypes the normalized player-type BYTE values
-     * @throws UnsupportedOperationException if required state is missing or the display refresh has no matching represented panel and selection state
+     * @throws UnsupportedOperationException if required state is missing or the local interface refuses the display refresh
      */
-    public void refreshBuildingPower(@NotNull Context context, int @NotNull [] ownerPlayerTypes) {
-        this.refreshBuildingPower(context, ownerPlayerTypes, Integer.MAX_VALUE);
+    public void refreshBuildingPower(int @NotNull [] ownerPlayerTypes) {
+        this.refreshBuildingPower(ownerPlayerTypes, Integer.MAX_VALUE);
     }
 
     /**
      * Refreshes provider coverage and associated power animations within the phase instruction budget: a grounded Protoss building of an owner that
      * is not rescue-passive is enabled when it requires no psionic power or is powered, and disabled otherwise; a completed building whose state
-     * changes plays its enable or disable animation. Then the gate is cleared and the display state refreshed.
+     * changes plays its enable or disable animation. Then the gate is cleared and the local interface's display state is refreshed
+     * ({@link InterfaceLink#requestDisplayRefresh}).
      *
-     * @param context          the unit phase and display controls
      * @param ownerPlayerTypes the normalized owner types
      * @param instructionLimit the animation instruction budget
-     * @throws UnsupportedOperationException if required state is missing or the display refresh has no matching represented panel and selection state
+     * @throws UnsupportedOperationException if required state is missing or the local interface refuses the display refresh
      * @throws IllegalStateException         if a completed building enabled again has no sprite
      * @throws NullPointerException          if the world was built without game data
      */
-    public void refreshBuildingPower(@NotNull Context context, int @NotNull [] ownerPlayerTypes, int instructionLimit) {
+    public void refreshBuildingPower(int @NotNull [] ownerPlayerTypes, int instructionLimit) {
         if (this.game.requireBuildingPowerRefresh() == 0) {
             return;
         }
@@ -535,7 +522,7 @@ public final class UnitPhase {
         }
 
         this.game.setBuildingPowerRefresh(0);
-        context.displayState.refreshDisplayState();
+        this.game.getInterfaceLink().requestDisplayRefresh();
     }
 
     /**

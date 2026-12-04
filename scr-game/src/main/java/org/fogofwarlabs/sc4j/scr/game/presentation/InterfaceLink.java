@@ -14,11 +14,13 @@ import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.io.IOException;
+
 /**
  * Connects one game to the local interface: the presentation events the simulation raises for the client (sounds, under-attack alerts, command
- * errors, notifications, message lines) and the local inputs it reads (key states, interface state, view, the local selection and cursor modes,
- * the outgoing turn buffer and turn limits of the session), the mod command submitter and the pause requester of a live session's local player, and the network
- * requester of a live network game's local player.
+ * errors, notifications, message lines, display refreshes) and the local inputs it reads (key states, interface state, view, the local selection
+ * and cursor modes, the outgoing turn buffer and turn limits of the session), the mod command submitter and the pause requester of a live
+ * session's local player, and the network requester of a live network game's local player.
  * <p>
  * None of this is simulation state; the state hash does not cover it.
  */
@@ -71,6 +73,10 @@ public final class InterfaceLink {
      * The network requester of the live network game's local player, or {@code null} when no client supplies it.
      */
     private @Nullable ScrNetworkRequester networkRequester;
+    /**
+     * The listener of the local interface's display panels, or {@code null} when no client shows them.
+     */
+    private @Nullable DisplayRefreshListener displayRefreshListener;
 
     /**
      * Creates an {@link InterfaceLink} instance without a local interface or session.
@@ -95,9 +101,10 @@ public final class InterfaceLink {
         this.latencyTurns     = UNSUPPLIED;
         this.maximumTurnBytes = UNSUPPLIED;
 
-        this.modCommandSubmitter = null;
-        this.pauseRequester      = null;
-        this.networkRequester    = null;
+        this.modCommandSubmitter    = null;
+        this.pauseRequester         = null;
+        this.networkRequester       = null;
+        this.displayRefreshListener = null;
     }
 
     /**
@@ -324,6 +331,15 @@ public final class InterfaceLink {
         this.networkRequester = networkRequester;
     }
 
+    /**
+     * Sets the listener of the local interface's display panels, which the client that shows them owns.
+     *
+     * @param displayRefreshListener the listener, or {@code null} when no client shows the panels
+     */
+    public void setDisplayRefreshListener(@Nullable DisplayRefreshListener displayRefreshListener) {
+        this.displayRefreshListener = displayRefreshListener;
+    }
+
 
     /**
      * Removes a unit the lifecycle retires, hides or gives away from the local selection ({@link LocalSelection#removeUnit}); when that leaves the
@@ -340,6 +356,55 @@ public final class InterfaceLink {
 
         if (this.localSelection.getSelectedPoolIndex(0) == LocalSelection.EMPTY_SLOT) {
             this.localInterfaceMode.leaveModes();
+        }
+    }
+
+    /**
+     * Requests fresh display panels of the local interface at the game's start ({@link DisplayRefreshListener#onDisplayStart}); without a
+     * listener nothing happens.
+     *
+     * @param panelOffset the columns the viewport reaches right of the classic console
+     * @param localPlayer the local player
+     * @param speedIndex  the index of the game speed
+     * @throws IOException                   if a resource of the panels cannot be read
+     * @throws UnsupportedOperationException if the listener refuses the start
+     */
+    public void requestDisplayStart(int panelOffset, int localPlayer, int speedIndex) throws IOException {
+        DisplayRefreshListener listener = this.displayRefreshListener;
+
+        if (listener != null) {
+            listener.onDisplayStart(panelOffset, localPlayer, speedIndex);
+        }
+    }
+
+    /**
+     * Requests a refresh of the local interface's display state ({@link DisplayRefreshListener#onDisplayRefresh}); without a listener nothing
+     * happens.
+     *
+     * @throws UnsupportedOperationException if the listener refuses the refresh
+     */
+    public void requestDisplayRefresh() {
+        DisplayRefreshListener listener = this.displayRefreshListener;
+
+        if (listener != null) {
+            listener.onDisplayRefresh();
+        }
+    }
+
+    /**
+     * Requests the end of the local interface's host display frame of a game loop ({@link DisplayRefreshListener#onDisplayFrame}); without a
+     * listener nothing happens.
+     *
+     * @param frame       the game's current frame
+     * @param totalFrames the recorded frame count of the replay
+     * @param framePeriod the frame duration of the recorded speed
+     * @throws UnsupportedOperationException if the listener refuses the frame
+     */
+    public void requestDisplayFrame(int frame, int totalFrames, int framePeriod) {
+        DisplayRefreshListener listener = this.displayRefreshListener;
+
+        if (listener != null) {
+            listener.onDisplayFrame(frame, totalFrames, framePeriod);
         }
     }
 

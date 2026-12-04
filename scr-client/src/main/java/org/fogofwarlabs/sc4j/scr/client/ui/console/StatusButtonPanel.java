@@ -1,4 +1,4 @@
-package org.fogofwarlabs.sc4j.scr.game.presentation;
+package org.fogofwarlabs.sc4j.scr.client.ui.console;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.io.DigestUtils;

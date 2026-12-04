@@ -5,7 +5,6 @@ import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
-import org.fogofwarlabs.sc4j.scr.game.frame.UnitPhase;
 import org.fogofwarlabs.sc4j.scr.game.order.OrderPool;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
@@ -50,7 +49,6 @@ final class UnitPsiTest {
     private static final int SPRITE_CAPACITY = 8;
     private static final int IMAGE_CAPACITY = 64;
     private static final int ORDER_CAPACITY = 8;
-    private static final int DISPLAY_REFRESH_LENGTH = 6;
 
     private static final int PYLON_X = 512;
     private static final int SECOND_PYLON_X = 1536;
@@ -205,17 +203,12 @@ final class UnitPsiTest {
         unitPool.insertCreatedUnit(gateway);
         gateway.setStatus(gateway.getStatus() | UnitStatusFlags.COMPLETED | UnitStatusFlags.DISABLED);
 
-        UnitPhase.Context context = new UnitPhase.Context(UnitPhase.INITIAL_PRIMARY_REDISTRIBUTION_TIMER,
-                                                          UnitPhase.INITIAL_SECONDARY_REDISTRIBUTION_TIMER);
-
-        context.getDisplayState().initializeDisplayRefresh(new long[DISPLAY_REFRESH_LENGTH]);
-
         int[] playerTypes = new int[PlayerTable.PLAYER_SLOTS];
 
         playerTypes[PLAYER] = PlayerTypes.HUMAN;
 
         game.getPsi().initializeProvider(pylon, INSTRUCTION_LIMIT);
-        game.getUnitPhase().refreshBuildingPower(context, playerTypes, INSTRUCTION_LIMIT);
+        game.getUnitPhase().refreshBuildingPower(playerTypes, INSTRUCTION_LIMIT);
 
         Assertions.assertEquals(0, gateway.getStatus() & UnitStatusFlags.DISABLED);
 
@@ -230,7 +223,7 @@ final class UnitPsiTest {
         Assertions.assertEquals(ENABLE_ANIMATION, poweredGatewayImage.getAnimationType());
 
         game.getPsi().removeProvider(pylon);
-        game.getUnitPhase().refreshBuildingPower(context, playerTypes, INSTRUCTION_LIMIT);
+        game.getUnitPhase().refreshBuildingPower(playerTypes, INSTRUCTION_LIMIT);
 
         Assertions.assertEquals(DISABLED_STATUS, gateway.getStatus() & UnitStatusFlags.DISABLED);
 

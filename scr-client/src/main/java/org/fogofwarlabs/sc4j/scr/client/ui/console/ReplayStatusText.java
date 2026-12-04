@@ -1,8 +1,9 @@
-package org.fogofwarlabs.sc4j.scr.game.presentation;
+package org.fogofwarlabs.sc4j.scr.client.ui.console;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.scr.core.TerminatedStringUtils;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
+import org.fogofwarlabs.sc4j.scr.game.presentation.TimerTextUtils;
 import org.jetbrains.annotations.NotNull;
 
 import java.nio.charset.StandardCharsets;

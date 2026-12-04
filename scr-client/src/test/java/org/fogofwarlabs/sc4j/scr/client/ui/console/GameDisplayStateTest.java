@@ -1,4 +1,4 @@
-package org.fogofwarlabs.sc4j.scr.game.presentation;
+package org.fogofwarlabs.sc4j.scr.client.ui.console;
 
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -52,6 +52,10 @@ final class GameDisplayStateTest {
      * The display refresh controls after a refresh with panel identity {@code 0}: the three redraw flags set and the cached identities cleared.
      */
     private static final long @NotNull [] REFRESHED_CONTROLS = {0, 1, 1, 1, 0, 0};
+    /**
+     * Display refresh controls whose refreshed panel is panel {@code 1}, which the state does not hold, with distinct redraw flags and tooltip.
+     */
+    private static final long @NotNull [] UNHELD_PANEL_CONTROLS = {1, 5, 7, 9, 11, 13};
 
     @Test
     void refresh_display_state_should_fail_without_mutation_when_uninitialized() {
@@ -68,6 +72,16 @@ final class GameDisplayStateTest {
         Assertions.assertNull(state.getDisplayRefreshState());
         Assertions.assertNull(state.getPanelSelectionState());
         Assertions.assertFalse(state.isPanelSelectionInitialized());
+    }
+
+    @Test
+    void refresh_display_state_should_fail_without_mutation_for_a_refreshed_panel_it_does_not_hold() {
+        GameDisplayState state = new GameDisplayState();
+
+        state.initializeDisplayRefresh(UNHELD_PANEL_CONTROLS);
+
+        Assertions.assertThrows(UnsupportedOperationException.class, state::refreshDisplayState);
+        Assertions.assertArrayEquals(UNHELD_PANEL_CONTROLS, state.getDisplayRefreshState());
     }
 
     @Test

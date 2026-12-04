@@ -288,7 +288,7 @@ final class ReplaySessionTest {
         GameFrame frame = new GameFrame(units, new UnitMovement.Context(0, 0), new ProjectilePhase.Context(),
                                         state.getSpriteSystem(), new MapVisibility(terrain, new int[MAP_VISIBILITY_CONTROL_COUNT]));
 
-        return new ReplayFrameRunner(state, frame, units, new ScrTriggerContext(), GameSpeed.createPristineReplay(),
+        return new ReplayFrameRunner(state, frame, new ScrTriggerContext(), GameSpeed.createPristineReplay(),
                                      GameSpeed.FASTEST, false,
                                      new int[]{0, 0, RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT},
                                      FRAME_RUNNER_INSTRUCTION_LIMIT, 1, 0, 0);

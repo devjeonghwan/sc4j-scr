@@ -247,9 +247,8 @@ final class MapUnitLoaderTest {
     private static final int PRIMARY_REDISTRIBUTION_TIMER = 10;
     private static final int SECONDARY_REDISTRIBUTION_TIMER = 150;
     /**
-     * The number of display refresh values and of map visibility controls.
+     * The number of map visibility controls.
      */
-    private static final int DISPLAY_REFRESH_VALUE_COUNT = 6;
     private static final int VISIBILITY_CONTROL_COUNT = 5;
     /**
      * The simulation frame duration the replay owners are populated with.
@@ -613,7 +612,6 @@ final class MapUnitLoaderTest {
         UnitPhase.Context phaseContext = new UnitPhase.Context(PRIMARY_REDISTRIBUTION_TIMER, SECONDARY_REDISTRIBUTION_TIMER);
 
         phaseContext.initializeLurkerHitHistory();
-        phaseContext.getDisplayState().initializeDisplayRefresh(new long[DISPLAY_REFRESH_VALUE_COUNT]);
 
         UnitRegistry replayRegistry = game.getUnitSystem().getUnitRegistry();
 

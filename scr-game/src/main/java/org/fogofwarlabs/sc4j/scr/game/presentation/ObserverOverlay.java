@@ -19,7 +19,7 @@ public final class ObserverOverlay {
     /**
      * The flag that makes the parsed record visible.
      */
-    private static final int VISIBLE_FLAG = StatusButtonPanel.VISIBLE_FLAG;
+    private static final int VISIBLE_FLAG = 0x2;
 
     /**
      * The SHA-256 digest of the audited observer overlay resource.

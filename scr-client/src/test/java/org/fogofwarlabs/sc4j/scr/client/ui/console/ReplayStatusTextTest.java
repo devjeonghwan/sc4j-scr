@@ -1,9 +1,8 @@
-package org.fogofwarlabs.sc4j.scr.game.presentation;
+package org.fogofwarlabs.sc4j.scr.client.ui.console;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
-import org.fogofwarlabs.sc4j.scr.game.frame.UnitPhase;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
 import org.jetbrains.annotations.NotNull;
@@ -235,8 +234,8 @@ final class ReplayStatusTextTest {
      * @throws NullPointerException if the display state has no panel selection or display refresh state
      */
     private void compareLabels(boolean wholeDisplay) throws Exception {
-        byte[] bytes = wholeDisplay ? GameTestResources.readNativeCapture(GameTestResources.CAPTURE_REPLAY_DISPLAY, DISPLAY_CAPTURE_HASH)
-                                    : GameTestResources.readNativeCapture(GameTestResources.CAPTURE_REPLAY_LABEL, LABEL_CAPTURE_HASH);
+        byte[] bytes = wholeDisplay ? GameTestResources.readNativeCapture(ConsoleTestResources.CAPTURE_REPLAY_DISPLAY, DISPLAY_CAPTURE_HASH)
+                                    : GameTestResources.readNativeCapture(ConsoleTestResources.CAPTURE_REPLAY_LABEL, LABEL_CAPTURE_HASH);
         ByteBuffer records = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN);
         String[] strings = {"Replay", "Time: %s", "Seeking: %s", "Speed", "Slowest", "Slower", "Slow", "Normal", "Fast", "Faster", "Fastest",
                             "Paused"};
@@ -299,20 +298,19 @@ final class ReplayStatusTextTest {
 
                 panel.initializeReplayLabels(labels, new byte[][]{previousText, previousText, previousText, previousText}, counters, NO_HOVER_CHILD);
 
-                UnitPhase.Context context = new UnitPhase.Context(UnitPhase.INITIAL_PRIMARY_REDISTRIBUTION_TIMER,
-                                                                  UnitPhase.INITIAL_SECONDARY_REDISTRIBUTION_TIMER);
+                GameDisplayState displayState = new GameDisplayState();
 
                 if (wholeDisplay) {
-                    context.getDisplayState().initializeDisplayRefresh(new long[]{REPLAY_PANEL_IDENTITY, PANEL_DIRTY, 0, 0, 0, 0});
-                    context.getDisplayState().initializeEmptySelectionPanel(panel, new long[]{REPLAY_MODE, 0, 0,
-                                                                                              EMPTY_BUTTON_SET, EMPTY_BUTTON_SET, EMPTY_BUTTON_SET,
-                                                                                              0, 0, 0, REPLAY_PANEL_IDENTITY});
-                    context.getDisplayState().initializeReplayDisplay(new int[]{inputs[PAUSED_INPUT], 0, 0, 0, 0, inputs[SPEED_SETTING_INPUT],
-                                                                                inputs[REPLAY_SPEED_INPUT], 0, inputs[PAUSE_MESSAGE_INPUT]},
-                                                                      new int[REPLAY_VISIBILITY_COUNTER_COUNT]);
-                    context.getDisplayState().finishReplayDisplayPanelFrame(inputs[FRAME_INPUT], inputs[TOTAL_FRAMES_INPUT],
-                                                                            inputs[TARGET_FRAME_INPUT],
-                                                                            inputs[FRAME_PERIOD_INPUT]);
+                    displayState.initializeDisplayRefresh(new long[]{REPLAY_PANEL_IDENTITY, PANEL_DIRTY, 0, 0, 0, 0});
+                    displayState.initializeEmptySelectionPanel(panel, new long[]{REPLAY_MODE, 0, 0,
+                                                                                 EMPTY_BUTTON_SET, EMPTY_BUTTON_SET, EMPTY_BUTTON_SET,
+                                                                                 0, 0, 0, REPLAY_PANEL_IDENTITY});
+                    displayState.initializeReplayDisplay(new int[]{inputs[PAUSED_INPUT], 0, 0, 0, 0, inputs[SPEED_SETTING_INPUT],
+                                                                   inputs[REPLAY_SPEED_INPUT], 0, inputs[PAUSE_MESSAGE_INPUT]},
+                                                         new int[REPLAY_VISIBILITY_COUNTER_COUNT]);
+                    displayState.finishReplayDisplayPanelFrame(inputs[FRAME_INPUT], inputs[TOTAL_FRAMES_INPUT],
+                                                               inputs[TARGET_FRAME_INPUT],
+                                                               inputs[FRAME_PERIOD_INPUT]);
                 } else {
                     panel.refreshReplayLabels(inputs[FRAME_INPUT], inputs[TOTAL_FRAMES_INPUT], inputs[TARGET_FRAME_INPUT],
                                               inputs[FRAME_PERIOD_INPUT],
@@ -353,7 +351,7 @@ final class ReplayStatusTextTest {
                         Assertions.assertEquals(records.getInt(), panel.getStyle(index));
                     }
 
-                    long[] selection = context.getDisplayState().getPanelSelectionState();
+                    long[] selection = displayState.getPanelSelectionState();
 
                     if (selection == null) {
                         throw Exceptions.newNullPointerException();
@@ -364,7 +362,7 @@ final class ReplayStatusTextTest {
                     }
 
                     int expectedDisplayRefresh = records.getInt();
-                    long[] displayRefresh = context.getDisplayState().getDisplayRefreshState();
+                    long[] displayRefresh = displayState.getDisplayRefreshState();
 
                     if (displayRefresh == null) {
                         throw Exceptions.newNullPointerException();

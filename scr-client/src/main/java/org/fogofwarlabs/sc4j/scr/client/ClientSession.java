@@ -30,6 +30,7 @@ import org.fogofwarlabs.sc4j.scr.client.glue.lobby.FileBrowserScreen;
 import org.fogofwarlabs.sc4j.scr.client.glue.lobby.GameTemplates;
 import org.fogofwarlabs.sc4j.scr.client.glue.popup.GlueSavePopup;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.InterfaceSelection;
+import org.fogofwarlabs.sc4j.scr.client.ui.console.ScrDisplayPanels;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.ForceNamesUtils;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.GluText;
 import org.fogofwarlabs.sc4j.scr.client.world.ClientCamera;
@@ -1831,11 +1832,17 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * @return the pacer of the started game's replay player, which paces its game loops against the host clock, or {@code null} before a
-     *         successful start
+     * @return the replay player of the started game, which runs its game loops, or {@code null} before a successful start
+     */
+    public @Nullable ReplayPlayer getReplayPlayer() {
+        return this.runtime == null ? null : this.runtime.getPlayer();
+    }
+
+    /**
+     * @return the pacer of the started game's replay player, which paces its game loops against the host clock, or {@code null} before a successful start
      */
     public @Nullable SimulationPacer getPacer() {
-        ReplayPlayer player = this.runtime == null ? null : this.runtime.getPlayer();
+        ReplayPlayer player = this.getReplayPlayer();
 
         return player == null ? null : player.getPacer();
     }
@@ -2532,7 +2539,8 @@ public final class ClientSession implements AutoCloseable {
     /**
      * Sets up a created runtime for its start: the screen size of its start screen, its host timing, the replay viewer's local player, the
      * session's code constants, the vision of the game before a restart ({@link LocalVision#restartReplay}), the message lines, the source
-     * file, a live game's session, the interface clock stamp, the local interface and the replay viewer's playback.
+     * file, a live game's session, the interface clock stamp, the local interface, the HUD's display panels ({@link ScrDisplayPanels}) and the
+     * replay viewer's playback.
      *
      * @param created        the created runtime
      * @param timing         the host timing of the runtime's game
@@ -2611,6 +2619,9 @@ public final class ClientSession implements AutoCloseable {
         localInterface.setPortraitRefresh(1);
         localInterface.setChatLabel(new byte[LocalInterfaceState.CHAT_LABEL_SIZE]);
         localInterface.setStatusPanelCache(new int[LocalInterfaceState.STATUS_PANEL_CACHE_DWORDS]);
+
+        // The HUD's native display panels follow the refreshes the game requests from its start on.
+        game.getInterfaceLink().setDisplayRefreshListener(new ScrDisplayPanels(this.gameData));
 
         created.setPlaybackControl(this.playbackControl);
     }

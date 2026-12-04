@@ -1,4 +1,4 @@
-package org.fogofwarlabs.sc4j.scr.game.presentation;
+package org.fogofwarlabs.sc4j.scr.client.ui.console;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.io.DigestUtils;
@@ -7,8 +7,9 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Retains display controls, local selection and panel callback state shared by game and host updates. Compatibility arrays are copied on input and
- * produced as snapshots on output; scalar fields are authoritative.
+ * Retains the display controls, the local selection and the panel callback state of the HUD's native display panels, which the game's display
+ * refreshes and the host display frames update ({@link ScrDisplayPanels}). Compatibility arrays are copied on input and produced as snapshots on
+ * output; scalar fields are authoritative.
  */
 public final class GameDisplayState {
     /**
