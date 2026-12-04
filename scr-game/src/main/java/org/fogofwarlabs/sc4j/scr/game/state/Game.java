@@ -2717,10 +2717,11 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
      * Mixes the state this game system keeps itself, without the values that follow the local player: the frame and turn counters, the cheat
      * switch, the first psi provider, the world readiness, the frame ({@link GameFrame#computeStateHash}), the registered map strings, the
      * execution scope, the foliage ({@link Foliage#computeStateHash}), the command dispatch markers, the random generator with its call counts,
-     * the tile update countdown, the map's dimensions, tileset and tiles with their flags (without the temporary creep flag, which marks the creep
-     * graphics the local view shows), whether the order pool exists, the building power refresh, the unit strength tables, the order pool and
-     * the selection ({@link UnitSelection#computeStateHash}). The engine state hash mixes it after its clock, random generator and pools, and
-     * before the data-owning systems registered after this one ({@link #register}).
+     * the tile update countdown, the map's dimensions and tileset, its tiles as every client shares them ({@link GameMap#getSharedTileId}: a creep
+     * tile without the variant each client draws from its own runtime random generator) and their flags (without the temporary creep flag, which
+     * marks the creep graphics the local view shows), whether the order pool exists, the building power refresh, the unit strength tables, the
+     * order pool and the selection ({@link UnitSelection#computeStateHash}). The engine state hash mixes it after its clock, random generator and
+     * pools, and before the data-owning systems registered after this one ({@link #register}).
      *
      * @param hash the hash being computed
      */
@@ -2985,7 +2986,7 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
         hash.mix(this.map.getTileset());
 
         for (int tileIndex = 0; tileIndex < this.map.getTileCount(); tileIndex++) {
-            hash.mix(this.map.getTileIdentifier(tileIndex));
+            hash.mix(this.map.getSharedTileId(tileIndex));
         }
 
         hash.mixBoolean(this.map.hasTileFlags());

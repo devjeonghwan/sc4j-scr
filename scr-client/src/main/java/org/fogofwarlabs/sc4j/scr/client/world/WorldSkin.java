@@ -143,14 +143,15 @@ public final class WorldSkin {
     }
 
     /**
-     * Returns the open HD scene backend with the frame's graphics settings applied.
+     * Returns the open HD scene backend with the frame's graphics settings and scene time applied.
      *
      * @param smoothTurning      whether units turn smoothly
      * @param environmentEffects whether the environment effects are drawn
+     * @param sceneTime          the scene time of the client's frame in milliseconds, which the terrain effect animates by
      * @return the HD scene backend
      * @throws IllegalStateException if no HD scene backend is open
      */
-    public @NotNull HdSceneRenderer prepareHdScene(boolean smoothTurning, boolean environmentEffects) {
+    public @NotNull HdSceneRenderer prepareHdScene(boolean smoothTurning, boolean environmentEffects, long sceneTime) {
         HdSceneRenderer scene = this.hdScene;
 
         if (scene == null) {
@@ -159,6 +160,7 @@ public final class WorldSkin {
 
         scene.setSmoothTurning(smoothTurning);
         scene.setEnvironmentEffects(environmentEffects);
+        scene.setSceneTime(sceneTime);
 
         return scene;
     }

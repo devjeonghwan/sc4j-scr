@@ -245,6 +245,17 @@ public final class GameMap implements SightGrid {
     }
 
     /**
+     * Returns the part of a tile ID that every client of a game shares: a creep tile's group and creep bit without its variant, which each
+     * client draws from its own runtime random generator, and any other tile's whole ID ({@link TerrainTileset#clearCreepVariant}).
+     *
+     * @param tileIndex the row-major tile index
+     * @return the tile WORD with the variant of a creep tile cleared
+     */
+    public int getSharedTileId(int tileIndex) {
+        return TerrainTileset.clearCreepVariant(this.tileIdentifiers[tileIndex]);
+    }
+
+    /**
      * Writes the identifier of a tile as the storage of an engine terrain layer writes it: the terrain hears its own writes, so the listener
      * does not ({@link #setTileListener}).
      *
@@ -615,7 +626,7 @@ public final class GameMap implements SightGrid {
      * Sets the tile identifier to a creep tile.
      *
      * @param tileIndex the row-major tile index
-     * @param variant   the creep terrain variant chosen by the game random stream
+     * @param variant   the creep tile variant, which each client draws from its own runtime random generator
      */
     public void setCreepVariant(int tileIndex, int variant) {
         this.writeTileIdentifier(tileIndex, TerrainTileset.CREEP_TILE + variant);

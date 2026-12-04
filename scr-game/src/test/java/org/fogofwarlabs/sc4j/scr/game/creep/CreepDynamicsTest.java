@@ -20,7 +20,8 @@ import java.io.IOException;
 import java.util.Arrays;
 
 /**
- * Verifies creep growth, recession, exhausted-record retries and overlapping providers.
+ * Verifies creep growth, recession, exhausted-record retries and overlapping providers, and that the creep variants each client draws stay out of
+ * the engine state hash.
  */
 @RequiresInstallation
 final class CreepDynamicsTest {
@@ -29,6 +30,10 @@ final class CreepDynamicsTest {
     private static final int PLAIN_TILE = 128;
     private static final int RANDOM_SEED = 0x13572468;
     private static final int CREEP_SEED = 0x2468ACE;
+    /**
+     * The runtime random state of another client, which draws other creep variants.
+     */
+    private static final int OTHER_CREEP_SEED = 0x1357BDF;
     private static final int UNIT_CAPACITY = 8;
     private static final int CENTER = 1024;
     /**
@@ -213,6 +218,37 @@ final class CreepDynamicsTest {
             Assertions.assertEquals(randomCalls + 1, game.getRandom().getCallCount(SPREAD_RANDOM_SOURCE));
             Assertions.assertEquals(runtimeCalls + ADDED_TILE_RUNTIME_DRAWS, game.getRuntimeRandom().getDrawCount());
             Assertions.assertEquals(SPREAD_NONE, creep.spread(game, ScrUnitIds.ZERG_CREEP_COLONY, CENTER, CENTER));
+        }
+    }
+
+    @Test
+    void creep_of_other_runtime_random_draws_leaves_the_engine_state_hash_equal() throws Exception {
+        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+            Game game = createGame(data, CreepRecession.RECORD_COUNT);
+            Game otherGame = createGame(data, CreepRecession.RECORD_COUNT);
+
+            otherGame.getRuntimeRandom().seed(OTHER_CREEP_SEED);
+
+            for (Game filled : new Game[]{game, otherGame}) {
+                CreepField creep = filled.getCreepField();
+
+                Assertions.assertNotNull(creep);
+
+                creep.fill(filled, ScrUnitIds.ZERG_CREEP_COLONY, CENTER, CENTER);
+                creep.finishInitialization();
+            }
+
+            int[] tiles = new int[TILE_COUNT];
+            int[] otherTiles = new int[TILE_COUNT];
+
+            for (int tileIndex = 0; tileIndex < TILE_COUNT; tileIndex++) {
+                tiles[tileIndex]      = game.getMap().getTileIdentifier(tileIndex);
+                otherTiles[tileIndex] = otherGame.getMap().getTileIdentifier(tileIndex);
+            }
+
+            Assertions.assertTrue(countCreep(game.getMap()) > MINIMUM_CREEP_TILES);
+            Assertions.assertFalse(Arrays.equals(tiles, otherTiles), "The clients draw other creep variants.");
+            Assertions.assertEquals(game.getEngineGame().computeStateHash(), otherGame.getEngineGame().computeStateHash());
         }
     }
 

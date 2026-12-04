@@ -257,6 +257,16 @@ public final class TerrainTileset {
         return (tileIdentifier & TILE_GROUP_BITS) == CREEP_TILE;
     }
 
+    /**
+     * Clears the variant of a creep tile WORD: its tile bits in the creep CV5 group. The group and the creep bit stay.
+     *
+     * @param tileId the tile WORD
+     * @return the tile WORD with its tile bits cleared if it is in the creep CV5 group, the tile WORD otherwise
+     */
+    public static int clearCreepVariant(int tileId) {
+        return isCreepTile(tileId) ? tileId & ~TILE_VARIANT_MASK : tileId;
+    }
+
 
     private final byte @NotNull [] groups;
     private final byte @NotNull [] miniatureFlags;
