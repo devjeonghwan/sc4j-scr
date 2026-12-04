@@ -16,6 +16,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.stream.Stream;
 
 /**
  * Tracks persistent sprite storage, free order, row membership and registration values.
@@ -24,10 +25,11 @@ import java.util.List;
  * {@link GameMap#MAXIMUM_DIMENSION} tile rows.
  * <p>
  * The sprites are the slots of an engine sprite pool ({@link Sprite#KIND}, {@link SpritePoolLayout}): the game's pool, or a pool of its own outside
- * an engine game. Its slot policy keeps the native free list in the pool's links and clears the row links a commit clears
- * ({@link SpriteSlotPolicy}); the row links, rows, registrations and fog metadata are the pool's columns ({@link #getColumns()}). An allocation
- * commits the free head, a recycled sprite is freed through the allocator, and the EUD emulation's free-list commit grows the pool
- * ({@link #expandFreeList}). A sprite names no pool, so the storage is created over the allocator of a pool that already exists.
+ * an engine game. Its slot policy keeps the native free list in the pool's links and clears the row links a commit clears ({@link SpriteSlotPolicy});
+ * the row links, rows, registrations and fog metadata are the pool's columns, and the view marks of the sprites its local columns
+ * ({@link #getColumns()}, {@link SpriteViewMarks}). An allocation commits the free head, a recycled sprite is freed through the allocator, and the
+ * EUD emulation's free-list commit grows the pool ({@link #expandFreeList}). A sprite names no pool, so the storage is created over the allocator of
+ * a pool that already exists.
  * <p>
  * Every allocation advances the generation of its slot ({@link #getGeneration(int)}), which tells apart the sprites that reuse a slot. No
  * simulation rule reads the generations; the SC:R state hash and saved games leave them out, the engine pool hashes and snapshots them.
@@ -72,16 +74,19 @@ public final class SpritePool {
      */
     private static final @NotNull ColumnKey<IntColumn> FOG_METADATA_COLUMN = ColumnKey.ofInt("spriteFogMetadata", 0, ColumnReset.KEEP);
     /**
-     * The sprite columns, in declaration order: the row links the slot policy clears, then the row, the registration and the fog metadata.
+     * The sprite columns, in declaration order: the row links the slot policy clears, then the row, the registration and the fog metadata, then
+     * the local columns of the view marks.
      */
-    private static final @NotNull List<@NotNull ColumnKey<?>> COLUMNS = List.of(SpriteSlotPolicy.PREVIOUS_ROW_COLUMN,
-                                                                                SpriteSlotPolicy.NEXT_ROW_COLUMN,
-                                                                                ROW_COLUMN, REGISTERED_COLUMN, REGISTRATION_VALUE_COLUMN,
-                                                                                FOG_METADATA_PRESENT_COLUMN, FOG_METADATA_COLUMN);
+    private static final @NotNull List<@NotNull ColumnKey<?>> COLUMNS = Stream.of(
+            List.of(SpriteSlotPolicy.PREVIOUS_ROW_COLUMN, SpriteSlotPolicy.NEXT_ROW_COLUMN,
+                    ROW_COLUMN, REGISTERED_COLUMN, REGISTRATION_VALUE_COLUMN,
+                    FOG_METADATA_PRESENT_COLUMN, FOG_METADATA_COLUMN),
+            SpriteViewMarks.COLUMNS
+    ).flatMap(List::stream).toList();
 
     /**
      * Returns the columns of the sprite pool, which a game declares for its sprite kind: the row links, the row, the registration and the fog
-     * metadata of every sprite.
+     * metadata of every sprite, and the local columns of its view marks ({@link SpriteViewMarks#COLUMNS}).
      *
      * @return the column keys, in declaration order
      */
@@ -126,13 +131,19 @@ public final class SpritePool {
 
     /**
      * Creates a {@link SpritePool} instance outside an engine game, over a pool of its own with the factory, policy, growth and columns of
-     * {@link SpritePoolLayout}.
+     * {@link SpritePoolLayout}, whose sprites name the view marks of the pool.
      *
      * @param capacity the established positive runtime capacity
      * @throws IllegalArgumentException if the capacity is not positive
      */
     public SpritePool(int capacity) {
-        this(new EntityAllocator<>(0, INDEX_BASE, Sprite::new, new SpriteSlotPolicy(), PoolGrowth.ON_REQUEST, COLUMNS), capacity);
+        SpriteViewMarks viewMarks = new SpriteViewMarks();
+        EntityAllocator<Sprite> allocator = new EntityAllocator<>(0, INDEX_BASE, index -> new Sprite(index, viewMarks), new SpriteSlotPolicy(),
+                                                                  PoolGrowth.ON_REQUEST, COLUMNS);
+
+        viewMarks.bind(allocator.getPool());
+
+        this(allocator, capacity);
     }
 
     /**

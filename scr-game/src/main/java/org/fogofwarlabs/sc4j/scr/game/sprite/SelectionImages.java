@@ -36,11 +36,12 @@ import java.io.IOException;
  * image and may land on either side of these nodes.
  * <p>
  * The nodes follow the local player only: the local selection array, the flash timer while the sprite is visible to the local comparison mask, and
- * the team marks of the local player's teammates. Their sprite flags ({@link #LOCAL_SPRITE_FLAGS}) and the flash timer are local state, which the
- * state hash and the snapshot leave out. The colors come from the local relation table of the game context ({@link #COLOR_OWN}, {@link #COLOR_ALLIED}
- * and {@link #COLOR_ENEMY}), which {@link #updateLocalRelations} rebuilds at the game start and after the alliance changes of the local player,
- * linking the nodes again in the new colors. A restore of the game to an earlier tick leaves the node pools as they are; {@link #rebuildNodes} links
- * the nodes of the local selection again.
+ * the team marks of the local player's teammates. Their sprite flags ({@link #LOCAL_SPRITE_FLAGS}), the flash timer and the selection index are the
+ * view marks of the sprite, local columns of the sprite pool ({@link SpriteViewMarks}), which the state hash and the snapshot leave out. The colors
+ * come from the local relation table of the game context ({@link #COLOR_OWN}, {@link #COLOR_ALLIED} and {@link #COLOR_ENEMY}), which
+ * {@link #updateLocalRelations} rebuilds at the game start and after the alliance changes of the local player, linking the nodes again in the new
+ * colors. A restore of the game from a snapshot leaves the node pools and the view marks as they are; {@link #rebuildNodes} links the nodes of the
+ * local selection again.
  */
 public final class SelectionImages {
     /**
@@ -64,7 +65,8 @@ public final class SelectionImages {
      */
     public static final int COLOR_ENEMY = 2;
     /**
-     * The sprite flags of the selection nodes, which follow the local player: the solid circle, the team mark count and the selection.
+     * The sprite flags of the selection nodes, which follow the local player: the solid circle, the team mark count and the selection. They are a
+     * view mark of the sprite ({@link SpriteViewMarks#SELECTION_FLAGS_COLUMN}).
      */
     public static final int LOCAL_SPRITE_FLAGS = Sprite.FLAG_SELECTION_CIRCLE | Sprite.FLAG_TEAM_SELECTION_CIRCLE_1 |
                                                  Sprite.FLAG_TEAM_SELECTION_CIRCLE_2 | Sprite.FLAG_SELECTED;
@@ -673,10 +675,10 @@ public final class SelectionImages {
     }
 
     /**
-     * Rebuilds the nodes after the game was restored to an earlier tick: the restore brings the sprites back and leaves the local node pools as they
-     * are. Every allocated node leaves its sprite's image list and both node pools are cleared with every node free in ascending slot order, every
-     * sprite slot loses the local sprite flags ({@link #LOCAL_SPRITE_FLAGS}), then the local selection and the selections of the local player's
-     * teammates are marked again ({@link #restoreAfterSave}).
+     * Rebuilds the nodes after the game was restored from a snapshot: the restore brings the sprites back and leaves the local node pools and the
+     * view marks of the sprites as they are. Every allocated node leaves its sprite's image list and both node pools are cleared with every node free
+     * in ascending slot order, every sprite slot loses the local sprite flags ({@link #LOCAL_SPRITE_FLAGS}), then the local selection and the
+     * selections of the local player's teammates are marked again ({@link #restoreAfterSave}).
      */
     public void rebuildNodes() {
         clearNodes(this.circles);
@@ -688,7 +690,7 @@ public final class SelectionImages {
             for (int poolIndex = 0; poolIndex < sprites.getCapacity(); poolIndex++) {
                 Sprite sprite = sprites.getSprite(poolIndex);
 
-                sprite.setFlags(sprite.getFlags() & ~LOCAL_SPRITE_FLAGS);
+                sprite.setFlags(sprite.getSharedFlags());
             }
         }
 

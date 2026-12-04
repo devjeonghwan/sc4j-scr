@@ -79,6 +79,10 @@ final class ProjectileLifetimeTest {
      */
     private static final int SOURCE_HEADING = 32;
     /**
+     * The pool index of the sprite a source unit owns, in a sprite pool of its own.
+     */
+    private static final int SOURCE_SPRITE_INDEX = 1;
+    /**
      * The bullet capacity of the mining bullet test.
      */
     private static final int MINING_BULLET_CAPACITY = 2;
@@ -176,7 +180,7 @@ final class ProjectileLifetimeTest {
     private static @NotNull Unit prepareSourceUnit(@NotNull Unit unit) {
         unit.setUnitId(ScrUnitIds.PROTOSS_PROBE);
         unit.setHeading(SOURCE_HEADING);
-        unit.setSprite(new Sprite(1));
+        unit.setSprite(new SpritePool(SPRITE_CAPACITY).getSprite(SOURCE_SPRITE_INDEX));
 
         return unit;
     }

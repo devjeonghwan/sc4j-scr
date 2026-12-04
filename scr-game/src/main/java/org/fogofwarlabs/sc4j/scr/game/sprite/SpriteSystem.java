@@ -19,7 +19,9 @@ import org.jetbrains.annotations.Nullable;
  * <p>
  * The secondary sprite effects keep the fog sprites, which follow the local player's vision: they are the slots of the game's local engine pool
  * ({@link SpriteEffectPoolLayout#SECONDARY}), which the state hash and the snapshot leave out and a restore leaves as it is
- * ({@link #rebuildSecondarySpriteEffects}); the setup's limits establish it when the engine pool is created.
+ * ({@link #rebuildSecondarySpriteEffects}); the setup's limits establish it when the engine pool is created. The view marks of the sprites, which
+ * also follow the local player, are local columns of the engine sprite pool ({@link SpriteViewMarks}); they exist before the pool, because its
+ * sprites name them, and are bound to it when it is created ({@link #setSpriteAllocator}).
  */
 public final class SpriteSystem {
     private @Nullable SpriteImagePool imageStorage;
@@ -34,8 +36,10 @@ public final class SpriteSystem {
 
     private @Nullable SpriteEffect startupSpriteEffect;
 
+    private final @NotNull SpriteViewMarks spriteViewMarks;
+
     /**
-     * Creates a {@link SpriteSystem} instance without storage.
+     * Creates a {@link SpriteSystem} instance without storage, with view marks that are not bound to a sprite pool yet.
      */
     public SpriteSystem() {
         this.imageStorage          = null;
@@ -49,6 +53,8 @@ public final class SpriteSystem {
         this.secondarySpriteEffectPool      = null;
 
         this.startupSpriteEffect = null;
+
+        this.spriteViewMarks = new SpriteViewMarks();
     }
 
     /**
@@ -141,18 +147,28 @@ public final class SpriteSystem {
         this.startupSpriteEffect = spriteEffect;
     }
 
+    /**
+     * @return the view marks of the sprites of the game's engine sprite pool, which the pool's factory gives every sprite ({@link SpritePoolLayout})
+     */
+    @NotNull SpriteViewMarks getSpriteViewMarks() {
+        return this.spriteViewMarks;
+    }
+
 
     /**
-     * Sets the allocator of the game's empty engine sprite pool, when the engine game creates the pool ({@link SpritePoolLayout}); the sprite
-     * storage is created over it ({@link #initializeSpritePool}).
+     * Sets the allocator of the game's empty engine sprite pool, when the engine game creates the pool ({@link SpritePoolLayout}), and binds the
+     * view marks of the sprites to its columns; the sprite storage is created over it ({@link #initializeSpritePool}).
      *
      * @param spriteAllocator the allocator of the empty sprite pool
-     * @throws IllegalStateException if the sprite storage already has an allocator
+     * @throws IllegalStateException    if the sprite storage already has an allocator
+     * @throws IllegalArgumentException if the pool lacks a column of the view marks ({@link SpriteViewMarks#COLUMNS})
      */
     public void setSpriteAllocator(@NotNull EntityAllocator<Sprite> spriteAllocator) {
         if (this.spriteAllocator != null || this.spritePool != null) {
             throw Exceptions.newIllegalStateException("Native sprite storage already has its slots.");
         }
+
+        this.spriteViewMarks.bind(spriteAllocator.getPool());
 
         this.spriteAllocator = spriteAllocator;
     }
@@ -273,8 +289,8 @@ public final class SpriteSystem {
     }
 
     /**
-     * Rebuilds the secondary sprite effects from the fog sprites of the sprite pool, after the game was restored to an earlier tick: the restore
-     * brings the sprite pool back with its fog sprites and leaves the local secondary pool as it is. Every fog sprite has fog metadata, which the fog
+     * Rebuilds the secondary sprite effects from the fog sprites of the sprite pool, after the game was restored from a snapshot: the restore brings
+     * the sprite pool back with its fog sprites and leaves the local secondary pool as it is. Every fog sprite has fog metadata, which the fog
      * registration and the saved game reader write ({@link SpritePool#registerFogMetadata}). Every secondary slot is cleared and free in ascending
      * slot order ({@link SpriteEffectPool#clear}, {@link SpriteEffectPool#rebuildLists}), then every allocated sprite with fog metadata, in slot
      * order, takes the free head with the unit type of its metadata as life ({@link SpritePool#getFogUnitType}), while a slot is free. Nothing

@@ -16,6 +16,7 @@ import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqArchive;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayHeaderBuilder;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayWriter;
+import org.fogofwarlabs.sc4j.scr.data.type.constant.ImageIds;
 import org.fogofwarlabs.sc4j.scr.game.combat.ScrCombatSystem;
 import org.fogofwarlabs.sc4j.scr.game.creep.ScrCreepSystem;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
@@ -26,9 +27,16 @@ import org.fogofwarlabs.sc4j.scr.game.player.ScrEconomySystem;
 import org.fogofwarlabs.sc4j.scr.game.production.ScrProductionSystem;
 import org.fogofwarlabs.sc4j.scr.game.production.ScrRallyPoints;
 import org.fogofwarlabs.sc4j.scr.game.resource.ScrHarvestSystem;
+import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
+import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteEffect;
+import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteEffectPool;
+import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteImage;
+import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteImagePool;
+import org.fogofwarlabs.sc4j.scr.game.sprite.SpritePool;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
 import org.fogofwarlabs.sc4j.scr.game.test.RecordingSimulationPluginSource;
+import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.fogofwarlabs.sc4j.scr.game.unit.finder.ScrSpatialIndex;
 import org.fogofwarlabs.sc4j.scr.game.visibility.ScrSightSystem;
@@ -43,7 +51,7 @@ import java.util.Map;
 /**
  * Tests the SC:R game as the game system of an engine game: the random generator of the setup seed, the frame counter, the tick rate, the frame
  * sequence, the pool sizes, the scenario, map archive and replay sections of the setup, the replay sections and save gate of the game, the views
- * of the SC:R systems under the engine system keys, the creep and sight systems and the state hash.
+ * of the SC:R systems under the engine system keys, the creep and sight systems, the state hash and the rebuild of the local state.
  */
 final class GameTest {
     private static final int FRAME = 5;
@@ -62,8 +70,54 @@ final class GameTest {
     private static final int NAME_COUNT = 12;
     private static final int SYNTHETIC_BUILD_NUMBER = 13515;
 
+    private static final int @NotNull [] SMALL_LIMITS = {16, 8, 4, 8, 4, 8, 3};
+
+    private static final int FOG_UNIT_TYPE = 0x9A;
+    private static final int FOG_CREATION_TAG = 5;
+    private static final int STALE_LIFE = 0x3C;
+
+    private static final int FLASH_TIMER = 0x2D;
+    private static final int SELECTION_INDEX = 3;
+    private static final int ALERT_MARK = 100;
+    private static final int LOCAL_EVENT_BYTES = 0x1234;
+
     private static @NotNull GameMap createMap() {
         return new GameMap(1, 1, 0, new int[1]);
+    }
+
+    /**
+     * Creates a {@link Game} instance whose pools the small limits establish.
+     *
+     * @return the created {@link Game} instance
+     */
+    private static @NotNull Game createSmallGame() {
+        return Game.create(new GameSetup.Builder(null, createMap(), RANDOM_SEED).setLimits(SMALL_LIMITS).build());
+    }
+
+    /**
+     * Allocates a sprite of the game's sprite pool.
+     *
+     * @param sprites the sprite pool
+     * @return the allocated sprite
+     */
+    private static @NotNull Sprite allocateSprite(@NotNull SpritePool sprites) {
+        Sprite sprite = sprites.allocate();
+
+        Assertions.assertNotNull(sprite);
+
+        return sprite;
+    }
+
+    /**
+     * Rebuilds the local state of a game as a restore does once it read the game from a snapshot: with the state hash of the read game, which
+     * every rebuild must keep.
+     *
+     * @param game the game
+     */
+    private static void rebuildLocalState(@NotNull Game game) {
+        org.fogofwarlabs.sc4j.engine.game.Game engineGame = game.getEngineGame();
+
+        engineGame.rebuildLocalState(engineGame.computeStateHash());
     }
 
     private static @NotNull ReplayFile createReplay(@NotNull Map<String, byte[]> sections) throws IOException {
@@ -163,6 +217,93 @@ final class GameTest {
 
         Assertions.assertNotEquals(gameHash, game.computeStateHash());
         Assertions.assertNotEquals(engineHash, game.getEngineGame().computeStateHash());
+    }
+
+    @Test
+    void engine_state_hash_should_leave_out_the_local_columns_of_the_units_and_sprites() {
+        Game game = createSmallGame();
+        org.fogofwarlabs.sc4j.engine.game.Game engineGame = game.getEngineGame();
+        Sprite sprite = allocateSprite(game.getSpriteSystem().requireSpritePool());
+        Unit unit = game.getUnitSystem().requireUnitPool().getUnit(1);
+        long hash = engineGame.computeStateHash();
+
+        sprite.setFlags(Sprite.FLAG_SELECTED | Sprite.FLAG_SELECTION_CIRCLE | Sprite.FLAG_TEAM_SELECTION_CIRCLE_1);
+        sprite.setFlashTimer(FLASH_TIMER);
+        sprite.setSelectionIndex(SELECTION_INDEX);
+        unit.setAlertMark(ALERT_MARK);
+        unit.setLocalEventBytes(LOCAL_EVENT_BYTES);
+
+        Assertions.assertEquals(FLASH_TIMER, sprite.getFlashTimer());
+        Assertions.assertEquals(SELECTION_INDEX, sprite.getSelectionIndex());
+        Assertions.assertEquals(ALERT_MARK, unit.getAlertMark());
+        Assertions.assertEquals(LOCAL_EVENT_BYTES, unit.getLocalEventBytes());
+        Assertions.assertEquals(0, sprite.getSharedFlags());
+        Assertions.assertEquals(hash, engineGame.computeStateHash(), "The local columns stay out of the engine state hash.");
+
+        sprite.setFlags(sprite.getFlags() | Sprite.FLAG_HIDDEN);
+
+        Assertions.assertEquals(Sprite.FLAG_HIDDEN, sprite.getSharedFlags());
+        Assertions.assertNotEquals(hash, engineGame.computeStateHash(), "The other sprite flags are in the engine state hash.");
+    }
+
+    @Test
+    void rebuild_local_state_should_rebuild_the_secondary_sprite_effects_from_the_fog_sprites() {
+        Game game = createSmallGame();
+        SpritePool sprites = game.getSpriteSystem().requireSpritePool();
+        SpriteEffectPool secondaryPool = game.getSpriteSystem().requireSecondarySpriteEffectPool();
+        Sprite staleSprite = allocateSprite(sprites);
+        Sprite fogSprite = allocateSprite(sprites);
+        SpriteEffect staleEffect = secondaryPool.allocate(false);
+
+        Assertions.assertNotNull(staleEffect);
+
+        staleEffect.setLife(STALE_LIFE);
+        secondaryPool.finishInitialization(staleEffect, staleSprite);
+        sprites.registerFogMetadata(fogSprite, FOG_UNIT_TYPE, FOG_CREATION_TAG);
+
+        rebuildLocalState(game);
+
+        int activeIndex = secondaryPool.getFirstActiveIndex();
+        SpriteEffect fogEffect = secondaryPool.getSpriteEffect(activeIndex);
+
+        Assertions.assertEquals(1, secondaryPool.getAllocatedCount());
+        Assertions.assertEquals(activeIndex, secondaryPool.getLastActiveIndex());
+        Assertions.assertSame(fogSprite, fogEffect.getSpriteOrNull());
+        Assertions.assertEquals(FOG_UNIT_TYPE, fogEffect.getLife());
+    }
+
+    @Test
+    void rebuild_local_state_should_unlink_the_selection_nodes_and_clear_the_selection_flags() {
+        Game game = createSmallGame();
+        SpritePool sprites = game.getSpriteSystem().requireSpritePool();
+        SpriteImagePool images = game.getSpriteSystem().requireImagePool();
+        SpriteImagePool circles = game.getSelectionImages().getCirclePool();
+        SpriteImagePool healthBars = game.getSelectionImages().getHealthBarPool();
+        Sprite sprite = allocateSprite(sprites);
+        SpriteImage image = images.allocate();
+        SpriteImage circle = circles.allocate();
+        SpriteImage healthBar = healthBars.allocate();
+
+        Assertions.assertNotNull(image);
+        Assertions.assertNotNull(circle);
+        Assertions.assertNotNull(healthBar);
+
+        sprite.insertHeadImage(image);
+        sprite.insertTailImage(circle);
+        sprite.insertHeadImage(healthBar);
+        circle.initializeNativeStorage(ImageIds.SELECTION_CIRCLE_22PIXELS, 0, 0, 0, SpriteImage.MODIFIER_SELECTION_CIRCLE);
+        healthBar.initializeNativeStorage(ImageIds.HEALTH_BAR, 0, 0, 0, SpriteImage.MODIFIER_HEALTH_BAR);
+        sprite.setFlags(Sprite.FLAG_SELECTED | Sprite.FLAG_SELECTION_CIRCLE | Sprite.FLAG_HIDDEN);
+
+        rebuildLocalState(game);
+
+        Assertions.assertEquals(0, circles.getAllocatedCount());
+        Assertions.assertEquals(0, healthBars.getAllocatedCount());
+        Assertions.assertNull(circle.getSprite());
+        Assertions.assertNull(healthBar.getSprite());
+        Assertions.assertEquals(1, sprite.getImages().size());
+        Assertions.assertSame(image, sprite.getImages().getFirst());
+        Assertions.assertEquals(Sprite.FLAG_HIDDEN, sprite.getFlags());
     }
 
     @Test

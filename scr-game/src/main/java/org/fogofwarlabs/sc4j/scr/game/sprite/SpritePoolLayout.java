@@ -12,10 +12,11 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Lays out the engine sprite pool of each SC:R game ({@link Sprite#KIND}): its slots are the game's sprites, zero-based as the native sprite
- * table, and its slot policy keeps the native free list and clears the row links of a committed sprite ({@link SpriteSlotPolicy}); the game
- * declares the sprite columns ({@link SpritePool#getColumns()}). The pool starts empty and grows only when asked: to the sprite limit when the
- * game's sprite storage is created ({@link SpritePool}), and by the entries the EUD emulation adds to the free list. The created allocator goes to
- * the game's sprite system ({@link SpriteSystem#setSpriteAllocator}), which creates the sprite storage at once when the setup has its limits.
+ * table, each naming the view marks of the game's sprite system ({@link SpriteViewMarks}), and its slot policy keeps the native free list and
+ * clears the row links of a committed sprite ({@link SpriteSlotPolicy}); the game declares the sprite columns ({@link SpritePool#getColumns()}).
+ * The pool starts empty and grows only when asked: to the sprite limit when the game's sprite storage is created ({@link SpritePool}), and by the
+ * entries the EUD emulation adds to the free list. The created allocator goes to the game's sprite system ({@link SpriteSystem#setSpriteAllocator}),
+ * which binds the view marks to the pool and creates the sprite storage at once when the setup has its limits.
  */
 public final class SpritePoolLayout implements PoolLayout<Sprite> {
     /**
@@ -38,11 +39,14 @@ public final class SpritePoolLayout implements PoolLayout<Sprite> {
      * Creates the entity factory of the pool of one game.
      *
      * @param context the setup, the map and the systems of the new game
-     * @return the factory of the sprite of each slot
+     * @return the factory of the sprite of each slot, which names the view marks of the game's sprite system
+     * @throws IllegalStateException if the game has no SC:R game system
      */
     @Override
     public @NotNull EntityFactory<? extends Sprite> createFactory(@NotNull SystemContext context) {
-        return Sprite::new;
+        SpriteViewMarks viewMarks = context.require(Game.SYSTEM_KEY).getSpriteSystem().getSpriteViewMarks();
+
+        return index -> new Sprite(index, viewMarks);
     }
 
     /**
@@ -68,8 +72,8 @@ public final class SpritePoolLayout implements PoolLayout<Sprite> {
     }
 
     /**
-     * Called when the pool of one game is created, before any system is attached: hands the allocator to the game's sprite system, which creates
-     * the sprite storage with the setup's sprite limit when the setup has limits.
+     * Called when the pool of one game is created, before any system is attached: hands the allocator to the game's sprite system, which binds the
+     * view marks to the pool and creates the sprite storage with the setup's sprite limit when the setup has limits.
      *
      * @param context   the setup, the map and the systems of the new game
      * @param allocator the allocator of the created pool

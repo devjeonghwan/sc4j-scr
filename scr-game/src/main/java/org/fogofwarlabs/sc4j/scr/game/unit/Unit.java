@@ -41,11 +41,12 @@ import java.util.Objects;
  * order, combat, status, build, movement and cargo state, the spare fields, the links to other units, the scalar fields of the native union and
  * the status timers are columns of that pool ({@link UnitPool#getColumns()}): the holders {@link UnitVitals}, {@link UnitOrderState},
  * {@link UnitCombatState}, {@link UnitStatusState}, {@link UnitBuildState}, {@link UnitMovementState}, {@link UnitCargoState},
- * {@link UnitSpareState}, {@link UnitLinks} and {@link UnitStatusTimers} and the SC:R systems of the native union define them. The accessors read
- * and write the columns; a link holds the slot index of the linked unit, so a unit links only units of its own pool. The order type follows the
- * primary order column ({@link #getOrderType()}). The unit type, the owner, the status and path collision flags, the flingy motion
- * ({@link #getFlingyMotion()}), the local interface bytes (the alert mark and the local event bytes), the skin and the links to sprites, orders
- * and the computer player's record are fields of the unit.
+ * {@link UnitSpareState}, {@link UnitLinks} and {@link UnitStatusTimers} and the SC:R systems of the native union define them, and the local
+ * interface bytes (the alert mark and the local event bytes) are local columns of the pool, which follow the local player
+ * ({@link UnitInterfaceState}). The accessors read and write the columns; a link holds the slot index of the linked unit, so a unit links only
+ * units of its own pool. The order type follows the primary order column ({@link #getOrderType()}). The unit type, the owner, the status and path
+ * collision flags, the flingy motion ({@link #getFlingyMotion()}), the skin and the links to sprites, orders and the computer player's record are
+ * fields of the unit.
  */
 public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit implements FlingyEntity {
     /**
@@ -231,21 +232,12 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
 
     private int pathCollisionFlags;
 
-    /**
-     * The under-attack area mark ({@link #getAlertMark()}).
-     */
-    private int alertMark;
     private @Nullable ComputerUnitRecord computerRecord;
     /**
      * The skin WORD saved in the {@code SKIN} trailer section. The game has no skin selections, so a created unit has
      * {@code 0}; a loaded unit keeps its saved skin.
      */
     private int skin;
-    /**
-     * The local event bytes of the classic unit, which the interface of the saving machine sets and the simulation never
-     * reads: a loaded unit keeps the saved bytes, which the next save writes again.
-     */
-    private int localEventBytes;
 
     private OrderPool.@Nullable Order firstOrder;
     private OrderPool.@Nullable Order lastOrder;
@@ -278,10 +270,8 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
 
         this.pathCollisionFlags = 0;
 
-        this.alertMark       = 0;
-        this.computerRecord  = null;
-        this.skin            = 0;
-        this.localEventBytes = 0;
+        this.computerRecord = null;
+        this.skin           = 0;
 
         this.firstOrder = null;
         this.lastOrder  = null;
@@ -1522,12 +1512,12 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
     /**
      * Returns the under-attack area mark: the local attack alert sets it to {@code 100} on every unit near an alerted
      * one and suppresses a new alert of a marked unit; the interface tick decrements it on every unit each {@code 100} ms tick.
-     * The unit initializer clears it. It is local interface state kept in the unit.
+     * The unit initializer clears it. It is local interface state, a local column of the pool ({@link UnitInterfaceState#ALERT_MARK_COLUMN}).
      *
      * @return the mark, {@code 0} when unmarked
      */
     public int getAlertMark() {
-        return this.alertMark;
+        return this.pool.getAlertMarks().get(this.getIndex());
     }
 
     /**
@@ -1536,7 +1526,7 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
      * @param value the mark in the low eight bits
      */
     public void setAlertMark(int value) {
-        this.alertMark = value & BYTE_MASK;
+        this.pool.getAlertMarks().set(this.getIndex(), value & BYTE_MASK);
     }
 
     /**
@@ -1754,10 +1744,14 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
     }
 
     /**
+     * Returns the local event bytes of the classic unit, which the interface of the saving machine sets and the simulation never reads: a loaded
+     * unit keeps the saved bytes, which the next save writes again. They are a local column of the pool
+     * ({@link UnitInterfaceState#LOCAL_EVENT_BYTES_COLUMN}).
+     *
      * @return the local event bytes of the classic unit as a little-endian WORD
      */
     public int getLocalEventBytes() {
-        return this.localEventBytes;
+        return this.pool.getLocalEventBytes().get(this.getIndex());
     }
 
     /**
@@ -1766,7 +1760,7 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
      * @param localEventBytes the bytes as a little-endian WORD
      */
     public void setLocalEventBytes(int localEventBytes) {
-        this.localEventBytes = localEventBytes & WORD_MASK;
+        this.pool.getLocalEventBytes().set(this.getIndex(), localEventBytes & WORD_MASK);
     }
 
 
@@ -3649,17 +3643,15 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
 
     /**
      * Zeroes the fields of the slot, as a saved game's unit reader clears the whole unit array before it restores the saved units.
-     * {@link UnitPool#clear()} resets the unit pool columns of the slot to their defaults, so a cleared slot also has no links to other units and
-     * no path ({@code -1}).
+     * {@link UnitPool#clear()} resets the unit pool columns of the slot to their defaults, so a cleared slot also has no links to other units, no
+     * path ({@code -1}) and no local interface bytes.
      */
     void clearStorage() {
         this.nukeDot        = null;
         this.psiFieldSprite = null;
 
-        this.localEventBytes = 0;
-        this.skin            = 0;
-        this.computerRecord  = null;
-        this.alertMark       = 0;
+        this.skin           = 0;
+        this.computerRecord = null;
 
         this.lastOrder  = null;
         this.firstOrder = null;

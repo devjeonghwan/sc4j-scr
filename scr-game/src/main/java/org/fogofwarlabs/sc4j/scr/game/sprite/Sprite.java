@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.sprite;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.column.IntColumn;
 import org.fogofwarlabs.sc4j.engine.entity.Entity;
 import org.fogofwarlabs.sc4j.engine.entity.EntityKind;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
@@ -23,14 +24,16 @@ import java.util.List;
  * {@link #setY} and {@link #setVisibilityFlags} store it unchanged.
  * <p>
  * The sprite is an engine {@link Entity} of the SC:R sprite pool ({@link #KIND}): its index is the pool index. The snapshot and the state hash of
- * the sprite are its scalar fields that do not follow the local player; its image list and main image are references the SC:R state hash and saved
- * games carry.
+ * the sprite are its scalar fields; its image list and main image are references the SC:R state hash and saved games carry. The selection flags,
+ * the flash timer and the selection index follow the local player: they are the view marks of the sprite, local columns of its pool
+ * ({@link SpriteViewMarks}), and the sprite's flags field holds the other flags ({@link #getSharedFlags()}).
  */
 public final class Sprite extends Entity {
     /**
-     * The entity kind of the sprites: the slots of a game's sprite pool ({@link SpritePoolLayout}).
+     * The entity kind of the sprites: the slots of a game's sprite pool ({@link SpritePoolLayout}). A sprite names the view marks of its pool, so
+     * only the pool's factory creates sprites; the kind's own factory refuses.
      */
-    public static final @NotNull EntityKind<Sprite> KIND = new EntityKind<>("sprites", Sprite::new);
+    public static final @NotNull EntityKind<Sprite> KIND = new EntityKind<>("sprites", Sprite::refuseCreation);
     /**
      * The sprite flag of a sprite whose image list holds its solid selection circle (images {@code 561}-{@code 570}, {@link SelectionImages}).
      */
@@ -96,6 +99,10 @@ public final class Sprite extends Entity {
      * The mask of a BYTE field value.
      */
     private static final int BYTE_MASK = 0xFF;
+    /**
+     * The flags of the flags field: every flag BYTE bit but the selection flags, which follow the local player.
+     */
+    private static final int SHARED_FLAGS_MASK = BYTE_MASK & ~SelectionImages.LOCAL_SPRITE_FLAGS;
 
     private static final int RECORD_SPRITE_TYPE = 0x08;
     private static final int RECORD_OWNER = 0x0A;
@@ -110,6 +117,17 @@ public final class Sprite extends Entity {
     private static final int RECORD_X = 0x14;
     private static final int RECORD_Y = 0x16;
 
+    /**
+     * Refuses to create a sprite outside its pool, as the factory of the sprite kind.
+     *
+     * @param index the entity index
+     * @return never
+     * @throws UnsupportedOperationException always
+     */
+    private static @NotNull Sprite refuseCreation(int index) {
+        throw Exceptions.newUnsupportedOperationException("The sprite {0} is created by its sprite pool.", index);
+    }
+
     private int spriteTypeId;
     private final @NotNull List<SpriteImage> images;
     private final @NotNull List<SpriteImage> imageView;
@@ -122,13 +140,10 @@ public final class Sprite extends Entity {
 
     private int owner;
     private int visibilityFlags;
-    private int flags;
-    private int flashTimer;
     /**
-     * The selection index the local selection circle code stores with {@link #FLAG_SELECTED}. Sprite initialization does not write it, so it survives
-     * the reuse of the slot.
+     * The flags without the selection flags ({@link #SHARED_FLAGS_MASK}).
      */
-    private int selectionIndex;
+    private int flags;
     /**
      * A WORD with no traced simulation writer: the pool stores the slot index in it, and the EUD emulation clears it.
      */
@@ -137,11 +152,22 @@ public final class Sprite extends Entity {
     private @Nullable SpriteImage mainImage;
 
     /**
+     * The view marks of the pool's sprites ({@link SpriteViewMarks}): the selection flags, the flash timer and the selection index the local
+     * selection circle code stores with {@link #FLAG_SELECTED}. Sprite initialization does not write the selection index, so it survives the reuse
+     * of the slot.
+     */
+    private final @NotNull IntColumn selectionFlags;
+    private final @NotNull IntColumn flashTimers;
+    private final @NotNull IntColumn selectionIndices;
+
+    /**
      * Creates a {@link Sprite} instance for one zeroed pool slot.
      *
      * @param poolIndex the persistent storage index the owning pool assigns
+     * @param viewMarks the view marks of the owning pool, bound to its columns
+     * @throws IllegalStateException if the view marks are not bound to their pool yet
      */
-    public Sprite(int poolIndex) {
+    Sprite(int poolIndex, @NotNull SpriteViewMarks viewMarks) {
         super(poolIndex);
 
         this.spriteTypeId = 0;
@@ -157,11 +183,13 @@ public final class Sprite extends Entity {
         this.owner           = 0;
         this.visibilityFlags = 0;
         this.flags           = 0;
-        this.flashTimer      = 0;
-        this.selectionIndex  = 0;
         this.reservedWord    = 0;
 
         this.mainImage = null;
+
+        this.selectionFlags   = viewMarks.getSelectionFlags();
+        this.flashTimers      = viewMarks.getFlashTimers();
+        this.selectionIndices = viewMarks.getSelectionIndices();
     }
 
     /**
@@ -258,24 +286,32 @@ public final class Sprite extends Entity {
     }
 
     /**
-     * @return the flags
+     * @return the flags BYTE: the flags field with the selection flags of the view marks
      */
     public int getFlags() {
+        return this.flags | this.selectionFlags.get(this.getIndex());
+    }
+
+    /**
+     * @return the flags the machines of a game share: the flags without the selection flags ({@link SelectionImages#LOCAL_SPRITE_FLAGS}), which
+     *         follow the local player
+     */
+    public int getSharedFlags() {
         return this.flags;
     }
 
     /**
-     * @return the flash timer BYTE
+     * @return the flash timer BYTE of the view marks
      */
     public int getFlashTimer() {
-        return this.flashTimer;
+        return this.flashTimers.get(this.getIndex());
     }
 
     /**
-     * @return the selection index BYTE
+     * @return the selection index BYTE of the view marks
      */
     public int getSelectionIndex() {
-        return this.selectionIndex;
+        return this.selectionIndices.get(this.getIndex());
     }
 
     /**
@@ -361,30 +397,32 @@ public final class Sprite extends Entity {
     }
 
     /**
-     * Sets the flags, truncated to BYTE.
+     * Sets the flags, truncated to BYTE: the selection flags go to the view marks, the other flags to the flags field.
      *
      * @param flags the new flags
      */
     public void setFlags(int flags) {
-        this.flags = flags & BYTE_MASK;
+        this.flags = flags & SHARED_FLAGS_MASK;
+
+        this.selectionFlags.set(this.getIndex(), flags & SelectionImages.LOCAL_SPRITE_FLAGS);
     }
 
     /**
-     * Sets the flash timer, truncated to BYTE.
+     * Sets the flash timer of the view marks, truncated to BYTE.
      *
      * @param flashTimer the new flash timer
      */
     public void setFlashTimer(int flashTimer) {
-        this.flashTimer = flashTimer & BYTE_MASK;
+        this.flashTimers.set(this.getIndex(), flashTimer & BYTE_MASK);
     }
 
     /**
-     * Sets the selection index, truncated to BYTE.
+     * Sets the selection index of the view marks, truncated to BYTE.
      *
      * @param selectionIndex the new selection index
      */
     public void setSelectionIndex(int selectionIndex) {
-        this.selectionIndex = selectionIndex & BYTE_MASK;
+        this.selectionIndices.set(this.getIndex(), selectionIndex & BYTE_MASK);
     }
 
     /**
@@ -403,7 +441,8 @@ public final class Sprite extends Entity {
 
     /**
      * Initializes the sprite fields of a freshly allocated slot: the type, position and owner, the initial elevation level, and the visibility of a
-     * sprite visible to every player or hidden from all of them. The selection index and the reserved WORD keep their values.
+     * sprite visible to every player or hidden from all of them, without selection flags and with a stopped flash timer. The selection index and the
+     * reserved WORD keep their values.
      *
      * @param spriteTypeId the {@code sprites.dat} index
      * @param x            the x coordinate in pixels, truncated to WORD
@@ -418,8 +457,10 @@ public final class Sprite extends Entity {
         this.elevationLevel  = INITIAL_ELEVATION_LEVEL;
         this.visibilityFlags = visible ? VISIBLE_TO_ALL_PLAYERS : 0;
         this.flags           = visible ? 0 : FLAG_HIDDEN;
-        this.flashTimer      = 0;
         this.owner           = owner & BYTE_MASK;
+
+        this.selectionFlags.set(this.getIndex(), 0);
+        this.flashTimers.set(this.getIndex(), 0);
     }
 
     /**
@@ -576,11 +617,11 @@ public final class Sprite extends Entity {
     public void writeSaveRecord(@NotNull ByteBuffer record) {
         record.putShort(RECORD_SPRITE_TYPE, (short) this.spriteTypeId);
         record.put(RECORD_OWNER, (byte) this.owner);
-        record.put(RECORD_SELECTION_INDEX, (byte) this.selectionIndex);
+        record.put(RECORD_SELECTION_INDEX, (byte) this.getSelectionIndex());
         record.put(RECORD_VISIBILITY, (byte) this.visibilityFlags);
         record.put(RECORD_ELEVATION, (byte) this.elevationLevel);
-        record.put(RECORD_FLAGS, (byte) this.flags);
-        record.put(RECORD_FLASH_TIMER, (byte) this.flashTimer);
+        record.put(RECORD_FLAGS, (byte) this.getFlags());
+        record.put(RECORD_FLASH_TIMER, (byte) this.getFlashTimer());
         record.putShort(RECORD_RESERVED_WORD, (short) this.reservedWord);
         record.put(RECORD_WIDTH, (byte) this.width);
         record.put(RECORD_HEIGHT, (byte) this.height);
@@ -597,24 +638,24 @@ public final class Sprite extends Entity {
     public void readSaveRecord(@NotNull ByteBuffer record) {
         this.spriteTypeId    = record.getShort(RECORD_SPRITE_TYPE) & WORD_MASK;
         this.owner           = record.get(RECORD_OWNER) & BYTE_MASK;
-        this.selectionIndex  = record.get(RECORD_SELECTION_INDEX) & BYTE_MASK;
         this.visibilityFlags = record.get(RECORD_VISIBILITY) & BYTE_MASK;
         this.elevationLevel  = record.get(RECORD_ELEVATION) & BYTE_MASK;
-        this.flags           = record.get(RECORD_FLAGS) & BYTE_MASK;
-        this.flashTimer      = record.get(RECORD_FLASH_TIMER) & BYTE_MASK;
         this.reservedWord    = record.getShort(RECORD_RESERVED_WORD) & WORD_MASK;
         this.width           = record.get(RECORD_WIDTH) & BYTE_MASK;
         this.height          = record.get(RECORD_HEIGHT) & BYTE_MASK;
         this.x               = record.getShort(RECORD_X) & WORD_MASK;
         this.y               = record.getShort(RECORD_Y) & WORD_MASK;
+
+        this.setFlags(record.get(RECORD_FLAGS));
+        this.setFlashTimer(record.get(RECORD_FLASH_TIMER));
+        this.setSelectionIndex(record.get(RECORD_SELECTION_INDEX));
     }
 
     /**
      * Mixes this part of the simulation state into the hash.
      * <p>
-     * Mixes the sprite type, the position, the dimensions, the elevation, the owner, the visibility, the flags without the local selection flags
-     * ({@link SelectionImages#LOCAL_SPRITE_FLAGS}) and the reserved WORD; the local selection flags, the flash timer and the selection index follow
-     * the local player.
+     * Mixes the sprite type, the position, the dimensions, the elevation, the owner, the visibility, the flags field ({@link #getSharedFlags()}) and
+     * the reserved WORD.
      *
      * @param hash the hash being computed
      */
@@ -630,16 +671,15 @@ public final class Sprite extends Entity {
 
         hash.mix(this.owner);
         hash.mix(this.visibilityFlags);
-        hash.mix(this.flags & ~SelectionImages.LOCAL_SPRITE_FLAGS);
+        hash.mix(this.flags);
         hash.mix(this.reservedWord);
     }
 
     /**
      * Writes this part of the simulation state.
      * <p>
-     * Writes the sprite type, the position, the dimensions, the elevation, the owner, the visibility, the flags without the local selection flags
-     * ({@link SelectionImages#LOCAL_SPRITE_FLAGS}) and the reserved WORD; the local selection flags, the flash timer and the selection index follow
-     * the local player and stay out, as they stay out of the state hash.
+     * Writes the sprite type, the position, the dimensions, the elevation, the owner, the visibility, the flags field ({@link #getSharedFlags()}) and
+     * the reserved WORD.
      *
      * @param writer the writer of the snapshot
      */
@@ -655,14 +695,12 @@ public final class Sprite extends Entity {
 
         writer.writeInt(this.owner);
         writer.writeInt(this.visibilityFlags);
-        writer.writeInt(this.flags & ~SelectionImages.LOCAL_SPRITE_FLAGS);
+        writer.writeInt(this.flags);
         writer.writeInt(this.reservedWord);
     }
 
     /**
      * Reads this part of the simulation state back, replacing the current values.
-     * <p>
-     * The local selection flags, the flash timer and the selection index, which the snapshot leaves out, keep their current values.
      *
      * @param reader the reader of the snapshot
      * @throws IOException if the snapshot ends early
@@ -679,12 +717,12 @@ public final class Sprite extends Entity {
 
         this.owner           = reader.readInt();
         this.visibilityFlags = reader.readInt();
-        this.flags           = reader.readInt() | (this.flags & SelectionImages.LOCAL_SPRITE_FLAGS);
+        this.flags           = reader.readInt();
         this.reservedWord    = reader.readInt();
     }
 
     /**
-     * Zeroes the slot, as a saved game's sprite pool reader clears the array.
+     * Zeroes the slot with its view marks, as a saved game's sprite pool reader clears the array.
      */
     void clearStorage() {
         this.spriteTypeId = 0;
@@ -699,10 +737,12 @@ public final class Sprite extends Entity {
         this.owner           = 0;
         this.visibilityFlags = 0;
         this.flags           = 0;
-        this.flashTimer      = 0;
-        this.selectionIndex  = 0;
         this.reservedWord    = 0;
 
         this.mainImage = null;
+
+        this.selectionFlags.set(this.getIndex(), 0);
+        this.flashTimers.set(this.getIndex(), 0);
+        this.selectionIndices.set(this.getIndex(), 0);
     }
 }
