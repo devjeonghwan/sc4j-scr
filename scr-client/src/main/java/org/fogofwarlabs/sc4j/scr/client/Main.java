@@ -1174,6 +1174,11 @@ public final class Main {
     private int appliedGamma;
 
     /**
+     * The target of the client's camera, replay, console and preview commands.
+     */
+    private final @NotNull ClientCommandTarget commandTarget;
+
+    /**
      * The camera driver of the game screen, which also steps the Center View scroll of the triggers.
      */
     final @NotNull ScrCameraDriver cameraDriver;
@@ -1352,7 +1357,11 @@ public final class Main {
 
     private long windowModeTime;
 
-    private final @NotNull ConsoleCommandRegistry commands;
+    /**
+     * The client's slash commands with those of the shown game screen, created again whenever a game screen closes
+     * ({@link #resetCommandRegistry}).
+     */
+    private @NotNull ConsoleCommandRegistry commands;
 
     /**
      * Creates a {@link Main} instance.
@@ -1530,7 +1539,10 @@ public final class Main {
         this.fullscreenMode = GraphicsSettings.WINDOWED_FULLSCREEN;
         this.appliedGamma   = GraphicsSettings.DEFAULT_GAMMA;
 
-        this.cameraDriver  = new ScrCameraDriver(this.gameViewport, new ScrScrollStepTable(this::readLocalInterface), this.createCameraDriverHost());
+        this.commandTarget = new ClientCommandTarget(this);
+
+        this.cameraDriver  = new ScrCameraDriver(this.gameViewport, new ScrScrollStepTable(this::readLocalInterface), this.createCameraDriverHost(),
+                                                 this.commandTarget);
         this.scrollPointer = this.createScrollPointer();
 
         this.pointerMode   = PointerMode.NORMAL;
@@ -1645,10 +1657,6 @@ public final class Main {
              */
             @Override
             public @Nullable WorldOverlayState prepareOverlay() {
-                if (Main.this.isConsoleShown()) {
-                    Main.this.ensureConsoleModel();
-                }
-
                 return Main.this.worldInterface;
             }
 
@@ -3589,7 +3597,7 @@ public final class Main {
     }
 
     /**
-     * Updates the running game's camera, the screen's parts and the playback for the elapsed time of the pass.
+     * Updates the running game's camera, the screen's parts, the playback and the console for the elapsed time of the pass.
      *
      * @param elapsedMilliseconds the scene time since the previous pass
      */
@@ -3608,18 +3616,10 @@ public final class Main {
         float startX = camera.getX();
         float startY = camera.getY();
 
-        // The screen's parts move the camera by the native scroll and the Center View scroll once per interface tick, at the screen's pointer.
-        // A session without a game screen (no shown console, or no game session) has the driver take the steps alone at the same pointer; the
-        // native scroll reads the host's keys.
+        // The screen's parts move the camera by the native scroll and the Center View scroll once per interface tick, at the screen's pointer,
+        // and cycle the display palette. Without a game screen the camera does not scroll.
         if (screen != null) {
             screen.updateParts(elapsedMilliseconds, this.interfaceTicksDue);
-        } else {
-            float pointerX = this.scrollPointer.getPointerX();
-            float pointerY = this.scrollPointer.getPointerY();
-
-            for (int tick = 0; tick < this.interfaceTicksDue; tick++) {
-                this.cameraDriver.updateTick(pointerX, pointerY, false);
-            }
         }
 
         if (this.interfaceTicksDue > 0) {
@@ -3634,9 +3634,11 @@ public final class Main {
         this.advancePlayback(elapsedMilliseconds);
         this.showPauseNotices();
 
-        // The interface loop pumps the client's timer list once per pass; in game this is the console's step.
+        // The interface loop pumps the client's timer list once per pass; in game this is the console's step, which then updates the console for
+        // the state after the pass's ticks.
         if (this.isConsoleShown()) {
             this.requireConsoleView().pumpTimers();
+            this.updateConsole();
         }
     }
 
@@ -5343,21 +5345,22 @@ public final class Main {
      * Creates the game screen of the shown game for the game scene ({@link GameScene}): the session's camera with the native scroll
      * ({@link ScrCameraDriver}), the native selection ({@link ScrScreenSelection}), the world interface's issuer, the colour cycle of the display
      * palette as the only world layer ({@link #createColorCycleLayer}; the client's world pass draws the world), the console panels as HUD parts
-     * at the console's dialogs ({@link ScrHudLayout}), the engine notices, the client's input route, the native scroll's pointer
-     * ({@link #createScrollPointer}), the world interface's cursor resolver and the client's cursor presenter ({@link ScrCursorPresenter}).
+     * at the console's dialogs while the console shows ({@link #createHud}), the engine notices, the client's input route, the native scroll's
+     * pointer ({@link #createScrollPointer}), the world interface's cursor resolver and the client's cursor presenter ({@link ScrCursorPresenter}).
      *
      * @param shown       the shown session
      * @param gameSession the engine game session of the shown session
      * @param world       the world interface of the shown game state
+     * @param console     the shown console, whose panels the HUD's parts show, or {@code null} while the console does not show
      * @return the created {@link GameScreen} instance
      * @throws IOException if the text tables cannot be read
      */
-    @NotNull GameScreen createGameScreen(@NotNull ClientSession shown, @NotNull GameSession gameSession, @NotNull WorldInterface world) throws IOException {
+    @NotNull GameScreen createGameScreen(@NotNull ClientSession shown, @NotNull GameSession gameSession, @NotNull WorldInterface world,
+                                         @Nullable ConsoleView console) throws IOException {
         ClientContext client = this.requireClientContext();
         SceneClient scene = this.requireSceneClient();
         ScrGameView view = shown.getView();
         ClientCamera camera = shown.getCamera();
-        ConsoleView console = this.requireConsoleView();
         InterfaceSelection selection = this.requireConsoleModel().getSelection();
         ScrContentNames names = new ScrContentNames(view, client.getTextTables(this.getTextLocale()).getStatText());
         ScrCursorResolver resolver = this.cursorResolver;
@@ -5387,19 +5390,26 @@ public final class Main {
      * Creates the HUD of the game screen: the console plate, the resource display, the minimap, the selection display, the command display, the
      * replay controls of a replay and the message display over the areas where the console draws them, placed at the console's dialogs by
      * {@link ScrHudLayout}, and over them the replay side bar and the cover of a game popup ({@link ScrHudLayer}). The queue region that hosts the
-     * replay controls draws no box: the console draws the replay pane.
+     * replay controls draws no box: the console draws the replay pane. While the console does not show, the HUD holds only the cover of a game
+     * popup.
      *
      * @param context the context of the screen being built
      * @param session the shown session
-     * @param console the console that draws the panels
+     * @param console the console that draws the panels, or {@code null} while the console does not show
      * @param view    the game view of the shown game
      * @return the created {@link HudLayer} instance
      */
     private @NotNull HudLayer createHud(GameScreen.@NotNull PartContext context, @NotNull ClientSession session,
-                                        @NotNull ConsoleView console, @NotNull ScrGameView view) {
+                                        @Nullable ConsoleView console, @NotNull ScrGameView view) {
         Theme theme = Theme.builder().set(Widget.FONT, context.getFont()).set(HudStyles.QUEUE_PANEL, ColorBoxStyle.NONE).build();
+        ScrGamePopupCover popupCover = new ScrGamePopupCover(this::isGamePopupOpen);
+
+        if (console == null) {
+            return new ScrHudLayer(theme, context.getTexts(), null, popupCover);
+        }
+
         ScrSideBarArea sideBar = new ScrSideBarArea(console, this.gameClientState::performSideBarAction);
-        HudLayer created = new ScrHudLayer(theme, context.getTexts(), sideBar, new ScrGamePopupCover(this::isGamePopupOpen));
+        HudLayer created = new ScrHudLayer(theme, context.getTexts(), sideBar, popupCover);
 
         created.setHudLayout(new ScrHudLayout(this.gameViewport, console, this::isConsoleShown, this::isConsoleDrawn));
         created.setConsolePlate(new ScrConsolePlate(console::isConsoleHit));
@@ -5735,20 +5745,22 @@ public final class Main {
     }
 
     /**
-     * Updates the console model from the recorded selection and draws it over the world view.
+     * Updates the console of the shown game for the state after the pass's ticks: the console model of the shown game state
+     * ({@link #ensureConsoleModel}) from the recorded selection, the buttons of the game screen's command display, the console's options, the
+     * replay state, the observer inputs, the expired markers and the APM display. The console's draw only prepares, lays out and draws
+     * ({@link #drawConsole}).
+     *
+     * @throws IllegalStateException if no session runs or no game console exists
      */
-    private void drawConsole() {
-        if (!this.isConsoleShown() || this.getInterfaceRenderer() == null) {
-            return;
-        }
-
+    void updateConsole() {
         this.ensureConsoleModel();
 
         // The options popup changes the Mini-Map Position and the portraits at once.
         InterfaceSettings interfaceSettings = this.options.getInterfaceSettings();
+        ConsoleView console = this.requireConsoleView();
 
-        this.requireConsoleView().setHdVariant(interfaceSettings.isConsoleSplit() ? HdConsoleLayout.Variant.WIDE : HdConsoleLayout.Variant.CENTERED);
-        this.consoleView.setPortraitMode(interfaceSettings.getUnitPortraits());
+        console.setHdVariant(interfaceSettings.isConsoleSplit() ? HdConsoleLayout.Variant.WIDE : HdConsoleLayout.Variant.CENTERED);
+        console.setPortraitMode(interfaceSettings.getUnitPortraits());
 
         try {
             CommandCard.Perspective perspective = this.consoleReplayControls ? CommandCard.Perspective.NATIVE_REPLAY : CommandCard.Perspective.PLAYER;
@@ -5759,10 +5771,10 @@ public final class Main {
             GameScreen screen = this.getGameScreen();
             CommandDisplay commands = screen != null ? screen.getHud().getCommandDisplay() : null;
 
-            this.requireWorldInterface().getCommandButtons().update(this.consoleView.getHotkeyProfile(), commands);
+            this.requireWorldInterface().getCommandButtons().update(console.getHotkeyProfile(), commands);
 
             // Hide tooltips while the game menu is open.
-            this.consoleView.setSideBarTooltipsHidden(this.isGamePopupOpen());
+            console.setSideBarTooltipsHidden(this.isGamePopupOpen());
 
             if (perspective == CommandCard.Perspective.NATIVE_REPLAY) {
                 this.updateObserverInputs();
@@ -5770,10 +5782,36 @@ public final class Main {
 
             ReplayHeader header = this.requireSession().getReplay().getHeader();
 
-            this.consoleView.setReplayState(Math.max(0, this.requireSession().getLastCompletedFrame()), header.getFrames(), header.getSpeed(),
-                                            timing.getSpeedIndex(), timing.getFactor(), !this.playing, this.playback.getSeekTarget());
+            console.setReplayState(Math.max(0, this.requireSession().getLastCompletedFrame()), header.getFrames(), header.getSpeed(),
+                                   timing.getSpeedIndex(), timing.getFactor(), !this.playing, this.playback.getSeekTarget());
             this.requireWorldInterface().expireMarkers(this.requireSession().getView().getCurrentFrame(), WorldInterface.MARKER_LIFETIME);
 
+            console.setWindowed(!this.isFullScreen());
+            console.setMultiplayerButtons(this.requireSession().hasMultiplayerMinimapButtons());
+            console.setMultiplayerGame(this.requireSession().isLive() && this.requireSession().isNetworkGame());
+            console.setShowTimer(interfaceSettings.isGameTimer());
+
+            this.updateApmDisplay(perspective == CommandCard.Perspective.NATIVE_REPLAY);
+        } catch (RuntimeException exception) {
+            this.setAssetWarning("Console: " + exception);
+        }
+    }
+
+    /**
+     * Draws the console of the shown game over the world view from the console model of the pass's update ({@link #updateConsole}): prepares and
+     * lays out the console and the game screen's HUD, draws them with the plugins' draw lists, the prompt and the game popups, and places the
+     * game cursor.
+     */
+    private void drawConsole() {
+        ConsoleView console = this.consoleView;
+        ConsoleModel model = this.consoleModel;
+        WorldInterface world = this.worldInterface;
+
+        if (!this.isConsoleShown() || this.getInterfaceRenderer() == null || console == null || model == null || world == null) {
+            return;
+        }
+
+        try {
             ClientCamera camera = this.requireSession().getCamera();
             ScrGameView gameView = this.requireSession().getView();
             boolean plugins = gameView.hasPlugins();
@@ -5820,23 +5858,17 @@ public final class Main {
                 }, this.viewWidth, this.viewHeight, this.debugVisionPlayer);
             }
 
-            if (this.worldInterface.isDragSelecting()) {
-                float left = camera.worldToScreenX(this.worldInterface.getDragLeft());
-                float top = camera.worldToScreenY(this.worldInterface.getDragTop());
+            if (world.isDragSelecting()) {
+                float left = camera.worldToScreenX(world.getDragLeft());
+                float top = camera.worldToScreenY(world.getDragTop());
 
                 this.getInterfaceRenderer().drawRectangle(left, top,
-                                                          camera.worldToScreenX(this.worldInterface.getDragRight()) - left,
-                                                          camera.worldToScreenY(this.worldInterface.getDragBottom()) - top,
+                                                          camera.worldToScreenX(world.getDragRight()) - left,
+                                                          camera.worldToScreenY(world.getDragBottom()) - top,
                                                           DRAG_OUTLINE_THICKNESS, DRAG_OUTLINE_COLOR);
             }
 
             this.drawPlacementGrid(camera);
-            // The minimap frame shows the world inside the game screen.
-            this.consoleView.setWindowed(!this.isFullScreen());
-            this.consoleView.setMultiplayerButtons(this.requireSession().hasMultiplayerMinimapButtons());
-            this.consoleView.setMultiplayerGame(this.requireSession().isLive() && this.requireSession().isNetworkGame());
-            this.consoleView.setShowTimer(this.options.getInterfaceSettings().isGameTimer());
-            this.updateApmDisplay(perspective == CommandCard.Perspective.NATIVE_REPLAY);
 
             ScrConsolePlacement placement = plugins ? gameView.findConsolePlacement() : null;
 
@@ -5848,19 +5880,19 @@ public final class Main {
                 SpriteSheet resourceIcons = plugins ? gameView.findResourceIcons() : null;
                 boolean iconPalette = resourceIcons != null && this.requireSession().copyDisplayPalette(this.screenOverlayCycled);
 
-                this.consoleView.setPlacement(placement);
-                this.consoleView.setResourceIcons(iconPalette ? resourceIcons : null, this.screenOverlayCycled);
-                this.consoleView.setTargetResumer(this::beginConsoleTarget);
+                console.setPlacement(placement);
+                console.setResourceIcons(iconPalette ? resourceIcons : null, this.screenOverlayCycled);
+                console.setTargetResumer(this::beginConsoleTarget);
                 // The console loads its dialogs, the screen's HUD layout places them and its parts, and the console draws.
-                this.consoleView.prepare(this.consoleModel, this.gameViewport);
+                console.prepare(model, this.gameViewport);
                 this.layOutGameScreen();
-                this.consoleView.draw(this.consoleModel, this.gameViewport, camera);
+                console.draw(model, this.gameViewport, camera);
 
                 if (placement != null) {
                     this.drawScreenOverlay(placement.getSurfaces(), this.consoleSurfaces);
                 }
 
-                if (pluginPainter != null && this.consoleView.placeMinimap(this.minimapPlacement)) {
+                if (pluginPainter != null && console.placeMinimap(this.minimapPlacement)) {
                     this.drawMinimapLists(gameView, pluginPainter);
                 }
             } else {
@@ -6147,6 +6179,21 @@ public final class Main {
     }
 
     /**
+     * @return the registry of the client's slash commands ({@link #createCommandRegistry})
+     */
+    @NotNull ConsoleCommandRegistry getCommandRegistry() {
+        return this.commands;
+    }
+
+    /**
+     * Creates the registry of the client's slash commands again ({@link #createCommandRegistry}), without the commands a closed game screen
+     * registered in it.
+     */
+    void resetCommandRegistry() {
+        this.commands = this.createCommandRegistry();
+    }
+
+    /**
      * Runs one command line through the command registry ({@link #createCommandRegistry}).
      *
      * @param line the typed line
@@ -6180,19 +6227,18 @@ public final class Main {
     }
 
     /**
-     * Creates a {@link ConsoleCommandRegistry} instance for debug, camera, replay, console, preview, capture and LAN cheat commands.
+     * Creates a {@link ConsoleCommandRegistry} instance for debug, replay, console, preview, capture and LAN cheat commands; the camera commands
+     * come with each game screen ({@link ScrCameraDriver#registerCommands}).
      *
      * @return the created {@link ConsoleCommandRegistry} instance
      */
     private @NotNull ConsoleCommandRegistry createCommandRegistry() {
         ConsoleCommandRegistry registry = DebugCommands.createRegistry();
-        ClientCommandTarget target = new ClientCommandTarget(this);
 
         DebugCommands.register(registry, this.createDebugTarget());
-        CameraCommands.register(registry, target);
-        ReplayCommands.register(registry, target);
-        ConsoleCommands.register(registry, target);
-        PreviewCommands.register(registry, target);
+        ReplayCommands.register(registry, this.commandTarget);
+        ConsoleCommands.register(registry, this.commandTarget);
+        PreviewCommands.register(registry, this.commandTarget);
 
         ConsoleCommand graphics = ConsoleCommand.of("/graphics", "classic|hd2|hd [file.png]", "select the graphics as F5 does")
                                                 .describe("The image set of the chosen graphics loads. A PNG file name captures the " +
@@ -7544,14 +7590,15 @@ public final class Main {
     }
 
     /**
-     * Opens startup tips for eligible unsaved single-player live games when the option is enabled.
+     * Opens startup tips for eligible unsaved single-player live games when the option is enabled, over the shown console, which draws the game
+     * popups.
      */
     private void openStartupTips() {
         ClientSession current = this.session;
         GameMenu menu = this.gameMenu;
 
         if (current == null || !current.isLive() || current.isNetworkGame() || current.isSavedGame() || menu == null ||
-            !this.options.getInterfaceSettings().isTipsShown()) {
+            !this.options.getInterfaceSettings().isTipsShown() || !this.isConsoleShown()) {
             return;
         }
 

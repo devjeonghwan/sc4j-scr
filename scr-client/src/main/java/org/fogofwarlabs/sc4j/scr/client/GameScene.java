@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.engine.client.hud.MinimapDisplay;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.fogofwarlabs.sc4j.scr.client.cursor.ScrCursorPresenter;
 import org.fogofwarlabs.sc4j.scr.client.cursor.ScrCursorResolver;
+import org.fogofwarlabs.sc4j.scr.client.ui.console.ConsoleView;
 import org.fogofwarlabs.sc4j.scr.client.ui.input.WorldInterface;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -15,11 +16,14 @@ import java.io.IOException;
 /**
  * Shows the SC:R client's game: the scene of a running game, with the glue's empty screen over it, and of the client while no glue screen
  * shows (a run without menus, or before the menus open). Its pass runs the session pass of the running game and hosts the game's
- * {@link GameScreen}, which it builds for the shown game at the start of its passes: the screen's parts move the camera, route the game's input
- * and show its cursor and pings. Without a game its pass updates the glue, which opens its menus as scenes of their own.
+ * {@link GameScreen}, which it builds for every shown game session at the start of its passes, with the console's parts on its HUD while the
+ * console shows, and whose slash commands it registers with the client's commands while the screen is open: the screen's parts move the camera,
+ * cycle the display palette, route the game's input and show its cursor and pings. Without a game its pass updates the glue, which opens its
+ * menus as scenes of their own.
  */
 final class GameScene extends ScrClientScene {
     private @Nullable GameScreen screen;
+    private @Nullable ConsoleView screenConsole;
 
     /**
      * Creates a {@link GameScene} instance of an SC:R client.
@@ -29,7 +33,8 @@ final class GameScene extends ScrClientScene {
     GameScene(@NotNull Main main) {
         super(main);
 
-        this.screen = null;
+        this.screen        = null;
+        this.screenConsole = null;
     }
 
     /**
@@ -99,9 +104,10 @@ final class GameScene extends ScrClientScene {
      *
      * @param time the scene time in milliseconds
      * @implSpec Builds the game screen of the game that runs, also of a game that started at the start of the pass, and shows the loading scene
-     *         while the client's loading runs. Otherwise runs the client's steps with the session pass ({@link Main#updateClient}), keeps the
-     *         game screen on the shown game (a seek back restarts the game on a new game session) and updates the glue over the game, or the
-     *         glue's menus once no game runs ({@link Main#updateGlue}).
+     *         while the client's loading runs, after it updated the console that the loading frames show ({@link Main#updateConsole}).
+     *         Otherwise runs the client's steps with the session pass ({@link Main#updateClient}), keeps the game screen on the shown game (a
+     *         seek back restarts the game on a new game session) and updates the glue over the game, or the glue's menus once no game runs
+     *         ({@link Main#updateGlue}).
      */
     @Override
     void runPass(long time) {
@@ -110,6 +116,11 @@ final class GameScene extends ScrClientScene {
         this.ensureScreen();
 
         if (main.prepareLoading()) {
+            // No tick runs while the loading scene covers the game, so the console of its loading frames keeps this update.
+            if (main.isConsoleShown()) {
+                main.updateConsole();
+            }
+
             this.showLoading(time);
 
             return;
@@ -126,8 +137,8 @@ final class GameScene extends ScrClientScene {
 
     /**
      * Shows the cursor context of the pointer on the client's cursor presenter: the game screen's cursor step ({@link GameScreen#updateCursor}),
-     * or the context the world interface's resolver finds while the shown game has no game screen (a start that failed before its game session
-     * existed).
+     * or the context the world interface's resolver finds while the shown session has no game session (a start that failed before its game
+     * session existed, whose console still shows over the map).
      *
      * @param presenter the client's cursor presenter, which the game screen shows its cursor on
      * @param resolver  the cursor resolver of the world interface, or {@code null} before one
@@ -173,32 +184,39 @@ final class GameScene extends ScrClientScene {
     }
 
     /**
-     * Builds the game screen of the shown game while the console shows, after the console model of the shown game state
-     * ({@link Main#ensureConsoleModel}), when its game session or the world interface's issuer changed ({@link Main#createGameScreen}); a
-     * screen that cannot be built shows a warning.
+     * Builds the game screen of the shown game session, after the console model of the shown game state ({@link Main#ensureConsoleModel}), when
+     * its game session, the world interface's issuer or the shown console changed ({@link Main#createGameScreen}), and registers the screen's
+     * slash commands with the client's commands ({@link GameScreen#registerCommands}); a screen that cannot be built shows a warning.
      */
     private void ensureScreen() {
         Main main = this.getMain();
+        ClientSession shown = main.session;
+        GameSession gameSession = shown != null ? shown.getGameSession() : null;
 
-        if (!main.isConsoleShown() || main.clientContext == null) {
+        if (shown == null || gameSession == null || main.clientContext == null) {
             return;
         }
 
         main.ensureConsoleModel();
 
-        ClientSession shown = main.requireSession();
-        GameSession gameSession = shown.getGameSession();
         WorldInterface world = main.worldInterface;
+        ConsoleView console = main.isConsoleShown() ? main.consoleView : null;
         GameScreen built = this.screen;
 
-        if (gameSession == null || world == null || built != null && built.getSession() == gameSession && built.getIssuer() == world.getIssuer()) {
+        if (world == null ||
+            built != null && built.getSession() == gameSession && built.getIssuer() == world.getIssuer() && this.screenConsole == console) {
             return;
         }
 
         this.closeScreen();
 
         try {
-            this.screen = main.createGameScreen(shown, gameSession, world);
+            GameScreen created = main.createGameScreen(shown, gameSession, world, console);
+
+            this.screen        = created;
+            this.screenConsole = console;
+
+            created.registerCommands(main.getCommandRegistry());
         } catch (IOException | RuntimeException exception) {
             main.setAssetWarning("Console: " + exception);
         }
@@ -216,15 +234,18 @@ final class GameScene extends ScrClientScene {
 
 
     /**
-     * Closes the scene's game screen, which stops hearing the simulation and closes its HUD parts.
+     * Closes the scene's game screen, which stops hearing the simulation and closes its HUD parts, and drops its slash commands from the client's
+     * commands ({@link Main#resetCommandRegistry}).
      */
     void closeScreen() {
         GameScreen built = this.screen;
 
-        this.screen = null;
+        this.screen        = null;
+        this.screenConsole = null;
 
         if (built != null) {
             built.close();
+            this.getMain().resetCommandRegistry();
         }
     }
 }

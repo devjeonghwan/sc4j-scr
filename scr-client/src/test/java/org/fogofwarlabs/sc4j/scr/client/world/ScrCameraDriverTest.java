@@ -1,22 +1,27 @@
 package org.fogofwarlabs.sc4j.scr.client.world;
 
 import org.fogofwarlabs.sc4j.engine.client.camera.scripted.LinearScrollStepTable;
+import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommand;
+import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry;
 import org.fogofwarlabs.sc4j.engine.client.display.DisplayScale;
 import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
+import org.fogofwarlabs.sc4j.scr.client.debug.CameraCommands;
+import org.fogofwarlabs.sc4j.scr.client.debug.DebugCommands;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Tests SC:R's camera driver: one native scroll step per interface tick by the held keys and none at a frame update, the edge zones in interface
  * pixels at the screen's pointer, no edge scroll without a pointer in the window, a paused scroll clearing the edge, no key events, the engine
- * camera of the shown game, and the Center View scroll: its steps toward the target in place of the native scroll, its pause, its finish and its
- * reset.
+ * camera of the shown game, the Center View scroll: its steps toward the target in place of the native scroll, its pause, its finish and its
+ * reset, and the camera commands: the engine's with SC:R's own zoom and drag panning, each listed once.
  */
 final class ScrCameraDriverTest {
     private static final int MAP_SIZE = 128 * 32;
@@ -53,6 +58,11 @@ final class ScrCameraDriverTest {
      * The time of a frame update.
      */
     private static final long FRAME_MILLISECONDS = 1000L;
+    /**
+     * The zoom of the native scale in percent.
+     */
+    private static final int NATIVE_ZOOM_PERCENT = 100;
+    private static final @NotNull List<String> COMMAND_NAMES = List.of("/camera", "/zoom", "/edgescroll", "/keyscroll", "/pan");
 
     private static final class TestHost implements ScrCameraDriver.Host {
         private final @NotNull ClientCamera camera;
@@ -100,6 +110,51 @@ final class ScrCameraDriverTest {
         }
     }
 
+    private static final class TestCommandTarget implements CameraCommands.Target {
+        private boolean wheelZoom;
+        private boolean dragPan;
+
+        private TestCommandTarget() {
+            this.wheelZoom = false;
+            this.dragPan   = false;
+        }
+
+        @Override
+        public boolean isWheelZoom() {
+            return this.wheelZoom;
+        }
+
+        @Override
+        public void setWheelZoom(boolean enabled) {
+            this.wheelZoom = enabled;
+        }
+
+        @Override
+        public boolean isDragPan() {
+            return this.dragPan;
+        }
+
+        @Override
+        public void setDragPan(boolean enabled) {
+            this.dragPan = enabled;
+        }
+
+        @Override
+        public boolean hasGameView() {
+            return true;
+        }
+
+        @Override
+        public int getZoomPercent() {
+            return NATIVE_ZOOM_PERCENT;
+        }
+
+        @Override
+        public void setZoomPercent(int percent) {
+        }
+    }
+
+
     private static @NotNull GameViewport createViewport() {
         GameViewport viewport = new GameViewport();
 
@@ -120,7 +175,7 @@ final class ScrCameraDriverTest {
     }
 
     private static @NotNull ScrCameraDriver createDriver(@NotNull GameViewport viewport, @NotNull TestHost host) {
-        return new ScrCameraDriver(viewport, new LinearScrollStepTable(SPEED_COUNT, STEP_COUNT, STEP_UNIT), host);
+        return new ScrCameraDriver(viewport, new LinearScrollStepTable(SPEED_COUNT, STEP_COUNT, STEP_UNIT), host, new TestCommandTarget());
     }
 
     @Test
@@ -303,5 +358,46 @@ final class ScrCameraDriverTest {
         ScrCameraDriver driver = createDriver(viewport, new TestHost(createCamera(viewport)));
 
         Assertions.assertFalse(driver.handleKey(InputEvent.createKey(InputEvent.Type.KEY_PRESSED, Key.RIGHT, 0)));
+    }
+
+    @Test
+    void register_commands_should_list_the_engine_camera_commands_with_scr_zoom_and_pan_once() {
+        GameViewport viewport = createViewport();
+        ScrCameraDriver driver = createDriver(viewport, new TestHost(createCamera(viewport)));
+        ConsoleCommandRegistry registry = DebugCommands.createRegistry();
+
+        driver.registerCommands(registry);
+        driver.registerCommands(registry);
+
+        List<String> names = registry.getCommands().stream().map(ConsoleCommand::getName).toList();
+        long zoomLines = registry.getHelpLines().stream().filter(line -> line.startsWith("/zoom ")).count();
+
+        Assertions.assertEquals(COMMAND_NAMES, names, "registering again replaces the commands");
+        Assertions.assertEquals(1, zoomLines, "/help lists /zoom once");
+        Assertions.assertEquals("Wheel zoom off, zoom 100%.", registry.run("/zoom"), "SC:R's /zoom replaces the engine's");
+        Assertions.assertEquals("Drag panning off.", registry.run("/pan"));
+        Assertions.assertTrue(registry.run("/camera").startsWith("Camera at "));
+    }
+
+    @Test
+    void register_commands_should_let_edgescroll_turn_the_native_edge_scroll_off_and_on() {
+        GameViewport viewport = createViewport();
+        ClientCamera camera = createCamera(viewport);
+        ScrCameraDriver driver = createDriver(viewport, new TestHost(camera));
+        GameScreenCamera view = GameScreenCamera.ofPlayView(camera, viewport);
+        ConsoleCommandRegistry registry = DebugCommands.createRegistry();
+
+        driver.registerCommands(registry);
+        registry.run("/edgescroll off");
+        driver.updateTick(0, MIDDLE_ROW, false);
+
+        Assertions.assertEquals(0, driver.getScrollEdgeX(), "no edge scroll while it is off");
+        Assertions.assertEquals(TARGET_X, view.getX());
+
+        registry.run("/edgescroll on");
+        driver.updateTick(0, MIDDLE_ROW, false);
+
+        Assertions.assertEquals(-1, driver.getScrollEdgeX());
+        Assertions.assertEquals(TARGET_X - STEP_UNIT, view.getX(), "step 1");
     }
 }

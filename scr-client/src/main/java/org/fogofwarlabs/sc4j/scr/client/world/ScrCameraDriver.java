@@ -9,6 +9,7 @@ import org.fogofwarlabs.sc4j.engine.client.camera.scripted.SteppedScrollRate;
 import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
+import org.fogofwarlabs.sc4j.scr.client.debug.CameraCommands;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -18,8 +19,9 @@ import org.jetbrains.annotations.NotNull;
  * ({@link GameScreenCamera#ofPlayView}); the edge zones lie in interface pixels at the game view's edges ({@link GameViewport#toInterfaceX},
  * {@link GameViewport#toEdgeInterfaceY}). The scroll pauses while its {@link Host} says so, and runs on during a drag. The pointer comes from
  * the game screen's pointer ({@link #updateTick}), which the client gives as the system cursor inside the window; the keys come from the host's
- * key states, not from the screen's key events, and the camera's zoom animates on the client's frame time ({@link ClientCamera#advanceZoom});
- * the camera's slash commands are the client's.
+ * key states, not from the screen's key events, and the camera's zoom animates on the client's frame time ({@link ClientCamera#advanceZoom}).
+ * Its slash commands are the engine camera commands of the shown game's camera and the native scroll, and SC:R's own zoom and drag panning
+ * commands ({@link #registerCommands}).
  * <p>
  * A Center View scroll that a trigger starts ({@link #startCenterView}) moves the whole view toward its target instead
  * ({@link GameScreenCamera#ofWholeView}), one step of the table's speed row {@value #CENTER_VIEW_SPEED} at every interface tick unless the host
@@ -86,6 +88,7 @@ public final class ScrCameraDriver implements CameraDriver {
 
     private final @NotNull GameViewport viewport;
     private final @NotNull Host host;
+    private final CameraCommands.@NotNull Target commandTarget;
 
     private final @NotNull SteppedScrollRate rate;
     private final @NotNull CameraScroll scroll;
@@ -94,14 +97,17 @@ public final class ScrCameraDriver implements CameraDriver {
     /**
      * Creates a {@link ScrCameraDriver} instance with no scroll running.
      *
-     * @param viewport the client's screen geometry
-     * @param steps    the native scroll step table
-     * @param host     the game state the scroll reads
+     * @param viewport      the client's screen geometry
+     * @param steps         the native scroll step table
+     * @param host          the game state the scroll reads
+     * @param commandTarget where SC:R's zoom and drag panning commands act
      * @throws IllegalArgumentException if the step table has no speed row {@value #CENTER_VIEW_SPEED}
      */
-    public ScrCameraDriver(@NotNull GameViewport viewport, @NotNull ScrollStepTable steps, @NotNull Host host) {
-        this.viewport = viewport;
-        this.host     = host;
+    public ScrCameraDriver(@NotNull GameViewport viewport, @NotNull ScrollStepTable steps, @NotNull Host host,
+                           CameraCommands.@NotNull Target commandTarget) {
+        this.viewport      = viewport;
+        this.host          = host;
+        this.commandTarget = commandTarget;
 
         this.rate       = new SteppedScrollRate(steps);
         this.scroll     = new CameraScroll(EDGE_WIDTH, this.rate);
@@ -208,12 +214,17 @@ public final class ScrCameraDriver implements CameraDriver {
     }
 
     /**
-     * Registers nothing: the camera's slash commands are registered with the client's commands.
+     * Registers the camera's slash commands in a registry: the engine camera commands of the shown game's camera and the native scroll
+     * ({@code /camera}, {@code /zoom}, {@code /edgescroll}, {@code /keyscroll}), then SC:R's own {@code /zoom}, which replaces the engine's, and
+     * {@code /pan} ({@link CameraCommands}). The edge and key scroll commands turn the native scroll on and off; its speeds stay those of the
+     * options.
      *
      * @param registry the registry of the client's commands
      */
     @Override
     public void registerCommands(@NotNull ConsoleCommandRegistry registry) {
+        new org.fogofwarlabs.sc4j.engine.client.camera.CameraCommands(this.getCamera(), this.scroll).register(registry);
+        CameraCommands.register(registry, this.commandTarget);
     }
 
     /**

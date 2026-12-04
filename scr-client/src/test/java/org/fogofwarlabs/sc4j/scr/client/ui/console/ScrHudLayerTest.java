@@ -18,7 +18,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Tests SC:R's HUD layer: the replay side bar runs an icon released on it, ends a press released elsewhere, dropped or closed without its action
- * and takes only its left presses, the cover of a game popup takes every button and covers the bar, and the parts of the roles go under both.
+ * and takes only its left presses, the cover of a game popup takes every button and covers the bar, the parts of the roles go under both, and a
+ * HUD without the console's parts holds only the cover.
  */
 final class ScrHudLayerTest {
     /**
@@ -74,7 +75,7 @@ final class ScrHudLayerTest {
         return InputEvent.createButtonReleased(button, 0, x, y);
     }
 
-    private static @NotNull ScrHudLayer createHud(@NotNull ScrSideBarArea sideBar, @NotNull ScrGamePopupCover popupCover) {
+    private static @NotNull ScrHudLayer createHud(@Nullable ScrSideBarArea sideBar, @NotNull ScrGamePopupCover popupCover) {
         return new ScrHudLayer(Theme.builder().build(), new HudTexts(Locale.ENGLISH), sideBar, popupCover);
     }
 
@@ -220,5 +221,27 @@ final class ScrHudLayerTest {
 
         Assertions.assertSame(sideBar.getWidget(), children.get(count - 2));
         Assertions.assertSame(popupCover.getWidget(), children.get(count - 1));
+    }
+
+    @Test
+    void hud_without_the_console_parts_holds_only_the_popup_cover() {
+        AtomicBoolean popupOpen = new AtomicBoolean();
+        ScrGamePopupCover popupCover = new ScrGamePopupCover(popupOpen::get);
+        ScrHudLayer hud = createHud(null, popupCover);
+        List<Widget> children = hud.getChildren();
+        float x = getIconX();
+        float y = getIconY(ReplaySideBar.Button.DIPLOMACY);
+
+        Assertions.assertNull(hud.getConsolePlate());
+        Assertions.assertNull(hud.getMinimapDisplay());
+        Assertions.assertSame(popupCover.getWidget(), children.get(children.size() - 1));
+        Assertions.assertFalse(hud.handleInput(createPress(PointerButton.LEFT, x, y)), "no side bar takes the press");
+        Assertions.assertFalse(hud.handleInput(createRelease(PointerButton.LEFT, x, y)));
+
+        popupOpen.set(true);
+
+        Assertions.assertTrue(hud.handleInput(createPress(PointerButton.RIGHT, OFF_BAR, OFF_BAR)), "the cover takes every button");
+
+        hud.close();
     }
 }
