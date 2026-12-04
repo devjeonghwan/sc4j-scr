@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.presentation.MessageLines.TextLayout;
 import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
 import org.fogofwarlabs.sc4j.scr.game.test.PlayerProgressTestUtils;
+import org.fogofwarlabs.sc4j.scr.game.test.SystemSnapshotScenario;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicAddressSpace;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -19,7 +20,7 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Checks message rotation, expiry, chat, elimination and departure formatting and observable line access.
+ * Checks message rotation, expiry, chat, elimination and departure formatting, observable line access and the snapshot of the lines.
  */
 final class MessageLinesTest {
     /**
@@ -737,5 +738,48 @@ final class MessageLinesTest {
         lines.writeDeparture(FIRST_PLAYER, false);
 
         Assertions.assertThrows(UnsupportedOperationException.class, lines::requireObservable);
+    }
+
+    @Test
+    void read_snapshot_should_restore_the_lines_and_tell_the_text_listener_every_line() throws IOException {
+        MessageLines source = new MessageLines();
+        MessageLines target = new MessageLines();
+        List<Integer> written = new ArrayList<>();
+
+        source.setLayout(SINGLE_LINE);
+        source.setHostClock(() -> ROTATION_HOST_CLOCK);
+        source.writeGameMessage("game".getBytes(StandardCharsets.US_ASCII), DEFAULT_DURATION);
+        source.writeTriggerText("trigger".getBytes(StandardCharsets.US_ASCII), TRIGGER_TEXT_DURATION);
+        target.setTextListener(new MessageLines.TextListener() {
+            @Override
+            public void onTextWritten(MessageLines.@NotNull TextSource textSource, int sender, byte @NotNull [] line, int textStart, int firstLine,
+                                      int lineCount) {
+            }
+
+            @Override
+            public void onLineWritten(int line) {
+                written.add(line);
+            }
+
+            @Override
+            public void onLineMemoryWritten(int line) {
+            }
+        });
+
+        SystemSnapshotScenario.copySnapshot(source, target);
+
+        for (int line = 0; line < MessageLines.LINE_COUNT; line++) {
+            Assertions.assertArrayEquals(source.getLine(line), target.getLine(line), "line " + line);
+            Assertions.assertEquals(source.getStyle(line), target.getStyle(line));
+            Assertions.assertEquals(source.getColor(line), target.getColor(line));
+            Assertions.assertEquals(source.isTriggerText(line), target.isTriggerText(line));
+            Assertions.assertEquals(source.getDeadline(line), target.getDeadline(line));
+        }
+
+        Assertions.assertEquals("trigger", new String(target.getLine(WRAPPED_LINE), StandardCharsets.US_ASCII));
+        Assertions.assertTrue(target.isTriggerText(WRAPPED_LINE));
+        Assertions.assertEquals(source.getNextLine(), target.getNextLine());
+        Assertions.assertEquals(MessageLines.ROTATING_LINES + 1, written.size(), "Every rotating line and the system line count as written.");
+        Assertions.assertArrayEquals(SystemSnapshotScenario.captureSnapshot(source), SystemSnapshotScenario.captureSnapshot(target));
     }
 }

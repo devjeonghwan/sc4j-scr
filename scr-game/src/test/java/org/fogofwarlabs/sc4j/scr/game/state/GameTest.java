@@ -10,7 +10,9 @@ import org.fogofwarlabs.sc4j.engine.path.PathfindingSystem;
 import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
 import org.fogofwarlabs.sc4j.engine.production.RallyPoints;
 import org.fogofwarlabs.sc4j.engine.projectile.ProjectileSystem;
+import org.fogofwarlabs.sc4j.engine.session.ReplayPlayer;
 import org.fogofwarlabs.sc4j.engine.spatial.SpatialIndex;
+import org.fogofwarlabs.sc4j.engine.timeline.Timeline;
 import org.fogofwarlabs.sc4j.engine.visibility.VisibilitySystem;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
@@ -31,6 +33,7 @@ import org.fogofwarlabs.sc4j.scr.game.path.ScrPathfindingSystem;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.ScrEconomySystem;
 import org.fogofwarlabs.sc4j.scr.game.presentation.LocalSelection;
+import org.fogofwarlabs.sc4j.scr.game.presentation.MessageLines;
 import org.fogofwarlabs.sc4j.scr.game.production.ScrProductionSystem;
 import org.fogofwarlabs.sc4j.scr.game.production.ScrRallyPoints;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
@@ -54,6 +57,7 @@ import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitSystem;
 import org.fogofwarlabs.sc4j.scr.game.unit.finder.ScrSpatialIndex;
+import org.fogofwarlabs.sc4j.scr.game.visibility.LocalVision;
 import org.fogofwarlabs.sc4j.scr.game.visibility.ScrSightSystem;
 import org.fogofwarlabs.sc4j.scr.game.visibility.ScrVisibilitySystem;
 import org.jetbrains.annotations.NotNull;
@@ -62,6 +66,8 @@ import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -69,7 +75,8 @@ import java.util.Map;
  * Tests the SC:R game as the game system of an engine game: the random generator of the setup seed, the frame counter, the tick rate, the frame
  * sequence, the pool sizes, the scenario, map archive and replay sections of the setup, the replay sections and save gate of the game, the views
  * of the SC:R systems under the engine system keys, the data-owning systems, the state hash, the state snapshot of the game system's own part, a
- * capture of the snapshot that changes nothing and the rebuild of the local state.
+ * capture of the snapshot that changes nothing, the rebuild of the local state and the round trip of the whole game through the engine state
+ * snapshot.
  */
 final class GameTest {
     private static final int FRAME = 5;
@@ -105,6 +112,13 @@ final class GameTest {
     private static final int CREEP_VARIANT = 2;
     private static final int OTHER_CREEP_VARIANT = 7;
     private static final int GROUP_TWO_TILE = 0x22;
+
+    /**
+     * The ticks the whole-game round trip runs before the newest snapshot it restores, past a snapshot of the replay player's timeline, and the
+     * ticks it runs after them.
+     */
+    private static final int ROUND_TRIP_START_TICKS = 1500;
+    private static final int ROUND_TRIP_TICKS = 240;
 
     private static @NotNull GameMap createMap() {
         return new GameMap(1, 1, 0, new int[1]);
@@ -218,6 +232,106 @@ final class GameTest {
         }
 
         return description;
+    }
+
+    /**
+     * Describes the local state of a game that a restore brings back: the psi providers and the selection images
+     * ({@link #describeProvidersAndSelectionImages}), the sprite and life of every active secondary sprite effect ordered by sprite, the masks
+     * and the reveal of the local vision, and the next line and the bytes, style, color, trigger flag and deadline of every message line.
+     *
+     * @param game the game
+     * @return the description, compared with {@link Object#equals}
+     */
+    private static @NotNull List<Object> describeLocalState(@NotNull Game game) {
+        List<Object> description = describeProvidersAndSelectionImages(game);
+        SpriteEffectPool secondaryPool = game.getSpriteSystem().requireSecondarySpriteEffectPool();
+        LocalVision vision = game.getLocalVision();
+        MessageLines messageLines = game.getInterfaceLink().getMessageLines();
+        List<String> shownEffects = new ArrayList<>();
+
+        for (int poolIndex = 0; poolIndex < secondaryPool.getCapacity(); poolIndex++) {
+            SpriteEffect effect = secondaryPool.getSpriteEffect(poolIndex);
+            Sprite sprite = effect.getSpriteOrNull();
+
+            if (secondaryPool.isActive(poolIndex) && sprite != null) {
+                shownEffects.add(sprite.getPoolIndex() + " " + effect.getLife());
+            }
+        }
+
+        shownEffects.sort(null);
+
+        description.add(shownEffects);
+        description.add(vision.getReplayMask());
+        description.add(vision.getComparisonMask());
+        description.add(vision.isRevealed());
+        description.add(messageLines.getNextLine());
+
+        for (int line = 0; line < MessageLines.LINE_COUNT; line++) {
+            description.add(Arrays.toString(messageLines.getLine(line)));
+            description.add(messageLines.getStyle(line));
+            description.add(messageLines.getColor(line));
+            description.add(messageLines.isTriggerText(line));
+            description.add(messageLines.getDeadline(line));
+        }
+
+        return description;
+    }
+
+    /**
+     * Plays a replay as the replay viewer does with a player that seeks back, whose timeline captures the whole game through the engine state
+     * snapshot, restores the newest snapshot before the ticks it ran on and checks that the restored game is at the captured tick with the hash
+     * and the local state ({@link #describeLocalState}) the game had there and runs the same ticks again up to where it was.
+     *
+     * @param gameData the installed game data, which must stay open while the runtime is used
+     * @param replay   the replay resource
+     * @throws IOException if the replay cannot be read or the snapshot does not fit the game
+     */
+    private static void checkWholeGameRoundTrip(@NotNull GameData gameData, @NotNull String replay) throws IOException {
+        ReplayRuntime runtime = RunningGameScenario.startClientReplay(gameData, replay, true);
+        ReplayPlayer player = runtime.getPlayer();
+
+        Assertions.assertNotNull(player);
+
+        Timeline timeline = player.findTimeline();
+        org.fogofwarlabs.sc4j.engine.game.Game engineGame = player.getSimulation().getGame();
+        int firstTick = engineGame.getTick();
+        long[] hashes = new long[ROUND_TRIP_START_TICKS + ROUND_TRIP_TICKS + 1];
+        Map<Integer, List<Object>> localStates = new HashMap<>();
+
+        Assertions.assertNotNull(timeline);
+
+        hashes[0] = engineGame.computeStateHash();
+
+        for (int index = 1; index < hashes.length; index++) {
+            // The timeline captures the game between ticks at every snapshot interval.
+            if (engineGame.getTick() % timeline.getSnapshotInterval() == 0) {
+                localStates.put(engineGame.getTick(), describeLocalState(runtime.getGame()));
+            }
+
+            Assertions.assertTrue(runtime.runTick(), runtime.getPhase());
+
+            hashes[index] = engineGame.computeStateHash();
+        }
+
+        int lastTick = engineGame.getTick();
+        int capturedTick = timeline.findSnapshotTick(firstTick + ROUND_TRIP_START_TICKS);
+
+        Assertions.assertTrue(capturedTick > firstTick, "The timeline captured the game after its first tick.");
+
+        player.seek(capturedTick);
+
+        List<Object> capturedLocalState = localStates.get(capturedTick);
+
+        Assertions.assertNotNull(capturedLocalState, "The timeline captured the game at a snapshot interval.");
+        Assertions.assertEquals(1, timeline.getRestoreCount());
+        Assertions.assertEquals(capturedTick, engineGame.getTick());
+        Assertions.assertEquals(hashes[capturedTick - firstTick], engineGame.computeStateHash());
+        Assertions.assertEquals(capturedLocalState, describeLocalState(runtime.getGame()));
+
+        while (engineGame.getTick() < lastTick) {
+            Assertions.assertTrue(runtime.runTick(), runtime.getPhase());
+            Assertions.assertEquals(hashes[engineGame.getTick() - firstTick], engineGame.computeStateHash(), "tick " + engineGame.getTick());
+        }
     }
 
 
@@ -494,6 +608,22 @@ final class GameTest {
     void read_snapshot_should_restore_equal_state_and_ticks() throws IOException {
         try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
             SnapshotRoundTripScenario.checkRoundTrip(gameData, game -> game, SnapshotRoundTripScenario.copyFromLaterGame(gameData, game -> game));
+        }
+    }
+
+    @Test
+    @RequiresInstallation
+    void a_restored_game_with_computer_players_matches_the_captured_game_and_its_ticks() throws IOException {
+        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+            checkWholeGameRoundTrip(gameData, GameTestResources.REPLAY_TERRAN_VS_COMPUTER);
+        }
+    }
+
+    @Test
+    @RequiresInstallation
+    void a_restored_game_on_an_eud_map_matches_the_captured_game_and_its_ticks() throws IOException {
+        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+            checkWholeGameRoundTrip(gameData, GameTestResources.REPLAY_EUD_WORM_GROWING);
         }
     }
 

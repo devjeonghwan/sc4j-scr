@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.scr.game.replay;
 import org.fogofwarlabs.sc4j.engine.file.GamePlayback;
 import org.fogofwarlabs.sc4j.engine.game.GameFactory;
 import org.fogofwarlabs.sc4j.engine.session.ReplayPlayer;
+import org.fogofwarlabs.sc4j.engine.timeline.Timeline;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.core.test.golden.GoldenValues;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
@@ -93,9 +94,13 @@ final class ScrReplayPlaybackTest {
         assertEndValues(expected, second);
     }
 
+    /**
+     * A seek back restores a snapshot of the player's timeline on the same game, without a restart, and the playback then ends as the replay
+     * runtime does.
+     */
     @ExtendWith(GameResourcesExtension.class)
     @Test
-    void a_seek_back_restarts_the_replay_on_a_new_game_that_ends_as_the_replay_runtime_does(@NotNull InstallationTestResources resources) throws Exception {
+    void seek_back_restores_a_snapshot_of_the_same_game_and_ends_as_the_runtime_does(@NotNull InstallationTestResources resources) throws Exception {
         Path source = GameTestResources.getPath(GameTestResources.REPLAY_PVP_FORTRESS);
         GoldenValues expected = resources.getReplayRun(source).getEndValues();
 
@@ -109,16 +114,20 @@ final class ScrReplayPlaybackTest {
             }
         });
 
+        Timeline timeline = player.findTimeline();
+
+        Assertions.assertNotNull(timeline);
         Assertions.assertTrue(player.canSeekBack());
 
         player.seek(SEEK_FROM_TICK);
 
-        org.fogofwarlabs.sc4j.engine.game.Game firstGame = player.getSimulation().getGame();
+        org.fogofwarlabs.sc4j.engine.game.Game game = player.getSimulation().getGame();
 
         player.seek(SEEK_TO_TICK);
 
-        Assertions.assertEquals(List.of(firstGame), previousGames);
-        Assertions.assertNotSame(firstGame, player.getSimulation().getGame());
+        Assertions.assertEquals(List.of(), previousGames);
+        Assertions.assertEquals(1, timeline.getRestoreCount());
+        Assertions.assertSame(game, player.getSimulation().getGame());
         Assertions.assertEquals(SEEK_TO_TICK, player.getTick());
 
         playToEnd(player);
@@ -126,7 +135,7 @@ final class ScrReplayPlaybackTest {
     }
 
     /**
-     * A seek back drops the ticks the playback ran held paused: the restarted game runs only the replay's own game loops, so it completes as many
+     * A seek back drops the ticks the playback ran held paused: the restored game runs only the replay's own game loops, so it completes as many
      * frames by a later tick as a playback that never paused, and ends as the replay runtime does.
      */
     @ExtendWith(GameResourcesExtension.class)

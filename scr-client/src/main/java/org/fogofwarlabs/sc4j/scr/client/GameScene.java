@@ -106,7 +106,7 @@ final class GameScene extends ScrClientScene {
      * @implSpec Builds the game screen of the game that runs, also of a game that started at the start of the pass, and shows the loading scene
      *         while the client's loading runs, after it updated the console that the loading frames show ({@link Main#updateConsole}).
      *         Otherwise runs the client's steps with the session pass ({@link Main#updateClient}), keeps the game screen on the shown game (a
-     *         seek back restarts the game on a new game session) and updates the glue over the game, or the glue's menus once no game runs
+     *         restart shows a new game session) and updates the glue over the game, or the glue's menus once no game runs
      *         ({@link Main#updateGlue}).
      */
     @Override

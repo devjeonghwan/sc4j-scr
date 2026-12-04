@@ -1,8 +1,11 @@
 package org.fogofwarlabs.sc4j.scr.game.visibility;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.jetbrains.annotations.NotNull;
 
+import java.io.IOException;
 import java.util.Arrays;
 
 /**
@@ -391,6 +394,29 @@ public final class SightDescriptors {
             if (!air) {
                 descriptor.cachedFlags[recordIndex] = tileFlags;
             }
+        }
+    }
+
+    /**
+     * Writes the cached flags of every record, the only record field a reveal changes, descriptor by descriptor.
+     *
+     * @param writer the writer of the snapshot
+     */
+    public void writeCachedFlags(@NotNull StateSnapshotWriter writer) {
+        for (Descriptor descriptor : this.descriptors) {
+            writer.writeInts(descriptor.cachedFlags);
+        }
+    }
+
+    /**
+     * Reads the cached flags of every record back ({@link #writeCachedFlags}), replacing the current flags.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the snapshot ends early or holds another number of records
+     */
+    public void readCachedFlags(@NotNull StateSnapshotReader reader) throws IOException {
+        for (Descriptor descriptor : this.descriptors) {
+            reader.readInts(descriptor.cachedFlags);
         }
     }
 }

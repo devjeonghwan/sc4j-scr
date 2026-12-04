@@ -197,7 +197,7 @@ public final class RememberedBuildings {
      * ({@link LocalVision#getViewMask}), and a replay that reveals the entire map removes every ghost.
      *
      * @param view  the game view
-     * @param frame the last completed frame; an earlier frame than before (a seek restart) clears the list
+     * @param frame the last completed frame; an earlier frame than before (a seek back) clears the list
      * @throws NullPointerException if the world was built without game data
      */
     public void update(@NotNull ScrGameView view, long frame) {

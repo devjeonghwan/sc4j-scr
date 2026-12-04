@@ -60,11 +60,13 @@ import org.fogofwarlabs.sc4j.scr.game.order.*;
 import org.fogofwarlabs.sc4j.scr.game.path.*;
 import org.fogofwarlabs.sc4j.scr.game.player.*;
 import org.fogofwarlabs.sc4j.scr.game.presentation.InterfaceLink;
+import org.fogofwarlabs.sc4j.scr.game.presentation.MessageLines;
 import org.fogofwarlabs.sc4j.scr.game.presentation.StatTextOverrides;
 import org.fogofwarlabs.sc4j.scr.game.presentation.UnitSounds;
 import org.fogofwarlabs.sc4j.scr.game.production.*;
 import org.fogofwarlabs.sc4j.scr.game.production.ScrResearchSystem;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayFrameRunner;
+import org.fogofwarlabs.sc4j.scr.game.replay.ReplaySession;
 import org.fogofwarlabs.sc4j.scr.game.replay.WorldStart;
 import org.fogofwarlabs.sc4j.scr.game.resource.ResourceAreas;
 import org.fogofwarlabs.sc4j.scr.game.resource.ScrHarvestSystem;
@@ -377,6 +379,7 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
     private @Nullable GameExecutionScope executionScope;
     private @Nullable GameFrame frame;
     private @Nullable ReplayFrameRunner replayFrameRunner;
+    private @Nullable ReplaySession replaySession;
     private @Nullable UnitSelection selection;
     private @Nullable OrderPool orderPool;
     private @Nullable Foliage foliage;
@@ -570,6 +573,7 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
         this.executionScope      = null;
         this.frame               = null;
         this.replayFrameRunner   = null;
+        this.replaySession       = null;
         this.selection           = null;
         this.orderPool           = null;
         this.foliage             = null;
@@ -1339,6 +1343,16 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
      */
     public void setReplayFrameRunner(@NotNull ReplayFrameRunner replayFrameRunner) {
         this.replayFrameRunner = replayFrameRunner;
+    }
+
+    /**
+     * Sets the replay session that runs the game's loops, whose state between ticks the game's snapshot holds ({@link #writeSnapshot}); a new
+     * session replaces the previous one.
+     *
+     * @param replaySession the replay session
+     */
+    public void setReplaySession(@NotNull ReplaySession replaySession) {
+        this.replaySession = replaySession;
     }
 
     /**
@@ -2795,10 +2809,11 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
      * creep flag, then the live tables that EUD writes change: whether the unit strength table exists and its strengths
      * ({@link UnitStrengthTable#getLiveStrengths}), the flee distances and damage multipliers ({@link UnitDamage}) and the costs the cost tests
      * last stored ({@link CostTests}), then the psi providers ({@link UnitPsi#writeSnapshot}), whether the selection exists and its state
-     * ({@link UnitSelection#writeSnapshot}), and whether each of the game's data copy ({@link GameData#writeSnapshot}) and the frame runner
-     * ({@link ReplayFrameRunner#writeSnapshot}) exists and its state. The random generator and the tick clock are the engine snapshot's own part; the
-     * order pool and the projectiles are their owners' part. Writing changes no state: no psi provider leaves its list and no selection image is
-     * unlinked.
+     * ({@link UnitSelection#writeSnapshot}), whether each of the game's data copy ({@link GameData#writeSnapshot}), the frame runner
+     * ({@link ReplayFrameRunner#writeSnapshot}) and the replay session ({@link ReplaySession#writeSnapshot}) exists and its state, the local
+     * vision ({@link LocalVision#writeSnapshot}) and the message lines ({@link MessageLines#writeSnapshot}). The random generator and the tick
+     * clock are the engine snapshot's own part; the order pool and the projectiles are their owners' part. Writing changes no state: no psi
+     * provider leaves its list and no selection image is unlinked.
      *
      * @param writer the writer of the snapshot
      */
@@ -2878,6 +2893,15 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
         if (writer.writePresence(frameRunner)) {
             frameRunner.writeSnapshot(writer);
         }
+
+        ReplaySession session = this.replaySession;
+
+        if (writer.writePresence(session)) {
+            session.writeSnapshot(writer);
+        }
+
+        this.localVision.writeSnapshot(writer);
+        this.interfaceLink.getMessageLines().writeSnapshot(writer);
     }
 
     /**
@@ -2957,6 +2981,15 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
         if (reader.readPresence(frameRunner, "frame runner")) {
             frameRunner.readSnapshot(reader);
         }
+
+        ReplaySession session = this.replaySession;
+
+        if (reader.readPresence(session, "replay session")) {
+            session.readSnapshot(reader);
+        }
+
+        this.localVision.readSnapshot(reader);
+        this.interfaceLink.getMessageLines().readSnapshot(reader);
     }
 
     /**
