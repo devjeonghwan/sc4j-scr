@@ -29,7 +29,6 @@ import org.fogofwarlabs.sc4j.scr.game.extension.ScrGamePlugin;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrInputModifiers;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrMouseInput;
 import org.fogofwarlabs.sc4j.scr.game.session.LiveGame;
-import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalKeyStates;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.visibility.LocalVision;
 import org.jetbrains.annotations.NotNull;
@@ -76,15 +75,6 @@ final class GameClientState implements InputListener {
      * The target zoom factor of one mouse-wheel step.
      */
     private static final double WHEEL_ZOOM_STEP = 1.2;
-
-    /**
-     * The key state byte of a held key.
-     */
-    private static final int KEY_DOWN = 1;
-    /**
-     * The key state byte of a released key.
-     */
-    private static final int KEY_UP = 0;
 
     /**
      * The asset warning prefix of a failed pointer move or map interaction.
@@ -316,12 +306,7 @@ final class GameClientState implements InputListener {
         Key key = event.getKey();
         InputEvent.Type type = event.getType();
         int modifiers = event.getModifiers();
-        // Updates the input manager key state from press and release events.
         int virtualKey = VirtualKeys.of(key);
-
-        if (virtualKey >= 0 && virtualKey < LocalKeyStates.SIZE && type != InputEvent.Type.KEY_REPEATED) {
-            this.main.keyStates[virtualKey] = (byte) (type == InputEvent.Type.KEY_PRESSED ? KEY_DOWN : KEY_UP);
-        }
 
         if (type == InputEvent.Type.KEY_RELEASED) {
             this.releasePluginKey(virtualKey, modifiers);

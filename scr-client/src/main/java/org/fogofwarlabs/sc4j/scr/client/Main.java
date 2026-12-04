@@ -23,7 +23,6 @@ import org.fogofwarlabs.sc4j.engine.client.cursor.CursorContext;
 import org.fogofwarlabs.sc4j.engine.client.cursor.CursorSurface;
 import org.fogofwarlabs.sc4j.engine.client.display.DisplayScale;
 import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
-import org.fogofwarlabs.sc4j.engine.client.game.ScreenInput;
 import org.fogofwarlabs.sc4j.engine.client.host.*;
 import org.fogofwarlabs.sc4j.engine.client.host.DisplayMode;
 import org.fogofwarlabs.sc4j.engine.client.input.*;
@@ -179,6 +178,14 @@ public final class Main {
     private static final int LEFT_MOUSE_BUTTON_MASK = 0x02;
     private static final int RIGHT_MOUSE_BUTTON_MASK = 0x08;
     private static final int MIDDLE_MOUSE_BUTTON_MASK = 0x20;
+    /**
+     * The native key state of a held key.
+     */
+    private static final byte KEY_DOWN = 1;
+    /**
+     * The native key state of a released key.
+     */
+    private static final byte KEY_UP = 0;
     private static final int ATTACK_UNIT_BLINK_COUNT = 20;
     private static final int ATTACK_UNIT_BLINK_COLOR = 174;
     private static final int ATTACK_AREA_BLINK_COUNT = 8;
@@ -1189,7 +1196,10 @@ public final class Main {
      */
     private float appliedEffectsGain;
 
-    final byte @NotNull [] keyStates;
+    /**
+     * The native key states of the virtual keys, which the recorder of the client-wide input writes ({@link #recordInput}).
+     */
+    private final byte @NotNull [] keyStates;
 
     final @NotNull CameraTargetScroll centerViewScroll;
 
@@ -1228,10 +1238,17 @@ public final class Main {
      */
     final @NotNull GameAcceleratorHandler acceleratorHandler;
     /**
-     * The route of the client's input: the display keys ({@link #handleDisplayKey}), the pointer ({@link #handlePointerInput}), then the active
-     * client state, which takes the rest.
+     * The client-wide input handlers of the engine client ({@link SceneClient#addInputHandler}), added when the client opens and removed when it
+     * closes: the recorder of the pointer, the buttons and the native key states ({@link #recordInput}) and the client-wide hotkeys
+     * ({@link #handleClientKey}).
      */
-    private final @NotNull ScreenInput input;
+    private final @NotNull InputHandler inputRecorder;
+    private final @NotNull InputHandler clientKeys;
+    /**
+     * The input event of the engine client the recorder took last, in framebuffer pixels, until the active client state handles it: the open
+     * dialog the layer stack hands the event to, or else the scene, routes it once ({@link #routePendingInput}).
+     */
+    private @Nullable InputEvent pendingInput;
 
     /**
      * The game state the multiplayer game menu pages read ({@link GameMenu#refresh}).
@@ -1563,15 +1580,9 @@ public final class Main {
         this.glueState.setLatencyAccess(this::getShownLatency, latency -> this.pendingLatency = latency);
 
         this.acceleratorHandler = new GameAcceleratorHandler(this);
-        this.input              = new ScreenInput();
-
-        this.input.addHandler(this::handleDisplayKey);
-        this.input.addHandler(this::handlePointerInput);
-        this.input.addHandler(event -> {
-            this.getActiveState().onInput(event);
-
-            return true;
-        });
+        this.inputRecorder      = this::recordInput;
+        this.clientKeys         = this::handleClientKey;
+        this.pendingInput       = null;
 
         this.menuContext = this.createMenuContext();
 
@@ -2283,9 +2294,9 @@ public final class Main {
 
     /**
      * Opens the client on the engine client: takes its window, its graphics device and its pointer, creates the world renderer, the shared
-     * upload context and the frame timing, and binds the window's input method to the edit controls ({@link InputMethod#install}); compositions
-     * and dropped files arrive as input events ({@link #handleInput}). The engine client shell runs the frames ({@link #update}, {@link #render})
-     * and presents them.
+     * upload context and the frame timing, binds the window's input method to the edit controls ({@link InputMethod#install}) and adds the
+     * client-wide input handlers ({@link #inputRecorder}, {@link #clientKeys}); compositions and dropped files arrive as input events. The engine
+     * client shell runs the frames ({@link #update}, {@link #render}) and presents them.
      *
      * @param client the engine client
      * @throws IOException if the world renderer cannot be created
@@ -2314,6 +2325,10 @@ public final class Main {
         this.updateDimensions();
         this.installTextInput();
         this.applyWindowMode();
+        this.placeOpeningPointer();
+
+        client.addInputHandler(this.inputRecorder);
+        client.addInputHandler(this.clientKeys);
 
         LOGGER.debug("GRAPHICS: " + device.getCapabilities().getDescription());
 
@@ -2352,8 +2367,6 @@ public final class Main {
         }
 
         this.framePlan = FramePlan.NONE;
-
-        this.refreshPointer();
 
         ClientSession started = this.session;
 
@@ -2533,43 +2546,28 @@ public final class Main {
     }
 
     /**
-     * Hands an input event of the engine client to the client: its pointer position converted from the logical units of the client's surface
-     * to framebuffer pixels, which the client's screens work in. An event of the window's composition goes to the focused edit control
-     * ({@link InputMethod#handleComposition}); the first dropped file is the next game to load, a replay or a map.
+     * Hands an input event of the scene to the client: the pending event of the client-wide input ({@link #recordInput}) goes to the active
+     * client state ({@link #routePendingInput}). An event of the window's composition goes to the chat prompt, the scene's text input
+     * ({@link InputMethod#handleComposition}).
      *
      * @param event the event, its pointer position in logical units
-     * @return {@code true} if the client used the event (every event but a composition event that no edit control takes), {@code false}
-     *         otherwise
+     * @return {@code true} if the client used the event, {@code false} for a composition event the chat prompt does not take and for an event
+     *         the client routed already
      */
     boolean handleInput(@NotNull InputEvent event) {
         if (event.isCompositionEvent()) {
             return InputMethod.handleComposition(event);
         }
 
-        if (event.getType() == InputEvent.Type.FILES_DROPPED) {
-            List<Path> files = event.getFiles();
+        return this.routePendingInput();
+    }
 
-            if (!files.isEmpty()) {
-                this.pendingReplay = files.getFirst();
-            }
-
-            return true;
-        }
-
-        SceneClient client = this.sceneClient;
-        UiSurface surface = client == null ? null : client.getSurface();
-        InputEvent routed = event;
-
-        if (surface != null && !surface.isPixelExact() && (event.isPointerEvent() || event.getType() == InputEvent.Type.WHEEL_SCROLLED)) {
-            float scaleX = surface.getFramebufferWidth() / (float) surface.getWidth();
-            float scaleY = surface.getFramebufferHeight() / (float) surface.getHeight();
-
-            routed = event.createAt(event.getX() * scaleX, event.getY() * scaleY);
-        }
-
-        this.input.handleInput(routed);
-
-        return true;
+    /**
+     * @return {@code true} if the chat prompt is open and takes typed text, so the scene and the open dialogs without a text input control of
+     *         their own take the composition of the input method for it ({@link ScrDialog.InputProcedure#isTakingText}), {@code false} otherwise
+     */
+    boolean isTakingText() {
+        return InputMethod.isTakingText() && this.gameClientState.getChatPrompt().isOpen();
     }
 
     /**
@@ -2630,6 +2628,7 @@ public final class Main {
 
         // A failing step is logged and the later steps still run: the GL objects go before the windows and the host.
         IgnoreException.execute(
+                this::removeInputHandlers,
                 () -> closeResource(this.frameTiming),
                 this.glueState::close,
                 this.loading::cancel,
@@ -2698,6 +2697,18 @@ public final class Main {
         return path.resolveSibling(name.replace("%d", Long.toString(frame)));
     }
 
+    /**
+     * Removes the client-wide input handlers from the engine client.
+     */
+    private void removeInputHandlers() {
+        SceneClient client = this.sceneClient;
+
+        if (client != null) {
+            client.removeInputHandler(this.inputRecorder);
+            client.removeInputHandler(this.clientKeys);
+        }
+    }
+
     private void installTextInput() {
         InputMethod.install(this.requireHostWindow().getTextInputMethod(), new InputMethod.Sink() {
             /**
@@ -2707,7 +2718,7 @@ public final class Main {
              */
             @Override
             public void onKeyEvent(@NotNull InputEvent event) {
-                Main.this.input.handleInput(event);
+                Main.this.routeComposedInput(event);
             }
 
             /**
@@ -2717,32 +2728,141 @@ public final class Main {
              */
             @Override
             public void onCharacterTyped(int codePoint) {
-                Main.this.input.handleInput(InputEvent.createCharacterTyped(codePoint));
+                Main.this.routeComposedInput(InputEvent.createCharacterTyped(codePoint));
             }
         });
     }
 
     /**
-     * Takes the pointer input of the window: a pointer movement (unless the pointer is fixed) through {@link #dispatchPointer}, a button through
-     * {@link #dispatchButton}.
+     * Records the input state of an event of the engine client before the layers and the scene see it, as a client-wide input handler
+     * ({@link SceneClient#addInputHandler}): the pointer position of a pointer move (unless the pointer is fixed), the held-button bits of a
+     * button and the native key state of a key press or release, in framebuffer pixels, which the client's screens work in. The event becomes
+     * the pending event, which the open dialog the layer stack hands it to, or else the scene, routes to the active client state
+     * ({@link #routePendingInput}).
      *
-     * @param event the event
-     * @return {@code true} if the event is a pointer movement or a button, {@code false} otherwise
+     * @param event the event, its pointer position in logical units
+     * @return {@code false}: the event goes on to the client-wide hotkeys, the layers and the scene
      */
-    private boolean handlePointerInput(@NotNull InputEvent event) {
-        switch (event.getType()) {
+    private boolean recordInput(@NotNull InputEvent event) {
+        InputEvent routed = this.toFramebufferEvent(event);
+
+        switch (routed.getType()) {
             case POINTER_MOVED -> {
                 if (!this.pointerFixed) {
-                    this.dispatchPointer(event.getX(), event.getY());
+                    this.recordPointer(routed.getX(), routed.getY());
                 }
             }
-            case BUTTON_PRESSED, BUTTON_RELEASED -> this.dispatchButton(event);
+            case BUTTON_PRESSED, BUTTON_RELEASED -> this.recordButton(routed);
+            case KEY_PRESSED, KEY_RELEASED -> this.recordKey(routed);
             default -> {
-                return false;
             }
         }
 
+        this.pendingInput = routed;
+
+        return false;
+    }
+
+    /**
+     * Takes the client-wide hotkeys of an event of the engine client before the layers and the scene, as a client-wide input handler
+     * ({@link SceneClient#addInputHandler}): the display keys and the popup accelerators ({@link #handleDisplayKey}).
+     *
+     * @param event the event
+     * @return {@code true} if the event is a hotkey that ran, {@code false} otherwise
+     */
+    private boolean handleClientKey(@NotNull InputEvent event) {
+        if (!this.handleDisplayKey(event)) {
+            return false;
+        }
+
+        this.pendingInput = null;
+
         return true;
+    }
+
+    /**
+     * Runs the native procedures for an event the layer stack hands an open dialog, as the input procedure of the dialogs
+     * ({@link ClientContext#setDialogInput}): an event of the window's composition goes to the chat prompt ({@link InputMethod#handleComposition});
+     * every other event goes to the active client state as the pending event ({@link #routePendingInput}), whose procedures find the dialog and
+     * its control again in the native order, after the client's drags, the plugins and the replay seek bar.
+     *
+     * @param event the event, its pointer position in the dialog's units
+     * @return {@code true} if the event is no composition event (an open dialog takes every other event the stack hands it) or the chat prompt
+     *         took the composition, {@code false} otherwise
+     */
+    private boolean routeDialogInput(@NotNull InputEvent event) {
+        if (event.isCompositionEvent()) {
+            return InputMethod.handleComposition(event);
+        }
+
+        this.routePendingInput();
+
+        return true;
+    }
+
+    /**
+     * Routes the pending event of the client-wide input ({@link #recordInput}) to the active client state once: a pointer move (unless the
+     * pointer is fixed) and a button at the recorded pointer position, the first dropped file as the next game to load (a replay or a map), and
+     * every other event as it is.
+     *
+     * @return {@code true} if an event was pending, {@code false} if the client routed it already
+     */
+    private boolean routePendingInput() {
+        InputEvent event = this.pendingInput;
+
+        if (event == null) {
+            return false;
+        }
+
+        this.pendingInput = null;
+
+        switch (event.getType()) {
+            case POINTER_MOVED -> {
+                if (!this.pointerFixed) {
+                    this.getActiveState().onInput(InputEvent.createPointerMoved(this.pointerHorizontal, this.pointerVertical));
+                }
+            }
+            case BUTTON_PRESSED, BUTTON_RELEASED -> this.routeButton(event);
+            case FILES_DROPPED -> this.dropFiles(event.getFiles());
+            default -> this.getActiveState().onInput(event);
+        }
+
+        return true;
+    }
+
+    /**
+     * Routes a key or a typed character of the input method's composition ({@link InputMethod.Sink}) the way the window's keys go: its native key
+     * state, the client-wide hotkeys, then the active client state.
+     *
+     * @param event the key event or typed character
+     */
+    private void routeComposedInput(@NotNull InputEvent event) {
+        this.recordInput(event);
+
+        if (!this.handleClientKey(event)) {
+            this.routePendingInput();
+        }
+    }
+
+    /**
+     * Converts the pointer position of a pointer or wheel event from the logical units of the client's surface to framebuffer pixels; other
+     * events, and every event while the surface is pixel-exact or not yet placed, keep their position.
+     *
+     * @param event an event of the engine client, its pointer position in the logical units of the client's surface
+     * @return the event with its pointer position in framebuffer pixels, which the client's screens work in
+     */
+    private @NotNull InputEvent toFramebufferEvent(@NotNull InputEvent event) {
+        SceneClient client = this.sceneClient;
+        UiSurface surface = client == null ? null : client.getSurface();
+
+        if (surface == null || surface.isPixelExact() || !event.isPointerEvent() && event.getType() != InputEvent.Type.WHEEL_SCROLLED) {
+            return event;
+        }
+
+        float scaleX = surface.getFramebufferWidth() / (float) surface.getWidth();
+        float scaleY = surface.getFramebufferHeight() / (float) surface.getHeight();
+
+        return event.createAt(event.getX() * scaleX, event.getY() * scaleY);
     }
 
     /**
@@ -2800,43 +2920,50 @@ public final class Main {
     }
 
     /**
-     * Refreshes the window pointer each frame unless a fixed pointer owns its position.
+     * Records the pointer position the window has when the client opens, unless a fixed pointer owns it; later positions come with the
+     * pointer moves of the client-wide input ({@link #recordInput}).
      */
-    private void refreshPointer() {
-        HostWindow window = this.hostWindow;
-
-        if (this.pointerFixed || this.options.isHidden() || window == null) {
+    private void placeOpeningPointer() {
+        if (this.pointerFixed || this.options.isHidden()) {
             return;
         }
 
+        HostWindow window = this.requireHostWindow();
         float x = (float) (window.getPointerX() * this.framebufferWidth / Math.max(1, this.windowWidthResult[0]));
         float y = (float) (window.getPointerY() * this.framebufferHeight / Math.max(1, this.windowHeightResult[0]));
 
-        if (!this.pointerKnown || x != this.pointerHorizontal || y != this.pointerVertical) {
-            this.dispatchPointer(x, y);
-        }
+        this.recordPointer(x, y);
     }
 
     /**
-     * Routes a pointer move of the window or of the input script, in framebuffer pixels.
+     * Records a pointer position of the window or of the local view, in framebuffer pixels.
+     *
+     * @param x the framebuffer column
+     * @param y the framebuffer row
+     */
+    private void recordPointer(float x, float y) {
+        this.pointerKnown      = true;
+        this.pointerHorizontal = x;
+        this.pointerVertical   = y;
+    }
+
+    /**
+     * Records and routes a pointer move of the local view, in framebuffer pixels.
      *
      * @param x the framebuffer column
      * @param y the framebuffer row
      */
     private void dispatchPointer(float x, float y) {
-        this.pointerKnown      = true;
-        this.pointerHorizontal = x;
-        this.pointerVertical   = y;
+        this.recordPointer(x, y);
         this.getActiveState().onInput(InputEvent.createPointerMoved(x, y));
     }
 
     /**
-     * Updates the held-button bits and routes a window or scripted button, whose press went through the double-press detector, to the active
-     * client state at the routed pointer position.
+     * Records the held-button bits of a window button.
      *
      * @param event the button event
      */
-    private void dispatchButton(@NotNull InputEvent event) {
+    private void recordButton(@NotNull InputEvent event) {
         PointerButton button = event.getButton();
 
         if (button == null) {
@@ -2849,18 +2976,54 @@ public final class Main {
             case MIDDLE -> MIDDLE_MOUSE_BUTTON_MASK;
             default -> 0;
         };
-        boolean pressed = event.getType() == InputEvent.Type.BUTTON_PRESSED;
 
-        if (pressed) {
+        if (event.getType() == InputEvent.Type.BUTTON_PRESSED) {
             this.mouseButtonsWord |= mask;
         } else {
             this.mouseButtonsWord &= ~mask;
         }
+    }
 
-        this.getActiveState().onInput(pressed
+    /**
+     * Routes a window button, whose press went through the double-press detector, to the active client state at the recorded pointer position.
+     *
+     * @param event the button event
+     */
+    private void routeButton(@NotNull InputEvent event) {
+        PointerButton button = event.getButton();
+
+        if (button == null) {
+            return;
+        }
+
+        this.getActiveState().onInput(event.getType() == InputEvent.Type.BUTTON_PRESSED
                                       ? InputEvent.createButtonPressed(button, event.getModifiers(), this.pointerHorizontal, this.pointerVertical,
                                                                        event.isDoublePress())
                                       : InputEvent.createButtonReleased(button, event.getModifiers(), this.pointerHorizontal, this.pointerVertical));
+    }
+
+    /**
+     * Records the native key state of a key press or release.
+     *
+     * @param event the key press or release
+     */
+    private void recordKey(@NotNull InputEvent event) {
+        int virtualKey = VirtualKeys.of(event.getKey());
+
+        if (virtualKey >= 0 && virtualKey < LocalKeyStates.SIZE) {
+            this.keyStates[virtualKey] = event.getType() == InputEvent.Type.KEY_PRESSED ? KEY_DOWN : KEY_UP;
+        }
+    }
+
+    /**
+     * Makes the first dropped file the next game to load, a replay or a map.
+     *
+     * @param files the dropped files in the platform's order
+     */
+    private void dropFiles(@NotNull List<@NotNull Path> files) {
+        if (!files.isEmpty()) {
+            this.pendingReplay = files.getFirst();
+        }
     }
 
     private void updateDimensions() {
@@ -3102,6 +3265,29 @@ public final class Main {
             }
 
             this.clientContext.setWindow(this.hostWindow);
+            this.clientContext.setDialogInput(new ScrDialog.InputProcedure() {
+                /**
+                 * Handles an input event.
+                 *
+                 * @param event the event
+                 * @return {@code true} if the handler took the event and the route ends, {@code false} to hand it on
+                 */
+                @Override
+                public boolean handleInput(@NotNull InputEvent event) {
+                    return Main.this.routeDialogInput(event);
+                }
+
+                /**
+                 * Returns whether the client's own text route takes typed text, so that a dialog without a text input control of its own lets
+                 * the input method compose text and hands the composition to the procedure.
+                 *
+                 * @return {@code true} if the client's text route takes typed text, {@code false} otherwise
+                 */
+                @Override
+                public boolean isTakingText() {
+                    return Main.this.isTakingText();
+                }
+            });
             // The localized text tables are client data, loaded once at the start (and again for another locale).
             this.loading.enqueue(new TextTablesLoadTask(this.clientContext, this.getTextLocale()));
             this.loading.enqueue(new ClientDataLoadTask(this.clientContext));

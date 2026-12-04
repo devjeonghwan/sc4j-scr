@@ -6,17 +6,25 @@ import org.fogofwarlabs.sc4j.engine.client.host.TextCompositionListener;
 import org.fogofwarlabs.sc4j.engine.client.host.TextInputMethod;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.platform.HeadlessTextInputMethod;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogDefinition;
 import org.fogofwarlabs.sc4j.engine.client.ui.model.TextEditKey;
+import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlKinds;
+import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlType;
+import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogControlUtils;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 /**
  * Checks the input-language mapping of keyboard layout locales, the language marks, the unbound input method, the caret of a composition shown in
- * an edit control, a composition while no edit control takes text and the edit control's text input state.
+ * an edit control, a composition while no edit control takes text, the edit control's text input state and the composition a dialog hands its
+ * text input edit control.
  */
 final class InputMethodTest {
 
@@ -42,6 +50,16 @@ final class InputMethodTest {
      * Two kana in one clause, as a Japanese input method composes them.
      */
     private static final @NotNull String KANA = "かな";
+
+    /**
+     * The edit control of the dialog that hands it its composition, its rectangle and the dialog's size.
+     */
+    private static final int EDIT_CONTROL = 1;
+    private static final int EDIT_CONTROL_LEFT = 10;
+    private static final int EDIT_CONTROL_TOP = 10;
+    private static final int EDIT_CONTROL_WIDTH = 100;
+    private static final int EDIT_CONTROL_HEIGHT = 20;
+    private static final int DIALOG_SIZE = 200;
 
     /**
      * A Korean input method that is always on; the client keeps its composition listener.
@@ -256,7 +274,7 @@ final class InputMethodTest {
             Assertions.assertTrue(InputMethod.isTakingText());
             Assertions.assertFalse(method.isEnabled());
 
-            // The engine client turns the input method on while its scene reports the focused edit control.
+            // The engine client turns the input method on while a dialog's text input control or the scene takes text.
             method.setEnabled(true);
 
             InputMethod.setTextInput(false);
@@ -281,5 +299,35 @@ final class InputMethodTest {
         Assertions.assertNull(InputMethod.getCompositionClause());
 
         InputMethod.setTextInput(false);
+    }
+
+    @Test
+    void handle_input_should_hand_a_composition_to_the_text_input_edit_control() {
+        ControlDefinition control = ScrDialogControlUtils.createControl(ScrControlKinds.of(ScrControlType.EDITTEXT),
+                                                                        EDIT_CONTROL,
+                                                                        EDIT_CONTROL_LEFT, EDIT_CONTROL_TOP,
+                                                                        EDIT_CONTROL_WIDTH, EDIT_CONTROL_HEIGHT,
+                                                                        Set.of("WS_VISIBLE"),
+                                                                        "",
+                                                                        List.of());
+        ScrDialog dialog = new ScrDialog(new DialogDefinition("edit", 0, 0, DIALOG_SIZE, DIALOG_SIZE, List.of(control)));
+        EditText edit = createEdit("ab");
+        EditControl editControl = dialog.attach(new EditControl(control, edit));
+
+        install(edit);
+
+        try {
+            Assertions.assertFalse(dialog.isTakingText());
+            Assertions.assertFalse(dialog.handleInput(InputEvent.createCompositionChanged(new TextComposition(HANGUL_INITIAL, 0, 0, 0))));
+
+            dialog.setTextInput(editControl);
+
+            Assertions.assertTrue(dialog.isTakingText());
+            Assertions.assertTrue(dialog.handleInput(InputEvent.createCompositionChanged(new TextComposition(HANGUL_SYLLABLE, 0, 0, 0))));
+            Assertions.assertTrue(dialog.handleInput(InputEvent.createCompositionCommitted(HANGUL_SYLLABLE)));
+            Assertions.assertEquals("ab" + HANGUL_SYLLABLE, edit.getText());
+        } finally {
+            InputMethod.install(new NoTextInputMethod(), new EditSink(edit));
+        }
     }
 }

@@ -10,15 +10,15 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Locale;
 
 /**
- * Shows the composition of the window's input method ({@link TextInputMethod}), which the client hands on as input events
- * ({@link #handleComposition}), in the focused edit control the way the game does: each composition update takes back the previous composition
- * with caret movement and deletion keys and types the new text through the input sink; a composition with clauses then moves the caret back to
- * its cursor, one without clauses leaves the caret after its text. A refused character rolls the update back and cancels the composition. It
- * also names the input language of the edit control's language mark. Without a bound input method text input stays off and the input language
- * is {@code 0}.
+ * Shows the composition of the window's input method ({@link TextInputMethod}), which the client hands on as input events to the widget hooks
+ * of a dialog's text input edit control ({@link EditControl#handleCompositionChanged}) or to the chat prompt ({@link #handleComposition}), in
+ * the focused edit the way the game does: each composition update takes back the previous composition with caret movement and deletion keys
+ * and types the new text through the input sink; a composition with clauses then moves the caret back to its cursor, one without clauses
+ * leaves the caret after its text. A refused character rolls the update back and cancels the composition. It also names the input language of
+ * the edit control's language mark. Without a bound input method text input stays off and the input language is {@code 0}.
  * <p>
- * The edit controls report whether one of them takes text ({@link #setTextInput}); the engine client turns the window's input method on while
- * its scene reports that state ({@link #isTakingText}) and off otherwise.
+ * The edit controls and the chat prompt report whether one of them takes text ({@link #setTextInput}); the engine client turns the window's
+ * input method on while a dialog's text input control or the chat prompt (through the open dialogs or the scene) takes text, and off otherwise.
  */
 public final class InputMethod {
     private static final int INPUT_JAPANESE = 1;
@@ -66,10 +66,10 @@ public final class InputMethod {
     }
 
     /**
-     * Sets whether an edit control takes text, which the scene reports to the engine client ({@link #isTakingText}); the client turns the
-     * window's input method on and off from it. Turning text input off resets the composition state.
+     * Sets whether an edit control or the chat prompt takes text ({@link #isTakingText}); the composition goes only to text input while it
+     * does. Turning text input off resets the composition state.
      *
-     * @param enabled whether an edit control takes text
+     * @param enabled whether an edit control or the chat prompt takes text
      */
     public static void setTextInput(boolean enabled) {
         InputMethod binding = current;
@@ -86,8 +86,8 @@ public final class InputMethod {
     }
 
     /**
-     * @return {@code true} if an edit control takes text, as the last {@link #setTextInput} call set it for the bound input method, {@code false}
-     *         otherwise and without a bound input method
+     * @return {@code true} if an edit control or the chat prompt takes text, as the last {@link #setTextInput} call set it for the bound input
+     *         method, {@code false} otherwise and without a bound input method
      */
     public static boolean isTakingText() {
         InputMethod binding = current;
@@ -158,7 +158,8 @@ public final class InputMethod {
 
     /**
      * Shows an event of the window's composition in the focused edit control while an edit control takes text: a changed composition replaces
-     * the one shown, committed text stays as typed text and a cancelled composition is forgotten.
+     * the one shown ({@link #showComposition}), committed text stays as typed text ({@link #commitComposition}) and a cancelled composition is
+     * forgotten ({@link #cancelComposition}).
      *
      * @param event a {@link InputEvent.Type#COMPOSITION_CHANGED}, {@link InputEvent.Type#COMPOSITION_COMMITTED} or
      *              {@link InputEvent.Type#COMPOSITION_CANCELED} event
@@ -166,25 +167,77 @@ public final class InputMethod {
      *         for another event
      */
     public static boolean handleComposition(@NotNull InputEvent event) {
-        InputMethod binding = current;
-
-        if (binding == null || !binding.takingText) {
-            return false;
-        }
-
         TextComposition composition = event.getComposition();
 
-        if (composition != null) {
-            binding.change(composition);
-        } else if (event.getType() == InputEvent.Type.COMPOSITION_COMMITTED) {
-            binding.commit(event.getText());
-        } else if (event.getType() == InputEvent.Type.COMPOSITION_CANCELED) {
-            binding.resetComposition();
-        } else {
+        return switch (event.getType()) {
+            case COMPOSITION_CHANGED -> composition != null && showComposition(composition);
+            case COMPOSITION_COMMITTED -> commitComposition(event.getText());
+            case COMPOSITION_CANCELED -> cancelComposition();
+            default -> false;
+        };
+    }
+
+    /**
+     * Shows a changed composition in the focused edit control in place of the one shown, while an edit control takes text.
+     *
+     * @param composition the composition; an empty text ends it
+     * @return {@code true} if an edit control took the composition, {@code false} without a bound input method and while no edit control takes
+     *         text
+     */
+    public static boolean showComposition(@NotNull TextComposition composition) {
+        InputMethod binding = findTakingText();
+
+        if (binding == null) {
             return false;
         }
 
+        binding.change(composition);
+
         return true;
+    }
+
+    /**
+     * Types composed text that is final into the focused edit control in place of the composition shown, while an edit control takes text.
+     *
+     * @param text the final text, possibly empty
+     * @return {@code true} if an edit control took the text, {@code false} without a bound input method and while no edit control takes text
+     */
+    public static boolean commitComposition(@NotNull String text) {
+        InputMethod binding = findTakingText();
+
+        if (binding == null) {
+            return false;
+        }
+
+        binding.commit(text);
+
+        return true;
+    }
+
+    /**
+     * Forgets the composition shown in the focused edit control, while an edit control takes text.
+     *
+     * @return {@code true} if an edit control took the cancel, {@code false} without a bound input method and while no edit control takes text
+     */
+    public static boolean cancelComposition() {
+        InputMethod binding = findTakingText();
+
+        if (binding == null) {
+            return false;
+        }
+
+        binding.resetComposition();
+
+        return true;
+    }
+
+    /**
+     * @return the bound input method while an edit control takes text, else {@code null}
+     */
+    private static @Nullable InputMethod findTakingText() {
+        InputMethod binding = current;
+
+        return binding != null && binding.takingText ? binding : null;
     }
 
     private final @NotNull TextInputMethod method;

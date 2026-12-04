@@ -159,6 +159,10 @@ public final class ClientContext implements AutoCloseable {
      * ({@link #placeConsoleDialogs}).
      */
     private final @NotNull ScaledUiSpace consoleSpace;
+    /**
+     * The input procedure of the open dialogs, which runs the client's native procedures ({@link #setDialogInput}).
+     */
+    private ScrDialog.@Nullable InputProcedure dialogInput;
 
     private final @NotNull InterfaceTimers timers;
     private final @NotNull SheetFrameRecords sheetFrameRecords;
@@ -261,6 +265,7 @@ public final class ClientContext implements AutoCloseable {
         this.surface      = surface;
         this.glueSpace    = new ScaledUiSpace(InterfaceTransform.ORIGINAL_WIDTH, InterfaceTransform.INTERFACE_HEIGHT);
         this.consoleSpace = new ScaledUiSpace(InterfaceTransform.ORIGINAL_WIDTH, InterfaceTransform.INTERFACE_HEIGHT);
+        this.dialogInput  = null;
 
         this.timers            = new InterfaceTimers();
         this.sheetFrameRecords = new SheetFrameRecords(installation.getResources());
@@ -518,8 +523,19 @@ public final class ClientContext implements AutoCloseable {
     }
 
     /**
-     * Opens a dialog over the others on the client's layer stack, in the space it has, else in the console's space ({@link #placeConsoleDialogs});
-     * a dialog already open moves to the top and keeps its press and hover.
+     * Sets the input procedure of the dialogs opened from now on: the client's route to its native procedures, which takes the pointer, key
+     * and character events and the dropped files the layer stack hands an open dialog, and the composition of the input method while the
+     * client's own text route takes text ({@link ScrDialog#setInputProcedure}).
+     *
+     * @param dialogInput the input procedure, or {@code null} while the dialogs take no input but the composition of their text input controls
+     */
+    public void setDialogInput(ScrDialog.@Nullable InputProcedure dialogInput) {
+        this.dialogInput = dialogInput;
+    }
+
+    /**
+     * Opens a dialog over the others on the client's layer stack, in the space it has, else in the console's space ({@link #placeConsoleDialogs}),
+     * with the client's input procedure ({@link #setDialogInput}); a dialog already open moves to the top and keeps its press and hover.
      *
      * @param dialog the dialog
      */
@@ -527,6 +543,8 @@ public final class ClientContext implements AutoCloseable {
         if (dialog.findSpace() == null) {
             dialog.setSpace(this.consoleSpace);
         }
+
+        dialog.setInputProcedure(this.dialogInput);
 
         this.layers.push(dialog);
     }
