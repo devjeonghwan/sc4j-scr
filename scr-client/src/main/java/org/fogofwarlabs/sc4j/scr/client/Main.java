@@ -9,6 +9,7 @@ import org.fogofwarlabs.sc4j.beaconlink.api.BeaconLink;
 import org.fogofwarlabs.sc4j.catalog.ReleaseState;
 import org.fogofwarlabs.sc4j.catalog.ReleaseStatus;
 import org.fogofwarlabs.sc4j.engine.app.ClientDisplay;
+import org.fogofwarlabs.sc4j.engine.app.ClientScene;
 import org.fogofwarlabs.sc4j.engine.app.FrameContext;
 import org.fogofwarlabs.sc4j.engine.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.mod.ModRun;
@@ -29,6 +30,7 @@ import org.fogofwarlabs.sc4j.engine.client.host.DisplayMode;
 import org.fogofwarlabs.sc4j.engine.client.hud.CommandDisplay;
 import org.fogofwarlabs.sc4j.engine.client.hud.HudLayer;
 import org.fogofwarlabs.sc4j.engine.client.hud.HudStyles;
+import org.fogofwarlabs.sc4j.engine.client.hud.MinimapDisplay;
 import org.fogofwarlabs.sc4j.engine.client.hud.MinimapPingKind;
 import org.fogofwarlabs.sc4j.engine.client.input.*;
 import org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform;
@@ -614,32 +616,6 @@ public final class Main {
     private static final int TIMELINE_CLICK_HEIGHT = 18;
 
     /**
-     * What the frame of the last pass shows ({@link #render}).
-     */
-    private enum FramePlan {
-        /**
-         * Nothing: the framebuffer has no size.
-         */
-        NONE,
-        /**
-         * No frame: the engine client skips the drawing and the present of the frame and runs the next one at once.
-         */
-        NEXT_PASS,
-        /**
-         * The loading caption of a pending replay.
-         */
-        CAPTION,
-        /**
-         * A loading frame of the shared loading mechanism.
-         */
-        LOADING,
-        /**
-         * The menus' or the game's frame.
-         */
-        FULL
-    }
-
-    /**
      * Creates the client of a run in the mod's files: relative launch paths resolve in the mod's storage folder, the client folders (maps,
      * replays, saves, characters) are the mod's ({@link InstallLayout}), and the client starts from the run's options and keeps the menus'
      * choices in them. The engine client shell runs the client ({@link ScrClientScene}). The log is the runtime's: the client opens no log file
@@ -1114,10 +1090,6 @@ public final class Main {
      * The presenter of the game screen's cursor, whose context the client places as the animated cursor ({@link #placeGameCursor}).
      */
     private final @NotNull ScrCursorPresenter cursorPresenter;
-    /**
-     * The game screen of the shown game over the world interface, or {@code null} before the console model.
-     */
-    private @Nullable GameScreen gameScreen;
 
     private boolean systemCursorHidden;
 
@@ -1327,12 +1299,10 @@ public final class Main {
 
     private @Nullable Path pendingReplay;
     /**
-     * What the frame of the last pass shows, the loading caption of a pending replay, and whether the frame shows the glue's screens
-     * ({@link #updateGlue}).
+     * The loading caption of a pending replay on the frame {@link #beginPass} presents for it before the load ({@link #renderCaption}), else
+     * {@code null}.
      */
-    private @NotNull FramePlan framePlan;
-    private @NotNull String loadingCaption;
-    private boolean glueShown;
+    private @Nullable String loadingCaption;
 
     int framebufferWidth;
     int framebufferHeight;
@@ -1517,7 +1487,6 @@ public final class Main {
         this.worldInterface  = null;
         this.cursorResolver  = null;
         this.cursorPresenter = new ScrCursorPresenter();
-        this.gameScreen      = null;
 
         this.systemCursorHidden = false;
 
@@ -1643,9 +1612,7 @@ public final class Main {
         this.appliedGameSpeedOption = options.getGameSpeed();
 
         this.pendingReplay  = options.getMelee() != null ? options.getMelee().getMap() : options.getReplayPath();
-        this.framePlan      = FramePlan.NONE;
-        this.loadingCaption = "";
-        this.glueShown      = false;
+        this.loadingCaption = null;
 
         this.framebufferWidth  = options.getWindowWidth();
         this.framebufferHeight = options.getWindowHeight();
@@ -1780,10 +1747,10 @@ public final class Main {
     }
 
     /**
-     * @return {@code true} if the glue screens are open with no session running or loading, {@code false} otherwise
+     * @return {@code true} if a game runs or the next pass loads one ({@link #pendingReplay}), {@code false} otherwise
      */
-    private boolean isGlueActive() {
-        return this.glueState.isOpen() && this.session == null && this.pendingReplay == null;
+    boolean isGamePending() {
+        return this.session != null || this.pendingReplay != null;
     }
 
     /**
@@ -2301,11 +2268,41 @@ public final class Main {
     }
 
     /**
-     * @return the client state that owns the window's input: the menus while they are active, otherwise the game
+     * @return the client state that owns the window's input: the one the current scene picks ({@link ScrClientScene#getInputState}), or the
+     *         one over a game without a scene ({@link #getGameInputState})
      */
-    private @NotNull ClientState getActiveState() {
-        // Over a game the glue's popup (the options popup) is a modal dialog and takes every input while it is open.
-        return this.isGlueActive() || this.isGluePopupOverGame() ? this.glueState : this.gameClientState;
+    private @NotNull ClientState getInputState() {
+        ScrClientScene scene = this.findScene();
+
+        return scene != null ? scene.getInputState() : this.getGameInputState();
+    }
+
+    /**
+     * @return the client state that owns the window's input over a game: the glue while its popup (the options popup, a modal dialog) is open
+     *         over the game, otherwise the game
+     */
+    @NotNull ClientState getGameInputState() {
+        return this.isGluePopupOverGame() ? this.glueState : this.gameClientState;
+    }
+
+    /**
+     * @return the current scene of the engine client, or {@code null} before the client is open or without a scene of the client
+     */
+    private @Nullable ScrClientScene findScene() {
+        SceneClient client = this.sceneClient;
+        ClientScene current = client != null ? client.getScenes().getScene() : null;
+
+        return current instanceof ScrClientScene scene ? scene : null;
+    }
+
+    /**
+     * @return the game scene the window shows, also under the loading scene ({@link ScrClientScene#getShownScene}), or {@code null} while
+     *         another scene shows
+     */
+    @Nullable GameScene findGameScene() {
+        ScrClientScene scene = this.findScene();
+
+        return scene != null && scene.getShownScene() instanceof GameScene shown ? shown : null;
     }
 
     /**
@@ -2380,7 +2377,7 @@ public final class Main {
      * Opens the client on the engine client: takes its window, its graphics device and its pointer, creates the world renderer, the shared
      * upload context and the frame timing, binds the window's input method to the edit controls ({@link InputMethod#install}) and adds the
      * client-wide input handlers ({@link #inputRecorder}, {@link #clientKeys}, {@link #leadingInput}); compositions and dropped files arrive as
-     * input events. The engine client shell runs the frames ({@link #update}, {@link #render}) and presents them.
+     * input events. The client's scenes run the passes and render the frames ({@link ScrClientScene}); the engine client shell presents them.
      *
      * @param client the engine client
      * @throws IOException if the world renderer cannot be created
@@ -2422,40 +2419,19 @@ public final class Main {
     }
 
     /**
-     * Runs the pass of one client frame: input, loading and simulation. A pass whose frame is not drawn (a live game under its draw throttle
-     * before the next drawn frame, a graphics load the pass started) skips the frame ({@link SceneClient#skipFrame}): the engine client neither
-     * draws nor presents it and runs the next frame at once. Otherwise the engine client renders the frame of the pass ({@link #render}) and
-     * presents it. A pending replay shows its loading caption on a frame of its own ({@link SceneClient#presentFrame}) before it loads. Then the
-     * glue the frame shows updates at the scene time ({@link #updateGlue}).
+     * Begins the pass of one client frame, which the current scene then runs ({@link ScrClientScene#update}): stamps the clocks, takes the
+     * interface ticks the pass runs, applies the window, display, pacing and graphics options and starts the game a pending replay names. The
+     * pending replay shows its loading caption on a frame of its own ({@link SceneClient#presentFrame}) before it loads. A replay load or a
+     * loading step runs after the scene time of its pass was taken, so neither that pass nor the next one takes time: the next pass restarts the
+     * pass clock at its own scene time, as it restamps the interface clock of a game the load started.
      *
      * @param time the scene time in milliseconds
      * @throws IOException if the loading caption cannot be drawn or a bounded replay load fails
      */
-    void update(long time) throws IOException {
-        this.runPass(time);
-
-        if (this.framePlan == FramePlan.NEXT_PASS) {
-            this.requireSceneClient().skipFrame();
-        }
-
-        this.updateGlue(time);
-    }
-
-    /**
-     * Runs one pass of the client: input, loading and simulation, and chooses what the frame shows ({@link #framePlan}). The input update and the
-     * simulation take the scene time since the previous pass, at most {@link #MAXIMUM_PASS_MILLISECONDS}. A replay load or a loading step runs
-     * after the scene time of its pass was taken, so neither that pass nor the next one takes time: the next pass restarts the pass clock at its
-     * own scene time, as it restamps the interface clock of a game the load started.
-     *
-     * @param time the scene time in milliseconds
-     * @throws IOException if the loading caption cannot be drawn or a bounded replay load fails
-     */
-    private void runPass(long time) throws IOException {
+    void beginPass(long time) throws IOException {
         if (this.frameTiming != null && !this.presentSkipped) {
             this.frameTiming.beginFrame();
         }
-
-        this.framePlan = FramePlan.NONE;
 
         ClientSession started = this.session;
 
@@ -2480,8 +2456,7 @@ public final class Main {
         // A live game with a short override frame draws at the throttle's interval, never more often than the user's frame rate limit, and never
         // waits for the display or the host's pacing.
         this.presentThrottle.setFrameRateLimit(this.options.getEffectiveFrameRateLimit());
-        this.presentThrottle.setActive(this.session != null && !this.isGlueActive() && this.requireSession().isDrawThrottled(),
-                                       this.getSceneTime());
+        this.presentThrottle.setActive(this.session != null && this.requireSession().isDrawThrottled(), this.getSceneTime());
         this.presentSkipped = false;
         this.applyDisplayPacing();
         this.applyGameSpeedOption();
@@ -2497,11 +2472,10 @@ public final class Main {
 
             // A frame of its own shows the loading caption before the load.
             this.loadingCaption = "Loading " + replayPath.getFileName();
-            this.framePlan      = FramePlan.CAPTION;
             this.requireSceneClient().presentFrame();
 
-            this.framePlan     = FramePlan.NONE;
-            this.pendingReplay = null;
+            this.loadingCaption = null;
+            this.pendingReplay  = null;
             // A game started before the image set of the selected graphics was loaded (--ums, --replay): its load is queued now and runs on the
             // loading screen after the map loads below, with the images the game data's mods add.
             this.ensureImageSet();
@@ -2520,14 +2494,18 @@ public final class Main {
                 this.automaticPlaybackStarted = true;
             }
         }
+    }
 
-        if (this.advanceLoading()) {
-            this.framePlan      = FramePlan.LOADING;
-            this.passClockStale = true;
-
-            return;
-        }
-
+    /**
+     * Runs the client's steps of a pass without loading: the session pass of a running game ({@link #updateInput}: its camera, screen parts
+     * and playback), the sound and the pointer speed, for the scene time since the previous pass, at most {@link #MAXIMUM_PASS_MILLISECONDS}.
+     * A pass whose frame is not drawn (a live game under its draw throttle before the next drawn frame, a graphics load the pass started) skips
+     * the frame ({@link SceneClient#skipFrame}): the engine client neither draws nor presents it and runs the next frame at once.
+     *
+     * @param time the scene time in milliseconds
+     * @return {@code true} if the engine client draws the frame of the pass, {@code false} if the pass skipped it or the window has no framebuffer
+     */
+    boolean updateClient(long time) {
         long elapsed = this.passClockStale ? 0 : Math.min(time - this.previousPassTime, MAXIMUM_PASS_MILLISECONDS);
         long updateStart = System.nanoTime();
 
@@ -2549,61 +2527,64 @@ public final class Main {
             pacedSession.reportLivePacing();
         }
 
-        if (this.framebufferWidth == 0 || this.framebufferHeight == 0) {
-            return;
+        if (!this.hasFramebuffer()) {
+            return false;
         }
 
         if (this.loading.isLoading()) {
             // A graphics change during this pass's input (F5, the options, /graphics) started a load: the next pass draws its first loading
             // frame instead of building the HD scene on a set still loading.
-            this.framePlan = FramePlan.NEXT_PASS;
+            this.requireSceneClient().skipFrame();
 
-            return;
+            return false;
         }
 
         if (!this.presentThrottle.takePresentDue(this.getSceneTime())) {
-            this.framePlan      = FramePlan.NEXT_PASS;
             this.presentSkipped = true;
+            this.requireSceneClient().skipFrame();
 
-            return;
+            return false;
         }
 
-        this.framePlan = FramePlan.FULL;
+        return true;
     }
 
     /**
-     * Renders the frame of the last pass into the window's target: the loading caption of a pending replay, a loading frame, or the menus' or
-     * game's frame with the screenshots due on it, completed with the status overlay and the cursor ({@link #completeFrame}); the engine
-     * client presents it afterwards.
+     * Renders the loading caption of a pending replay into the window's target on the frame {@link #beginPass} presents for it before the load,
+     * completed with the status overlay and the cursor ({@link #completeFrame}).
      *
-     * @return {@code true} for the frame that ends the run, {@code false} otherwise
-     * @throws IOException if a screenshot cannot be written
+     * @return {@code true} if the frame shows the caption, {@code false} without one
      */
-    boolean render() throws IOException {
-        switch (this.framePlan) {
-            case CAPTION -> {
-                this.drawFrame(this.loadingCaption);
-                this.completeFrame();
-            }
-            case LOADING -> this.renderLoadingFrame();
-            case FULL -> {
-                return this.renderFullFrame();
-            }
-            case NONE, NEXT_PASS -> {
-            }
+    boolean renderCaption() {
+        String caption = this.loadingCaption;
+
+        if (caption == null) {
+            return false;
         }
 
-        return false;
+        this.drawFrame(caption);
+        this.completeFrame();
+
+        return true;
     }
 
     /**
-     * Renders the menus' or game's frame with the screenshots due on it and advances the command-line seek sequence.
+     * @return {@code true} if the window's framebuffer has a size to draw into, {@code false} otherwise
+     */
+    boolean hasFramebuffer() {
+        return this.framebufferWidth > 0 && this.framebufferHeight > 0;
+    }
+
+    /**
+     * Renders the frame of a scene into the window's target with the screenshots due on it, advances the command-line seek sequence and
+     * completes the frame with the status overlay and the cursor ({@link #completeFrame}); the engine client presents it afterwards.
      *
+     * @param shown the scene whose frame shows ({@link ScrClientScene#drawFrame})
      * @return {@code true} for the frame that ends the run, {@code false} otherwise
      * @throws IOException if a screenshot cannot be written
      */
-    private boolean renderFullFrame() throws IOException {
-        this.drawFrame(null);
+    boolean renderFrame(@NotNull ScrClientScene shown) throws IOException {
+        shown.drawFrame();
         this.renderedFrames++;
 
         if (this.pendingShot != null) {
@@ -2667,9 +2648,10 @@ public final class Main {
      * Finishes a run whose frame loop ended normally: saves the live game's replay, reports the automatic playback's end and the smoke result, and
      * captures the final screenshot of a screenshot run.
      *
+     * @param shown the scene the window shows, whose frame the final screenshot captures ({@link ScrClientScene#drawFrame})
      * @throws IOException if a screenshot cannot be written or a smoke run could not load unit images
      */
-    void finishRun() throws IOException {
+    void finishRun(@NotNull ScrClientScene shown) throws IOException {
         this.replayWriter.saveAtEnd(this.session);
 
         ClientSession finished = this.session;
@@ -2696,7 +2678,7 @@ public final class Main {
             LOGGER.info("SMOKE OK: " + this.renderedFrames + " frames rendered" +
                         (this.session == null ? ", no replay loaded" : ", " + this.getExitStatus()));
         } else if (this.options.getScreenshotPath() != null) {
-            this.drawFrame(null);
+            shown.drawFrame();
             this.captureScreenshot(this.resolveScreenshotPath(this.options.getScreenshotPath()));
         }
     }
@@ -2882,7 +2864,7 @@ public final class Main {
         SceneClient client = this.sceneClient;
 
         if (client == null) {
-            this.getActiveState().onInput(event);
+            this.getInputState().onInput(event);
 
             return;
         }
@@ -2929,7 +2911,7 @@ public final class Main {
         InputEvent pending = this.pendingInput;
         InputEvent routed = pending == null ? null : this.toStateEvent(pending);
 
-        if (routed != null && this.getActiveState().handleLeadingInput(routed)) {
+        if (routed != null && this.getInputState().handleLeadingInput(routed)) {
             this.pendingInput = null;
 
             return true;
@@ -2960,7 +2942,7 @@ public final class Main {
             return InputMethod.handleComposition(event);
         }
 
-        ClientState state = this.getActiveState();
+        ClientState state = this.getInputState();
         InputEvent routed = this.takePendingInput();
 
         if (routed != null) {
@@ -2986,7 +2968,7 @@ public final class Main {
         InputEvent routed = this.takePendingInput();
 
         if (routed != null) {
-            this.getActiveState().handleDialogInput(routed, dialog, event);
+            this.getInputState().handleDialogInput(routed, dialog, event);
         }
     }
 
@@ -3001,7 +2983,7 @@ public final class Main {
         InputEvent routed = this.takePendingInput();
 
         if (routed != null) {
-            this.getActiveState().onInput(routed);
+            this.getInputState().onInput(routed);
         }
 
         return pending;
@@ -3113,7 +3095,9 @@ public final class Main {
             return true;
         }
 
-        if (this.isGlueActive() && type == InputEvent.Type.KEY_PRESSED && key == Key.F5 && held == 0) {
+        ScrClientScene scene = this.findScene();
+
+        if (scene != null && scene.isShowingMenus() && type == InputEvent.Type.KEY_PRESSED && key == Key.F5 && held == 0) {
             this.cycleSceneQuality();
 
             return true;
@@ -3247,21 +3231,16 @@ public final class Main {
     }
 
     /**
-     * Updates the glue the frame of the last pass shows at the scene time. While no session runs and no game loads, the glue's screens show,
-     * opened on first use, at the screen the last game resumes at ({@link GlueState#leaveGame}); a game or exit the glue asks for is taken.
-     * Once a session exists the one glue stays open with its empty screen over the game ({@link #updateGlueOverGame}).
+     * Updates the glue a drawn frame of a scene shows at the scene time. While no session runs and no game loads, the glue's screens show,
+     * opened on first use, at the screen the last game resumes at ({@link GlueState#leaveGame}), which makes their scene current; a game or exit
+     * the glue asks for is taken. Once a session exists the one glue stays open with its empty screen over the game ({@link #updateGlueOverGame}).
      *
-     * @param time the scene time in milliseconds
+     * @param time         the scene time in milliseconds
+     * @param loadingShown whether the frame is a loading frame of the loading scene ({@link LoadingScene})
      */
-    private void updateGlue(long time) {
-        this.glueShown = false;
-
-        if (this.framePlan != FramePlan.FULL && this.framePlan != FramePlan.LOADING) {
-            return;
-        }
-
+    void updateGlue(long time, boolean loadingShown) {
         if (this.session != null) {
-            this.updateGlueOverGame(time);
+            this.updateGlueOverGame(time, loadingShown);
 
             return;
         }
@@ -3282,8 +3261,6 @@ public final class Main {
         boolean inside = this.showGlueCursor();
         GlueGameRequest request = this.glueState.update(time, this.pointerHorizontal, this.pointerVertical, inside, this.loading.isLoading());
 
-        this.glueShown = true;
-
         if (this.glueState.isExitRequested()) {
             this.requestWindowClose();
         }
@@ -3302,11 +3279,10 @@ public final class Main {
      * ({@link GlueScenes#showGame}), and the glue updates while it shows its popup (the options popup of the game menu, a modal dialog) or the
      * loading panel over the game.
      *
-     * @param time the scene time in milliseconds
+     * @param time         the scene time in milliseconds
+     * @param loadingShown whether the frame is a loading frame, which shows the loading panel
      */
-    private void updateGlueOverGame(long time) {
-        boolean loadingShown = this.framePlan == FramePlan.LOADING;
-
+    private void updateGlueOverGame(long time, boolean loadingShown) {
         if (loadingShown) {
             this.openGlueOverGame();
         } else {
@@ -3324,15 +3300,9 @@ public final class Main {
     }
 
     /**
-     * Draws the glue's screens when the frame of the last pass shows them ({@link #updateGlue}).
-     *
-     * @return {@code true} if the glue drew the frame, {@code false} otherwise
+     * Draws the glue's current screen and its popups over the whole framebuffer, with the loading panel while the client's loading runs.
      */
-    private boolean drawGlue() {
-        if (!this.glueShown) {
-            return false;
-        }
-
+    void drawGlue() {
         boolean sdFrame = this.getGlueQualityPrefix().equals(GlueCanvas.SD_PREFIX);
         RenderTarget target = null;
 
@@ -3351,8 +3321,6 @@ public final class Main {
             this.composeOverlay(target);
             this.requireRenderer().presentSd();
         }
-
-        return true;
     }
 
     /**
@@ -3630,7 +3598,8 @@ public final class Main {
         float startY = camera.getY();
 
         // The screen's parts move the camera by the native scroll and the Center View scroll once per interface tick, at the screen's pointer.
-        // Before the screen is built, the driver takes the steps alone at the same pointer; the native scroll reads the host's keys.
+        // A session without a game screen (no shown console, or no game session) has the driver take the steps alone at the same pointer; the
+        // native scroll reads the host's keys.
         if (screen != null) {
             screen.updateParts(elapsedMilliseconds, this.interfaceTicksDue);
         } else {
@@ -4610,12 +4579,14 @@ public final class Main {
         }
     }
 
-    private void drawFrame(@Nullable String loadingMessage) {
-        if (this.framebufferWidth <= 0 || this.framebufferHeight <= 0) {
-            return;
-        }
-
-        if (loadingMessage == null && this.drawGlue()) {
+    /**
+     * Draws the game frame into the window's target: the world of the running game with its console, the glue over the game while it shows
+     * something there, and the developer texts; a loading frame shows the loading message in place of the world.
+     *
+     * @param loadingMessage the loading message of a loading frame, or {@code null} for the game frame
+     */
+    void drawFrame(@Nullable String loadingMessage) {
+        if (!this.hasFramebuffer()) {
             return;
         }
 
@@ -4803,15 +4774,15 @@ public final class Main {
 
     /**
      * Applies the display pacing of the graphics options ({@link GraphicsSettings}) through the engine client's display, at window creation and on
-     * every pass after, so that the options apply at once. The options' VSync is the display's saved vertical sync (adaptive falls back to on
-     * where the display cannot tear). The frame limits of the menus and of a game are the display's saved limits of the frame contexts, which the
-     * scene's frame context chooses between ({@link #isGameFrame}); their defaults are the mod's native limits (the manifest's engine defaults).
-     * A change of the frame rate limit of the options ({@code FPSLimit}) writes it into both, and turning it off returns both to their defaults.
-     * Only presentation is paced: the simulation advances from host time, so game speed does not depend on the limit. The {@code --vsync} and
-     * {@code --max-fps} options apply to the run only, as the display's overrides; {@code --max-fps 0} paces at the default limit of the shown
-     * frame context, as the options' limit turned off does. While VSync paces the frames, an override lifts the frame limit. A hidden client and
-     * a throttled live game turn VSync off by an override until they end, and the throttle keeps the frame limit itself ({@link #presentThrottle})
-     * by an override of no limit; the options keep their values.
+     * every pass after, so that the options apply at once. The options' VSync is the display's saved vertical sync (adaptive falls back to on where
+     * the display cannot tear). The frame limits of the menus and of a game are the display's saved limits of the frame contexts, which the scene's
+     * frame context chooses between ({@link ClientScene#getFrameContext}); their defaults are the mod's native limits (the manifest's engine
+     * defaults). A change of the frame rate limit of the options ({@code FPSLimit}) writes it into both, and turning it off returns both to their
+     * defaults. Only presentation is paced: the simulation advances from host time, so game speed does not depend on the limit. The {@code --vsync}
+     * and {@code --max-fps} options apply to the run only, as the display's overrides; {@code --max-fps 0} paces at the default limit of the shown
+     * frame context, as the options' limit turned off does. While VSync paces the frames, an override lifts the frame limit. A hidden client and a
+     * throttled live game turn VSync off by an override until they end, and the throttle keeps the frame limit itself ({@link #presentThrottle}) by
+     * an override of no limit; the options keep their values.
      */
     private void applyDisplayPacing() {
         ClientDisplay display = this.requireSceneClient().getDisplay();
@@ -4874,13 +4845,6 @@ public final class Main {
         Integer defaultLimit = definition == null ? null : definition.getDefaultValue();
 
         return defaultLimit == null ? NO_FRAME_LIMIT : defaultLimit;
-    }
-
-    /**
-     * @return {@code true} if the client shows a game's screen, whose frame limit is the game's, {@code false} while it shows the menus
-     */
-    boolean isGameFrame() {
-        return this.session != null && !this.isGlueActive();
     }
 
     /**
@@ -5099,14 +5063,14 @@ public final class Main {
     }
 
     /**
-     * Runs the shared loading mechanism for one pass: makes sure the image set of the selected graphics is loaded (at startup and after a graphics
-     * change) and creates the HD scene of a new game (its map terrain loads with it), and while a task runs advances it; the frame then shows the
-     * loading screen ({@link #renderLoadingFrame}) instead of the glue or the game, whose input and simulation wait.
+     * Prepares the shared loading mechanism for a pass: makes sure the image set of the selected graphics is loaded (at startup and after a
+     * graphics change) and creates the HD scene of a new game (its map terrain loads with it). While a task runs, the loading scene shows the
+     * loading frame ({@link LoadingScene}) instead of the glue or the game, whose input and simulation wait.
      *
-     * @return {@code true} if this pass was a loading pass, {@code false} otherwise
+     * @return {@code true} if a loading task runs, {@code false} otherwise or while the window's framebuffer has no size
      */
-    private boolean advanceLoading() {
-        if (this.framebufferWidth <= 0 || this.framebufferHeight <= 0) {
+    boolean prepareLoading() {
+        if (!this.hasFramebuffer()) {
             return false;
         }
 
@@ -5121,21 +5085,28 @@ public final class Main {
             }
         }
 
-        if (!this.loading.isLoading()) {
-            return false;
-        }
-
-        this.loading.advance(LOADING_BUDGET_NANOSECONDS);
-
-        return true;
+        return this.loading.isLoading();
     }
 
     /**
-     * Renders a loading frame with the screenshots due on it: the first loading frame after {@code /graphics <quality> <file>} and an input
-     * script's next shot.
+     * Advances the running loading task within the loading budget of a pass. The step runs after the scene time of its pass was taken, so the
+     * next pass restarts the pass clock at its own scene time.
      */
-    private void renderLoadingFrame() {
-        this.drawLoadingScreen();
+    void advanceLoading() {
+        this.loading.advance(LOADING_BUDGET_NANOSECONDS);
+
+        this.passClockStale = true;
+    }
+
+    /**
+     * Renders a loading frame of a scene into the window's target with the screenshots due on it (the first loading frame after
+     * {@code /graphics <quality> <file>} and an input script's next shot), completed with the status overlay and the cursor
+     * ({@link #completeFrame}).
+     *
+     * @param covered the scene the loading covers, whose loading frame shows ({@link ScrClientScene#drawLoadingFrame})
+     */
+    void renderLoadingFrame(@NotNull ScrClientScene covered) {
+        covered.drawLoadingFrame();
 
         if (this.pendingLoadingShot != null) {
             // The first loading frame after /graphics <quality> <file>.
@@ -5167,13 +5138,9 @@ public final class Main {
     }
 
     /**
-     * Draws the current loading panel over the menus or game frame.
+     * Draws the loading frame of the game scene: the glue's loading panel over the game frame while a game runs, else the loading bar.
      */
-    private void drawLoadingScreen() {
-        if (this.drawGlue()) {
-            return;
-        }
-
+    void drawLoadingScreen() {
         if (this.session != null && this.glueState.isOverGame()) {
             // The one loading panel of the glue (LoadingPanel) over the game frame.
             this.drawFrame(this.loading.getTitle() == null ? "Loading" : this.loading.getTitle());
@@ -5359,35 +5326,29 @@ public final class Main {
     }
 
     /**
-     * @return the game screen of the shown game session, or {@code null} while none is built for it
+     * @return the game screen of the shown game session, which the game scene the window shows holds ({@link GameScene#getScreen}), or
+     *         {@code null} while none is built for it
      */
     @Nullable GameScreen getGameScreen() {
-        GameScreen screen = this.gameScreen;
+        GameScene scene = this.findGameScene();
 
-        return screen != null && this.session != null && screen.getSession() == this.requireSession().getGameSession() ? screen : null;
+        return scene != null ? scene.getScreen() : null;
     }
 
     /**
-     * Builds the game screen of the shown game when its game session or the world interface changed: the session's camera with the native
-     * scroll ({@link ScrCameraDriver}), the native selection ({@link ScrScreenSelection}), the world interface's issuer, no engine world layer
-     * (the client's world pass draws the world), the console panels as HUD parts at the console's dialogs ({@link ScrHudLayout}), the engine
-     * notices, the client's input route, the native scroll's pointer ({@link #createScrollPointer}), the world interface's cursor resolver and
-     * the client's cursor presenter ({@link ScrCursorPresenter}).
+     * Creates the game screen of the shown game for the game scene ({@link GameScene}): the session's camera with the native scroll
+     * ({@link ScrCameraDriver}), the native selection ({@link ScrScreenSelection}), the world interface's issuer, no engine world layer (the
+     * client's world pass draws the world), the console panels as HUD parts at the console's dialogs ({@link ScrHudLayout}), the engine notices,
+     * the client's input route, the native scroll's pointer ({@link #createScrollPointer}), the world interface's cursor resolver and the
+     * client's cursor presenter ({@link ScrCursorPresenter}).
      *
+     * @param shown       the shown session
+     * @param gameSession the engine game session of the shown session
+     * @param world       the world interface of the shown game state
+     * @return the created {@link GameScreen} instance
      * @throws IOException if the text tables cannot be read
      */
-    private void ensureGameScreen() throws IOException {
-        ClientSession shown = this.requireSession();
-        GameSession gameSession = shown.getGameSession();
-        WorldInterface world = this.worldInterface;
-        GameScreen screen = this.gameScreen;
-
-        if (gameSession == null || world == null || screen != null && screen.getSession() == gameSession && screen.getIssuer() == world.getIssuer()) {
-            return;
-        }
-
-        this.closeGameScreen();
-
+    @NotNull GameScreen createGameScreen(@NotNull ClientSession shown, @NotNull GameSession gameSession, @NotNull WorldInterface world) throws IOException {
         ClientContext client = this.requireClientContext();
         SceneClient scene = this.requireSceneClient();
         ScrGameView view = shown.getView();
@@ -5415,7 +5376,7 @@ public final class Main {
 
         created.setCursor(this.cursorPresenter);
 
-        this.gameScreen = created;
+        return created;
     }
 
     /**
@@ -5472,15 +5433,14 @@ public final class Main {
     }
 
     /**
-     * Closes the game screen, which stops hearing the simulation and closes its HUD parts.
+     * Closes the game screen of the game scene the window shows ({@link GameScene#closeScreen}), which stops hearing the simulation and closes
+     * its HUD parts.
      */
     private void closeGameScreen() {
-        GameScreen screen = this.gameScreen;
+        GameScene scene = this.findGameScene();
 
-        this.gameScreen = null;
-
-        if (screen != null) {
-            screen.close();
+        if (scene != null) {
+            scene.closeScreen();
         }
     }
 
@@ -5730,8 +5690,6 @@ public final class Main {
         try {
             CommandCard.Perspective perspective = this.consoleReplayControls ? CommandCard.Perspective.NATIVE_REPLAY : CommandCard.Perspective.PLAYER;
             GameSpeed timing = this.requireSession().getFrameTiming();
-
-            this.ensureGameScreen();
 
             this.requireConsoleModel().update(this.consolePlayer, perspective, !this.playing, timing.getSpeedIndex(), timing.getFactor());
 
@@ -6014,9 +5972,8 @@ public final class Main {
 
     /**
      * Places the game cursor of the frame while the pointer is over the game view and hides the system cursor there; the console area shows the
-     * arrow. The cursor shows the context the game screen's cursor step gives its presenter ({@link GameScreen#updateCursor},
-     * {@link ScrCursorPresenter}), or the client's resolver while the shown session has no game screen (a start that failed before its game
-     * session existed). The present draws the placed cursor ({@link #composeFrame}).
+     * arrow. The cursor shows the context the game scene gives the client's presenter ({@link GameScene#showCursor},
+     * {@link ScrCursorPresenter}). The present draws the placed cursor ({@link #composeFrame}).
      */
     private void placeGameCursor() {
         // The window's focus loss ends the running drag; hidden runs have no window focus.
@@ -6029,7 +5986,7 @@ public final class Main {
         this.windowFocused = focused;
 
         // The game's pointer follows what moved under it: the dialogs' hover, the running drag and the map pointer.
-        if (this.getActiveState() == this.gameClientState) {
+        if (this.getInputState() == this.gameClientState) {
             this.routeAtPointer(InputEvent.createPointerMoved(this.pointerHorizontal, this.pointerVertical));
         }
 
@@ -6071,20 +6028,12 @@ public final class Main {
             return;
         }
 
-        GameScreen screen = this.getGameScreen();
-        ScrCursorResolver resolver = this.cursorResolver;
+        GameScene scene = this.findGameScene();
 
-        if (this.worldInterface == null || screen == null && resolver == null) {
+        if (this.worldInterface == null || scene == null || !scene.showCursor(this.cursorPresenter, this.cursorResolver)) {
             this.clientContext.getCursor().hide();
 
             return;
-        }
-
-        // The game screen's cursor step tells the presenter the pointer's context; without a game screen, the client's resolver finds it.
-        if (screen != null) {
-            screen.updateCursor();
-        } else {
-            this.cursorPresenter.show(resolver.findContext(), null);
         }
 
         this.requireConsoleView().placeCursor(this.cursorPresenter.getContext(), this.pointerHorizontal, this.pointerVertical, this.getSceneTime());
@@ -6972,7 +6921,7 @@ public final class Main {
         }
 
         this.consoleView.blinkUnit(unit.getPoolIndex(), ALERT_BLINK_COUNT, NOTIFICATION_COLOR_INDEX);
-        this.consoleView.addMinimapPing(unit.getPositionX(), unit.getPositionY(), MinimapPingKind.ALERT);
+        this.addMinimapPing(unit.getPositionX(), unit.getPositionY(), MinimapPingKind.ALERT);
     }
 
     private void showCommandError(@NotNull ClientSession live, int statTextIdentifier, @NotNull String soundName, int race) {
@@ -7036,7 +6985,7 @@ public final class Main {
                 player = new org.fogofwarlabs.sc4j.engine.player.Player(sender & PING_SENDER_MASK);
             }
 
-            this.consoleView.addMinimapPing(x, y, player);
+            this.addMinimapPing(x, y, player);
 
             return;
         }
@@ -7049,7 +6998,48 @@ public final class Main {
             return;
         }
 
-        this.consoleView.addMinimapPing(x, y, sender == local ? MinimapPingKind.ALERT : ConsoleView.ALLY_PING);
+        this.addMinimapPing(x, y, sender == local ? MinimapPingKind.ALERT : ConsoleView.ALLY_PING);
+    }
+
+    /**
+     * Starts a ping of a kind at a map position on the minimap role of the game screen's HUD
+     * ({@link MinimapDisplay#addPing(int, int, MinimapPingKind)}), while the game scene has a game screen.
+     *
+     * @param x    the map x in pixels
+     * @param y    the map y in pixels
+     * @param kind the kind of the ping, which chooses its colour
+     */
+    private void addMinimapPing(int x, int y, @NotNull MinimapPingKind kind) {
+        MinimapDisplay minimap = this.findMinimapDisplay();
+
+        if (minimap != null) {
+            minimap.addPing(x, y, kind);
+        }
+    }
+
+    /**
+     * Starts a ping in a player's colour at a map position on the minimap role of the game screen's HUD
+     * ({@link MinimapDisplay#addPing(int, int, org.fogofwarlabs.sc4j.engine.player.Player)}), while the game scene has a game screen.
+     *
+     * @param x      the map x in pixels
+     * @param y      the map y in pixels
+     * @param player the player whose colour the ping shows
+     */
+    private void addMinimapPing(int x, int y, @NotNull org.fogofwarlabs.sc4j.engine.player.Player player) {
+        MinimapDisplay minimap = this.findMinimapDisplay();
+
+        if (minimap != null) {
+            minimap.addPing(x, y, player);
+        }
+    }
+
+    /**
+     * @return the minimap role of the HUD of the game scene's game screen ({@link GameScene#findMinimapDisplay}), or {@code null} without one
+     */
+    private @Nullable MinimapDisplay findMinimapDisplay() {
+        GameScene scene = this.findGameScene();
+
+        return scene != null ? scene.findMinimapDisplay() : null;
     }
 
     /**
@@ -7108,11 +7098,7 @@ public final class Main {
                 }
             }
             case TriggerEvents.CENTER_VIEW_FINISH -> this.cameraDriver.finishCenterView();
-            case TriggerEvents.MINIMAP_PING -> {
-                if (this.consoleView != null) {
-                    this.consoleView.addMinimapPing(first, second, MinimapPingKind.ALERT);
-                }
-            }
+            case TriggerEvents.MINIMAP_PING -> this.addMinimapPing(first, second, MinimapPingKind.ALERT);
             case TriggerEvents.WAV -> this.playTriggerSound(path);
             case TriggerEvents.TRANSMISSION -> {
                 this.transmissionTimer.arm((int) this.getSceneTime(), fourth);
@@ -7121,7 +7107,7 @@ public final class Main {
                     this.consoleView.showTransmission(first, fourth, this.getSceneTime());
 
                     if (second != TriggerEvents.NO_POSITION) {
-                        this.consoleView.addMinimapPing(second, third, MinimapPingKind.ALERT);
+                        this.addMinimapPing(second, third, MinimapPingKind.ALERT);
 
                         if (this.viewJumps != null) {
                             this.viewJumps.storeAlert(second, third);
@@ -7320,7 +7306,7 @@ public final class Main {
         this.alertCooldownEnd = frame + ATTACK_ALERT_COOLDOWN_FRAMES;
         this.requireSession().getPresentation().getLocalInterfaceEffects().markAttackAlertArea(x, y);
 
-        this.consoleView.addMinimapPing(x, y, ConsoleView.ATTACK_ALERT_PING);
+        this.addMinimapPing(x, y, ConsoleView.ATTACK_ALERT_PING);
         this.consoleView.blinkUnit(poolIndex, ATTACK_AREA_BLINK_COUNT, ATTACK_AREA_BLINK_COLOR);
 
         if (this.viewJumps != null) {
