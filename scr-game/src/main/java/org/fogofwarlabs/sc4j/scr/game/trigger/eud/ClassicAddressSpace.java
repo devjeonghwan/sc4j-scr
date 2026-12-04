@@ -1,6 +1,9 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger.eud;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.game.ai.ComputerPlayerPhase;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrGamePlugin;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
@@ -36,8 +39,11 @@ import java.util.function.IntConsumer;
  * Region access updates the domain owner, and bytes past a region's end read as zero. {@link ClassicAccessFailure}
  * notifies the failure listener on the trigger paths; an unrepresented access throws {@link UnsupportedOperationException}.
  * Set, add and subtract use the value modifier, with subtraction clamped at zero.
+ * <p>
+ * The state snapshot of the address space holds the state of its regions ({@link ClassicRegion#writeSnapshot}); the domain owners write the
+ * state the other regions show.
  */
-public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeathsOperations {
+public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeathsOperations, SnapshotContributor {
     /**
      * The classic address of the death table, the base of the extended Deaths address formula.
      */
@@ -159,7 +165,8 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
      */
     private static final int MESSAGE_CURSOR = 0x640B58;
     /**
-     * The multiplier that combines the provided regions into the state hash ({@link #computeProvidedStateHash}).
+     * The multiplier that combines the provided regions into the state hash ({@link #computeProvidedStateHash}) and the region layout into its
+     * digest in the state snapshot ({@link #writeSnapshot}).
      */
     private static final int HASH_MULTIPLIER = 31;
 
@@ -1002,7 +1009,7 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
         byte[] header = world.getGameContext().getGameHeaderSection();
 
         if (header != null) {
-            space.add(new ClassicStorageRegion(ClassicReplayFlagRegion.GAME_HEADER_ADDRESS, header, true));
+            space.add(ClassicStorageRegion.createHostRegion(ClassicReplayFlagRegion.GAME_HEADER_ADDRESS, header, true));
             space.add(new ClassicGameInfoRegion(header));
         }
 
@@ -1047,10 +1054,13 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
         space.statText = ClassicStatTextRegion.load(world.requireGameData());
         space.add(space.statText);
 
+        // The address the allocator continues at after the trigger nodes; the first node's without classic trigger lists.
+        int triggerEnd = ClassicDynamicRegionsUtils.getFirstTriggerNodeBase(strings == null ? 0 : strings.getSize());
+
         if (triggers != null && triggers.getExtendedDeathsMode() != 0) {
-            space.addAll(triggers.getClassicTriggerRegions(
-                    ClassicDynamicRegionsUtils.getFirstTriggerNodeBase(strings == null ? 0 : strings.getSize())
-            ));
+            space.addAll(triggers.getClassicTriggerRegions(triggerEnd));
+
+            triggerEnd = triggers.getClassicTriggerAllocationEnd();
         }
 
         byte[] mapPath = world.getGameContext().getMapArchivePath();
@@ -1060,8 +1070,8 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
         boolean archivesKnown = world.getGameContext().getCodeConstants().hasStormArchives();
 
         if (archiveList && archivesKnown) {
-            // The archive list is built after the trigger nodes; the allocator continues past the highest region.
-            int next = ClassicDynamicRegionsUtils.getFirstTriggerNodeBase(strings == null ? 0 : strings.getSize());
+            // The archive list is built after the trigger nodes; the allocator continues past them and past the highest region.
+            int next = triggerEnd;
 
             for (ClassicRegion region : space.regions) {
                 long end = (region.getBase() & DWORD_MASK) + region.getSize();
@@ -1454,6 +1464,66 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
         }
 
         return hash;
+    }
+
+    /**
+     * Writes this part of the simulation state.
+     * <p>
+     * Writes the region count and a digest of the region layout, then the state of every region in address order
+     * ({@link ClassicRegion#writeSnapshot}). The lookup caches and the running record overlay, which is set only while a record runs, are not
+     * written.
+     *
+     * @param writer the writer of the snapshot
+     */
+    @Override
+    public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        writer.writeInt(this.sorted.length);
+        writer.writeInt(this.computeLayoutDigest());
+
+        for (ClassicRegion region : this.sorted) {
+            region.writeSnapshot(writer);
+        }
+    }
+
+    /**
+     * Reads this part of the simulation state back, replacing the current values.
+     * <p>
+     * The digests of the provided regions ({@link #computeProvidedStateHash}) are made again at their next use.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the snapshot ends early, holds another region layout or values that do not fit a region
+     */
+    @Override
+    public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        int count = reader.readInt();
+        int digest = reader.readInt();
+
+        if (count != this.sorted.length || digest != this.computeLayoutDigest()) {
+            throw Exceptions.newIOException("The state snapshot holds an EUD address space of {0} regions whose layout differs from the {1} regions " +
+                                            "of the game.", count, this.sorted.length);
+        }
+
+        for (ClassicRegion region : this.sorted) {
+            region.readSnapshot(reader);
+        }
+
+        Arrays.fill(this.providedChangeCounts, -1);
+    }
+
+    /**
+     * Computes a digest of the region layout: the base and size of every region in address order.
+     *
+     * @return the digest
+     */
+    private int computeLayoutDigest() {
+        int digest = this.sorted.length;
+
+        for (ClassicRegion region : this.sorted) {
+            digest = HASH_MULTIPLIER * digest + region.getBase();
+            digest = HASH_MULTIPLIER * digest + region.getSize();
+        }
+
+        return digest;
     }
 
     /**

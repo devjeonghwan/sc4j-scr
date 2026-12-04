@@ -93,12 +93,12 @@ public final class LiveMapGameScenario {
     }
 
     /**
-     * Supplies the input, view and message state before session startup.
+     * Supplies the input, view and message state a client supplies before session startup.
      *
      * @param game the game
      * @throws IOException if the installed text files cannot be read
      */
-    private static void prepareInterface(@NotNull Game game) throws IOException {
+    static void prepareInterface(@NotNull Game game) throws IOException {
         game.getInterfaceLink().getLocalKeyStates().setAllReleased();
         game.getInterfaceLink().getLocalView().setView(0, 0, RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT);
 

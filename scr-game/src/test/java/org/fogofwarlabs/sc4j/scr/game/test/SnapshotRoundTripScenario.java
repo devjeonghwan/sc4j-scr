@@ -12,9 +12,9 @@ import java.util.Arrays;
 import java.util.function.Function;
 
 /**
- * Checks the state snapshot side of one part of the running game of {@link RunningGameScenario}, as a restore uses it: two equal games start, a
- * change replaces the state of the part in the second one, the part of the second game reads the snapshot of the part of the first one back, and
- * then both games hash equal and run equal ticks.
+ * Checks the state snapshot side of one part of a running game (the game of {@link RunningGameScenario}, or one a {@link GameStarter} starts), as a
+ * restore uses it: two equal games start, a change replaces the state of the part in the second one, the part of the second game reads the snapshot
+ * of the part of the first one back, and then both games hash equal and run equal ticks.
  */
 public final class SnapshotRoundTripScenario {
     /**
@@ -25,6 +25,20 @@ public final class SnapshotRoundTripScenario {
      * The frames both games run after the restore, each checked.
      */
     private static final int CHECKED_FRAMES = 48;
+
+    /**
+     * Starts a running game.
+     */
+    @FunctionalInterface
+    public interface GameStarter {
+        /**
+         * Starts a running game.
+         *
+         * @return the runtime of the started game
+         * @throws IOException if the replay of the game cannot be read
+         */
+        @NotNull ReplayRuntime start() throws IOException;
+    }
 
     /**
      * Changes the state of a part of a running game.
@@ -48,8 +62,20 @@ public final class SnapshotRoundTripScenario {
      * @return the created change
      */
     public static @NotNull Change copyFromLaterGame(@NotNull GameData gameData, @NotNull Function<Game, ? extends SnapshotContributor> part) {
+        return copyFromLaterGame(() -> RunningGameScenario.start(gameData), part);
+    }
+
+    /**
+     * Creates a change that gives the part of a game the state of the part of a game that a starter started and that ran {@link #LATER_FRAMES}
+     * further.
+     *
+     * @param starter starts the later game
+     * @param part    selects the part of a game
+     * @return the created change
+     */
+    public static @NotNull Change copyFromLaterGame(@NotNull GameStarter starter, @NotNull Function<Game, ? extends SnapshotContributor> part) {
         return runtime -> {
-            ReplayRuntime later = RunningGameScenario.start(gameData);
+            ReplayRuntime later = starter.start();
 
             for (int frame = 0; frame < LATER_FRAMES; frame++) {
                 step(later);
@@ -71,8 +97,21 @@ public final class SnapshotRoundTripScenario {
      */
     public static void checkRoundTrip(@NotNull GameData gameData,
                                       @NotNull Function<Game, ? extends SnapshotContributor> part, @NotNull Change change) throws IOException {
-        ReplayRuntime source = RunningGameScenario.start(gameData);
-        ReplayRuntime target = RunningGameScenario.start(gameData);
+        checkRoundTrip(() -> RunningGameScenario.start(gameData), part, change);
+    }
+
+    /**
+     * Checks the snapshot side of a part as {@link #checkRoundTrip(GameData, Function, Change)} does, on two games a starter started.
+     *
+     * @param starter starts each game
+     * @param part    selects the part of a game
+     * @param change  changes the state of the part
+     * @throws IOException if the replay cannot be read or a snapshot does not fit
+     */
+    public static void checkRoundTrip(@NotNull GameStarter starter,
+                                      @NotNull Function<Game, ? extends SnapshotContributor> part, @NotNull Change change) throws IOException {
+        ReplayRuntime source = starter.start();
+        ReplayRuntime target = starter.start();
 
         Assertions.assertEquals(computeStateHash(source), computeStateHash(target));
         Assertions.assertArrayEquals(capture(source, part), capture(target, part));

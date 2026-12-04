@@ -124,12 +124,21 @@ final class WalkCache {
             return;
         }
 
+        this.clear();
+
+        this.layoutVersion = layoutVersion;
+    }
+
+    /**
+     * Drops the entries, which the next walk stores again for the region layout it meets.
+     */
+    void clear() {
         Arrays.fill(this.regions, null);
         Arrays.fill(this.nodes, null);
         Arrays.fill(this.nodeConditions, null);
         this.nodeRows.clear();
 
-        this.layoutVersion = layoutVersion;
+        this.layoutVersion = -1;
     }
 
     /**
