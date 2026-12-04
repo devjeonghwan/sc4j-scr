@@ -1,17 +1,21 @@
 package org.fogofwarlabs.sc4j.scr.game.test;
 
+import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameExecutionScope;
+import org.fogofwarlabs.sc4j.scr.game.order.UnitSelection;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.player.UnitAccounting;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
+import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitCreationContext;
+import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitStorageConstructor;
 import org.fogofwarlabs.sc4j.scr.game.unit.finder.UnitPositioning;
 import org.jetbrains.annotations.NotNull;
@@ -21,11 +25,14 @@ import org.junit.jupiter.api.Assertions;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Runs the Terran-versus-computer replay ({@link GameTestResources#REPLAY_TERRAN_VS_COMPUTER}) to an early frame, as a replay or as a live game of
  * its human player, and creates completed units in its running game, inside a command dispatch, for the tests that check one routine on such units.
- * It also counts the turn steps of any game as its session does.
+ * It also gives the players of a running game psi providers, finds the units of a player that a selection can hold, and counts the turn steps of
+ * any game as its session does.
  */
 public final class RunningGameScenario {
     /**
@@ -53,6 +60,13 @@ public final class RunningGameScenario {
 
     private static final int START_FRAME = 200;
     private static final int CREATION_TAG_OWNER_SHIFT = 8;
+
+    /**
+     * The positions of the Pylons of {@link #createPsiProviders}.
+     */
+    private static final int PYLON_X = 3560;
+    private static final int SECOND_PYLON_X = 3720;
+    private static final int PYLON_Y = 2160;
 
     /**
      * Starts the replay and runs it to its start frame.
@@ -202,6 +216,57 @@ public final class RunningGameScenario {
         Assertions.assertTrue(completionConstructor.tryComplete(creation, unit, completionPlayer.getType(), INSTRUCTION_LIMIT));
 
         return unit;
+    }
+
+    /**
+     * Creates a completed Pylon of each player of the replay inside a command dispatch and makes both psi providers, as their first order does.
+     *
+     * @param runtime the started replay runtime
+     */
+    public static void createPsiProviders(@NotNull ReplayRuntime runtime) {
+        Game game = runtime.getGame();
+
+        runInCommandDispatch(runtime, () -> {
+            Unit first = createUnit(game, ScrUnitIds.PROTOSS_PYLON, PYLON_X, PYLON_Y, COMPUTER);
+            Unit second = createUnit(game, ScrUnitIds.PROTOSS_PYLON, SECOND_PYLON_X, PYLON_Y, HUMAN);
+
+            game.getPsi().initializeProvider(first, INSTRUCTION_LIMIT);
+            game.getPsi().initializeProvider(second, INSTRUCTION_LIMIT);
+        });
+
+        Assertions.assertNotEquals(0, game.getPsi().getFirstProviderIndex());
+    }
+
+    /**
+     * Finds the shown units of a player that may join a selection of more than one unit ({@link UnitSelection#canSelectMultiple}), in the order of
+     * the active unit list, at most {@link UnitSelection#MAXIMUM_SELECTED}.
+     *
+     * @param game  the running game
+     * @param owner the player
+     * @return the found units, at least one
+     */
+    public static @NotNull Unit @NotNull [] findSelectableUnits(@NotNull Game game, int owner) {
+        UnitPool pool = game.getUnitSystem().requireUnitPool();
+        ScrUnitTypeView unitTypes = game.requireGameData().getUnitTypes();
+        List<Unit> units = new ArrayList<>();
+
+        for (int poolIndex = pool.getFirstCreatedIndex(true); poolIndex != 0; poolIndex = pool.getNextCreatedIndex(poolIndex)) {
+            Unit unit = pool.getUnit(poolIndex);
+            Sprite sprite = unit.getSpriteOrNull();
+
+            if (unit.getOwnerIndex() == owner && sprite != null && (sprite.getFlags() & Sprite.FLAG_HIDDEN) == 0 &&
+                UnitSelection.canSelectMultiple(unitTypes, unit)) {
+                units.add(unit);
+            }
+
+            if (units.size() == UnitSelection.MAXIMUM_SELECTED) {
+                break;
+            }
+        }
+
+        Assertions.assertFalse(units.isEmpty(), "The player has no unit a selection can hold.");
+
+        return units.toArray(new Unit[0]);
     }
 
     /**

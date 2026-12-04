@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.test;
 
+import org.fogofwarlabs.sc4j.engine.game.system.SystemSet;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
@@ -14,7 +15,8 @@ import java.util.function.Function;
 /**
  * Checks the state snapshot side of one part of the running game of {@link RunningGameScenario}, as a restore uses it: two equal games start, a
  * change replaces the state of the part in the second one, the part of the second game reads the snapshot of the part of the first one back, and
- * then both games hash equal and run equal ticks.
+ * then both games hash equal and run equal ticks. It also checks that a capture of every snapshot side of a running game changes nothing
+ * ({@link #checkCapture}).
  */
 public final class SnapshotRoundTripScenario {
     /**
@@ -25,6 +27,20 @@ public final class SnapshotRoundTripScenario {
      * The frames both games run after the restore, each checked.
      */
     private static final int CHECKED_FRAMES = 48;
+
+    /**
+     * Starts a running game.
+     */
+    @FunctionalInterface
+    public interface GameStarter {
+        /**
+         * Starts a running game.
+         *
+         * @return the runtime of the started game
+         * @throws IOException if the replay of the game cannot be read
+         */
+        @NotNull ReplayRuntime start() throws IOException;
+    }
 
     /**
      * Changes the state of a part of a running game.
@@ -48,8 +64,20 @@ public final class SnapshotRoundTripScenario {
      * @return the created change
      */
     public static @NotNull Change copyFromLaterGame(@NotNull GameData gameData, @NotNull Function<Game, ? extends SnapshotContributor> part) {
+        return copyFromLaterGame(() -> RunningGameScenario.start(gameData), part);
+    }
+
+    /**
+     * Creates a change that gives the part of a game the state of the part of a game that a starter started and that ran {@link #LATER_FRAMES}
+     * further.
+     *
+     * @param starter starts the later game
+     * @param part    selects the part of a game
+     * @return the created change
+     */
+    public static @NotNull Change copyFromLaterGame(@NotNull GameStarter starter, @NotNull Function<Game, ? extends SnapshotContributor> part) {
         return runtime -> {
-            ReplayRuntime later = RunningGameScenario.start(gameData);
+            ReplayRuntime later = starter.start();
 
             for (int frame = 0; frame < LATER_FRAMES; frame++) {
                 step(later);
@@ -71,8 +99,21 @@ public final class SnapshotRoundTripScenario {
      */
     public static void checkRoundTrip(@NotNull GameData gameData,
                                       @NotNull Function<Game, ? extends SnapshotContributor> part, @NotNull Change change) throws IOException {
-        ReplayRuntime source = RunningGameScenario.start(gameData);
-        ReplayRuntime target = RunningGameScenario.start(gameData);
+        checkRoundTrip(() -> RunningGameScenario.start(gameData), part, change);
+    }
+
+    /**
+     * Checks the snapshot side of a part as {@link #checkRoundTrip(GameData, Function, Change)} does, on two games a starter started.
+     *
+     * @param starter starts each game
+     * @param part    selects the part of a game
+     * @param change  changes the state of the part
+     * @throws IOException if the replay cannot be read or a snapshot does not fit
+     */
+    public static void checkRoundTrip(@NotNull GameStarter starter,
+                                      @NotNull Function<Game, ? extends SnapshotContributor> part, @NotNull Change change) throws IOException {
+        ReplayRuntime source = starter.start();
+        ReplayRuntime target = starter.start();
 
         Assertions.assertEquals(computeStateHash(source), computeStateHash(target));
         Assertions.assertArrayEquals(capture(source, part), capture(target, part));
@@ -91,6 +132,39 @@ public final class SnapshotRoundTripScenario {
             step(target);
 
             Assertions.assertEquals(computeStateHash(source), computeStateHash(target), "frame " + frame + " after the restore");
+        }
+    }
+
+    /**
+     * Checks that a capture of every snapshot side of a game changes nothing: every system of the first of two games a starter started that is a
+     * snapshot side writes its snapshot, and then the engine state hash and the described local state of the first game are as before, and the two
+     * games hash equal after each of the following frames.
+     *
+     * @param starter     starts each game
+     * @param description describes the state of a game that the engine state hash leaves out, compared with {@link Object#equals}
+     * @throws IOException if the replay cannot be read or a snapshot cannot be written
+     */
+    public static void checkCapture(@NotNull GameStarter starter, @NotNull Function<Game, ?> description) throws IOException {
+        ReplayRuntime captured = starter.start();
+        ReplayRuntime uncaptured = starter.start();
+
+        SystemSet systems = captured.getGame().getEngineGame().getSystems();
+        Object described = description.apply(captured.getGame());
+
+        for (int index = 0; index < systems.getCount(); index++) {
+            if (systems.get(index) instanceof SnapshotContributor contributor) {
+                capture(captured, game -> contributor);
+            }
+        }
+
+        Assertions.assertEquals(described, description.apply(captured.getGame()), "the capture changes the state the hash leaves out");
+        Assertions.assertEquals(computeStateHash(uncaptured), computeStateHash(captured));
+
+        for (int frame = 0; frame < CHECKED_FRAMES; frame++) {
+            step(captured);
+            step(uncaptured);
+
+            Assertions.assertEquals(computeStateHash(uncaptured), computeStateHash(captured), "frame " + frame + " after the capture");
         }
     }
 

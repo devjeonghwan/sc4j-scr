@@ -3,6 +3,9 @@ package org.fogofwarlabs.sc4j.scr.game.order;
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.SelectionRequest;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
@@ -21,6 +24,7 @@ import org.fogofwarlabs.sc4j.scr.game.unit.UnitQueries;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.io.IOException;
 import java.util.Arrays;
 import java.util.Objects;
 
@@ -38,8 +42,12 @@ import java.util.Objects;
  * In a team game a command has two identities ({@link #beginCommand}): the owner of the units it commands and the slot of the selection and hotkeys
  * it uses. A teammate's selection marks its units with the dashed team circle count in the sprite flags {@link Sprite#FLAG_TEAM_SELECTION_CIRCLE_1}
  * and {@link Sprite#FLAG_TEAM_SELECTION_CIRCLE_2} and the dashed circle of {@link SelectionImages}.
+ * <p>
+ * The state snapshot ({@link #writeSnapshot}) holds the command identities, the selections, the hotkey records with their timestamps and the scope
+ * accounting. The slots of a team, the local slot and whether the scope accounting is active come from the setup, and the team marks are local
+ * state that the restore rebuilds ({@link SelectionImages#rebuildNodes}).
  */
-public final class UnitSelection {
+public final class UnitSelection implements SnapshotContributor {
     /**
      * The most units one selection holds.
      */
@@ -818,6 +826,90 @@ public final class UnitSelection {
         }
 
         return hash;
+    }
+
+    /**
+     * Writes this part of the simulation state.
+     * <p>
+     * Writes the command identities ({@link #beginCommand}), whether the scope accounting is bound to the production statistics
+     * ({@link #bindStatistics}), the selections of the eight player slots as one-based pool indexes, the hotkey records, the history timestamps and
+     * the scope accounting kept here. The bound production statistics are the player table's part. Writing changes nothing: no team mark, sprite
+     * or selection image.
+     *
+     * @param writer the writer of the snapshot
+     */
+    @Override
+    public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        writer.writeInt(this.commandOwner);
+        writer.writeInt(this.commandSlot);
+        writer.writePresence(this.statistics);
+
+        for (int[] selection : this.selections) {
+            writer.writeInts(selection);
+        }
+
+        writer.writeInts(this.records);
+        writer.writeInts(this.timestamps);
+
+        writer.writeInts(this.scopeTotals);
+        writer.writeInts(this.scopeChanges);
+
+        for (int playerIndex = 0; playerIndex < PlayerTable.PLAYABLE_PLAYER_SLOTS; playerIndex++) {
+            writer.writeInt(Float.floatToRawIntBits(this.scopeFloatTotals[playerIndex]));
+            writer.writeInt(Float.floatToRawIntBits(this.scopeFloatChanges[playerIndex]));
+        }
+    }
+
+    /**
+     * Reads this part of the simulation state back, replacing the current values.
+     * <p>
+     * The team marks of the selections are local state; the restore links them again ({@link SelectionImages#rebuildNodes}).
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the snapshot ends early or does not fit the game, or a command identity, pool index or timestamp lies outside its range
+     */
+    @Override
+    public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        int owner = reader.readInt();
+        int slot = reader.readInt();
+
+        if ((owner == NO_COMMAND) != (slot == NO_COMMAND) ||
+            (slot != NO_COMMAND && (slot < 0 || slot >= PlayerTable.PLAYABLE_PLAYER_SLOTS)) ||
+            (this.teamSize == 0 && slot != owner)) {
+            throw Exceptions.newIOException("Invalid command identities {0}, {1} in the state snapshot.", owner, slot);
+        }
+
+        reader.readPresence(this.statistics, "selection accounting statistics");
+
+        for (int[] selection : this.selections) {
+            reader.readInts(selection);
+
+            for (int poolIndex : selection) {
+                if (poolIndex < 0 || poolIndex > this.unitPool.getCapacity()) {
+                    throw Exceptions.newIOException("The state snapshot selects the unit slot {0}, which the game does not have.", poolIndex);
+                }
+            }
+        }
+
+        reader.readInts(this.records);
+        reader.readInts(this.timestamps);
+
+        for (int timestamp : this.timestamps) {
+            if ((timestamp & ~WORD_MASK) != 0) {
+                throw Exceptions.newIOException("Invalid selection history timestamp {0} in the state snapshot.", timestamp);
+            }
+        }
+
+        reader.readInts(this.scopeTotals);
+        reader.readInts(this.scopeChanges);
+
+        for (int playerIndex = 0; playerIndex < PlayerTable.PLAYABLE_PLAYER_SLOTS; playerIndex++) {
+            this.scopeFloatTotals[playerIndex]  = Float.intBitsToFloat(reader.readInt());
+            this.scopeFloatChanges[playerIndex] = Float.intBitsToFloat(reader.readInt());
+        }
+
+        this.commandOwner = owner;
+        this.commandSlot  = slot;
     }
 
     /**
