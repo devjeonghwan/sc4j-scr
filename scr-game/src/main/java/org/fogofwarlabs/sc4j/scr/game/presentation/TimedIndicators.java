@@ -16,10 +16,6 @@ public final class TimedIndicators {
      * The mask of an unsigned indicator byte.
      */
     private static final int BYTE_MASK = 0xFF;
-    /**
-     * The multiplier that combines each retained value into the state hash.
-     */
-    private static final int HASH_MULTIPLIER = 31;
 
     private final byte @NotNull [] values;
     private final int @NotNull [] deadlines;
@@ -60,20 +56,5 @@ public final class TimedIndicators {
                 this.values[index] = 0;
             }
         }
-    }
-
-    /**
-     * Computes a hash of the retained indicator values and deadlines.
-     *
-     * @param hash the preceding deterministic state hash
-     * @return the hash including all retained indicator state
-     */
-    public int computeStateHash(int hash) {
-        for (int index = 0; index < this.values.length; index++) {
-            hash = HASH_MULTIPLIER * hash + (this.values[index] & BYTE_MASK);
-            hash = HASH_MULTIPLIER * hash + this.deadlines[index];
-        }
-
-        return hash;
     }
 }
