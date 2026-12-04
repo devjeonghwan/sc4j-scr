@@ -1554,10 +1554,10 @@ final class GameClientState implements InputListener {
 
                 try {
                     if (layer == this.main.consoleView.getAllianceLayer()) {
-                        if (this.main.consoleView.activateAllianceControl(control) && this.main.session != null) {
+                        if (this.main.consoleView.activateAllianceControl(control) && this.main.worldInterface != null) {
                             AllianceDialog alliance = this.main.consoleView.getAllianceDialog();
 
-                            this.main.requireSession().submitAlliances(alliance.getPackedAlliances(), alliance.getVision());
+                            this.main.worldInterface.submitAlliances(alliance.getPackedAlliances(), alliance.getVision());
                             LOGGER.debug("UI ALLIANCE: " + Integer.toHexString(alliance.getPackedAlliances()) + " vision " +
                                          Integer.toHexString(alliance.getVision()));
                         }

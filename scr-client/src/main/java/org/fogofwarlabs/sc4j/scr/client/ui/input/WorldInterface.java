@@ -25,6 +25,7 @@ import org.fogofwarlabs.sc4j.scr.data.format.replay.*;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.button.ButtonAction;
+import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.order.UnitOrderEligibility;
 import org.fogofwarlabs.sc4j.scr.game.order.UnitSelection;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerRelations;
@@ -328,6 +329,9 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
     private final @NotNull ScrCommandType<ReplaySelectionCommand> selectType;
     private final @NotNull ScrCommandType<ReplaySelectionCommand> selectionAddType;
     private final @NotNull ScrCommandType<ReplaySelectionCommand> selectionRemoveType;
+    private final @NotNull ScrCommandType<ReplayValueCommand> allianceType;
+    private final @NotNull ScrCommandType<ReplayValueCommand> visionType;
+    private final @NotNull ScrCommandType<ReplayValueCommand> gameSpeedType;
 
     private final @NotNull List<ClickMarker> markers;
 
@@ -383,6 +387,9 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
         this.selectType          = this.issuer.getCommandType(ReplayCommandIds.SELECT_121, ReplayCommandCodecs.SELECT_121);
         this.selectionAddType    = this.issuer.getCommandType(ReplayCommandIds.SELECT_ADD_121, ReplayCommandCodecs.SELECT_ADD_121);
         this.selectionRemoveType = this.issuer.getCommandType(ReplayCommandIds.SELECT_REMOVE_121, ReplayCommandCodecs.SELECT_REMOVE_121);
+        this.allianceType        = this.issuer.getCommandType(ReplayCommandIds.ALLIANCE, ReplayCommandCodecs.ALLIANCE);
+        this.visionType          = this.issuer.getCommandType(ReplayCommandIds.VISION, ReplayCommandCodecs.VISION);
+        this.gameSpeedType       = this.issuer.getCommandType(ReplayCommandIds.GAME_SPEED, ReplayCommandCodecs.GAME_SPEED);
 
         this.markers = new ArrayList<>();
 
@@ -1341,6 +1348,40 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
         this.issuer.submit(this.minimapPingType, new ReplayPositionCommand(mapX, mapY));
 
         return CommandInput.Result.COMMAND;
+    }
+
+    /**
+     * Sends the alliance command ({@link ReplayCommandIds#ALLIANCE}) with the packed alliances, then the vision command
+     * ({@link ReplayCommandIds#VISION}) with the shared vision mask; a replay viewer sends nothing.
+     *
+     * @param alliances the packed alliances
+     * @param vision    the shared vision mask
+     */
+    public void submitAlliances(int alliances, int vision) {
+        if (!this.executesCommands) {
+            return;
+        }
+
+        this.issuer.submit(this.allianceType, ReplayValueCommand.DWORD.create(alliances));
+        this.issuer.submit(this.visionType, ReplayValueCommand.WORD.create(vision));
+    }
+
+    /**
+     * Sends the game speed command ({@link ReplayCommandIds#GAME_SPEED}); a replay viewer sends nothing.
+     *
+     * @param speed the game speed, {@code 0} (Slowest) through {@link GameSpeed#FASTEST}
+     * @throws IllegalArgumentException if the speed is out of range
+     */
+    public void submitGameSpeed(int speed) {
+        if (speed < 0 || speed > GameSpeed.FASTEST) {
+            throw Exceptions.newIllegalArgumentException("Game speed must be 0 through {0}: {1}", GameSpeed.FASTEST, speed);
+        }
+
+        if (!this.executesCommands) {
+            return;
+        }
+
+        this.issuer.submit(this.gameSpeedType, ReplayValueCommand.BYTE.create(speed));
     }
 
     /**

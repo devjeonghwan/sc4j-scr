@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.engine.client.audio.AudioStream;
 import org.fogofwarlabs.sc4j.engine.client.render.Texture;
 import org.fogofwarlabs.sc4j.engine.client.video.VideoStream;
+import org.fogofwarlabs.sc4j.scr.client.configuration.ScrOptions;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueCanvas;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueContext;
 import org.fogofwarlabs.sc4j.scr.client.glue.GluePalette;
@@ -65,10 +66,6 @@ public final class CinematicScreen extends GlueScreen {
     private static final @NotNull String TEXTURE_KEY_PREFIX = "cinematic@";
 
     private static final @NotNull String SUBTITLE_HOTKEY = "video_toggle_subtitles_hotkey";
-    /**
-     * The Cinematic Subtitles option key.
-     */
-    private static final @NotNull String CINEMATIC_SUBTITLES = "audio.cinematicSubtitles";
     private static final long AUDIO_LEAD_MILLISECONDS = 500;
     private static final int OPAQUE_WHITE = 0xFFFFFFFF;
     private static final int CENTER_DIVISOR = 2;
@@ -266,7 +263,7 @@ public final class CinematicScreen extends GlueScreen {
     @Override
     protected void onOpen(@NotNull GlueContext glueContext) {
         // The hotkey changes the active subtitle flag without changing the saved option.
-        this.subtitles = !(glueContext.getSettings().getOption(CINEMATIC_SUBTITLES) instanceof Boolean shown) || shown;
+        this.subtitles = !Boolean.FALSE.equals(glueContext.getSettings().findOption(ScrOptions.CINEMATIC_SUBTITLES));
 
         glueContext.getAudio().stopMusic();
         this.startNext();

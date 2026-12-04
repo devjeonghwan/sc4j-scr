@@ -11,9 +11,9 @@ import org.fogofwarlabs.sc4j.scr.client.world.ScrGameView;
 import org.fogofwarlabs.sc4j.scr.client.world.ScrPresentation;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.SfxdataDat;
+import org.fogofwarlabs.sc4j.scr.data.resource.ScrSoundFiles;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrSoundTypeView;
 import org.fogofwarlabs.sc4j.scr.game.presentation.SoundEvents;
-import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -243,6 +243,10 @@ public final class ClientSoundPlayback implements AutoCloseable {
      * The decoder of the sound files (WAVE, Ogg Vorbis), which also gives the lengths without an output.
      */
     private final @NotNull SoundDecoder decoder;
+    /**
+     * The installed sound files of the sound types.
+     */
+    private final @NotNull ScrSoundFiles files;
     private @Nullable FrameTiming phaseTiming;
 
     private final boolean @NotNull [] unavailable;
@@ -280,10 +284,12 @@ public final class ClientSoundPlayback implements AutoCloseable {
      * Creates a {@link ClientSoundPlayback} instance that plays through the client audio; its sound effect channels are created now.
      *
      * @param decoder the decoder of the sound files (WAVE, Ogg Vorbis), the client platform's
+     * @param files   the installed sound files of the sound types
      * @param audio   the client audio, or {@code null} to play nothing (sound events are still observed)
      */
-    public ClientSoundPlayback(@NotNull SoundDecoder decoder, @Nullable ClientAudio audio) {
+    public ClientSoundPlayback(@NotNull SoundDecoder decoder, @NotNull ScrSoundFiles files, @Nullable ClientAudio audio) {
         this.decoder     = decoder;
+        this.files       = files;
         this.phaseTiming = null;
 
         this.unavailable = new boolean[SfxdataDat.SOUND_COUNT];
@@ -348,11 +354,11 @@ public final class ClientSoundPlayback implements AutoCloseable {
     /**
      * Returns the length of a sound from its decoded WAVE or Ogg Vorbis data ({@link #readFileLength}). Never throws.
      *
-     * @param data            the game data
+     * @param sounds          the sound types
      * @param soundIdentifier the sfxdata index
      * @return the length in milliseconds, or {@code 0} if unavailable
      */
-    public int getLength(@NotNull GameData data, int soundIdentifier) {
+    public int getLength(@NotNull ScrSoundTypeView sounds, int soundIdentifier) {
         if (soundIdentifier < 0 || soundIdentifier >= this.unavailable.length || this.unavailable[soundIdentifier]) {
             return 0;
         }
@@ -364,7 +370,7 @@ public final class ClientSoundPlayback implements AutoCloseable {
         int length;
 
         try {
-            length = this.readFileLength(data.readSound(soundIdentifier));
+            length = this.readFileLength(this.files.read(sounds, soundIdentifier));
         } catch (IOException | RuntimeException exception) {
             length = 0;
         }
@@ -452,12 +458,12 @@ public final class ClientSoundPlayback implements AutoCloseable {
         long start = System.nanoTime();
 
         try {
-            GameData data = gameView.requireGameData();
+            ScrSoundTypeView sounds = gameView.requireGameData().getSoundTypes();
             byte[] file = gameView.findSoundFile(soundIdentifier);
             Observer target = this.observer;
 
             if (file == null && target != null) {
-                this.observe(target, data, camera, soundIdentifier, sourceUnitType, positionX, positionY);
+                this.observe(target, sounds, camera, soundIdentifier, sourceUnitType, positionX, positionY);
             }
 
             SoundChannels output = this.effects;
@@ -469,9 +475,9 @@ public final class ClientSoundPlayback implements AutoCloseable {
             boolean unitSpeechMuted = presentation.getInterfaceLink().getLocalInterface().getUnitSpeechMuted() != 0;
 
             if (file != null) {
-                this.playFile(file, data.getSoundTypes(), soundIdentifier, positionX, positionY, camera, unitSpeechMuted);
+                this.playFile(file, sounds, soundIdentifier, positionX, positionY, camera, unitSpeechMuted);
             } else {
-                this.playTableSound(output, data, camera, soundIdentifier, sourceUnitType, positionX, positionY, unitSpeechMuted);
+                this.playTableSound(output, sounds, camera, soundIdentifier, sourceUnitType, positionX, positionY, unitSpeechMuted);
             }
         } finally {
             FrameTiming timing = this.phaseTiming;
@@ -483,20 +489,20 @@ public final class ClientSoundPlayback implements AutoCloseable {
     }
 
     private void observe(@NotNull Observer target,
-                         @NotNull GameData data,
+                         @NotNull ScrSoundTypeView sounds,
                          @NotNull ClientCamera camera,
                          int soundIdentifier, int sourceUnitType,
                          int positionX, int positionY) {
         boolean available;
 
         try {
-            available = soundIdentifier >= 0 && soundIdentifier < SfxdataDat.SOUND_COUNT && data.readSound(soundIdentifier).length > 0;
+            available = soundIdentifier >= 0 && soundIdentifier < SfxdataDat.SOUND_COUNT && this.files.read(sounds, soundIdentifier).length > 0;
         } catch (IOException | RuntimeException exception) {
             available = false;
         }
 
         int volume = soundIdentifier >= 0 && soundIdentifier < SfxdataDat.SOUND_COUNT
-                     ? getVolume(data.getSoundTypes(), soundIdentifier, positionX, positionY, camera)
+                     ? getVolume(sounds, soundIdentifier, positionX, positionY, camera)
                      : 0;
 
         target.onSound(soundIdentifier, sourceUnitType, positionX, positionY, volume, available);
@@ -507,7 +513,7 @@ public final class ClientSoundPlayback implements AutoCloseable {
      * speech is muted it plays at a fifth of its volume.
      *
      * @param output          the open sound effect channels
-     * @param data            the game data
+     * @param sounds          the sound types
      * @param camera          the camera used to resolve the position
      * @param soundIdentifier the sound id of the event
      * @param sourceUnitType  the unit type that speaks the sound, or {@link ScrUnitIds#NONE} for a sound without voice
@@ -516,7 +522,7 @@ public final class ClientSoundPlayback implements AutoCloseable {
      * @param unitSpeechMuted whether unit speech is muted
      */
     private void playTableSound(@NotNull SoundChannels output,
-                                @NotNull GameData data,
+                                @NotNull ScrSoundTypeView sounds,
                                 @NotNull ClientCamera camera,
                                 int soundIdentifier, int sourceUnitType,
                                 int positionX, int positionY,
@@ -526,7 +532,7 @@ public final class ClientSoundPlayback implements AutoCloseable {
         }
 
         try {
-            this.load(data, soundIdentifier);
+            this.load(sounds, soundIdentifier);
         } catch (IOException exception) {
             this.unavailable[soundIdentifier] = true;
             LOGGER.warning("SOUND " + soundIdentifier + " UNAVAILABLE (skipped): " + exception.getMessage());
@@ -538,7 +544,6 @@ public final class ClientSoundPlayback implements AutoCloseable {
             return;
         }
 
-        ScrSoundTypeView sounds = data.getSoundTypes();
         float scaled = getVolume(sounds, soundIdentifier, positionX, positionY, camera);
 
         if (unitSpeechMuted) {
@@ -600,13 +605,13 @@ public final class ClientSoundPlayback implements AutoCloseable {
     /**
      * Plays an interface sound outside the simulation event queue and reports file or device failures.
      *
-     * @param data            the game data
+     * @param sounds          the sound types
      * @param soundIdentifier the sound definition index
      * @param sourceUnitType  the unit type for channel rules, or {@code -1}
      * @param volume          the volume from {@code 0} to {@code 100}
      * @return {@code true} if a channel started, {@code false} otherwise
      */
-    public boolean playInterface(@NotNull GameData data, int soundIdentifier, int sourceUnitType, int volume) {
+    public boolean playInterface(@NotNull ScrSoundTypeView sounds, int soundIdentifier, int sourceUnitType, int volume) {
         SoundChannels output = this.effects;
 
         if (output == null || !this.enabled ||
@@ -615,9 +620,7 @@ public final class ClientSoundPlayback implements AutoCloseable {
         }
 
         try {
-            this.load(data, soundIdentifier);
-
-            ScrSoundTypeView sounds = data.getSoundTypes();
+            this.load(sounds, soundIdentifier);
 
             boolean started = this.play(output,
                                         soundIdentifier,
@@ -641,16 +644,18 @@ public final class ClientSoundPlayback implements AutoCloseable {
     /**
      * Uploads one installed sound once; it is kept until {@link #invalidate} or {@link #close()}.
      *
-     * @param data            the game data
+     * @param sounds          the sound types
      * @param soundIdentifier the sound definition index
      * @throws IOException           if the sound cannot be read or decoded
      * @throws IllegalStateException if the output is closed or the upload fails
      */
-    private void load(@NotNull GameData data, int soundIdentifier) throws IOException {
+    private void load(@NotNull ScrSoundTypeView sounds, int soundIdentifier) throws IOException {
         ClientAudio output = this.requireAudio();
 
         if (this.buffers[soundIdentifier] == null) {
-            this.buffers[soundIdentifier] = output.getMixer().createBuffer(this.decoder.decode(data.readSound(soundIdentifier)).toSoundClip());
+            byte[] contents = this.files.read(sounds, soundIdentifier);
+
+            this.buffers[soundIdentifier] = output.getMixer().createBuffer(this.decoder.decode(contents).toSoundClip());
         }
     }
 

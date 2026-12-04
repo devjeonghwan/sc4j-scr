@@ -7,6 +7,7 @@ import org.fogofwarlabs.sc4j.beaconlink.chat.ChannelChat;
 import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
 import org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogDefinition;
 import org.fogofwarlabs.sc4j.engine.map.storage.RecentMaps;
+import org.fogofwarlabs.sc4j.scr.client.configuration.ScrOptions;
 import org.fogofwarlabs.sc4j.scr.client.glue.*;
 import org.fogofwarlabs.sc4j.scr.client.glue.popup.GlueEditPopup;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.*;
@@ -268,8 +269,6 @@ public final class CreateGameScreen extends FileBrowserScreen {
     private static final @NotNull String BIG_TEXT_FLAG = "RC_BIGTEXT";
     private static final @NotNull String HORIZONTAL_SLIDER_FLAG = "SBS_HORZ";
 
-    private static final @NotNull String CUSTOM_HOTKEYS_OPTION = "game.customHotkeys";
-    private static final @NotNull String EXTENDED_UNIT_LIMITS_OPTION = "game.extendedUnitLimits";
     private static final @NotNull String PASSWORD_KEY = "bnet118_legacyFlow_password";
     private static final @NotNull String NETWORK_ERROR_KEY = "gameNETWORKERROR";
     private static final @NotNull String CREATE_ERROR_KEY = "gameCREATEERROR";
@@ -282,8 +281,8 @@ public final class CreateGameScreen extends FileBrowserScreen {
      * @return the flags
      */
     static int readGameFlags(@NotNull GlueSettings settings) {
-        boolean customHotkeys = !(settings.getOption(CUSTOM_HOTKEYS_OPTION) instanceof Boolean value) || value;
-        boolean extendedLimits = !(settings.getOption(EXTENDED_UNIT_LIMITS_OPTION) instanceof Boolean value) || value;
+        boolean customHotkeys = !Boolean.FALSE.equals(settings.findOption(ScrOptions.CUSTOM_HOTKEYS));
+        boolean extendedLimits = !Boolean.FALSE.equals(settings.findOption(ScrOptions.EXTENDED_UNIT_LIMITS));
 
         return (customHotkeys ? 0 : HOTKEYS_DISABLED_FLAG) | (extendedLimits ? 0 : ORIGINAL_LIMITS_FLAG);
     }
@@ -630,7 +629,7 @@ public final class CreateGameScreen extends FileBrowserScreen {
         // Restore game type, subtype, speed and turn rate choices before restoring the selected map.
         GlueSettings settings = glueContext.getSettings();
         ComboBox types = this.addComboBox(GAME_TYPE);
-        int rememberedType = settings.getCreateGameType();
+        int rememberedType = settings.getCreateGameValue(ScrOptions.CREATE_GAME_TYPE);
         int selectedType = 0;
 
         for (int index = 0; index < this.typeIds.length; index++) {
@@ -644,20 +643,20 @@ public final class CreateGameScreen extends FileBrowserScreen {
         types.select(selectedType);
         this.gameType          = types;
         this.subtype           = this.addComboBox(SUBTYPE);
-        this.rememberedSubtype = settings.getCreateGameValue(GlueSettings.SUBTYPE);
+        this.rememberedSubtype = settings.getCreateGameValue(ScrOptions.CREATE_GAME_SUBTYPE);
         this.gameFlags         = readGameFlags(settings);
 
         Slider slider = this.addSlider(SPEED);
 
         slider.setRange(0, GameSpeed.FASTEST);
 
-        int rememberedSpeed = settings.getCreateGameValue(GlueSettings.SPEED);
+        int rememberedSpeed = settings.getCreateGameValue(ScrOptions.CREATE_GAME_SPEED);
 
         slider.setValue(rememberedSpeed >= 0 && rememberedSpeed <= GameSpeed.FASTEST ? rememberedSpeed : GameSpeed.FASTEST);
         this.speed = slider;
 
         Slider rates = this.addSlider(TURN_RATE);
-        int rememberedRate = settings.getCreateGameValue(GlueSettings.TURN_RATE);
+        int rememberedRate = settings.getCreateGameValue(ScrOptions.CREATE_GAME_TURN_RATE);
 
         rates.setRange(0, LanClient.TURN_RATES.length);
         rates.setValue(findTurnRateStep(rememberedRate));
@@ -911,11 +910,10 @@ public final class CreateGameScreen extends FileBrowserScreen {
     }
 
     /**
-     * Sets a game flag from its radio buttons and stores it in the setting the options show.
+     * Sets a game flag from its radio buttons for the game being created; the options keep their own value.
      */
-    private void setGameFlag(int flag, boolean set, @NotNull String option) {
+    private void setGameFlag(int flag, boolean set) {
         this.gameFlags = set ? this.gameFlags | flag : this.gameFlags & ~flag;
-        this.getContext().getSettings().setOption(option, !set);
         this.updateRadioButtons();
     }
 
@@ -995,12 +993,12 @@ public final class CreateGameScreen extends FileBrowserScreen {
         GlueSettings settings = this.getContext().getSettings();
 
         if (control == GAME_TYPE) {
-            settings.setCreateGameType(this.getGameType());
+            settings.setOption(ScrOptions.CREATE_GAME_TYPE, this.getGameType());
             this.updateSubtype();
         }
 
         if ((control == GAME_TYPE || control == SUBTYPE) && this.subtype != null && this.subtype.getItemCount() > 0) {
-            settings.setCreateGameValue(GlueSettings.SUBTYPE, this.subtype.getSelectedValue(DEFAULT_SUBTYPE_ID));
+            settings.setOption(ScrOptions.CREATE_GAME_SUBTYPE, this.subtype.getSelectedValue(DEFAULT_SUBTYPE_ID));
         }
 
         ComboBox maps = this.mapChoice;
@@ -1091,7 +1089,7 @@ public final class CreateGameScreen extends FileBrowserScreen {
         GlueContext glueContext = this.getContext();
 
         if (this.speed != null) {
-            glueContext.getSettings().setCreateGameValue(GlueSettings.SPEED, this.getSpeed());
+            glueContext.getSettings().setOption(ScrOptions.CREATE_GAME_SPEED, this.getSpeed());
         }
 
         requireBound(this.speedLabel).setReplacedText(formatRowLabel(glueContext.getGluText().get("gameSPEED"),
@@ -1106,7 +1104,7 @@ public final class CreateGameScreen extends FileBrowserScreen {
         ScrControl label = this.turnRateLabel;
 
         if (this.turnRate != null) {
-            glueContext.getSettings().setCreateGameValue(GlueSettings.TURN_RATE, this.getTurnRate());
+            glueContext.getSettings().setOption(ScrOptions.CREATE_GAME_TURN_RATE, this.getTurnRate());
         }
 
         if (label != null) {
@@ -1234,8 +1232,8 @@ public final class CreateGameScreen extends FileBrowserScreen {
                 this.showBrowser(true);
             }
             case PRIVACY_PUBLIC, PRIVACY_PRIVATE -> this.setPrivateGame(control == PRIVACY_PRIVATE);
-            case HOTKEYS_ENABLED, HOTKEYS_DISABLED -> this.setGameFlag(HOTKEYS_DISABLED_FLAG, control == HOTKEYS_DISABLED, CUSTOM_HOTKEYS_OPTION);
-            case LIMITS_EXTENDED, LIMITS_ORIGINAL -> this.setGameFlag(ORIGINAL_LIMITS_FLAG, control == LIMITS_ORIGINAL, EXTENDED_UNIT_LIMITS_OPTION);
+            case HOTKEYS_ENABLED, HOTKEYS_DISABLED -> this.setGameFlag(HOTKEYS_DISABLED_FLAG, control == HOTKEYS_DISABLED);
+            case LIMITS_EXTENDED, LIMITS_ORIGINAL -> this.setGameFlag(ORIGINAL_LIMITS_FLAG, control == LIMITS_ORIGINAL);
             case OK -> {
                 Path file = this.selectedFile;
 

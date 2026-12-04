@@ -52,9 +52,9 @@ import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.fogofwarlabs.sc4j.engine.session.SimulationWatchdog;
 import org.fogofwarlabs.sc4j.engine.simulation.TickEffects;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition;
+import org.fogofwarlabs.sc4j.manifest.settings.SettingKey;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingArgumentsUtils;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
-import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
 import org.fogofwarlabs.sc4j.scr.client.audio.*;
 import org.fogofwarlabs.sc4j.scr.client.configuration.*;
 import org.fogofwarlabs.sc4j.scr.client.cursor.GameCursor;
@@ -2016,15 +2016,25 @@ public final class Main {
         return this.pendingLatency != NO_LATENCY ? this.pendingLatency : live.getLatency();
     }
 
-    private boolean isOptionAvailable(@NotNull String key) {
-        return switch (key) {
-            case "game.gameSpeed" -> this.session == null || this.requireSession().isLive() && !this.requireSession().isNetworkGame();
-            case "input.mouseConfine" -> !this.isFullScreen();
-            case "audio.cinematicSubtitles", "audio.originalUnitVoices", "audio.originalCampaign" -> this.session == null;
-            // Disable Hardware Cursor while Mouse Scaling is enabled.
-            case "input.hardwareCursor" -> !this.options.getInterfaceSettings().isMouseScaling();
-            default -> true;
-        };
+    private boolean isOptionAvailable(@NotNull SettingKey<?> key) {
+        if (key.equals(ScrOptions.GAME_SPEED)) {
+            return this.session == null || this.requireSession().isLive() && !this.requireSession().isNetworkGame();
+        }
+
+        if (key.equals(ScrOptions.MOUSE_CONFINE)) {
+            return !this.isFullScreen();
+        }
+
+        if (key.equals(ScrOptions.CINEMATIC_SUBTITLES) || key.equals(ScrOptions.ORIGINAL_UNIT_VOICES) || key.equals(ScrOptions.ORIGINAL_CAMPAIGN)) {
+            return this.session == null;
+        }
+
+        // Disable Hardware Cursor while Mouse Scaling is enabled.
+        if (key.equals(ScrOptions.HARDWARE_CURSOR)) {
+            return !this.options.getInterfaceSettings().isMouseScaling();
+        }
+
+        return true;
     }
 
     /**
@@ -3344,24 +3354,14 @@ public final class Main {
     }
 
     /**
-     * Creates a {@link ClientAudio} instance on the engine client's mixer with the music and sound effects volumes of the client's options: the
-     * run's options while the client keeps the menus' choices in them, else the defaults of the options, as a hidden run and {@code --help} read
-     * nothing of the run.
+     * Creates a {@link ClientAudio} instance on the engine client's mixer with the music and sound effects volumes of the client's options
+     * ({@link ClientOptions#getOptionStore()}).
      *
      * @param client the engine client
      * @return the created {@link ClientAudio} instance
      */
     private @NotNull ClientAudio createClientAudio(@NotNull SceneClient client) {
-        OptionStore store = this.options.getOptionStore();
-        SettingValues values;
-
-        try {
-            values = store != null ? store.getOptions() : SettingValues.ofDefaults(ScrOptions.SCHEMA);
-        } catch (SettingValuesException exception) {
-            throw Exceptions.newIllegalStateException(exception, "The client options have invalid defaults: {0}", exception.getMessage());
-        }
-
-        return new ClientAudio(client.getAudio(), this.platform.getSoundDecoder(), values);
+        return new ClientAudio(client.getAudio(), this.platform.getSoundDecoder(), this.options.getOptionStore().getOptions());
     }
 
     /**

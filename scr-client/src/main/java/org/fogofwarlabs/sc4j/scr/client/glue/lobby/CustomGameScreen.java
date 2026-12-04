@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client.glue.lobby;
 
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.scr.client.configuration.ScrOptions;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueContext;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueGameRequest;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueMessagePopup;
@@ -79,7 +80,7 @@ public final class CustomGameScreen extends FileBrowserScreen {
 
         ComboBox types = this.addComboBox(GAME_TYPE);
         // Restore the selected game type when it is offered, otherwise select the first type.
-        int remembered = glueContext.getSettings().getCreateGameType();
+        int remembered = glueContext.getSettings().getCreateGameValue(ScrOptions.CREATE_GAME_TYPE);
         int[] typeIds = GameTemplates.getTypeIds(this.templates, template -> SINGLE_PLAYER_TYPES.contains(template.getTypeId()));
         int selected = 0;
 
@@ -172,7 +173,7 @@ public final class CustomGameScreen extends FileBrowserScreen {
 
         if (control == GAME_TYPE) {
             if (this.gameType != null) {
-                this.getContext().getSettings().setCreateGameType(this.gameType.getSelectedValue(GameTemplate.TYPE_MELEE));
+                this.getContext().getSettings().setOption(ScrOptions.CREATE_GAME_TYPE, this.gameType.getSelectedValue(GameTemplate.TYPE_MELEE));
             }
 
             this.updateSlots();

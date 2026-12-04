@@ -71,6 +71,13 @@ public final class ReplayPlayback {
     }
 
     /**
+     * @return the label of the normal speed ({@link #getNormalSpeedIndex()}), which {@link #parseSpeed(String)} reads
+     */
+    public static @NotNull String getNormalSpeedLabel() {
+        return LABELS[NORMAL_SPEED_INDEX];
+    }
+
+    /**
      * Parses a speed label such as {@code x2}, {@code 2}, {@code 1/2} or {@code max}.
      *
      * @param value the command-line value

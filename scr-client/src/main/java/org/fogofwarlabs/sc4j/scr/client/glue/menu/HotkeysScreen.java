@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.client.glue.menu;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.manifest.settings.KeyBindings;
+import org.fogofwarlabs.sc4j.scr.client.configuration.ScrOptions;
 import org.fogofwarlabs.sc4j.scr.client.glue.*;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.WebPanelStyleUtils;
 import org.fogofwarlabs.sc4j.scr.client.ui.input.HotkeyBindingsUtils;
@@ -27,8 +28,6 @@ public final class HotkeysScreen extends GlueScreen {
      * The screen keeps the palette of the main menu it is opened from.
      */
     private static final @NotNull String PALETTE_FOLDER = "glue/palmm";
-    private static final @NotNull String HOTKEYS_KEY = "input.hotkeys";
-    private static final @NotNull String HOTKEY_PROFILE_KEY = "input.hotkeyProfile";
     private static final @NotNull String PREFIX = "bnet119_hotkeysPanel_";
     private static final @NotNull String HEADER_KEY = PREFIX + "header";
     private static final @NotNull String UNITS_LABEL_KEY = PREFIX + "units_label";
@@ -420,8 +419,8 @@ public final class HotkeysScreen extends GlueScreen {
     protected void onOpen(@NotNull GlueContext glueContext) throws IOException {
         GlueCanvas canvas = glueContext.getCanvas();
         StatText strings = StatText.load(canvas.getResources(), canvas.getLocale());
-        Object stored = glueContext.getSettings().getOption(HOTKEYS_KEY);
-        Map<Integer, Integer> overrides = stored instanceof KeyBindings bindings ? HotkeyBindingsUtils.fromBindings(bindings) : Map.of();
+        KeyBindings stored = glueContext.getSettings().findOption(ScrOptions.HOTKEYS);
+        Map<Integer, Integer> overrides = stored == null ? Map.of() : HotkeyBindingsUtils.fromBindings(stored);
         HotkeyProfile device = new HotkeyProfile(strings, HotkeyProfile.DEVICE, overrides);
         HotkeyProfile defaults = new HotkeyProfile(strings, HotkeyProfile.DEFAULT, Map.of());
         Map<Integer, Integer> pageDevice = new HashMap<>();
@@ -665,8 +664,8 @@ public final class HotkeysScreen extends GlueScreen {
 
         GlueSettings settings = this.getContext().getSettings();
 
-        settings.setOption(HOTKEY_PROFILE_KEY, HotkeyProfile.DEVICE);
-        settings.setOption(HOTKEYS_KEY, HotkeyBindingsUtils.toBindings(keys));
+        settings.setOption(ScrOptions.HOTKEY_PROFILE, HotkeyProfile.DEVICE);
+        settings.setOption(ScrOptions.HOTKEYS, HotkeyBindingsUtils.toBindings(keys));
         this.end();
     }
 

@@ -1,11 +1,11 @@
 package org.fogofwarlabs.sc4j.scr.client.configuration;
 
-import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
+import java.nio.file.Path;
 import java.util.Map;
 
 /**
@@ -33,9 +33,9 @@ final class InterfaceSettingsTest {
 
     @Test
     void options_fill_interface_settings() throws SettingValuesException {
-        InterfaceSettings settings = new InterfaceSettings();
-
-        ClientSettings.load(SettingValues.resolve(ScrOptions.SCHEMA, SAVED_OPTIONS)).applyTo(settings);
+        OptionStore store = ClientLaunchScenario.createStore(SAVED_OPTIONS);
+        InstallLayout layout = ClientLaunchScenario.createLayout(Path.of(""));
+        InterfaceSettings settings = ClientLaunchScenario.createOptions(layout, store).getInterfaceSettings();
 
         Assertions.assertEquals(6, settings.getKeyScroll());
         Assertions.assertEquals(0, settings.getMouseScroll());

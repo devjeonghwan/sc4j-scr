@@ -1,43 +1,59 @@
 package org.fogofwarlabs.sc4j.scr.client.configuration;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.manifest.settings.EngineSettings;
+import org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
+import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
 import java.util.Locale;
 
 /**
- * Keeps the values the client's option pages and menus choose in the run: the client's options ({@link ScrOptions}) and, for the display's
- * vertical sync ({@code graphics.vsync}) and window mode ({@code graphics.windowMode}), the run's engine settings. The engine saves the changed
- * values of a run after the client's frame and at the end of the run.
+ * Keeps the values the client's option pages and menus choose in the run: the client's options ({@link ScrOptions}) and the run's engine
+ * settings, which hold the display's vertical sync ({@link EngineSettings#VSYNC}) and window mode ({@link EngineSettings#WINDOW_MODE}). The
+ * engine saves the changed values of a run after the client's frame and at the end of the run; the default options of a store of defaults
+ * ({@link #createDefaults()}) are kept for the run only.
  */
 public final class OptionStore {
     /**
-     * The option names of the engine settings.
-     */
-    public static final @NotNull String VSYNC = "graphics.vsync";
-    public static final @NotNull String WINDOW_MODE = "graphics.windowMode";
-
-    /**
-     * Reads the client's window mode ({@link GraphicsSettings#WINDOWED}, {@link GraphicsSettings#WINDOWED_FULLSCREEN},
-     * {@link GraphicsSettings#FULLSCREEN}) from the engine setting's choice.
+     * Creates an {@link OptionStore} instance of the default options and engine settings, which nothing saves.
      *
-     * @param settings the run's engine settings
-     * @return the window mode
+     * @return the created {@link OptionStore} instance
      */
-    static int readWindowMode(@NotNull SettingValues settings) {
-        return Math.max(GraphicsSettings.WINDOWED, EngineSettings.WINDOW_MODE_OPTIONS.indexOf(settings.get(EngineSettings.WINDOW_MODE)));
+    public static @NotNull OptionStore createDefaults() {
+        return createDefaults(createDefaultValues(EngineSettings.SCHEMA));
     }
 
     /**
-     * Reads the client's vertical sync from the engine setting's choice.
+     * Creates an {@link OptionStore} instance of the default options, which nothing saves, and given engine settings.
      *
-     * @param settings the run's engine settings
-     * @return the vertical sync
+     * @param engineSettings the engine settings
+     * @return the created {@link OptionStore} instance
      */
-    static GraphicsSettings.@NotNull Vsync readVsync(@NotNull SettingValues settings) {
-        return GraphicsSettings.Vsync.valueOf(settings.get(EngineSettings.VSYNC).toUpperCase(Locale.ROOT));
+    public static @NotNull OptionStore createDefaults(@NotNull SettingValues engineSettings) {
+        return new OptionStore(createDefaultValues(ScrOptions.SCHEMA), engineSettings);
+    }
+
+    /**
+     * Returns the engine setting's choice of a window mode of the client.
+     *
+     * @param windowMode the window mode, {@link GraphicsSettings#WINDOWED} to {@link GraphicsSettings#FULLSCREEN}; a value outside is clamped
+     * @return the choice of {@link EngineSettings#WINDOW_MODE}
+     */
+    public static @NotNull String toWindowModeChoice(int windowMode) {
+        List<String> modes = EngineSettings.WINDOW_MODE_OPTIONS;
+
+        return modes.get(Math.clamp(windowMode, 0, modes.size() - 1));
+    }
+
+    private static @NotNull SettingValues createDefaultValues(@NotNull SettingsSchema schema) {
+        try {
+            return SettingValues.ofDefaults(schema);
+        } catch (SettingValuesException exception) {
+            throw Exceptions.newIllegalStateException(exception, "The defaults fail their checks.");
+        }
     }
 
 
@@ -70,21 +86,19 @@ public final class OptionStore {
     }
 
     /**
-     * Keeps a chosen value; a value of a name the run keeps nothing for is ignored.
-     *
-     * @param name  the option name, {@code group.key}
-     * @param value the value: {@link Boolean}, {@link Integer} or {@link String}
-     * @throws IllegalArgumentException if the value does not fit the option
+     * @return the client's vertical sync of the engine setting's choice
      */
-    public void write(@NotNull String name, @NotNull Object value) {
-        switch (name) {
-            case VSYNC -> this.getEngineSettings().set(EngineSettings.VSYNC, value.toString().toLowerCase(Locale.ROOT));
-            case WINDOW_MODE -> {
-                List<String> modes = EngineSettings.WINDOW_MODE_OPTIONS;
+    public GraphicsSettings.@NotNull Vsync getVsync() {
+        return GraphicsSettings.Vsync.valueOf(this.engineSettings.get(EngineSettings.VSYNC).toUpperCase(Locale.ROOT));
+    }
 
-                this.getEngineSettings().set(EngineSettings.WINDOW_MODE, modes.get(Math.clamp((Integer) value, 0, modes.size() - 1)));
-            }
-            default -> ScrOptions.set(this.getOptions(), name, value);
-        }
+    /**
+     * Returns the client's window mode of the engine setting's choice: {@link GraphicsSettings#WINDOWED},
+     * {@link GraphicsSettings#WINDOWED_FULLSCREEN} or {@link GraphicsSettings#FULLSCREEN}.
+     *
+     * @return the window mode
+     */
+    public int getWindowMode() {
+        return Math.max(GraphicsSettings.WINDOWED, EngineSettings.WINDOW_MODE_OPTIONS.indexOf(this.engineSettings.get(EngineSettings.WINDOW_MODE)));
     }
 }
