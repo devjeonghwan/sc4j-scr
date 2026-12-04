@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.engine.client.audio.AudioBuffer;
 import org.fogofwarlabs.sc4j.engine.client.audio.MusicChannel;
 import org.fogofwarlabs.sc4j.engine.client.audio.MusicPlayer;
+import org.fogofwarlabs.sc4j.engine.client.audio.VolumeSource;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.SoundPathResolver;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.jetbrains.annotations.NotNull;
@@ -19,8 +20,9 @@ import java.util.Set;
  * tracks; the engine {@link MusicPlayer} plays them and applies volume, ducking and timed fades on the music bus. Missing output devices or
  * tracks are logged and skipped.
  * <p>
- * The music volume follows the sound settings of the client audio ({@link #applySettings}) from its creation on, so the first track starts at
- * the saved volume.
+ * The player follows the music volume of the client audio ({@link ClientAudio#getMusicVolume()}) from the music's creation on, so the first
+ * track starts at the saved volume: each change of its gain ends a fade-in, a silent gain stops the track, and a gain above silent while no
+ * track is active resumes the current track.
  */
 public final class Music implements AutoCloseable {
     /**
@@ -48,11 +50,6 @@ public final class Music implements AutoCloseable {
      * The gain factor while ducked.
      */
     private static final float DUCKED_LEVEL = 0.75f;
-
-    /**
-     * The applied music gain before the sound settings are first applied.
-     */
-    private static final float UNAPPLIED_VOLUME = -1.0f;
 
     /**
      * The music folder and the extension of the table names (the loader tries {@code .ogg} first for remastered).
@@ -264,18 +261,18 @@ public final class Music implements AutoCloseable {
 
     private final @Nullable ClientAudio audio;
     private final @NotNull MusicPlayer player;
+    /**
+     * Resumes the current track when the music volume rises from silent ({@link #followVolume}).
+     */
+    private final VolumeSource.@NotNull Listener volumeListener;
 
     /**
      * The current track.
      */
     private int track;
-    /**
-     * The music gain of the sound settings last applied, {@link #UNAPPLIED_VOLUME} before the first.
-     */
-    private float appliedVolume;
 
     /**
-     * Creates a {@link Music} instance with its music channel on the client audio, at the music volume of the audio's sound settings.
+     * Creates a {@link Music} instance with its music channel on the client audio, at the audio's music volume, which it follows from then on.
      *
      * @param resources the resource provider of the installation
      * @param audio     the client audio, or {@code null} to play no music
@@ -284,14 +281,18 @@ public final class Music implements AutoCloseable {
         this.resources = resources;
         this.audioSet  = SoundPathResolver.AudioSet.REMASTERED;
 
-        this.audio  = audio;
-        this.player = new MusicPlayer(openChannel(audio), audio == null ? null : audio.getMusicBus(),
-                                      DUCKED_LEVEL, FADE_IN_STEP, FADE_OUT_STEP, FADE_PERIOD_MILLISECONDS);
+        this.audio          = audio;
+        this.player         = new MusicPlayer(openChannel(audio), audio == null ? null : audio.getMusicBus(),
+                                              DUCKED_LEVEL, FADE_IN_STEP, FADE_OUT_STEP, FADE_PERIOD_MILLISECONDS);
+        this.volumeListener = this::followVolume;
 
-        this.track         = NONE;
-        this.appliedVolume = UNAPPLIED_VOLUME;
+        this.track = NONE;
 
-        this.applySettings();
+        // The player takes each new gain first; the resume rule hears the change after it.
+        if (audio != null) {
+            this.player.setVolumeSource(audio.getMusicVolume());
+            audio.getMusicVolume().addListener(this.volumeListener);
+        }
     }
 
     /**
@@ -315,45 +316,6 @@ public final class Music implements AutoCloseable {
      */
     public void setAudioSet(@NotNull SoundPathResolver.AudioSet audioSet) {
         this.audioSet = audioSet;
-    }
-
-    /**
-     * Sets the volume and audibility, resets fading and applies the gain; a volume of {@code 0} stops playback, otherwise an inactive channel
-     * resumes.
-     *
-     * @param volume  the music gain from the settings
-     * @param audible whether music is audible
-     */
-    public void setVolume(float volume, boolean audible) {
-        this.player.setVolume(volume, audible);
-
-        if (this.player.getVolume() == 0.0f) {
-            this.stop();
-        } else if (!this.player.isActive()) {
-            this.resume();
-        }
-    }
-
-    /**
-     * Applies the music gain and audibility of the client audio's sound settings ({@link #setVolume}) when the gain changed since it was last
-     * applied; without client audio nothing plays and nothing is applied.
-     */
-    public void applySettings() {
-        ClientAudio current = this.audio;
-
-        if (current == null) {
-            return;
-        }
-
-        SoundSettings sound = current.getSoundSettings();
-        float volume = sound.getMusicGain();
-
-        if (volume == this.appliedVolume) {
-            return;
-        }
-
-        this.appliedVolume = volume;
-        this.setVolume(volume, sound.isMusicAudible());
     }
 
     /**
@@ -486,6 +448,16 @@ public final class Music implements AutoCloseable {
         this.play(getNextTrack(this.track, campaignMission));
     }
 
+    /**
+     * Resumes the current track when the music volume is above silent and no track is active, after the player took the volume's new gain: a
+     * silent gain has stopped the track, and a gain that rises again starts it once more.
+     */
+    private void followVolume(@NotNull VolumeSource volume) {
+        if (volume.getGain() > 0.0f && !this.player.isActive()) {
+            this.resume();
+        }
+    }
+
 
     /**
      * Closes this resource, relinquishing any underlying resources.
@@ -535,11 +507,18 @@ public final class Music implements AutoCloseable {
      *         <p>
      *         However, implementers of this interface are strongly encouraged
      *         to make their {@code close} methods idempotent.
-     * @implSpec Stops the music and releases its music channel; the client audio stays open.
+     * @implSpec Stops following the music volume, stops the music and releases its music channel; the client audio stays open.
      */
     @Override
     public void close() {
+        ClientAudio current = this.audio;
+
         IgnoreException.execute(
+                () -> {
+                    if (current != null) {
+                        current.getMusicVolume().removeListener(this.volumeListener);
+                    }
+                },
                 this.player::close
         );
     }

@@ -64,7 +64,7 @@ final class MapSoundPlaybackTest {
         SoundDecoder decoder = new LwjglPlatform(VideoDecoder.NONE).getSoundDecoder();
 
         try (AudioMixer mixer = new AudioMixer(new SilentAudioDevice(() -> 0L));
-             ClientSoundPlayback playback = new ClientSoundPlayback(decoder, new ClientAudio(mixer, decoder, new SoundSettings()))) {
+             ClientSoundPlayback playback = new ClientSoundPlayback(decoder, FixedVolume.createFullAudio(mixer, decoder))) {
             for (int channel = 0; channel < ClientSoundPlayback.DATA_CHANNEL_COUNT; channel++) {
                 PlayingSound sound = playback.playData(wave, VOLUME);
 

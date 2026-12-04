@@ -13,6 +13,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -53,7 +54,7 @@ public final class ScrDialogFormat implements DialogFormat {
     private static final @NotNull String MOD_TEXT_FIELD = "modText";
 
     /**
-     * Creates the dialog definition of the contents of an interface file, without an overlay.
+     * Creates the dialog definition of the contents of an interface file held in an array, without an overlay.
      *
      * @param contents the file contents
      * @param name     the name used when the file has none
@@ -62,6 +63,21 @@ public final class ScrDialogFormat implements DialogFormat {
      * @throws IOException if the contents are not a dialog definition or name a kind the registry does not hold
      */
     public static @NotNull DialogDefinition parse(byte @NotNull [] contents, @NotNull String name, @NotNull ControlKindRegistry kinds) throws IOException {
+        return parse(ByteBuffer.wrap(contents), name, kinds);
+    }
+
+    /**
+     * Creates the dialog definition of the contents of an interface file, without an overlay: the bytes from the buffer's position up to its
+     * limit, read without a copy. The buffer's position, limit and contents stay as they are, so a read-only view of a file's contents is parsed
+     * as it is ({@link RawFile#getContentBuffer()}).
+     *
+     * @param contents the buffer whose remaining bytes are the file contents
+     * @param name     the name used when the file has none
+     * @param kinds    the control kinds the file may name
+     * @return the dialog definition
+     * @throws IOException if the contents are not a dialog definition or name a kind the registry does not hold
+     */
+    public static @NotNull DialogDefinition parse(@NotNull ByteBuffer contents, @NotNull String name, @NotNull ControlKindRegistry kinds) throws IOException {
         if (!(JsonReader.parse(contents) instanceof Map<?, ?> dialog)) {
             throw Exceptions.newIOException("{0}: not a dialog object.", name);
         }
@@ -251,7 +267,7 @@ public final class ScrDialogFormat implements DialogFormat {
      */
     @Override
     public @NotNull DialogDefinition read(@NotNull RawFile file, @NotNull String name, @NotNull ControlKindRegistry kinds) throws IOException {
-        return this.applyOverlay(parse(file.getContents(), name, kinds), name, kinds);
+        return this.applyOverlay(parse(file.getContentBuffer(), name, kinds), name, kinds);
     }
 
     /**

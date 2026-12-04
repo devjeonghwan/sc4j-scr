@@ -4,6 +4,9 @@ import org.fogofwarlabs.sc4j.engine.client.audio.*;
 import org.fogofwarlabs.sc4j.engine.client.lwjgl.LwjglPlatform;
 import org.fogofwarlabs.sc4j.engine.client.video.VideoDecoder;
 import org.fogofwarlabs.sc4j.engine.resource.audio.SoundClip;
+import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
+import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
+import org.fogofwarlabs.sc4j.scr.client.configuration.ScrOptions;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
@@ -18,8 +21,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Checks game track chains, initial tracks and glue track names of {@link Music}, and that the first buffer of a track plays at the saved
- * music volume.
+ * Checks game track chains, initial tracks and glue track names of {@link Music}, that the first buffer of a track plays at the saved music
+ * volume, and that the music stops when its volume turns silent and resumes when it rises again.
  */
 final class MusicTest {
     private static final int NO_TRACK = 0;
@@ -129,19 +132,31 @@ final class MusicTest {
     }
 
     /**
-     * Creates the client audio with saved sound settings on a silent device, creates the music on it and starts the title track.
+     * Creates a {@link ClientAudio} instance on a mixer with the volumes of saved options.
      *
-     * @param sound the saved sound settings
+     * @param mixer   the mixer
+     * @param options the saved options
+     * @return the created {@link ClientAudio} instance
+     */
+    private static @NotNull ClientAudio createAudio(@NotNull AudioMixer mixer, @NotNull SettingValues options) {
+        SoundDecoder decoder = new LwjglPlatform(VideoDecoder.NONE).getSoundDecoder();
+
+        return new ClientAudio(mixer, decoder, options);
+    }
+
+    /**
+     * Creates the client audio with saved options on a silent device, creates the music on it and starts the title track.
+     *
+     * @param options the saved options
      * @return the gain of the title track's voice when it started
      * @throws IOException if the installation cannot be read
      */
-    private static float playTitle(@NotNull SoundSettings sound) throws IOException {
+    private static float playTitle(@NotNull SettingValues options) throws IOException {
         StartGainDevice device = new StartGainDevice();
-        SoundDecoder decoder = new LwjglPlatform(VideoDecoder.NONE).getSoundDecoder();
 
         try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath());
              AudioMixer mixer = new AudioMixer(device);
-             Music music = new Music(ScrResourceProvider.borrow(storage), new ClientAudio(mixer, decoder, sound))) {
+             Music music = new Music(ScrResourceProvider.borrow(storage), createAudio(mixer, options))) {
             music.play(Music.findTrack(TITLE_TRACK));
 
             Assertions.assertFalse(device.startGains.isEmpty(), "the title track starts");
@@ -198,12 +213,12 @@ final class MusicTest {
 
     @Test
     @RequiresInstallation
-    void play_should_start_title_silent_when_saved_music_is_off() throws IOException {
-        SoundSettings disabled = new SoundSettings();
-        SoundSettings muted = new SoundSettings();
+    void play_should_start_title_silent_when_saved_music_is_off() throws IOException, SettingValuesException {
+        SettingValues disabled = SettingValues.ofDefaults(ScrOptions.SCHEMA);
+        SettingValues muted = SettingValues.ofDefaults(ScrOptions.SCHEMA);
 
-        disabled.setMusicEnabled(false);
-        muted.setMusicVolume(0);
+        disabled.set(ScrOptions.MUSIC_ENABLED, false);
+        muted.set(ScrOptions.MUSIC_VOLUME, 0);
 
         Assertions.assertEquals(0.0f, playTitle(disabled), DELTA, "music disabled");
         Assertions.assertEquals(0.0f, playTitle(muted), DELTA, "music volume 0");
@@ -211,11 +226,44 @@ final class MusicTest {
 
     @Test
     @RequiresInstallation
-    void play_should_start_title_at_saved_music_volume() throws IOException {
-        SoundSettings sound = new SoundSettings();
+    void play_should_start_title_at_saved_music_volume() throws IOException, SettingValuesException {
+        SettingValues options = SettingValues.ofDefaults(ScrOptions.SCHEMA);
 
-        sound.setMusicVolume(SAVED_MUSIC_VOLUME);
+        options.set(ScrOptions.MUSIC_VOLUME, SAVED_MUSIC_VOLUME);
 
-        Assertions.assertEquals(ClientAudio.getGain(SAVED_MUSIC_VOLUME), playTitle(sound), DELTA);
+        Assertions.assertEquals(ClientAudio.getGain(SAVED_MUSIC_VOLUME), playTitle(options), DELTA);
+    }
+
+    @Test
+    @RequiresInstallation
+    void music_stops_the_track_when_its_volume_turns_silent_and_resumes_it_when_audible() throws IOException, SettingValuesException {
+        SettingValues options = SettingValues.ofDefaults(ScrOptions.SCHEMA);
+        StartGainDevice device = new StartGainDevice();
+
+        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath());
+             AudioMixer mixer = new AudioMixer(device);
+             Music music = new Music(ScrResourceProvider.borrow(storage), createAudio(mixer, options))) {
+            int title = Music.findTrack(TITLE_TRACK);
+
+            music.play(title);
+
+            Assertions.assertTrue(music.isActive(), "the title track plays");
+
+            options.set(ScrOptions.MUSIC_ENABLED, false);
+
+            Assertions.assertFalse(music.isActive(), "music off stops the track");
+            Assertions.assertEquals(title, music.getTrack(), "the stopped track stays current");
+
+            options.set(ScrOptions.MUSIC_VOLUME, SAVED_MUSIC_VOLUME);
+
+            Assertions.assertFalse(music.isActive(), "a volume change while music is off keeps it stopped");
+
+            options.set(ScrOptions.MUSIC_ENABLED, true);
+
+            Assertions.assertTrue(music.isActive(), "music on resumes the track");
+            Assertions.assertEquals(title, music.getTrack());
+            Assertions.assertEquals(2, device.startGains.size(), "the track started again");
+            Assertions.assertEquals(ClientAudio.getGain(SAVED_MUSIC_VOLUME), device.startGains.getLast(), DELTA, "the track resumes at the volume");
+        }
     }
 }

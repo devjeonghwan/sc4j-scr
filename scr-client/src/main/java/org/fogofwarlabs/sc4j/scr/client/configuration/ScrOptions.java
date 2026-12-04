@@ -9,6 +9,7 @@ import org.fogofwarlabs.sc4j.manifest.settings.IntegerSetting;
 import org.fogofwarlabs.sc4j.manifest.settings.KeyBindingSetting;
 import org.fogofwarlabs.sc4j.manifest.settings.KeyBindings;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition;
+import org.fogofwarlabs.sc4j.manifest.settings.SettingKey;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema;
 import org.fogofwarlabs.sc4j.manifest.settings.StringSetting;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
@@ -41,6 +42,23 @@ public final class ScrOptions {
      * The option of the original aspect ratio, which keeps the {@code 4:3} game screen and also sets the glue width.
      */
     public static final @NotNull String ORIGINAL_ASPECT_RATIO = "graphics.originalAspectRatio";
+
+    /**
+     * The music volume in percent, from {@code 0} silent to {@link SoundSettings#MAXIMUM_VOLUME} full.
+     */
+    public static final @NotNull SettingKey<Integer> MUSIC_VOLUME = SettingKey.of("audio.musicVolume", Integer.class);
+    /**
+     * The music switch: off silences the music volume.
+     */
+    public static final @NotNull SettingKey<Boolean> MUSIC_ENABLED = SettingKey.of("audio.musicEnabled", Boolean.class);
+    /**
+     * The sound effects volume in percent, from {@code 0} silent to {@link SoundSettings#MAXIMUM_VOLUME} full.
+     */
+    public static final @NotNull SettingKey<Integer> SOUND_EFFECTS_VOLUME = SettingKey.of("audio.sfxVolume", Integer.class);
+    /**
+     * The sound effects switch: off silences the sound effects volume.
+     */
+    public static final @NotNull SettingKey<Boolean> SOUND_EFFECTS_ENABLED = SettingKey.of("audio.sfxEnabled", Boolean.class);
 
     private static final @NotNull String ENGLISH = "en";
     private static final int NO_LIMIT = 0;
@@ -83,10 +101,10 @@ public final class ScrOptions {
             choice("graphics.hdSkin", "HD skin", HD_SKINS),
             flag("graphics.hdLighting", "HD lighting", ClientOptions.DEFAULT_HD_LIGHTING),
             new EnumSetting<>("audio.set", label("Audio"), null, false, ClientOptions.DEFAULT_AUDIO_SET, null, SoundPathResolver.AudioSet.class),
-            number("audio.musicVolume", "Music volume", 0, SoundSettings.MAXIMUM_VOLUME, SOUND_DEFAULTS.getMusicVolume()),
-            flag("audio.musicEnabled", "Music", SOUND_DEFAULTS.isMusicEnabled()),
-            number("audio.sfxVolume", "Sound volume", 0, SoundSettings.MAXIMUM_VOLUME, SOUND_DEFAULTS.getSoundEffectsVolume()),
-            flag("audio.sfxEnabled", "Sound", SOUND_DEFAULTS.isSoundEffectsEnabled()),
+            number(MUSIC_VOLUME.getName(), "Music volume", 0, SoundSettings.MAXIMUM_VOLUME, SOUND_DEFAULTS.getMusicVolume()),
+            flag(MUSIC_ENABLED.getName(), "Music", SOUND_DEFAULTS.isMusicEnabled()),
+            number(SOUND_EFFECTS_VOLUME.getName(), "Sound volume", 0, SoundSettings.MAXIMUM_VOLUME, SOUND_DEFAULTS.getSoundEffectsVolume()),
+            flag(SOUND_EFFECTS_ENABLED.getName(), "Sound", SOUND_DEFAULTS.isSoundEffectsEnabled()),
             flag("audio.unitSpeech", "Unit speech", SOUND_DEFAULTS.isUnitSpeech()),
             flag("audio.unitAcknowledgments", "Unit acknowledgments", SOUND_DEFAULTS.isUnitAcknowledgments()),
             flag("audio.buildingSounds", "Building sounds", SOUND_DEFAULTS.isBuildingSounds()),

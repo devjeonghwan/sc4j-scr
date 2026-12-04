@@ -470,13 +470,10 @@ final class ClientSoundPlaybackTest {
 
         TraceDevice device = new TraceDevice(new SilentAudioDevice(() -> time[0]), deviceTrace);
         SoundDecoder decoder = new LwjglPlatform(VideoDecoder.NONE).getSoundDecoder();
-        SoundSettings sound = new SoundSettings();
 
         // The traces record the gains of the playback itself, so the sound effects bus stays at full gain.
-        sound.setSoundEffectsVolume(SoundSettings.MAXIMUM_VOLUME);
-
         try (AudioMixer mixer = new AudioMixer(device);
-             ClientSoundPlayback playback = new ClientSoundPlayback(decoder, new ClientAudio(mixer, decoder, sound))) {
+             ClientSoundPlayback playback = new ClientSoundPlayback(decoder, FixedVolume.createFullAudio(mixer, decoder))) {
             ScrSoundEffectListener listener = listenToSounds(runtime, playback, camera);
             TickEffects effects = getSimulation(runtime).getEffects();
 

@@ -13,7 +13,7 @@ import org.fogofwarlabs.sc4j.scr.client.BeaconLinkAccess;
 import org.fogofwarlabs.sc4j.scr.client.ClientContext;
 import org.fogofwarlabs.sc4j.scr.client.ScrInstallation;
 import org.fogofwarlabs.sc4j.scr.client.audio.ClientAudio;
-import org.fogofwarlabs.sc4j.scr.client.audio.SoundSettings;
+import org.fogofwarlabs.sc4j.scr.client.audio.FixedVolume;
 import org.fogofwarlabs.sc4j.scr.client.configuration.ClientLaunchScenario;
 import org.fogofwarlabs.sc4j.scr.client.configuration.InstallLayout;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrTextPresenter;
@@ -70,7 +70,7 @@ final class GlueInterfaceTest {
      * @return the client audio
      */
     private static @NotNull ClientAudio createAudio(@NotNull AudioMixer mixer) {
-        return new ClientAudio(mixer, new LwjglPlatform(VideoDecoder.NONE).getSoundDecoder(), new SoundSettings());
+        return FixedVolume.createFullAudio(mixer, new LwjglPlatform(VideoDecoder.NONE).getSoundDecoder());
     }
 
 
