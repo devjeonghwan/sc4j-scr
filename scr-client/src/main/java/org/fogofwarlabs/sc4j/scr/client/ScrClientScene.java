@@ -4,13 +4,13 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.beaconlink.api.BeaconLink;
 import org.fogofwarlabs.sc4j.engine.app.ClientScene;
-import org.fogofwarlabs.sc4j.engine.app.FrameContext;
 import org.fogofwarlabs.sc4j.engine.app.FrameRenderer;
 import org.fogofwarlabs.sc4j.engine.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice;
+import org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher;
 import org.fogofwarlabs.sc4j.engine.mod.LaunchRequest;
 import org.fogofwarlabs.sc4j.engine.mod.ModContext;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
@@ -30,12 +30,13 @@ import java.util.Map;
 
 /**
  * Runs the SC:R client as scenes of the engine client shell: the shell owns the window, polls its events, runs the frames and presents them;
- * the current scene runs the client's passes ({@link Main#update}) and renders their frame with the client's own passes straight into the
- * window's target ({@link #findFrameRenderer}).
+ * the current scene runs the pass of its frame ({@link #update}), picks the client state that takes the window's input
+ * ({@link #getInputState}) and renders its frame with the client's own passes straight into the window's target ({@link #findFrameRenderer}).
  * <p>
- * Each glue screen is a scene of its own ({@link GlueScene}), and the game, or the client while no glue screen shows, is the game scene
- * ({@link GameScene}); the client's scenes switch them. The scenes share one SC:R client, which opens with the first scene and ends with the
- * last ({@link Main#openScene}, {@link Main#closeScene}).
+ * Each glue screen is a scene of its own ({@link GlueScene}); the game, or the client while no glue screen shows, is the game scene
+ * ({@link GameScene}); while the client's loading runs, the loading scene covers the scene it interrupts ({@link LoadingScene}). A scene that
+ * makes another scene current within its pass hands the rest of the pass over to it ({@link #handOver}). The scenes share one SC:R client,
+ * which opens with the first scene and ends with the last ({@link Main#openScene}, {@link Main#closeScene}).
  */
 public abstract class ScrClientScene implements ClientScene {
     private static final @NotNull Logger LOGGER = Logger.of(ScrClientScene.class);
@@ -106,29 +107,57 @@ public abstract class ScrClientScene implements ClientScene {
     }
 
     /**
-     * Returns what the scene shows, which chooses the frame limit of the run's engine settings while it is current. The default is
-     * {@link FrameContext#MENU}.
-     *
-     * @return the frame context of the scene
-     * @implSpec {@link FrameContext#GAME} while the SC:R client shows a game's screen ({@link Main#isGameFrame}), {@link FrameContext#MENU} in the
-     *         menus.
-     */
-    @Override
-    public @NotNull FrameContext getFrameContext() {
-        return this.main.isGameFrame() ? FrameContext.GAME : FrameContext.MENU;
-    }
-
-    /**
      * Finds the renderer of the scene's own render passes, which renders each frame into the window's target before the canvas drawing. The
      * default is none: the client draws a black background and then the scene on the canvas.
      *
      * @return the renderer, or {@code null} if the scene draws only on the canvas
-     * @implSpec Renders the frame of the SC:R client's last pass ({@link Main#render}); its last frame asks the engine client to end.
+     * @implSpec Renders the loading caption of a pending replay on the frame {@link Main#beginPass} presents for it ({@link Main#renderCaption}),
+     *         else the scene's frame ({@link #renderFrame}) while the window's framebuffer has a size; the frame that ends the run asks the engine
+     *         client to end.
      */
     @Override
     public @NotNull FrameRenderer findFrameRenderer() {
         return this.frameRenderer;
     }
+
+    /**
+     * @return the client the scenes share
+     */
+    @NotNull Main getMain() {
+        return this.main;
+    }
+
+    /**
+     * @return the engine client the scene is open on
+     * @throws IllegalStateException if the scene is not open
+     */
+    @NotNull SceneClient requireClient() {
+        SceneClient current = this.client;
+
+        if (current == null) {
+            throw Exceptions.newIllegalStateException("The scene {0} is not open.", this.getClass().getSimpleName());
+        }
+
+        return current;
+    }
+
+    /**
+     * @return the client state that takes the window's input while the scene is current
+     */
+    abstract @NotNull ClientState getInputState();
+
+    /**
+     * @return {@code true} if the scene shows the glue's menus and they take the window's input, {@code false} otherwise
+     */
+    abstract boolean isShowingMenus();
+
+    /**
+     * @return the scene the window shows: the scene itself, or the scene the loading scene covers ({@link LoadingScene})
+     */
+    @NotNull ScrClientScene getShownScene() {
+        return this;
+    }
+
 
     /**
      * Opens the scene: loads what it shows. Called once, before the first {@link #update}.
@@ -162,35 +191,39 @@ public abstract class ScrClientScene implements ClientScene {
      * Updates the scene at the supplied time.
      *
      * @param time the client time in milliseconds
-     * @implSpec Runs the SC:R client's passes of the frame and updates its glue at the time ({@link Main#update}).
+     * @implSpec Begins the SC:R client's pass at the time ({@link Main#beginPass}), which may start a pending game, and runs the scene's pass
+     *         ({@link #runPass}).
      */
     @Override
     public final void update(long time) {
         try {
-            this.main.update(time);
+            this.main.beginPass(time);
         } catch (IOException exception) {
             throw Exceptions.newUncheckedIOException(exception);
         }
+
+        this.runPass(time);
     }
 
     /**
      * Draws the scene.
      *
      * @param surface the surface
-     * @implSpec Draws nothing: the SC:R client renders its whole frame with its own passes ({@link #findFrameRenderer}).
+     * @implSpec Draws nothing: the scene renders its whole frame with the SC:R client's own passes before the canvas ({@link #findFrameRenderer}).
      */
     @Override
     public final void draw(@NotNull Canvas surface) {
     }
 
     /**
-     * Handles an input event the scene's switcher hands to it ({@link org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher#handleInput}) while
-     * it is the current scene and no layer over it took the event.
+     * Handles an input event the scene's switcher hands to it ({@link SceneSwitcher#handleInput}) while it is the current scene and no layer over
+     * it took the event.
      *
      * @param event the event
      * @return {@code true} if the scene used the event, {@code false} otherwise
      * @implSpec Hands every event to the SC:R client ({@link Main#handleInput}): the client routes the event its client-wide input recorded
-     *         to its active state unless an open dialog routed it, and hands a composition event to the chat prompt.
+     *         to the client state the scene picks ({@link #getInputState}) unless an open dialog routed it, and hands a composition event to the
+     *         chat prompt.
      */
     @Override
     public final boolean handleInput(@NotNull InputEvent event) {
@@ -221,24 +254,99 @@ public abstract class ScrClientScene implements ClientScene {
     abstract void enter() throws IOException;
 
     /**
-     * Leaves what the scene shows as the scene closes, before the last scene ends the SC:R client.
+     * Runs the scene's pass of a frame after the SC:R client began it ({@link Main#beginPass}): its steps of the client, the glue it shows and
+     * whether the engine client draws the frame. A scene that makes another scene current hands the rest of the pass over to it
+     * ({@link #handOver}).
+     *
+     * @param time the scene time in milliseconds
      */
-    abstract void leave();
+    abstract void runPass(long time);
+
+    /**
+     * Hands the rest of the pass over to the scene that became current in it, when another scene of the client did.
+     *
+     * @param time the scene time in milliseconds
+     * @return {@code true} if another scene ran the rest of the pass, {@code false} if this scene is still current
+     */
+    final boolean handOver(long time) {
+        ClientScene current = this.requireClient().getScenes().getScene();
+
+        if (current instanceof ScrClientScene next && next != this) {
+            next.runPass(time);
+
+            return true;
+        }
+
+        return false;
+    }
+
+    /**
+     * Shows the loading scene over this scene while the client's loading runs ({@link LoadingScene}) and hands the rest of the pass over to
+     * it. This scene stays open under it as the switcher's retained scene.
+     *
+     * @param time the scene time in milliseconds
+     */
+    final void showLoading(long time) {
+        SceneSwitcher<SceneClient, Canvas, ClientScene> scenes = this.requireClient().getScenes();
+        LoadingScene loading = new LoadingScene(this.main, this);
+
+        scenes.setRetainedScene(this);
+
+        if (!scenes.switchTo(loading)) {
+            scenes.setRetainedScene(null);
+
+            return;
+        }
+
+        loading.runPass(time);
+    }
+
+    /**
+     * Renders the scene's frame of the pass into the window's target, completed with the status overlay and the cursor.
+     *
+     * @return {@code true} for the frame that ends the run, {@code false} otherwise
+     * @throws IOException if a screenshot cannot be written
+     * @implSpec Renders the frame the scene draws ({@link #drawFrame}) with the screenshots due on it ({@link Main#renderFrame}).
+     */
+    boolean renderFrame() throws IOException {
+        return this.main.renderFrame(this);
+    }
+
+    /**
+     * Draws the frame of what the scene shows into the window's target, without the status overlay and the cursor.
+     */
+    abstract void drawFrame();
+
+    /**
+     * Draws the loading frame of what the scene shows into the window's target while the loading scene covers it, without the status overlay
+     * and the cursor.
+     */
+    abstract void drawLoadingFrame();
 
     private void render(@NotNull GraphicsDevice device, @NotNull UiSurface surface) throws IOException {
+        if (this.main.renderCaption() || !this.main.hasFramebuffer()) {
+            return;
+        }
+
         SceneClient current = this.client;
 
-        if (this.main.render() && current != null) {
+        if (this.renderFrame() && current != null) {
             current.requestQuit();
         }
     }
+
+    /**
+     * Leaves what the scene shows as the scene closes, before the last scene ends the SC:R client.
+     */
+    abstract void leave();
 
 
     /**
      * Closes the scene: releases what it holds.
      *
-     * @implSpec Leaves what the scene shows ({@link #leave}). The last open scene first finishes the SC:R client's run (the live game's replay,
-     *         the end report) and then releases the client's resources ({@link Main#closeScene}), also when leaving what it shows failed.
+     * @implSpec Leaves what the scene shows ({@link #leave}). The last open scene, the scene the window shows, first finishes the SC:R client's
+     *         run (the live game's replay, the end report, the final screenshot of its frame) and then releases the client's resources
+     *         ({@link Main#closeScene}), also when leaving what it shows failed.
      */
     @Override
     public final void close() {
@@ -252,7 +360,7 @@ public abstract class ScrClientScene implements ClientScene {
 
         if (last) {
             try {
-                this.main.finishRun();
+                this.main.finishRun(this);
             } catch (IOException | RuntimeException exception) {
                 LOGGER.warning("CLIENT END FAILED: " + exception.getMessage());
             }
