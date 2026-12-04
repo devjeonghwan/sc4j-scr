@@ -13,48 +13,13 @@ import java.util.List;
 
 /**
  * Fills the command card role of SC:R's HUD: its area takes the screen rectangle where {@link ConsoleView} draws the native command card from its
- * own layout ({@link ScrHudLayout}). It holds the buttons of the card's shown slots ({@link CommandCardButtons}), checks that they fit its grid,
- * the native card's columns and rows until the layout sets another, and keeps or drops them when the grid changes. The display draws and runs
- * nothing: the console draws the native card from its own model, a mouse press runs the action of the pressed slot's button
- * ({@link CommandCardButtons#pressButton}), and a hotkey presses the slot of the button that has it ({@link CommandCardButtons#findSlot}).
+ * own layout ({@link ScrHudLayout}). It holds the buttons of the card's shown slots ({@link CommandCardButtons}), checks by the engine placement
+ * rule ({@link CommandDisplay#findCells}) that they fit its grid, the native card's columns and rows until the layout sets another, and keeps
+ * or drops them when the grid changes. The display draws and runs nothing: the console draws the native card from its own model, a mouse press
+ * runs the action of the pressed slot's button ({@link CommandCardButtons#pressButton}), and a hotkey presses the slot of the button that has it
+ * ({@link CommandCardButtons#findSlot}).
  */
 public final class ScrCommandDisplay implements CommandDisplay {
-    /**
-     * Checks whether buttons fit a grid: no more buttons than cells, and each named cell inside the grid and named once.
-     *
-     * @param buttons the buttons
-     * @param columns the number of button columns
-     * @param rows    the number of button rows
-     * @return {@code true} if the buttons fit the grid, {@code false} otherwise
-     */
-    private static boolean fits(@NotNull List<@NotNull CommandButton> buttons, int columns, int rows) {
-        boolean[] taken = new boolean[columns * rows];
-
-        if (buttons.size() > taken.length) {
-            return false;
-        }
-
-        for (CommandButton button : buttons) {
-            if (!button.hasCell()) {
-                continue;
-            }
-
-            if (button.getColumn() >= columns || button.getRow() >= rows) {
-                return false;
-            }
-
-            int cell = button.getRow() * columns + button.getColumn();
-
-            if (taken[cell]) {
-                return false;
-            }
-
-            taken[cell] = true;
-        }
-
-        return true;
-    }
-
     private final @NotNull HudArea area;
 
     private @NotNull List<@NotNull CommandButton> buttons;
@@ -89,15 +54,14 @@ public final class ScrCommandDisplay implements CommandDisplay {
     }
 
     /**
-     * Sets the shown buttons: a button that names its cell shows there, the others take the free cells row by row.
+     * Sets the shown buttons: a button that names its cell shows there, the others take the free cells row by row ({@link CommandDisplay#findCells}).
      *
      * @param buttons the buttons; the ones without a cell in the order they take the free cells
-     * @throws IllegalArgumentException if the buttons do not fit the grid: more buttons than cells, a cell outside the grid or two buttons in one
-     *                                  cell
+     * @throws IllegalArgumentException if the buttons do not fit the grid ({@link CommandDisplay#findCells} returns {@code null})
      */
     @Override
     public void setButtons(@NotNull List<@NotNull CommandButton> buttons) {
-        if (!fits(buttons, this.columns, this.rows)) {
+        if (CommandDisplay.findCells(buttons, this.columns, this.rows) == null) {
             throw Exceptions.newIllegalArgumentException("{0} buttons do not fit the cells of a {1}x{2} command card",
                                                          buttons.size(), this.columns, this.rows);
         }
@@ -123,14 +87,12 @@ public final class ScrCommandDisplay implements CommandDisplay {
      */
     @Override
     public void setGrid(int columns, int rows) {
-        if (columns <= 0 || rows <= 0) {
-            throw Exceptions.newIllegalArgumentException("Invalid command card grid {0}x{1}", columns, rows);
-        }
+        int[] cells = CommandDisplay.findCells(this.buttons, columns, rows);
 
         this.columns = columns;
         this.rows    = rows;
 
-        if (!fits(this.buttons, columns, rows)) {
+        if (cells == null) {
             this.buttons = List.of();
         }
     }

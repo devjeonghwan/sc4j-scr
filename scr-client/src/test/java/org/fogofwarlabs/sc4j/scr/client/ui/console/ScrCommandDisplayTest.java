@@ -140,9 +140,13 @@ final class ScrCommandDisplayTest {
     @Test
     void set_grid_should_throw_when_a_count_is_not_positive() {
         ScrCommandDisplay display = new ScrCommandDisplay();
+        List<CommandButton> buttons = List.of(createButton("Last", LAST_COLUMN, LAST_ROW));
+
+        display.setButtons(buttons);
 
         Assertions.assertThrows(IllegalArgumentException.class, () -> display.setGrid(0, NATIVE_ROWS));
         Assertions.assertThrows(IllegalArgumentException.class, () -> display.setGrid(NATIVE_COLUMNS, -1));
         Assertions.assertEquals(NATIVE_CELLS, display.getCellCount());
+        Assertions.assertEquals(buttons, display.getButtons());
     }
 }
