@@ -9,6 +9,7 @@ import org.fogofwarlabs.sc4j.scr.data.format.casc.AssetResolver;
 import org.fogofwarlabs.sc4j.scr.data.format.text.LegacyTextUtils;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceKeys;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
+import org.fogofwarlabs.sc4j.scr.data.type.button.ButtonDefinition;
 import org.fogofwarlabs.sc4j.scr.game.state.GameContext;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -57,7 +58,6 @@ public final class StatText {
      */
     private static final @NotNull String STAT_TEXT_FILE = "rez/stat_txt.json";
 
-    private static final int BUTTON_PREFIX_LENGTH = 2;
     /**
      * The first character that is not a control character.
      */
@@ -178,6 +178,17 @@ public final class StatText {
         return builder.toString();
     }
 
+    /**
+     * Returns the visible text of a button string: the text after its hotkey and button kind characters ({@link ButtonDefinition#TEXT_START})
+     * without control bytes.
+     *
+     * @param value the button string
+     * @return the visible text; line breaks are kept
+     */
+    public static @NotNull String toButtonText(@NotNull String value) {
+        return stripColors(value.substring(Math.min(ButtonDefinition.TEXT_START, value.length())));
+    }
+
     private static @NotNull String truncateAtNul(@NotNull String value) {
         int end = value.indexOf('\0');
 
@@ -194,11 +205,11 @@ public final class StatText {
      * @return the shown string
      */
     private static @NotNull String presentMapString(@NotNull ScrGameView view, @NotNull String value) {
-        if (value.length() < BUTTON_PREFIX_LENGTH || value.charAt(1) >= FIRST_PRINTABLE_CHARACTER) {
+        if (value.length() < ButtonDefinition.TEXT_START || value.charAt(1) >= FIRST_PRINTABLE_CHARACTER) {
             return view.presentMapText(value);
         }
 
-        return value.substring(0, BUTTON_PREFIX_LENGTH) + view.presentMapText(value.substring(BUTTON_PREFIX_LENGTH));
+        return value.substring(0, ButtonDefinition.TEXT_START) + view.presentMapText(value.substring(ButtonDefinition.TEXT_START));
     }
 
     private final @Nullable String locale;
@@ -268,7 +279,7 @@ public final class StatText {
         }
 
         String value = LegacyTextUtils.decode(head, 0, head.length);
-        byte[] text = head.length == 1 ? view.getGameContext().getStatTextBytes(identifier, BUTTON_PREFIX_LENGTH) : null;
+        byte[] text = head.length == 1 ? view.getGameContext().getStatTextBytes(identifier, ButtonDefinition.TEXT_START) : null;
 
         if (text != null) {
             value = value + '\0' + LegacyTextUtils.decode(text, 0, text.length);
@@ -337,7 +348,7 @@ public final class StatText {
     public int getButtonType(int identifier) {
         String value = this.getString(identifier);
 
-        return value.length() < BUTTON_PREFIX_LENGTH ? 0 : value.charAt(1);
+        return value.length() < ButtonDefinition.TEXT_START ? 0 : value.charAt(1);
     }
 
     /**
@@ -347,9 +358,7 @@ public final class StatText {
      * @return the tooltip text; line breaks are kept
      */
     public @NotNull String getButtonText(int identifier) {
-        String value = this.getString(identifier);
-
-        return stripColors(value.substring(Math.min(BUTTON_PREFIX_LENGTH, value.length())));
+        return toButtonText(this.getString(identifier));
     }
 
     /**

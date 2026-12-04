@@ -2,7 +2,6 @@ package org.fogofwarlabs.sc4j.scr.client.ui.command;
 
 import org.fogofwarlabs.sc4j.engine.client.command.CommandIssuer;
 import org.fogofwarlabs.sc4j.scr.client.ui.console.ConsoleModel;
-import org.fogofwarlabs.sc4j.scr.client.ui.input.HotkeyProfile;
 import org.fogofwarlabs.sc4j.scr.client.ui.status.StatusPanel;
 import org.fogofwarlabs.sc4j.scr.client.world.ScrGameView;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
@@ -324,35 +323,6 @@ public final class CommandInput {
     }
 
     /**
-     * Finds the first enabled command-card slot whose active-profile hotkey matches the lowercased character.
-     *
-     * @param profile   the active hotkey profile
-     * @param character the typed character
-     * @return the slot, or {@code -1}
-     */
-    public int findHotkeySlot(@NotNull HotkeyProfile profile, char character) {
-        CommandCard card = this.console.getCommandCard();
-        char wanted = Character.toLowerCase(character);
-
-        for (int slot = 0; slot < CommandCard.SLOT_COUNT; slot++) {
-            ButtonDefinition button = card.getButton(slot);
-
-            if (button == null || card.getState(slot) != CommandCard.ENABLED) {
-                continue;
-            }
-
-            String text = button.getEnabledText();
-            char hotkey = text == null ? profile.getHotkey(this.console.getView(), button.getEnabledString()) : text.isEmpty() ? 0 : text.charAt(0);
-
-            if (Character.toLowerCase(hotkey) == wanted) {
-                return slot;
-            }
-        }
-
-        return -1;
-    }
-
-    /**
      * Activates production-queue, research/upgrade and egg/add-on status controls through command-card actions.
      * Replay input is ignored; queue slots choose their cancellation index and disabled eggs cannot cancel construction.
      *
@@ -424,21 +394,6 @@ public final class CommandInput {
         this.issuer.submit(this.unloadType, command);
 
         return Result.COMMAND;
-    }
-
-    /**
-     * Presses and releases the first enabled matching hotkey slot immediately.
-     * The interactive held-hotkey path uses HotkeyPress to defer release.
-     *
-     * @param profile   the active hotkey profile
-     * @param character the typed character
-     * @param queued    whether the command is queued (shift)
-     * @return the effect of the press
-     */
-    public @NotNull Result pressHotkey(@NotNull HotkeyProfile profile, char character, boolean queued) {
-        int slot = this.findHotkeySlot(profile, character);
-
-        return slot < 0 ? Result.IGNORED : this.pressSlot(slot, queued, true);
     }
 
     /**

@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.command;
 
+import org.fogofwarlabs.sc4j.engine.client.input.Hotkey;
+import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.scr.client.ClientReplayScenario;
 import org.fogofwarlabs.sc4j.scr.client.ClientSession;
@@ -607,7 +609,12 @@ final class CommandInputTest {
 
             Assertions.assertEquals(CommandCard.ENABLED, card.getState(PLUGIN_SLOT));
             Assertions.assertEquals(0, card.findTableIndex(set, card.getButton(PLUGIN_SLOT)));
-            Assertions.assertEquals(PLUGIN_SLOT, input.findHotkeySlot(profile, PLUGIN_HOTKEY));
+
+            CommandCardButtons buttons = new CommandCardButtons(model, issuer, input);
+
+            buttons.update(profile, null);
+
+            Assertions.assertEquals(PLUGIN_SLOT, buttons.findSlot(Hotkey.of(Key.ofLetter(PLUGIN_HOTKEY))));
             Assertions.assertEquals(PLUGIN_TEXT, ButtonTooltip.build(new ScrGameView(game), text, profile, card.getButton(PLUGIN_SLOT), false, 0,
                                                                      model.getSelection().getActiveUnit(), FIRST_PLAYER,
                                                                      ScrRaceIds.TERRAN).getText());

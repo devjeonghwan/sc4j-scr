@@ -18,6 +18,10 @@ public final class ButtonDefinition {
      */
     public static final char UNIT_PRODUCTION_KIND = 1;
     /**
+     * The index of the text in a button string, after the hotkey and the button kind characters.
+     */
+    public static final int TEXT_START = 2;
+    /**
      * The table index of a button that is no entry of a set's table.
      */
     public static final int NO_TABLE_INDEX = -1;

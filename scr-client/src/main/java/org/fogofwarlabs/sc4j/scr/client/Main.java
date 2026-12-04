@@ -27,6 +27,7 @@ import org.fogofwarlabs.sc4j.engine.client.game.CursorResolver;
 import org.fogofwarlabs.sc4j.engine.client.game.GameScreen;
 import org.fogofwarlabs.sc4j.engine.client.host.*;
 import org.fogofwarlabs.sc4j.engine.client.host.DisplayMode;
+import org.fogofwarlabs.sc4j.engine.client.hud.CommandDisplay;
 import org.fogofwarlabs.sc4j.engine.client.hud.HudLayer;
 import org.fogofwarlabs.sc4j.engine.client.input.*;
 import org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform;
@@ -76,6 +77,7 @@ import org.fogofwarlabs.sc4j.scr.client.loading.HdImageSetLoadTask;
 import org.fogofwarlabs.sc4j.scr.client.loading.HdTerrainLoadTask;
 import org.fogofwarlabs.sc4j.scr.client.loading.TextTablesLoadTask;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.CommandCard;
+import org.fogofwarlabs.sc4j.scr.client.ui.command.CommandCardButtons;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.CommandInput;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.EncodedCommandSink;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.HotkeyPress;
@@ -477,7 +479,6 @@ public final class Main {
     private static final int PRINTABLE_CHARACTER_MINIMUM = 32;
     private static final int DELETE_CHARACTER = 127;
     private static final int ASCII_CHARACTER_LIMIT = 0x80;
-    private static final int ESCAPE_HOTKEY = 27;
 
     private static final int MESSAGE_TEXT_WIDTH_RESERVE = 20;
     private static final float HALF_TILE_SIZE = TerrainTileset.TILE_SIZE / 2.0f;
@@ -5226,8 +5227,8 @@ public final class Main {
     }
 
     /**
-     * Creates the HUD of the game screen: the console plate, the resource display, the minimap and the selection display over the areas where
-     * the console draws them, placed by {@link ScrHudLayout}.
+     * Creates the HUD of the game screen: the console plate, the resource display, the minimap, the selection display and the command display
+     * over the areas where the console draws them, placed by {@link ScrHudLayout}.
      *
      * @param context the context of the screen being built
      * @param console the console that draws the panels
@@ -5242,6 +5243,7 @@ public final class Main {
         created.setResourceDisplay(new ScrResourceDisplay());
         created.setMinimapDisplay(new ScrMinimapDisplay(console, view.getMapWidth(), view.getMapHeight()));
         created.setSelectionDisplay(new ScrSelectionDisplay());
+        created.setCommandDisplay(new ScrCommandDisplay());
 
         return created;
     }
@@ -5531,6 +5533,12 @@ public final class Main {
             this.ensureGameScreen();
 
             this.requireConsoleModel().update(this.consolePlayer, perspective, !this.playing, timing.getSpeedIndex(), timing.getFactor());
+
+            GameScreen screen = this.getGameScreen();
+            CommandDisplay commands = screen != null ? screen.getHud().getCommandDisplay() : null;
+
+            this.requireWorldInterface().getCommandButtons().update(this.consoleView.getHotkeyProfile(), commands);
+
             // Hide tooltips while the game menu is open.
             this.consoleView.setSideBarTooltipsHidden(this.isGamePopupOpen());
 
@@ -8597,7 +8605,8 @@ public final class Main {
     }
 
     /**
-     * Matches punctuation and non-ASCII typed characters against command-button hotkeys, lowercasing ASCII first.
+     * Presses the command-card button of a typed character that no key press matches: punctuation, a digit or a non-ASCII character, as the
+     * hotkey of the character ({@link CommandCardButtons#findHotkey}); Shift queues.
      *
      * @param codePoint the typed character
      * @return {@code true} if a command button took it, {@code false} otherwise
@@ -8608,43 +8617,46 @@ public final class Main {
             return false;
         }
 
+        Hotkey hotkey = CommandCardButtons.findHotkey((char) codePoint);
         boolean shift = this.isWindowKeyDown(Key.LEFT_SHIFT) || this.isWindowKeyDown(Key.RIGHT_SHIFT);
 
-        return this.pressCommandHotkey((char) codePoint, shift);
+        return hotkey != null && this.pressCommandHotkey(hotkey, shift);
     }
 
     /**
-     * Presses the command-card button of a pressed key: Escape, or a letter without Control and Alt (Shift queues).
+     * Presses the command-card button of a pressed key: the button whose hotkey is the key, Escape or a letter; a key with Control or Alt
+     * presses none, and Shift queues.
      *
      * @param key       the key
      * @param modifiers the modifier mask ({@link KeyModifier#getMask()} bits)
      * @return {@code true} if a command button took the key, {@code false} otherwise
      */
     boolean pressCommandHotkey(@NotNull Key key, int modifiers) {
-        if (!this.isConsoleShown() || this.worldInterface == null || KeyModifier.CONTROL.isIn(modifiers) || KeyModifier.ALT.isIn(modifiers)) {
+        if (!this.isConsoleShown() || this.worldInterface == null || key == Key.UNKNOWN) {
             return false;
         }
 
-        int letter = key.getLetterIndex();
-        char hotkey = key == Key.ESCAPE ? ESCAPE_HOTKEY : letter >= 0 ? (char) ('a' + letter) : 0;
-
-        if (hotkey == 0) {
-            return false;
-        }
-
-        return this.pressCommandHotkey(hotkey, KeyModifier.SHIFT.isIn(modifiers));
+        return this.pressCommandHotkey(Hotkey.of(key, modifiers), KeyModifier.SHIFT.isIn(modifiers));
     }
 
-    private boolean pressCommandHotkey(char hotkey, boolean queued) {
+    /**
+     * Presses the command-card button of a hotkey, the first enabled slot that has it ({@link CommandCardButtons#findSlot}), while the command
+     * buttons show.
+     *
+     * @param hotkey the pressed key or the typed character, with the held modifiers
+     * @param queued whether the command is queued (Shift)
+     * @return {@code true} if a command button took the hotkey, {@code false} otherwise
+     */
+    private boolean pressCommandHotkey(@NotNull Hotkey hotkey, boolean queued) {
         ConsoleLayout layout = this.requireConsoleView().getLayout();
 
         if (layout != null && !this.consoleView.isConsoleDialogShown(layout.getCommandButtons())) {
             return false;
         }
 
-        int slot = this.requireWorldInterface().getCommandInput().findHotkeySlot(this.consoleView.getHotkeyProfile(), hotkey);
+        int slot = this.requireWorldInterface().getCommandButtons().findSlot(hotkey);
 
-        if (slot < 0) {
+        if (slot == CommandCardButtons.NO_SLOT) {
             return false;
         }
 
@@ -8654,7 +8666,7 @@ public final class Main {
         int activated = press.press(this.requireConsoleModel().getCommandCard()::getPressCancellations, slot, queued,
                                     this.getSceneTime());
 
-        LOGGER.debug("UI HOTKEY: " + (hotkey == ESCAPE_HOTKEY ? "ESC" : String.valueOf(hotkey)) + " PRESSED " + slot);
+        LOGGER.debug("UI HOTKEY: " + hotkey + " PRESSED " + slot);
 
         if (activated >= 0) {
             boolean releasedQueued = press.isReleasedQueued();

@@ -316,6 +316,7 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
     private final @NotNull UnitPicker picker;
     private final @NotNull ScrCommandIssuer issuer;
     private final @NotNull CommandInput input;
+    private final @NotNull CommandCardButtons buttons;
     private @NotNull CommandInput.Result pressResult;
     private final @NotNull List<Unit> candidates;
     private final @NotNull PlacementPreview placement;
@@ -371,6 +372,7 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
         this.picker           = new UnitPicker(console.getView());
         this.issuer           = new ScrCommandIssuer(console, sink, commandTypes, this.picker);
         this.input            = new CommandInput(console, this.issuer);
+        this.buttons          = new CommandCardButtons(console, this.issuer, this.input);
         this.pressResult      = CommandInput.Result.IGNORED;
         this.candidates       = new ArrayList<>();
         this.placement        = new PlacementPreview();
@@ -422,6 +424,13 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
      */
     public @NotNull CommandInput getCommandInput() {
         return this.input;
+    }
+
+    /**
+     * @return the buttons of the command card's shown slots and their hotkeys
+     */
+    public @NotNull CommandCardButtons getCommandButtons() {
+        return this.buttons;
     }
 
     /**
