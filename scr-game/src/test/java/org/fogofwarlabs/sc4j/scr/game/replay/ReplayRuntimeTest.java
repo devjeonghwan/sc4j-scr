@@ -1,7 +1,10 @@
 package org.fogofwarlabs.sc4j.scr.game.replay;
 
+import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.file.GamePlayback;
 import org.fogofwarlabs.sc4j.engine.session.ReplayPlayer;
+import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
+import org.fogofwarlabs.sc4j.engine.simulation.TickRecorder;
 import org.fogofwarlabs.sc4j.engine.timeline.Timeline;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
@@ -43,12 +46,13 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.LongSupplier;
 
 /**
  * Checks construction bounds, partial startup, independent replay timing, the independence of the simulation from the host tick spacing, the recorded
  * player colors, complete runs of recorded replays, the start screen of replay playback and of an observer, a seek across game loops that Pause
- * Game holds, the host display after the startup phases, game loops and restores of the game's simulation and its message line expiry, and the
- * end of a replay at an EUD failure or at a stale Restart Game command.
+ * Game holds, the host display after the startup phases, game loops and restores of the game's simulation and its message line expiry, a
+ * seek back from a snapshot and past a failed game loop, and the end of a replay at an EUD failure or at a stale Restart Game command.
  */
 final class ReplayRuntimeTest {
     private static final int BROOD_WAR_ENGINE = 1;
@@ -182,6 +186,11 @@ final class ReplayRuntimeTest {
     private static final int DISPLAY_PLAYBACK_TICKS = 40;
     private static final int DISPLAY_PLAYBACK_SEEK_TICKS = 10;
 
+
+    /**
+     * A frame phase index left open in the running game, which fails its next game loop part way.
+     */
+    private static final int OPEN_PHASE_INDEX = 100;
     /**
      * Records the frame of every display frame a game finishes ({@link DisplayRefreshListener#onDisplayFrame}).
      */
@@ -280,6 +289,43 @@ final class ReplayRuntimeTest {
         Assertions.assertTrue(view.isKnown());
 
         return new int[]{view.getScreenX(), view.getScreenY()};
+    }
+
+    /**
+     * Sets a recorder on a simulation that collects the ticks it records.
+     *
+     * @param simulation the simulation
+     * @return the recorded ticks, in the order the simulation records them
+     */
+    private static @NotNull List<Integer> recordTicks(@NotNull Simulation simulation) {
+        List<Integer> ticks = new ArrayList<>();
+
+        simulation.setRecorder(new TickRecorder() {
+            /**
+             * Called once per recorded tick, before the tick's commands.
+             *
+             * @param tick     the tick
+             * @param tickHash supplies the state hash of the tick on demand: the game's state hash between ticks, before the tick's commands ({@link Simulation#computeTickHash()})
+             */
+            @Override
+            public void recordTick(int tick, @NotNull LongSupplier tickHash) {
+                ticks.add(tick);
+            }
+
+            /**
+             * Submits one command of a player.
+             *
+             * @param <C>     the command class
+             * @param player  the issuing player
+             * @param type    the command type
+             * @param command the command
+             */
+            @Override
+            public <C> void submit(org.fogofwarlabs.sc4j.engine.player.@NotNull Player player, @NotNull CommandType<C> type, @NotNull C command) {
+            }
+        });
+
+        return ticks;
     }
 
 
@@ -793,8 +839,8 @@ final class ReplayRuntimeTest {
 
     /**
      * A seek back of a runtime that seeks back restores the nearest snapshot of its replay player's timeline on the same game and runs the seek
-     * from there to the state of a straight playback, computer players included; a runtime that plays forward only keeps no snapshot and starts
-     * no seek back.
+     * from there to the state of a straight playback, computer players included; its timeline keeps the default snapshot byte limit and runs the
+     * ticks unrecorded. A runtime that plays forward only keeps no timeline, lets the simulation record every tick and starts no seek back.
      */
     @RequiresInstallation
     @Test
@@ -823,16 +869,23 @@ final class ReplayRuntimeTest {
             Assertions.assertNotNull(forwardSession);
             Assertions.assertNotNull(session);
 
+            List<Integer> forwardRecorded = recordTicks(forward.getSimulation());
+            List<Integer> recorded = recordTicks(runtime.getSimulation());
+
             for (int frame = 0; frame < SEEK_BACK_FROM_FRAME; frame++) {
                 Assertions.assertTrue(forward.runTick(), forward.getPhase());
                 Assertions.assertTrue(runtime.runTick(), runtime.getPhase());
             }
 
-            Timeline forwardTimeline = forwardPlayer.findTimeline();
             Timeline timeline = player.findTimeline();
 
+            Assertions.assertNull(forwardPlayer.findTimeline(), "A forward-only player keeps no timeline.");
+            Assertions.assertFalse(forwardPlayer.canSeekBack());
+            Assertions.assertEquals(forward.getSimulation().getTick() - forwardPlayer.getStartTick(), forwardRecorded.size(),
+                                    "A forward-only player lets the simulation record every tick.");
+            Assertions.assertEquals(List.of(), recorded, "A seeking player's timeline runs its ticks unrecorded.");
             Assertions.assertNotNull(timeline);
-            Assertions.assertTrue(forwardTimeline == null || forwardTimeline.getSnapshotCount() == 0, "A forward-only player keeps no snapshot.");
+            Assertions.assertEquals(ReplayPlayer.DEFAULT_SNAPSHOT_BYTE_LIMIT, timeline.getSnapshotByteLimit());
 
             forward.requestSeek(SEEK_BACK_FRAME);
 
@@ -859,6 +912,73 @@ final class ReplayRuntimeTest {
 
             Assertions.assertEquals(straight.getSimulation().getTick(), runtime.getSimulation().getTick());
             Assertions.assertEquals(straight.getSimulation().getGame().computeStateHash(), runtime.getSimulation().getGame().computeStateHash());
+        }
+    }
+
+    /**
+     * A game loop that fails part way fails the engine tick runner. A seek back of a runtime that seeks back restores a snapshot before the
+     * failed loop, which ends the failure, and plays on to the state of a straight playback, the failed loop included; a seek forward after the
+     * failure and any seek of a runtime that plays forward only start none.
+     */
+    @RequiresInstallation
+    @Test
+    void request_seek_should_end_a_failed_game_loop_when_seeking_back_past_it() throws IOException {
+        try (GameData gameData = GameData.load(CascStorage.open(ExternalInput.INSTALLATION.getPath()))) {
+            ReplayFile replay = readReplay(GameTestResources.REPLAY_TERRAN_VS_COMPUTER);
+            ReplayRuntime forward = RunningGameScenario.createRuntime(replay, gameData);
+            ReplayRuntime runtime = RunningGameScenario.createRuntime(replay, gameData);
+
+            forward.start(0);
+            runtime.setSeekBack(true);
+            runtime.start(0);
+
+            ReplaySession forwardSession = forward.getSession();
+            ReplaySession session = runtime.getSession();
+
+            Assertions.assertNotNull(forwardSession);
+            Assertions.assertNotNull(session);
+
+            while (forwardSession.getLastCompletedFrame() < SEEK_BACK_FROM_FRAME) {
+                Assertions.assertTrue(forward.runTick(), forward.getPhase());
+                Assertions.assertTrue(runtime.runTick(), runtime.getPhase());
+            }
+
+            Assertions.assertTrue(forward.runTick(), forward.getPhase());
+
+            int straightTick = forward.getSimulation().getTick();
+            long straightHash = forward.getSimulation().getGame().computeStateHash();
+
+            forward.getGame().requireExecutionScope().beginFramePhase(OPEN_PHASE_INDEX);
+            runtime.getGame().requireExecutionScope().beginFramePhase(OPEN_PHASE_INDEX);
+
+            Assertions.assertThrows(IllegalStateException.class, forward::runTick);
+            Assertions.assertThrows(IllegalStateException.class, runtime::runTick);
+            Assertions.assertTrue(forward.getSimulation().isFailed());
+            Assertions.assertTrue(runtime.getSimulation().isFailed());
+            Assertions.assertFalse(forward.canSeekBackPastFailure(), "A forward-only runtime has no snapshot to restore.");
+            Assertions.assertTrue(runtime.canSeekBackPastFailure());
+            Assertions.assertThrows(IllegalStateException.class, () -> forward.requestSeek(SEEK_BACK_FRAME));
+            Assertions.assertThrows(IllegalStateException.class, () -> runtime.requestSeek(SEEK_BACK_FROM_FRAME + 1));
+
+            runtime.requestSeek(SEEK_BACK_FRAME);
+
+            Assertions.assertNull(runtime.getFailure());
+            Assertions.assertFalse(runtime.getSimulation().isFailed());
+            Assertions.assertFalse(runtime.canSeekBackPastFailure());
+
+            for (int loop = 0; loop < MAXIMUM_SEEK_LOOPS && runtime.isSeeking(); loop++) {
+                runtime.update(0, () -> true);
+            }
+
+            Assertions.assertFalse(runtime.isSeeking());
+            Assertions.assertEquals(SEEK_BACK_FRAME, session.getLastCompletedFrame());
+
+            while (session.getLastCompletedFrame() <= SEEK_BACK_FROM_FRAME) {
+                Assertions.assertTrue(runtime.runTick(), runtime.getPhase());
+            }
+
+            Assertions.assertEquals(straightTick, runtime.getSimulation().getTick());
+            Assertions.assertEquals(straightHash, runtime.getSimulation().getGame().computeStateHash());
         }
     }
 

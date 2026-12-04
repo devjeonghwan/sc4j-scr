@@ -25,8 +25,9 @@ import java.io.UncheckedIOException;
  * the inputs, the end and a tick listener of the player. The session runs at the default game screen size, without a viewer.
  * <p>
  * A setup carries the session's start state (the random generators and the creation context), which the game created from it and the replay's
- * startup share, so every game starts from a setup of its own. An SC:R game takes snapshots: the engine's replay player seeks back by restoring
- * the nearest snapshot of its timeline, from which it runs the replay's own game loops without the ones the playback ran paused.
+ * startup share, so every game starts from a setup of its own. An SC:R game takes snapshots: a seeking engine replay player seeks back by
+ * restoring the nearest snapshot of its timeline, from which it runs the replay's own game loops without the ones the playback ran paused; a
+ * forward-only player, which the engine's replay task asks for, keeps no timeline.
  */
 public final class ScrReplayPlayback implements GamePlayback {
     /**
@@ -132,22 +133,24 @@ public final class ScrReplayPlayback implements GamePlayback {
 
     /**
      * Creates the player of the replay: the driver that the engine's replay task and replay scene run, over the start of a new game
-     * ({@link #createStart}).
+     * ({@link #createStart}). A seeking player creates another start for every seek back of a game that cannot snapshot; a forward-only player
+     * ({@link ReplayPlayer#FORWARD_ONLY}), which the replay task asks for, runs the simulation directly and records every tick.
      *
      * @param games            creates the games of the playback from their setups
-     * @param snapshotInterval the ticks between two snapshots of the player's timeline, at least {@code 1}
+     * @param snapshotInterval the ticks between two snapshots of the player's timeline, at least {@code 1}, or {@link ReplayPlayer#FORWARD_ONLY}
      * @return the created player
-     * @throws IllegalArgumentException if the factory has no map of the replay or the interval is below {@code 1}
+     * @throws IllegalArgumentException if the factory has no map of the replay or the interval is negative
      * @throws IOException              if the replay's start does not fit the game
-     * @implSpec The player of a replay session's games ({@link ReplaySession#createSeekingPlayer}): its pause runs the game loops as held
-     *         paused ticks ({@link ReplayPlayer.PauseMode#PAUSED_TICKS}), as the session's viewer pauses; its pacer runs at the replay's frame
-     *         duration ({@link ReplayInitialization#getFrameTiming()}). An SC:R game takes snapshots, so a seek back restores the nearest
-     *         snapshot of the player's timeline and runs only the replay's own game loops from there, without the paused ones
-     *         ({@link ReplayPlayer.SeekBackMode#DROP_HELD_TICKS}), as a restarted replay runs only its recorded frames.
+     * @implSpec The player of a replay session's games with the interval it is asked for ({@link ReplaySession#createReplayPlayer}): its pause
+     *         runs the game loops as held paused ticks ({@link ReplayPlayer.PauseMode#PAUSED_TICKS}), as the session's viewer pauses; its pacer
+     *         runs at the replay's frame duration ({@link ReplayInitialization#getFrameTiming()}). An SC:R game takes snapshots, so a seeking
+     *         player's seek back restores the nearest snapshot of its timeline and runs only the replay's own game loops from there, without the
+     *         paused ones ({@link ReplayPlayer.SeekBackMode#DROP_HELD_TICKS}), as a restarted replay runs only its recorded frames; a forward-only
+     *         player has no timeline and captures no snapshot.
      */
     @Override
     public @NotNull ReplayPlayer createPlayer(@NotNull GameFactory games, int snapshotInterval) throws IOException {
-        ReplayPlayer player = ReplaySession.createSeekingPlayer(() -> this.createStart(games), snapshotInterval);
+        ReplayPlayer player = ReplaySession.createReplayPlayer(() -> this.createStart(games), snapshotInterval);
 
         player.getPacer().setTickRate(this.initialization.getFrameTiming().getTickRate());
 

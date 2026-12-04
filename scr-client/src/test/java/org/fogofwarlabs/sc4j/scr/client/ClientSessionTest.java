@@ -49,10 +49,10 @@ import java.nio.file.Path;
 import java.util.*;
 
 /**
- * Verifies that a client session inspects synthetic replay inputs without executing them, retains startup and frame failures, restarts installed
- * replays with their camera and vision, starts a replay at the first human start location and at the viewer's speed setting, runs the paused
- * viewer's held loops, plays alike whatever the audio set and seeks, reports command errors and notifications of live games, writes the replay of a
- * stopped live game, ends an EUD replay at its EUD failure and resumes saved games.
+ * Verifies that a client session inspects synthetic replay inputs without executing them, retains startup and frame failures, ends a frame failure
+ * by a seek back past it, restarts installed replays with their camera and vision, starts a replay at the first human start location and at the
+ * viewer's speed setting, runs the paused viewer's held loops, plays alike whatever the audio set and seeks, reports command errors and
+ * notifications of live games, writes the replay of a stopped live game, ends an EUD replay at its EUD failure and resumes saved games.
  */
 @RequiresInstallation
 final class ClientSessionTest {
@@ -275,6 +275,13 @@ final class ClientSessionTest {
      */
     private static final int SEEK_BACK_FRAME = 12;
     private static final int AFTER_PAUSE_FRAME = 48;
+    /**
+     * The frame after which a game loop fails part way, the frame a seek back past the failed loop brings the replay to, and a frame after the
+     * failed loop that the replay plays to after the seek.
+     */
+    private static final int FAILED_LOOP_FRAME = 36;
+    private static final int SEEK_BEFORE_FAILURE_FRAME = 12;
+    private static final int AFTER_FAILURE_FRAME = 60;
     /**
      * The screen top-left corners centered on the start location in the screen width and the 383-row play view, and with the tall screen clamped
      * to the map.
@@ -1319,6 +1326,55 @@ final class ClientSessionTest {
             advanceToFrame(session, AFTER_PAUSE_FRAME, true);
 
             Assertions.assertEquals(straightTick, readTick(session), "The paused loops do not run again.");
+            Assertions.assertEquals(straight, describeFinalState(session));
+        }
+    }
+
+    /**
+     * A game loop that fails part way stops the session. A seek back restores a snapshot before the failed loop, which ends the failure, so the
+     * session drops its stopping reason and plays on through the failed loop to the state of straight playback; a seek forward after the failure
+     * starts none.
+     */
+    @Test
+    void request_seek_should_end_a_failed_game_loop_when_seeking_back_past_it() throws IOException {
+        Path replay = GameTestResources.getPath(GameTestResources.REPLAY_PVP_FORTRESS);
+        int straightTick;
+        String straight;
+
+        try (ClientSession session = ClientSession.load(ExternalInput.INSTALLATION.getPath(), replay)) {
+            session.getCamera().setViewportSize(PLAYBACK_VIEWPORT_WIDTH, PLAYBACK_VIEWPORT_HEIGHT);
+            session.startReplay();
+            advanceToFrame(session, AFTER_FAILURE_FRAME, true);
+
+            straightTick = readTick(session);
+            straight     = describeFinalState(session);
+        }
+
+        try (ClientSession session = ClientSession.load(ExternalInput.INSTALLATION.getPath(), replay)) {
+            session.getCamera().setViewportSize(PLAYBACK_VIEWPORT_WIDTH, PLAYBACK_VIEWPORT_HEIGHT);
+            session.startReplay();
+            advanceToFrame(session, FAILED_LOOP_FRAME, true);
+            session.getGame().requireExecutionScope().beginFramePhase(OPEN_PHASE_FRAME);
+
+            Assertions.assertFalse(session.stepFrame(true));
+            Assertions.assertTrue(session.hasPlaybackFailure());
+            Assertions.assertFalse(session.canStep());
+            Assertions.assertTrue(session.canSeekBackPastFailure(), session.getStatus());
+
+            session.requestSeek(AFTER_FAILURE_FRAME);
+
+            Assertions.assertFalse(session.isSeeking(), "A seek forward after the failure starts none.");
+            Assertions.assertTrue(session.hasPlaybackFailure());
+
+            seekToFrame(session, SEEK_BEFORE_FAILURE_FRAME);
+
+            Assertions.assertFalse(session.hasPlaybackFailure(), session.getStatus());
+            Assertions.assertNull(session.getFailureBoundary());
+            Assertions.assertTrue(session.canStep(), session.getStatus());
+
+            advanceToFrame(session, AFTER_FAILURE_FRAME, true);
+
+            Assertions.assertEquals(straightTick, readTick(session));
             Assertions.assertEquals(straight, describeFinalState(session));
         }
     }

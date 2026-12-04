@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.replay;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
@@ -30,7 +31,6 @@ import java.io.IOException;
 public final class ReplayFrameRunner implements SnapshotContributor {
     private static final int VIEWPORT_VALUE_COUNT = 4;
     private static final int MILLISECONDS_PER_SECOND = 1000;
-    private static final int HASH_MULTIPLIER = 31;
     private static final int BYTE_MASK = 0xFF;
 
     private final @NotNull Game game;
@@ -169,7 +169,7 @@ public final class ReplayFrameRunner implements SnapshotContributor {
     /**
      * Checks the established contexts before any pending command is consumed.
      *
-     * @throws IllegalStateException         if an earlier frame stopped part way
+     * @throws IllegalStateException         if an earlier frame stopped part way and no restore ended the engine tick runner's failure since
      * @throws UnsupportedOperationException if the world, selection, execution scope, production statistics or foliage state is not established
      */
     public void prepareCommands() {
@@ -188,10 +188,12 @@ public final class ReplayFrameRunner implements SnapshotContributor {
     /**
      * Prepares the frame of the current tick at its command point, after the commands: the frame runs in the established order of its
      * steps, the engine tick paused while the trigger phase gate is set, with this caller's controls. A failed partial frame fails the engine
-     * tick runner and cannot be retried as though it had completed.
+     * tick runner and cannot be retried as though it had completed: no frame runs until a restore of a snapshot at or before the failed tick
+     * ({@link Simulation#restore}) ends the failure. The restore brings back the partial frame's game state that the snapshot holds (the frame
+     * phases, the execution scope, the random generator); the frame state of this caller is set again at the next tick's command point.
      *
      * @param elapsedHostTicks the measured DWORD difference supplied to the unit phase
-     * @throws IllegalStateException         if an earlier frame stopped part way
+     * @throws IllegalStateException         if an earlier frame stopped part way and no restore ended the engine tick runner's failure since
      * @throws UnsupportedOperationException if the production statistics, the foliage or the execution scope is not initialized
      */
     public void prepareFrame(int elapsedHostTicks) {
@@ -333,28 +335,5 @@ public final class ReplayFrameRunner implements SnapshotContributor {
 
         this.replayFlag      = writtenReplayFlag;
         this.gameSpeedOption = writtenSpeedOption;
-    }
-
-    /**
-     * Computes a hash of the retained caller controls and display clock.
-     *
-     * @param hash the preceding diagnostic hash
-     * @return the hash including caller controls and retained display clock
-     */
-    public int computeStateHash(int hash) {
-        hash = HASH_MULTIPLIER * hash + this.recordedFrameDuration;
-        hash = HASH_MULTIPLIER * hash + this.displaySeconds;
-        hash = HASH_MULTIPLIER * hash + (this.game.getEngineGame().getTickRunner().isFailed() ? 1 : 0);
-
-        hash = HASH_MULTIPLIER * hash + (this.foliageEnabled ? 1 : 0);
-        hash = HASH_MULTIPLIER * hash + this.instructionLimit;
-        hash = HASH_MULTIPLIER * hash + this.triggerPhaseGate;
-        hash = HASH_MULTIPLIER * hash + this.triggersEnabledWhileGated;
-
-        for (int value : this.viewport) {
-            hash = HASH_MULTIPLIER * hash + value;
-        }
-
-        return this.triggerContext.computeStateHash(hash);
     }
 }

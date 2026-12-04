@@ -45,7 +45,7 @@ final class ScrTerrainLayersTest {
     private static @NotNull ReplayPlayer createPlayer(@NotNull InstallationTestResources resources) throws IOException {
         GamePlayback playback = RunningGameScenario.readPlayback(resources.getGameData(), GameTestResources.REPLAY_ZVZ_COMPUTER_SHORT);
 
-        return playback.createPlayer(Game.FACTORY, ReplayPlayer.DEFAULT_SNAPSHOT_INTERVAL);
+        return playback.createPlayer(Game.FACTORY, ReplayPlayer.FORWARD_ONLY);
     }
 
     /**
