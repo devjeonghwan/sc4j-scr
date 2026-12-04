@@ -3,7 +3,8 @@ package org.fogofwarlabs.sc4j.scr.client.ui.console;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
-import org.fogofwarlabs.sc4j.scr.game.state.GameData;
+import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
+import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -241,7 +242,9 @@ final class ReplayStatusTextTest {
                             "Paused"};
         byte[][] localized = Arrays.stream(strings).map(value -> value.getBytes(StandardCharsets.ISO_8859_1)).toArray(byte[][]::new);
 
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath())) {
+            ScrResourceProvider resources = ScrResourceProvider.borrow(storage);
+
             for (int caseIndex = 0; caseIndex < CAPTURE_CASE_COUNT; caseIndex++) {
                 int[] inputs = new int[CAPTURE_INPUT_COUNT];
 
@@ -269,7 +272,7 @@ final class ReplayStatusTextTest {
                 Arrays.fill(flags, FIRST_LABEL_NODE, FIRST_LABEL_NODE + CAPTURE_LABEL_FLAG_COUNT,
                             caseIndex % VISIBLE_CASE_PERIOD == 0 ? StatusButtonPanel.VISIBLE_FLAG : HIDDEN_LABEL_FLAGS);
 
-                StatusButtonPanel panel = new StatusButtonPanel(data.loadReplayStatusButtonDefinition(),
+                StatusButtonPanel panel = new StatusButtonPanel(PanelResourceUtils.readReplayStatusButtonDefinition(resources),
                                                                 flags,
                                                                 new int[PANEL_NODE_COUNT],
                                                                 BUTTON_ORDER,

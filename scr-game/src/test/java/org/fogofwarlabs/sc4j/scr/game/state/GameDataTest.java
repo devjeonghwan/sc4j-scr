@@ -24,13 +24,11 @@ import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.DatTable;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.ImagesDat;
-import org.fogofwarlabs.sc4j.scr.data.format.dat.PortdataDat;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.UnitsDat;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.WeaponsDat;
 import org.fogofwarlabs.sc4j.scr.data.format.image.ImageFileWriterUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.text.TblFile;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
-import org.fogofwarlabs.sc4j.scr.data.type.PortraitTypeTable;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.ImageIds;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitGroupFlags;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTypeFlags;
@@ -50,19 +48,12 @@ import java.util.HexFormat;
 import java.util.List;
 
 /**
- * Checks installed game data loading: console textures, image, unit and portrait tables, image file lookups, special overlay offsets, table
- * copies and the content they start from, the files one game copy is given, the registration of its content in a run's game definition, the
- * sprite sheet every image names and the state snapshot of a game copy.
+ * Checks installed game data loading: image and unit tables, image file lookups, special overlay offsets, table copies and the content they
+ * start from, the files one game copy is given, the registration of its content in a run's game definition, the sprite sheet every image names
+ * and the state snapshot of a game copy.
  */
 @RequiresInstallation
 final class GameDataTest {
-    private static final int TEXTURES_PER_RACE = 2;
-    /**
-     * The console textures of the three races and the bytes of a full and of an empty progress bar texture.
-     */
-    private static final int CONSOLE_TEXTURE_COUNT = 6;
-    private static final int FULL_TEXTURE_SIZE = 776;
-    private static final int EMPTY_TEXTURE_SIZE = 4016;
     /**
      * The number of units whose target acquisition range the loading changes.
      */
@@ -111,7 +102,6 @@ final class GameDataTest {
     private static final int WRITTEN_OVERLAY_IMAGE = 0;
     private static final int WRITTEN_OVERLAY_COUNT = 45;
 
-    private static final @NotNull String CONSOLE_DIRECTORY = "SD/game/consoles/";
     private static final @NotNull String TARGET_ACQUISITION_RANGE = "Target Acquisition Range";
     private static final @NotNull String HASH_ALGORITHM = "SHA-256";
     /**
@@ -190,30 +180,6 @@ final class GameDataTest {
         return hash.getValue();
     }
 
-
-    @Test
-    void load_replay_progress_resources_should_return_copies_of_all_race_console_textures() throws IOException {
-        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath()); GameData gameData = GameData.load(storage)) {
-            byte[][] resources = gameData.loadReplayProgressResources();
-
-            Assertions.assertEquals(CONSOLE_TEXTURE_COUNT, resources.length);
-
-            String[] consoleRaces = {"zerg", "terran", "protoss"};
-
-            for (int raceIndex = 0; raceIndex < consoleRaces.length; raceIndex++) {
-                Assertions.assertArrayEquals(storage.readFile(CONSOLE_DIRECTORY + consoleRaces[raceIndex] + "/pbrfull.DDS"),
-                                             resources[raceIndex * TEXTURES_PER_RACE]);
-                Assertions.assertArrayEquals(storage.readFile(CONSOLE_DIRECTORY + consoleRaces[raceIndex] + "/pbrempt.DDS"),
-                                             resources[raceIndex * TEXTURES_PER_RACE + 1]);
-                Assertions.assertEquals(FULL_TEXTURE_SIZE, resources[raceIndex * TEXTURES_PER_RACE].length);
-                Assertions.assertEquals(EMPTY_TEXTURE_SIZE, resources[raceIndex * TEXTURES_PER_RACE + 1].length);
-            }
-
-            resources[0][0] = 0;
-
-            Assertions.assertEquals('D', gameData.loadReplayProgressResources()[0][0]);
-        }
-    }
 
     @Test
     void image_damage_overlay_counts_match_native_table_hash() throws IOException, NoSuchAlgorithmException {
@@ -456,25 +422,6 @@ final class GameDataTest {
 
             Assertions.assertEquals(hitPoints + GAME_COPY_HIT_POINT_INCREASE, copy.getUnitTypes().getHitPoints(marine));
             Assertions.assertEquals(hitPoints, installed.createGameCopy().getUnitTypes().getHitPoints(marine));
-        }
-    }
-
-    @Test
-    void get_portrait_types_should_read_the_portrait_tables_once_for_the_installed_data_and_its_copies() throws IOException {
-        try (GameData installed = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
-            PortraitTypeTable portraits = installed.getPortraitTypes();
-            TblFile paths = installed.getPortraitPaths();
-            GameData copy = installed.createGameCopy();
-
-            Assertions.assertEquals(PortdataDat.PORTRAIT_COUNT, portraits.getCount());
-            Assertions.assertSame(portraits, installed.getPortraitTypes());
-            Assertions.assertSame(portraits, copy.getPortraitTypes());
-            Assertions.assertSame(paths, copy.getPortraitPaths());
-
-            for (int portrait = 0; portrait < portraits.getCount(); portrait++) {
-                Assertions.assertTrue(portraits.getIdleDirectory(portrait) <= paths.getStringCount(), "portrait " + portrait);
-                Assertions.assertTrue(portraits.getTalkingDirectory(portrait) <= paths.getStringCount(), "portrait " + portrait);
-            }
         }
     }
 

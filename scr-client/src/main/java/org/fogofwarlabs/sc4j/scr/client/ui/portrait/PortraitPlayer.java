@@ -3,10 +3,10 @@ package org.fogofwarlabs.sc4j.scr.client.ui.portrait;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.client.video.VideoClip;
 import org.fogofwarlabs.sc4j.engine.client.video.VideoClipDecoder;
+import org.fogofwarlabs.sc4j.engine.resource.text.StringTable;
 import org.fogofwarlabs.sc4j.scr.content.ScrAddedGraphics;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.AssetResolver;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.PortdataDat;
-import org.fogofwarlabs.sc4j.scr.data.format.text.TblFile;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrModPortrait;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.data.type.PortraitTypeTable;
@@ -105,7 +105,7 @@ public final class PortraitPlayer {
 
     private final @NotNull ScrResourceProvider resources;
     private final @NotNull PortraitTypeTable portraits;
-    private final @NotNull TblFile paths;
+    private final @NotNull StringTable paths;
     private final @NotNull VideoClipDecoder decoder;
 
     private final @NotNull Map<String, CompletableFuture<Loaded>> clips;
@@ -465,7 +465,7 @@ public final class PortraitPlayer {
      * Returns the clip path prefix of an installed portrait directory in the current asset set.
      */
     private @NotNull String getClipPrefix(int directory) {
-        return this.prefix + (directory > 0 ? this.paths.getString(directory - 1).replace('\\', '/') : "");
+        return this.prefix + (directory > 0 ? this.paths.get(directory - 1).replace('\\', '/') : "");
     }
 
     /**

@@ -1,7 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.state;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.base.io.DigestUtils;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationLibrary;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationProgram;
 import org.fogofwarlabs.sc4j.engine.content.table.GameContent;
@@ -14,7 +13,6 @@ import org.fogofwarlabs.sc4j.scr.content.*;
 import org.fogofwarlabs.sc4j.scr.content.load.ScrContentImporter;
 import org.fogofwarlabs.sc4j.scr.content.table.ScrDatBindingUtils;
 import org.fogofwarlabs.sc4j.scr.content.table.ScrDatKind;
-import org.fogofwarlabs.sc4j.scr.core.AuditedResourceUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.*;
 import org.fogofwarlabs.sc4j.scr.data.format.image.GrpFile;
@@ -44,7 +42,6 @@ import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -88,18 +85,6 @@ public final class GameData implements AutoCloseable, SnapshotContributor {
             "twilight"
     };
     /**
-     * The size of a terrain palette ({@code .wpe}): {@code 256} four-byte colors.
-     */
-    private static final int TERRAIN_PALETTE_SIZE = 1024;
-    /**
-     * The storage path of the portrait entries ({@link #getPortraitTypes()}).
-     */
-    private static final @NotNull String PORTRAIT_TYPES_FILE = "arr/portdata.dat";
-    /**
-     * The storage path of the portrait folders ({@link #getPortraitPaths()}).
-     */
-    private static final @NotNull String PORTRAIT_PATHS_FILE = "arr/portdata.tbl";
-    /**
      * The overlay tables of an image, attack through shield ({@link ScrImageTypeView#OVERLAY_ATTACK} and following).
      */
     private static final int OVERLAY_TABLE_COUNT = ScrImageTypeView.OVERLAY_SHIELD + 1;
@@ -131,10 +116,6 @@ public final class GameData implements AutoCloseable, SnapshotContributor {
      * The amount the damage-overlay byte counts for each present damage-overlay position.
      */
     private static final int DAMAGE_OVERLAY_COUNT_PER_POSITION = 2;
-    /**
-     * The initial replay label texts.
-     */
-    private static final int INITIAL_LABEL_COUNT = 4;
     /**
      * The mask of a BYTE value.
      */
@@ -315,12 +296,6 @@ public final class GameData implements AutoCloseable, SnapshotContributor {
      * The player color tables ({@link #getPlayerColorTables()}).
      */
     private int @Nullable [] @NotNull [] playerColorTables;
-    /**
-     * The portrait entries and folders, read on first use by the installed data; always {@code null} in a game copy, which reads the installed
-     * data's.
-     */
-    private @Nullable PortraitTypeTable portraitTypes;
-    private @Nullable TblFile portraitPaths;
     private byte @Nullable [] foliageDefinitions;
     private byte @Nullable [] foliageAnimation;
     private final byte @NotNull [] @Nullable [] foliageDistributions;
@@ -407,8 +382,6 @@ public final class GameData implements AutoCloseable, SnapshotContributor {
         this.unitFinderSearchCounter = new SearchCounter();
 
         this.playerColorTables    = null;
-        this.portraitTypes        = null;
-        this.portraitPaths        = null;
         this.foliageDefinitions   = null;
         this.foliageAnimation     = null;
         this.foliageDistributions = new byte[TILESET_NAMES.length][];
@@ -492,8 +465,6 @@ public final class GameData implements AutoCloseable, SnapshotContributor {
         this.unitFinderSearchCounter = base.unitFinderSearchCounter;
 
         this.playerColorTables    = null;
-        this.portraitTypes        = null;
-        this.portraitPaths        = null;
         this.foliageDefinitions   = null;
         this.foliageAnimation     = null;
         this.foliageDistributions = new byte[TILESET_NAMES.length][];
@@ -785,58 +756,6 @@ public final class GameData implements AutoCloseable, SnapshotContributor {
     }
 
     /**
-     * Returns the portrait entries of {@code portdata.dat}: the idle and talking folders and the idle clip weights of every portrait. The installed
-     * data reads them on first use; a game copy returns the installed data's.
-     *
-     * @return the portrait type table
-     * @throws IOException if {@code portdata.dat} cannot be read
-     */
-    public @NotNull PortraitTypeTable getPortraitTypes() throws IOException {
-        GameData source = this.installed;
-
-        if (source != null) {
-            return source.getPortraitTypes();
-        }
-
-        synchronized (this) {
-            PortraitTypeTable types = this.portraitTypes;
-
-            if (types == null) {
-                types              = PortdataDat.createTypeTable(PortdataDat.createSchema().parse(this.storage.readFile(PORTRAIT_TYPES_FILE)));
-                this.portraitTypes = types;
-            }
-
-            return types;
-        }
-    }
-
-    /**
-     * Returns the portrait folders of {@code portdata.tbl}, which the portrait entries name ({@link #getPortraitTypes()}). The installed data reads
-     * them on first use; a game copy returns the installed data's.
-     *
-     * @return the portrait folders
-     * @throws IOException if {@code portdata.tbl} cannot be read
-     */
-    public @NotNull TblFile getPortraitPaths() throws IOException {
-        GameData source = this.installed;
-
-        if (source != null) {
-            return source.getPortraitPaths();
-        }
-
-        synchronized (this) {
-            TblFile paths = this.portraitPaths;
-
-            if (paths == null) {
-                paths              = TblFile.parse(this.storage.readFile(PORTRAIT_PATHS_FILE));
-                this.portraitPaths = paths;
-            }
-
-            return paths;
-        }
-    }
-
-    /**
      * @return the one program of the iscript library
      */
     public @NotNull AnimationProgram getIscriptProgram() {
@@ -1055,27 +974,6 @@ public final class GameData implements AutoCloseable, SnapshotContributor {
         }
 
         return this.playerColorTables;
-    }
-
-    /**
-     * Reads the installed WPE bytes without renderer alpha replacement or player remapping.
-     *
-     * @param tileset the classic tileset index
-     * @return the {@code 1024} original palette bytes
-     * @throws IOException if the tileset or palette extent is invalid
-     */
-    public byte @NotNull [] loadTerrainPalette(int tileset) throws IOException {
-        if (tileset < 0 || tileset >= TILESET_NAMES.length) {
-            throw Exceptions.newIOException("Unsupported terrain palette index: {0}", tileset);
-        }
-
-        byte[] palette = this.storage.readFile("tileset/" + TILESET_NAMES[tileset] + ".wpe");
-
-        if (palette.length != TERRAIN_PALETTE_SIZE) {
-            throw Exceptions.newIOException("The terrain palette must hold {0} bytes, not {1}.", TERRAIN_PALETTE_SIZE, palette.length);
-        }
-
-        return palette;
     }
 
     /**
@@ -1499,80 +1397,6 @@ public final class GameData implements AutoCloseable, SnapshotContributor {
     }
 
     /**
-     * Loads the audited default SD status-button panel definition.
-     *
-     * @return the complete verified JSON resource, before node construction
-     * @throws IOException                   if the resource cannot be read
-     * @throws UnsupportedOperationException if the installed resource is unaudited
-     */
-    public byte @NotNull [] loadStatusButtonDefinition() throws IOException {
-        return AuditedResourceUtils.require(this.storage.readFile("SD/rez/statbtndefault.ui.json"),
-                                            "45d884ca0a1c62c563c9a8ae9baff532508a1237189467ae9deceead451dc855",
-                                            "Unaudited status-button definition");
-    }
-
-    /**
-     * Loads the SD status-button panel of replay playback, whose resource name has the {@code n} suffix.
-     *
-     * @return the complete verified JSON resource, before node construction
-     * @throws IOException                   if the resource cannot be read
-     * @throws UnsupportedOperationException if the installed resource is unaudited
-     */
-    public byte @NotNull [] loadReplayStatusButtonDefinition() throws IOException {
-        return AuditedResourceUtils.require(this.storage.readFile("SD/rez/statbtnn.ui.json"),
-                                            "8df31d833042d1bbd10570c034a23526e1e9bc570522698f7c1823bd1d0b8568",
-                                            "Unaudited replay status-button definition");
-    }
-
-    /**
-     * Loads the installed SD replay progress textures for all three console races.
-     * <p>
-     * Original resource identifiers {@code 23} and {@code 24} resolve to the full and empty bars. The installed DDS payloads replace the
-     * original PCX names. Loading the complete bundle does not select a console race or execute the host progress painter.
-     *
-     * @return full and empty DDS payloads in Zerg, Terran and Protoss order
-     * @throws IOException                   if an installed texture cannot be read
-     * @throws UnsupportedOperationException if a texture differs from the audited SD asset
-     */
-    public byte @NotNull [] @NotNull [] loadReplayProgressResources() throws IOException {
-        String[] consoleRaces = {"zerg", "terran", "protoss"};
-        String[] resourceNames = {"pbrfull", "pbrempt"};
-        String[] resourceDigests = {
-                "6d7f3464429d7744bb88475d65476dd0ee2dbad855d97b55e76c0a96953ab92c",
-                "c09418f1815c57116152007c7ed22fccb2bbfdf9b0e868d321a8dd4dcbbecbe2"
-        };
-        byte[][] resources = new byte[consoleRaces.length * resourceNames.length][];
-
-        for (int raceIndex = 0; raceIndex < consoleRaces.length; raceIndex++) {
-            for (int resourceIndex = 0; resourceIndex < resourceNames.length; resourceIndex++) {
-                String path = "SD/game/consoles/" + consoleRaces[raceIndex] + "/" + resourceNames[resourceIndex] + ".DDS";
-                byte[] contents = this.storage.readFile(path);
-                String actualDigest = DigestUtils.sha256Hex(contents);
-
-                if (!actualDigest.equals(resourceDigests[resourceIndex])) {
-                    throw Exceptions.newUnsupportedOperationException("Unaudited replay progress texture: {0}, {1}", path, actualDigest);
-                }
-
-                resources[raceIndex * resourceNames.length + resourceIndex] = contents;
-            }
-        }
-
-        return resources;
-    }
-
-    /**
-     * Loads the audited SD statistics panel definition.
-     *
-     * @return the complete verified JSON resource
-     * @throws IOException if the resource cannot be read
-     */
-    public byte @NotNull [] loadStatisticsPanelDefinition() throws IOException {
-        return AuditedResourceUtils.require(this.storage.readFile("SD/rez/statdata.ui.json"),
-                                            "91ab528ba760c255e970fe7b2e04c1ca311883ea6ee45c1f552492b7b9d93d09",
-                                            "Unaudited statistics-panel definition");
-    }
-
-    /**
      * Reads one of the two installed computer strategy bytecode resources.
      *
      * @param expansionScripts {@code true} to read {@code bwscript.bin} instead of {@code aiscript.bin}
@@ -1581,61 +1405,6 @@ public final class GameData implements AutoCloseable, SnapshotContributor {
      */
     public byte @NotNull [] readComputerScripts(boolean expansionScripts) throws IOException {
         return this.storage.readFile(expansionScripts ? "scripts/bwscript.bin" : "scripts/aiscript.bin");
-    }
-
-    /**
-     * Loads the twelve replay label values from the audited English resources.
-     * <p>
-     * Numeric identifiers use the one-based JSON lookup of the string table; named values come from the English
-     * {@code gluAll.json} dictionary. This bounded projection rejects different resource versions and does not infer the
-     * original client's selected locale.
-     *
-     * @return the byte strings for {@code 609}, {@code scoreTIME_s}, {@code 60C}, {@code gameSPEED}, seven speed names and {@code 60A}
-     * @throws IOException                   if either installed resource cannot be read
-     * @throws UnsupportedOperationException if a resource differs from the audited English asset
-     */
-    public byte @NotNull [] @NotNull [] loadReplayLabelsLocalization() throws IOException {
-        byte[] indexedContents = this.storage.readFile("locales/enUS/Assets/rez/stat_txt.json");
-        byte[] namedContents = this.storage.readFile("locales/enUS/Assets/rez/gluAll.json");
-        String indexedDigest = DigestUtils.sha256Hex(indexedContents);
-        String namedDigest = DigestUtils.sha256Hex(namedContents);
-
-        if (!indexedDigest.equals("94dd1c99158b2c11cb20758e7c09fa925a1ab936165b9517acdc8ff8d6e41713") ||
-            !namedDigest.equals("c7360bd51ec77fd297e2cc31d6434f731963ad6940adac70ed859323ce226d1f")) {
-            throw Exceptions.newUnsupportedOperationException("Unaudited English replay localization: {0}, {1}", indexedDigest, namedDigest);
-        }
-
-        String[] values = {"Replay Progress", "Elapsed Time: %s", "Seeking To: %s", "Speed:",
-                           "Slowest", "Slower", "Slow", "Normal", "Fast", "Faster", "Fastest", "Paused"};
-        byte[][] localizedText = new byte[values.length][];
-
-        for (int index = 0; index < values.length; index++) {
-            localizedText[index] = values[index].getBytes(StandardCharsets.US_ASCII);
-        }
-
-        return localizedText;
-    }
-
-    /**
-     * Loads the four initial replay label texts from the audited English RC3 dictionary. These are the resource values
-     * before the first replay label update.
-     *
-     * @return the texts for label identifiers {@code -45}, {@code -46}, {@code -47} and {@code -48}
-     * @throws IOException                   if the installed dictionary cannot be read
-     * @throws UnsupportedOperationException if the dictionary differs from the audited English asset
-     */
-    public byte @NotNull [] @NotNull [] loadReplayLabelInitialText() throws IOException {
-        AuditedResourceUtils.require(this.storage.readFile("locales/enUS/Assets/rez/RC3.json"),
-                                     "e640520a392c6c817d9258220b990dc7ff8cfd0c69424f912be1962a8f3d07f1",
-                                     "Unaudited English replay initial text");
-
-        byte[][] initialText = new byte[INITIAL_LABEL_COUNT][];
-
-        for (int index = 0; index < initialText.length; index++) {
-            initialText[index] = "<<PLACEHOLDER>>".getBytes(StandardCharsets.US_ASCII);
-        }
-
-        return initialText;
     }
 
     /**

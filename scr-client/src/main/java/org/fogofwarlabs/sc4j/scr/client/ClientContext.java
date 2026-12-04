@@ -627,7 +627,7 @@ public final class ClientContext implements AutoCloseable {
         PortraitTables tables = this.portraitTables;
 
         if (tables == null) {
-            tables              = PortraitTables.load(this.getGameData());
+            tables              = PortraitTables.load(this.getResources());
             this.portraitTables = tables;
         }
 

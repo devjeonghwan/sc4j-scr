@@ -56,6 +56,10 @@ public final class ScrMod implements Mod {
      * The setting naming the text language, such as {@code koKR}; its default follows the player's locale ({@link ModContext#getLocale}).
      */
     public static final @NotNull String LOCALE_SETTING = "locale";
+    /**
+     * The key of the text language setting ({@value #LOCALE_SETTING}) in the run's settings ({@link ModContext#getSettings}).
+     */
+    public static final @NotNull SettingKey<String> LOCALE_KEY = SettingKey.of(LOCALE_SETTING, String.class);
 
     /**
      * The only StarCraft: Remastered build the mod runs with.
@@ -63,7 +67,6 @@ public final class ScrMod implements Mod {
     public static final @NotNull String SUPPORTED_BUILD = "1.23.10.13515";
 
     private static final @NotNull SettingKey<Path> GAME_FOLDER_KEY = SettingKey.of(GAME_FOLDER_SETTING, Path.class);
-    private static final @NotNull SettingKey<String> LOCALE_KEY = SettingKey.of(LOCALE_SETTING, String.class);
     private static final @NotNull String BUILD_INFO_FILE = ".build.info";
 
     /**

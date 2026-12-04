@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingKey;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.fogofwarlabs.sc4j.manifest.validation.ValidationResult;
+import org.fogofwarlabs.sc4j.scr.ScrMod;
 import org.fogofwarlabs.sc4j.scr.client.configuration.OptionStore;
 import org.fogofwarlabs.sc4j.scr.client.configuration.ScrOptions;
 import org.jetbrains.annotations.NotNull;
@@ -21,9 +22,10 @@ import java.util.function.Supplier;
 
 /**
  * Keeps the menu choices of the run: the menus read and write the client's options ({@link ScrOptions}) and the run's engine settings (the
- * display's vertical sync and window mode) through their typed keys. The client applies a changed value through the listeners of the values,
- * and a chosen value the option held already through the application ({@link #setApplication}). It also holds the client's state that enables
- * an option's control and the latency of the running game, which is never kept in the options.
+ * display's vertical sync and window mode, and in a run of the mod its text language, {@link ScrMod#LOCALE_KEY}) through their typed keys. The
+ * client applies a changed value through the listeners of the values, and a chosen value the option held already through the application
+ * ({@link #setApplication}). It also holds the client's state that enables an option's control and the latency of the running game, which is
+ * never kept in the options.
  */
 public final class GlueSettings {
     /**
@@ -142,6 +144,16 @@ public final class GlueSettings {
     }
 
     /**
+     * Returns whether the options or the engine settings of the run have a setting of a key.
+     *
+     * @param key the key of the option or engine setting
+     * @return {@code true} if the options or the engine settings have a setting of the key, {@code false} otherwise
+     */
+    public boolean hasOption(@NotNull SettingKey<?> key) {
+        return this.findValues(key) != null;
+    }
+
+    /**
      * Sets the application of a chosen value that an option or engine setting held already: the client may run with another value, for example
      * one a launch option gave, and takes the chosen one through it.
      *
@@ -229,6 +241,22 @@ public final class GlueSettings {
      * @throws IllegalArgumentException if neither the options nor the engine settings have a setting of the key
      */
     private @NotNull SettingValues getValues(@NotNull SettingKey<?> key) {
+        SettingValues values = this.findValues(key);
+
+        if (values == null) {
+            throw Exceptions.newIllegalArgumentException("There is no option {0}.", key);
+        }
+
+        return values;
+    }
+
+    /**
+     * Finds the values that hold an option or engine setting.
+     *
+     * @param key the key of the option or engine setting
+     * @return the run's options if they have a setting of the key, else the run's engine settings if they have one, or {@code null} for neither
+     */
+    private @Nullable SettingValues findValues(@NotNull SettingKey<?> key) {
         SettingValues options = this.store.getOptions();
 
         if (options.getSchema().findDefinition(key) != null) {
@@ -237,10 +265,6 @@ public final class GlueSettings {
 
         SettingValues engineSettings = this.store.getEngineSettings();
 
-        if (engineSettings.getSchema().findDefinition(key) == null) {
-            throw Exceptions.newIllegalArgumentException("There is no option {0}.", key);
-        }
-
-        return engineSettings;
+        return engineSettings.getSchema().findDefinition(key) != null ? engineSettings : null;
     }
 }

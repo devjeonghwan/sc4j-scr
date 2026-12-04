@@ -54,7 +54,6 @@ final class ClientOptionsTest {
             "audio.set", "classic",
             "input.mouseConfine", false,
             "game.speed", "x2",
-            "game.locale", "koKR",
             "maps.compatibility", true
     );
 
@@ -398,7 +397,6 @@ final class ClientOptionsTest {
         Assertions.assertEquals(SoundPathResolver.AudioSet.CLASSIC, options.getAudioSet());
         Assertions.assertTrue(options.isNoGrab());
         Assertions.assertEquals(DOUBLE_SPEED_INDEX, options.getSpeedIndex());
-        Assertions.assertEquals("koKR", options.getLocale());
         Assertions.assertTrue(options.isMapCompatibility());
         Assertions.assertEquals(ClientOptions.DEFAULT_GAME_SPEED, options.getGameSpeed(), "an option without a saved value has its default");
     }
@@ -442,7 +440,7 @@ final class ClientOptionsTest {
         Assertions.assertEquals(HdRenderAssets.Quality.HD2, fromOptions.getSceneQuality());
         Assertions.assertEquals("Carbot", fromOptions.getHdSkin());
         Assertions.assertEquals(SoundPathResolver.AudioSet.CLASSIC, fromOptions.getAudioSet());
-        Assertions.assertEquals("koKR", fromOptions.getLocale());
+        Assertions.assertNull(fromOptions.getLocale(), "the locale comes from --locale only");
         Assertions.assertNull(fromOptions.getVsyncOverride());
         Assertions.assertNull(fromOptions.getFrameRateLimitOverride());
 
