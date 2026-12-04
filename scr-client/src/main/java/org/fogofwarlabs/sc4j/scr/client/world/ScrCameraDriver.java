@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.scr.client.world;
 import org.fogofwarlabs.sc4j.engine.client.camera.Camera;
 import org.fogofwarlabs.sc4j.engine.client.camera.CameraDriver;
 import org.fogofwarlabs.sc4j.engine.client.camera.CameraScroll;
+import org.fogofwarlabs.sc4j.engine.client.camera.scripted.CameraTargetScroll;
 import org.fogofwarlabs.sc4j.engine.client.camera.scripted.ScrollStepTable;
 import org.fogofwarlabs.sc4j.engine.client.camera.scripted.SteppedScrollRate;
 import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry;
@@ -11,13 +12,17 @@ import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Moves the game screen's camera by the native edge and key scroll, SC:R's {@link CameraDriver}: one step of the native scroll step table at every
- * interface tick ({@link #updateTick}) while scroll keys are held or the pointer rests in an edge zone of the game view, at the key and edge scroll
- * speeds of the options. The scroll moves the game screen's top-left corner in whole map pixels ({@link GameScreenCamera#ofPlayView}); the
- * edge zones lie in interface pixels at the game view's edges ({@link GameViewport#toInterfaceX}, {@link GameViewport#toEdgeInterfaceY}). The
- * scroll pauses while its {@link Host} says so, and runs on during a drag. The pointer and the keys come from the host (the system cursor inside
- * the window and the key states), not from the screen's pointer and key events, and the camera's zoom animates on the client's frame time
- * ({@link ClientCamera#advanceZoom}); the camera's slash commands are the client's.
+ * Moves the game screen's camera by the native edge and key scroll and the Center View scroll, SC:R's {@link CameraDriver}: one step of the native
+ * scroll step table at every interface tick ({@link #updateTick}) while scroll keys are held or the pointer rests in an edge zone of the game view,
+ * at the key and edge scroll speeds of the options. The scroll moves the game screen's top-left corner in whole map pixels
+ * ({@link GameScreenCamera#ofPlayView}); the edge zones lie in interface pixels at the game view's edges ({@link GameViewport#toInterfaceX},
+ * {@link GameViewport#toEdgeInterfaceY}). The scroll pauses while its {@link Host} says so, and runs on during a drag. The pointer and the keys
+ * come from the host (the system cursor inside the window and the key states), not from the screen's pointer and key events, and the camera's
+ * zoom animates on the client's frame time ({@link ClientCamera#advanceZoom}); the camera's slash commands are the client's.
+ * <p>
+ * A Center View scroll that a trigger starts ({@link #startCenterView}) moves the whole view toward its target instead
+ * ({@link GameScreenCamera#ofWholeView}), one step of the table's speed row {@value #CENTER_VIEW_SPEED} at every interface tick unless the host
+ * holds it ({@link Host#isCenterViewPaused}); the edge and key scroll pause until the trigger finishes it ({@link #finishCenterView}).
  */
 public final class ScrCameraDriver implements CameraDriver {
     /**
@@ -31,6 +36,14 @@ public final class ScrCameraDriver implements CameraDriver {
     private static final int EDGE_WIDTH = 2;
     private static final int KEY_DIRECTION_X_INDEX = 0;
     private static final int KEY_DIRECTION_Y_INDEX = 1;
+    /**
+     * The alignment of a Center View target in pixels.
+     */
+    private static final int CENTER_VIEW_ALIGNMENT = 8;
+    /**
+     * The step table row of a Center View scroll.
+     */
+    private static final int CENTER_VIEW_SPEED = 6;
 
     /**
      * The game state that the native scroll reads.
@@ -46,6 +59,12 @@ public final class ScrCameraDriver implements CameraDriver {
          *         otherwise
          */
         boolean isScrollPaused();
+
+        /**
+         * @return {@code true} if the Center View scroll holds its steps, for example while a popup holds a live single-player game, {@code false}
+         *         otherwise
+         */
+        boolean isCenterViewPaused();
 
         /**
          * @return the window column of the pointer the scroll reads, {@link #NO_POINTER} without pointer in the window
@@ -79,6 +98,7 @@ public final class ScrCameraDriver implements CameraDriver {
 
     private final @NotNull SteppedScrollRate rate;
     private final @NotNull CameraScroll scroll;
+    private final @NotNull CameraTargetScroll centerView;
 
     /**
      * Creates a {@link ScrCameraDriver} instance with no scroll running.
@@ -86,13 +106,15 @@ public final class ScrCameraDriver implements CameraDriver {
      * @param viewport the client's screen geometry
      * @param steps    the native scroll step table
      * @param host     the game state the scroll reads
+     * @throws IllegalArgumentException if the step table has no speed row {@value #CENTER_VIEW_SPEED}
      */
     public ScrCameraDriver(@NotNull GameViewport viewport, @NotNull ScrollStepTable steps, @NotNull Host host) {
         this.viewport = viewport;
         this.host     = host;
 
-        this.rate   = new SteppedScrollRate(steps);
-        this.scroll = new CameraScroll(EDGE_WIDTH, this.rate);
+        this.rate       = new SteppedScrollRate(steps);
+        this.scroll     = new CameraScroll(EDGE_WIDTH, this.rate);
+        this.centerView = new CameraTargetScroll(CENTER_VIEW_ALIGNMENT, CENTER_VIEW_SPEED, steps);
     }
 
     /**
@@ -119,6 +141,13 @@ public final class ScrCameraDriver implements CameraDriver {
         return this.scroll.getEdgeY();
     }
 
+    /**
+     * @return {@code true} if a Center View scroll runs until the trigger finishes it, {@code false} otherwise
+     */
+    public boolean isCenterViewActive() {
+        return this.centerView.isActive();
+    }
+
 
     /**
      * Uses no key event: the scroll reads the held keys from the host at every interface tick.
@@ -132,8 +161,9 @@ public final class ScrCameraDriver implements CameraDriver {
     }
 
     /**
-     * Moves the camera one native scroll step: by the held scroll keys, else toward the edge zone the host's pointer rests in while the camera can
-     * still move that way. While the host pauses the scroll, the edge direction clears and the camera stays.
+     * Moves the camera one step of the scroll that runs: a Center View scroll moves the whole view one step toward its target unless the host
+     * holds it, while the edge direction clears. Otherwise the native scroll moves it by the held scroll keys, else toward the edge zone the host's
+     * pointer rests in while the camera can still move that way; while the host pauses the scroll, the edge direction clears and the camera stays.
      *
      * @param pointerX the window column of the screen's pointer; the scroll reads the host's pointer instead
      * @param pointerY the window row of the screen's pointer
@@ -141,6 +171,16 @@ public final class ScrCameraDriver implements CameraDriver {
      */
     @Override
     public void updateTick(float pointerX, float pointerY, boolean dragging) {
+        if (this.centerView.isActive()) {
+            this.scroll.clearEdge();
+
+            if (!this.host.isCenterViewPaused()) {
+                this.centerView.tick(GameScreenCamera.ofWholeView(this.host.getClientCamera(), this.viewport));
+            }
+
+            return;
+        }
+
         if (this.host.isScrollPaused()) {
             this.scroll.clearEdge();
 
@@ -187,9 +227,30 @@ public final class ScrCameraDriver implements CameraDriver {
     }
 
     /**
-     * Starts over for a new game: no acceleration, no key scroll pending, no edge direction.
+     * Starts a Center View scroll toward a target, aligned down to {@value #CENTER_VIEW_ALIGNMENT} pixels; the arrival callback of a scroll still
+     * pending runs first.
+     *
+     * @param x       the map x of the whole view's left edge at the target
+     * @param y       the map y of the whole view's top edge at the target
+     * @param arrival what runs once the view reaches the target or stops moving
+     */
+    public void startCenterView(int x, int y, @NotNull Runnable arrival) {
+        this.centerView.start(x, y, arrival);
+    }
+
+    /**
+     * Finishes the Center View scroll: the edge and key scroll run again.
+     */
+    public void finishCenterView() {
+        this.centerView.finish();
+    }
+
+    /**
+     * Starts over for a new game: no Center View scroll and no arrival callback of the previous game, no acceleration, no key scroll pending, no
+     * edge direction.
      */
     public void reset() {
+        this.centerView.reset();
         this.scroll.reset();
     }
 }

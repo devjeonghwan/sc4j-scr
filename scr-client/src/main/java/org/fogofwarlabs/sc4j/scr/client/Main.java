@@ -15,8 +15,7 @@ import org.fogofwarlabs.sc4j.engine.mod.ModRun;
 import org.fogofwarlabs.sc4j.engine.client.audio.MasterFade;
 import org.fogofwarlabs.sc4j.engine.client.audio.PlayingSound;
 import org.fogofwarlabs.sc4j.engine.client.camera.ViewJumps;
-import org.fogofwarlabs.sc4j.engine.client.camera.scripted.CameraTargetScroll;
-import org.fogofwarlabs.sc4j.engine.client.camera.scripted.ScrollStepTable;
+import org.fogofwarlabs.sc4j.engine.client.camera.ViewTransform;
 import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommand;
 import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry;
 import org.fogofwarlabs.sc4j.engine.client.cursor.CursorContext;
@@ -172,6 +171,7 @@ import java.util.List;
 import java.util.function.BooleanSupplier;
 import java.util.function.IntBinaryOperator;
 import java.util.function.IntPredicate;
+import java.util.function.IntUnaryOperator;
 
 /**
  * Runs the development client, its menus, rendering resources, game sessions and replay controls.
@@ -445,7 +445,10 @@ public final class Main {
     private static final int UPLOAD_WINDOW_WIDTH = 1;
     private static final int UPLOAD_WINDOW_HEIGHT = 1;
 
-    private static final double MAXIMUM_INPUT_DELTA_SECONDS = 0.1;
+    /**
+     * The longest elapsed time in milliseconds one pass measures from the scene time; a longer pause between passes counts as this.
+     */
+    private static final long MAXIMUM_PASS_MILLISECONDS = 100;
     /**
      * The most interface ticks one pass runs; a longer pause between passes drops the remaining ticks.
      */
@@ -454,7 +457,6 @@ public final class Main {
      * The colour target of the window's target, which holds the drawn frame.
      */
     private static final int WINDOW_COLOR_TARGET = 0;
-    private static final double NANOSECONDS_PER_SECOND = 1_000_000_000.0;
     private static final int LAUNCH_COMMAND_READY_FRAME = 5;
 
     private static final int TEXT_PROBE_LINE_FEED = 0x0A;
@@ -555,14 +557,6 @@ public final class Main {
     private static final int LATENCY_NOTICE_LATENCY_INDEX = 1;
     private static final int START_SCREEN_X_INDEX = 0;
     private static final int START_SCREEN_Y_INDEX = 1;
-    /**
-     * The alignment of a center view target in pixels.
-     */
-    private static final int CENTER_VIEW_ALIGNMENT = 8;
-    /**
-     * The step table row of a center view scroll.
-     */
-    private static final int CENTER_VIEW_SPEED = 6;
     /**
      * The number of camera slots (F2, F3, F4).
      */
@@ -924,10 +918,13 @@ public final class Main {
     private @Nullable WorldRenderer renderer;
 
     /**
-     * The frames the frame loop has drawn, and the host time of the previous frame's input update in seconds.
+     * The frames the frame loop has drawn, the scene time of the previous pass in milliseconds, which the next pass measures its elapsed time
+     * from, and whether a replay load or a loading step of the last pass ran after its scene time was taken, so the next pass measures from its
+     * own scene time.
      */
     private int renderedFrames;
-    private double previousFrameTime;
+    private long previousPassTime;
+    private boolean passClockStale;
 
     private @Nullable String statusMessage;
     private long statusDeadline;
@@ -1190,7 +1187,10 @@ public final class Main {
     private int fullscreenMode;
     private int appliedGamma;
 
-    private final @NotNull ScrCameraDriver cameraDriver;
+    /**
+     * The camera driver of the game screen, which also steps the Center View scroll of the triggers.
+     */
+    final @NotNull ScrCameraDriver cameraDriver;
 
     private @NotNull PointerMode pointerMode;
     /**
@@ -1213,8 +1213,6 @@ public final class Main {
      * The native key states of the virtual keys, which the recorder of the client-wide input writes ({@link #recordInput}).
      */
     private final byte @NotNull [] keyStates;
-
-    final @NotNull CameraTargetScroll centerViewScroll;
 
     /**
      * The textures of the drawn screen overlay and of the console dialog pictures ({@link #drawScreenOverlay}), and the palette of this frame.
@@ -1397,8 +1395,9 @@ public final class Main {
 
         this.renderer = null;
 
-        this.renderedFrames    = 0;
-        this.previousFrameTime = 0;
+        this.renderedFrames   = 0;
+        this.previousPassTime = 0;
+        this.passClockStale   = false;
 
         this.statusMessage  = null;
         this.statusDeadline = 0;
@@ -1537,9 +1536,7 @@ public final class Main {
         this.fullscreenMode = GraphicsSettings.WINDOWED_FULLSCREEN;
         this.appliedGamma   = GraphicsSettings.DEFAULT_GAMMA;
 
-        ScrollStepTable scrollSteps = new ScrScrollStepTable(this::readLocalInterface);
-
-        this.cameraDriver = new ScrCameraDriver(this.gameViewport, scrollSteps, this.createCameraDriverHost());
+        this.cameraDriver = new ScrCameraDriver(this.gameViewport, new ScrScrollStepTable(this::readLocalInterface), this.createCameraDriverHost());
 
         this.pointerMode   = PointerMode.NORMAL;
         this.pointerClip   = null;
@@ -1549,8 +1546,6 @@ public final class Main {
         this.appliedEffectsGain = -1;
 
         this.keyStates = new byte[LocalKeyStates.SIZE];
-
-        this.centerViewScroll = new CameraTargetScroll(CENTER_VIEW_ALIGNMENT, CENTER_VIEW_SPEED, scrollSteps);
 
         this.screenOverlay       = new ScreenOverlayTexture(PaletteAnimation.COLOR_COUNT);
         this.consoleSurfaces     = new ScreenOverlayTexture(PaletteAnimation.COLOR_COUNT);
@@ -1931,15 +1926,24 @@ public final class Main {
             }
 
             /**
-             * @return {@code true} if the scroll pauses: no console layout, a popup over a live game, a center view scroll or a confined pointer,
-             *         {@code false} otherwise
+             * @return {@code true} if the scroll pauses: no console layout, a popup over a live game or a confined pointer, {@code false}
+             *         otherwise
              */
             @Override
             public boolean isScrollPaused() {
                 ConsoleLayout layout = Main.this.consoleView == null ? null : Main.this.consoleView.getLayout();
 
                 return layout == null || Main.this.requireSession().isLive() && Main.this.isGamePopupOpen() ||
-                       Main.this.centerViewScroll.isActive() || Main.this.gameClientState.isPointerConfined();
+                       Main.this.gameClientState.isPointerConfined();
+            }
+
+            /**
+             * @return {@code true} if a game popup or the glue options popup holds a live single-player game ({@link #isSinglePlayerPaused}),
+             *         {@code false} otherwise
+             */
+            @Override
+            public boolean isCenterViewPaused() {
+                return Main.this.isSinglePlayerPaused();
             }
 
             /**
@@ -2364,8 +2368,8 @@ public final class Main {
 
         LOGGER.debug("GRAPHICS: " + device.getCapabilities().getDescription());
 
-        this.renderedFrames    = 0;
-        this.previousFrameTime = this.getHostSeconds();
+        this.renderedFrames   = 0;
+        this.previousPassTime = client.getTime();
     }
 
     /**
@@ -2379,7 +2383,7 @@ public final class Main {
      * @throws IOException if the loading caption cannot be drawn or a bounded replay load fails
      */
     void update(long time) throws IOException {
-        this.runPass();
+        this.runPass(time);
 
         if (this.framePlan == FramePlan.NEXT_PASS) {
             this.requireSceneClient().skipFrame();
@@ -2389,11 +2393,15 @@ public final class Main {
     }
 
     /**
-     * Runs one pass of the client: input, loading and simulation, and chooses what the frame shows ({@link #framePlan}).
+     * Runs one pass of the client: input, loading and simulation, and chooses what the frame shows ({@link #framePlan}). The input update and the
+     * simulation take the scene time since the previous pass, at most {@link #MAXIMUM_PASS_MILLISECONDS}. A replay load or a loading step runs
+     * after the scene time of its pass was taken, so neither that pass nor the next one takes time: the next pass restarts the pass clock at its
+     * own scene time, as it restamps the interface clock of a game the load started.
      *
+     * @param time the scene time in milliseconds
      * @throws IOException if the loading caption cannot be drawn or a bounded replay load fails
      */
-    private void runPass() throws IOException {
+    private void runPass(long time) throws IOException {
         if (this.frameTiming != null && !this.presentSkipped) {
             this.frameTiming.beginFrame();
         }
@@ -2406,7 +2414,12 @@ public final class Main {
             started.stampInterfaceClock();
         }
 
+        if (this.passClockStale) {
+            this.previousPassTime = time;
+        }
+
         this.interfaceClockStale = false;
+        this.passClockStale      = false;
 
         this.interfaceTicksDue = this.session == null
                                  ? 0
@@ -2446,6 +2459,7 @@ public final class Main {
             this.loadReplay(replayPath);
 
             this.interfaceClockStale = true;
+            this.passClockStale      = true;
 
             if (this.options.getSeekFrame() >= 0 && this.session != null && this.requireSession().isPlaybackRequested()) {
                 this.playback.requestSeek(this.options.getSeekFrame());
@@ -2456,22 +2470,20 @@ public final class Main {
                 this.playing                  = true;
                 this.automaticPlaybackStarted = true;
             }
-
-            this.previousFrameTime = this.getHostSeconds();
         }
 
         if (this.advanceLoading()) {
-            this.framePlan         = FramePlan.LOADING;
-            this.previousFrameTime = this.getHostSeconds();
+            this.framePlan      = FramePlan.LOADING;
+            this.passClockStale = true;
 
             return;
         }
 
-        double currentTime = this.getHostSeconds();
+        long elapsed = this.passClockStale ? 0 : Math.min(time - this.previousPassTime, MAXIMUM_PASS_MILLISECONDS);
         long updateStart = System.nanoTime();
 
         this.debugPanel.recordFrame(updateStart);
-        this.updateInput(Math.min(currentTime - this.previousFrameTime, MAXIMUM_INPUT_DELTA_SECONDS));
+        this.updateInput(elapsed);
         this.updateSound();
         this.updatePointerSpeed();
         this.debugPanel.recordUpdate(System.nanoTime() - updateStart);
@@ -2480,7 +2492,7 @@ public final class Main {
             this.frameTiming.mark(FramePhaseUtils.INPUT_AND_SIMULATION);
         }
 
-        this.previousFrameTime = currentTime;
+        this.previousPassTime = time;
 
         ClientSession pacedSession = this.session;
 
@@ -3432,24 +3444,30 @@ public final class Main {
         }
     }
 
-    private void updateInput(double elapsedSeconds) {
+    /**
+     * Updates the running game's camera, the screen's parts and the playback for the elapsed time of the pass.
+     *
+     * @param elapsedMilliseconds the scene time since the previous pass
+     */
+    private void updateInput(long elapsedMilliseconds) {
         if (this.session == null) {
             return;
         }
 
+        double elapsedSeconds = elapsedMilliseconds / (double) MILLISECONDS_PER_SECOND;
         ClientCamera camera = this.requireSession().getCamera();
         GameScreen screen = this.getGameScreen();
 
-        // The client's animated zoom (wheel zoom, /zoom) advances on real time before the scroll reads the camera.
+        // The client's animated zoom (wheel zoom, /zoom) advances on the scene time before the scroll reads the camera.
         camera.advanceZoom(elapsedSeconds);
 
         float startX = camera.getX();
         float startY = camera.getY();
 
-        // The screen's parts move the camera by the native scroll once per interface tick. Before the screen is built, the driver takes the native
-        // scroll steps alone; it reads the host's pointer and keys.
+        // The screen's parts move the camera by the native scroll and the Center View scroll once per interface tick. Before the screen is built,
+        // the driver takes the steps alone; the native scroll reads the host's pointer and keys.
         if (screen != null) {
-            screen.updateParts(Math.round(elapsedSeconds * MILLISECONDS_PER_SECOND), this.interfaceTicksDue);
+            screen.updateParts(elapsedMilliseconds, this.interfaceTicksDue);
         } else {
             for (int tick = 0; tick < this.interfaceTicksDue; tick++) {
                 this.cameraDriver.updateTick(ScrCameraDriver.NO_POINTER, ScrCameraDriver.NO_POINTER, false);
@@ -3465,11 +3483,11 @@ public final class Main {
                                " view " + this.viewWidth + "x" + this.viewHeight);
         }
 
-        this.advancePlayback(elapsedSeconds);
+        this.advancePlayback(elapsedMilliseconds);
         this.showPauseNotices();
     }
 
-    private void advancePlayback(double elapsedSeconds) {
+    private void advancePlayback(long elapsedMilliseconds) {
         if (this.sessionEndsWithNotice && !this.glueState.isPopupOpen()) {
             // The fatal notice of a stopped network game or of an EUD failure closed: the session ends.
             this.sessionEndsWithNotice = false;
@@ -3560,10 +3578,6 @@ public final class Main {
             this.renderer.setPaletteColors(cycledPalette);
         }
 
-        for (int tick = 0; tick < this.interfaceTicksDue && this.centerViewScroll.isActive() && !this.isSinglePlayerPaused(); tick++) {
-            this.tickCenterView();
-        }
-
         this.playback.setPacer(this.requireSession().getPacer());
 
         long seekTarget = this.playback.getSeekTarget();
@@ -3598,7 +3612,7 @@ public final class Main {
         boolean replayPopupOpen = !this.requireSession().isLive() && (this.isGamePopupOpen() || this.isGluePopupOverGame());
 
         if (!this.playing && !this.requireSession().isLive() && !replayPopupOpen) {
-            this.runPausedReplayLoops(elapsedSeconds);
+            this.runPausedReplayLoops(elapsedMilliseconds);
 
             return;
         }
@@ -3621,9 +3635,9 @@ public final class Main {
         } else if (unlimited) {
             this.runUnpacedFrames(false, deadline);
         } else if (live) {
-            this.runLiveFrames(elapsedSeconds, deadline);
+            this.runLiveFrames(elapsedMilliseconds, deadline);
         } else {
-            this.runPacedFrames(elapsedSeconds, deadline);
+            this.runPacedFrames(elapsedMilliseconds, deadline);
         }
     }
 
@@ -3632,14 +3646,14 @@ public final class Main {
      * each with its presentation ({@link #runPacedFrame}), until the pacer has run the due frames, a frame cannot run or the playback budget is
      * spent (after at least one frame).
      *
-     * @param elapsedSeconds the host time since the previous update
-     * @param deadline       the host time in nanoseconds when the playback budget is spent
+     * @param elapsedMilliseconds the scene time since the previous pass
+     * @param deadline            the host time in nanoseconds when the playback budget is spent
      */
-    private void runPacedFrames(double elapsedSeconds, long deadline) {
+    private void runPacedFrames(long elapsedMilliseconds, long deadline) {
         this.pacedFrames = 0;
         this.pacedResult = FRAME_RAN;
 
-        this.playback.runDueFrames(elapsedSeconds, this.requireSession().getFrameDuration(), () -> this.runPacedFrame(true, deadline));
+        this.playback.runDueFrames(elapsedMilliseconds, this.requireSession().getFrameDuration(), () -> this.runPacedFrame(true, deadline));
 
         if (this.pacedResult == FRAME_WAITING) {
             this.playback.resetClock();
@@ -3652,14 +3666,14 @@ public final class Main {
      * the time of itself and of the later due frames, so the game catches up once the turn arrived; a spent playback budget keeps the time of the
      * frames it did not run.
      *
-     * @param elapsedSeconds the host time since the previous update
-     * @param deadline       the host time in nanoseconds when the playback budget is spent
+     * @param elapsedMilliseconds the scene time since the previous pass
+     * @param deadline            the host time in nanoseconds when the playback budget is spent
      */
-    private void runLiveFrames(double elapsedSeconds, long deadline) {
+    private void runLiveFrames(long elapsedMilliseconds, long deadline) {
         this.pacedFrames = 0;
         this.pacedResult = FRAME_RAN;
 
-        this.playback.runLiveFrames(elapsedSeconds, this.requireSession().getFrameDuration(), this.requireSession().getLiveLagLimit(),
+        this.playback.runLiveFrames(elapsedMilliseconds, this.requireSession().getFrameDuration(), this.requireSession().getLiveLagLimit(),
                                     () -> this.runPacedFrame(true, deadline));
     }
 
@@ -3836,9 +3850,9 @@ public final class Main {
      * so a loop that continued the playback ends the update; the gate also stops it once the playback budget is spent. Unpaced playback runs one
      * loop per update.
      *
-     * @param elapsedSeconds the host time since the previous update
+     * @param elapsedMilliseconds the scene time since the previous pass
      */
-    private void runPausedReplayLoops(double elapsedSeconds) {
+    private void runPausedReplayLoops(long elapsedMilliseconds) {
         if (!this.requireSession().hasFrameTiming()) {
             this.playback.resetClock();
 
@@ -3853,7 +3867,7 @@ public final class Main {
             return System.nanoTime() < deadline;
         };
 
-        this.playback.runPausedLoops(elapsedSeconds, current.getFrameDuration(), elapsed -> current.updatePausedReplay(elapsed, tickGate));
+        this.playback.runPausedLoops(elapsedMilliseconds, current.getFrameDuration(), elapsed -> current.updatePausedReplay(elapsed, tickGate));
     }
 
     /**
@@ -4004,11 +4018,17 @@ public final class Main {
             }
 
             GameMap map = loadedSession.getView().getMap();
+            IntUnaryOperator tileIdentifiers = loadedSession.getView().createTileReader();
+            int[] tiles = new int[map.getWidth() * map.getHeight()];
+
+            for (int tileIndex = 0; tileIndex < tiles.length; tileIndex++) {
+                tiles[tileIndex] = tileIdentifiers.applyAsInt(tileIndex);
+            }
 
             loadedRenderer = new WorldRenderer(this.requireHostWindow().getGraphicsDevice());
             loadedRenderer.loadMap(this.requireClientContext().getResources(),
                                    loadedSession.getGameData().getGameDefinition().getContentDefinition(),
-                                   map.getTileset(), map.getWidth(), map.getHeight(), map.copyTileIdentifiersForRendering());
+                                   map.getTileset(), map.getWidth(), map.getHeight(), tiles);
 
             int loadedFrameCount = 0;
 
@@ -4429,6 +4449,8 @@ public final class Main {
         this.updateViewSize();
 
         ClientCamera camera = this.session == null ? null : this.requireSession().getCamera();
+        // The frame and the world draw on the view transform of the client camera: its screen area, position and zoom after the viewport update.
+        ViewTransform viewport = camera == null ? null : camera.getCamera().getTransform();
         HdRenderAssets.Quality quality = this.worldSkin.getQuality();
 
         this.requireRenderer().setRenderScaleLimit(quality == null ? 1 : quality.getScale());
@@ -4437,16 +4459,15 @@ public final class Main {
         this.updateGameViewport();
         this.renderer.beginFrame(this.framebufferWidth, this.framebufferHeight,
                                  this.gameViewport.getWindowWidth(), this.gameViewport.getWindowHeight(),
-                                 camera == null ? 0 : camera.getX(), camera == null ? 0 : camera.getY(), camera == null ? 1 : camera.getZoom());
+                                 viewport == null ? 0 : viewport.getCameraX(), viewport == null ? 0 : viewport.getCameraY(),
+                                 viewport == null ? 1 : viewport.getZoom());
 
         if (camera != null && loadingMessage == null) {
             ChkUnit selectedUnit = this.requireSession().getSelectedPlacement();
             SceneRenderer scene = this.getSceneRenderer();
 
             try {
-                this.worldPass.draw(scene, this.renderer,
-                                    Math.max(1, this.gameViewport.getWindowWidth()), Math.max(1, this.gameViewport.getWindowHeight()),
-                                    camera.getX(), camera.getY(), camera.getZoom());
+                this.worldPass.draw(scene, this.renderer, camera.getCamera().getTransform());
             } catch (IOException exception) {
                 this.setAssetWarning("World: " + exception.getMessage());
             }
@@ -4882,20 +4903,14 @@ public final class Main {
     }
 
     /**
-     * @return the monotonic host time in seconds that the input updates measure their elapsed time with
-     */
-    private double getHostSeconds() {
-        return System.nanoTime() / NANOSECONDS_PER_SECOND;
-    }
-
-    /**
      * Opens the HD scene of the selected quality for the session's map, loading the quality's image set first when it is not loaded, and queues
-     * the preload of its terrain ({@link HdTerrainLoadTask}).
+     * the preload of its terrain ({@link HdTerrainLoadTask}), which reads the tiles of the game's terrain ({@link ScrGameView#createTileReader}).
      *
      * @throws IOException if the HD images or the tileset's HD assets are unavailable
      */
     private void openHdScene() throws IOException {
-        GameMap map = this.requireSession().getView().getMap();
+        ScrGameView view = this.requireSession().getView();
+        IntUnaryOperator tileIdentifiers = view.createTileReader();
         HdImageSet images = this.ensureImageSet();
 
         if (images == null) {
@@ -4903,8 +4918,9 @@ public final class Main {
         }
 
         // Images missing from the preload (a failed read) stream in; screenshot runs wait for every image so that the captured frame is complete.
-        HdSceneRenderer scene = this.worldSkin.openHdScene(this.requireRenderer(), this.requireClientContext().getHdTilesetAssets(map.getTileset()),
-                                                           images, map, this.options.isHdLighting(), this.options.getScreenshotPath() == null);
+        HdSceneRenderer scene = this.worldSkin.openHdScene(this.requireRenderer(),
+                                                           this.requireClientContext().getHdTilesetAssets(view.getMap().getTileset()), images,
+                                                           tileIdentifiers, this.options.isHdLighting(), this.options.getScreenshotPath() == null);
 
         this.loading.enqueue(new HdTerrainLoadTask(this.worldSkin, scene));
     }
@@ -6766,10 +6782,6 @@ public final class Main {
         }
     }
 
-    private void tickCenterView() {
-        this.centerViewScroll.tick(GameScreenCamera.ofWholeView(this.requireSession().getCamera(), this.gameViewport));
-    }
-
     /**
      * Submits one effect per minimap ping that the loops since the last presented loop executed ({@link ClientSession#takeMinimapPings()},
      * {@link #presentMinimapPing}).
@@ -6872,7 +6884,7 @@ public final class Main {
                     int y = view.calculateScrollTargetY(second, map.getHeight() * TerrainTileset.TILE_SIZE);
                     ClientSession live = this.requireSession();
 
-                    this.centerViewScroll.start(x, y, live::completeCenterView);
+                    this.cameraDriver.startCenterView(x, y, live::completeCenterView);
                 } else {
                     ClientCamera camera = this.requireSession().getCamera();
                     float offset = ((this.gameViewport.getGameLeft() + this.gameViewport.getGameRight()) / CENTER_DIVISOR -
@@ -6881,7 +6893,7 @@ public final class Main {
                     camera.centerOn(first - offset, second);
                 }
             }
-            case TriggerEvents.CENTER_VIEW_FINISH -> this.centerViewScroll.finish();
+            case TriggerEvents.CENTER_VIEW_FINISH -> this.cameraDriver.finishCenterView();
             case TriggerEvents.MINIMAP_PING -> {
                 if (this.consoleView != null) {
                     this.consoleView.addMinimapPing(first, second, ConsoleView.ALERT_PING_COLOR, false);
@@ -8379,11 +8391,10 @@ public final class Main {
      * of the previous game (a scroll, a timer, a mode, a menu) carries into the next.
      */
     private void resetGameInterfaceState() {
-        // The Center View scroll belongs to the game's interface: a scroll still active when the previous game ended (its arrival callback bound to
-        // that game) must not carry into this one and block the scroll tick.
-        this.centerViewScroll.reset();
         this.transmissionTimer.cancel();
 
+        // The Center View scroll belongs to the game's interface: a scroll still active when the previous game ended (its arrival callback bound to
+        // that game) must not carry into this one and block the scroll tick.
         this.cameraDriver.reset();
 
         this.unitSpeech       = null;

@@ -253,15 +253,6 @@ public final class GameMap implements SightGrid {
     }
 
     /**
-     * Copies the tile identifiers as the initial terrain image for renderer upload.
-     *
-     * @return an independent copy of the tile identifiers
-     */
-    public int @NotNull [] copyTileIdentifiersForRendering() {
-        return this.tileIdentifiers.clone();
-    }
-
-    /**
      * @return {@code true} if terrain overlays have been initialized, {@code false} otherwise
      */
     public boolean hasOverlayTiles() {

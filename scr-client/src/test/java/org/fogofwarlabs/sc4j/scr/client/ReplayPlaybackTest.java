@@ -21,16 +21,16 @@ final class ReplayPlaybackTest {
      */
     private static final int FASTEST_FRAME_DURATION = 42;
     /**
-     * Host times: one Fastest frame, slightly less than one, and one millisecond.
+     * Client times in milliseconds: one Fastest frame, slightly less than one, and one millisecond.
      */
-    private static final double FRAME_SECONDS = 0.042;
-    private static final double SHORT_FRAME_SECONDS = 0.041;
-    private static final double MILLISECOND_SECONDS = 0.001;
+    private static final long FRAME_MILLISECONDS = 42;
+    private static final long SHORT_FRAME_MILLISECONDS = 41;
+    private static final long ONE_MILLISECOND = 1;
     /**
-     * Host times at a quarter speed: a part of a frame, and the rest that completes it.
+     * Client times in milliseconds at a quarter speed: a part of a frame, and the rest that completes it.
      */
-    private static final double QUARTER_SPEED_PART_SECONDS = 0.100;
-    private static final double QUARTER_SPEED_REST_SECONDS = 0.068;
+    private static final long QUARTER_SPEED_PART_MILLISECONDS = 100;
+    private static final long QUARTER_SPEED_REST_MILLISECONDS = 68;
     /**
      * The frames one Fastest frame time holds at double speed and at the largest factor.
      */
@@ -73,9 +73,9 @@ final class ReplayPlaybackTest {
      */
     private static final int SHORT_LIVE_FRAME_DURATION = 1;
     private static final int FASTEST_LAG_LIMIT = 126;
-    private static final double SLOW_PASS_SECONDS = 0.020;
+    private static final long SLOW_PASS_MILLISECONDS = 20;
     private static final int SLOW_PASS_FRAMES = 20;
-    private static final double LATE_PASS_SECONDS = 0.200;
+    private static final long LATE_PASS_MILLISECONDS = 200;
     /**
      * The most live frames one pass runs.
      */
@@ -83,15 +83,15 @@ final class ReplayPlaybackTest {
     /**
      * Live passes at Fastest: one that owes two frames, one that owes three within the lag limit, and one beyond it.
      */
-    private static final double TWO_FRAME_PASS_SECONDS = 0.100;
-    private static final double THREE_FRAME_PASS_SECONDS = 0.150;
-    private static final double LAGGING_PASS_SECONDS = 0.170;
+    private static final long TWO_FRAME_PASS_MILLISECONDS = 100;
+    private static final long THREE_FRAME_PASS_MILLISECONDS = 150;
+    private static final long LAGGING_PASS_MILLISECONDS = 170;
     private static final int TWO_FRAMES = 2;
     private static final int THREE_FRAMES = 3;
     /**
      * A pass shorter than a Fastest frame.
      */
-    private static final double SHORT_PASS_SECONDS = 0.010;
+    private static final long SHORT_PASS_MILLISECONDS = 10;
     /**
      * A live game drawn every 16 ms for a second, whose turns stop after frame 5 from 200 ms to 300 ms, shorter than the lag limit.
      */
@@ -100,7 +100,6 @@ final class ReplayPlaybackTest {
     private static final int WAIT_START_MILLISECONDS = 200;
     private static final int WAIT_END_MILLISECONDS = 300;
     private static final int FRAMES_BEFORE_WAIT = 5;
-    private static final double MILLISECONDS_PER_SECOND = 1000;
 
     /**
      * Creates a playback whose frames run on the pacer of a replay player.
@@ -133,37 +132,37 @@ final class ReplayPlaybackTest {
     }
 
     @Test
-    void run_due_frames_should_pace_host_time_at_selected_speed_through_the_player_pacer() {
+    void run_due_frames_should_pace_client_time_at_selected_speed_through_the_player_pacer() {
         ReplayPlayback playback = createPaced(ReplayPlayback.getNormalSpeedIndex());
 
-        Assertions.assertEquals(1, playback.runDueFrames(FRAME_SECONDS, FASTEST_FRAME_DURATION, () -> true));
-        Assertions.assertEquals(0, playback.runDueFrames(SHORT_FRAME_SECONDS, FASTEST_FRAME_DURATION, () -> true));
-        Assertions.assertEquals(1, playback.runDueFrames(MILLISECOND_SECONDS, FASTEST_FRAME_DURATION, () -> true));
+        Assertions.assertEquals(1, playback.runDueFrames(FRAME_MILLISECONDS, FASTEST_FRAME_DURATION, () -> true));
+        Assertions.assertEquals(0, playback.runDueFrames(SHORT_FRAME_MILLISECONDS, FASTEST_FRAME_DURATION, () -> true));
+        Assertions.assertEquals(1, playback.runDueFrames(ONE_MILLISECOND, FASTEST_FRAME_DURATION, () -> true));
 
         playback.increaseSpeed();
 
         Assertions.assertEquals("x2", playback.getSpeedLabel());
-        Assertions.assertEquals(DOUBLE_SPEED_FRAMES, playback.runDueFrames(FRAME_SECONDS, FASTEST_FRAME_DURATION, () -> true));
+        Assertions.assertEquals(DOUBLE_SPEED_FRAMES, playback.runDueFrames(FRAME_MILLISECONDS, FASTEST_FRAME_DURATION, () -> true));
 
         playback.increaseSpeed();
         playback.increaseSpeed();
         playback.increaseSpeed();
 
-        Assertions.assertEquals(LARGEST_FACTOR_FRAMES, playback.runDueFrames(FRAME_SECONDS, FASTEST_FRAME_DURATION, () -> true));
+        Assertions.assertEquals(LARGEST_FACTOR_FRAMES, playback.runDueFrames(FRAME_MILLISECONDS, FASTEST_FRAME_DURATION, () -> true));
 
         playback.increaseSpeed();
         playback.increaseSpeed();
 
         Assertions.assertTrue(playback.isUnlimited());
-        Assertions.assertThrows(IllegalStateException.class, () -> playback.runDueFrames(MILLISECOND_SECONDS, FASTEST_FRAME_DURATION, () -> true));
+        Assertions.assertThrows(IllegalStateException.class, () -> playback.runDueFrames(ONE_MILLISECOND, FASTEST_FRAME_DURATION, () -> true));
 
         for (int step = 0; step < SLOW_DOWN_PRESSES; step++) {
             playback.decreaseSpeed();
         }
 
         Assertions.assertEquals("x1/4", playback.getSpeedLabel());
-        Assertions.assertEquals(0, playback.runDueFrames(QUARTER_SPEED_PART_SECONDS, FASTEST_FRAME_DURATION, () -> true));
-        Assertions.assertEquals(1, playback.runDueFrames(QUARTER_SPEED_REST_SECONDS, FASTEST_FRAME_DURATION, () -> true));
+        Assertions.assertEquals(0, playback.runDueFrames(QUARTER_SPEED_PART_MILLISECONDS, FASTEST_FRAME_DURATION, () -> true));
+        Assertions.assertEquals(1, playback.runDueFrames(QUARTER_SPEED_REST_MILLISECONDS, FASTEST_FRAME_DURATION, () -> true));
     }
 
     @Test
@@ -172,7 +171,7 @@ final class ReplayPlaybackTest {
 
         playback.increaseSpeed();
 
-        Assertions.assertEquals(0, playback.runDueFrames(FRAME_SECONDS, FASTEST_FRAME_DURATION, () -> false));
+        Assertions.assertEquals(0, playback.runDueFrames(FRAME_MILLISECONDS, FASTEST_FRAME_DURATION, () -> false));
     }
 
     @Test
@@ -180,7 +179,7 @@ final class ReplayPlaybackTest {
         ReplayPlayback playback = new ReplayPlayback(ReplayPlayback.getNormalSpeedIndex());
 
         Assertions.assertEquals(1, playback.runDueFrames(0, FASTEST_FRAME_DURATION, () -> true));
-        Assertions.assertEquals(0, playback.runDueFrames(FRAME_SECONDS, FASTEST_FRAME_DURATION, () -> false));
+        Assertions.assertEquals(0, playback.runDueFrames(FRAME_MILLISECONDS, FASTEST_FRAME_DURATION, () -> false));
     }
 
     @Test
@@ -201,7 +200,7 @@ final class ReplayPlaybackTest {
         LongToIntFunction update = elapsed -> pacer.update(elapsed, () -> true);
 
         Assertions.assertEquals(1, playback.runPausedLoops(0, FASTEST_FRAME_DURATION, update));
-        Assertions.assertEquals(1, playback.runPausedLoops(FRAME_SECONDS, FASTEST_FRAME_DURATION, update));
+        Assertions.assertEquals(1, playback.runPausedLoops(FRAME_MILLISECONDS, FASTEST_FRAME_DURATION, update));
     }
 
     @Test
@@ -213,8 +212,8 @@ final class ReplayPlaybackTest {
 
         LongToIntFunction update = elapsed -> pacer.update(elapsed, () -> true);
 
-        Assertions.assertEquals(1, playback.runPausedLoops(FRAME_SECONDS, FASTEST_FRAME_DURATION, update));
-        Assertions.assertEquals(0, playback.runPausedLoops(SHORT_FRAME_SECONDS, FASTEST_FRAME_DURATION, update));
+        Assertions.assertEquals(1, playback.runPausedLoops(FRAME_MILLISECONDS, FASTEST_FRAME_DURATION, update));
+        Assertions.assertEquals(0, playback.runPausedLoops(SHORT_FRAME_MILLISECONDS, FASTEST_FRAME_DURATION, update));
         Assertions.assertFalse(pacer.isUnpaced());
     }
 
@@ -222,12 +221,13 @@ final class ReplayPlaybackTest {
     void run_live_frames_should_run_owed_frames_and_restart_the_schedule_only_beyond_the_lag_limit() {
         ReplayPlayback playback = createPaced(ReplayPlayback.getNormalSpeedIndex());
 
-        Assertions.assertEquals(TWO_FRAMES, playback.runLiveFrames(TWO_FRAME_PASS_SECONDS, FASTEST_FRAME_DURATION, FASTEST_LAG_LIMIT, () -> true));
+        Assertions.assertEquals(TWO_FRAMES,
+                                playback.runLiveFrames(TWO_FRAME_PASS_MILLISECONDS, FASTEST_FRAME_DURATION, FASTEST_LAG_LIMIT, () -> true));
         // 16 ms are left over: 166 ms owe three frames, 124 ms behind, within the lag limit.
         Assertions.assertEquals(THREE_FRAMES,
-                                playback.runLiveFrames(THREE_FRAME_PASS_SECONDS, FASTEST_FRAME_DURATION, FASTEST_LAG_LIMIT, () -> true));
+                                playback.runLiveFrames(THREE_FRAME_PASS_MILLISECONDS, FASTEST_FRAME_DURATION, FASTEST_LAG_LIMIT, () -> true));
         // 40 ms are left over: 210 ms are 168 ms behind, beyond the lag limit; the schedule restarts with one frame due.
-        Assertions.assertEquals(1, playback.runLiveFrames(LAGGING_PASS_SECONDS, FASTEST_FRAME_DURATION, FASTEST_LAG_LIMIT, () -> true));
+        Assertions.assertEquals(1, playback.runLiveFrames(LAGGING_PASS_MILLISECONDS, FASTEST_FRAME_DURATION, FASTEST_LAG_LIMIT, () -> true));
         Assertions.assertEquals(0, playback.runLiveFrames(0, FASTEST_FRAME_DURATION, FASTEST_LAG_LIMIT, () -> true));
     }
 
@@ -238,7 +238,7 @@ final class ReplayPlaybackTest {
         int passes = 0;
 
         // A slow pass owes twenty short frames, within the lag limit of the speed setting: the passes after it run them four at a time.
-        for (double elapsed = SLOW_PASS_SECONDS; ; elapsed = 0) {
+        for (long elapsed = SLOW_PASS_MILLISECONDS; ; elapsed = 0) {
             int ran = playback.runLiveFrames(elapsed, SHORT_LIVE_FRAME_DURATION, FASTEST_LAG_LIMIT, () -> true);
 
             if (ran == 0) {
@@ -255,7 +255,7 @@ final class ReplayPlaybackTest {
         Assertions.assertTrue(passes <= SLOW_PASS_FRAMES / MAXIMUM_LIVE_FRAMES_PER_PASS + 1, "passes: " + passes);
 
         // A pass beyond the lag limit restarts the schedule with one frame due.
-        Assertions.assertEquals(1, playback.runLiveFrames(LATE_PASS_SECONDS, SHORT_LIVE_FRAME_DURATION, FASTEST_LAG_LIMIT, () -> true));
+        Assertions.assertEquals(1, playback.runLiveFrames(LATE_PASS_MILLISECONDS, SHORT_LIVE_FRAME_DURATION, FASTEST_LAG_LIMIT, () -> true));
         Assertions.assertEquals(0, playback.runLiveFrames(0, SHORT_LIVE_FRAME_DURATION, FASTEST_LAG_LIMIT, () -> true));
     }
 
@@ -264,13 +264,13 @@ final class ReplayPlaybackTest {
         ReplayPlayback playback = createPaced(ReplayPlayback.getNormalSpeedIndex());
 
         // The frame waits for a turn: it is due again in the next pass, however short.
-        Assertions.assertEquals(0, playback.runLiveFrames(FRAME_SECONDS, FASTEST_FRAME_DURATION, FASTEST_LAG_LIMIT, () -> false));
-        Assertions.assertEquals(1, playback.runLiveFrames(SHORT_PASS_SECONDS, FASTEST_FRAME_DURATION, FASTEST_LAG_LIMIT, () -> true));
-        Assertions.assertEquals(0, playback.runLiveFrames(SHORT_PASS_SECONDS, FASTEST_FRAME_DURATION, FASTEST_LAG_LIMIT, () -> true));
+        Assertions.assertEquals(0, playback.runLiveFrames(FRAME_MILLISECONDS, FASTEST_FRAME_DURATION, FASTEST_LAG_LIMIT, () -> false));
+        Assertions.assertEquals(1, playback.runLiveFrames(SHORT_PASS_MILLISECONDS, FASTEST_FRAME_DURATION, FASTEST_LAG_LIMIT, () -> true));
+        Assertions.assertEquals(0, playback.runLiveFrames(SHORT_PASS_MILLISECONDS, FASTEST_FRAME_DURATION, FASTEST_LAG_LIMIT, () -> true));
 
         // A wait beyond the lag limit restarts the schedule with one frame due.
-        Assertions.assertEquals(0, playback.runLiveFrames(FRAME_SECONDS, FASTEST_FRAME_DURATION, FASTEST_LAG_LIMIT, () -> false));
-        Assertions.assertEquals(1, playback.runLiveFrames(LATE_PASS_SECONDS, FASTEST_FRAME_DURATION, FASTEST_LAG_LIMIT, () -> true));
+        Assertions.assertEquals(0, playback.runLiveFrames(FRAME_MILLISECONDS, FASTEST_FRAME_DURATION, FASTEST_LAG_LIMIT, () -> false));
+        Assertions.assertEquals(1, playback.runLiveFrames(LATE_PASS_MILLISECONDS, FASTEST_FRAME_DURATION, FASTEST_LAG_LIMIT, () -> true));
     }
 
     @Test
@@ -278,7 +278,7 @@ final class ReplayPlaybackTest {
         ReplayPlayback playback = createPaced(ReplayPlayback.getNormalSpeedIndex());
 
         Assertions.assertEquals(1, playback.runLiveFrames(0, 0, FASTEST_LAG_LIMIT, () -> true));
-        Assertions.assertEquals(1, playback.runLiveFrames(LATE_PASS_SECONDS, 0, FASTEST_LAG_LIMIT, () -> true));
+        Assertions.assertEquals(1, playback.runLiveFrames(LATE_PASS_MILLISECONDS, 0, FASTEST_LAG_LIMIT, () -> true));
     }
 
     @Test
@@ -305,7 +305,7 @@ final class ReplayPlaybackTest {
 
         for (int now = PASS_MILLISECONDS; now <= RUN_MILLISECONDS; now += PASS_MILLISECONDS) {
             boolean turnsHeld = wait && now >= WAIT_START_MILLISECONDS && now < WAIT_END_MILLISECONDS;
-            int ran = playback.runLiveFrames(PASS_MILLISECONDS / MILLISECONDS_PER_SECOND, FASTEST_FRAME_DURATION, FASTEST_LAG_LIMIT, () -> {
+            int ran = playback.runLiveFrames(PASS_MILLISECONDS, FASTEST_FRAME_DURATION, FASTEST_LAG_LIMIT, () -> {
                 if (turnsHeld && frames[0] >= FRAMES_BEFORE_WAIT) {
                     return false;
                 }

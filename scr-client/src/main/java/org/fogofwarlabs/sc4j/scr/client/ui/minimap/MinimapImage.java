@@ -27,6 +27,7 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.IntUnaryOperator;
 
 /**
  * Builds minimap and map-preview pixels with renderer layers.
@@ -269,7 +270,7 @@ public final class MinimapImage {
         // The terrain and creep layers keep their texels while the terrain is not dirty; the fog layer (one texel per tile) is filled again
         // on every refresh.
         if (showTerrain) {
-            image.updateTerrain(map, assets, previous);
+            image.updateTerrain(map, view.createTileReader(), assets, previous);
 
             int[] fog = sameCanvas && previous.fogLayer != null ? previous.fogLayer : new int[map.getWidth() * map.getHeight()];
             int viewMask = vision.getViewMask();
@@ -751,16 +752,18 @@ public final class MinimapImage {
     /**
      * Updates changed terrain samples and transfers compatible previous terrain storage.
      *
-     * @param map      the tile identifiers
-     * @param assets   the tileset assets
-     * @param previous the previous view, or {@code null}
+     * @param map             the map, whose overlay tiles the samples show first
+     * @param tileIdentifiers the tile identifiers of the game's terrain by row-major tile index ({@link ScrGameView#createTileReader})
+     * @param assets          the tileset assets
+     * @param previous        the previous view, or {@code null}
      */
-    private void updateTerrain(@NotNull GameMap map, @NotNull InterfaceAssets assets, @Nullable MinimapImage previous) {
+    private void updateTerrain(@NotNull GameMap map, @NotNull IntUnaryOperator tileIdentifiers,
+                               @NotNull InterfaceAssets assets, @Nullable MinimapImage previous) {
         int[] base = new int[map.getWidth() * map.getHeight()];
         int[] live = new int[base.length];
 
         for (int tile = 0; tile < base.length; tile++) {
-            live[tile] = map.getTileIdentifier(tile);
+            live[tile] = tileIdentifiers.applyAsInt(tile);
 
             int retained = map.hasOverlayTiles() ? map.getOverlayTileIdentifier(tile) : 0;
 

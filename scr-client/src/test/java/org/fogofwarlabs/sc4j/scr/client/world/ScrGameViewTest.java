@@ -34,11 +34,13 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.IntUnaryOperator;
 
 /**
  * Tests the SC:R game view against the SC:R game it shows: in a replay the active units with their owners, sprite positions, bounds and hit
- * points, unit search, visibility, minerals and gas and the local player the console sets; in a melee game the placement rules against the
- * placement preview; and the site grid of the placement rules of a replay that is not started yet.
+ * points, unit search, visibility, minerals and gas, the local player the console sets and the tile identifiers of its terrain; in a melee game
+ * the placement rules against the placement preview; and the site grid of the placement rules and the tile identifiers of a replay that is not
+ * started yet.
  */
 @RequiresInstallation
 final class ScrGameViewTest {
@@ -78,6 +80,25 @@ final class ScrGameViewTest {
         }
 
         return session;
+    }
+
+    /**
+     * Reads every tile identifier of a game's map through the tile reader of its view and checks it against the map.
+     *
+     * @param game the game
+     * @param view the view of the game
+     */
+    private static void checkTileReader(@NotNull Game game, @NotNull ScrGameView view) {
+        IntUnaryOperator reader = view.createTileReader();
+        int[] expected = new int[game.getMap().getWidth() * game.getMap().getHeight()];
+        int[] actual = new int[expected.length];
+
+        for (int tile = 0; tile < expected.length; tile++) {
+            expected[tile] = game.getMap().getTileIdentifier(tile);
+            actual[tile]   = reader.applyAsInt(tile);
+        }
+
+        Assertions.assertArrayEquals(expected, actual);
     }
 
     /**
@@ -165,6 +186,29 @@ final class ScrGameViewTest {
             slot.setColor(BLUE_COLOR_INDEX);
             Assertions.assertEquals(BLUE, view.getPlayerView(owner).getColor(), "the colour chosen for the game");
             Assertions.assertEquals(BLUE_COLOR_INDEX, view.getPlayerView(owner).getColorIndex());
+        }
+    }
+
+    @Test
+    void create_tile_reader_should_read_the_tiles_of_the_game_terrain() throws IOException {
+        try (ClientSession session = ClientReplayScenario.start(GameTestResources.REPLAY_TVT_BAEKDUDAEGAN, FRAME)) {
+            Game game = session.getGame();
+
+            Assertions.assertNotNull(game.getEngineGame().findTerrain());
+            checkTileReader(game, new ScrGameView(game));
+        }
+    }
+
+    @Test
+    void create_tile_reader_should_read_the_tiles_of_a_replay_that_is_not_started() throws IOException {
+        Path replay = GameTestResources.getPath(GameTestResources.REPLAY_TVT_BAEKDUDAEGAN);
+
+        try (ClientSession session = ClientSession.load(ExternalInput.INSTALLATION.getPath(), replay)) {
+            Game game = session.getGame();
+
+            Assertions.assertNull(game.getEngineGame().findTerrain(), "the game of a replay that is not started has no map model");
+            Assertions.assertNull(game.getCreepField(), "nor the creep graphics of its world");
+            checkTileReader(game, session.getView());
         }
     }
 

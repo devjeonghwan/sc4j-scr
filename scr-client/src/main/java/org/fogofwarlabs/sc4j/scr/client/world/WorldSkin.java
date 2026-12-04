@@ -2,7 +2,6 @@ package org.fogofwarlabs.sc4j.scr.client.world;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
-import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.render.ClassicSceneRenderer;
 import org.fogofwarlabs.sc4j.scr.render.WorldRenderer;
 import org.fogofwarlabs.sc4j.scr.render.hd.HdImageSet;
@@ -12,6 +11,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
+import java.util.function.IntUnaryOperator;
 
 /**
  * Holds the SC:R skin of the world pass: the selected graphics (classic SD, or an HD quality whose image set carries the HD or Carbot skin) and
@@ -111,18 +111,18 @@ public final class WorldSkin {
      * Opens the HD scene backend of the selected quality for the loaded map and starts the preload of its terrain, which the caller advances
      * ({@link HdSceneRenderer#continuePreload}) before the scene draws.
      *
-     * @param renderer      the world renderer in use
-     * @param tilesetAssets the HD assets of the map's tileset
-     * @param images        the HD image set of the selected quality
-     * @param map           the loaded map
-     * @param lighting      whether HD lighting is on
-     * @param streaming     whether images missing from the preload stream in; a screenshot run waits for every image instead
+     * @param renderer        the world renderer in use
+     * @param tilesetAssets   the HD assets of the map's tileset
+     * @param images          the HD image set of the selected quality
+     * @param tileIdentifiers the tile identifiers of the loaded map by row-major tile index ({@link ScrGameView#createTileReader})
+     * @param lighting        whether HD lighting is on
+     * @param streaming       whether images missing from the preload stream in; a screenshot run waits for every image instead
      * @return the opened HD scene backend, preloading
      * @throws IOException if the HD backend cannot read its assets
      */
     public @NotNull HdSceneRenderer openHdScene(@NotNull WorldRenderer renderer,
                                                 @NotNull HdRenderAssets tilesetAssets, @NotNull HdImageSet images,
-                                                @NotNull GameMap map, boolean lighting, boolean streaming) throws IOException {
+                                                @NotNull IntUnaryOperator tileIdentifiers, boolean lighting, boolean streaming) throws IOException {
         HdSceneRenderer scene = new HdSceneRenderer(renderer, tilesetAssets, images);
 
         try {
@@ -130,7 +130,7 @@ public final class WorldSkin {
             scene.setLightingDebugView(Math.max(this.lightingDebugView, 0));
             scene.setStreaming(streaming);
 
-            scene.startPreload(map::getTileIdentifier);
+            scene.startPreload(tileIdentifiers);
         } catch (RuntimeException exception) {
             scene.close();
 

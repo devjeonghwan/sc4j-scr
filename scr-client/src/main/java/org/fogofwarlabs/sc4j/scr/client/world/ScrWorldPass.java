@@ -3,7 +3,6 @@ package org.fogofwarlabs.sc4j.scr.client.world;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.client.camera.ViewTransform;
 import org.fogofwarlabs.sc4j.engine.client.host.FrameTiming;
-import org.fogofwarlabs.sc4j.engine.client.projection.SquareProjection;
 import org.fogofwarlabs.sc4j.engine.client.render.RenderTarget;
 import org.fogofwarlabs.sc4j.engine.client.world.layer.WorldLayer;
 import org.fogofwarlabs.sc4j.engine.client.world.layer.WorldView;
@@ -81,7 +80,8 @@ public final class ScrWorldPass {
     }
 
     /**
-     * Draws the terrain of the world pass and marks its timing; terrain that cannot be read leaves an asset warning.
+     * Draws the terrain of the world pass from the tile identifiers of the game's terrain ({@link ScrGameView#createTileReader}) and marks its
+     * timing; terrain that cannot be read leaves an asset warning.
      */
     private final class TerrainLayer implements WorldLayer {
         /**
@@ -93,12 +93,12 @@ public final class ScrWorldPass {
         public void draw(@NotNull ViewTransform viewport) {
             try {
                 ScrGameView view = ScrWorldPass.this.context.getView();
+                IntUnaryOperator tileIdentifiers = view.createTileReader();
 
                 if (view.hasPlugins()) {
-                    ScrWorldPass.this.requireScene().drawTerrain(view.getMap()::getTileIdentifier,
-                                                                 view::findTerrainTile, view::findTerrainTilePicture);
+                    ScrWorldPass.this.requireScene().drawTerrain(tileIdentifiers, view::findTerrainTile, view::findTerrainTilePicture);
                 } else {
-                    ScrWorldPass.this.requireScene().drawTerrain(view.getMap()::getTileIdentifier);
+                    ScrWorldPass.this.requireScene().drawTerrain(tileIdentifiers);
                 }
             } catch (IOException exception) {
                 ScrWorldPass.this.context.setAssetWarning("Terrain: " + exception.getMessage());
@@ -184,7 +184,6 @@ public final class ScrWorldPass {
     private final @NotNull Consumer<String> warnings;
 
     private final @NotNull WorldView worldView;
-    private final @NotNull ViewTransform worldViewport;
 
     private @Nullable SceneRenderer scene;
     private @Nullable WorldRenderer renderer;
@@ -205,8 +204,7 @@ public final class ScrWorldPass {
         this.playerColors    = context::getPlayerColor;
         this.warnings        = context::setAssetWarning;
 
-        this.worldView     = new WorldView(layers);
-        this.worldViewport = new ViewTransform(new SquareProjection());
+        this.worldView = new WorldView(layers);
 
         this.scene    = null;
         this.renderer = null;
@@ -230,25 +228,19 @@ public final class ScrWorldPass {
 
 
     /**
-     * Draws the world layers of a frame through the scene backend of the frame's skin.
+     * Draws the world layers of a frame through the scene backend of the frame's skin, on the view transform of the client camera.
      *
      * @param scene    the frame's scene backend
      * @param renderer the world renderer the backend draws with
-     * @param width    the viewport width in pixels
-     * @param height   the viewport height in pixels
-     * @param cameraX  the camera's left world position
-     * @param cameraY  the camera's top world position
-     * @param zoom     the camera zoom
+     * @param viewport the view transform of the client camera ({@link ClientCamera#getCamera}): its screen area, position and zoom
      * @throws IOException if a layer cannot read a resource it draws
      */
-    public void draw(@NotNull SceneRenderer scene, @NotNull WorldRenderer renderer, int width, int height, float cameraX, float cameraY,
-                     float zoom) throws IOException {
+    public void draw(@NotNull SceneRenderer scene, @NotNull WorldRenderer renderer, @NotNull ViewTransform viewport) throws IOException {
         this.scene    = scene;
         this.renderer = renderer;
-        this.worldViewport.set(width, height, cameraX, cameraY, zoom);
 
         try {
-            this.worldView.draw(this.worldViewport);
+            this.worldView.draw(viewport);
         } finally {
             this.scene    = null;
             this.renderer = null;

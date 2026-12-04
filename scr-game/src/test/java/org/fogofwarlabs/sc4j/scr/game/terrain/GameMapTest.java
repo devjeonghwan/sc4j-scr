@@ -111,10 +111,6 @@ final class GameMapTest {
         first.occupyTile(0);
         GameMapScenario.setOverlays(first, new int[]{9});
 
-        int[] renderSnapshot = first.copyTileIdentifiersForRendering();
-
-        renderSnapshot[0] = 99;
-
         Assertions.assertEquals(17, first.getTileIdentifier(0));
         Assertions.assertEquals(1, second.getTileIdentifier(0, 0));
         Assertions.assertEquals(2, second.getTileFlags(0, 0));
