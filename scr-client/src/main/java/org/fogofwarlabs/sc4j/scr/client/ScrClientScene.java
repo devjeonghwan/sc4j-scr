@@ -189,8 +189,8 @@ public abstract class ScrClientScene implements ClientScene {
      *
      * @param event the event
      * @return {@code true} if the scene used the event, {@code false} otherwise
-     * @implSpec Hands every event to the SC:R client ({@link Main#handleInput}), which takes all of them but a composition event that no edit
-     *         control takes.
+     * @implSpec Hands every event to the SC:R client ({@link Main#handleInput}): the client routes the event its client-wide input recorded
+     *         to its active state unless an open dialog routed it, and hands a composition event to the chat prompt.
      */
     @Override
     public final boolean handleInput(@NotNull InputEvent event) {
@@ -204,12 +204,13 @@ public abstract class ScrClientScene implements ClientScene {
      * {@code false}: keys reach the scene as plain keys and typed characters.
      *
      * @return {@code true} if the scene takes composed text, {@code false} otherwise
-     * @implSpec Whether an SC:R edit control takes text ({@link InputMethod#isTakingText}); the scene hands the composition events to the SC:R
-     *         client, which shows them in the focused edit control ({@link InputMethod#handleComposition}).
+     * @implSpec Whether the chat prompt takes text; the scene hands the composition events to the SC:R client, which shows them in the prompt
+     *         ({@link InputMethod#handleComposition}). The open dialogs take the composition on the layers: into their edit controls, and for the
+     *         chat prompt through their input procedure ({@link org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrDialog#isTakingText}).
      */
     @Override
     public final boolean isTakingText() {
-        return InputMethod.isTakingText();
+        return this.main.isTakingText();
     }
 
     /**

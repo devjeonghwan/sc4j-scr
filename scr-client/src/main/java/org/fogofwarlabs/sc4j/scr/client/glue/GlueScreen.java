@@ -259,7 +259,6 @@ public abstract class GlueScreen {
     private @Nullable GluePalette palette;
     private final @NotNull List<GlueFlicButton> flicButtons;
     private @Nullable ScrDialog runtime;
-    private @Nullable EditControl focusedEdit;
     private final @NotNull List<ListBox> lists;
     private final @NotNull List<Slider> sliders;
     private @Nullable ListBox focusedList;
@@ -325,7 +324,6 @@ public abstract class GlueScreen {
         this.palette      = null;
         this.flicButtons  = new ArrayList<>();
         this.runtime      = null;
-        this.focusedEdit  = null;
         this.lists        = new ArrayList<>();
         this.sliders      = new ArrayList<>();
         this.focusedList  = null;
@@ -444,16 +442,19 @@ public abstract class GlueScreen {
      * @return {@code true} if the edit control of the definition's id has the keyboard focus, {@code false} otherwise
      */
     protected final boolean isFocusedEdit(@NotNull ControlDefinition control) {
-        EditControl focused = this.focusedEdit;
+        EditControl focused = this.getFocusedEdit();
 
         return focused != null && focused.getDefinition().getId() == control.getId();
     }
 
     /**
-     * @return the edit control with the keyboard focus ({@link #setEditText}, {@link #setFocusedEdit}), or {@code null} if none has it
+     * @return the edit control with the keyboard focus ({@link #setEditText}, {@link #setFocusedEdit}): the text input control of the screen's
+     *         dialog ({@link ScrDialog#getTextInput}), or {@code null} if none has it
      */
     protected final @Nullable EditControl getFocusedEdit() {
-        return this.focusedEdit;
+        ScrDialog opened = this.runtime;
+
+        return opened == null ? null : opened.getTextInput();
     }
 
     /**
@@ -467,7 +468,7 @@ public abstract class GlueScreen {
     protected final @NotNull String getDrawnEditText(@NotNull ControlDefinition control) {
         EditControl edit = this.findControl(control.getId()) instanceof EditControl found ? found : null;
 
-        return edit == null ? "" : edit.getEditText().getDrawnText(edit == this.focusedEdit);
+        return edit == null ? "" : edit.getEditText().getDrawnText(edit == this.getFocusedEdit());
     }
 
     /**
@@ -736,7 +737,7 @@ public abstract class GlueScreen {
             attached = this.requireDialogState().attach(new EditControl(found, edit));
         }
 
-        this.focusedEdit = attached;
+        this.requireDialogState().setTextInput(attached);
 
         // Enable the input context for text and input-method composition.
         InputMethod.setTextInput(true);
@@ -750,9 +751,10 @@ public abstract class GlueScreen {
      * characters and the IME, the others reach the controls' hotkeys.
      *
      * @param edit the edit control, or {@code null} for none
+     * @throws IllegalStateException if the screen is not open
      */
     protected final void setFocusedEdit(@Nullable EditControl edit) {
-        this.focusedEdit = edit;
+        this.requireDialogState().setTextInput(edit);
 
         InputMethod.setTextInput(edit != null);
     }
@@ -1192,7 +1194,7 @@ public abstract class GlueScreen {
      * turns the text input off when it closes, which is after this screen opened and took the focus ({@link #setEditText}).
      */
     final void restoreTextInput() {
-        InputMethod.setTextInput(this.focusedEdit != null);
+        InputMethod.setTextInput(this.getFocusedEdit() != null);
     }
 
     /**
@@ -1527,7 +1529,7 @@ public abstract class GlueScreen {
                                          left + inset, top,
                                          left + control.getWidth() - 1 - inset, control.getHeight(),
                                          canvas.getInterfaceWidth() - 1,
-                                         edit == this.focusedEdit,
+                                         edit == this.getFocusedEdit(),
                                          DialogPainter.CODE_TEXT,
                                          this.getEditColor(control));
     }
@@ -1595,7 +1597,7 @@ public abstract class GlueScreen {
                                          textLeft, textTop,
                                          textRight, line,
                                          canvas.getInterfaceWidth() - 1,
-                                         edit == this.focusedEdit,
+                                         edit == this.getFocusedEdit(),
                                          DialogPainter.CODE_TEXT,
                                          this.getEditColor(control));
     }
@@ -1824,7 +1826,7 @@ public abstract class GlueScreen {
         }
 
         // A drag from a press on the focused edit control extends its selection; a drag after a double press keeps the word.
-        if (this.requireDialogState().getPressed() instanceof EditControl pressedEdit && pressedEdit == this.focusedEdit && !this.doublePress) {
+        if (this.requireDialogState().getPressed() instanceof EditControl pressedEdit && pressedEdit == this.getFocusedEdit() && !this.doublePress) {
             pressedEdit.getEditText().moveCaret(this.findEditIndex(pressedEdit, x), true, this.now);
         }
 
@@ -2143,7 +2145,7 @@ public abstract class GlueScreen {
     }
 
     private boolean editKey(char key) {
-        EditControl focused = this.focusedEdit;
+        EditControl focused = this.getFocusedEdit();
 
         if (focused == null || key == KEY_ESCAPE || key == KEY_ENTER || key == KEY_UP || key == KEY_DOWN) {
             return false;
@@ -2185,7 +2187,7 @@ public abstract class GlueScreen {
             return;
         }
 
-        EditControl focused = this.focusedEdit;
+        EditControl focused = this.getFocusedEdit();
 
         if (focused == null) {
             return;

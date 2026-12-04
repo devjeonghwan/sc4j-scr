@@ -1,6 +1,9 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.dialog;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.client.host.TextComposition;
+import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
+import org.fogofwarlabs.sc4j.engine.client.input.InputHandler;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
 import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
 import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
@@ -32,8 +35,11 @@ import java.util.function.Function;
  * An open dialog is a layer of the client's layer stack ({@link org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack}) in the interface pixels
  * of its screen, a space that the screen places where it shows them ({@link org.fogofwarlabs.sc4j.engine.client.ui.ScaledUiSpace},
  * {@link DialogSpaceUtils#place}); the stack routes the pointer by its order and modality, and the screen places the dialog in its interface
- * ({@link #setAnchor}). The dialog is routed by query only ({@link #setDispatched}): the client's procedures ask the stack where an event goes
- * and run the native procedures; its hover follows the pointer across the dialogs while it holds a press
+ * ({@link #setAnchor}). The stack dispatches the dialog's input: the pointer, key and character events it hands the dialog and the moves of
+ * a press the dialog holds go to the dialog's input procedure ({@link #setInputProcedure}), which runs the native procedures; the composition
+ * of the input method goes to the dialog's text input control ({@link #setTextInput}), else to the input procedure while the client's own
+ * text route takes text ({@link InputProcedure#isTakingText}), and dropped files to the control under the pointer
+ * ({@link Widget#handleFilesDropped}), else to the input procedure. Its hover follows the pointer across the dialogs while it holds a press
  * ({@link MoveRouting#HOVER_UNDER_POINTER}).
  */
 public final class ScrDialog extends UiLayer {
@@ -106,6 +112,20 @@ public final class ScrDialog extends UiLayer {
     }
 
     /**
+     * Runs the client's native procedures for the input the layer stack hands an open dialog ({@link #setInputProcedure}), and tells whether
+     * the client's own text route takes typed text, for example a chat line under the dialogs.
+     */
+    public interface InputProcedure extends InputHandler {
+        /**
+         * Returns whether the client's own text route takes typed text, so that a dialog without a text input control of its own lets the
+         * input method compose text and hands the composition to the procedure.
+         *
+         * @return {@code true} if the client's text route takes typed text, {@code false} otherwise
+         */
+        boolean isTakingText();
+    }
+
+    /**
      * @param control a control
      * @return {@code true} if the control takes presses (buttons, lists, combo boxes, scroll bars and edit controls), {@code false} otherwise
      */
@@ -126,6 +146,9 @@ public final class ScrDialog extends UiLayer {
     private boolean defaultButtonFocus;
     private @Nullable Painter painter;
     private @Nullable Anchor anchor;
+
+    private @Nullable InputProcedure inputProcedure;
+    private @Nullable EditControl textInput;
 
     /**
      * Creates a {@link ScrDialog} instance that is not modal, at the loaded dialog's rectangle with a {@link ScrControl} for every control
@@ -155,7 +178,9 @@ public final class ScrDialog extends UiLayer {
         this.painter            = null;
         this.anchor             = null;
 
-        this.setDispatched(false);
+        this.inputProcedure = null;
+        this.textInput      = null;
+
         this.setHoveringWhilePressed(true);
         this.setMoveRouting(MoveRouting.HOVER_UNDER_POINTER);
 
@@ -294,6 +319,35 @@ public final class ScrDialog extends UiLayer {
      */
     public void setPainter(@Nullable Painter painter) {
         this.painter = painter;
+    }
+
+    /**
+     * Sets the input procedure of the dialog: what runs the native procedures for the pointer, key and character events and the dropped files
+     * the layer stack hands the dialog ({@link #handleInput}), for the moves of a press the dialog holds ({@link #handleHeldMove}), and for the
+     * composition of the input method while the dialog has no text input control and the client's own text route takes text
+     * ({@link #handleComposition}).
+     *
+     * @param inputProcedure the input procedure, or {@code null} while the dialog takes no input but the composition of its text input control
+     */
+    public void setInputProcedure(@Nullable InputProcedure inputProcedure) {
+        this.inputProcedure = inputProcedure;
+    }
+
+    /**
+     * @return the edit control that takes typed text and the composition of the input method, or {@code null} if none takes text
+     */
+    public @Nullable EditControl getTextInput() {
+        return this.textInput;
+    }
+
+    /**
+     * Sets the edit control that takes typed text and the composition of the input method: the edit control the dialog's procedure gives the
+     * keyboard focus. The layer's focus stays with the push buttons, as the native default button rule needs ({@link #isButtonFocused}).
+     *
+     * @param textInput the edit control, or {@code null} if none takes text
+     */
+    public void setTextInput(@Nullable EditControl textInput) {
+        this.textInput = textInput;
     }
 
     /**
@@ -479,6 +533,95 @@ public final class ScrDialog extends UiLayer {
     @Override
     protected boolean isFocusedOnPress(@NotNull Widget widget) {
         return false;
+    }
+
+    /**
+     * Returns whether typed text goes to a widget of the layer that edits text, so the client lets the input method compose text: by default
+     * whether the focused widget is shown, enabled and edits text ({@link Widget#isTextInput}).
+     *
+     * @return {@code true} if the layer takes text, {@code false} otherwise
+     * @implSpec Whether the dialog has a text input control ({@link #setTextInput}), else whether the client's own text route takes text
+     *         ({@link InputProcedure#isTakingText}); the layer's focus stays with the push buttons.
+     */
+    @Override
+    public boolean isTakingText() {
+        InputProcedure procedure = this.inputProcedure;
+
+        return this.textInput != null || procedure != null && procedure.isTakingText();
+    }
+
+    /**
+     * Takes an event of the input method's composition through the layer's key routing: the focused widget only.
+     *
+     * @param event the change, commit or cancel of the composition
+     * @return {@code true} if the layer used the event, {@code false} otherwise
+     * @implSpec The dialog's text input control takes the event ({@link #setTextInput}); a dialog without one hands it to its input procedure
+     *         while the client's own text route takes text ({@link InputProcedure#isTakingText}). The layer's focus stays with the push buttons.
+     */
+    @Override
+    public boolean handleComposition(@NotNull InputEvent event) {
+        EditControl control = this.textInput;
+        InputProcedure procedure = this.inputProcedure;
+
+        if (control == null) {
+            return procedure != null && procedure.isTakingText() && procedure.handleInput(event);
+        }
+
+        TextComposition composition = event.getComposition();
+
+        return switch (event.getType()) {
+            case COMPOSITION_CHANGED -> composition != null && control.handleCompositionChanged(composition);
+            case COMPOSITION_COMMITTED -> control.handleCompositionCommitted(event.getText());
+            case COMPOSITION_CANCELED -> control.handleCompositionCanceled();
+            default -> false;
+        };
+    }
+
+    /**
+     * Handles an input event the layer stack hands the dialog: an event of the input method's composition goes to {@link #handleComposition},
+     * dropped files to the control under the pointer ({@link Widget#handleFilesDropped}), and every other event and the dropped files no
+     * control takes to the dialog's input procedure ({@link #setInputProcedure}), which runs the native procedures. Pointer positions are
+     * relative to the layer's surface; the layer's position is subtracted for the control under the pointer.
+     *
+     * @param event the event
+     * @return {@code true} if the dialog used the event, {@code false} otherwise and without an input procedure
+     */
+    @Override
+    public boolean handleInput(@NotNull InputEvent event) {
+        if (event.isCompositionEvent()) {
+            return this.handleComposition(event);
+        }
+
+        if (event.getType() == InputEvent.Type.FILES_DROPPED) {
+            Widget target = this.findWidgetAt(event.getX() - this.getX(), event.getY() - this.getY());
+
+            if (target != null && target.handleFilesDropped(event.getFiles())) {
+                return true;
+            }
+        }
+
+        InputProcedure procedure = this.inputProcedure;
+
+        return procedure != null && procedure.handleInput(event);
+    }
+
+    /**
+     * Handles a pointer move while the layer holds a press and the hover goes on to another layer ({@link MoveRouting#HOVER_UNDER_POINTER}):
+     * the move drags the pressed widget, and the layer's hover stays as the stack set it. A layer that handles its input by procedures of its own
+     * ({@link #handleInput}) takes these moves here too. The pointer position is relative to the layer's surface; the layer's position is
+     * subtracted.
+     *
+     * @param event the pointer move
+     * @implSpec The move goes to the dialog's input procedure ({@link #setInputProcedure}), which drags the pressed control natively; the
+     *         layer drags nothing itself.
+     */
+    @Override
+    protected void handleHeldMove(@NotNull InputEvent event) {
+        InputProcedure procedure = this.inputProcedure;
+
+        if (procedure != null) {
+            procedure.handleInput(event);
+        }
     }
 
     /**

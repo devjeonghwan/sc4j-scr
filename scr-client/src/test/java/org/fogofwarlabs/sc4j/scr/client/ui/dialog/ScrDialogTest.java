@@ -1,5 +1,10 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.dialog;
 
+import org.fogofwarlabs.sc4j.engine.client.host.TextComposition;
+import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
+import org.fogofwarlabs.sc4j.engine.client.input.Key;
+import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
+import org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack;
 import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
 import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
 import org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogDefinition;
@@ -11,6 +16,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -18,7 +24,8 @@ import java.util.Set;
 /**
  * Checks the SC:R dialog runtime on the engine dialog: activation on release over a pressed button, cancellation after hiding it,
  * check boxes toggled by their release, the native hit tests (presses skip disabled controls, the hover does not), widgets attached
- * in place of built controls and the procedure painter of the plain controls.
+ * in place of built controls, the procedure painter of the plain controls and the input the layer stack dispatches to the dialog's input
+ * procedure, the composition included while the client's text route takes text.
  */
 final class ScrDialogTest {
     private static final int BUTTON = 1;
@@ -40,13 +47,64 @@ final class ScrDialogTest {
      * A dialog-relative coordinate outside the button and the dialog on both axes.
      */
     private static final float OUTSIDE_BUTTON = 200;
+    private static final int NO_MODIFIERS = 0;
+    private static final @NotNull Path REPLAY = Path.of("game.rep");
+    /**
+     * A Hangul syllable, as a Korean input method composes it.
+     */
+    private static final @NotNull String HANGUL_SYLLABLE = "한";
 
     /**
-     * Creates a dialog holding one visible push button.
+     * Records the types of the events a dialog hands its input procedure, and takes them all; its text route takes text while set so.
+     */
+    private static final class RecordingProcedure implements ScrDialog.InputProcedure {
+        private final @NotNull List<InputEvent.@NotNull Type> types;
+
+        private boolean takingText;
+
+        private RecordingProcedure() {
+            this.types = new ArrayList<>();
+
+            this.takingText = false;
+        }
+
+        private @NotNull List<InputEvent.@NotNull Type> getTypes() {
+            return this.types;
+        }
+
+        @Override
+        public boolean isTakingText() {
+            return this.takingText;
+        }
+
+        private void setTakingText(boolean takingText) {
+            this.takingText = takingText;
+        }
+
+        @Override
+        public boolean handleInput(@NotNull InputEvent event) {
+            this.types.add(event.getType());
+
+            return true;
+        }
+    }
+
+    /**
+     * Creates a dialog that is not modal, holding one visible push button.
      *
      * @return the dialog
      */
     private static @NotNull ScrDialog createDialog() {
+        return createDialog(false);
+    }
+
+    /**
+     * Creates a dialog holding one visible push button.
+     *
+     * @param modal whether the dialog takes all input while it is open
+     * @return the dialog
+     */
+    private static @NotNull ScrDialog createDialog(boolean modal) {
         ControlDefinition button = ScrDialogControlUtils.createControl(ScrControlKinds.of(ScrControlType.PUSHBUTTON),
                                                                        BUTTON,
                                                                        BUTTON_LEFT, BUTTON_TOP,
@@ -70,7 +128,23 @@ final class ScrDialogTest {
                                                                      "",
                                                                      List.of());
 
-        return new ScrDialog(new DialogDefinition("test", 0, 0, DIALOG_SIZE, DIALOG_SIZE, List.of(button, checkBox, list)));
+        return new ScrDialog(new DialogDefinition("test", 0, 0, DIALOG_SIZE, DIALOG_SIZE, List.of(button, checkBox, list)), modal);
+    }
+
+    /**
+     * Opens a dialog with a recording input procedure on a new layer stack.
+     *
+     * @param dialog    the dialog
+     * @param procedure the input procedure
+     * @return the stack
+     */
+    private static @NotNull UiLayerStack open(@NotNull ScrDialog dialog, @NotNull RecordingProcedure procedure) {
+        UiLayerStack stack = new UiLayerStack();
+
+        dialog.setInputProcedure(procedure);
+        stack.push(dialog);
+
+        return stack;
     }
 
     @Test
@@ -157,5 +231,93 @@ final class ScrDialogTest {
         button.drawAt(new RecordingDialogPainter(), BUTTON_LEFT, BUTTON_TOP);
 
         Assertions.assertEquals(List.of(button), drawn);
+    }
+
+    @Test
+    void handle_input_should_hand_a_press_on_a_control_to_the_input_procedure() {
+        ScrDialog dialog = createDialog();
+        RecordingProcedure procedure = new RecordingProcedure();
+        UiLayerStack stack = open(dialog, procedure);
+        InputEvent press = InputEvent.createButtonPressed(PointerButton.LEFT, NO_MODIFIERS, INSIDE_BUTTON, INSIDE_BUTTON, false);
+
+        Assertions.assertTrue(stack.handleInput(press));
+        Assertions.assertEquals(List.of(InputEvent.Type.BUTTON_PRESSED), procedure.getTypes());
+        Assertions.assertFalse(dialog.hasPressedWidget(), "the procedure presses the control, not the layer");
+    }
+
+    @Test
+    void handle_input_should_leave_a_press_outside_a_dialog_that_is_not_modal_to_what_lies_under_it() {
+        ScrDialog dialog = createDialog();
+        RecordingProcedure procedure = new RecordingProcedure();
+        UiLayerStack stack = open(dialog, procedure);
+        InputEvent press = InputEvent.createButtonPressed(PointerButton.LEFT, NO_MODIFIERS, OUTSIDE_BUTTON, OUTSIDE_BUTTON, false);
+
+        Assertions.assertFalse(stack.handleInput(press));
+        Assertions.assertEquals(List.of(), procedure.getTypes());
+    }
+
+    @Test
+    void handle_input_should_hand_every_key_and_press_to_the_input_procedure_of_a_modal_dialog() {
+        ScrDialog dialog = createDialog(true);
+        RecordingProcedure procedure = new RecordingProcedure();
+        UiLayerStack stack = open(dialog, procedure);
+        InputEvent press = InputEvent.createButtonPressed(PointerButton.LEFT, NO_MODIFIERS, OUTSIDE_BUTTON, OUTSIDE_BUTTON, false);
+
+        Assertions.assertTrue(stack.handleInput(InputEvent.createKey(InputEvent.Type.KEY_PRESSED, Key.ESCAPE, NO_MODIFIERS)));
+        Assertions.assertTrue(stack.handleInput(InputEvent.createCharacterTyped('a')));
+        Assertions.assertTrue(stack.handleInput(press));
+        Assertions.assertEquals(List.of(InputEvent.Type.KEY_PRESSED, InputEvent.Type.CHARACTER_TYPED, InputEvent.Type.BUTTON_PRESSED),
+                                procedure.getTypes());
+    }
+
+    @Test
+    void handle_input_should_hand_the_moves_of_a_held_press_to_the_input_procedure() {
+        ScrDialog dialog = createDialog();
+        RecordingProcedure procedure = new RecordingProcedure();
+        UiLayerStack stack = open(dialog, procedure);
+
+        dialog.press(dialog.requireControl(BUTTON), INSIDE_BUTTON, INSIDE_BUTTON);
+
+        Assertions.assertTrue(stack.handleInput(InputEvent.createPointerMoved(OUTSIDE_BUTTON, OUTSIDE_BUTTON)));
+        Assertions.assertEquals(List.of(InputEvent.Type.POINTER_MOVED), procedure.getTypes());
+    }
+
+    @Test
+    void handle_input_should_hand_dropped_files_no_control_takes_to_the_input_procedure() {
+        ScrDialog dialog = createDialog();
+        RecordingProcedure procedure = new RecordingProcedure();
+        UiLayerStack stack = open(dialog, procedure);
+
+        Assertions.assertTrue(stack.handleInput(InputEvent.createFilesDropped(List.of(REPLAY), INSIDE_BUTTON, INSIDE_BUTTON)));
+        Assertions.assertEquals(List.of(InputEvent.Type.FILES_DROPPED), procedure.getTypes());
+    }
+
+    @Test
+    void handle_input_should_hand_a_composition_to_the_input_procedure_while_the_client_takes_text() {
+        ScrDialog dialog = createDialog(true);
+        RecordingProcedure procedure = new RecordingProcedure();
+        UiLayerStack stack = open(dialog, procedure);
+        InputEvent composition = InputEvent.createCompositionChanged(new TextComposition(HANGUL_SYLLABLE, 0, 0, 0));
+
+        Assertions.assertFalse(stack.isTakingText());
+        Assertions.assertFalse(stack.handleInput(composition));
+
+        procedure.setTakingText(true);
+
+        Assertions.assertTrue(stack.isTakingText());
+        Assertions.assertTrue(stack.handleInput(composition));
+        Assertions.assertEquals(List.of(InputEvent.Type.COMPOSITION_CHANGED), procedure.getTypes());
+    }
+
+    @Test
+    void handle_input_should_leave_the_input_to_what_lies_under_a_dialog_without_input_procedure() {
+        ScrDialog dialog = createDialog();
+        UiLayerStack stack = new UiLayerStack();
+        InputEvent press = InputEvent.createButtonPressed(PointerButton.LEFT, NO_MODIFIERS, INSIDE_BUTTON, INSIDE_BUTTON, false);
+
+        stack.push(dialog);
+
+        Assertions.assertFalse(stack.handleInput(press));
+        Assertions.assertFalse(stack.handleInput(InputEvent.createKey(InputEvent.Type.KEY_PRESSED, Key.ESCAPE, NO_MODIFIERS)));
     }
 }
