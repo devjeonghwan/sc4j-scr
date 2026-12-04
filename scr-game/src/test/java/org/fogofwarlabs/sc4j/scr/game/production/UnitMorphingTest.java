@@ -269,7 +269,7 @@ final class UnitMorphingTest {
     @Test
     void update_primary_should_not_dispatch_building_morph_as_larva_morph() {
         Game game = Game.create(gameData, new GameMap(SMALL_MAP_DIMENSION, SMALL_MAP_DIMENSION, 0, new int[SMALL_MAP_TILE_COUNT]), 0);
-        Unit building = UnitTestUtils.createUnit(1);
+        Unit building = UnitPoolScenario.createUnit(game, 1);
 
         game.initializeOrderPool(ORDER_POOL_CAPACITY);
         game.getPlayerTable().setPlayer(PLAYER, new Player(PLAYER, PLAYER_ID, PlayerTypes.HUMAN, ScrRaceIds.ZERG, TEAM));

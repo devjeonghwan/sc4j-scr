@@ -421,7 +421,7 @@ final class UnitPhaseTest {
 
                         Unit unit = units[position];
 
-                        unit.setSprite(SpriteScenario.createSprite(0, SPRITE_POSITION, SPRITE_POSITION, 0));
+                        unit.setSprite(SpriteScenario.createUnitSprite(game, 0, SPRITE_POSITION, SPRITE_POSITION, 0));
                         UnitMemoryScenario.of(unit).writeMemoryByte(PRIMARY_ORDER_OFFSET, NOTHING_ORDER);
                         UnitMemoryScenario.of(unit).writeMemoryByte(PRIMARY_ORDER_COUNTDOWN_OFFSET, PRIMARY_ORDER_COUNTDOWN);
                         UnitMemoryScenario.of(unit).writeMemoryByte(VISIBILITY_UPDATE_COUNTDOWN_OFFSET, VISIBILITY_UPDATE_COUNTDOWN);
@@ -520,7 +520,7 @@ final class UnitPhaseTest {
 
             Unit passenger = pool.getUnit(UnitPoolScenario.allocate(pool));
 
-            passenger.setSprite(SpriteScenario.createSprite(0, 0, 0, 0));
+            passenger.setSprite(SpriteScenario.createUnitSprite(game, 0, 0, 0, 0));
             passenger.setPrimaryOrder(ScrOrderIds.NOTHING);
             passenger.setStatus(UnitStatusFlags.CANNOT_ATTACK | UnitStatusFlags.COMPLETED);
 

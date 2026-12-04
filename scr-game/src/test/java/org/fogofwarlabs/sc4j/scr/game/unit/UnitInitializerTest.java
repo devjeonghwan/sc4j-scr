@@ -247,7 +247,7 @@ final class UnitInitializerTest {
                 game.getSpriteSystem().initializeSpritePool(1);
                 game.getSpriteSystem().initializeImagePool(IMAGE_CAPACITY);
 
-                Unit unit = UnitTestUtils.createUnit(1);
+                Unit unit = UnitPoolScenario.createUnit(game, 1);
 
                 Assertions.assertNotNull(gameData);
 

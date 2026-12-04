@@ -14,7 +14,6 @@ import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
 import org.fogofwarlabs.sc4j.scr.game.test.PlayerProgressTestUtils;
-import org.fogofwarlabs.sc4j.scr.game.test.UnitTestUtils;
 import org.fogofwarlabs.sc4j.scr.game.unit.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -118,7 +117,7 @@ final class PreplacedUnitLoaderUtilsTest {
 
         game.setUnitStrengthTable(new UnitStrengthTable(gameData.getUnitTypes(), gameData.getWeaponTypes()));
 
-        Sprite sprite = SpriteScenario.createSprite(0, 0, 0, 0, 0);
+        Sprite sprite = SpriteScenario.createUnitSprite(game, 0, 0, 0, 0);
 
         sprite.setMainImage(SpriteScenario.createImage(0, 0, 0));
 
@@ -136,7 +135,7 @@ final class PreplacedUnitLoaderUtilsTest {
                     for (long resources : new long[]{0, 249, 250, 499, 500, 749, 750, 65535, 65536, 0xFFFFFFFFL}) {
                         for (int status : new int[]{0, 3}) {
                             for (int stateFlags : new int[]{0, ChkUnit.STATE_INVINCIBLE}) {
-                                Unit unit = UnitTestUtils.createUnit(1);
+                                Unit unit = UnitPoolScenario.createUnit(game, 1);
 
                                 for (int offset = 0; offset < UNIT_CAPTURE_SIZE; offset += Integer.BYTES) {
                                     UnitMemoryScenario.of(unit).writeMemoryInteger(offset, UNIT_FILL_PATTERN);

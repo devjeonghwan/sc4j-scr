@@ -19,7 +19,6 @@ import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMapScenario;
 import org.fogofwarlabs.sc4j.scr.game.test.RunningGameScenario;
-import org.fogofwarlabs.sc4j.scr.game.test.UnitTestUtils;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.finder.UnitPositioning;
 import org.jetbrains.annotations.NotNull;
@@ -131,11 +130,10 @@ final class TriggerUnitActionsTest {
             GameMapScenario.setOverlays(map, new int[1]);
 
             Game game = Game.create(gameData, map, 0);
-            Unit unit = UnitTestUtils.createUnit(1);
+            Unit unit = SpriteScenario.createUnitWithSprite(1, 0, 0, 0, 0);
 
             unit.setUnitId(ScrUnitIds.NONE);
             unit.setPrimaryOrder(order);
-            unit.setSprite(SpriteScenario.createSprite(0, 0, 0, 0));
 
             Assertions.assertTrue(game.getTriggerUnitActions().acceptsMoveUnit(new ScrTriggerContext(), units, gameData.getTerrainTileset(0),
                                                                                unit, 0, TriggerUnitGroups.ANY_UNIT, 0));

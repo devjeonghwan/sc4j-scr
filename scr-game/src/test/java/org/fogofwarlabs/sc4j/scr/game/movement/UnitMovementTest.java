@@ -184,9 +184,8 @@ final class UnitMovementTest {
         game.getPathSystem().setPathPool(new PathPool());
         game.getPathSystem().setUnitPath(new UnitPath());
 
-        Unit unit = UnitTestUtils.createUnit(1);
+        Unit unit = SpriteScenario.createUnitWithSprite(1, 0, UNIT_POSITION, UNIT_POSITION, 0);
 
-        unit.setSprite(SpriteScenario.createSprite(0, UNIT_POSITION, UNIT_POSITION, 0));
         unit.setMovementDestinationX(START_PATH_DESTINATION_X);
         unit.setMovementDestinationY(UNIT_POSITION);
         unit.setMovementState(MovementStates.START_PATH);
@@ -225,9 +224,8 @@ final class UnitMovementTest {
         game.getPathSystem().setPathPool(new PathPool());
         game.getPathSystem().setUnitPath(new UnitPath());
 
-        Unit unit = UnitTestUtils.createUnit(1);
+        Unit unit = SpriteScenario.createUnitWithSprite(1, 0, UNIT_POSITION, UNIT_POSITION, 0);
 
-        unit.setSprite(SpriteScenario.createSprite(0, UNIT_POSITION, UNIT_POSITION, 0));
         unit.setPositionX(UNIT_POSITION);
         unit.setPositionY(UNIT_POSITION);
         unit.setDirectionTargetX(UNIT_POSITION);
@@ -280,14 +278,14 @@ final class UnitMovementTest {
             unit.setMovementDestinationY(UNIT_POSITION);
             unit.setDirectionTargetX(UNIT_POSITION);
             unit.setDirectionTargetY(UNIT_POSITION);
-            unit.setSprite(SpriteScenario.createSprite(0, UNIT_POSITION, UNIT_POSITION, 0));
+            unit.setSprite(SpriteScenario.createUnitSprite(game, 0, UNIT_POSITION, UNIT_POSITION, 0));
 
             Unit blocker = unitPool.getUnit(BLOCKER_POOL_INDEX);
 
             blocker.setUnitId(ScrUnitIds.PROTOSS_NEXUS);
             blocker.setStatus(UnitStatusFlags.COMPLETED | UnitStatusFlags.GROUNDED_BUILDING);
             blocker.setPathCollisionFlags(UnitInitializer.GROUND_ELEVATION_PATH_FLAG);
-            blocker.setSprite(SpriteScenario.createSprite(0, UNIT_POSITION, UNIT_POSITION, 0));
+            blocker.setSprite(SpriteScenario.createUnitSprite(game, 0, UNIT_POSITION, UNIT_POSITION, 0));
 
             UnitSpatialIndex spatialIndex = game.getUnitSystem().getUnitSpatialIndex();
 
@@ -322,7 +320,7 @@ final class UnitMovementTest {
         game.getSpriteSystem().initializeSpritePool(STATIONARY_CASE_COUNT);
 
         for (int caseIndex = 0; caseIndex < STATIONARY_CASE_COUNT; caseIndex++) {
-            Unit unit = UnitTestUtils.createUnit(1);
+            Unit unit = UnitPoolScenario.createUnit(game, 1);
 
             for (int offset = 0; offset < MovementCheck.UNIT_CAPTURE_SIZE; offset++) {
                 UnitMemoryScenario.of(unit).writeMemoryByte(offset, records.get());
@@ -383,7 +381,7 @@ final class UnitMovementTest {
         Game game = Game.create(gameData, new GameMap(1, 1, 0, new int[1]), 0);
 
         for (int caseIndex = 0; caseIndex < ARRIVAL_CASE_COUNT; caseIndex++) {
-            Unit unit = UnitTestUtils.createUnit(1);
+            Unit unit = UnitPoolScenario.createUnit(game, 1);
 
             for (int offset = 0; offset < MovementCheck.UNIT_CAPTURE_SIZE; offset++) {
                 UnitMemoryScenario.of(unit).writeMemoryByte(offset, records.get());
@@ -433,7 +431,7 @@ final class UnitMovementTest {
         game.getSpriteSystem().initializeSpritePool(COMMIT_CASE_COUNT);
 
         for (int caseIndex = 0; caseIndex < COMMIT_CASE_COUNT; caseIndex++) {
-            Unit unit = UnitTestUtils.createUnit(1);
+            Unit unit = UnitPoolScenario.createUnit(game, 1);
 
             for (int offset = 0; offset < MovementCheck.UNIT_CAPTURE_SIZE; offset++) {
                 UnitMemoryScenario.of(unit).writeMemoryByte(offset, records.get());
@@ -514,13 +512,15 @@ final class UnitMovementTest {
                                     continue;
                                 }
 
-                                Unit unit = UnitTestUtils.createUnit(1);
+                                UnitPool unitPool = new UnitPool(1);
+                                Unit unit = unitPool.getUnit(1);
 
                                 for (int offset = 0; offset < contents.length; offset++) {
                                     UnitMemoryScenario.of(unit).writeMemoryByte(offset, FILL_BYTE);
                                 }
 
-                                Sprite sprite = SpriteScenario.createSprite(0, EDGE_POSITION_X, EDGE_POSITION_Y, elevation);
+                                SpritePool sprites = SpriteScenario.createBoundPool(unitPool, 1);
+                                Sprite sprite = SpriteScenario.createSprite(sprites, 0, EDGE_POSITION_X, EDGE_POSITION_Y, elevation);
 
                                 sprite.setFlags(hidden);
                                 unit.setSprite(sprite);
@@ -559,9 +559,8 @@ final class UnitMovementTest {
     @Test
     void update_should_dispatch_new_worker_then_throw_at_unsupported_unstacking() {
         Game game = Game.create(gameData, new GameMap(1, 1, 0, new int[1]), 0);
-        Unit unit = UnitTestUtils.createUnit(1);
+        Unit unit = SpriteScenario.createUnitWithSprite(1, WORKER_SPRITE_TYPE, WORKER_POSITION, WORKER_POSITION, WORKER_ELEVATION);
 
-        unit.setSprite(SpriteScenario.createSprite(WORKER_SPRITE_TYPE, WORKER_POSITION, WORKER_POSITION, WORKER_ELEVATION));
         UnitMemoryScenario.of(unit).writeMemoryWord(UNIT_TYPE_OFFSET, ScrUnitIds.ZERG_DRONE);
         UnitMemoryScenario.of(unit).writeMemoryWord(MOVEMENT_DESTINATION_X_OFFSET, WORKER_POSITION);
         UnitMemoryScenario.of(unit).writeMemoryWord(MOVEMENT_DESTINATION_Y_OFFSET, WORKER_POSITION);
@@ -629,6 +628,7 @@ final class UnitMovementTest {
                                         .fieldU16x4("Unit Size Left", "Unit Size Up", "Unit Size Right", "Unit Size Down", UnitsDat.UNIT_COUNT)
                                         .parse(contents.array());
         UnitPool pool = new UnitPool(QUERY_UNIT_COUNT);
+        SpritePool sprites = SpriteScenario.createBoundPool(pool, QUERY_UNIT_COUNT);
         UnitSpatialIndex spatialIndex = new UnitSpatialIndex(pool);
 
         spatialIndex.initializeQueryBounds(UnitsDat.createTypeTable(units));
@@ -648,7 +648,8 @@ final class UnitMovementTest {
                                                         new int[]{ScrOrderIds.DIE,
                                                                   ScrOrderIds.WAIT_FOR_GAS,
                                                                   ScrOrderIds.RETURN_GAS}[unitIndex % 3]);
-            unit.setSprite(SpriteScenario.createSprite(0,
+            unit.setSprite(SpriteScenario.createSprite(sprites,
+                                                       0,
                                                        QUERY_GRID_ORIGIN + unitIndex % QUERY_GRID_COLUMNS * QUERY_GRID_SPACING,
                                                        QUERY_GRID_ORIGIN + unitIndex / QUERY_GRID_COLUMNS * QUERY_GRID_SPACING,
                                                        0));
@@ -727,7 +728,7 @@ final class UnitMovementTest {
 
         Unit unit = unitPool.getUnit(1);
 
-        unit.setSprite(SpriteScenario.createSprite(0, UNIT_POSITION, CLEAR_STATE_POSITION_Y, 0));
+        unit.setSprite(SpriteScenario.createUnitSprite(game, 0, UNIT_POSITION, CLEAR_STATE_POSITION_Y, 0));
 
         byte[] capture = GameTestResources.readNativeCapture(GameTestResources.CAPTURE_CLEAR_STATE_TWELVE);
 
@@ -768,7 +769,7 @@ final class UnitMovementTest {
                             UnitMovement.Context context = new UnitMovement.Context(pulse, 0);
 
                             // Bind the sprite after the raw memory writes, which replace the resolved sprite reference.
-                            unit.setSprite(SpriteScenario.createSprite(0, UNIT_POSITION, CLEAR_STATE_POSITION_Y, 0));
+                            unit.setSprite(SpriteScenario.createUnitSprite(game, 0, UNIT_POSITION, CLEAR_STATE_POSITION_Y, 0));
 
                             for (int invocation = 0; invocation < CLEAR_STATE_INVOCATION_COUNT; invocation++) {
                                 game.getUnitMovement().update(context, unit, TRANSITION_LIMIT);
@@ -815,7 +816,7 @@ final class UnitMovementTest {
         UnitMovement.Context context = new UnitMovement.Context(FIRST_UPDATE_SOURCE_BYTE, 0);
 
         for (int index = 0; index < count; index++) {
-            Unit unit = UnitTestUtils.createUnit(source.getInt());
+            Unit unit = UnitPoolScenario.createUnit(game, source.getInt());
 
             source.getInt();
             source.getInt();

@@ -157,7 +157,7 @@ final class UnitPathTest {
         UnitPool units = new UnitPool(TARGET_POOL_INDEX);
         Unit unit = units.getUnit(1);
         Unit target = units.getUnit(TARGET_POOL_INDEX);
-        Sprite sprite = SpriteScenario.createSprite(0, 0, 0, 0);
+        Sprite sprite = SpriteScenario.createSprite(SpriteScenario.createBoundPool(units, 1), 0, 0, 0, 0);
 
         target.setSprite(sprite);
 
@@ -233,9 +233,8 @@ final class UnitPathTest {
             Game game = Game.create(data, new GameMap(1, 1, 0, new int[1]), 0);
 
             for (int caseIndex = 0; caseIndex < MOVEMENT_GUARD_CASE_COUNT; caseIndex++) {
-                Unit unit = UnitTestUtils.createUnit(1);
+                Unit unit = SpriteScenario.createUnitWithSprite(1, 0, expected.getInt(), expected.getInt(), 0);
 
-                unit.setSprite(SpriteScenario.createSprite(0, expected.getInt(), expected.getInt(), 0));
                 UnitMemoryScenario.of(unit).writeMemoryWord(MOVEMENT_DESTINATION_OFFSET, expected.getInt());
                 UnitMemoryScenario.of(unit).writeMemoryWord(MOVEMENT_DESTINATION_Y_OFFSET, expected.getInt());
                 UnitMemoryScenario.of(unit).writeMemoryByte(MOVEMENT_FLAGS_OFFSET, expected.getInt());

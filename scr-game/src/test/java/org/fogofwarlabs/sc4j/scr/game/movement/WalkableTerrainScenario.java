@@ -122,7 +122,7 @@ public final class WalkableTerrainScenario {
             unit.setPositionY(STACK_POSITION);
             unit.setMovementDestinationX(STACK_POSITION);
             unit.setMovementDestinationY(STACK_POSITION);
-            unit.setSprite(SpriteScenario.createSprite(0, STACK_POSITION, STACK_POSITION, 0));
+            unit.setSprite(SpriteScenario.createUnitSprite(game, 0, STACK_POSITION, STACK_POSITION, 0));
             unit.setPathIndex(-1);
             spatialIndex.insert(unit, gameData.getUnitTypes());
         }

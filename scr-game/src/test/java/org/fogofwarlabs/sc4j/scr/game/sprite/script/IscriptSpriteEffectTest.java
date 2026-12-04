@@ -10,8 +10,8 @@ import org.fogofwarlabs.sc4j.scr.game.sprite.*;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
-import org.fogofwarlabs.sc4j.scr.game.test.UnitTestUtils;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
+import org.fogofwarlabs.sc4j.scr.game.unit.UnitPoolScenario;
 import org.fogofwarlabs.sc4j.scr.game.visibility.SightCoverage;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -228,7 +228,7 @@ final class IscriptSpriteEffectTest {
 
             Assertions.assertEquals(LOW_UNDERLAY_OPCODE, instruction.getOpcode());
 
-            Unit unit = UnitTestUtils.createUnit(UNIT_POOL_INDEX);
+            Unit unit = UnitPoolScenario.createUnit(game, UNIT_POOL_INDEX);
 
             unit.setUnitId(ScrUnitIds.ZERG_DRONE);
             unit.setSprite(source);

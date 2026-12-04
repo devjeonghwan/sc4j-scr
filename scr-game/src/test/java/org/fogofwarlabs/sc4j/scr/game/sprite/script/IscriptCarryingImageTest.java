@@ -12,6 +12,7 @@ import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
+import org.fogofwarlabs.sc4j.scr.game.unit.UnitPoolScenario;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.AfterAll;
@@ -152,7 +153,7 @@ final class IscriptCarryingImageTest {
             sprite.insertHeadImage(main);
             sprite.setMainImage(main);
 
-            Unit worker = new UnitPool(UNIT_POOL_CAPACITY).getUnit(UNIT_POOL_INDEX);
+            Unit worker = UnitPoolScenario.createPool(game, UNIT_POOL_CAPACITY).getUnit(UNIT_POOL_INDEX);
 
             worker.setUnitId(workerType);
             worker.setSprite(sprite);
@@ -219,7 +220,7 @@ final class IscriptCarryingImageTest {
             main.setFrameIndexOffset(MAIN_FRAME_DIRECTION);
             main.setFlags(main.getFlags() | HORIZONTALLY_FLIPPED_FLAG);
 
-            Unit worker = new UnitPool(UNIT_POOL_CAPACITY).getUnit(UNIT_POOL_INDEX);
+            Unit worker = UnitPoolScenario.createPool(game, UNIT_POOL_CAPACITY).getUnit(UNIT_POOL_INDEX);
 
             worker.setUnitId(workerType);
             worker.setSprite(sprite);

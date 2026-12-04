@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.scr.game.unit;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.column.IntColumn;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
+import org.fogofwarlabs.sc4j.engine.entity.Entity;
 import org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.scr.content.ScrNativeIds;
@@ -39,14 +40,15 @@ import java.util.Objects;
  * Allocation, generation and recycling belong to the owning {@link UnitPool}, over the engine unit pool of the game ({@link UnitPoolLayout})
  * whose slots are the units: the slot index is the entity index ({@link #getIndex()}) and the generation is kept by the pool. The unit type, the
  * owner, the status and path collision flags, the vitals, the order, combat, status, build, movement and cargo state, the flingy motion, the spare
- * fields, the links to other units, the scalar fields of the native union and the status timers are columns of that pool
- * ({@link UnitPool#getColumns()}): the holders {@link UnitBaseState}, {@link UnitVitals}, {@link UnitOrderState}, {@link UnitCombatState},
- * {@link UnitStatusState}, {@link UnitBuildState}, {@link UnitMovementState}, {@link UnitCargoState}, {@link FlingyMotion},
- * {@link UnitSpareState}, {@link UnitLinks} and {@link UnitStatusTimers} and the SC:R systems of the native union define them, and the local
- * interface bytes (the alert mark and the local event bytes) are local columns of the pool, which follow the local player
- * ({@link UnitInterfaceState}). The accessors read and write the columns; a link holds the slot index of the linked unit, so a unit links only
- * units of its own pool. The order type follows the primary order column ({@link #getOrderType()}). The skin and the links to sprites, orders and
- * the computer player's record are fields of the unit.
+ * fields and the skin, the links to other units and to the sprites, sprite effects and orders of the game, the scalar fields of the native union
+ * and the status timers are columns of that pool ({@link UnitPool#getColumns()}): the holders {@link UnitBaseState}, {@link UnitVitals},
+ * {@link UnitOrderState}, {@link UnitCombatState}, {@link UnitStatusState}, {@link UnitBuildState}, {@link UnitMovementState},
+ * {@link UnitCargoState}, {@link FlingyMotion}, {@link UnitSpareState}, {@link UnitLinks}, {@link UnitObjectLinks} and {@link UnitStatusTimers}
+ * and the SC:R systems of the native union define them, and the local interface bytes (the alert mark and the local event bytes) are local
+ * columns of the pool, which follow the local player ({@link UnitInterfaceState}). The accessors read and write the columns; a link to a unit
+ * holds the slot index of the linked unit, so a unit links only units of its own pool, and a link to a sprite, sprite effect or order holds its
+ * entity index in the pool of its kind the unit pool is bound to. The order type follows the primary order column ({@link #getOrderType()}).
+ * The computer player's record of the unit is a field of the unit.
  */
 public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit implements FlingyEntity {
     /**
@@ -222,20 +224,8 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
 
 
     private final @NotNull UnitPool pool;
-    private @Nullable Sprite sprite;
 
     private @Nullable ComputerUnitRecord computerRecord;
-    /**
-     * The skin WORD saved in the {@code SKIN} trailer section. The game has no skin selections, so a created unit has
-     * {@code 0}; a loaded unit keeps its saved skin.
-     */
-    private int skin;
-
-    private OrderPool.@Nullable Order firstOrder;
-    private OrderPool.@Nullable Order lastOrder;
-
-    private @Nullable Sprite psiFieldSprite;
-    private @Nullable SpriteEffect nukeDot;
 
     /**
      * Creates a {@link Unit} instance for one persistent slot of its pool.
@@ -251,17 +241,9 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
 
         super(index);
 
-        this.pool   = pool;
-        this.sprite = null;
+        this.pool = pool;
 
         this.computerRecord = null;
-        this.skin           = 0;
-
-        this.firstOrder = null;
-        this.lastOrder  = null;
-
-        this.psiFieldSprite = null;
-        this.nukeDot        = null;
     }
 
     /**
@@ -349,7 +331,7 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
      * @return the unit's sprite, or {@code null} if it has none
      */
     public @Nullable Sprite getSpriteOrNull() {
-        return this.sprite;
+        return this.readObjectLink(this.pool.getSprites(), this.pool.getSpriteLinkTargets());
     }
 
     /**
@@ -359,7 +341,7 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
      * @throws IllegalStateException if the unit has no sprite
      */
     public @NotNull Sprite requireSprite() {
-        Sprite sprite = this.sprite;
+        Sprite sprite = this.getSpriteOrNull();
 
         if (sprite == null) {
             throw Exceptions.newIllegalStateException("Unit {0} has no sprite.", this.getIndex());
@@ -372,9 +354,11 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
      * Sets the unit's sprite.
      *
      * @param sprite the sprite, or {@code null}
+     * @throws IllegalStateException    if the sprite is not {@code null} and the unit pool is not bound to a sprite pool
+     * @throws IllegalArgumentException if the sprite is not in the sprite pool the unit pool is bound to
      */
     public void setSprite(@Nullable Sprite sprite) {
-        this.sprite = sprite;
+        this.writeObjectLink(this.pool.getSprites(), this.pool.getSpriteLinkTargets(), sprite);
     }
 
     /**
@@ -400,6 +384,34 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
         }
 
         links.set(this.getIndex(), unit == null ? 0 : unit.getIndex());
+    }
+
+    /**
+     * Reads a link of this unit to an object of another kind: the object of the slot that the link column holds for this unit
+     * ({@link UnitObjectLinks}).
+     *
+     * @param <E>     the entity type of the linked objects
+     * @param links   the link column
+     * @param targets the pool the links resolve through
+     * @return the object of the linked slot, or {@code null} for none
+     * @throws IllegalStateException if the link names an object and the unit pool is not bound to a pool of its kind
+     */
+    private <E extends Entity> @Nullable E readObjectLink(@NotNull IntColumn links, @NotNull LinkTargetPool<E> targets) {
+        return targets.find(links.get(this.getIndex()));
+    }
+
+    /**
+     * Writes a link of this unit to an object of another kind as the entity index of that object, {@link UnitObjectLinks#NONE} for none.
+     *
+     * @param <E>     the entity type of the linked objects
+     * @param links   the link column
+     * @param targets the pool the links resolve through
+     * @param object  the linked object, or {@code null} for none
+     * @throws IllegalStateException    if the object is not {@code null} and the unit pool is not bound to a pool of its kind
+     * @throws IllegalArgumentException if the object is not in the pool the unit pool is bound to
+     */
+    private <E extends Entity> void writeObjectLink(@NotNull IntColumn links, @NotNull LinkTargetPool<E> targets, @Nullable E object) {
+        links.set(this.getIndex(), targets.indexOf(object));
     }
 
     /**
@@ -1593,32 +1605,36 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
      * @return the first order of the queue, the one that follows the current order, or {@code null} if the queue is empty
      */
     public OrderPool.@Nullable Order getFirstOrder() {
-        return this.firstOrder;
+        return this.readObjectLink(this.pool.getFirstOrders(), this.pool.getOrderLinkTargets());
     }
 
     /**
      * Sets the first order of the queue.
      *
      * @param firstOrder the first order, or {@code null} for an empty queue
+     * @throws IllegalStateException    if the order is not {@code null} and the unit pool is not bound to an order pool
+     * @throws IllegalArgumentException if the order is not in the order pool the unit pool is bound to
      */
     public void setFirstOrder(OrderPool.@Nullable Order firstOrder) {
-        this.firstOrder = firstOrder;
+        this.writeObjectLink(this.pool.getFirstOrders(), this.pool.getOrderLinkTargets(), firstOrder);
     }
 
     /**
      * @return the last order of the queue, or {@code null} if the queue is empty
      */
     public OrderPool.@Nullable Order getLastOrder() {
-        return this.lastOrder;
+        return this.readObjectLink(this.pool.getLastOrders(), this.pool.getOrderLinkTargets());
     }
 
     /**
      * Sets the last order of the queue.
      *
      * @param lastOrder the last order, or {@code null} for an empty queue
+     * @throws IllegalStateException    if the order is not {@code null} and the unit pool is not bound to an order pool
+     * @throws IllegalArgumentException if the order is not in the order pool the unit pool is bound to
      */
     public void setLastOrder(OrderPool.@Nullable Order lastOrder) {
-        this.lastOrder = lastOrder;
+        this.writeObjectLink(this.pool.getLastOrders(), this.pool.getOrderLinkTargets(), lastOrder);
     }
 
     /**
@@ -1630,8 +1646,8 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
         this.setOrderTargetY(0);
 
         this.setOrderTargetUnit(null);
-        this.firstOrder = null;
-        this.lastOrder  = null;
+        this.setFirstOrder(null);
+        this.setLastOrder(null);
     }
 
     /**
@@ -1719,7 +1735,7 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
      * @return the saved skin WORD
      */
     public int getSkin() {
-        return this.skin;
+        return this.pool.getSkins().get(this.getIndex());
     }
 
     /**
@@ -1728,7 +1744,7 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
      * @param skin the skin, truncated to a WORD
      */
     public void setSkin(int skin) {
-        this.skin = skin & WORD_MASK;
+        this.pool.getSkins().set(this.getIndex(), skin & WORD_MASK);
     }
 
     /**
@@ -3166,16 +3182,18 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
      * @return the pylon's psi field sprite (kept hidden by the simulation), or {@code null} if the unit provides none
      */
     public @Nullable Sprite getPsiFieldSprite() {
-        return this.psiFieldSprite;
+        return this.readObjectLink(this.pool.getPsiFieldSprites(), this.pool.getSpriteLinkTargets());
     }
 
     /**
      * Sets the pylon's psi field sprite.
      *
      * @param value the sprite, or {@code null}
+     * @throws IllegalStateException    if the sprite is not {@code null} and the unit pool is not bound to a sprite pool
+     * @throws IllegalArgumentException if the sprite is not in the sprite pool the unit pool is bound to
      */
     public void setPsiFieldSprite(@Nullable Sprite value) {
-        this.psiFieldSprite = value;
+        this.writeObjectLink(this.pool.getPsiFieldSprites(), this.pool.getSpriteLinkTargets(), value);
     }
 
     /**
@@ -3231,16 +3249,18 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
      * @return the nuclear target dot of this Ghost, or {@code null}
      */
     public @Nullable SpriteEffect getNukeDot() {
-        return this.nukeDot;
+        return this.readObjectLink(this.pool.getNukeDots(), this.pool.getSpriteEffectLinkTargets());
     }
 
     /**
      * Sets the nuclear target dot of this Ghost.
      *
      * @param dot the target dot, or {@code null}
+     * @throws IllegalStateException    if the target dot is not {@code null} and the unit pool is not bound to a sprite effect pool
+     * @throws IllegalArgumentException if the target dot is not in the sprite effect pool the unit pool is bound to
      */
     public void setNukeDot(@Nullable SpriteEffect dot) {
-        this.nukeDot = dot;
+        this.writeObjectLink(this.pool.getNukeDots(), this.pool.getSpriteEffectLinkTargets(), dot);
     }
 
     /**
@@ -3369,19 +3389,21 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
         this.setVelocityX((int) velocity);
         this.setVelocityY((int) (velocity >>> FlingyMotionUtils.DIRECTION_VECTOR_VERTICAL_SHIFT));
 
-        if (this.sprite == null) {
+        Sprite sprite = this.getSpriteOrNull();
+
+        if (sprite == null) {
             throw Exceptions.newUnsupportedOperationException("{0}", "Native direction reset requires the unit's sprite.");
         }
 
-        int vertical = (short) this.sprite.getY();
-        int horizontal = (short) this.sprite.getX();
+        int vertical = (short) sprite.getY();
+        int horizontal = (short) sprite.getX();
 
         if ((short) this.getDirectionTargetX() != horizontal || (short) this.getDirectionTargetY() != vertical) {
             this.setDirectionTargetX(horizontal);
             this.setDirectionTargetY(vertical);
         }
 
-        IscriptExecutor.applySpriteDirection(game, this.sprite, direction);
+        IscriptExecutor.applySpriteDirection(game, sprite, direction);
     }
 
     /**
@@ -3416,7 +3438,7 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
         this.setGatherTarget(null);
         this.setPowerupCarrier(null);
         this.setSiloNuke(null);
-        this.nukeDot = null;
+        this.setNukeDot(null);
         this.setNydusExit(null);
 
         this.setSiloReadyDword(0);
@@ -3452,7 +3474,7 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
     public long computeStateHash(long hash) {
         hash = STATE_HASH_MULTIPLIER * hash + this.pool.getPreviousPsiProviders().get(this.getIndex());
         hash = STATE_HASH_MULTIPLIER * hash + this.pool.getNextPsiProviders().get(this.getIndex());
-        hash = STATE_HASH_MULTIPLIER * hash + (this.psiFieldSprite == null ? 0 : this.psiFieldSprite.getPoolIndex() + 1);
+        hash = STATE_HASH_MULTIPLIER * hash + (this.pool.getPsiFieldSprites().get(this.getIndex()) + 1);
         hash = STATE_HASH_MULTIPLIER * hash + this.getUnitId();
         hash = STATE_HASH_MULTIPLIER * hash + this.getOwnerIndex();
         hash = STATE_HASH_MULTIPLIER * hash + this.getPositionX();
@@ -3581,7 +3603,7 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
         hash = STATE_HASH_MULTIPLIER * hash + this.pool.getSiloNukes().get(this.getIndex());
         hash = STATE_HASH_MULTIPLIER * hash + this.getSiloReadyDword();
         hash = STATE_HASH_MULTIPLIER * hash + this.pool.getNydusExits().get(this.getIndex());
-        hash = STATE_HASH_MULTIPLIER * hash + (this.nukeDot == null ? 0 : this.nukeDot.getPoolIndex() + 1);
+        hash = STATE_HASH_MULTIPLIER * hash + (this.pool.getNukeDots().get(this.getIndex()) + 1);
         hash = STATE_HASH_MULTIPLIER * hash + this.getMaelstromTimer();
         hash = STATE_HASH_MULTIPLIER * hash + this.getAcidSporeCount();
         hash = STATE_HASH_MULTIPLIER * hash + this.getAirStrength();
@@ -3610,13 +3632,13 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
             hash = STATE_HASH_MULTIPLIER * hash + this.getAcidSporeTimer(index);
         }
 
-        hash = STATE_HASH_MULTIPLIER * hash + (this.sprite == null ? -1 : this.sprite.getPoolIndex());
+        hash = STATE_HASH_MULTIPLIER * hash + this.pool.getSprites().get(this.getIndex());
         hash = STATE_HASH_MULTIPLIER * hash + this.pool.getSubunits().get(this.getIndex());
         hash = STATE_HASH_MULTIPLIER * hash + this.pool.getOrderTargetUnits().get(this.getIndex());
         hash = STATE_HASH_MULTIPLIER * hash + this.pool.getParentUnits().get(this.getIndex());
         hash = STATE_HASH_MULTIPLIER * hash + this.pool.getMovementTargetUnits().get(this.getIndex());
-        hash = STATE_HASH_MULTIPLIER * hash + (this.getFirstOrder() == null ? -1 : this.getFirstOrder().getPoolIndex());
-        hash = STATE_HASH_MULTIPLIER * hash + (this.getLastOrder() == null ? -1 : this.getLastOrder().getPoolIndex());
+        hash = STATE_HASH_MULTIPLIER * hash + this.pool.getFirstOrders().get(this.getIndex());
+        hash = STATE_HASH_MULTIPLIER * hash + this.pool.getLastOrders().get(this.getIndex());
         hash = STATE_HASH_MULTIPLIER * hash + this.pool.getAutomaticTargetUnits().get(this.getIndex());
         hash = STATE_HASH_MULTIPLIER * hash + this.pool.getCurrentBuildUnits().get(this.getIndex());
         hash = STATE_HASH_MULTIPLIER * hash + this.pool.getCarriedPowerups().get(this.getIndex());
@@ -3630,24 +3652,15 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
     }
 
     /**
-     * Zeroes the fields of the slot that are not unit pool columns, as a saved game's unit reader clears the whole unit array before it restores
-     * the saved units. {@link UnitPool#clear()} resets the unit pool columns of the slot to their defaults, so a cleared slot also has type,
-     * owner, status and path collision flags {@code 0}, no flingy motion, no links to other units, no path ({@code -1}) and no local interface
-     * bytes.
+     * Zeroes the fields of the slot that are not unit pool columns, the computer record and the position, as a saved game's unit reader clears the
+     * whole unit array before it restores the saved units. {@link UnitPool#clear()} resets the unit pool columns of the slot to their defaults, so a
+     * cleared slot also has type, owner, status and path collision flags {@code 0}, no flingy motion, skin {@code 0}, no links to other units,
+     * sprites, sprite effects or orders, no path ({@code -1}) and no local interface bytes.
      */
     void clearStorage() {
-        this.nukeDot        = null;
-        this.psiFieldSprite = null;
-
-        this.skin           = 0;
         this.computerRecord = null;
 
-        this.lastOrder  = null;
-        this.firstOrder = null;
-
         this.setPosition(0, 0);
-
-        this.sprite = null;
     }
 
     /**

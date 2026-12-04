@@ -9,8 +9,8 @@ import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteScenario;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
-import org.fogofwarlabs.sc4j.scr.game.test.UnitTestUtils;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
+import org.fogofwarlabs.sc4j.scr.game.unit.UnitPoolScenario;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -64,10 +64,10 @@ final class CritterOrdersTest {
 
                 random.setEnabled(1);
 
-                Unit critter = UnitTestUtils.createUnit(CRITTER_POOL_INDEX);
+                Unit critter = UnitPoolScenario.createUnit(game, CRITTER_POOL_INDEX);
 
                 critter.setUnitId(unitType);
-                critter.setSprite(SpriteScenario.createSprite(0, CRITTER_POSITION, CRITTER_POSITION, 0));
+                critter.setSprite(SpriteScenario.createUnitSprite(game, 0, CRITTER_POSITION, CRITTER_POSITION, 0));
                 critter.setPositionX(CRITTER_POSITION);
                 critter.setPositionY(CRITTER_POSITION);
                 critter.setMovementDestinationX(CRITTER_POSITION);

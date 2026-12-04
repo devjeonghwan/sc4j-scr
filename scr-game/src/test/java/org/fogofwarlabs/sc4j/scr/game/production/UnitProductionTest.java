@@ -143,7 +143,7 @@ final class UnitProductionTest {
         producer.setOwnerIndex(PLAYER);
         producer.setStatus(UnitStatusFlags.COMPLETED | UnitStatusFlags.GROUNDED_BUILDING);
         producer.setPrimaryOrder(ScrOrderIds.NOTHING);
-        producer.setSprite(SpriteScenario.createSprite(0, PRODUCER_POSITION, PRODUCER_POSITION, 0));
+        producer.setSprite(SpriteScenario.createUnitSprite(game, 0, PRODUCER_POSITION, PRODUCER_POSITION, 0));
         producer.setFirstBuildQueueType(ScrUnitIds.NONE);
         producer.setSecondBuildQueueType(ScrUnitIds.NONE);
         producer.setThirdBuildQueueType(ScrUnitIds.NONE);
@@ -381,7 +381,7 @@ final class UnitProductionTest {
         second.setOwnerIndex(PLAYER);
         second.setStatus(UnitStatusFlags.COMPLETED);
         second.setPrimaryOrder(ScrOrderIds.LARVA);
-        second.setSprite(SpriteScenario.createSprite(0, PRODUCER_POSITION, PRODUCER_POSITION, 0));
+        second.setSprite(SpriteScenario.createUnitSprite(game, 0, PRODUCER_POSITION, PRODUCER_POSITION, 0));
         second.setFirstBuildQueueType(ScrUnitIds.NONE);
         second.setSecondBuildQueueType(ScrUnitIds.NONE);
         second.setThirdBuildQueueType(ScrUnitIds.NONE);

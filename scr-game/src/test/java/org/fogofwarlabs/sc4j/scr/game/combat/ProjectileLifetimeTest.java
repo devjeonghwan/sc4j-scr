@@ -15,7 +15,6 @@ import org.fogofwarlabs.sc4j.scr.game.sprite.*;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
-import org.fogofwarlabs.sc4j.scr.game.test.UnitTestUtils;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitStatusFlags;
@@ -79,9 +78,13 @@ final class ProjectileLifetimeTest {
      */
     private static final int SOURCE_HEADING = 32;
     /**
-     * The pool index of the sprite a source unit owns, in a sprite pool of its own.
+     * The pool index of the sprite a source unit owns, in the sprite pool bound to its unit pool.
      */
     private static final int SOURCE_SPRITE_INDEX = 1;
+    /**
+     * The pool index of the sprite of the second source unit, in the same bound sprite pool.
+     */
+    private static final int SECOND_SOURCE_SPRITE_INDEX = 2;
     /**
      * The bullet capacity of the mining bullet test.
      */
@@ -177,10 +180,16 @@ final class ProjectileLifetimeTest {
         return game;
     }
 
-    private static @NotNull Unit prepareSourceUnit(@NotNull Unit unit) {
+    private static @NotNull Unit createSourceUnit() {
+        UnitPool units = new UnitPool(1);
+
+        return prepareSourceUnit(units.getUnit(1), SpriteScenario.createBoundPool(units, SPRITE_CAPACITY).getSprite(SOURCE_SPRITE_INDEX));
+    }
+
+    private static @NotNull Unit prepareSourceUnit(@NotNull Unit unit, @NotNull Sprite sprite) {
         unit.setUnitId(ScrUnitIds.PROTOSS_PROBE);
         unit.setHeading(SOURCE_HEADING);
-        unit.setSprite(new SpritePool(SPRITE_CAPACITY).getSprite(SOURCE_SPRITE_INDEX));
+        unit.setSprite(sprite);
 
         return unit;
     }
@@ -205,7 +214,7 @@ final class ProjectileLifetimeTest {
 
     private static @Nullable ProjectilePhase.Bullet createHaloRockets(int capacity, int activeCount) throws IOException {
         Game game = createGame(capacity);
-        Unit valkyrie = prepareSourceUnit(UnitTestUtils.createUnit(1));
+        Unit valkyrie = createSourceUnit();
         GameFrame frame = game.getFrame();
 
         Assertions.assertNotNull(frame);
@@ -222,7 +231,7 @@ final class ProjectileLifetimeTest {
         Game game = createGame(MINING_BULLET_CAPACITY);
         ProjectilePhase projectilePhase = game.getProjectilePhase();
         int miningWeapon = ScrWeaponIds.UNKNOWN_63;
-        Unit worker = prepareSourceUnit(UnitTestUtils.createUnit(1));
+        Unit worker = createSourceUnit();
         GameFrame activeFrame = game.getFrame();
 
         Assertions.assertNotNull(activeFrame);
@@ -287,7 +296,7 @@ final class ProjectileLifetimeTest {
         assertEndsWithoutOrderSignal(game.requireGameData().getIscript(), SELF_ENDING_ISCRIPT);
         game.requireGameData().getImages().set("Iscript", MINING_BULLET_IMAGE, SELF_ENDING_ISCRIPT);
 
-        Unit source = prepareSourceUnit(UnitTestUtils.createUnit(1));
+        Unit source = createSourceUnit();
         ProjectilePhase.Bullet bullet = projectilePhase.create(source, ScrWeaponIds.UNKNOWN_63, LAUNCH_POSITION, LAUNCH_POSITION, INSTRUCTION_LIMIT);
 
         Assertions.assertNotNull(bullet);
@@ -313,8 +322,9 @@ final class ProjectileLifetimeTest {
         ProjectilePhase projectilePhase = game.getProjectilePhase();
         int miningWeapon = ScrWeaponIds.UNKNOWN_63;
         UnitPool units = new UnitPool(TARGET_POOL_INDEX);
-        Unit worker = prepareSourceUnit(units.getUnit(1));
-        Unit target = prepareSourceUnit(units.getUnit(TARGET_POOL_INDEX));
+        SpritePool sprites = SpriteScenario.createBoundPool(units, SPRITE_CAPACITY);
+        Unit worker = prepareSourceUnit(units.getUnit(1), sprites.getSprite(SOURCE_SPRITE_INDEX));
+        Unit target = prepareSourceUnit(units.getUnit(TARGET_POOL_INDEX), sprites.getSprite(SECOND_SOURCE_SPRITE_INDEX));
 
         target.setUnitId(ScrUnitIds.RESOURCE_MINERAL_FIELD);
         target.setStatus(UnitStatusFlags.FLYING);

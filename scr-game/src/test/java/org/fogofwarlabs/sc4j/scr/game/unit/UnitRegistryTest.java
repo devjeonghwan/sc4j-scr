@@ -155,9 +155,8 @@ final class UnitRegistryTest {
         Assertions.assertThrows(IllegalStateException.class, () -> registry.registerStoredUnit(incoming, true));
         Assertions.assertFalse(rules.blocksPlacement(incoming, incoming, units));
 
-        Unit candidate = new UnitPool(1).getUnit(1);
+        Unit candidate = SpriteScenario.createUnitWithSprite(1, 0, 0, 0, 0);
 
-        candidate.setSprite(SpriteScenario.createSprite(0, 0, 0, 0));
         candidate.setPrimaryOrder(ScrOrderIds.PLAYER_GUARD);
         candidate.setStatus(UnitStatusFlags.NO_COLLIDE);
 

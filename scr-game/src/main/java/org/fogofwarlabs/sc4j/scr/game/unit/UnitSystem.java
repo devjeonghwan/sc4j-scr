@@ -13,6 +13,7 @@ import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.game.order.OrderPool;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
+import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteEffect;
 import org.fogofwarlabs.sc4j.scr.game.unit.finder.SearchCounter;
 import org.fogofwarlabs.sc4j.scr.game.unit.finder.UnitSpatialIndex;
 import org.jetbrains.annotations.NotNull;
@@ -170,7 +171,9 @@ public final class UnitSystem implements GameSystem, StateHashContributor {
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
-     * Hands the players of the engine game to this system and its unit pool, the engine owners of the native owner BYTEs ({@link #setPlayers}).
+     * Hands the players of the engine game to this system and its unit pool, the engine owners of the native owner BYTEs ({@link #setPlayers}),
+     * and binds the object links of the unit pool over the engine unit pool to the game's sprite, sprite effect and order pools
+     * ({@link UnitPool#bindSprites}, {@link UnitPool#bindSpriteEffects}, {@link UnitPool#bindOrders}).
      *
      * @param game the game
      */
@@ -183,6 +186,14 @@ public final class UnitSystem implements GameSystem, StateHashContributor {
         }
 
         this.setPlayers(gamePlayers);
+
+        UnitPool pool = this.slotPool;
+
+        if (pool != null) {
+            pool.bindSprites(game.getPool(Sprite.KIND));
+            pool.bindSpriteEffects(game.getPool(SpriteEffect.KIND));
+            pool.bindOrders(game.getPool(OrderPool.Order.KIND));
+        }
     }
 
     /**

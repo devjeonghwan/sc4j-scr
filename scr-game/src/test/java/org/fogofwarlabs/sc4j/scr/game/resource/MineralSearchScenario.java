@@ -112,7 +112,7 @@ public final class MineralSearchScenario {
 
         unit.setUnitId(type);
         unit.setOwnerIndex(owner);
-        unit.setSprite(SpriteScenario.createSprite(0, positionX, positionY, 0));
+        unit.setSprite(SpriteScenario.createUnitSprite(game, 0, positionX, positionY, 0));
         unit.setPathCollisionFlags(UnitInitializer.GROUND_ELEVATION_PATH_FLAG);
         spatialIndex.insert(unit, game.requireGameData().getUnitTypes());
 

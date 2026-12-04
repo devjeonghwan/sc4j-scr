@@ -129,7 +129,7 @@ final class UnitSelectionTest {
             unit.setUnitId(unitTypes[poolIndex - FIRST_POOL_INDEX]);
             unit.setOwnerIndex(PLAYER);
             unit.setPrimaryOrder(ScrOrderIds.PLAYER_GUARD);
-            unit.setSprite(SpriteScenario.createSprite(0, UNIT_POSITION, UNIT_POSITION, 0));
+            unit.setSprite(SpriteScenario.createUnitSprite(game, 0, UNIT_POSITION, UNIT_POSITION, 0));
         }
 
         return game;

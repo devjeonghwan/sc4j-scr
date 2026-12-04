@@ -369,7 +369,7 @@ final class CreepDynamicsTest {
 
             sustaining.setUnitId(ScrUnitIds.ZERG_CREEP_COLONY);
             sustaining.setStatus(UnitStatusFlags.COMPLETED | UnitStatusFlags.GROUNDED_BUILDING);
-            sustaining.setSprite(SpriteScenario.createSprite(0, CENTER + SUSTAINING_OFFSET, CENTER, 0));
+            sustaining.setSprite(SpriteScenario.createUnitSprite(game, 0, CENTER + SUSTAINING_OFFSET, CENTER, 0));
 
             game.getUnitSystem().requireUnitSpatialIndex().insert(sustaining, data.getUnitTypes());
 

@@ -111,7 +111,7 @@ final class UnitPathUpdateTest {
         unit.setPathCollisionFlags(UnitInitializer.GROUND_ELEVATION_PATH_FLAG);
         unit.setPositionX(UNIT_POSITION);
         unit.setPositionY(UNIT_POSITION);
-        unit.setSprite(SpriteScenario.createSprite(0, UNIT_POSITION, UNIT_POSITION, 0));
+        unit.setSprite(SpriteScenario.createUnitSprite(game, 0, UNIT_POSITION, UNIT_POSITION, 0));
         unit.setMovementDestinationX(DESTINATION_X);
         unit.setMovementDestinationY(UNIT_POSITION);
 

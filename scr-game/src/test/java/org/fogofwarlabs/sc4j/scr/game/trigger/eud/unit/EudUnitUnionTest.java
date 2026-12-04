@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.scr.data.format.dat.DatTable;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.UnitsDat;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTypeFlags;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpritePool;
+import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteScenario;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicAddressSpace;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
@@ -59,7 +60,7 @@ final class EudUnitUnionTest {
      */
     EudUnitUnionTest() throws IOException {
         this.unitPool     = new UnitPool(ClassicUnitTableRegion.ENTRY_COUNT);
-        this.spritePool   = new SpritePool(ClassicSpriteTableRegion.ENTRY_COUNT);
+        this.spritePool   = SpriteScenario.createBoundPool(this.unitPool, ClassicSpriteTableRegion.ENTRY_COUNT);
         this.addressSpace = new ClassicAddressSpace();
 
         ByteBuffer flags = ByteBuffer.allocate(UnitsDat.UNIT_COUNT * Integer.BYTES).order(ByteOrder.LITTLE_ENDIAN);

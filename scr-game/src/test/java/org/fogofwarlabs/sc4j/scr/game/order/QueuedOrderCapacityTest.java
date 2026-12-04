@@ -10,8 +10,8 @@ import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.state.GameRulesVersion;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
-import org.fogofwarlabs.sc4j.scr.game.test.UnitTestUtils;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
+import org.fogofwarlabs.sc4j.scr.game.unit.UnitPoolScenario;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.AfterAll;
@@ -72,7 +72,7 @@ final class QueuedOrderCapacityTest {
      * @return the created {@link Unit} instance
      */
     private static @NotNull Unit createUnit(@NotNull Game game, int currentOrder) {
-        Unit unit = UnitTestUtils.createUnit(1);
+        Unit unit = UnitPoolScenario.createUnit(game, 1);
 
         unit.setPrimaryOrder(currentOrder);
 
