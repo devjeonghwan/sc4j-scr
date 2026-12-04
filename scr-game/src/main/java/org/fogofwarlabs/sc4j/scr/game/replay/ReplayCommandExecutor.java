@@ -387,6 +387,36 @@ public final class ReplayCommandExecutor implements ReplayCommandHandler {
     }
 
     /**
+     * Executes a command of a received turn as its sender's player record, with the record's command player; a sender without
+     * a record runs as the neutral player with its slot as the command player.
+     *
+     * @param game       the simulation state
+     * @param senderSlot the sender's player record, {@link PlayerTable#PLAYABLE_PLAYER_SLOTS} for a sender without one
+     * @param command    the received command
+     * @throws UnsupportedOperationException if the command payload is unsupported, or the unit pool is not initialized
+     */
+    @Override
+    public void executeReceived(@NotNull Game game, int senderSlot, @NotNull ReplayCommand command) {
+        ScrCommandType<?> type = this.commandTypes.find(command.getTypeId());
+
+        if (type == null) {
+            game.setCommandDispatchMarkerCount(0);
+
+            return;
+        }
+
+        org.fogofwarlabs.sc4j.scr.game.player.@Nullable Player record = senderSlot >= 0 && senderSlot < PlayerTable.PLAYABLE_PLAYER_SLOTS
+                                                                         ? game.getPlayerTable().getPlayer(senderSlot)
+                                                                         : null;
+        Player player = game.getEngineGame().getPlayer(record == null ? PlayerTable.NEUTRAL_PLAYER_ID : senderSlot);
+        int commandPlayer = record == null ? senderSlot : record.getCommandPlayerIndex();
+
+        CommandInput input = this.input.reset(command.getPayload(), 0, command.getPayload().length);
+
+        this.dispatchRecorded(game, player, commandPlayer, type, input);
+    }
+
+    /**
      * Creates the engine command sink of this dispatcher for one game: a submitted command runs at once, as a recorded command of the same type
      * and payload whose issuer resolves to the submitting player runs.
      *

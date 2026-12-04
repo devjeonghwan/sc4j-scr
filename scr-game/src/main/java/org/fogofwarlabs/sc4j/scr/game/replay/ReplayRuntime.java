@@ -8,6 +8,7 @@ import org.fogofwarlabs.sc4j.engine.session.ReplayStart;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.simulation.TickListener;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
+import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommand;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayHeader;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameFrame;
@@ -858,10 +859,20 @@ public final class ReplayRuntime {
             ReplayCommandHandler handler = commandExecutor;
 
             if (observer != null) {
-                handler = (commandState, command) -> {
-                    observer.onBeforeCommand(commandState, command);
-                    commandExecutor.execute(commandState, command);
-                    observer.onAfterCommand(commandState, command);
+                handler = new ReplayCommandHandler() {
+                    @Override
+                    public void execute(@NotNull Game commandState, @NotNull ReplayCommand command) {
+                        observer.onBeforeCommand(commandState, command);
+                        commandExecutor.execute(commandState, command);
+                        observer.onAfterCommand(commandState, command);
+                    }
+
+                    @Override
+                    public void executeReceived(@NotNull Game commandState, int senderSlot, @NotNull ReplayCommand command) {
+                        observer.onBeforeCommand(commandState, command);
+                        commandExecutor.executeReceived(commandState, senderSlot, command);
+                        observer.onAfterCommand(commandState, command);
+                    }
                 };
             }
 

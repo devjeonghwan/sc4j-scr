@@ -779,6 +779,28 @@ final class ReplaySessionTest {
     }
 
     @Test
+    void replay_seek_command_runs_as_the_local_player_whose_record_holds_another_network_id() throws IOException {
+        ReplayFile replay = createReplay(REPLAY_FRAMES);
+        Game state = createGame(true);
+        RecordingPlaybackControl playback = new RecordingPlaybackControl();
+        ReplayCommandExecutor executor = new ReplayCommandExecutor(RunningGameScenario.INSTRUCTION_LIMIT, REPLAY_FRAMES);
+
+        for (int slot = 0; slot < PlayerTable.PLAYABLE_PLAYER_SLOTS; slot++) {
+            state.getPlayerTable().setPlayer(slot, new Player(slot, slot + 1, PlayerTypes.HUMAN, 0, 0));
+        }
+
+        state.setReplayPlayback(true);
+        executor.setPlaybackControl(playback);
+
+        ReplaySession session = new ReplaySession(state, replay, executor, createFrameRunner(state));
+
+        session.setPlaybackControl(playback);
+        this.pressControl(session, () -> session.seek(SEEK_TARGET_BEFORE_END));
+
+        Assertions.assertEquals(List.of(SEEK_TARGET_BEFORE_END), playback.getSeekTargets(), "No record holds the local player's network id 0.");
+    }
+
+    @Test
     void received_turn_runs_its_leading_replay_turn_commands_only() throws IOException {
         ReplayFile replay = createReplay(REPLAY_FRAMES);
         Game state = createGame(true);

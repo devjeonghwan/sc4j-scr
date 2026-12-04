@@ -256,9 +256,9 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
      */
     private final @Nullable LoopbackTurns loopbackTurns;
     /**
-     * The network id the received turns of replay playback run as: the value of the replay's local player, the first
-     * human ({@link ReplayInitialization#findNativeReplayLocalPlayer}), which the replay load also stores as the local
-     * network id.
+     * The network id and the player record the received turns of replay playback run as: the replay's local player, the
+     * first human ({@link ReplayInitialization#findNativeReplayLocalPlayer}), whose slot the replay load also stores as the
+     * local network id.
      */
     private final int loopbackPlayerId;
     /**
@@ -1004,8 +1004,8 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
 
     /**
      * Runs one command of a received turn of replay playback: Restart Game, Pause, Resume and Replay Seek run through the
-     * command handler as the local player's. Keep Alive and Sync only count the turn's marker, which replay playback does
-     * not read.
+     * command handler as the local player's record ({@link ReplayCommandHandler#executeReceived}), whatever record its
+     * network id names. Keep Alive and Sync only count the turn's marker, which replay playback does not read.
      *
      * @param turn   the received turn
      * @param offset the offset of the command's type byte
@@ -1023,7 +1023,7 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
                 this.beginCommandDispatch();
 
                 try {
-                    this.commandHandler.execute(this.game, command);
+                    this.commandHandler.executeReceived(this.game, this.loopbackPlayerId, command);
                 } finally {
                     this.endCommandDispatch();
                 }
