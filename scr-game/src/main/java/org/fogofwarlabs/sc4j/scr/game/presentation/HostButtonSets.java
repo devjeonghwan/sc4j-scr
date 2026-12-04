@@ -5,7 +5,6 @@ import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.data.type.button.ButtonDefinition;
 import org.fogofwarlabs.sc4j.scr.data.type.button.ButtonSetTable;
-import org.fogofwarlabs.sc4j.scr.game.state.ScrSnapshotUtils;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -40,7 +39,7 @@ public final class HostButtonSets {
      */
     private static final int NO_SET = -1;
     /**
-     * The largest number of buttons and the longest button text a state snapshot may hold.
+     * The largest button array a state snapshot may hold.
      */
     private static final int MAXIMUM_SNAPSHOT_LENGTH = 0x10000;
 
@@ -299,9 +298,7 @@ public final class HostButtonSets {
         for (int set = 0; set < SET_COUNT; set++) {
             Button[] setButtons = this.buttons[set];
 
-            writer.writeBoolean(setButtons != null);
-
-            if (setButtons == null) {
+            if (!writer.writePresence(setButtons)) {
                 continue;
             }
 
@@ -382,8 +379,13 @@ public final class HostButtonSets {
             writer.writeInt(button.enabledString);
             writer.writeInt(button.disabledString);
 
-            ScrSnapshotUtils.writeByteArray(writer, button.enabledText == null ? null : button.enabledText.getBytes(StandardCharsets.UTF_8));
-            ScrSnapshotUtils.writeByteArray(writer, button.disabledText == null ? null : button.disabledText.getBytes(StandardCharsets.UTF_8));
+            if (writer.writePresence(button.enabledText)) {
+                writer.writeBytes(button.enabledText.getBytes(StandardCharsets.UTF_8));
+            }
+
+            if (writer.writePresence(button.disabledText)) {
+                writer.writeBytes(button.disabledText.getBytes(StandardCharsets.UTF_8));
+            }
         }
     }
 
@@ -412,8 +414,8 @@ public final class HostButtonSets {
             int actionValue = reader.readInt();
             int enabledString = reader.readInt();
             int disabledString = reader.readInt();
-            byte[] enabledText = ScrSnapshotUtils.readByteArray(reader, MAXIMUM_SNAPSHOT_LENGTH);
-            byte[] disabledText = ScrSnapshotUtils.readByteArray(reader, MAXIMUM_SNAPSHOT_LENGTH);
+            byte[] enabledText = reader.readBoolean() ? reader.readByteArray() : null;
+            byte[] disabledText = reader.readBoolean() ? reader.readByteArray() : null;
 
             buttons[index] = new Button(position, icon,
                                         condition, conditionValue,

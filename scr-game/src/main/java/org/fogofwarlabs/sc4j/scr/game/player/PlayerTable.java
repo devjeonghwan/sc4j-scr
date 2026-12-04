@@ -10,7 +10,6 @@ import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
-import org.fogofwarlabs.sc4j.scr.game.state.ScrSnapshotUtils;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -609,9 +608,7 @@ public final class PlayerTable implements GameSystem, StateHashContributor, Snap
     @Override
     public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
         for (Player player : this.players) {
-            writer.writeBoolean(player != null);
-
-            if (player != null) {
+            if (writer.writePresence(player)) {
                 player.writeSnapshot(writer);
             }
         }
@@ -620,36 +617,28 @@ public final class PlayerTable implements GameSystem, StateHashContributor, Snap
 
         PlayerRelations relations = this.playerRelations;
 
-        writer.writeBoolean(relations != null);
-
-        if (relations != null) {
+        if (writer.writePresence(relations)) {
             relations.writeSnapshot(writer);
         }
 
         PlayerUpgrades upgrades = this.playerUpgrades;
 
-        writer.writeBoolean(upgrades != null);
-
-        if (upgrades != null) {
+        if (writer.writePresence(upgrades)) {
             writer.writeInt(upgrades.getExpansion().getValue());
         }
 
-        writer.writeBoolean(this.playerTechnology != null);
-        writer.writeBoolean(this.playerUnitAvailability != null);
+        writer.writePresence(this.playerTechnology);
+        writer.writePresence(this.playerUnitAvailability);
 
         ProductionStatistics statistics = this.productionStatistics;
 
-        writer.writeBoolean(statistics != null);
-
-        if (statistics != null) {
+        if (writer.writePresence(statistics)) {
             statistics.writeSnapshot(writer);
         }
 
         UnitAccounting accounting = this.unitAccounting;
 
-        writer.writeBoolean(accounting != null);
-
-        if (accounting != null) {
+        if (writer.writePresence(accounting)) {
             accounting.writeSnapshot(writer);
         }
 
@@ -669,11 +658,7 @@ public final class PlayerTable implements GameSystem, StateHashContributor, Snap
         for (int slotId = 0; slotId < PLAYER_SLOTS; slotId++) {
             Player player = this.players[slotId];
 
-            if (reader.readBoolean() != (player != null)) {
-                throw Exceptions.newIOException("The state snapshot and the game differ in whether player slot {0} is occupied.", slotId);
-            }
-
-            if (player != null) {
+            if (reader.readPresence(player, "player slot " + slotId)) {
                 player.readSnapshot(reader);
             }
         }
@@ -682,28 +667,28 @@ public final class PlayerTable implements GameSystem, StateHashContributor, Snap
 
         PlayerRelations relations = this.playerRelations;
 
-        if (ScrSnapshotUtils.readPresence(reader, relations, "player relations")) {
+        if (reader.readPresence(relations, "player relations")) {
             relations.readSnapshot(reader);
         }
 
         PlayerUpgrades upgrades = this.playerUpgrades;
 
-        if (ScrSnapshotUtils.readPresence(reader, upgrades, "player upgrades")) {
+        if (reader.readPresence(upgrades, "player upgrades")) {
             upgrades.getExpansion().setValue(reader.readInt());
         }
 
-        ScrSnapshotUtils.readPresence(reader, this.playerTechnology, "player technology");
-        ScrSnapshotUtils.readPresence(reader, this.playerUnitAvailability, "player unit availability");
+        reader.readPresence(this.playerTechnology, "player technology");
+        reader.readPresence(this.playerUnitAvailability, "player unit availability");
 
         ProductionStatistics statistics = this.productionStatistics;
 
-        if (ScrSnapshotUtils.readPresence(reader, statistics, "production statistics")) {
+        if (reader.readPresence(statistics, "production statistics")) {
             statistics.readSnapshot(reader);
         }
 
         UnitAccounting accounting = this.unitAccounting;
 
-        if (ScrSnapshotUtils.readPresence(reader, accounting, "unit accounting")) {
+        if (reader.readPresence(accounting, "unit accounting")) {
             accounting.readSnapshot(reader);
         }
 
@@ -758,9 +743,7 @@ public final class PlayerTable implements GameSystem, StateHashContributor, Snap
     private synchronized void writeColorRows(@NotNull StateSnapshotWriter writer) {
         PlayerColorRows rows = this.playerColorRowsCreated ? this.playerColorRows : null;
 
-        writer.writeBoolean(rows != null);
-
-        if (rows != null) {
+        if (writer.writePresence(rows)) {
             rows.writeSnapshot(writer);
         }
     }

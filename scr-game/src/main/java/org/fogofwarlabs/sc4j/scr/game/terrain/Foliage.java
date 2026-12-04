@@ -7,7 +7,6 @@ import org.fogofwarlabs.sc4j.scr.data.format.terrain.FoliageAnimation;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.FoliageDefinition;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.FoliageDistribution;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
-import org.fogofwarlabs.sc4j.scr.game.state.ScrSnapshotUtils;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -672,9 +671,9 @@ public final class Foliage {
      * @param writer the writer of the snapshot
      */
     public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
-        ScrSnapshotUtils.writeShorts(writer, this.identifiers);
-        ScrSnapshotUtils.writeShorts(writer, this.anchors);
-        ScrSnapshotUtils.writeShorts(writer, this.flags);
+        writer.writeShorts(this.identifiers);
+        writer.writeShorts(this.anchors);
+        writer.writeShorts(this.flags);
         writer.writeInt(this.gridWidth);
         writer.writeInt(this.gridHeight);
 
@@ -690,9 +689,9 @@ public final class Foliage {
      * @throws IOException if the snapshot ends early or holds a grid of another size
      */
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
-        ScrSnapshotUtils.readShorts(reader, this.identifiers);
-        ScrSnapshotUtils.readShorts(reader, this.anchors);
-        ScrSnapshotUtils.readShorts(reader, this.flags);
+        reader.readShorts(this.identifiers);
+        reader.readShorts(this.anchors);
+        reader.readShorts(this.flags);
         this.gridWidth  = reader.readInt();
         this.gridHeight = reader.readInt();
 

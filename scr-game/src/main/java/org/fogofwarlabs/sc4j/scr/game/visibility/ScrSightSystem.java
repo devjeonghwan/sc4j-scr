@@ -117,9 +117,7 @@ public final class ScrSightSystem implements GameSystem, StateHashContributor, S
     public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
         SightCoverage sightCoverage = this.coverage;
 
-        writer.writeBoolean(sightCoverage != null);
-
-        if (sightCoverage == null) {
+        if (!writer.writePresence(sightCoverage)) {
             return;
         }
 
@@ -138,11 +136,7 @@ public final class ScrSightSystem implements GameSystem, StateHashContributor, S
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
         SightCoverage sightCoverage = this.coverage;
 
-        if (reader.readBoolean() != (sightCoverage != null)) {
-            throw Exceptions.newIOException("The state snapshot and the game differ in whether the sight coverage is installed.");
-        }
-
-        if (sightCoverage == null) {
+        if (!reader.readPresence(sightCoverage, "sight coverage")) {
             return;
         }
 

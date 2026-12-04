@@ -12,7 +12,6 @@ import org.fogofwarlabs.sc4j.engine.trigger.TriggerAction;
 import org.fogofwarlabs.sc4j.engine.trigger.TriggerCondition;
 import org.fogofwarlabs.sc4j.engine.trigger.TriggerRecords;
 import org.fogofwarlabs.sc4j.engine.trigger.TriggerWait;
-import org.fogofwarlabs.sc4j.scr.game.state.ScrSnapshotUtils;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -523,7 +522,11 @@ public final class ScrRunningTrigger implements RunningTrigger {
     void writeSnapshot(@NotNull StateSnapshotWriter writer) {
         writer.writeBytes(TriggerRecordCodec.exportRecord(this));
         writer.writeInt(this.player);
-        ScrSnapshotUtils.writeByteArray(writer, this.recordBytes);
+
+        if (writer.writePresence(this.recordBytes)) {
+            writer.writeBytes(this.recordBytes);
+        }
+
         writer.writeBoolean(this.recordBytesWritten);
     }
 
@@ -549,7 +552,13 @@ public final class ScrRunningTrigger implements RunningTrigger {
             this.trigger = null;
         }
 
-        this.recordBytes        = ScrSnapshotUtils.readByteArray(reader, TriggerRecordCodec.RECORD_SIZE);
+        byte[] restoredBytes = reader.readBoolean() ? reader.readByteArray() : null;
+
+        if (restoredBytes != null && restoredBytes.length > TriggerRecordCodec.RECORD_SIZE) {
+            throw Exceptions.newIOException("Invalid trigger record length {0} in the state snapshot.", restoredBytes.length);
+        }
+
+        this.recordBytes        = restoredBytes;
         this.recordBytesWritten = reader.readBoolean();
     }
 

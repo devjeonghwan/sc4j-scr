@@ -3,7 +3,6 @@ package org.fogofwarlabs.sc4j.scr.game.path;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
-import org.fogofwarlabs.sc4j.scr.game.state.ScrSnapshotUtils;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
@@ -687,7 +686,7 @@ public final class PathPool {
         writer.writeBytes(this.regionIndices);
         writer.writeBytes(this.waypointCounts);
         writer.writeBytes(this.waypointIndices);
-        ScrSnapshotUtils.writeShorts(writer, this.routeCells);
+        writer.writeShorts(this.routeCells);
 
         writer.writeInt(this.firstFreeIndex);
     }
@@ -715,7 +714,7 @@ public final class PathPool {
         reader.readBytes(this.regionIndices);
         reader.readBytes(this.waypointCounts);
         reader.readBytes(this.waypointIndices);
-        ScrSnapshotUtils.readShorts(reader, this.routeCells);
+        reader.readShorts(this.routeCells);
 
         this.firstFreeIndex = reader.readInt();
     }
