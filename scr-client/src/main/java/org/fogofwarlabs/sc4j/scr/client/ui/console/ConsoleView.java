@@ -82,7 +82,8 @@ import java.util.function.LongSupplier;
  * The view owns its cached textures and interface timers; fonts, renderer, cursor and resources are supplied by the client.
  * Loaded control identifiers select status values, wireframes, production icons, tooltips and dialog state.
  */
-public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRectangles, ScrHudLayout.Console, ScrMessageDisplay.Lines {
+public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRectangles, ScrHudLayout.Console, ScrMessageDisplay.Lines,
+                                          ScrSideBarArea.Bar {
     /**
      * The colour of {@link #ATTACK_ALERT_PING} pings on the engine minimap, packed {@code 0xRRGGBBAA}: red, as its {@code tblink} row.
      */
@@ -2170,6 +2171,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     /**
      * @return the replay side bar and the visibility of the panes it shows and hides
      */
+    @Override
     public @NotNull ReplaySideBar getReplaySideBar() {
         return this.sideBar;
     }
@@ -2209,6 +2211,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      * @param screenY the screen y
      * @return {@code true} if the point is on the bar, {@code false} otherwise
      */
+    @Override
     public boolean isSideBarHit(float screenX, float screenY) {
         float[] bar = this.getSideBarRectangle();
 
@@ -5301,6 +5304,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      * @param screenY the screen y
      * @return the icon, or {@code null} off the icons, off the bar, outside a replay or while the bar is hidden
      */
+    @Override
     public ReplaySideBar.@Nullable Button findSideBarButton(float screenX, float screenY) {
         float[] bar = this.getSideBarRectangle();
 

@@ -25,8 +25,8 @@ import java.util.Set;
 /**
  * Tests SC:R's HUD layout: the view insets of the session's camera, the console plate over the strip below the play view, the parts at the screen
  * rectangles of their console dialogs, the dialogs the console placement moves, the replay controls at the replay pane of the observer console,
- * the message display over the rows of the message lines, hidden parts while the console is not drawn or a dialog is hidden, and the native
- * command grid.
+ * the message display over the rows of the message lines, hidden parts while the console is not drawn or a dialog is hidden, the console plate
+ * shown while the console is shown, and the native command grid.
  */
 final class ScrHudLayoutTest {
     private static final int MAP_SIZE = 128 * 32;
@@ -192,7 +192,7 @@ final class ScrHudLayoutTest {
     void lay_out_should_give_the_hud_the_view_insets_of_the_session_camera() {
         GameViewport viewport = createViewport();
         ClientCamera camera = new ClientCamera(MAP_SIZE, MAP_SIZE);
-        HudLayer hud = createHud(new ScrHudLayout(viewport, new TestConsole(false, Set.of()), () -> true));
+        HudLayer hud = createHud(new ScrHudLayout(viewport, new TestConsole(false, Set.of()), () -> true, () -> true));
 
         camera.setViewport(viewport);
         hud.layOut(WINDOW_WIDTH, WINDOW_HEIGHT);
@@ -210,7 +210,7 @@ final class ScrHudLayoutTest {
     void lay_out_should_place_the_parts_at_the_screen_rectangles_of_their_console_dialogs() {
         GameViewport viewport = createViewport();
         TestConsole console = new TestConsole(false, Set.of());
-        HudLayer hud = createHud(new ScrHudLayout(viewport, console, () -> true));
+        HudLayer hud = createHud(new ScrHudLayout(viewport, console, () -> true, () -> true));
 
         hud.layOut(WINDOW_WIDTH, WINDOW_HEIGHT);
 
@@ -230,7 +230,7 @@ final class ScrHudLayoutTest {
     void lay_out_should_give_the_console_the_dialogs_its_placement_moves() {
         TestConsole console = new TestConsole(false, Set.of());
         ScrConsolePlacement placement = new ScrConsolePlacement(ConsoleLayout.INTERFACE_WIDTH, ConsoleLayout.INTERFACE_HEIGHT);
-        HudLayer hud = createHud(new ScrHudLayout(createViewport(), console, () -> true));
+        HudLayer hud = createHud(new ScrHudLayout(createViewport(), console, () -> true, () -> true));
 
         placement.moveDialog(ScrConsolePlacement.Dialog.RESOURCES, MOVED_LEFT, MOVED_TOP);
         console.placement = placement;
@@ -247,7 +247,7 @@ final class ScrHudLayoutTest {
 
     @Test
     void lay_out_should_place_the_message_display_over_the_rows_of_the_message_lines() {
-        HudLayer hud = createHud(new ScrHudLayout(createViewport(), new TestConsole(false, Set.of()), () -> true));
+        HudLayer hud = createHud(new ScrHudLayout(createViewport(), new TestConsole(false, Set.of()), () -> true, () -> true));
 
         hud.layOut(WINDOW_WIDTH, WINDOW_HEIGHT);
 
@@ -260,7 +260,7 @@ final class ScrHudLayoutTest {
 
     @Test
     void lay_out_should_host_the_replay_controls_at_the_replay_pane_of_the_observer_console() {
-        HudLayer hud = createHud(new ScrHudLayout(createViewport(), new TestConsole(true, Set.of()), () -> true));
+        HudLayer hud = createHud(new ScrHudLayout(createViewport(), new TestConsole(true, Set.of()), () -> true, () -> true));
 
         hud.layOut(WINDOW_WIDTH, WINDOW_HEIGHT);
 
@@ -276,7 +276,7 @@ final class ScrHudLayoutTest {
 
     @Test
     void lay_out_should_hide_the_queue_region_at_the_race_console() {
-        HudLayer hud = createHud(new ScrHudLayout(createViewport(), new TestConsole(false, Set.of()), () -> true));
+        HudLayer hud = createHud(new ScrHudLayout(createViewport(), new TestConsole(false, Set.of()), () -> true, () -> true));
 
         hud.layOut(WINDOW_WIDTH, WINDOW_HEIGHT);
 
@@ -286,7 +286,7 @@ final class ScrHudLayoutTest {
     @Test
     void lay_out_should_hide_a_part_whose_console_dialog_is_hidden() {
         TestConsole console = new TestConsole(false, Set.of(ScrConsolePlacement.Dialog.SELECTION));
-        HudLayer hud = createHud(new ScrHudLayout(createViewport(), console, () -> true));
+        HudLayer hud = createHud(new ScrHudLayout(createViewport(), console, () -> true, () -> true));
 
         hud.layOut(WINDOW_WIDTH, WINDOW_HEIGHT);
 
@@ -295,22 +295,32 @@ final class ScrHudLayoutTest {
     }
 
     @Test
-    void lay_out_should_hide_the_parts_while_the_console_is_not_drawn() {
-        HudLayer hud = createHud(new ScrHudLayout(createViewport(), new TestConsole(true, Set.of()), () -> false));
+    void lay_out_should_hide_the_parts_but_the_console_plate_while_the_console_is_not_drawn() {
+        HudLayer hud = createHud(new ScrHudLayout(createViewport(), new TestConsole(true, Set.of()), () -> true, () -> false));
 
         hud.layOut(WINDOW_WIDTH, WINDOW_HEIGHT);
 
         Assertions.assertFalse(hud.getQueueRegion().isVisible());
+        Assertions.assertTrue(requireWidget(hud.getConsolePlate()).isVisible(), "the plate keeps its hit while the game's plugins hide the console");
 
-        for (HudPart part : List.of(requirePart(hud.getConsolePlate()), requirePart(hud.getResourceDisplay()), requirePart(hud.getSelectionDisplay()),
+        for (HudPart part : List.of(requirePart(hud.getResourceDisplay()), requirePart(hud.getSelectionDisplay()),
                                     requirePart(hud.getMessageDisplay()))) {
             Assertions.assertFalse(part.getWidget().isVisible());
         }
     }
 
     @Test
+    void lay_out_should_hide_the_console_plate_while_the_console_is_not_shown() {
+        HudLayer hud = createHud(new ScrHudLayout(createViewport(), new TestConsole(false, Set.of()), () -> false, () -> false));
+
+        hud.layOut(WINDOW_WIDTH, WINDOW_HEIGHT);
+
+        Assertions.assertFalse(requireWidget(hud.getConsolePlate()).isVisible());
+    }
+
+    @Test
     void command_grid_is_the_native_three_by_three_card() {
-        ScrHudLayout layout = new ScrHudLayout(createViewport(), new TestConsole(false, Set.of()), () -> true);
+        ScrHudLayout layout = new ScrHudLayout(createViewport(), new TestConsole(false, Set.of()), () -> true, () -> true);
 
         Assertions.assertEquals(NATIVE_GRID_SIDE, layout.getCommandColumns());
         Assertions.assertEquals(NATIVE_GRID_SIDE, layout.getCommandRows());

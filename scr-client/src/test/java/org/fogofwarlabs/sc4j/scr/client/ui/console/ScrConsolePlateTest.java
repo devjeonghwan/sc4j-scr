@@ -6,9 +6,11 @@ import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
+
 /**
  * Tests the console plate of SC:R's HUD: its HUD area holds the points on the console art's mask, above its area too, and no point off the
- * art or while it is hidden.
+ * art or while it is hidden, and the areas of the panel roles hold no point ({@link ScrConsolePlate#PANEL_HIT_SHAPE}).
  */
 final class ScrConsolePlateTest {
     private static final float PLATE_TOP = 720;
@@ -84,5 +86,18 @@ final class ScrConsolePlateTest {
 
         Assertions.assertFalse(widget.isAt(0, PLATE_TOP));
         Assertions.assertFalse(widget.isAt(RAISED_RIGHT - 1, RAISED_TOP));
+    }
+
+    @Test
+    void areas_of_the_panel_roles_hold_no_point() {
+        List<Widget> areas = List.of(new ScrResourceDisplay().getWidget(), new ScrSelectionDisplay().getWidget(), new ScrCommandDisplay().getWidget(),
+                                     new ScrReplayControls(() -> null).getWidget());
+
+        for (Widget area : areas) {
+            area.setBounds(0, PLATE_TOP, PLATE_WIDTH, PLATE_HEIGHT);
+
+            Assertions.assertTrue(area.isSolid());
+            Assertions.assertFalse(area.isAt(0, PLATE_TOP));
+        }
     }
 }

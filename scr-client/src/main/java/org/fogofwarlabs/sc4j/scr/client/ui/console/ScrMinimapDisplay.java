@@ -11,9 +11,10 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Fills the minimap role of SC:R's HUD: its area takes the screen rectangle where {@link ConsoleView} draws the console's minimap from its own
- * layout ({@link ScrHudLayout}) and animates it on its own timers. As a target picker it gives the map pixel under a screen position on the minimap
- * bitmap, as a minimap press targets it. Its pings are the console's ({@link ConsoleView#addMinimapPing}): a ping of a kind shows in the
- * {@code tblink} row of the kind, the engine's {@link MinimapPingKind#ALERT} in the alert row, and a player's ping in the player's colour.
+ * layout ({@link ScrHudLayout}) and animates it on its own timers, and holds the points on the minimap bitmap. As a target picker it gives the map
+ * pixel under a screen position on the minimap bitmap, as a minimap press targets it. Its pings are the console's
+ * ({@link ConsoleView#addMinimapPing}): a ping of a kind shows in the {@code tblink} row of the kind, the engine's {@link MinimapPingKind#ALERT} in
+ * the alert row, and a player's ping in the player's colour.
  */
 public final class ScrMinimapDisplay implements MinimapDisplay {
     private final @NotNull HudArea area;
@@ -21,14 +22,14 @@ public final class ScrMinimapDisplay implements MinimapDisplay {
     private final float mapAspect;
 
     /**
-     * Creates a {@link ScrMinimapDisplay} instance with an empty area over a console.
+     * Creates a {@link ScrMinimapDisplay} instance over a console with an empty area that takes the points on the console's minimap bitmap.
      *
      * @param console   the console that draws the minimap
      * @param mapWidth  the map width in map pixels, positive
      * @param mapHeight the map height in map pixels, positive
      */
     public ScrMinimapDisplay(@NotNull ConsoleView console, int mapWidth, int mapHeight) {
-        this.area      = new HudArea();
+        this.area      = new HudArea((area, x, y) -> ConsoleView.isInsideMinimap(console.getMinimapGeometry(area.getLeft() + x, area.getTop() + y)));
         this.console   = console;
         this.mapAspect = (float) mapWidth / mapHeight;
     }

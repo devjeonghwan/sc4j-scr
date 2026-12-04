@@ -20,10 +20,10 @@ public final class ScrSelectionDisplay implements SelectionDisplay {
     private @Nullable Player overviewPlayer;
 
     /**
-     * Creates a {@link ScrSelectionDisplay} instance with an empty area, no order texts and the local player's overview.
+     * Creates a {@link ScrSelectionDisplay} instance with an empty area that takes no point, no order texts and the local player's overview.
      */
     public ScrSelectionDisplay() {
-        this.area = new HudArea();
+        this.area = new HudArea(ScrConsolePlate.PANEL_HIT_SHAPE);
 
         this.orderTexts     = null;
         this.overviewPlayer = null;

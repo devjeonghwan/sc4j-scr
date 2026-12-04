@@ -173,7 +173,7 @@ public final class RenderAssets {
         return new RenderAssets(resources, content, prefix,
                                 resources.readFile(prefix + ".cv5"),
                                 resources.load(ResourceTypes.TILE_GRAPHICS, ScrResourceKeys.ofTileset(TILESET_NAMES[tileset])),
-                                resources.load(ResourceTypes.PALETTE, ScrResourceKeys.ofPalette(prefix + ".wpe")),
+                                resources.load(ResourceTypes.PALETTE, ScrResourceKeys.ofTilesetPalette(tileset)),
                                 resources.load(ResourceTypes.SPRITE_SHEET, ScrResourceKeys.ofPcx("game/tunit.pcx")),
                                 resources.load(ResourceTypes.SPRITE_SHEET, ScrResourceKeys.ofGrp(prefix + ".grp")));
     }

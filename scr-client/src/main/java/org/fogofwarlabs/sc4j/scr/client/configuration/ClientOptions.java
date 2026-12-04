@@ -102,7 +102,7 @@ public final class ClientOptions {
          * settings the slot is the index among the map's human slots.
          *
          * @param map              the map archive or raw {@code .chk}
-         * @param campaign         the built-in campaign mission ({@code --campaign}: index, launch name such as {@code bw-terran-1}, or {@code list})
+         * @param campaign         the built-in campaign mission ({@code --campaign}: index or launch name such as {@code bw-terran-1})
          * @param usingMapSettings whether the map's own settings fix players, races and forces ({@code --ums})
          * @param name             the human player's name ({@code --name})
          * @param race             the human race: {@code terran}, {@code zerg}, {@code protoss} or {@code random} ({@code --race})

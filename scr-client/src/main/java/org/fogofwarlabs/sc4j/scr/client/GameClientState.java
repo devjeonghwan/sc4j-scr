@@ -201,7 +201,7 @@ final class GameClientState implements ClientState {
     private final @NotNull SelectionBoxDrag selectionBoxDrag;
     private final @NotNull CameraPanDrag cameraPanDrag;
     /**
-     * The input route while no game screen is built: the key step, the side bar step, the console step and the map step ({@link #getInputRoute}).
+     * The input route while no game screen is built: the key step, the console step without a HUD and the map step ({@link #getInputRoute}).
      */
     private final @NotNull ScreenInput route;
 
@@ -276,9 +276,9 @@ final class GameClientState implements ClientState {
 
     /**
      * Creates the input route of a game screen, the game interface's steps in this order: the keys and typed characters ({@link #onKeyEvent},
-     * {@link #onCharacterTyped}), the buttons a game popup or the replay side bar takes ({@link #handleSideBarStep}), a left press on the console
-     * art, which the screen's HUD step hands to the HUD parts there ({@link #handleConsoleStep}), and the map step ({@link #handleMapStep}). A
-     * step takes the events it used; a pointer move only follows.
+     * {@link #onCharacterTyped}), the buttons the screen's HUD step hands to the HUD parts under the pointer, the cover of a game popup, the
+     * replay side bar and the console plate among them ({@link #handleConsoleStep}), and the map step ({@link #handleMapStep}). A step takes the
+     * events it used; a pointer move only follows.
      *
      * @param context the context of the screen being built
      * @return the input route of the game screen
@@ -288,7 +288,7 @@ final class GameClientState implements ClientState {
     }
 
     /**
-     * Creates an input route with the game interface's steps: the key step, the side bar step, the console step and the map step.
+     * Creates an input route with the game interface's steps: the key step, the console step and the map step.
      *
      * @param hudStep the HUD step of the game screen the console step runs, or {@code null} for a route without a game screen
      * @return the input route
@@ -297,7 +297,6 @@ final class GameClientState implements ClientState {
         ScreenInput created = new ScreenInput();
 
         created.addHandler(this::handleKeyStep);
-        created.addHandler(this::handleSideBarStep);
         created.addHandler(event -> this.handleConsoleStep(event, hudStep));
         created.addHandler(this::handleMapStep);
 
@@ -472,7 +471,7 @@ final class GameClientState implements ClientState {
     /**
      * Handles one input event no layer takes through the game screen while it is built, else through the input route without a screen
      * ({@link #getInputRoute}): a key event goes to {@link #onKeyEvent}, a typed character to {@link #onCharacterTyped}, and a pointer movement,
-     * a button event and a wheel movement to the side bar, console and map steps.
+     * a button event and a wheel movement to the console and map steps.
      *
      * @param event the event
      */
@@ -502,55 +501,38 @@ final class GameClientState implements ClientState {
     }
 
     /**
-     * Takes the buttons over the console that no dialog took while the console is shown, the side bar step of the input route: a game popup over
-     * the game takes every button, and a left button over the replay side bar goes to the bar ({@link #clickSideBar}).
+     * Hands the pointer buttons no dialog took to the screen's HUD step while the console is shown, the console step of the input route: the HUD's
+     * parts take the buttons on them ({@link ScrHudLayer}), the cover of a game popup every button, the replay side bar a left button, the console
+     * plate every button on the console art ({@link ScrConsolePlate}), also while the game's plugins hide the console, and the minimap the buttons
+     * on its bitmap; the other buttons go on to the map step. While no game popup is open, a press on the minimap goes on to the map step's
+     * minimap, and the middle button to the map step's camera pan, which starts anywhere in the window. Without a game screen there is no HUD: an
+     * open game popup takes every button, and the other buttons go on to the map step, which has no map view then ({@link Main#isOnMapView}).
      *
-     * @param event the event
-     * @return {@code true} if a game popup or the side bar took the button, {@code false} otherwise
+     * @param event   the event
+     * @param hudStep the HUD step of the game screen, or {@code null} without a game screen
+     * @return {@code true} if a HUD part or, without a game screen, an open game popup took the button, {@code false} otherwise
      */
-    private boolean handleSideBarStep(@NotNull InputEvent event) {
+    private boolean handleConsoleStep(@NotNull InputEvent event, @Nullable InputHandler hudStep) {
         PointerButton button = findButton(event);
 
         if (button == null || !this.main.isConsoleShown()) {
             return false;
         }
 
-        if (this.main.session != null && this.main.isGamePopupOpen()) {
-            return true;
+        boolean popupOpen = this.main.isGamePopupOpen();
+
+        if (hudStep == null) {
+            return popupOpen;
         }
 
-        return this.clickSideBar(button, event.getType() == InputEvent.Type.BUTTON_PRESSED);
-    }
+        int[] minimap = this.main.requireConsoleView().getMinimapGeometry(this.main.pointerHorizontal, this.main.pointerVertical);
+        boolean minimapPress = event.getType() == InputEvent.Type.BUTTON_PRESSED && ConsoleView.isInsideMinimap(minimap);
 
-    /**
-     * Takes a left press on the console art ({@link ConsoleView#isConsoleHit}) away from the minimap while the console takes input and the pointer
-     * is inside the game view, the console step of the input route. The art takes every such press from the map, also while the game's plugins
-     * hide the console; the screen's HUD step hands the press to the HUD parts there, the console plate on the art's mask
-     * ({@link ScrConsolePlate}) among them.
-     *
-     * @param event   the event
-     * @param hudStep the HUD step of the game screen, or {@code null} without a game screen
-     * @return {@code true} if the press lies on the console art, {@code false} otherwise
-     */
-    private boolean handleConsoleStep(@NotNull InputEvent event, @Nullable InputHandler hudStep) {
-        if (event.getType() != InputEvent.Type.BUTTON_PRESSED || event.getButton() != PointerButton.LEFT ||
-            this.findInteractiveConsoleLayout() == null || !this.isPointerInView()) {
+        if (!popupOpen && (button == PointerButton.MIDDLE || minimapPress)) {
             return false;
         }
 
-        ConsoleView console = this.main.requireConsoleView();
-        float x = this.main.pointerHorizontal;
-        float y = this.main.pointerVertical;
-
-        if (ConsoleView.isInsideMinimap(console.getMinimapGeometry(x, y)) || !console.isConsoleHit(x, y)) {
-            return false;
-        }
-
-        if (hudStep != null) {
-            hudStep.handleInput(event);
-        }
-
-        return true;
+        return hudStep.handleInput(event);
     }
 
     /**
@@ -1777,41 +1759,6 @@ final class GameClientState implements ClientState {
     }
 
     /**
-     * Routes a left button event over the replay side bar ({@link ReplaySideBar}): a press on the bar is the bar's, and the release over the pressed
-     * icon runs it, as the page's {@code onClick}.
-     *
-     * @param button  the button
-     * @param pressed whether the button went down, else up
-     * @return {@code true} if the bar took the event, {@code false} otherwise
-     */
-    private boolean clickSideBar(@NotNull PointerButton button, boolean pressed) {
-        if (button != PointerButton.LEFT || this.main.consoleView == null) {
-            return false;
-        }
-
-        ReplaySideBar sideBar = this.main.consoleView.getReplaySideBar();
-        ReplaySideBar.Button under = this.main.consoleView.findSideBarButton(this.main.pointerHorizontal, this.main.pointerVertical);
-
-        if (pressed) {
-            if (!this.main.consoleView.isSideBarHit(this.main.pointerHorizontal, this.main.pointerVertical)) {
-                return false;
-            }
-
-            sideBar.press(under);
-
-            return true;
-        }
-
-        if (sideBar.getPressed() == null) {
-            return false;
-        }
-
-        this.performSideBarAction(sideBar.release(under));
-
-        return true;
-    }
-
-    /**
      * Applies a key to the replay side bar's hotkeys ({@link ReplaySideBar#pressKey}), only in the replay viewer's console.
      *
      * @param key       the key
@@ -1832,11 +1779,12 @@ final class GameClientState implements ClientState {
     }
 
     /**
-     * Applies the replay side-bar action and ends minimap dragging when its pane is hidden.
+     * Applies a replay side-bar action, of a released icon of the bar ({@link ScrSideBarArea}) or of a hotkey, and ends minimap dragging when its
+     * pane is hidden.
      *
      * @param action the side-bar action
      */
-    private void performSideBarAction(ReplaySideBar.@NotNull Action action) {
+    void performSideBarAction(ReplaySideBar.@NotNull Action action) {
         switch (action) {
             case OPEN_DIPLOMACY -> this.main.openVisionDialog();
             case OPEN_MENU -> this.main.openGameMenuPage(GameMenu.Page.GAME);

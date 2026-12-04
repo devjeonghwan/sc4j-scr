@@ -33,7 +33,9 @@ import org.fogofwarlabs.sc4j.scr.core.GameSettings;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkUnit;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrImageAnimation;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrImageSheet;
+import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
+import org.fogofwarlabs.sc4j.scr.data.type.button.ButtonDefinition;
 import org.fogofwarlabs.sc4j.scr.game.ability.TransportCargo;
 import org.fogofwarlabs.sc4j.scr.game.ability.UnitSpells;
 import org.fogofwarlabs.sc4j.scr.game.combat.ScrShieldLayer;
@@ -95,10 +97,6 @@ public final class ScrGameView implements GameView {
      */
     private static final int SHIELD_LAYER_COUNT = 1;
     private static final int NO_POOL_INDEX = 0;
-    /**
-     * The bytes of a {@code stat_txt} button string before its text: the hotkey and the type byte.
-     */
-    private static final int BUTTON_PREFIX_LENGTH = 2;
     private static final @NotNull List<@NotNull ResourceKind> RESOURCE_KINDS = List.of(ScrResources.MINERALS, ScrResources.GAS);
     /**
      * The player colours by display colour index ({@code tunit.pcx} row), packed {@code 0xRRGGBB}: red, blue, teal, purple, orange, brown,
@@ -332,6 +330,10 @@ public final class ScrGameView implements GameView {
 
     private final @NotNull Game game;
     private final @NotNull ScrPlacementRules placementRules;
+    /**
+     * The installation's resources the installed {@code stat_txt} table is read from, or {@code null} to read none.
+     */
+    private final @Nullable ScrResourceProvider installedResources;
 
     private int localPlayer;
     private final @NotNull List<org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit> units;
@@ -356,13 +358,25 @@ public final class ScrGameView implements GameView {
     private boolean installedStatTextTableRead;
 
     /**
-     * Creates a {@link ScrGameView} instance without local player that shows the map's texts as they are.
+     * Creates a {@link ScrGameView} instance without local player that shows the map's texts as they are and reads no installed file, so no
+     * {@code stat_txt} string counts as changed ({@link #isStatTextChanged}).
      *
      * @param game the SC:R game
      */
     public ScrGameView(@NotNull Game game) {
-        this.game           = game;
-        this.placementRules = new ScrPlacementRules(game, new RememberedResources(this));
+        this(game, null);
+    }
+
+    /**
+     * Creates a {@link ScrGameView} instance without local player that shows the map's texts as they are.
+     *
+     * @param game               the SC:R game
+     * @param installedResources the installation's resources the installed {@code stat_txt} table is read from, or {@code null} to read none
+     */
+    public ScrGameView(@NotNull Game game, @Nullable ScrResourceProvider installedResources) {
+        this.game               = game;
+        this.placementRules     = new ScrPlacementRules(game, new RememberedResources(this));
+        this.installedResources = installedResources;
 
         this.localPlayer     = NO_LOCAL_PLAYER;
         this.units           = new ArrayList<>();
@@ -851,10 +865,10 @@ public final class ScrGameView implements GameView {
     /**
      * Tests whether the {@code stat_txt} table the game's EUD emulation committed ({@link GameContext#getStatTextTable}) holds other
      * bytes for a string than the installed table it copies: the bytes from the string's start, and for a string whose type byte is
-     * {@code 0} also the text after it. The installed table is read on the first call.
+     * {@code 0} also the text after it. The installed table is read from the installation's resources on the first call.
      *
      * @param identifier the one-based string identifier
-     * @return {@code true} if a committed table changes the string, {@code false} otherwise and when the installed table cannot be read
+     * @return {@code true} if a committed table changes the string, {@code false} otherwise or without a readable installed table
      */
     public boolean isStatTextChanged(int identifier) {
         GameContext context = this.game.getGameContext();
@@ -867,10 +881,8 @@ public final class ScrGameView implements GameView {
         if (!this.installedStatTextTableRead) {
             this.installedStatTextTableRead = true;
 
-            GameData gameData = this.game.getGameData();
-
             try {
-                this.installedStatTextTable = gameData == null ? null : gameData.readInstalledFile(ClassicStatTextRegion.FILE);
+                this.installedStatTextTable = this.installedResources == null ? null : this.installedResources.readFile(ClassicStatTextRegion.FILE);
             } catch (IOException exception) {
                 this.installedStatTextTable = null;
             }
@@ -890,9 +902,9 @@ public final class ScrGameView implements GameView {
             return false;
         }
 
-        byte[] text = context.getStatTextBytes(identifier, BUTTON_PREFIX_LENGTH);
+        byte[] text = context.getStatTextBytes(identifier, ButtonDefinition.TEXT_START);
 
-        return !Arrays.equals(text, GameContext.readStatTextBytes(installed, identifier, BUTTON_PREFIX_LENGTH));
+        return !Arrays.equals(text, GameContext.readStatTextBytes(installed, identifier, ButtonDefinition.TEXT_START));
     }
 
     /**

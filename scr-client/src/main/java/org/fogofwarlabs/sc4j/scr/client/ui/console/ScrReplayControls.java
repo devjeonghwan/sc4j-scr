@@ -20,12 +20,12 @@ public final class ScrReplayControls implements ReplayControls {
     private final @NotNull Supplier<@Nullable ReplayPlayer> player;
 
     /**
-     * Creates a {@link ScrReplayControls} instance with an empty area.
+     * Creates a {@link ScrReplayControls} instance with an empty area that takes no point.
      *
      * @param player gives the player that runs the replay, or {@code null} before the replay started
      */
     public ScrReplayControls(@NotNull Supplier<@Nullable ReplayPlayer> player) {
-        this.area   = new HudArea();
+        this.area   = new HudArea(ScrConsolePlate.PANEL_HIT_SHAPE);
         this.player = player;
     }
 

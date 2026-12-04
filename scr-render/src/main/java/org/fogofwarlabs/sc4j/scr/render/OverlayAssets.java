@@ -58,10 +58,10 @@ public final class OverlayAssets {
      * The red, green and blue bytes of a packed {@code 0xAARRGGBB} palette color.
      */
     private static final int RGB_MASK = 0xFFFFFF;
-
-    private static final @NotNull String @NotNull [] TILESET_NAMES = {
-            "badlands", "platform", "install", "ashworld", "jungle", "desert", "ice", "twilight"
-    };
+    /**
+     * The number of map tilesets, whose indices run from {@code 0} through {@code 7}.
+     */
+    private static final int TILESET_COUNT = 8;
 
     /**
      * Creates an {@link OverlayAssets} instance with the color tables of a tileset palette.
@@ -72,11 +72,11 @@ public final class OverlayAssets {
      * @throws IOException if the tileset index is unsupported or a table is missing or malformed
      */
     public static @NotNull OverlayAssets load(@NotNull ScrResourceProvider resources, int tileset) throws IOException {
-        if (tileset < 0 || tileset >= TILESET_NAMES.length) {
+        if (tileset < 0 || tileset >= TILESET_COUNT) {
             throw Exceptions.newIOException("Unsupported tileset index: {0}", tileset);
         }
 
-        Palette palette = resources.load(ResourceTypes.PALETTE, ScrResourceKeys.ofPalette("tileset/" + TILESET_NAMES[tileset] + ".wpe"));
+        Palette palette = resources.load(ResourceTypes.PALETTE, ScrResourceKeys.ofTilesetPalette(tileset));
         SpriteSheet selectionPicture = resources.load(ResourceTypes.SPRITE_SHEET, ScrResourceKeys.ofPcx("game/tselect.pcx"));
         SpriteSheet barPicture = resources.load(ResourceTypes.SPRITE_SHEET, ScrResourceKeys.ofPcx("game/thpbar.pcx"));
         byte[] selection = RenderAssets.copyIndices(selectionPicture, SELECTION_ENTRIES, 1);

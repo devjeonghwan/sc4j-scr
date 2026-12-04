@@ -7,6 +7,7 @@ import org.fogofwarlabs.sc4j.engine.client.hud.MessageDisplay;
 import org.fogofwarlabs.sc4j.engine.client.hud.ReplayControls;
 import org.fogofwarlabs.sc4j.engine.client.ui.Panel;
 import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
+import org.fogofwarlabs.sc4j.scr.client.ui.command.CommandCard;
 import org.fogofwarlabs.sc4j.scr.client.world.GameViewport;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrConsolePlacement;
 import org.jetbrains.annotations.NotNull;
@@ -23,15 +24,14 @@ import java.util.function.BooleanSupplier;
  * The HUD's parts take the screen rectangles of what shows them: the console plate the console strip below the play view, the resource display,
  * the minimap, the selection display and the command display their console dialogs, the replay controls the replay pane of the observer console
  * (its command card dialog) through the queue region, and the message display the rows of the message lines. A part whose dialog is hidden, by
- * the placement or a closed pane of the observer console ({@link Console#findShownDialog}), is hidden, and so is every part while the console is
- * not drawn; the observer console shows no resource display and no command display. The view insets are the edges of the window outside the
- * game view's columns and below the play view's rows ({@link GameViewport#getViewInsetRight}, {@link GameViewport#getViewInsetBottom}). The
- * command grid is the native card's three columns and three rows.
+ * the placement or a closed pane of the observer console ({@link Console#findShownDialog}), is hidden, and so is every other part while the
+ * console is not drawn; the observer console shows no resource display and no command display. The console plate is shown while the console is
+ * shown, also while the game's plugins hide the console, so its hit, the console art's mask ({@link ScrConsolePlate}), does not depend on the
+ * drawing. The view insets are the edges of the window outside the game view's columns and below the play view's rows
+ * ({@link GameViewport#getViewInsetRight}, {@link GameViewport#getViewInsetBottom}). The command grid is the native card's columns and rows
+ * ({@link CommandCard#COLUMNS}, {@link CommandCard#ROWS}).
  */
 public final class ScrHudLayout implements HudLayout {
-    private static final int COMMAND_COLUMNS = 3;
-    private static final int COMMAND_ROWS = 3;
-
     /**
      * The interface rows of the message area: from the first rotating line to the bottom of the status line.
      */
@@ -158,6 +158,7 @@ public final class ScrHudLayout implements HudLayout {
 
     private final @NotNull GameViewport viewport;
     private final @NotNull Console console;
+    private final @NotNull BooleanSupplier consoleShown;
     private final @NotNull BooleanSupplier consoleDrawn;
 
     /**
@@ -182,11 +183,14 @@ public final class ScrHudLayout implements HudLayout {
      *
      * @param viewport     the client's screen geometry: the window, the interface and the game view
      * @param console      the console whose dialogs the layout places
+     * @param consoleShown whether the console is shown, also while the game's plugins hide it
      * @param consoleDrawn whether the console is drawn
      */
-    public ScrHudLayout(@NotNull GameViewport viewport, @NotNull Console console, @NotNull BooleanSupplier consoleDrawn) {
+    public ScrHudLayout(@NotNull GameViewport viewport, @NotNull Console console,
+                        @NotNull BooleanSupplier consoleShown, @NotNull BooleanSupplier consoleDrawn) {
         this.viewport     = viewport;
         this.console      = console;
+        this.consoleShown = consoleShown;
         this.consoleDrawn = consoleDrawn;
 
         this.wideLayout  = null;
@@ -205,7 +209,7 @@ public final class ScrHudLayout implements HudLayout {
      */
     @Override
     public int getCommandColumns() {
-        return COMMAND_COLUMNS;
+        return CommandCard.COLUMNS;
     }
 
     /**
@@ -213,7 +217,7 @@ public final class ScrHudLayout implements HudLayout {
      */
     @Override
     public int getCommandRows() {
-        return COMMAND_ROWS;
+        return CommandCard.ROWS;
     }
 
 
@@ -238,7 +242,7 @@ public final class ScrHudLayout implements HudLayout {
             Widget widget = plate.getWidget();
 
             widget.setBounds(0, Math.min(playRows, height), width, Math.max(0, height - playRows));
-            widget.setVisible(drawn && height > playRows);
+            widget.setVisible(this.consoleShown.getAsBoolean());
         }
 
         this.placePart(hud.getResourceDisplay(), placed, drawn && !observer, ScrConsolePlacement.Dialog.RESOURCES);
