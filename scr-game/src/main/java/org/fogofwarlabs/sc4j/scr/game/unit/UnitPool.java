@@ -51,7 +51,9 @@ import java.util.stream.Stream;
  * ({@link LarvaSpawner#COLUMNS}, {@link UnitHarvesting#RESOURCE_COLUMNS}, {@link UnitResearch#RESEARCH_COLUMNS}, {@link UnitAddons#ADDON_COLUMNS},
  * {@link UnitBuildingFlight#LANDING_COLUMNS}, {@link UnitHarvesting#WORKER_COLUMNS}, {@link UnitTerranConstruction#REPAIR_COLUMNS},
  * {@link UnitHangar#HANGAR_COLUMNS} and {@link UnitNuclear#SILO_COLUMNS}), and so are the status timers of the spells
- * ({@link UnitStatusTimers#COLUMNS}); {@link Unit} reads and writes them through its accessors.
+ * ({@link UnitStatusTimers#COLUMNS}). The local interface bytes, which follow the local player, are local columns of the entity pool
+ * ({@link UnitInterfaceState#COLUMNS}), which it leaves out of its state hash and its snapshot. {@link Unit} reads and writes the columns through its
+ * accessors.
  * <p>
  * In a game with game data the units also live in the engine unit lifecycle ({@link #setLifecycle}): a committed unit whose type WORD has a
  * content type, a units.dat entry or a unit type added after them, is announced with that type and the player of its owner BYTE
@@ -88,7 +90,7 @@ public final class UnitPool {
 
     /**
      * The unit pool columns, in registration order: the vitals, the order, combat, status, build, movement and cargo state, the spare fields, the
-     * links to other units, the columns of the native union, then the status timers.
+     * links to other units, the columns of the native union, the status timers, then the local interface bytes.
      */
     private static final @NotNull List<@NotNull ColumnKey<?>> COLUMNS = Stream.of(
             UnitVitals.COLUMNS, UnitOrderState.COLUMNS, UnitCombatState.COLUMNS, UnitStatusState.COLUMNS, UnitBuildState.COLUMNS,
@@ -100,7 +102,8 @@ public final class UnitPool {
             UnitHarvesting.WORKER_COLUMNS, UnitTerranConstruction.REPAIR_COLUMNS,
             UnitHangar.HANGAR_COLUMNS,
             UnitNuclear.SILO_COLUMNS,
-            UnitStatusTimers.COLUMNS
+            UnitStatusTimers.COLUMNS,
+            UnitInterfaceState.COLUMNS
     ).flatMap(List::stream).toList();
 
     /**
@@ -302,6 +305,9 @@ public final class UnitPool {
         private final @NotNull IntColumn acidSporeCounts;
         private final @NotNull IntColumn acidSporeTimers;
 
+        private final @NotNull IntColumn alertMarks;
+        private final @NotNull IntColumn localEventBytes;
+
         /**
          * Creates a {@link Slots} instance over an allocator whose pool holds the unit pool columns ({@link #getColumns()}).
          *
@@ -462,6 +468,9 @@ public final class UnitPool {
             this.maelstromTimers        = this.pool.getColumn(UnitStatusTimers.MAELSTROM_TIMER_COLUMN);
             this.acidSporeCounts        = this.pool.getColumn(UnitStatusTimers.ACID_SPORE_COUNT_COLUMN);
             this.acidSporeTimers        = this.pool.getColumn(UnitStatusTimers.ACID_SPORE_TIMERS_COLUMN);
+
+            this.alertMarks      = this.pool.getColumn(UnitInterfaceState.ALERT_MARK_COLUMN);
+            this.localEventBytes = this.pool.getColumn(UnitInterfaceState.LOCAL_EVENT_BYTES_COLUMN);
         }
     }
 
@@ -469,7 +478,8 @@ public final class UnitPool {
      * Returns the unit pool columns, in registration order: the vitals ({@link UnitVitals}), the order, combat, status, build, movement and cargo
      * state ({@link UnitOrderState}, {@link UnitCombatState}, {@link UnitStatusState}, {@link UnitBuildState}, {@link UnitMovementState},
      * {@link UnitCargoState}), the spare fields ({@link UnitSpareState}), the links to other units ({@link UnitLinks}), the columns of the native
-     * union and the status timers ({@link UnitStatusTimers}), which a game declares for its engine unit pool.
+     * union, the status timers ({@link UnitStatusTimers}), then the local interface bytes ({@link UnitInterfaceState}), which a game declares for
+     * its engine unit pool.
      *
      * @return the column keys
      */
@@ -1876,6 +1886,20 @@ public final class UnitPool {
      */
     @NotNull IntColumn getAcidSporeTimers() {
         return this.requireSlots().acidSporeTimers;
+    }
+
+    /**
+     * @return the under-attack area mark of every slot ({@link Unit#getAlertMark()})
+     */
+    @NotNull IntColumn getAlertMarks() {
+        return this.requireSlots().alertMarks;
+    }
+
+    /**
+     * @return the local event bytes of every slot ({@link Unit#getLocalEventBytes()})
+     */
+    @NotNull IntColumn getLocalEventBytes() {
+        return this.requireSlots().localEventBytes;
     }
 
     /**

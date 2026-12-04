@@ -20,7 +20,6 @@ import org.fogofwarlabs.sc4j.scr.game.presentation.StartScreenUtils;
 import org.fogofwarlabs.sc4j.scr.game.presentation.StatusButtonPanel;
 import org.fogofwarlabs.sc4j.scr.game.session.PauseNotice;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.PlayerSlots;
-import org.fogofwarlabs.sc4j.scr.game.sprite.LocalSpriteRestoreListener;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameContext;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
@@ -787,8 +786,6 @@ public final class ReplayRuntime {
 
             // The startup phases are setup ticks of the game's simulation, before the session binds its inputs.
             Simulation simulation = new Simulation(game.getEngineGame());
-
-            simulation.addTickListener(LocalSpriteRestoreListener.INSTANCE);
 
             for (int phaseIndex = 0; phaseIndex < STARTUP_PHASE_COUNT; phaseIndex++) {
                 this.phase = "startup game phase " + phaseIndex;

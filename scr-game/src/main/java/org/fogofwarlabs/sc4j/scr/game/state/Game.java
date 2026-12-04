@@ -29,6 +29,7 @@ import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementSystem;
 import org.fogofwarlabs.sc4j.engine.spatial.SpatialIndex;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.LocalStateRebuilder;
 import org.fogofwarlabs.sc4j.engine.trigger.TriggerSystem;
 import org.fogofwarlabs.sc4j.engine.visibility.VisibilitySystem;
 import org.fogofwarlabs.sc4j.scr.content.ScrAddedUnitTypes;
@@ -102,11 +103,13 @@ import java.util.Map;
  * The engine game is the composition root: it holds the random generator (the {@link LcgRandom} of the setup's random seed) and the tick clock. The
  * native frame counter is this game's own state ({@link #getCurrentFrame()}): EUD writes store it and only a tick that runs a frame advances it. The
  * SC:R units, bullets, images, sprites, sprite effects and orders are engine entities in pools of their own layouts ({@link #register}); the
- * secondary sprite effects of the fog sprites and the selection nodes, which follow the local player, are engine entities in local pools; the creep
- * and the sight coverage are engine systems of their own ({@link ScrCreepSystem}, {@link ScrSightSystem}). The engine state hash covers this game
- * through {@link #contributeStateHash}.
+ * secondary sprite effects of the fog sprites and the selection nodes, which follow the local player, are engine entities in local pools, and the
+ * local interface bytes of the units and the view marks of the sprites are local columns of their pools ({@link UnitInterfaceState},
+ * {@link SpriteViewMarks}); a restore of the game from a snapshot rebuilds the local pools from the restored game ({@link #rebuildLocalState}). The
+ * creep and the sight coverage are engine systems of their own ({@link ScrCreepSystem}, {@link ScrSightSystem}). The engine state hash covers this
+ * game through {@link #contributeStateHash}.
  */
-public final class Game implements GameSystem, StateHashContributor {
+public final class Game implements GameSystem, StateHashContributor, LocalStateRebuilder {
     /**
      * The initial value of the state hash (the {@code 64}-bit FNV offset basis).
      */
@@ -2697,6 +2700,20 @@ public final class Game implements GameSystem, StateHashContributor {
     }
 
     /**
+     * Brings the local state in line with the shared state the game just read from a snapshot: clears or rebuilds the local values that follow
+     * the shared entities, such as the local entities derived from them.
+     * <p>
+     * Rebuilds the secondary sprite effects from the fog sprites of the restored sprite pool ({@link SpriteSystem#rebuildSecondarySpriteEffects}),
+     * then the selection nodes and the selection flags of the sprites from the local selection ({@link SelectionImages#rebuildNodes}); every new
+     * node runs its Init script.
+     */
+    @Override
+    public void rebuildLocalState() {
+        this.spriteSystem.rebuildSecondarySpriteEffects();
+        this.selectionImages.rebuildNodes();
+    }
+
+    /**
      * Mixes this part of the simulation state into the hash: the SC:R state hash of {@link #computeStateHash()}, which the
      * engine state hash mixes after its clock, random generator and pools, and before the creep, sight and computer player systems, which mix
      * their own state ({@link ScrCreepSystem}, {@link ScrSightSystem}, {@link ScrComputerPlayerSystem}).
@@ -3111,8 +3128,7 @@ public final class Game implements GameSystem, StateHashContributor {
                 hash = mix(hash, sprite.getY());
                 hash = mix(hash, sprite.getElevationLevel());
                 hash = mix(hash, sprite.getVisibilityFlags());
-                // The selection flags and the flash timer follow the local player, as the selection images do.
-                hash = mix(hash, sprite.getFlags() & ~SelectionImages.LOCAL_SPRITE_FLAGS);
+                hash = mix(hash, sprite.getSharedFlags());
                 hash = mix(hash, sprite.getOwner());
                 hash = mix(hash, sprite.getWidth());
                 hash = mix(hash, sprite.getHeight());
