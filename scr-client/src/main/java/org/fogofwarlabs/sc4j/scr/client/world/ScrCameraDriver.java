@@ -15,12 +15,13 @@ import org.jetbrains.annotations.NotNull;
  * interface tick ({@link #updateTick}) while scroll keys are held or the pointer rests in an edge zone of the game view, at the key and edge scroll
  * speeds of the options. The scroll moves the game screen's top-left corner in whole map pixels ({@link GameScreenCamera#ofPlayView}); the
  * edge zones lie in interface pixels at the game view's edges ({@link GameViewport#toInterfaceX}, {@link GameViewport#toEdgeInterfaceY}). The
- * scroll pauses while its {@link Host} says so, and runs on during a drag. The keys come from the host's key states, not from key events, and
- * the camera's zoom animates on the client's frame time ({@link ClientCamera#advanceZoom}); the camera's slash commands are the client's.
+ * scroll pauses while its {@link Host} says so, and runs on during a drag. The pointer and the keys come from the host (the system cursor inside
+ * the window and the key states), not from the screen's pointer and key events, and the camera's zoom animates on the client's frame time
+ * ({@link ClientCamera#advanceZoom}); the camera's slash commands are the client's.
  */
 public final class ScrCameraDriver implements CameraDriver {
     /**
-     * The pointer position of a pointer outside the window ({@link #updateTick}): negative, so the edge zones scroll nothing.
+     * The pointer position of a pointer outside the window ({@link Host#getPointerX}): negative, so the edge zones scroll nothing.
      */
     public static final float NO_POINTER = -1;
 
@@ -45,6 +46,16 @@ public final class ScrCameraDriver implements CameraDriver {
          *         otherwise
          */
         boolean isScrollPaused();
+
+        /**
+         * @return the window column of the pointer the scroll reads, {@link #NO_POINTER} without pointer in the window
+         */
+        float getPointerX();
+
+        /**
+         * @return the window row of the pointer the scroll reads, {@link #NO_POINTER} without pointer in the window
+         */
+        float getPointerY();
 
         /**
          * @param key a scroll key
@@ -121,11 +132,11 @@ public final class ScrCameraDriver implements CameraDriver {
     }
 
     /**
-     * Moves the camera one native scroll step: by the held scroll keys, else toward the edge zone the pointer rests in while the camera can still
-     * move that way. While the host pauses the scroll, the edge direction clears and the camera stays.
+     * Moves the camera one native scroll step: by the held scroll keys, else toward the edge zone the host's pointer rests in while the camera can
+     * still move that way. While the host pauses the scroll, the edge direction clears and the camera stays.
      *
-     * @param pointerX the window column of the pointer, {@link #NO_POINTER} without pointer in the window
-     * @param pointerY the window row of the pointer
+     * @param pointerX the window column of the screen's pointer; the scroll reads the host's pointer instead
+     * @param pointerY the window row of the screen's pointer
      * @param dragging whether a drag runs; the native scroll runs on during a drag
      */
     @Override
@@ -136,10 +147,12 @@ public final class ScrCameraDriver implements CameraDriver {
             return;
         }
 
+        float hostX = this.host.getPointerX();
+        float hostY = this.host.getPointerY();
         int[] keys = CameraScroll.getKeyboardDirection(this.host::isScrollKeyDown);
         GameScreenCamera view = GameScreenCamera.ofPlayView(this.host.getClientCamera(), this.viewport);
-        int interfaceX = (int) Math.floor(this.viewport.toInterfaceX(pointerX));
-        int interfaceY = (int) Math.floor(this.viewport.toEdgeInterfaceY(pointerY));
+        int interfaceX = (int) Math.floor(this.viewport.toInterfaceX(hostX));
+        int interfaceY = (int) Math.floor(this.viewport.toEdgeInterfaceY(hostY));
 
         this.rate.setKeySpeed(this.host.getKeyScrollSpeed());
         this.rate.setEdgeSpeed(this.host.getEdgeScrollSpeed());
@@ -147,7 +160,7 @@ public final class ScrCameraDriver implements CameraDriver {
         this.scroll.update(view,
                            keys[KEY_DIRECTION_X_INDEX], keys[KEY_DIRECTION_Y_INDEX],
                            interfaceX, interfaceY,
-                           pointerX >= 0,
+                           hostX >= 0,
                            this.viewport.getInterfaceWidth(), GameViewport.INTERFACE_HEIGHT,
                            0);
     }

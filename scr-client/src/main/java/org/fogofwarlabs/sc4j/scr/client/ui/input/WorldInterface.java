@@ -425,6 +425,20 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
     }
 
     /**
+     * @return the command issuer of the map presses and the command card
+     */
+    public @NotNull ScrCommandIssuer getIssuer() {
+        return this.issuer;
+    }
+
+    /**
+     * @return the picker of the units and targets under a map position, in map pixels
+     */
+    public @NotNull UnitPicker getPicker() {
+        return this.picker;
+    }
+
+    /**
      * @return the viewing player, whose color draws the ground click markers and the placement preview
      */
     @Override
@@ -1169,6 +1183,46 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
         }
 
         return this.selectReplacing(chosen, false);
+    }
+
+    /**
+     * Selects units alone as a panel click does, without the selection sound: each unit once, in order, up to the selection capacity.
+     *
+     * @param units the units to select
+     * @return the effect of the selection, {@link CommandInput.Result#IGNORED} without units
+     */
+    public @NotNull CommandInput.Result selectUnits(@NotNull List<Unit> units) {
+        List<Unit> chosen = new ArrayList<>();
+
+        for (Unit unit : units) {
+            if (chosen.size() < UnitSelection.MAXIMUM_SELECTED && !chosen.contains(unit)) {
+                chosen.add(unit);
+            }
+        }
+
+        if (chosen.isEmpty()) {
+            return CommandInput.Result.IGNORED;
+        }
+
+        return this.selectReplacing(chosen, false);
+    }
+
+    /**
+     * Removes a selected unit as a Shift click on it does.
+     *
+     * @param unit the unit to remove
+     * @return {@code true} if the unit was selected, {@code false} otherwise
+     */
+    public boolean deselectUnit(@NotNull Unit unit) {
+        List<Unit> current = this.getSelectedUnits();
+
+        if (!current.contains(unit)) {
+            return false;
+        }
+
+        this.toggleSelection(current, unit);
+
+        return true;
     }
 
     /**

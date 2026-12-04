@@ -1,0 +1,89 @@
+package org.fogofwarlabs.sc4j.scr.client.ui.console;
+
+import org.fogofwarlabs.sc4j.engine.client.command.CommandTarget;
+import org.fogofwarlabs.sc4j.engine.client.hud.HudArea;
+import org.fogofwarlabs.sc4j.engine.client.hud.MinimapDisplay;
+import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * Fills the minimap role of SC:R's HUD: its area takes the screen rectangle where {@link ConsoleView} draws the console's minimap from its own
+ * layout ({@link ScrHudLayout}) and animates it on its own timers. As a target picker it gives the map pixel under a screen position on the minimap
+ * bitmap, as a minimap press targets it; a ping shows in the native alert colour, since the console's pings take the colour rows of the ping
+ * graphic.
+ */
+public final class ScrMinimapDisplay implements MinimapDisplay {
+    private final @NotNull HudArea area;
+    private final @NotNull ConsoleView console;
+    private final float mapAspect;
+
+    /**
+     * Creates a {@link ScrMinimapDisplay} instance with an empty area over a console.
+     *
+     * @param console   the console that draws the minimap
+     * @param mapWidth  the map width in map pixels, positive
+     * @param mapHeight the map height in map pixels, positive
+     */
+    public ScrMinimapDisplay(@NotNull ConsoleView console, int mapWidth, int mapHeight) {
+        this.area      = new HudArea();
+        this.console   = console;
+        this.mapAspect = (float) mapWidth / mapHeight;
+    }
+
+    /**
+     * @return the widget that shows the part in the HUD layer, the same widget for the whole life of the part
+     */
+    @Override
+    public @NotNull Widget getWidget() {
+        return this.area;
+    }
+
+    /**
+     * @return the width-to-height ratio of the map as the minimap shows it, positive, which the layout keeps
+     */
+    @Override
+    public float getMapAspect() {
+        return this.mapAspect;
+    }
+
+
+    /**
+     * Picks the target at a framebuffer position: the map pixel a minimap press there targets.
+     *
+     * @param x the framebuffer column
+     * @param y the framebuffer row
+     * @return the map pixel under the position, or {@code null} if the position is not on the minimap bitmap
+     */
+    @Override
+    public @Nullable CommandTarget pick(float x, float y) {
+        int[] minimap = this.console.getMinimapGeometry(x, y);
+
+        if (minimap == null || !ConsoleView.isInsideMinimap(minimap)) {
+            return null;
+        }
+
+        return CommandTarget.at(ConsoleView.toMinimapTargetX(minimap), ConsoleView.toMinimapTargetY(minimap));
+    }
+
+    /**
+     * Moves nothing: the console animates the minimap and its pings on its own timers.
+     *
+     * @param milliseconds the time since the last frame
+     */
+    @Override
+    public void update(long milliseconds) {
+    }
+
+    /**
+     * Marks a world position for a while in the native alert colour, for example where a unit of the local player is attacked.
+     *
+     * @param worldX the world x
+     * @param worldY the world y
+     * @param color  the packed colour {@code 0xRRGGBBAA}, not read: the ping shows in the native alert colour
+     */
+    @Override
+    public void addPing(int worldX, int worldY, int color) {
+        this.console.addMinimapPing(worldX, worldY, ConsoleView.ALERT_PING_COLOR, false);
+    }
+}

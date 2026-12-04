@@ -241,6 +241,26 @@ public final class GameViewport implements InterfaceTransform {
     }
 
     /**
+     * Returns the right view inset of a screen: the columns right of the game screen, which the console covers.
+     *
+     * @param width the screen width in screen pixels
+     * @return the screen columns from the game screen's right edge to the screen's right edge, {@code 0} if the game screen reaches it
+     */
+    public float getViewInsetRight(float width) {
+        return Math.max(0, width - this.gameRight);
+    }
+
+    /**
+     * Returns the bottom view inset of a screen: the rows below the play view, which the console covers.
+     *
+     * @param height the screen height in screen rows
+     * @return the screen rows from the play view's bottom edge to the screen's bottom edge, {@code 0} if the play view reaches it
+     */
+    public float getViewInsetBottom(float height) {
+        return Math.max(0, height - this.playRows);
+    }
+
+    /**
      * @return the native camera scale: the interface scale, clamped to the camera's range
      */
     public float getNativeZoom() {
