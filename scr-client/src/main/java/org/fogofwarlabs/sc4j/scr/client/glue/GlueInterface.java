@@ -6,8 +6,6 @@ import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
 import org.fogofwarlabs.sc4j.engine.client.render.RenderTarget;
-import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
-import org.fogofwarlabs.sc4j.engine.client.ui.UiPointerTarget;
 import org.fogofwarlabs.sc4j.engine.client.ui.model.TextEditOperation;
 import org.fogofwarlabs.sc4j.scr.client.ClientContext;
 import org.fogofwarlabs.sc4j.scr.client.TextTables;
@@ -852,13 +850,62 @@ public final class GlueInterface implements AutoCloseable {
 
 
     /**
-     * Handles one window input event: a pointer event is turned into interface coordinates (the left button, and the right button's press
-     * for the pages' context menus; other buttons are ignored) and the event goes to the screen or popup that takes it
-     * ({@link #findInputTarget}).
+     * Handles one window input event that the layer stack hands no dialog through {@link #routeInput}: a pointer event goes to the screen, a
+     * key, a character or the wheel to the screen or popup that takes the keys ({@link #findKeyTarget}).
      *
      * @param event the event, pointer positions in framebuffer pixels
      */
     public void handleInput(@NotNull InputEvent event) {
+        GlueScreen target = event.isPointerEvent() ? this.screen : this.findKeyTarget();
+
+        if (target != null) {
+            this.routeInput(target, event, null, null);
+        }
+    }
+
+    /**
+     * Handles one window input event that the layer stack hands an open dialog through {@link #routeInput}: the screen or popup whose dialog it
+     * is takes it, the current screen for a dialog of the game's console; a left press presses the dialog's control under the pointer, and a
+     * release releases the press the dialog holds.
+     *
+     * @param event       the event, pointer positions in framebuffer pixels
+     * @param dialog      the dialog the layer stack hands the event to
+     * @param dialogEvent the event in the dialog's space
+     */
+    public void handleDialogInput(@NotNull InputEvent event, @NotNull ScrDialog dialog, @NotNull InputEvent dialogEvent) {
+        GlueScreen target = this.findScreen(dialog);
+
+        if (target != null) {
+            this.routeInput(target, event, dialog, dialogEvent);
+        }
+    }
+
+    /**
+     * Hovers the control under a pointer move in the dialog the layer stack hands the move to, through the screen or popup whose dialog it is
+     * ({@link GlueScreen#hoverDialog}).
+     *
+     * @param dialog      the dialog the layer stack hands the move to
+     * @param dialogEvent the move in the dialog's space
+     */
+    public void hoverDialog(@NotNull ScrDialog dialog, @NotNull InputEvent dialogEvent) {
+        GlueScreen target = this.findScreen(dialog);
+
+        if (target != null) {
+            target.hoverDialog(dialog, dialogEvent);
+        }
+    }
+
+    /**
+     * Hands a window input event to a screen or popup: a button event goes on only for the left button and the right button's press, for the
+     * pages' context menus; a pointer event is turned into interface coordinates, and a pointer move and a left press keep the pointer
+     * position.
+     *
+     * @param target      the screen or popup that takes the event
+     * @param event       the event, pointer positions in framebuffer pixels
+     * @param dialog      the dialog the layer stack hands the event to, or {@code null} for none
+     * @param dialogEvent the event in the dialog's space, or {@code null} without a dialog
+     */
+    private void routeInput(@NotNull GlueScreen target, @NotNull InputEvent event, @Nullable ScrDialog dialog, @Nullable InputEvent dialogEvent) {
         if (event.getType() == InputEvent.Type.BUTTON_PRESSED || event.getType() == InputEvent.Type.BUTTON_RELEASED) {
             boolean contextPress = event.getButton() == PointerButton.RIGHT && event.getType() == InputEvent.Type.BUTTON_PRESSED;
 
@@ -877,11 +924,7 @@ public final class GlueInterface implements AutoCloseable {
                             ? event.createAt(this.canvas.toInterfaceX(event.getX()), this.canvas.toInterfaceY(event.getY()))
                             : event;
 
-        GlueScreen target = this.findInputTarget(routed);
-
-        if (target != null) {
-            target.handleInput(routed);
-        }
+        target.handleInput(routed, dialog, dialogEvent);
     }
 
     /**
@@ -898,48 +941,27 @@ public final class GlueInterface implements AutoCloseable {
     }
 
     /**
-     * Finds the screen or popup that takes an input event: a pointer event goes to
-     * {@link #findPointerTarget}, keys, characters and the wheel to {@link #findKeyTarget}.
+     * Finds the screen or popup that takes the keys: the top popup, else the screen.
      *
-     * @param event the event, pointer positions in interface coordinates
-     * @return the screen or popup that takes the event, or {@code null} without a current screen
-     */
-    private @Nullable GlueScreen findInputTarget(@NotNull InputEvent event) {
-        return event.isPointerEvent() ? this.findPointerTarget(event.getX(), event.getY()) : this.findKeyTarget();
-    }
-
-    /**
-     * Finds the screen or popup that takes a pointer event through the client's dialog stack, where a press would go: the modal popup on top,
-     * else the top glue dialog with a control under the pointer, else the screen.
-     *
-     * @param x the interface x
-     * @param y the interface y
-     * @return the screen or popup that takes the event, or {@code null} without a current screen
-     */
-    private @Nullable GlueScreen findPointerTarget(float x, float y) {
-        UiPointerTarget target = this.context.findDialogTarget(InputEvent.Type.BUTTON_PRESSED, x, y);
-
-        return target != null ? this.findScreen(target.getLayer()) : this.screen;
-    }
-
-    /**
-     * Finds the screen or popup that takes a key through the client's dialog stack: the modal popup on top, else the screen.
-     *
-     * @return the screen or popup that takes the key, or {@code null} without a current screen
+     * @return the screen or popup that takes the keys, or {@code null} without a current screen
      */
     private @Nullable GlueScreen findKeyTarget() {
-        ScrDialog target = this.context.findKeyDialog();
+        GlueScreen target = this.screen;
 
-        return target != null ? this.findScreen(target) : this.screen;
+        while (target != null && target.getPopup() != null) {
+            target = target.getPopup();
+        }
+
+        return target;
     }
 
     /**
-     * Finds the screen or popup whose dialog a layer of the dialog stack is: the current screen or one of its popups, else the current screen
-     * for a dialog of the game's console.
+     * Finds the screen or popup whose dialog an open dialog is: the current screen or one of its popups, else the current screen for a dialog
+     * of the game's console.
      */
-    private @Nullable GlueScreen findScreen(@NotNull UiLayer layer) {
+    private @Nullable GlueScreen findScreen(@NotNull ScrDialog dialog) {
         for (GlueScreen shown = this.screen; shown != null; shown = shown.getPopup()) {
-            if (shown.getLayer() == layer) {
+            if (shown.getLayer() == dialog) {
                 return shown;
             }
         }

@@ -3,7 +3,6 @@ package org.fogofwarlabs.sc4j.scr.client.ui.dialog;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.client.host.TextComposition;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
-import org.fogofwarlabs.sc4j.engine.client.input.InputHandler;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
 import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
 import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
@@ -26,8 +25,9 @@ import java.util.function.Function;
  * tests select the last matching top-level control ({@link #findControlAt}: visible, enabled and pressable; {@link #findHoverAt}:
  * visible, disabled ones too), a press does not move the focus, keyboard tests select the first enabled matching control, and
  * Esc and Enter are offered to the dialog's procedure first ({@link #escape(Activator)}, {@link #enter(Activator)}). The dialog procedures
- * take the released control from {@link #release} and activate by control id, as the native procedures switch on it; the layer's
- * controller has no bindings. Coordinates are relative to the loaded dialog and its current control shifts.
+ * press and release the controls under the pointer events the layer stack hands the dialog ({@link #pressControl}, {@link #releaseControl}), take the
+ * released control and activate by control id, as the native procedures switch on it; the layer's controller has no bindings. Coordinates are
+ * relative to the loaded dialog and its current control shifts.
  * <p>
  * A screen turns a built control into a widget ({@link ListBox}, {@link ComboBox}, {@link Slider}, {@link EditControl}, a flic
  * button) with {@link #attach}, and draws the plain controls through its procedure painter ({@link #setPainter}).
@@ -115,7 +115,26 @@ public final class ScrDialog extends UiLayer {
      * Runs the client's native procedures for the input the layer stack hands an open dialog ({@link #setInputProcedure}), and tells whether
      * the client's own text route takes typed text, for example a chat line under the dialogs.
      */
-    public interface InputProcedure extends InputHandler {
+    public interface InputProcedure {
+        /**
+         * Handles an input event the layer stack hands a dialog: a pointer, key or character event, a wheel movement, dropped files no control
+         * takes, or the composition of the input method while the client's own text route takes text.
+         *
+         * @param dialog the dialog the stack hands the event to
+         * @param event  the event, pointer positions in the dialog's space
+         * @return {@code true} if the procedure used the event, {@code false} to leave it to what lies under the dialog
+         */
+        boolean handleInput(@NotNull ScrDialog dialog, @NotNull InputEvent event);
+
+        /**
+         * Handles a pointer move while a dialog holds a press and the hover goes on to another layer ({@link MoveRouting#HOVER_UNDER_POINTER}):
+         * the move drags the pressed control, and the dialog's hover stays as the stack set it.
+         *
+         * @param dialog the dialog that holds the press
+         * @param event  the pointer move, its position in the dialog's space
+         */
+        void handleHeldMove(@NotNull ScrDialog dialog, @NotNull InputEvent event);
+
         /**
          * Returns whether the client's own text route takes typed text, so that a dialog without a text input control of its own lets the
          * input method compose text and hands the composition to the procedure.
@@ -469,6 +488,38 @@ public final class ScrDialog extends UiLayer {
         }
     }
 
+
+    /**
+     * Presses the control under a pointer press the layer stack hands the dialog ({@link #findControlAt}), or the dialog's empty area; the
+     * focus does not move.
+     *
+     * @param event the press, its position in the dialog's space
+     * @return the pressed control, or {@code null} for the dialog's empty area
+     */
+    public @Nullable ScrControl pressControl(@NotNull InputEvent event) {
+        return (ScrControl) this.pressAt(event.getX() - this.getX(), event.getY() - this.getY());
+    }
+
+    /**
+     * Releases the press the dialog holds at a pointer release the layer stack hands it: the pressed control activates when the pointer is still
+     * on it.
+     *
+     * @param event the release, its position in the dialog's space
+     * @return the activated control, or {@code null} if no control holds the press or the pointer left it
+     */
+    public @Nullable ScrControl releaseControl(@NotNull InputEvent event) {
+        return (ScrControl) this.release(event.getX() - this.getX(), event.getY() - this.getY());
+    }
+
+    /**
+     * Hovers the control under a pointer move the layer stack hands the dialog ({@link #findHoverAt}), also while the dialog holds a press.
+     *
+     * @param event the pointer move, its position in the dialog's space
+     */
+    public void hoverControl(@NotNull InputEvent event) {
+        this.setHovered(this.findHoverAt(event.getX() - this.getX(), event.getY() - this.getY()));
+    }
+
     /**
      * Finds the widget a press at a point goes to.
      *
@@ -564,7 +615,7 @@ public final class ScrDialog extends UiLayer {
         InputProcedure procedure = this.inputProcedure;
 
         if (control == null) {
-            return procedure != null && procedure.isTakingText() && procedure.handleInput(event);
+            return procedure != null && procedure.isTakingText() && procedure.handleInput(this, event);
         }
 
         TextComposition composition = event.getComposition();
@@ -602,7 +653,7 @@ public final class ScrDialog extends UiLayer {
 
         InputProcedure procedure = this.inputProcedure;
 
-        return procedure != null && procedure.handleInput(event);
+        return procedure != null && procedure.handleInput(this, event);
     }
 
     /**
@@ -620,7 +671,7 @@ public final class ScrDialog extends UiLayer {
         InputProcedure procedure = this.inputProcedure;
 
         if (procedure != null) {
-            procedure.handleInput(event);
+            procedure.handleHeldMove(this, event);
         }
     }
 

@@ -4,13 +4,11 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.catalog.ReleaseStatus;
 import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
 import org.fogofwarlabs.sc4j.engine.client.host.HostWindow;
-import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform;
 import org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice;
 import org.fogofwarlabs.sc4j.engine.client.ui.ScaledUiSpace;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack;
-import org.fogofwarlabs.sc4j.engine.client.ui.UiPointerTarget;
 import org.fogofwarlabs.sc4j.engine.client.ui.model.TextClipboard;
 import org.fogofwarlabs.sc4j.engine.client.ui.model.WindowClipboard;
 import org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition;
@@ -559,68 +557,10 @@ public final class ClientContext implements AutoCloseable {
     }
 
     /**
-     * Finds where a pointer event goes among the open dialogs by the layer stack's routing and modality
-     * ({@link UiLayerStack#findPointerTarget}), after every dialog moved to its anchor ({@link ScrDialog#moveToAnchor}): a press or the wheel goes
-     * to the first dialog, top first, with an enabled control under the pointer or that is modal; a release goes only to the dialog that holds a
-     * press. The stack maps the point into the space of each dialog; an engine layer that the routing reaches first keeps the event from the
-     * dialogs.
-     *
-     * @param type the type of the pointer event: a button press or release, or a wheel movement
-     * @param x    the framebuffer x, which the client's input works in
-     * @param y    the framebuffer y
-     * @return the dialog, its control under the pointer or holding the press and the point in the dialog's coordinates, or {@code null} if the
-     *         event belongs to what lies under the dialogs or to an engine layer
+     * Moves every open dialog to the position its anchor gives now ({@link ScrDialog#moveToAnchor}), before the layer stack routes a pointer
+     * event to them.
      */
-    public @Nullable UiPointerTarget findDialogTarget(InputEvent.@NotNull Type type, float x, float y) {
-        this.moveDialogsToAnchors();
-
-        UiSurface current = this.surface.get();
-        float surfaceX = DialogSpaceUtils.toSurfaceX(x, current);
-        float surfaceY = DialogSpaceUtils.toSurfaceY(y, current);
-        UiPointerTarget target = this.layers.findPointerTarget(type, surfaceX, surfaceY);
-
-        if (target == null || !(target.getLayer() instanceof ScrDialog dialog) ||
-            type == InputEvent.Type.BUTTON_RELEASED && !dialog.hasPressedWidget()) {
-            return null;
-        }
-
-        return target;
-    }
-
-    /**
-     * Moves the hover over the open dialogs by the native rule, after every dialog moved to its anchor: the first dialog, top first, with a
-     * visible control under the pointer that takes presses or hits (a disabled one too), or the first modal dialog on the way, hovers that
-     * control, also while a dialog holds a press; every other dialog hovers nothing ({@link UiLayerStack#hover}). The stack maps the point into
-     * the space of each dialog.
-     *
-     * @param x the framebuffer x, which the client's input works in, or {@link Float#NaN} when the pointer is outside
-     * @param y the framebuffer y
-     * @return the hovering dialog (its control is {@link ScrDialog#getHovered()}), or {@code null}
-     */
-    public @Nullable ScrDialog hoverDialogs(float x, float y) {
-        this.moveDialogsToAnchors();
-
-        UiSurface current = this.surface.get();
-        float surfaceX = DialogSpaceUtils.toSurfaceX(x, current);
-        float surfaceY = DialogSpaceUtils.toSurfaceY(y, current);
-        UiPointerTarget target = Float.isNaN(x) ? null : this.layers.findPointerTarget(InputEvent.Type.POINTER_MOVED, surfaceX, surfaceY);
-
-        this.layers.hover(target);
-
-        return target != null && target.getLayer() instanceof ScrDialog dialog ? dialog : null;
-    }
-
-    /**
-     * @return the dialog that takes the keys: the top modal dialog, else the top dialog, or {@code null} without dialogs
-     */
-    public @Nullable ScrDialog findKeyDialog() {
-        UiLayer modal = this.layers.getModal();
-        UiLayer target = modal != null ? modal : this.layers.getTop();
-
-        return target instanceof ScrDialog dialog ? dialog : null;
-    }
-
-    private void moveDialogsToAnchors() {
+    void moveDialogsToAnchors() {
         List<UiLayer> open = this.layers.getLayers();
 
         for (int index = 0; index < open.size(); index++) {

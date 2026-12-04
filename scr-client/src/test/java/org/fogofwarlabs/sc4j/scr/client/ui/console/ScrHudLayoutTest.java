@@ -93,7 +93,7 @@ final class ScrHudLayoutTest {
         GameViewport viewport = createViewport();
         ClientCamera camera = new ClientCamera(MAP_SIZE, MAP_SIZE);
         HudLayer hud = createHud(viewport, ScrHudLayoutTest::findTestBounds, () -> true,
-                                 new ScrConsolePlate(), new ScrResourceDisplay(), new ScrSelectionDisplay());
+                                 new ScrConsolePlate((screenX, screenY) -> false), new ScrResourceDisplay(), new ScrSelectionDisplay());
 
         camera.setViewport(viewport);
         hud.layOut(WINDOW_WIDTH, WINDOW_HEIGHT);
@@ -110,7 +110,7 @@ final class ScrHudLayoutTest {
     @Test
     void lay_out_should_place_the_parts_at_the_screen_rectangles_of_their_console_dialogs() {
         GameViewport viewport = createViewport();
-        ScrConsolePlate consolePlate = new ScrConsolePlate();
+        ScrConsolePlate consolePlate = new ScrConsolePlate((screenX, screenY) -> false);
         ScrResourceDisplay resources = new ScrResourceDisplay();
         ScrSelectionDisplay selection = new ScrSelectionDisplay();
         HudLayer hud = createHud(viewport, ScrHudLayoutTest::findTestBounds, () -> true, consolePlate, resources, selection);
@@ -134,7 +134,7 @@ final class ScrHudLayoutTest {
         ScrResourceDisplay resources = new ScrResourceDisplay();
         ScrSelectionDisplay selection = new ScrSelectionDisplay();
         HudLayer hud = createHud(viewport, (dialog, bounds) -> dialog != ScrConsolePlacement.Dialog.SELECTION && findTestBounds(dialog, bounds),
-                                 () -> true, new ScrConsolePlate(), resources, selection);
+                                 () -> true, new ScrConsolePlate((screenX, screenY) -> false), resources, selection);
 
         hud.layOut(WINDOW_WIDTH, WINDOW_HEIGHT);
 
@@ -145,7 +145,7 @@ final class ScrHudLayoutTest {
     @Test
     void lay_out_should_hide_the_parts_while_the_console_is_not_drawn() {
         GameViewport viewport = createViewport();
-        ScrConsolePlate plate = new ScrConsolePlate();
+        ScrConsolePlate plate = new ScrConsolePlate((screenX, screenY) -> false);
         ScrResourceDisplay resources = new ScrResourceDisplay();
         ScrSelectionDisplay selection = new ScrSelectionDisplay();
         HudLayer hud = createHud(viewport, ScrHudLayoutTest::findTestBounds, () -> false, plate, resources, selection);

@@ -3,10 +3,9 @@ package org.fogofwarlabs.sc4j.scr.client.ui.dialog;
 import org.fogofwarlabs.sc4j.engine.client.display.DisplayScale;
 import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
+import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
 import org.fogofwarlabs.sc4j.engine.client.ui.ScaledUiSpace;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack;
-import org.fogofwarlabs.sc4j.engine.client.ui.UiPointerTarget;
-import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
 import org.fogofwarlabs.sc4j.scr.client.ui.console.ConsoleLayout;
 import org.fogofwarlabs.sc4j.scr.client.ui.console.DialogLayout;
 import org.fogofwarlabs.sc4j.scr.client.world.GameViewport;
@@ -75,6 +74,8 @@ final class DialogSpaceUtilsTest {
      */
     private static final float USER_SCALE = 1;
 
+    private static final int NO_MODIFIERS = 0;
+
     private static final @NotNull List<UiSurface> SURFACES = List.of(
             UiSurface.of(FULL_HD_WIDTH, FULL_HD_HEIGHT, DisplayScale.of(THREE_HALVES_SCALE, USER_SCALE)),
             UiSurface.of(DOUBLE_WIDTH, DOUBLE_HEIGHT, DisplayScale.of(DOUBLE_SCALE, USER_SCALE)),
@@ -82,20 +83,65 @@ final class DialogSpaceUtilsTest {
     );
 
     /**
+     * Presses the control under the presses the layer stack hands a dialog, notes its id and cancels the press.
+     */
+    private static final class PressingProcedure implements ScrDialog.InputProcedure {
+        private int pressed;
+
+        private PressingProcedure() {
+            this.pressed = ScrDialog.NONE;
+        }
+
+        private int takePressed() {
+            int taken = this.pressed;
+
+            this.pressed = ScrDialog.NONE;
+
+            return taken;
+        }
+
+        @Override
+        public boolean handleInput(@NotNull ScrDialog dialog, @NotNull InputEvent event) {
+            if (event.getType() == InputEvent.Type.BUTTON_PRESSED) {
+                ScrControl control = dialog.pressControl(event);
+
+                this.pressed = control == null ? ScrDialog.NONE : control.getId();
+
+                dialog.cancelPress();
+            }
+
+            return true;
+        }
+
+        @Override
+        public void handleHeldMove(@NotNull ScrDialog dialog, @NotNull InputEvent event) {
+            // The procedure cancels every press at once, so no press is held.
+        }
+
+        @Override
+        public boolean isTakingText() {
+            return false;
+        }
+    }
+
+    /**
      * Finds the control that the layer stack routes a press at a framebuffer point to.
      *
-     * @param stack   the layer stack
-     * @param surface the client's surface
-     * @param x       the framebuffer x
-     * @param y       the framebuffer y
+     * @param stack     the layer stack
+     * @param procedure the input procedure of the stack's dialog
+     * @param surface   the client's surface
+     * @param x         the framebuffer x
+     * @param y         the framebuffer y
      * @return the control id, or {@link ScrDialog#NONE}
      */
-    private static int findRoutedControl(@NotNull UiLayerStack stack, @NotNull UiSurface surface, float x, float y) {
-        UiPointerTarget target = stack.findPointerTarget(InputEvent.Type.BUTTON_PRESSED, DialogSpaceUtils.toSurfaceX(x, surface),
-                                                         DialogSpaceUtils.toSurfaceY(y, surface));
-        Widget control = target == null ? null : target.findWidget();
+    private static int findRoutedControl(@NotNull UiLayerStack stack, @NotNull PressingProcedure procedure, @NotNull UiSurface surface,
+                                         float x, float y) {
+        float surfaceX = DialogSpaceUtils.toSurfaceX(x, surface);
+        float surfaceY = DialogSpaceUtils.toSurfaceY(y, surface);
 
-        return control == null ? ScrDialog.NONE : control.getId();
+        stack.handleInput(InputEvent.createButtonPressed(PointerButton.LEFT, NO_MODIFIERS, surfaceX, surfaceY, false));
+
+        return procedure.takePressed();
     }
 
     @Test
@@ -106,8 +152,10 @@ final class DialogSpaceUtilsTest {
         GameViewport viewport = new GameViewport();
         ScaledUiSpace space = new ScaledUiSpace(InterfaceTransform.ORIGINAL_WIDTH, InterfaceTransform.INTERFACE_HEIGHT);
         UiLayerStack stack = new UiLayerStack();
+        PressingProcedure procedure = new PressingProcedure();
 
         dialog.setSpace(space);
+        dialog.setInputProcedure(procedure);
         stack.push(dialog);
         dialog.moveToAnchor();
 
@@ -128,7 +176,7 @@ final class DialogSpaceUtilsTest {
                 String description = surface + " at " + point[0] + "," + point[1];
 
                 Assertions.assertEquals(point[2], layout.findControl(dialog, buttons, x, y), description);
-                Assertions.assertEquals(point[2], findRoutedControl(stack, surface, x, y), description);
+                Assertions.assertEquals(point[2], findRoutedControl(stack, procedure, surface, x, y), description);
             }
         }
     }
