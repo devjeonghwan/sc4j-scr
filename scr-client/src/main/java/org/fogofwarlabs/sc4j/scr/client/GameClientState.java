@@ -5,9 +5,6 @@ import org.fogofwarlabs.sc4j.engine.client.game.GameScreen;
 import org.fogofwarlabs.sc4j.engine.client.game.ScreenInput;
 import org.fogofwarlabs.sc4j.engine.client.host.PointerClip;
 import org.fogofwarlabs.sc4j.engine.client.input.*;
-import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
-import org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack;
-import org.fogofwarlabs.sc4j.engine.client.ui.UiPointerTarget;
 import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
 import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
 import org.fogofwarlabs.sc4j.engine.client.ui.model.TextEditKey;
@@ -16,6 +13,7 @@ import org.fogofwarlabs.sc4j.scr.client.ui.command.CommandCard;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.CommandInput;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.HotkeyPress;
 import org.fogofwarlabs.sc4j.scr.client.ui.console.*;
+import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrControl;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrDialog;
 import org.fogofwarlabs.sc4j.scr.client.ui.input.GameAccelerators;
 import org.fogofwarlabs.sc4j.scr.client.ui.input.VirtualKeys;
@@ -44,8 +42,11 @@ import java.util.Map;
 
 /**
  * Routes window input through the running game, replay or loading interface. The client owns the session and interface resources used by this state.
+ * The steps the native order puts before the dialogs run as a client-wide input handler ({@link #handleLeadingInput}), the console dialogs act on
+ * the dialog the layer stack hands an event ({@link #handleDialogInput}), and the game screen's route takes the rest ({@link #createInputRoute}).
+ * The drags of the interface run on the pointer capture of the client's layers.
  */
-final class GameClientState implements InputListener {
+final class GameClientState implements ClientState {
     private static final @NotNull Logger LOGGER = Logger.of(GameClientState.class);
 
     /**
@@ -93,6 +94,39 @@ final class GameClientState implements InputListener {
 
     private static final int TILE_ROUNDING_BIAS = TerrainTileset.TILE_SIZE - 1;
     private static final int VIEW_HALF_DIVISOR = 2;
+
+    /**
+     * Reads the client's pointer for the camera drag.
+     */
+    private static final class ClientPointer implements CameraPanDrag.Pointer {
+        private final @NotNull Main main;
+
+        /**
+         * Creates a {@link ClientPointer} instance.
+         *
+         * @param main the client that records the pointer
+         */
+        private ClientPointer(@NotNull Main main) {
+            this.main = main;
+        }
+
+        /**
+         * @return the client's pointer column in framebuffer pixels
+         */
+        @Override
+        public float getX() {
+            return this.main.pointerHorizontal;
+        }
+
+        /**
+         * @return the client's pointer row in framebuffer pixels
+         */
+        @Override
+        public float getY() {
+            return this.main.pointerVertical;
+        }
+    }
+
 
     /**
      * Converts the modifier mask of a window input event to the modifier mask game plugins see.
@@ -160,15 +194,14 @@ final class GameClientState implements InputListener {
     private final @NotNull GamePluginInput pluginInput;
 
     /**
-     * The running drag of the game interface: button releases go to it first, and a modal dialog over the game or the window's focus loss
-     * cancels it.
+     * The drags of the game interface, which run on the pointer capture of the client's layers ({@link #findCapture}): button releases go to the
+     * running one first, and a modal dialog over the game or the window's focus loss cancels it.
      */
-    private final @NotNull PointerCapture capture;
     private final @NotNull MinimapDrag minimapDrag;
     private final @NotNull SelectionBoxDrag selectionBoxDrag;
     private final @NotNull CameraPanDrag cameraPanDrag;
     /**
-     * The input route of the game screen: the key step, then the pointer, button and wheel steps ({@link #getInputRoute}).
+     * The input route while no game screen is built: the key step, the side bar step, the console step and the map step ({@link #getInputRoute}).
      */
     private final @NotNull ScreenInput route;
 
@@ -205,26 +238,16 @@ final class GameClientState implements InputListener {
         this.chatPrompt  = new ChatPrompt();
         this.pluginInput = new GamePluginInput();
 
-        this.capture          = new PointerCapture();
         this.minimapDrag      = new MinimapDrag(this::followMinimapDrag);
         this.selectionBoxDrag = new SelectionBoxDrag(this::selectWithBox, this::closeSelectionBox);
-        this.cameraPanDrag    = new CameraPanDrag(this::panCamera);
-        this.route            = new ScreenInput();
+        this.cameraPanDrag    = new CameraPanDrag(this::panCamera, new ClientPointer(main));
+        this.route            = this.createRoute(null);
 
         this.pendingDoubleClick = false;
         this.lastPressDouble    = false;
 
         this.wheelZoom = null;
         this.dragPan   = false;
-
-        this.route.addHandler(this::handleKeyStep);
-        this.route.addHandler(this::handlePointerMoveStep);
-        this.route.addHandler(this::handleButtonStateStep);
-        this.route.addHandler(this::handlePluginReleaseStep);
-        this.route.addHandler(this::handleDragStep);
-        this.route.addHandler(this::handleInterfaceStep);
-        this.route.addHandler(this::handleMapStep);
-        this.route.addHandler(this::handleWheelStep);
     }
 
     /**
@@ -242,22 +265,61 @@ final class GameClientState implements InputListener {
     }
 
     /**
-     * Returns the input route of the game screen, the game interface's steps in this order: the keys and typed characters ({@link #onKeyEvent},
-     * {@link #onCharacterTyped}), the pointer move ({@link #moveInterfacePointer}), the button state, the release of a press a plugin consumed,
-     * the running drag, the console and the map interaction while the console is shown ({@link #handleInterfaceButton}), the camera pan or the
-     * selection press, and the wheel ({@link #onScrolled}). A step takes the events it used; a pointer move and the button state only follow.
+     * Returns the input route while no game screen is built ({@link #createInputRoute}): the game interface's steps without the screen's HUD
+     * step.
      *
-     * @return the input route of the game screen
+     * @return the input route without a game screen
      */
     @NotNull ScreenInput getInputRoute() {
         return this.route;
     }
 
     /**
+     * Creates the input route of a game screen, the game interface's steps in this order: the keys and typed characters ({@link #onKeyEvent},
+     * {@link #onCharacterTyped}), the buttons a game popup or the replay side bar takes ({@link #handleSideBarStep}), a left press on the console
+     * art, which the screen's HUD step hands to the HUD parts there ({@link #handleConsoleStep}), and the map step ({@link #handleMapStep}). A
+     * step takes the events it used; a pointer move only follows.
+     *
+     * @param context the context of the screen being built
+     * @return the input route of the game screen
+     */
+    @NotNull ScreenInput createInputRoute(GameScreen.@NotNull PartContext context) {
+        return this.createRoute(context.getHudStep());
+    }
+
+    /**
+     * Creates an input route with the game interface's steps: the key step, the side bar step, the console step and the map step.
+     *
+     * @param hudStep the HUD step of the game screen the console step runs, or {@code null} for a route without a game screen
+     * @return the input route
+     */
+    private @NotNull ScreenInput createRoute(@Nullable InputHandler hudStep) {
+        ScreenInput created = new ScreenInput();
+
+        created.addHandler(this::handleKeyStep);
+        created.addHandler(this::handleSideBarStep);
+        created.addHandler(event -> this.handleConsoleStep(event, hudStep));
+        created.addHandler(this::handleMapStep);
+
+        return created;
+    }
+
+    /**
+     * @return the pointer capture of the client's layers, which runs the drags of the game interface, or {@code null} without the client's
+     *         context
+     */
+    private @Nullable PointerCapture findCapture() {
+        ClientContext context = this.main.clientContext;
+
+        return context == null ? null : context.getLayers().getPointerCapture();
+    }
+
+    /**
      * @return {@code true} if the running drag confines the pointer (the minimap drag or the selection box), {@code false} otherwise
      */
     boolean isPointerConfined() {
-        PointerDrag drag = this.capture.getDrag();
+        PointerCapture capture = this.findCapture();
+        PointerDrag drag = capture == null ? null : capture.getDrag();
 
         return drag == this.minimapDrag || drag == this.selectionBoxDrag;
     }
@@ -266,7 +328,19 @@ final class GameClientState implements InputListener {
      * Cancels the running drag of the game interface without its release action; a cancelled selection box selects nothing.
      */
     void cancelPointerCapture() {
-        this.capture.cancel();
+        PointerCapture capture = this.findCapture();
+
+        if (capture != null && this.isInterfaceDrag(capture.getDrag())) {
+            capture.cancel();
+        }
+    }
+
+    /**
+     * @param drag a drag of the pointer capture
+     * @return {@code true} if the drag is one of the game interface's, {@code false} otherwise
+     */
+    private boolean isInterfaceDrag(@Nullable PointerDrag drag) {
+        return drag == this.minimapDrag || drag == this.selectionBoxDrag || drag == this.cameraPanDrag;
     }
 
     /**
@@ -320,9 +394,85 @@ final class GameClientState implements InputListener {
 
 
     /**
-     * Handles one input event through the game screen while it is built, else through the screen's input route ({@link #getInputRoute}): a
-     * key event goes to {@link #onKeyEvent}, a typed character to {@link #onCharacterTyped}, a pointer movement to {@link #moveInterfacePointer},
-     * a button event to the button steps and a wheel movement to {@link #onScrolled}.
+     * Runs the steps the native order puts before the dialogs: a pointer move gives the game and the console the pointer and refreshes the
+     * dialogs ({@link #followPointer}); a button notes the double press and the console's pointer, ends a press a plugin consumed, refreshes the
+     * dialogs while a drag runs (a modal dialog cancels it), and while the console is shown seeks on the replay seek bar and presses the open list
+     * of the Messaging dialog ({@link #handleLeadingButton}); a key press goes to the game's plugins ({@link #pressPluginKey}) and a key release
+     * ends a key they hold.
+     *
+     * @param event the event, pointer positions in framebuffer pixels
+     * @return {@code true} if a step took the event, {@code false} otherwise
+     */
+    @Override
+    public boolean handleLeadingInput(@NotNull InputEvent event) {
+        return switch (event.getType()) {
+            case POINTER_MOVED -> {
+                this.followPointer();
+
+                yield false;
+            }
+            case BUTTON_PRESSED, BUTTON_RELEASED -> this.handleLeadingButton(event);
+            case KEY_PRESSED -> this.pressPluginKey(event.getKey(), VirtualKeys.of(event.getKey()), event.getModifiers());
+            case KEY_RELEASED -> {
+                this.releasePluginKey(VirtualKeys.of(event.getKey()), event.getModifiers());
+
+                yield false;
+            }
+            default -> false;
+        };
+    }
+
+    /**
+     * Handles an input event the layer stack hands an open dialog: a left button goes to the dialog's control while the console takes input
+     * ({@link #handleDialogButton}), and what the dialog does not take, and every other event, goes on through the game screen ({@link #onInput}).
+     *
+     * @param event       the event, pointer positions in framebuffer pixels
+     * @param dialog      the dialog the layer stack hands the event to
+     * @param dialogEvent the event in the dialog's space
+     */
+    @Override
+    public void handleDialogInput(@NotNull InputEvent event, @NotNull ScrDialog dialog, @NotNull InputEvent dialogEvent) {
+        if (findButton(event) == PointerButton.LEFT && this.handleDialogButton(event, dialog, dialogEvent)) {
+            return;
+        }
+
+        this.onInput(event);
+    }
+
+    /**
+     * Hovers the control under a pointer move in the dialog the layer stack hands the move to while the console takes input, nothing while the
+     * pointer is outside the game view, and stores the hovered command card slot (statbtn controls {@code 1..9}) whose tooltip shows.
+     *
+     * @param dialog      the dialog the layer stack hands the move to
+     * @param dialogEvent the move in the dialog's space
+     */
+    @Override
+    public void hoverDialog(@NotNull ScrDialog dialog, @NotNull InputEvent dialogEvent) {
+        ConsoleLayout layout = this.findInteractiveConsoleLayout();
+
+        if (layout == null) {
+            return;
+        }
+
+        if (this.isPointerInView()) {
+            dialog.hoverControl(dialogEvent);
+        } else {
+            dialog.setHovered(null);
+        }
+
+        Widget control = dialog.getHovered();
+        ConsoleDialog hovered = this.consoleDialogs.get(dialog);
+
+        if (hovered != null && hovered.getLayout() == layout.getCommandButtons() && control != null && control.getId() >= 1 &&
+            control.getId() <= CommandCard.SLOT_COUNT) {
+            this.main.requireConsoleView().setHoveredSlot(control.getId() - 1);
+        }
+    }
+
+    /**
+     * Handles one input event no layer takes through the game screen while it is built, else through the input route without a screen
+     * ({@link #getInputRoute}): a key event goes to {@link #onKeyEvent}, a typed character to {@link #onCharacterTyped}, and a pointer movement,
+     * a button event and a wheel movement to the side bar, console and map steps.
      *
      * @param event the event
      */
@@ -352,113 +502,99 @@ final class GameClientState implements InputListener {
     }
 
     /**
-     * Hands a pointer move to {@link #moveInterfacePointer}, the pointer step of the input route. The move only follows the pointer and goes on
-     * along the route.
+     * Takes the buttons over the console that no dialog took while the console is shown, the side bar step of the input route: a game popup over
+     * the game takes every button, and a left button over the replay side bar goes to the bar ({@link #clickSideBar}).
      *
      * @param event the event
-     * @return {@code false}
+     * @return {@code true} if a game popup or the side bar took the button, {@code false} otherwise
      */
-    private boolean handlePointerMoveStep(@NotNull InputEvent event) {
-        if (event.getType() == InputEvent.Type.POINTER_MOVED) {
-            this.moveInterfacePointer();
-        }
-
-        return false;
-    }
-
-    /**
-     * Notes a button press or release, the first button step of the input route: whether a press is a double press, and the console's pointer
-     * at a left button event. The event goes on along the route.
-     *
-     * @param event the event
-     * @return {@code false}
-     */
-    private boolean handleButtonStateStep(@NotNull InputEvent event) {
+    private boolean handleSideBarStep(@NotNull InputEvent event) {
         PointerButton button = findButton(event);
 
-        if (button == null) {
+        if (button == null || !this.main.isConsoleShown()) {
             return false;
         }
 
-        if (event.getType() == InputEvent.Type.BUTTON_PRESSED) {
-            this.lastPressDouble = event.isDoublePress();
+        if (this.main.session != null && this.main.isGamePopupOpen()) {
+            return true;
         }
 
-        if (button == PointerButton.LEFT && this.main.consoleView != null) {
-            this.main.consoleView.setPointer(this.main.pointerHorizontal, this.main.pointerVertical);
-        }
-
-        return false;
+        return this.clickSideBar(button, event.getType() == InputEvent.Type.BUTTON_PRESSED);
     }
 
     /**
-     * Delivers a button release to the game's plugins, the plugin step of the input route: the game does not see the release of a press a plugin
-     * consumed.
+     * Takes a left press on the console art ({@link ConsoleView#isConsoleHit}) away from the minimap while the console takes input and the pointer
+     * is inside the game view, the console step of the input route. The art takes every such press from the map, also while the game's plugins
+     * hide the console; the screen's HUD step hands the press to the HUD parts there, the console plate on the art's mask
+     * ({@link ScrConsolePlate}) among them.
      *
-     * @param event the event
-     * @return {@code true} if a plugin consumed the button's press, {@code false} otherwise
+     * @param event   the event
+     * @param hudStep the HUD step of the game screen, or {@code null} without a game screen
+     * @return {@code true} if the press lies on the console art, {@code false} otherwise
      */
-    private boolean handlePluginReleaseStep(@NotNull InputEvent event) {
-        PointerButton button = findButton(event);
-
-        return button != null && event.getType() == InputEvent.Type.BUTTON_RELEASED && this.releasePluginButton(button, event.getModifiers());
-    }
-
-    /**
-     * Hands a button press or release to the running drag, the drag step of the input route: a release goes to it wherever the pointer is.
-     *
-     * @param event the event
-     * @return {@code true} if the running drag took the event, {@code false} otherwise
-     */
-    private boolean handleDragStep(@NotNull InputEvent event) {
-        if (findButton(event) == null) {
+    private boolean handleConsoleStep(@NotNull InputEvent event, @Nullable InputHandler hudStep) {
+        if (event.getType() != InputEvent.Type.BUTTON_PRESSED || event.getButton() != PointerButton.LEFT ||
+            this.findInteractiveConsoleLayout() == null || !this.isPointerInView()) {
             return false;
         }
 
-        // A modal dialog that opened during the drag cancels it before the drag sees the event.
-        if (this.capture.isCaptured()) {
-            this.syncDialogs();
+        ConsoleView console = this.main.requireConsoleView();
+        float x = this.main.pointerHorizontal;
+        float y = this.main.pointerVertical;
+
+        if (ConsoleView.isInsideMinimap(console.getMinimapGeometry(x, y)) || !console.isConsoleHit(x, y)) {
+            return false;
         }
 
-        return this.capture.handleInput(event);
+        if (hudStep != null) {
+            hudStep.handleInput(event);
+        }
+
+        return true;
     }
 
     /**
-     * Hands a button press or release to the console buttons and the map interaction while the console is shown ({@link #handleInterfaceButton}),
-     * the interface step of the input route.
+     * Takes a pointer movement, a button or a wheel movement on the map, the map step of the input route: a pointer move follows the map pointer
+     * ({@link #moveMapPointer}), a button goes to the minimap and the map while the console is shown ({@link #handleInterfaceButton}), else
+     * starts a camera pan or selects ({@link #handleViewButton}), and a wheel movement scrolls the messages or zooms ({@link #onScrolled}).
      *
      * @param event the event
-     * @return {@code true} if the interface consumed the button, {@code false} otherwise
-     */
-    private boolean handleInterfaceStep(@NotNull InputEvent event) {
-        PointerButton button = findButton(event);
-
-        return button != null && this.handleInterfaceButton(button, event.getType() == InputEvent.Type.BUTTON_PRESSED, event.getModifiers());
-    }
-
-    /**
-     * Starts a camera pan or selects at the pointer, the map step of the input route for a button the interface did not take: with {@code /pan}
-     * on, a middle press drags the camera (a client feature), and a right press too without the game console; otherwise a left press selects at
-     * the pointer, or seeks on the developer timeline.
-     *
-     * @param event the event
-     * @return {@code true} if the press started a camera pan, selected or seeked, {@code false} otherwise
+     * @return {@code true} if the map took the event, {@code false} otherwise and for a pointer move
      */
     private boolean handleMapStep(@NotNull InputEvent event) {
-        PointerButton button = findButton(event);
+        return switch (event.getType()) {
+            case POINTER_MOVED -> {
+                this.moveMapPointer();
 
-        if (button == null) {
-            return false;
-        }
+                yield false;
+            }
+            case BUTTON_PRESSED, BUTTON_RELEASED -> {
+                PointerButton button = event.getButton();
+                boolean pressed = event.getType() == InputEvent.Type.BUTTON_PRESSED;
 
-        boolean pressed = event.getType() == InputEvent.Type.BUTTON_PRESSED;
+                yield button != null && (this.handleInterfaceButton(button, pressed, event.getModifiers()) || this.handleViewButton(button, pressed));
+            }
+            case WHEEL_SCROLLED -> this.onScrolled(event.getVerticalOffset());
+            default -> false;
+        };
+    }
 
+    /**
+     * Starts a camera pan or selects at the pointer for a button the interface did not take: with {@code /pan} on, a middle press drags the camera
+     * (a client feature), and a right press too without the game console; otherwise a left press selects at the pointer, or seeks on the
+     * developer timeline.
+     *
+     * @param button  the button
+     * @param pressed whether the button went down, else up
+     * @return {@code true} if the press started a camera pan, selected or seeked, {@code false} otherwise
+     */
+    private boolean handleViewButton(@NotNull PointerButton button, boolean pressed) {
         // With /pan on, the middle button drags the camera (a client feature); the right button only without the game console:
         // with the console, a right press the interface did not take has no action on the console panel.
         if (this.dragPan && (button == PointerButton.MIDDLE || button == PointerButton.RIGHT && !this.main.isConsoleShown())) {
             if (pressed && this.main.pointerHorizontal < this.main.gameViewport.getWindowWidth() &&
                 this.main.pointerVertical < this.main.gameViewport.getWindowHeight()) {
-                this.cameraPanDrag.start(button, this.main.pointerHorizontal, this.main.pointerVertical);
+                this.cameraPanDrag.start(button);
                 this.beginDrag(this.cameraPanDrag);
 
                 return true;
@@ -480,31 +616,18 @@ final class GameClientState implements InputListener {
     }
 
     /**
-     * Hands a wheel movement to {@link #onScrolled}, the wheel step of the input route.
-     *
-     * @param event the event
-     * @return {@code true} if the message history scrolled or the camera zoomed, {@code false} otherwise
-     */
-    private boolean handleWheelStep(@NotNull InputEvent event) {
-        return event.getType() == InputEvent.Type.WHEEL_SCROLLED && this.onScrolled(event.getVerticalOffset());
-    }
-
-    /**
-     * Handles a window key press, repeat or release.
+     * Handles a window key press, repeat or release; the game's plugins saw a play key before ({@link #handleLeadingInput}).
      *
      * @param event the key event
-     * @return {@code true} if the game interface used the key (the typed line, a plugin, an accelerator, a popup, a hotkey or a key of the
-     *         interface), {@code false} for a release, which only ends a key the plugins hold, and for a key without action
+     * @return {@code true} if the game interface used the key (the typed line, an accelerator, a popup, a hotkey or a key of the interface),
+     *         {@code false} for a release and for a key without action
      */
     boolean onKeyEvent(@NotNull InputEvent event) {
         Key key = event.getKey();
         InputEvent.Type type = event.getType();
         int modifiers = event.getModifiers();
-        int virtualKey = VirtualKeys.of(key);
 
         if (type == InputEvent.Type.KEY_RELEASED) {
-            this.releasePluginKey(virtualKey, modifiers);
-
             return false;
         }
 
@@ -515,11 +638,6 @@ final class GameClientState implements InputListener {
         if (this.chatPrompt.isOpen() && operation != null) {
             this.chatPrompt.apply(operation, this.main.getClipboard(), this.main.getSceneTime());
 
-            return true;
-        }
-
-        // The game's plugins see a play key before the game's accelerators and keys.
-        if (type == InputEvent.Type.KEY_PRESSED && this.pressPluginKey(key, virtualKey, modifiers)) {
             return true;
         }
 
@@ -878,7 +996,7 @@ final class GameClientState implements InputListener {
      * Starts over for a new game: no minimap or camera drag, no pending double press, the chat line closed.
      */
     void resetGameInterface() {
-        this.capture.cancel();
+        this.cancelPointerCapture();
 
         this.pendingDoubleClick = false;
         this.lastPressDouble    = false;
@@ -904,24 +1022,28 @@ final class GameClientState implements InputListener {
     }
 
     /**
-     * Starts a drag in the pointer capture; a drag that holds the capture already keeps it.
+     * Starts a drag in the pointer capture of the client's layers; a drag that holds the capture already keeps it.
      *
      * @param drag the drag
      */
     private void beginDrag(@NotNull PointerDrag drag) {
-        if (this.capture.getDrag() != drag) {
-            this.capture.begin(drag);
+        PointerCapture capture = this.findCapture();
+
+        if (capture != null && capture.getDrag() != drag) {
+            capture.begin(drag);
         }
     }
 
     /**
-     * Cancels a drag if it holds the pointer capture.
+     * Cancels a drag if it holds the pointer capture of the client's layers.
      *
      * @param drag the drag
      */
     private void cancelDrag(@NotNull PointerDrag drag) {
-        if (this.capture.getDrag() == drag) {
-            this.capture.cancel();
+        PointerCapture capture = this.findCapture();
+
+        if (capture != null && capture.getDrag() == drag) {
+            capture.cancel();
         }
     }
 
@@ -958,7 +1080,8 @@ final class GameClientState implements InputListener {
      * @return the clip in screen pixels
      */
     @NotNull PointerClip getPointerClip(@NotNull PointerClip screenClip) {
-        PointerDrag drag = this.capture.getDrag();
+        PointerCapture capture = this.findCapture();
+        PointerDrag drag = capture == null ? null : capture.getDrag();
         PointerClip minimapClip = drag == this.minimapDrag && this.main.consoleView != null ? this.main.consoleView.getMinimapClip() : null;
 
         if (minimapClip != null) {
@@ -1003,30 +1126,109 @@ final class GameClientState implements InputListener {
     }
 
     /**
-     * Updates dialog hover, the running drag and the map pointer from the current client coordinates; the dialog update comes first, so a modal
-     * dialog that opened cancels the drag before it follows the pointer.
+     * Gives the game and the console the pointer and refreshes the game's dialogs for a pointer move, before the layers route it: a modal dialog
+     * that opened cancels the running drag before it follows the pointer, and the hovered command card slot is cleared until a dialog hovers it
+     * ({@link #hoverDialog}).
      */
-    void moveInterfacePointer() {
+    private void followPointer() {
         this.main.supplyInterfacePointer();
 
-        if (this.main.consoleView != null) {
+        ConsoleView console = this.main.consoleView;
+
+        if (console == null) {
+            return;
+        }
+
+        console.setPointer(this.main.pointerHorizontal, this.main.pointerVertical);
+        console.setHoveredSlot(-1);
+
+        this.syncDialogs();
+    }
+
+    /**
+     * Runs the button steps before the dialogs: notes whether a press is a double press and the console's pointer at a left button, ends a press
+     * a plugin consumed, refreshes the dialogs while a drag runs (a modal dialog cancels it, else the drag takes a release), and while the console
+     * is shown seeks on the replay seek bar, which lies over the replay command buttons, and refreshes the dialogs for a left button, whose open
+     * Messaging list takes a press first.
+     *
+     * @param event the button press or release
+     * @return {@code true} if a plugin consumed the button's press, the seek bar or the Messaging list took the button, {@code false} otherwise
+     */
+    private boolean handleLeadingButton(@NotNull InputEvent event) {
+        PointerButton button = event.getButton();
+
+        if (button == null) {
+            return false;
+        }
+
+        boolean pressed = event.getType() == InputEvent.Type.BUTTON_PRESSED;
+
+        if (pressed) {
+            this.lastPressDouble = event.isDoublePress();
+        }
+
+        if (button == PointerButton.LEFT && this.main.consoleView != null) {
             this.main.consoleView.setPointer(this.main.pointerHorizontal, this.main.pointerVertical);
-            this.updateDialogHover();
         }
 
-        PointerDrag drag = this.capture.getDrag();
-
-        if (drag != null) {
-            drag.move(this.main.pointerHorizontal, this.main.pointerVertical);
+        if (!pressed && this.releasePluginButton(button, event.getModifiers())) {
+            return true;
         }
 
+        PointerCapture capture = this.findCapture();
+
+        // A modal dialog that opened during the drag cancels it before the drag sees the event.
+        if (capture != null && capture.isCaptured()) {
+            this.syncDialogs();
+
+            if (!pressed && capture.isCaptured()) {
+                return false;
+            }
+        }
+
+        if (!this.main.isConsoleShown()) {
+            return false;
+        }
+
+        this.main.ensureConsoleModel();
+
+        ConsoleLayout layout = this.main.requireConsoleView().getLayout();
+
+        if (button != PointerButton.LEFT || layout == null) {
+            return false;
+        }
+
+        if (pressed && this.main.consoleReplayControls && this.isPointerInView() && this.seekOnReplayBar(layout)) {
+            return true;
+        }
+
+        if (this.main.worldInterface == null) {
+            return false;
+        }
+
+        this.syncDialogs();
+
+        // The Messaging dialog's open list takes the press first (the list control keeps the capture while open).
+        try {
+            return pressed && this.main.consoleView.pressMessagingList(this.main.pointerHorizontal, this.main.pointerVertical);
+        } catch (IOException exception) {
+            this.main.setAssetWarning(DIALOGS_WARNING_PREFIX + exception.getMessage());
+
+            return false;
+        }
+    }
+
+    /**
+     * Follows the map pointer while the console is shown: an open selection box follows the pointer over the console too, held inside the play
+     * view ({@link #getPointerClip}), else the pointer on the map view.
+     */
+    private void moveMapPointer() {
         WorldInterface world = this.main.worldInterface;
 
         if (world == null || !this.main.isConsoleShown()) {
             return;
         }
 
-        // An open selection box follows the pointer over the console too, held inside the play view (getPointerClip).
         boolean boxOpen = world.isDragSelecting();
 
         if (!boxOpen && !this.main.isOnMapView()) {
@@ -1052,8 +1254,8 @@ final class GameClientState implements InputListener {
     }
 
     /**
-     * Routes a mouse button to the console buttons and the map interaction while the console is shown: left presses a command card button or selects,
-     * right orders, middle keeps the camera drag.
+     * Routes a mouse button that no dialog, game popup or HUD part took to the minimap and the map while the console is shown: the game's
+     * plugins see a press over the map view first, left presses select or target, right orders, middle keeps the camera drag.
      *
      * @param button    the button
      * @param pressed   whether the button went down, else up
@@ -1065,44 +1267,9 @@ final class GameClientState implements InputListener {
             return false;
         }
 
-        this.main.ensureConsoleModel();
-
         boolean shift = KeyModifier.SHIFT.isIn(modifiers);
-        ConsoleLayout consoleLayout = this.main.requireConsoleView().getLayout();
-
-        // The replay seek bar (statbtnn control 10) lies over the replay command buttons and is tested first.
-        if (button == PointerButton.LEFT && pressed && this.main.consoleReplayControls && consoleLayout != null &&
-            this.isPointerInView() && this.seekOnReplayBar(consoleLayout)) {
-            return true;
-        }
-
-        if (button == PointerButton.LEFT) {
-            Boolean routed = this.routeDialogButton(pressed, shift);
-
-            if (routed != null) {
-                return routed;
-            }
-        }
-
-        if (this.main.session != null && this.main.isGamePopupOpen()) {
-            return true;
-        }
-
-        if (this.clickSideBar(button, pressed)) {
-            return true;
-        }
-
-        // ScrDialog routing precedes the surrounding console art hit test.
-        int[] minimapHit = this.main.consoleView.getMinimapGeometry(this.main.pointerHorizontal, this.main.pointerVertical);
+        int[] minimapHit = this.main.requireConsoleView().getMinimapGeometry(this.main.pointerHorizontal, this.main.pointerVertical);
         boolean overMinimap = ConsoleView.isInsideMinimap(minimapHit);
-
-        // The console dialogs took their controls already (routeDialogButton); the console art swallows the rest.
-        if (button == PointerButton.LEFT && pressed && !overMinimap && this.main.isConsoleShown() &&
-            this.main.worldInterface != null && this.main.consoleView.getLayout() != null &&
-            !(this.main.pointerHorizontal >= this.main.viewWidth || this.main.pointerVertical >= this.main.viewHeight) &&
-            this.main.consoleView.isConsoleHit(this.main.pointerHorizontal, this.main.pointerVertical)) {
-            return true;
-        }
 
         // The game's plugins see a press over the map view before the map interaction.
         if (pressed && !overMinimap && this.pressPluginButton(button, modifiers)) {
@@ -1239,11 +1406,24 @@ final class GameClientState implements InputListener {
     }
 
     /**
-     * Rebuilds the game's dialog list ({@link #syncGameDialogs}) while the console is shown, which cancels the running drag under a modal dialog.
+     * @return the console's layout while the console takes input: it is shown, laid out and has the game's interface, {@code null} otherwise
+     */
+    private @Nullable ConsoleLayout findInteractiveConsoleLayout() {
+        ConsoleView console = this.main.consoleView;
+
+        if (console == null || this.main.worldInterface == null || !this.main.isConsoleShown()) {
+            return null;
+        }
+
+        return console.getLayout();
+    }
+
+    /**
+     * Rebuilds the game's dialog list ({@link #syncGameDialogs}) while the console takes input, which cancels the running drag under a modal
+     * dialog.
      */
     private void syncDialogs() {
-        if (this.main.consoleView == null || this.main.consoleView.getLayout() == null || this.main.worldInterface == null ||
-            !this.main.isConsoleShown()) {
+        if (this.findInteractiveConsoleLayout() == null) {
             return;
         }
 
@@ -1257,16 +1437,15 @@ final class GameClientState implements InputListener {
     /**
      * Refreshes the in-game dialogs on the client's dialog stack in drawing order, placing open game and glue popups above the console dialogs:
      * the dialogs no longer open are closed, the open ones move to the top in order and keep their press and hover; a modal dialog on the stack
-     * cancels the running drag.
+     * cancels the running drag. Nothing changes without the client's context.
      *
-     * @return the client's context, whose dialog stack is current, or {@code null} when the client context is absent
      * @throws IOException if a dialog asset cannot be loaded
      */
-    private @Nullable ClientContext syncGameDialogs() throws IOException {
+    private void syncGameDialogs() throws IOException {
         ClientContext context = this.main.clientContext;
 
         if (context == null) {
-            return null;
+            return;
         }
 
         List<ScrDialog> previous = List.copyOf(this.gameDialogLayers);
@@ -1295,10 +1474,8 @@ final class GameClientState implements InputListener {
         // A modal dialog over the game (a popup, the network wait dialog, a glue popup) ends the running drag; a button still held does not
         // resume it.
         if (context.getLayers().hasModal()) {
-            this.capture.cancel();
+            this.cancelPointerCapture();
         }
-
-        return context;
     }
 
     /**
@@ -1363,100 +1540,37 @@ final class GameClientState implements InputListener {
     }
 
     /**
-     * Stores the hovered control of the open dialogs ({@link ClientContext#hoverDialogs}) for the pointer, and the hovered command card slot
-     * (statbtn controls {@code 1..9}) whose tooltip shows.
-     */
-    void updateDialogHover() {
-        ConsoleLayout layout = this.main.requireConsoleView().getLayout();
-        boolean inView = this.isPointerInView();
-        ClientContext context;
-
-        try {
-            context = layout == null || this.main.worldInterface == null || !this.main.isConsoleShown() ? null : this.syncGameDialogs();
-        } catch (IOException exception) {
-            this.main.setAssetWarning(DIALOGS_WARNING_PREFIX + exception.getMessage());
-
-            context = null;
-        }
-
-        if (context == null) {
-            this.main.consoleView.setHoveredSlot(-1);
-
-            return;
-        }
-
-        ScrDialog target = context.hoverDialogs(inView ? this.main.pointerHorizontal : Float.NaN, this.main.pointerVertical);
-        Widget control = target == null ? null : target.getHovered();
-        ConsoleDialog console = target == null ? null : this.consoleDialogs.get(target);
-        int slot = -1;
-
-        if (console != null && console.getLayout() == layout.getCommandButtons() && control != null && control.getId() >= 1 &&
-            control.getId() <= CommandCard.SLOT_COUNT) {
-            slot = control.getId() - 1;
-        }
-
-        this.main.consoleView.setHoveredSlot(slot);
-    }
-
-    /**
-     * Routes a left-button event through the dialog stack.
-     * Presses mark a control; release actions honor modal capture and command refresh cancellations.
+     * Runs a left button on the dialog the layer stack hands it while the console takes input. A press inside the game view, or anywhere under a
+     * modal dialog, presses the dialog's control under the pointer ({@link ScrDialog#pressControl}); a command button marks its press, a status
+     * control, a cargo slot or a unit of the selection panel acts at once, and the portrait centres the view on the active unit. A release goes
+     * to the press the dialog holds ({@link ScrDialog#releaseControl}): a command button acts while its press is kept, and the released controls
+     * of the menu and minimap buttons, the alliance, Messaging and replay vision dialogs, the network wait dialog, the outcome box and the game
+     * menu act. A release on a dialog without a press is taken only under a modal dialog.
      *
-     * @param pressed whether the button went down, else up
-     * @param queued  whether shift is held
-     * @return {@code true} if a dialog took the event, or {@code null} when the rest of the interface should handle it
+     * @param event       the left button event, its position in framebuffer pixels
+     * @param layer       the dialog the layer stack hands the event to
+     * @param dialogEvent the event in the dialog's space
+     * @return {@code true} if the dialog took the event, {@code false} if the rest of the interface handles it
      */
-    private @Nullable Boolean routeDialogButton(boolean pressed, boolean queued) {
-        ConsoleLayout layout = this.main.requireConsoleView().getLayout();
+    private boolean handleDialogButton(@NotNull InputEvent event, @NotNull ScrDialog layer, @NotNull InputEvent dialogEvent) {
+        ConsoleLayout layout = this.findInteractiveConsoleLayout();
+        ClientContext context = this.main.clientContext;
 
-        if (layout == null || this.main.worldInterface == null) {
-            return null;
+        if (layout == null || context == null) {
+            return false;
         }
 
-        ClientContext context;
-        ScrDialog vision;
+        boolean queued = KeyModifier.SHIFT.isIn(event.getModifiers());
+        boolean modal = context.getLayers().hasModal();
 
-        try {
-            context = this.syncGameDialogs();
-            vision  = this.main.consoleView.getVisionLayer();
-        } catch (IOException exception) {
-            this.main.setAssetWarning(DIALOGS_WARNING_PREFIX + exception.getMessage());
-
-            return null;
-        }
-
-        if (context == null) {
-            return null;
-        }
-
-        UiLayerStack stack = context.getLayers();
-
-        if (pressed) {
-            // The Messaging dialog's open list takes the press first (the list control keeps the capture while open).
-            try {
-                if (this.main.consoleView.pressMessagingList(this.main.pointerHorizontal, this.main.pointerVertical)) {
-                    return true;
-                }
-            } catch (IOException exception) {
-                this.main.setAssetWarning(DIALOGS_WARNING_PREFIX + exception.getMessage());
+        if (event.getType() == InputEvent.Type.BUTTON_PRESSED) {
+            if (!this.isPointerInView() && !modal) {
+                return false;
             }
 
-            if (!this.isPointerInView() && stack.getModal() == null) {
-                return null;
-            }
-
-            // Marks the dialog control under the pointer, in the dialog the press goes to.
-            UiPointerTarget target = context.findDialogTarget(InputEvent.Type.BUTTON_PRESSED, this.main.pointerHorizontal, this.main.pointerVertical);
-
-            if (target == null) {
-                return null;
-            }
-
-            UiLayer pressedLayer = target.getLayer();
-            Widget pressedControl = pressedLayer.findWidgetAt(target.getX(), target.getY());
-            ConsoleDialog console = this.consoleDialogs.get(pressedLayer);
-
-            pressedLayer.press(pressedControl, target.getX(), target.getY());
+            // Marks the dialog control under the pointer.
+            ScrControl pressedControl = layer.pressControl(dialogEvent);
+            ConsoleDialog console = this.consoleDialogs.get(layer);
 
             if (pressedControl != null && console != null) {
                 if (console.getLayout() == layout.getCommandButtons()) {
@@ -1508,9 +1622,9 @@ final class GameClientState implements InputListener {
         }
 
         // Applies released dialog controls: the dialog holding the press releases it.
-        UiPointerTarget released = context.findDialogTarget(InputEvent.Type.BUTTON_RELEASED, this.main.pointerHorizontal, this.main.pointerVertical);
-        Widget releasedControl = released == null ? null : released.getLayer().release(released.getX(), released.getY());
-        ConsoleDialog releasedConsole = released == null ? null : this.consoleDialogs.get(released.getLayer());
+        boolean released = layer.hasPressedWidget();
+        ScrControl releasedControl = released ? layer.releaseControl(dialogEvent) : null;
+        ConsoleDialog releasedConsole = released ? this.consoleDialogs.get(layer) : null;
 
         if (releasedConsole != null && releasedConsole.getLayout() == layout.getCommandButtons()) {
             // A command action requires a retained press and the pointer over its control; Shift is read on release.
@@ -1529,9 +1643,8 @@ final class GameClientState implements InputListener {
             return true;
         }
 
-        if (released != null) {
+        if (released) {
             if (releasedControl != null) {
-                UiLayer layer = released.getLayer();
                 int control = releasedControl.getId();
 
                 if (releasedConsole != null) {
@@ -1574,19 +1687,19 @@ final class GameClientState implements InputListener {
 
                         return true;
                     }
+
+                    if (layer == this.main.consoleView.getVisionLayer()) {
+                        if (this.main.consoleView.activateVisionControl(control) && this.main.session != null) {
+                            LocalVision replayVision = this.main.requireSession().getView().getLocalVision();
+
+                            LOGGER.debug("UI VISION: mask " + Integer.toHexString(replayVision.getReplayMask()) + " revealed " +
+                                         replayVision.isRevealed());
+                        }
+
+                        return true;
+                    }
                 } catch (IOException exception) {
                     this.main.setAssetWarning(DIALOGS_WARNING_PREFIX + exception.getMessage());
-
-                    return true;
-                }
-
-                if (layer == vision) {
-                    if (this.main.consoleView.activateVisionControl(control) && this.main.session != null) {
-                        LocalVision replayVision = this.main.requireSession().getView().getLocalVision();
-
-                        LOGGER.debug("UI VISION: mask " + Integer.toHexString(replayVision.getReplayMask()) + " revealed " +
-                                     replayVision.isRevealed());
-                    }
 
                     return true;
                 }
@@ -1616,7 +1729,7 @@ final class GameClientState implements InputListener {
             return true;
         }
 
-        return stack.hasModal() ? Boolean.TRUE : null;
+        return modal;
     }
 
     /**

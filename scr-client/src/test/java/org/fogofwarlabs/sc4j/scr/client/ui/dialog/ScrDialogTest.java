@@ -22,10 +22,10 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Checks the SC:R dialog runtime on the engine dialog: activation on release over a pressed button, cancellation after hiding it,
- * check boxes toggled by their release, the native hit tests (presses skip disabled controls, the hover does not), widgets attached
+ * Checks the SC:R dialog runtime on the engine dialog: activation on release over a pressed button, cancellation after hiding it or a cancelled
+ * press, check boxes toggled by their release, the native hit tests (presses skip disabled controls, the hover does not), widgets attached
  * in place of built controls, the procedure painter of the plain controls and the input the layer stack dispatches to the dialog's input
- * procedure, the composition included while the client's text route takes text.
+ * procedure with the dialog, the moves of a held press and the composition included while the client's text route takes text.
  */
 final class ScrDialogTest {
     private static final int BUTTON = 1;
@@ -55,21 +55,34 @@ final class ScrDialogTest {
     private static final @NotNull String HANGUL_SYLLABLE = "한";
 
     /**
-     * Records the types of the events a dialog hands its input procedure, and takes them all; its text route takes text while set so.
+     * Records the types of the events a dialog hands its input procedure, the moves of a held press apart, and the dialogs that handed them, and
+     * takes them all; its text route takes text while set so.
      */
     private static final class RecordingProcedure implements ScrDialog.InputProcedure {
         private final @NotNull List<InputEvent.@NotNull Type> types;
+        private final @NotNull List<InputEvent.@NotNull Type> heldMoves;
+        private final @NotNull List<@NotNull ScrDialog> dialogs;
 
         private boolean takingText;
 
         private RecordingProcedure() {
-            this.types = new ArrayList<>();
+            this.types     = new ArrayList<>();
+            this.heldMoves = new ArrayList<>();
+            this.dialogs   = new ArrayList<>();
 
             this.takingText = false;
         }
 
         private @NotNull List<InputEvent.@NotNull Type> getTypes() {
             return this.types;
+        }
+
+        private @NotNull List<InputEvent.@NotNull Type> getHeldMoves() {
+            return this.heldMoves;
+        }
+
+        private @NotNull List<@NotNull ScrDialog> getDialogs() {
+            return this.dialogs;
         }
 
         @Override
@@ -82,11 +95,36 @@ final class ScrDialogTest {
         }
 
         @Override
-        public boolean handleInput(@NotNull InputEvent event) {
+        public boolean handleInput(@NotNull ScrDialog dialog, @NotNull InputEvent event) {
             this.types.add(event.getType());
+            this.dialogs.add(dialog);
 
             return true;
         }
+
+        @Override
+        public void handleHeldMove(@NotNull ScrDialog dialog, @NotNull InputEvent event) {
+            this.heldMoves.add(event.getType());
+            this.dialogs.add(dialog);
+        }
+    }
+
+    /**
+     * @param x the x in the dialog's space
+     * @param y the y in the dialog's space
+     * @return a left press without modifiers at the point
+     */
+    private static @NotNull InputEvent press(float x, float y) {
+        return InputEvent.createButtonPressed(PointerButton.LEFT, NO_MODIFIERS, x, y, false);
+    }
+
+    /**
+     * @param x the x in the dialog's space
+     * @param y the y in the dialog's space
+     * @return a left release without modifiers at the point
+     */
+    private static @NotNull InputEvent release(float x, float y) {
+        return InputEvent.createButtonReleased(PointerButton.LEFT, NO_MODIFIERS, x, y);
     }
 
     /**
@@ -148,46 +186,72 @@ final class ScrDialogTest {
     }
 
     @Test
-    void release_should_activate_pressed_button_when_over_it() {
+    void release_control_should_activate_pressed_button_when_over_it() {
         ScrDialog dialog = createDialog();
 
-        dialog.press(dialog.requireControl(BUTTON), INSIDE_BUTTON, INSIDE_BUTTON);
+        Assertions.assertSame(dialog.requireControl(BUTTON), dialog.pressControl(press(INSIDE_BUTTON, INSIDE_BUTTON)));
 
-        Widget released = dialog.release(INSIDE_BUTTON, INSIDE_BUTTON);
+        Widget released = dialog.releaseControl(release(INSIDE_BUTTON, INSIDE_BUTTON));
 
         Assertions.assertSame(dialog.requireControl(BUTTON), released);
         Assertions.assertNull(dialog.getFocused(), "a press does not move the focus");
     }
 
     @Test
-    void release_should_activate_nothing_away_from_pressed_button() {
+    void release_control_should_activate_nothing_away_from_pressed_button() {
         ScrDialog dialog = createDialog();
 
-        dialog.press(dialog.requireControl(BUTTON), INSIDE_BUTTON, INSIDE_BUTTON);
+        dialog.pressControl(press(INSIDE_BUTTON, INSIDE_BUTTON));
 
-        Assertions.assertNull(dialog.release(OUTSIDE_BUTTON, OUTSIDE_BUTTON));
+        Assertions.assertNull(dialog.releaseControl(release(OUTSIDE_BUTTON, OUTSIDE_BUTTON)));
     }
 
     @Test
-    void release_should_activate_nothing_when_pressed_button_was_hidden() {
+    void release_control_should_activate_nothing_when_pressed_button_was_hidden() {
         ScrDialog dialog = createDialog();
 
-        dialog.press(dialog.requireControl(BUTTON), INSIDE_BUTTON, INSIDE_BUTTON);
+        dialog.pressControl(press(INSIDE_BUTTON, INSIDE_BUTTON));
         dialog.requireControl(BUTTON).setVisible(false);
         dialog.requireControl(BUTTON).setVisible(true);
 
-        Assertions.assertNull(dialog.release(INSIDE_BUTTON, INSIDE_BUTTON));
+        Assertions.assertNull(dialog.releaseControl(release(INSIDE_BUTTON, INSIDE_BUTTON)));
     }
 
     @Test
-    void release_should_toggle_a_check_box_released_over_it() {
+    void release_control_should_activate_nothing_after_a_cancelled_press() {
+        ScrDialog dialog = createDialog();
+
+        dialog.pressControl(press(INSIDE_BUTTON, INSIDE_BUTTON));
+        dialog.cancelPress();
+
+        Assertions.assertFalse(dialog.hasPressedWidget());
+        Assertions.assertNull(dialog.releaseControl(release(INSIDE_BUTTON, INSIDE_BUTTON)));
+    }
+
+    @Test
+    void release_control_should_toggle_a_check_box_released_over_it() {
         ScrDialog dialog = createDialog();
         ScrControl checkBox = dialog.requireControl(CHECK_BOX);
 
-        dialog.press(checkBox, INSIDE_BUTTON, CHECK_BOX_TOP);
-        dialog.release(INSIDE_BUTTON, CHECK_BOX_TOP);
+        dialog.pressControl(press(INSIDE_BUTTON, CHECK_BOX_TOP));
+        dialog.releaseControl(release(INSIDE_BUTTON, CHECK_BOX_TOP));
 
         Assertions.assertTrue(checkBox.isChecked());
+    }
+
+    @Test
+    void hover_control_should_hover_a_disabled_control_under_the_pointer() {
+        ScrDialog dialog = createDialog();
+        ScrControl button = dialog.requireControl(BUTTON);
+
+        button.setEnabled(false);
+        dialog.hoverControl(InputEvent.createPointerMoved(INSIDE_BUTTON, INSIDE_BUTTON));
+
+        Assertions.assertSame(button, dialog.getHovered());
+
+        dialog.hoverControl(InputEvent.createPointerMoved(OUTSIDE_BUTTON, OUTSIDE_BUTTON));
+
+        Assertions.assertNull(dialog.getHovered());
     }
 
     @Test
@@ -242,6 +306,7 @@ final class ScrDialogTest {
 
         Assertions.assertTrue(stack.handleInput(press));
         Assertions.assertEquals(List.of(InputEvent.Type.BUTTON_PRESSED), procedure.getTypes());
+        Assertions.assertEquals(List.of(dialog), procedure.getDialogs(), "the stack hands the procedure the dialog");
         Assertions.assertFalse(dialog.hasPressedWidget(), "the procedure presses the control, not the layer");
     }
 
@@ -276,10 +341,12 @@ final class ScrDialogTest {
         RecordingProcedure procedure = new RecordingProcedure();
         UiLayerStack stack = open(dialog, procedure);
 
-        dialog.press(dialog.requireControl(BUTTON), INSIDE_BUTTON, INSIDE_BUTTON);
+        dialog.pressControl(press(INSIDE_BUTTON, INSIDE_BUTTON));
 
         Assertions.assertTrue(stack.handleInput(InputEvent.createPointerMoved(OUTSIDE_BUTTON, OUTSIDE_BUTTON)));
-        Assertions.assertEquals(List.of(InputEvent.Type.POINTER_MOVED), procedure.getTypes());
+        Assertions.assertEquals(List.of(InputEvent.Type.POINTER_MOVED), procedure.getHeldMoves());
+        Assertions.assertEquals(List.of(), procedure.getTypes(), "the move hovers no other layer");
+        Assertions.assertEquals(List.of(dialog), procedure.getDialogs());
     }
 
     @Test

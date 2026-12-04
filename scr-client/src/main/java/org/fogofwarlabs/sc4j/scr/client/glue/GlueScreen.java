@@ -5,8 +5,6 @@ import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.input.KeyModifier;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
-import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
-import org.fogofwarlabs.sc4j.engine.client.ui.UiPointerTarget;
 import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
 import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
 import org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogDefinition;
@@ -634,8 +632,7 @@ public abstract class GlueScreen {
      * @throws IllegalStateException if the screen is not open
      */
     private boolean takesPointer() {
-        return this.isInteractive() && this.openComboBox == null && this.getContext().findKeyDialog() == this.runtime &&
-               this.getContext().isPointerInside();
+        return this.isInteractive() && this.openComboBox == null && this.popup == null && this.getContext().isPointerInside();
     }
 
     /**
@@ -1693,16 +1690,20 @@ public abstract class GlueScreen {
     }
 
     /**
-     * Handles one input event the glue hands to this screen or popup ({@link GlueInterface#handleInput}, pointer positions in
-     * interface coordinates). A key press or repeat runs the edit operation of the focused edit control ({@link TextEditOperation}: Ctrl+A,
-     * X, C, V, Z, Ctrl+Shift+Z) or types a glue key ({@link #toGlueKey}); a key release releases a navigation key; a character is typed;
-     * pointer movements, left presses and releases and the wheel go to the dialog; a right press goes to {@link #onContextPressed}.
+     * Handles one input event the glue hands to this screen or popup ({@link GlueInterface#handleInput}, {@link GlueInterface#handleDialogInput},
+     * pointer positions in interface coordinates). A key press or repeat runs the edit operation of the focused edit control
+     * ({@link TextEditOperation}: Ctrl+A, X, C, V, Z, Ctrl+Shift+Z) or types a glue key ({@link #toGlueKey}); a key release releases a navigation
+     * key; a character is typed; pointer movements, left presses and releases and the wheel go to the dialog; a right press goes to
+     * {@link #onContextPressed}. A left press presses the control of the dialog the layer stack hands the event to, and a release releases the
+     * press that dialog holds; without a dialog no control is pressed or released.
      *
-     * @param event the event
+     * @param event       the event
+     * @param dialog      the dialog the layer stack hands the event to, or {@code null} for none
+     * @param dialogEvent the event in the dialog's space, or {@code null} without a dialog
      * @return {@code true}: the glue uses every event
      * @throws IllegalStateException if the screen is not open
      */
-    public final boolean handleInput(@NotNull InputEvent event) {
+    public final boolean handleInput(@NotNull InputEvent event, @Nullable ScrDialog dialog, @Nullable InputEvent dialogEvent) {
         switch (event.getType()) {
             case KEY_PRESSED, KEY_REPEATED, KEY_RELEASED -> {
                 this.modifiers = event.getModifiers();
@@ -1724,11 +1725,11 @@ public abstract class GlueScreen {
                     }
                 } else {
                     this.modifiers = event.getModifiers();
-                    this.handlePointerPressed(event.getX(), event.getY(), event.isDoublePress());
+                    this.handlePointerPressed(event.getX(), event.getY(), event.isDoublePress(), dialog, dialogEvent);
                 }
             }
             case BUTTON_RELEASED -> {
-                this.handlePointerReleased(event.getX(), event.getY());
+                this.handlePointerReleased(event.getX(), event.getY(), dialog, dialogEvent);
                 this.dropIfClosed();
             }
             case WHEEL_SCROLLED -> {
@@ -1833,12 +1834,25 @@ public abstract class GlueScreen {
         if (this.isInteractive()) {
             this.onPointerMoved(x, y);
         }
+    }
+
+    /**
+     * Hovers the control under a pointer move in the dialog the layer stack hands the move to, including disabled controls, while the screen's
+     * controls take input; an open combo box keeps the hover. Entering a flic button plays the mouse-over sound.
+     *
+     * @param dialog      the dialog the layer stack hands the move to
+     * @param dialogEvent the move in the dialog's space
+     * @throws IllegalStateException if the screen is not open
+     */
+    public final void hoverDialog(@NotNull ScrDialog dialog, @NotNull InputEvent dialogEvent) {
+        if (this.openComboBox != null) {
+            return;
+        }
 
         int before = this.requireDialogState().getHoveredId();
 
-        // Update hover on the top matching dialog, including disabled controls.
         if (this.isInteractive()) {
-            this.getContext().hoverDialogs(x, y);
+            dialog.hoverControl(dialogEvent);
         } else {
             this.requireDialogState().setHovered(null);
         }
@@ -1882,9 +1896,11 @@ public abstract class GlueScreen {
      * @param x           the interface x
      * @param y           the interface y
      * @param doublePress whether the press is a double press
+     * @param dialog      the dialog the layer stack hands the press to, or {@code null} for none
+     * @param dialogEvent the press in the dialog's space, or {@code null} without a dialog
      * @throws IllegalStateException if the screen is not open
      */
-    private void handlePointerPressed(float x, float y, boolean doublePress) {
+    private void handlePointerPressed(float x, float y, boolean doublePress, @Nullable ScrDialog dialog, @Nullable InputEvent dialogEvent) {
         this.doublePress = doublePress;
 
         if (this.openComboBox != null) {
@@ -1914,12 +1930,8 @@ public abstract class GlueScreen {
         }
 
         // Mark the control under the pointer as pressed, in the dialog the press goes to.
-        UiPointerTarget target = this.getContext().findDialogTarget(InputEvent.Type.BUTTON_PRESSED, x, y);
-
-        if (target != null) {
-            UiLayer layer = target.getLayer();
-
-            layer.press(layer.findWidgetAt(target.getX(), target.getY()), target.getX(), target.getY());
+        if (dialog != null && dialogEvent != null) {
+            dialog.pressControl(dialogEvent);
         }
 
         if (this.requireDialogState().getPressedId() >= 0 && this.requireDialogState().getPressed() instanceof GlueFlicButton) {
@@ -2039,11 +2051,13 @@ public abstract class GlueScreen {
     /**
      * Releases the left button: the pressed control activates when the pointer is still over it.
      *
-     * @param x the interface x
-     * @param y the interface y
+     * @param x           the interface x
+     * @param y           the interface y
+     * @param dialog      the dialog the layer stack hands the release to, or {@code null} for none
+     * @param dialogEvent the release in the dialog's space, or {@code null} without a dialog
      * @throws IllegalStateException if the screen is not open
      */
-    private void handlePointerReleased(float x, float y) {
+    private void handlePointerReleased(float x, float y, @Nullable ScrDialog dialog, @Nullable InputEvent dialogEvent) {
         for (ListBox list : this.lists) {
             list.release();
         }
@@ -2058,11 +2072,14 @@ public abstract class GlueScreen {
             this.requireDialogState().cancelPress();
         }
 
-        // Release through the dialog stack: the dialog holding the press releases it; sliders handle value changes separately.
-        UiPointerTarget released = this.getContext().findDialogTarget(InputEvent.Type.BUTTON_RELEASED, x, y);
-        Widget control = released == null ? null : released.getLayer().release(released.getX(), released.getY());
+        // The dialog holding the press releases it; sliders handle value changes separately.
+        if (dialog == null || dialogEvent == null || !dialog.hasPressedWidget()) {
+            return;
+        }
 
-        if (released == null || released.getLayer() != this.runtime || control == null || control instanceof Slider) {
+        ScrControl control = dialog.releaseControl(dialogEvent);
+
+        if (dialog != this.runtime || control == null || control instanceof Slider) {
             return;
         }
 

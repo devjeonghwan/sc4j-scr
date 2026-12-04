@@ -24,6 +24,7 @@ import org.fogofwarlabs.sc4j.engine.client.render.RenderTarget;
 import org.fogofwarlabs.sc4j.engine.client.render.Texture;
 import org.fogofwarlabs.sc4j.engine.client.render.TextureFormat;
 import org.fogofwarlabs.sc4j.engine.client.render.TextureSampling;
+import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack;
 import org.fogofwarlabs.sc4j.engine.client.video.VideoDecoder;
 import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
@@ -91,6 +92,45 @@ public final class BeaconLinkGlueScenario implements AutoCloseable {
      * The name of the scenario's account.
      */
     public static final @NotNull String ACCOUNT_NAME = "Raynor";
+
+    /**
+     * Hands the glue the input the client's layer stack hands an open dialog, as the client's dialog input procedure does: the pending event
+     * goes to the glue with the dialog, and a pointer move hovers the dialog's control.
+     */
+    private final class GlueDialogInput implements ScrDialog.InputProcedure {
+        @Override
+        public boolean handleInput(@NotNull ScrDialog dialog, @NotNull InputEvent event) {
+            if (event.isCompositionEvent()) {
+                return false;
+            }
+
+            InputEvent pending = BeaconLinkGlueScenario.this.takePendingInput();
+
+            if (pending != null) {
+                BeaconLinkGlueScenario.this.glue.handleDialogInput(pending, dialog, event);
+            }
+
+            if (event.getType() == InputEvent.Type.POINTER_MOVED) {
+                BeaconLinkGlueScenario.this.glue.hoverDialog(dialog, event);
+            }
+
+            return true;
+        }
+
+        @Override
+        public void handleHeldMove(@NotNull ScrDialog dialog, @NotNull InputEvent event) {
+            InputEvent pending = BeaconLinkGlueScenario.this.takePendingInput();
+
+            if (pending != null) {
+                BeaconLinkGlueScenario.this.glue.handleDialogInput(pending, dialog, event);
+            }
+        }
+
+        @Override
+        public boolean isTakingText() {
+            return false;
+        }
+    }
 
     /**
      * Creates a {@link BeaconLinkGlueScenario} instance and opens the glue.
@@ -196,6 +236,7 @@ public final class BeaconLinkGlueScenario implements AutoCloseable {
     private final @NotNull DirectGlueScreenSwitch screenSwitch;
     private final @NotNull GlueInterface glue;
     private long time;
+    private @Nullable InputEvent pendingInput;
 
     private BeaconLinkGlueScenario(@NotNull ClientPlatform platform, @NotNull ClientHost host, @NotNull GraphicsDevice device,
                                    @NotNull Path root, @NotNull String locale, int width, int height,
@@ -234,6 +275,8 @@ public final class BeaconLinkGlueScenario implements AutoCloseable {
             throw exception;
         }
 
+        this.client.setDialogInput(new GlueDialogInput());
+
         this.screenSwitch = new DirectGlueScreenSwitch();
 
         try {
@@ -257,7 +300,8 @@ public final class BeaconLinkGlueScenario implements AutoCloseable {
             throw exception;
         }
 
-        this.time = 0;
+        this.time         = 0;
+        this.pendingInput = null;
 
         this.glue.setQualityPrefix(qualityPrefix);
         this.glue.setTarget(this.target);
@@ -314,9 +358,9 @@ public final class BeaconLinkGlueScenario implements AutoCloseable {
         float x = canvas.toScreenX((canvas.getInterfaceWidth() - DIALOG_WIDTH) / CENTER_DIVISOR + dialogX);
         float y = canvas.toScreenY(dialogY);
 
-        this.glue.handleInput(InputEvent.createPointerMoved(x, y));
-        this.glue.handleInput(InputEvent.createButtonPressed(PointerButton.LEFT, NO_MODIFIERS, x, y, false));
-        this.glue.handleInput(InputEvent.createButtonReleased(PointerButton.LEFT, NO_MODIFIERS, x, y));
+        this.route(InputEvent.createPointerMoved(x, y));
+        this.route(InputEvent.createButtonPressed(PointerButton.LEFT, NO_MODIFIERS, x, y, false));
+        this.route(InputEvent.createButtonReleased(PointerButton.LEFT, NO_MODIFIERS, x, y));
     }
 
     /**
@@ -332,8 +376,8 @@ public final class BeaconLinkGlueScenario implements AutoCloseable {
         float y = canvas.toScreenY(dialogY);
 
         this.tap(dialogX, dialogY);
-        this.glue.handleInput(InputEvent.createButtonPressed(PointerButton.LEFT, NO_MODIFIERS, x, y, true));
-        this.glue.handleInput(InputEvent.createButtonReleased(PointerButton.LEFT, NO_MODIFIERS, x, y));
+        this.route(InputEvent.createButtonPressed(PointerButton.LEFT, NO_MODIFIERS, x, y, true));
+        this.route(InputEvent.createButtonReleased(PointerButton.LEFT, NO_MODIFIERS, x, y));
     }
 
     /**
@@ -347,9 +391,9 @@ public final class BeaconLinkGlueScenario implements AutoCloseable {
         float x = canvas.toScreenX((canvas.getInterfaceWidth() - DIALOG_WIDTH) / CENTER_DIVISOR + dialogX);
         float y = canvas.toScreenY(dialogY);
 
-        this.glue.handleInput(InputEvent.createPointerMoved(x, y));
-        this.glue.handleInput(InputEvent.createButtonPressed(PointerButton.RIGHT, NO_MODIFIERS, x, y, false));
-        this.glue.handleInput(InputEvent.createButtonReleased(PointerButton.RIGHT, NO_MODIFIERS, x, y));
+        this.route(InputEvent.createPointerMoved(x, y));
+        this.route(InputEvent.createButtonPressed(PointerButton.RIGHT, NO_MODIFIERS, x, y, false));
+        this.route(InputEvent.createButtonReleased(PointerButton.RIGHT, NO_MODIFIERS, x, y));
         this.settle();
     }
 
@@ -362,8 +406,8 @@ public final class BeaconLinkGlueScenario implements AutoCloseable {
     public void hover(float dialogX, float dialogY) {
         GlueCanvas canvas = this.glue.getCanvas();
 
-        this.glue.handleInput(InputEvent.createPointerMoved(canvas.toScreenX((canvas.getInterfaceWidth() - DIALOG_WIDTH) / CENTER_DIVISOR + dialogX),
-                                                            canvas.toScreenY(dialogY)));
+        this.route(InputEvent.createPointerMoved(canvas.toScreenX((canvas.getInterfaceWidth() - DIALOG_WIDTH) / CENTER_DIVISOR + dialogX),
+                                                 canvas.toScreenY(dialogY)));
         this.settle();
     }
 
@@ -373,7 +417,7 @@ public final class BeaconLinkGlueScenario implements AutoCloseable {
      * @param text the text
      */
     public void type(@NotNull String text) {
-        text.codePoints().forEach(codePoint -> this.glue.handleInput(InputEvent.createCharacterTyped(codePoint)));
+        text.codePoints().forEach(codePoint -> this.route(InputEvent.createCharacterTyped(codePoint)));
         this.settle();
     }
 
@@ -383,9 +427,42 @@ public final class BeaconLinkGlueScenario implements AutoCloseable {
      * @param key the key, for example {@link Key#ENTER}
      */
     public void press(@NotNull Key key) {
-        this.glue.handleInput(InputEvent.createKey(InputEvent.Type.KEY_PRESSED, key, NO_MODIFIERS));
-        this.glue.handleInput(InputEvent.createKey(InputEvent.Type.KEY_RELEASED, key, NO_MODIFIERS));
+        this.route(InputEvent.createKey(InputEvent.Type.KEY_PRESSED, key, NO_MODIFIERS));
+        this.route(InputEvent.createKey(InputEvent.Type.KEY_RELEASED, key, NO_MODIFIERS));
         this.settle();
+    }
+
+    /**
+     * Routes a window event as the client does: through the layer stack, whose open dialogs hand it to the glue ({@link GlueDialogInput}), else
+     * to the glue as the input no layer takes.
+     *
+     * @param event the event, pointer positions in framebuffer pixels
+     */
+    private void route(@NotNull InputEvent event) {
+        this.pendingInput = event;
+
+        if (event.hasPosition()) {
+            for (UiLayer layer : this.client.getLayers().getLayers()) {
+                if (layer instanceof ScrDialog dialog) {
+                    dialog.moveToAnchor();
+                }
+            }
+        }
+
+        boolean taken = this.client.getLayers().handleInput(event);
+        InputEvent pending = this.takePendingInput();
+
+        if (!taken && pending != null) {
+            this.glue.handleInput(pending);
+        }
+    }
+
+    private @Nullable InputEvent takePendingInput() {
+        InputEvent pending = this.pendingInput;
+
+        this.pendingInput = null;
+
+        return pending;
     }
 
     /**

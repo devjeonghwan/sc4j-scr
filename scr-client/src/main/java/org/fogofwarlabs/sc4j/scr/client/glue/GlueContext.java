@@ -3,9 +3,7 @@ package org.fogofwarlabs.sc4j.scr.client.glue;
 import org.fogofwarlabs.sc4j.beaconlink.chat.ChannelChat;
 import org.fogofwarlabs.sc4j.catalog.ReleaseStatus;
 import org.fogofwarlabs.sc4j.engine.client.host.HostWindow;
-import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.ui.ScaledUiSpace;
-import org.fogofwarlabs.sc4j.engine.client.ui.UiPointerTarget;
 import org.fogofwarlabs.sc4j.engine.client.ui.model.TextClipboard;
 import org.fogofwarlabs.sc4j.scr.client.BeaconLinkAccess;
 import org.fogofwarlabs.sc4j.scr.client.ClientContext;
@@ -174,38 +172,6 @@ public final class GlueContext {
      */
     public void closeDialog(@NotNull ScrDialog dialog) {
         this.client.closeDialog(dialog);
-    }
-
-    /**
-     * Finds where a pointer event at a point of the glue's interface goes among the client's open dialogs: the canvas maps the point to the
-     * framebuffer pixel it shows ({@link ClientContext#findDialogTarget}).
-     *
-     * @param type the type of the pointer event: a button press or release, or a wheel movement
-     * @param x    the interface x
-     * @param y    the interface y
-     * @return the dialog, its control and the point in the dialog's coordinates, or {@code null} if the event belongs to what lies under the
-     *         dialogs or to an engine layer
-     */
-    public @Nullable UiPointerTarget findDialogTarget(InputEvent.@NotNull Type type, float x, float y) {
-        return this.client.findDialogTarget(type, this.canvas.toScreenX(x), this.canvas.toScreenY(y));
-    }
-
-    /**
-     * Moves the hover over the client's open dialogs by the native rule at a point of the glue's interface: the canvas maps the point to the
-     * framebuffer pixel it shows ({@link ClientContext#hoverDialogs}).
-     *
-     * @param x the interface x, or {@link Float#NaN} when the pointer is outside
-     * @param y the interface y
-     */
-    public void hoverDialogs(float x, float y) {
-        this.client.hoverDialogs(this.canvas.toScreenX(x), this.canvas.toScreenY(y));
-    }
-
-    /**
-     * @return the dialog that takes the keys: the top modal dialog, else the top dialog, or {@code null} without dialogs
-     */
-    public @Nullable ScrDialog findKeyDialog() {
-        return this.client.findKeyDialog();
     }
 
     /**

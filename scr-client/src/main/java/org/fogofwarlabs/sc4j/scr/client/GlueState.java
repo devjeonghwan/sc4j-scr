@@ -4,7 +4,6 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
-import org.fogofwarlabs.sc4j.engine.client.input.InputListener;
 import org.fogofwarlabs.sc4j.engine.client.render.RenderTarget;
 import org.fogofwarlabs.sc4j.engine.client.ui.model.TextEditOperation;
 import org.fogofwarlabs.sc4j.manifest.settings.KeyBindings;
@@ -34,7 +33,7 @@ import java.util.function.Predicate;
 /**
  * Keeps menu resources, resume state and staged start failures across client games.
  */
-final class GlueState implements InputListener {
+final class GlueState implements ClientState {
     private static final @NotNull Logger LOGGER = Logger.of(GlueState.class);
 
     /**
@@ -984,7 +983,45 @@ final class GlueState implements InputListener {
     }
 
     /**
-     * Handles one input event: the open glue takes it ({@link GlueInterface#handleInput}).
+     * Runs the steps the native order puts before the dialogs: the menus have none.
+     *
+     * @param event the event, pointer positions in framebuffer pixels
+     * @return {@code false}
+     */
+    @Override
+    public boolean handleLeadingInput(@NotNull InputEvent event) {
+        return false;
+    }
+
+    /**
+     * Handles an input event the layer stack hands an open dialog: the open glue takes it ({@link GlueInterface#handleDialogInput}).
+     *
+     * @param event       the event, pointer positions in framebuffer pixels
+     * @param dialog      the dialog the layer stack hands the event to
+     * @param dialogEvent the event in the dialog's space
+     */
+    @Override
+    public void handleDialogInput(@NotNull InputEvent event, @NotNull ScrDialog dialog, @NotNull InputEvent dialogEvent) {
+        if (this.glue != null) {
+            this.glue.handleDialogInput(event, dialog, dialogEvent);
+        }
+    }
+
+    /**
+     * Hovers the control under a pointer move the layer stack hands an open dialog ({@link GlueInterface#hoverDialog}).
+     *
+     * @param dialog      the dialog the layer stack hands the move to
+     * @param dialogEvent the move in the dialog's space
+     */
+    @Override
+    public void hoverDialog(@NotNull ScrDialog dialog, @NotNull InputEvent dialogEvent) {
+        if (this.glue != null) {
+            this.glue.hoverDialog(dialog, dialogEvent);
+        }
+    }
+
+    /**
+     * Handles one input event no layer takes: the open glue takes it ({@link GlueInterface#handleInput}).
      *
      * @param event the event
      */
