@@ -34,6 +34,8 @@ import org.fogofwarlabs.sc4j.scr.data.type.PortraitTypeTable;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.ImageIds;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitGroupFlags;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTypeFlags;
+import org.fogofwarlabs.sc4j.scr.game.test.SnapshotRoundTripScenario;
+import org.fogofwarlabs.sc4j.scr.game.test.SystemSnapshotScenario;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -49,8 +51,8 @@ import java.util.List;
 
 /**
  * Checks installed game data loading: console textures, image, unit and portrait tables, image file lookups, special overlay offsets, table
- * copies and the content they start from, the files one game copy is given, the registration of its content in a run's game definition and the
- * sprite sheet every image names.
+ * copies and the content they start from, the files one game copy is given, the registration of its content in a run's game definition, the
+ * sprite sheet every image names and the state snapshot of a game copy.
  */
 @RequiresInstallation
 final class GameDataTest {
@@ -102,6 +104,12 @@ final class GameDataTest {
      * An image whose {@code images.dat} Special Overlay is {@code 0}: it has no special overlay file.
      */
     private static final int IMAGE_WITHOUT_SPECIAL_OVERLAY = 956;
+    /**
+     * The image whose damage-overlay count the snapshot checks write, and the written count: an odd count, which no installed damage overlay
+     * gives.
+     */
+    private static final int WRITTEN_OVERLAY_IMAGE = 0;
+    private static final int WRITTEN_OVERLAY_COUNT = 45;
 
     private static final @NotNull String CONSOLE_DIRECTORY = "SD/game/consoles/";
     private static final @NotNull String TARGET_ACQUISITION_RANGE = "Target Acquisition Range";
@@ -562,6 +570,35 @@ final class GameDataTest {
 
                 Assertions.assertTrue(sheet.getFrameCount() > 0, "image " + image);
             }
+        }
+    }
+
+    @Test
+    void read_snapshot_should_restore_the_written_damage_overlay_counts_or_read_through_to_the_installed_data() throws IOException {
+        try (GameData installed = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+            GameData written = installed.createGameCopy();
+            GameData target = installed.createGameCopy();
+            int installedCount = installed.getImageDamageOverlayCount(WRITTEN_OVERLAY_IMAGE);
+
+            written.setImageDamageOverlayCount(WRITTEN_OVERLAY_IMAGE, WRITTEN_OVERLAY_COUNT);
+
+            SystemSnapshotScenario.copySnapshot(written, target);
+
+            Assertions.assertEquals(WRITTEN_OVERLAY_COUNT, target.getImageDamageOverlayCount(WRITTEN_OVERLAY_IMAGE));
+
+            SystemSnapshotScenario.copySnapshot(installed.createGameCopy(), target);
+
+            Assertions.assertEquals(installedCount, target.getImageDamageOverlayCount(WRITTEN_OVERLAY_IMAGE));
+            Assertions.assertThrows(IllegalStateException.class, () -> SystemSnapshotScenario.captureSnapshot(installed));
+        }
+    }
+
+    @Test
+    void read_snapshot_should_restore_equal_state_and_ticks() throws IOException {
+        try (GameData installed = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+            SnapshotRoundTripScenario.checkRoundTrip(installed, Game::requireGameData, target -> {
+                target.getGame().requireGameData().setImageDamageOverlayCount(WRITTEN_OVERLAY_IMAGE, WRITTEN_OVERLAY_COUNT);
+            });
         }
     }
 }

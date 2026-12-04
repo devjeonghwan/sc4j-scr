@@ -1,6 +1,9 @@
 package org.fogofwarlabs.sc4j.scr.game.replay;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrSimulationPlugins;
 import org.fogofwarlabs.sc4j.scr.game.frame.FrameSequence;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameExecutionScope;
@@ -12,14 +15,19 @@ import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerSystem;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.jetbrains.annotations.NotNull;
 
+import java.io.IOException;
+
 /**
  * Holds the controls of the native frame of an engine tick and runs the steps of the game's frame sequence ({@link FrameSequence}) after the
  * world step. The tick's inputs ({@link ReplaySession}) decide at the tick's command point, after the commands, whether the tick runs a frame
  * ({@link #prepareFrame}) or none ({@link #skipFrame}): a frame runs while the trigger phase gate is open and pauses the engine tick while it
  * is set, and a game loop without a frame pauses the engine tick and skips the steps that run while paused. Startup phases and host
  * scheduling are supplied by the caller.
+ * <p>
+ * The state snapshot holds the game's speed configuration and the controls that change after creation ({@link #writeSnapshot}); the game
+ * system writes it with its own part ({@link Game#writeSnapshot}).
  */
-public final class ReplayFrameRunner {
+public final class ReplayFrameRunner implements SnapshotContributor {
     private static final int VIEWPORT_VALUE_COUNT = 4;
     private static final int MILLISECONDS_PER_SECOND = 1000;
     private static final int HASH_MULTIPLIER = 31;
@@ -287,6 +295,44 @@ public final class ReplayFrameRunner {
             this.displaySeconds = seconds;
             this.game.getInterfaceLink().requestDisplayRefresh();
         }
+    }
+
+    /**
+     * Writes this part of the simulation state.
+     * <p>
+     * Writes the game's speed configuration ({@link GameSpeed#writeSnapshot}), whether the replay rules apply and the game speed option that
+     * replay trigger timers count with. The frame state of a tick is set at its command point before any step reads it, and the display clock is
+     * the local interface's, so neither is written.
+     *
+     * @param writer the writer of the snapshot
+     */
+    @Override
+    public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        this.timing.writeSnapshot(writer);
+
+        writer.writeBoolean(this.replayFlag);
+        writer.writeInt(this.gameSpeedOption);
+    }
+
+    /**
+     * Reads this part of the simulation state back, replacing the current values.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the snapshot ends early, the speed configuration does not fit or the speed option is neither {@code -1} nor a speed setting
+     */
+    @Override
+    public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        this.timing.readSnapshot(reader);
+
+        boolean writtenReplayFlag = reader.readBoolean();
+        int writtenSpeedOption = reader.readInt();
+
+        if (writtenSpeedOption < -1 || writtenSpeedOption > GameSpeed.FASTEST) {
+            throw Exceptions.newIOException("Invalid game speed option {0} in the state snapshot.", writtenSpeedOption);
+        }
+
+        this.replayFlag      = writtenReplayFlag;
+        this.gameSpeedOption = writtenSpeedOption;
     }
 
     /**

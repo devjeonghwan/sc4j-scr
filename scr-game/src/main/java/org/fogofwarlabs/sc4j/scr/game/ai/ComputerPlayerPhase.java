@@ -2975,10 +2975,11 @@ public final class ComputerPlayerPhase {
 
     /**
      * Writes the computer phase: the saved-game sections of the computer pools ({@link #writeSaveSections}) without clearing their free records,
-     * whether the script pool exists, its saved-game sections ({@link #writeSaveScriptSections}) and the return address its records share, then the
-     * values a saved game does not keep: the countdowns, the cursors and the flags of the phase, the failure of the last production request, the
-     * request queue of every player ({@link ComputerPlayer#writeRequestSnapshot}), the route-safety cache of the military pools
-     * ({@link ComputerMilitary#writeSafetySnapshot}) and the choke regions of the computer terrain.
+     * whether the script pool exists, its saved-game sections ({@link #writeSaveScriptSections}), the return address its records share and its
+     * script buffers ({@link ComputerScriptProgram#writeSnapshot}), then the values a saved game does not keep: the countdowns, the cursors and the
+     * flags of the phase, the failure of the last production request, the request queue of every player
+     * ({@link ComputerPlayer#writeRequestSnapshot}), the route-safety cache of the military pools ({@link ComputerMilitary#writeSafetySnapshot})
+     * and the choke regions of the computer terrain.
      *
      * @param writer     the writer of the snapshot
      * @param references the unit references of the game
@@ -2992,6 +2993,7 @@ public final class ComputerPlayerPhase {
         if (currentScripts != null) {
             this.writeSaveScriptSections(writer::writeBytes, false);
             writer.writeInt(currentScripts.getCallReturn());
+            currentScripts.getProgram().writeSnapshot(writer);
         }
 
         writer.writeInt(this.playerUpdateCountdown);
@@ -3029,9 +3031,7 @@ public final class ComputerPlayerPhase {
      *
      * @param reader     the reader of the snapshot
      * @param references the unit references of the game
-     * @throws IOException if the snapshot ends early, holds sections of another size or values the saved-game readers reject (such as a region
-     *                     count outside {@code 1..2500}), names a unit slot the game does not have, or the game and the snapshot differ in whether
-     *                     the script pool exists
+     * @throws IOException if the snapshot ends early, holds sections, values or script buffers the readers reject, names a missing unit slot or differs in the script pool
      */
     public void readSnapshot(@NotNull StateSnapshotReader reader, @NotNull SaveReferences references) throws IOException {
         IntFunction<byte[]> sections = size -> readSnapshotSection(reader, size);
@@ -3043,6 +3043,7 @@ public final class ComputerPlayerPhase {
             if (ScrSnapshotUtils.readPresence(reader, currentScripts, "computer script pool")) {
                 this.readSaveScriptSections(sections);
                 currentScripts.setCallReturn(reader.readInt());
+                currentScripts.getProgram().readSnapshot(reader);
             }
         } catch (UncheckedIOException exception) {
             throw exception.getCause();

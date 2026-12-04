@@ -2793,8 +2793,9 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
      * ({@link Foliage#writeSnapshot}) exists and its state, then the map's tiles and flags ({@link GameMap#writeSnapshot}) without the temporary
      * creep flag, then the live tables that EUD writes change: whether the unit strength table exists and its strengths
      * ({@link UnitStrengthTable#getLiveStrengths}), the flee distances and damage multipliers ({@link UnitDamage}) and the costs the cost tests
-     * last stored ({@link CostTests}). The random generator and the tick clock are the engine snapshot's own part; the psi providers, the order
-     * pool, the selection and the projectiles are their owners' part.
+     * last stored ({@link CostTests}), then whether each of the game's data copy ({@link GameData#writeSnapshot}) and the frame runner
+     * ({@link ReplayFrameRunner#writeSnapshot}) exists and its state. The random generator and the tick clock are the engine snapshot's own part;
+     * the psi providers, the order pool, the selection and the projectiles are their owners' part.
      *
      * @param writer the writer of the snapshot
      */
@@ -2862,6 +2863,18 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
         writer.writeInts(this.costTests.getMineralCosts());
         writer.writeInts(this.costTests.getGasCosts());
         writer.writeInts(this.costTests.getSupplyCosts());
+
+        GameData data = this.gameData;
+
+        if (writer.writePresence(data)) {
+            data.writeSnapshot(writer);
+        }
+
+        ReplayFrameRunner frameRunner = this.replayFrameRunner;
+
+        if (writer.writePresence(frameRunner)) {
+            frameRunner.writeSnapshot(writer);
+        }
     }
 
     /**
@@ -2925,6 +2938,18 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
         reader.readInts(this.costTests.getMineralCosts());
         reader.readInts(this.costTests.getGasCosts());
         reader.readInts(this.costTests.getSupplyCosts());
+
+        GameData data = this.gameData;
+
+        if (reader.readPresence(data, "game data")) {
+            data.readSnapshot(reader);
+        }
+
+        ReplayFrameRunner frameRunner = this.replayFrameRunner;
+
+        if (reader.readPresence(frameRunner, "frame runner")) {
+            frameRunner.readSnapshot(reader);
+        }
     }
 
     /**
