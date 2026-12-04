@@ -109,7 +109,6 @@ public final class ReplayPlayback {
     private int liveLagLimit;
 
     private long seekTarget;
-    private boolean seekRestartPending;
     private boolean seekStartPending;
 
     /**
@@ -125,9 +124,8 @@ public final class ReplayPlayback {
         this.livePolicy          = null;
         this.liveLagLimit        = 0;
 
-        this.seekTarget         = NO_PENDING_SEEK_TARGET;
-        this.seekRestartPending = false;
-        this.seekStartPending   = false;
+        this.seekTarget       = NO_PENDING_SEEK_TARGET;
+        this.seekStartPending = false;
     }
 
     /**
@@ -382,16 +380,15 @@ public final class ReplayPlayback {
     }
 
     /**
-     * Requests playback to reach a completed frame. Earlier frames restart the replay first. The request replaces a pending seek and starts
-     * anew on the replay player ({@link #takeSeekStart()}).
+     * Requests playback to reach a completed frame. The request replaces a pending seek and starts anew on the replay player
+     * ({@link #takeSeekStart()}), whose seek restarts the replay first for a frame before the completed frame it starts at
+     * ({@link ClientSession#requestSeek}).
      *
-     * @param targetFrame    the completed frame to reach, clamped at {@code 0}
-     * @param completedFrame the currently completed frame
+     * @param targetFrame the completed frame to reach, clamped at {@code 0}
      */
-    void requestSeek(long targetFrame, long completedFrame) {
-        this.seekTarget         = Math.max(0, targetFrame);
-        this.seekRestartPending = this.seekTarget < completedFrame;
-        this.seekStartPending   = true;
+    void requestSeek(long targetFrame) {
+        this.seekTarget       = Math.max(0, targetFrame);
+        this.seekStartPending = true;
     }
 
     /**
@@ -416,19 +413,6 @@ public final class ReplayPlayback {
     }
 
     /**
-     * Consumes the pending restart request of a backward seek.
-     *
-     * @return {@code true} if the replay must restart before stepping toward the target, {@code false} otherwise
-     */
-    boolean takeSeekRestart() {
-        boolean restart = this.seekRestartPending;
-
-        this.seekRestartPending = false;
-
-        return restart;
-    }
-
-    /**
      * Consumes the pending start of a requested seek, which the replay player then runs ({@link ClientSession#requestSeek}).
      *
      * @return {@code true} if a requested seek has not yet been started on the replay player, {@code false} otherwise
@@ -445,9 +429,8 @@ public final class ReplayPlayback {
      * Ends the pending seek.
      */
     void finishSeek() {
-        this.seekTarget         = NO_PENDING_SEEK_TARGET;
-        this.seekRestartPending = false;
-        this.seekStartPending   = false;
+        this.seekTarget       = NO_PENDING_SEEK_TARGET;
+        this.seekStartPending = false;
         this.resetClock();
     }
 }

@@ -36,6 +36,11 @@ final class ScrReplayPlaybackTest {
      * The tick of the replay the seek test seeks back to.
      */
     private static final int SEEK_TO_TICK = 300;
+    /**
+     * The tick at which the seek test runs ticks held paused before it seeks back, and how many it runs.
+     */
+    private static final int PAUSE_TICK = 600;
+    private static final int PAUSED_TICKS = 8;
 
     /**
      * Creates the SC:R games of setups, as the mod's playback games do.
@@ -56,11 +61,14 @@ final class ScrReplayPlaybackTest {
         }
     }
 
+    private static int readCompletedFrames(@NotNull ReplayPlayer player) {
+        return ((ReplaySession) player.getInputs()).getLastCompletedFrame();
+    }
+
     private static void assertEndValues(@NotNull GoldenValues expected, @NotNull ReplayPlayer player) {
         Game game = player.getSimulation().getGame().getSystem(Game.SYSTEM_KEY);
-        ReplaySession session = (ReplaySession) player.getInputs();
 
-        Assertions.assertEquals(expected.get(ReplayRunScenario.COMPLETED_FRAMES_KEY), Integer.toString(session.getLastCompletedFrame()));
+        Assertions.assertEquals(expected.get(ReplayRunScenario.COMPLETED_FRAMES_KEY), Integer.toString(readCompletedFrames(player)));
         Assertions.assertEquals(expected.get(ReplayRunScenario.RANDOM_STATE_KEY), Integer.toUnsignedString(game.getRandom().getState()));
         Assertions.assertEquals(expected.get(ReplayRunScenario.RANDOM_TOTAL_KEY), Integer.toUnsignedString(game.getRandom().getTotalRandomCounts()));
     }
@@ -112,6 +120,38 @@ final class ScrReplayPlaybackTest {
         Assertions.assertEquals(List.of(firstGame), previousGames);
         Assertions.assertNotSame(firstGame, player.getSimulation().getGame());
         Assertions.assertEquals(SEEK_TO_TICK, player.getTick());
+
+        playToEnd(player);
+        assertEndValues(expected, player);
+    }
+
+    /**
+     * A seek back drops the ticks the playback ran held paused: the restarted game runs only the replay's own game loops, so it completes as many
+     * frames by a later tick as a playback that never paused, and ends as the replay runtime does.
+     */
+    @ExtendWith(GameResourcesExtension.class)
+    @Test
+    void a_seek_back_drops_the_paused_ticks_of_the_playback(@NotNull InstallationTestResources resources) throws Exception {
+        Path source = GameTestResources.getPath(GameTestResources.REPLAY_PVP_FORTRESS);
+        GoldenValues expected = resources.getReplayRun(source).getEndValues();
+
+        GamePlayback playback = readPlayback(resources.getGameData(), source);
+        ReplayPlayer straight = playback.createPlayer(GAMES, ReplayPlayer.DEFAULT_SNAPSHOT_INTERVAL);
+        ReplayPlayer player = playback.createPlayer(GAMES, ReplayPlayer.DEFAULT_SNAPSHOT_INTERVAL);
+
+        Assertions.assertEquals(ReplayPlayer.SeekBackMode.DROP_HELD_TICKS, player.getSeekBackMode());
+
+        player.seek(PAUSE_TICK);
+
+        for (int tick = 0; tick < PAUSED_TICKS; tick++) {
+            Assertions.assertTrue(player.runPausedTick());
+        }
+
+        player.seek(SEEK_TO_TICK);
+        player.seek(SEEK_FROM_TICK);
+        straight.seek(SEEK_FROM_TICK);
+
+        Assertions.assertEquals(readCompletedFrames(straight), readCompletedFrames(player), "The paused ticks do not run again.");
 
         playToEnd(player);
         assertEndValues(expected, player);

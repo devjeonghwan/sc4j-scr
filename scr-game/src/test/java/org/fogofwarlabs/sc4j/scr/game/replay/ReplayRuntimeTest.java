@@ -150,6 +150,10 @@ final class ReplayRuntimeTest {
     private static final int SEEK_FRAME = 48;
     private static final int PAUSED_SEEK_LOOPS = 24;
     private static final int MAXIMUM_SEEK_LOOPS = 1000;
+    /**
+     * The frame the replay plays to before a seek back to {@link #SEEK_FRAME}.
+     */
+    private static final int SEEK_BACK_FROM_FRAME = 96;
 
     /**
      * Runs a replay with the given host spacing and records state checkpoints.
@@ -605,6 +609,67 @@ final class ReplayRuntimeTest {
             Assertions.assertFalse(runtime.isSeeking());
             Assertions.assertNull(runtime.getFailure());
             Assertions.assertEquals(SEEK_FRAME, session.getLastCompletedFrame());
+        }
+    }
+
+    /**
+     * A seek back restarts the replay player on the runtime of a new game that the restarts create, which runs the seek from the replay's start;
+     * the runtime before keeps its game and no longer holds the player. Without restarts the player plays forward only.
+     */
+    @RequiresInstallation
+    @Test
+    void request_seek_should_move_the_player_to_the_runtime_of_a_new_game_when_seeking_back() throws IOException {
+        try (GameData gameData = GameData.load(CascStorage.open(ExternalInput.INSTALLATION.getPath()))) {
+            ReplayFile replay = readReplay(GameTestResources.REPLAY_PVP_FORTRESS);
+            ReplayRuntime forward = RunningGameScenario.createRuntime(replay, gameData);
+            ReplayRuntime runtime = RunningGameScenario.createRuntime(replay, gameData);
+            List<ReplayRuntime> restarts = new ArrayList<>();
+
+            forward.start(0, 0);
+
+            runtime.setRestarts(() -> {
+                ReplayRuntime restarted = RunningGameScenario.createRuntime(replay, gameData);
+
+                restarts.add(restarted);
+
+                return restarted;
+            });
+            runtime.start(0, 0);
+
+            ReplayPlayer forwardPlayer = forward.getPlayer();
+            ReplayPlayer player = runtime.getPlayer();
+            ReplaySession previous = runtime.getSession();
+
+            Assertions.assertNotNull(forwardPlayer);
+            Assertions.assertNotNull(player);
+            Assertions.assertNotNull(previous);
+            Assertions.assertFalse(forwardPlayer.canSeekBack());
+            Assertions.assertTrue(player.canSeekBack());
+
+            for (int frame = 0; frame < SEEK_BACK_FROM_FRAME; frame++) {
+                Assertions.assertTrue(runtime.runTick(), runtime.getPhase());
+            }
+
+            runtime.requestSeek(SEEK_FRAME);
+
+            Assertions.assertEquals(1, restarts.size());
+
+            ReplayRuntime restarted = restarts.getFirst();
+            ReplaySession session = restarted.getSession();
+
+            Assertions.assertNull(runtime.getPlayer());
+            Assertions.assertSame(player, restarted.getPlayer());
+            Assertions.assertSame(restarted.getGame().getEngineGame(), player.getSimulation().getGame());
+            Assertions.assertNotNull(session);
+
+            for (int loop = 0; loop < MAXIMUM_SEEK_LOOPS && restarted.isSeeking(); loop++) {
+                restarted.update(0, () -> true);
+            }
+
+            Assertions.assertFalse(restarted.isSeeking());
+            Assertions.assertNull(restarted.getFailure());
+            Assertions.assertEquals(SEEK_FRAME, session.getLastCompletedFrame());
+            Assertions.assertEquals(SEEK_BACK_FROM_FRAME, previous.getLastCompletedFrame(), "The runtime before keeps its game.");
         }
     }
 

@@ -34,7 +34,8 @@ import java.util.function.BooleanSupplier;
 
 /**
  * Owns one fresh offline replay startup attempt and its retained partial world. A failed phase is terminal; callers must
- * construct a new runtime to reset it.
+ * construct a new runtime to reset it. A seek back of replay playback moves the runtime's replay player to the runtime of a new game
+ * that the host creates ({@link #setRestarts}, {@link #requestSeek}).
  */
 public final class ReplayRuntime {
     private static final int VIEWPORT_WIDTH_INDEX = 2;
@@ -48,24 +49,143 @@ public final class ReplayRuntime {
     private static final long NO_SEEK_FRAME = -1;
 
     /**
-     * Runs the host display update of each game loop that a requested seek of the replay player runs ({@link #requestSeek}), as a game loop
-     * with a frame does after its tick ({@link #runTick()}).
+     * Creates the runtimes of the new games that the replay player of a runtime restarts on for a seek back ({@link ReplayRuntime#setRestarts}).
      */
-    private final class SeekDisplay implements ReplayPlayer.Listener {
+    @FunctionalInterface
+    public interface Restarts {
+        /**
+         * Creates the runtime of a new game of the replay, set up as the host set up the runtime before it, without starting it: the seek back
+         * starts it with its host clocks ({@link ReplayRuntime#setHostTickSource}) and moves the replay player to it.
+         *
+         * @return the created runtime
+         * @throws IOException if a required installed resource cannot be loaded
+         */
+        @NotNull ReplayRuntime createRuntime() throws IOException;
+    }
+
+    /**
+     * Gives the replay player of a runtime its starts and moves the player from runtime to runtime: the player starts on the session of the
+     * runtime that created it, and each seek back that restarts it ({@link #requestSeek}) on the session of a new runtime of the restarts
+     * ({@link Restarts}), to which the player then moves. Runs the host display update of each game loop that a seek runs, as a game loop with a
+     * frame does after its tick ({@link #runTick()}).
+     */
+    private static final class PlayerRuntimes implements ReplayStart.Factory, ReplayPlayer.Listener {
+        private final @Nullable Restarts restarts;
+
+        /**
+         * The runtime whose session the player runs.
+         */
+        private @NotNull ReplayRuntime runtime;
+        /**
+         * The start of the player over the session of the runtime that created it, until the player takes it.
+         */
+        private @Nullable ReplayStart firstStart;
+        /**
+         * The runtime of the start the player restarts on ({@link #create()}), until the player moved to it ({@link #onRestarted}).
+         */
+        private @Nullable ReplayRuntime restarted;
+
+        /**
+         * Creates a {@link PlayerRuntimes} instance over the runtime that creates the player.
+         *
+         * @param restarts   creates the runtimes of the restarts, or {@code null} for a player that plays forward only
+         * @param runtime    the runtime that creates the player
+         * @param firstStart the start of the player over that runtime's session, or {@code null} for a player that plays forward only
+         */
+        private PlayerRuntimes(@Nullable Restarts restarts, @NotNull ReplayRuntime runtime, @Nullable ReplayStart firstStart) {
+            this.restarts = restarts;
+
+            this.runtime    = runtime;
+            this.firstStart = firstStart;
+            this.restarted  = null;
+        }
+
+        /**
+         * Creates the start of the playback over a new game.
+         * <p>
+         * The first start is the one over the session of the runtime that created the player; each later start, for a restart, is over the
+         * session of a new runtime of the restarts, which it starts with that runtime's host clocks ({@link #start}).
+         *
+         * @return the created start
+         * @throws IOException           if the replay's start does not fit the new game, or the new runtime cannot be created or its startup
+         *                               fails
+         * @throws IllegalStateException if the player restarts without restarts
+         */
+        @Override
+        public @NotNull ReplayStart create() throws IOException {
+            ReplayStart first = this.firstStart;
+
+            if (first != null) {
+                this.firstStart = null;
+
+                return first;
+            }
+
+            Restarts current = this.restarts;
+
+            if (current == null) {
+                throw Exceptions.newIllegalStateException("The replay runtime has no restarts.");
+            }
+
+            ReplayRuntime next = current.createRuntime();
+            HostTickSource clocks = next.hostTickSource;
+
+            next.playerRuntimes = this;
+            next.start(clocks == null ? 0 : clocks.readElapsedTicks(), clocks == null ? 0 : clocks.readHostTicks());
+
+            Exception failure = next.failure;
+
+            if (failure != null) {
+                throw Exceptions.newIOException(failure, "The replay does not restart at {0}: {1}", next.phase, failure.getMessage());
+            }
+
+            this.restarted = next;
+
+            return next.createSessionStart();
+        }
+
+        /**
+         * Called when a seek back restarted the playback on a new game at the replay's start ({@link ReplayStart.Factory}), before the seek
+         * runs the new game's ticks: the player's simulation ({@link ReplayPlayer#getSimulation()}) now runs the new game, and whatever shows or
+         * reads the previous game moves to the new one.
+         * <p>
+         * Moves the replay player from the runtime of the previous game to the runtime of the start it restarted on ({@link #create()}), whose
+         * frame duration its pacer takes.
+         *
+         * @param player       the player
+         * @param previousGame the game the playback ran before
+         * @throws IllegalStateException if the player restarted on a start that this factory did not create
+         */
+        @Override
+        public void onRestarted(@NotNull ReplayPlayer player, org.fogofwarlabs.sc4j.engine.game.@NotNull Game previousGame) {
+            ReplayRuntime next = this.restarted;
+
+            if (next == null) {
+                throw Exceptions.newIllegalStateException("The replay player restarted on a start of another factory.");
+            }
+
+            this.restarted      = null;
+            this.runtime.player = null;
+            next.player         = player;
+            this.runtime        = next;
+
+            next.updateTickRate();
+        }
+
         /**
          * Called after each tick a seek runs on its way to the target: the playback reached {@link ReplayPlayer#getTick()} of the ticks from
          * the first tick of the seek's run up to the target.
          * <p>
-         * Runs the host display update of the loop's frame at the frame's host uptime clock, unless the loop ended the game.
+         * Runs the host display update of the loop's frame on the runtime the player runs, at the frame's host uptime clock, unless the loop
+         * ended the game.
          *
          * @param player     the player
-         * @param firstTick  the tick the seek's run started at: the playback's tick, the tick a seek back restored, or the replay's start tick
-         *                   after a restart
+         * @param firstTick  the tick the seek's run started at: the playback's tick or the replay's start tick after a restart
          * @param targetTick the tick the seek brings the playback to
          */
         @Override
         public void onSeekProgress(@NotNull ReplayPlayer player, int firstTick, int targetTick) {
-            ReplayRuntime.this.updateSeekDisplay();
+            this.runtime.updateSeekDisplay();
         }
     }
 
@@ -340,6 +460,11 @@ public final class ReplayRuntime {
     private @Nullable ReplayCommandObserver commandObserver;
     private ReplayCommandExecutor.@Nullable PlaybackControl playbackControl;
     private @Nullable HostTickSource hostTickSource;
+    /**
+     * Creates the runtimes of the new games that the replay player restarts on for a seek back ({@link #setRestarts}), or {@code null} for a
+     * player that plays forward only.
+     */
+    private @Nullable Restarts restarts;
 
     /**
      * Whether the engine's replay player runs the started session ({@link #createStart}) instead of a player of the runtime.
@@ -353,6 +478,12 @@ public final class ReplayRuntime {
     private @Nullable Simulation simulation;
     private @Nullable ReplaySession session;
     private @Nullable ReplayPlayer player;
+    /**
+     * Gives the replay player its starts and moves it from runtime to runtime, shared by the runtime that created the player and the runtimes
+     * of its restarts, or {@code null} until a startup creates the player and for a runtime whose session the engine's replay player runs; the
+     * runtime of a restart takes it before its start.
+     */
+    private @Nullable PlayerRuntimes playerRuntimes;
     private @Nullable ReplayFrameRunner frameRunner;
     private @Nullable ReplayDisplay display;
     private @Nullable ReplayCommandExecutor commandExecutor;
@@ -450,6 +581,7 @@ public final class ReplayRuntime {
         this.commandObserver = null;
         this.playbackControl = null;
         this.hostTickSource  = null;
+        this.restarts        = null;
 
         this.playback = game != null;
 
@@ -460,6 +592,7 @@ public final class ReplayRuntime {
         this.simulation      = null;
         this.session         = null;
         this.player          = null;
+        this.playerRuntimes  = null;
         this.frameRunner     = null;
         this.display         = null;
         this.commandExecutor = null;
@@ -525,9 +658,11 @@ public final class ReplayRuntime {
 
     /**
      * @return the engine replay player that runs the session's game loops as ticks of the game's simulation, or {@code null} until all
-     *         startup effects complete and for a runtime whose session the engine's replay player runs ({@link #createStart}); its pacer takes
-     *         the game's frame duration ({@link GameSpeed#getTickRate()}) at the start and when the replay speed is configured
-     *         ({@link #configureSpeed}), and a driver that updates the player sets the current frame duration on the pacer before each update
+     *         startup effects complete, for a runtime whose session the engine's replay player runs ({@link #createStart}), and once a seek
+     *         back moved the player to the runtime of its restart ({@link #requestSeek}), which a restart's runtime holds from then on; its pacer
+     *         takes the game's frame duration ({@link GameSpeed#getTickRate()}) at the start, after a restart and when the replay speed is
+     *         configured ({@link #configureSpeed}), and a driver that updates the player sets the current frame duration on the pacer before
+     *         each update
      */
     public @Nullable ReplayPlayer getPlayer() {
         return this.player;
@@ -649,6 +784,22 @@ public final class ReplayRuntime {
     }
 
     /**
+     * Sets what creates the runtimes of the new games that the replay player restarts on for a seek back ({@link #requestSeek}): with it the
+     * player restarts on a new game at the replay's start, which runs only the replay's own game loops and drops the ones the playback ran
+     * paused ({@link ReplayPlayer.SeekBackMode#DROP_HELD_TICKS}); without it (the default) the player plays forward only.
+     *
+     * @param restarts creates the runtimes of the restarts, or {@code null} for none
+     * @throws IllegalStateException if startup has already been attempted
+     */
+    public void setRestarts(@Nullable Restarts restarts) {
+        if (this.started) {
+            throw Exceptions.newIllegalStateException("The restarts are set before startup.");
+        }
+
+        this.restarts = restarts;
+    }
+
+    /**
      * Sets the game speed option that trigger Waits use during replay playback ({@link ReplayFrameRunner#setGameSpeedOption(int)}) without
      * changing the speed configuration ({@link #configureSpeed} changes both); headless runs keep the profile speed.
      *
@@ -718,6 +869,9 @@ public final class ReplayRuntime {
      * A replay or observer start whose local view was not supplied places the game start's screen of the first human
      * ({@link ReplayInitialization#findStartScreenPlayer()}) with the set screen size ({@link #setScreenSize}, {@link StartScreenUtils}),
      * with the mouse at the screen's top-left and no mouse button down. A live player's display places its own start screen.
+     * <p>
+     * A completed startup creates the runtime's replay player ({@link #getPlayer()}), unless the engine's replay player runs the session
+     * ({@link #createStart}) or the runtime is the runtime of a restart ({@link Restarts}), which takes the player of the runtime before it.
      *
      * @param elapsedHostTicks the measured unsigned host tick difference at startup
      * @param currentHostTick  the absolute host DWORD clock sampled for startup display
@@ -838,9 +992,9 @@ public final class ReplayRuntime {
             replaySession.setHostTickSource(this.hostTickSource);
             game.markWorldInitialized();
 
-            if (!this.playback) {
-                this.player = replaySession.createPlayer(simulation);
-                this.player.addListener(new SeekDisplay());
+            // The runtime of a restart takes the player of the runtime before it.
+            if (!this.playback && this.playerRuntimes == null) {
+                this.player = this.createPlayer(replaySession, simulation);
             }
 
             this.simulation = simulation;
@@ -863,18 +1017,60 @@ public final class ReplayRuntime {
      * @throws IllegalStateException if the runtime runs a player of its own, or startup is incomplete or failed
      */
     public @NotNull ReplayStart createStart() {
-        ReplaySession current = this.session;
-        Simulation started = this.simulation;
-
         if (!this.playback) {
             throw Exceptions.newIllegalStateException("The replay runtime runs a player of its own.");
         }
+
+        return this.createSessionStart();
+    }
+
+    /**
+     * Creates the start of a replay player over the started session ({@link ReplaySession#createStart}).
+     *
+     * @return the created start
+     * @throws IllegalStateException if startup is incomplete or failed
+     */
+    private @NotNull ReplayStart createSessionStart() {
+        ReplaySession current = this.session;
+        Simulation started = this.simulation;
 
         if (current == null || started == null || this.failure != null) {
             throw Exceptions.newIllegalStateException("Replay execution requires successfully completed startup.");
         }
 
         return current.createStart(started);
+    }
+
+    /**
+     * Creates the replay player of the runtime over its started session, whose pause runs held paused ticks: with restarts
+     * ({@link #setRestarts}) a player that restarts on a new runtime for a seek back and drops the game loops the playback ran paused
+     * ({@link ReplaySession#createRestartingPlayer}), without them a player that plays forward only ({@link ReplaySession#createPlayer}).
+     *
+     * @param replaySession the started session
+     * @param simulation    the simulation of the game after the startup phases, without inputs yet
+     * @return the created player
+     * @throws IOException if the player's first start does not fit the game
+     */
+    private @NotNull ReplayPlayer createPlayer(@NotNull ReplaySession replaySession, @NotNull Simulation simulation) throws IOException {
+        Restarts current = this.restarts;
+
+        if (current == null) {
+            PlayerRuntimes playerRuntimes = new PlayerRuntimes(null, this, null);
+            ReplayPlayer created = replaySession.createPlayer(simulation);
+
+            created.addListener(playerRuntimes);
+            this.playerRuntimes = playerRuntimes;
+
+            return created;
+        }
+
+        PlayerRuntimes playerRuntimes = new PlayerRuntimes(current, this, replaySession.createStart(simulation));
+        ReplayPlayer created = ReplaySession.createRestartingPlayer(playerRuntimes, ReplayPlayer.DEFAULT_SNAPSHOT_INTERVAL);
+
+        created.addListener(playerRuntimes);
+        this.playerRuntimes = playerRuntimes;
+
+        return created;
     }
 
     /**
@@ -951,26 +1147,64 @@ public final class ReplayRuntime {
     }
 
     /**
-     * Starts a forward seek of replay playback to a frame, which the updates run ({@link #update}): the replay player runs the game loops for at
-     * most its seek budget per update ({@link ReplayPlayer#requestSeek}), each followed by its host display update, as {@link #runTick()} runs
-     * it. A game loop completes at most one frame, and none while the trigger phase gate (Pause Game) holds the frame, so the player is asked for
-     * as many ticks as frames remain, and again for the frames still missing once those ticks ran. The seek ends when the last completed frame
-     * reaches the frame or the replay ends. A frame at or before the last completed frame starts none; a seek back needs a runtime restarted at
-     * the replay's start first.
+     * Starts a seek of replay playback to a frame, which the updates run ({@link #update}): the replay player runs the game loops for at most its
+     * seek budget per update ({@link ReplayPlayer#requestSeek}), each followed by its host display update, as {@link #runTick()} runs it. A
+     * game loop completes at most one frame, and none while the trigger phase gate (Pause Game) holds the frame, so the player is asked for as
+     * many ticks as frames remain, and again for the frames still missing once those ticks ran. The seek ends when the last completed frame
+     * reaches the frame or the replay ends.
+     * <p>
+     * A frame before the last completed frame restarts the player first on the runtime of a new game at the replay's start
+     * ({@link #setRestarts}), also after a failed call or at the replay's end: the player moves to that runtime ({@link #getPlayer()}), and the
+     * seek runs there and counts the replay's frames from its start, without the game loops the playback ran paused. Without restarts, a frame
+     * at or before the last completed frame starts no seek.
      *
      * @param frame the frame to reach, clamped to the replay's frame count
-     * @throws IllegalStateException if startup is incomplete, an earlier call failed or the runtime runs a live game
+     * @throws IOException           if the runtime of the new game cannot be created or its startup fails; the player then stays on this runtime
+     * @throws IllegalStateException if startup is incomplete, the player moved to the runtime of a restart, the runtime runs a live game, or an
+     *                               earlier call failed and the frame restarts nothing
      */
-    public void requestSeek(long frame) {
+    public void requestSeek(long frame) throws IOException {
         ReplaySession current = this.session;
         ReplayPlayer driver = this.player;
+        PlayerRuntimes playerRuntimes = this.playerRuntimes;
 
-        if (current == null || driver == null || this.failure != null) {
+        if (current == null || driver == null || playerRuntimes == null) {
             throw Exceptions.newIllegalStateException("Replay execution requires successfully completed startup.");
         }
 
         if (this.initialization.isLive()) {
             throw Exceptions.newIllegalStateException("Only replay playback seeks.");
+        }
+
+        if (frame < current.getLastCompletedFrame() && driver.canSeekBack()) {
+            this.cancelSeek();
+
+            // A seek to the replay's start restarts the player; the restart's runtime then runs the seek from there.
+            driver.requestSeek(driver.getStartTick());
+            playerRuntimes.runtime.startSeek(frame);
+
+            return;
+        }
+
+        if (this.failure != null) {
+            throw Exceptions.newIllegalStateException("Replay execution requires successfully completed startup.");
+        }
+
+        this.startSeek(frame);
+    }
+
+    /**
+     * Starts the seek of the runtime's replay player to a frame from the last completed frame on ({@link #requestSeek}).
+     *
+     * @param frame the frame to reach, clamped to the replay's frame count
+     * @throws IllegalStateException if startup is incomplete or the player moved to the runtime of a restart
+     */
+    private void startSeek(long frame) {
+        ReplaySession current = this.session;
+        ReplayPlayer driver = this.player;
+
+        if (current == null || driver == null) {
+            throw Exceptions.newIllegalStateException("Replay execution requires successfully completed startup.");
         }
 
         this.cancelSeek();
