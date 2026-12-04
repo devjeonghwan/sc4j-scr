@@ -130,15 +130,11 @@ public final class ScrCreepSystem implements GameSystem, StateHashContributor, S
         CreepField creepField = this.field;
         CreepRecession creepRecession = this.recession;
 
-        writer.writeBoolean(creepField != null);
-
-        if (creepField != null) {
+        if (writer.writePresence(creepField)) {
             creepField.writeSnapshot(writer);
         }
 
-        writer.writeBoolean(creepRecession != null);
-
-        if (creepRecession != null) {
+        if (writer.writePresence(creepRecession)) {
             creepRecession.writeSnapshot(writer);
         }
     }
@@ -155,19 +151,11 @@ public final class ScrCreepSystem implements GameSystem, StateHashContributor, S
         CreepField creepField = this.field;
         CreepRecession creepRecession = this.recession;
 
-        if (reader.readBoolean() != (creepField != null)) {
-            throw Exceptions.newIOException("The state snapshot and the game differ in whether the creep field is installed.");
-        }
-
-        if (creepField != null) {
+        if (reader.readPresence(creepField, "creep field")) {
             creepField.readSnapshot(reader);
         }
 
-        if (reader.readBoolean() != (creepRecession != null)) {
-            throw Exceptions.newIOException("The state snapshot and the game differ in whether the creep recession is installed.");
-        }
-
-        if (creepRecession != null) {
+        if (reader.readPresence(creepRecession, "creep recession")) {
             creepRecession.readSnapshot(reader);
         }
     }

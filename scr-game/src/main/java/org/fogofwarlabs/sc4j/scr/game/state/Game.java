@@ -2808,8 +2808,10 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
         writer.writeInt(this.commandDispatchMarkerCount);
         writer.writeInt(this.requestedGameSpeed);
         writer.writeInt(this.updateTilesCountdown);
-        writer.writeBoolean(powerRefresh != null);
-        writer.writeInt(powerRefresh == null ? 0 : powerRefresh);
+
+        if (writer.writePresence(powerRefresh)) {
+            writer.writeInt(powerRefresh);
+        }
 
         writer.writeBoolean(this.cheatsEnabled);
         writer.writeBoolean(this.worldInitialized);
@@ -2817,33 +2819,25 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
 
         GameExecutionScope scope = this.executionScope;
 
-        writer.writeBoolean(scope != null);
-
-        if (scope != null) {
+        if (writer.writePresence(scope)) {
             scope.writeSnapshot(writer);
         }
 
         GameFrame gameFrame = this.frame;
 
-        writer.writeBoolean(gameFrame != null);
-
-        if (gameFrame != null) {
+        if (writer.writePresence(gameFrame)) {
             gameFrame.writeSnapshot(writer);
         }
 
         MapStringSection mapStrings = this.interfaceLink.getMessageLines().getMapStringSection();
 
-        writer.writeBoolean(mapStrings != null);
-
-        if (mapStrings != null) {
+        if (writer.writePresence(mapStrings)) {
             mapStrings.writeSnapshot(writer);
         }
 
         Foliage gameFoliage = this.foliage;
 
-        writer.writeBoolean(gameFoliage != null);
-
-        if (gameFoliage != null) {
+        if (writer.writePresence(gameFoliage)) {
             gameFoliage.writeSnapshot(writer);
         }
 
@@ -2851,9 +2845,7 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
 
         UnitStrengthTable strengths = this.unitStrengthTable;
 
-        writer.writeBoolean(strengths != null);
-
-        if (strengths != null) {
+        if (writer.writePresence(strengths)) {
             writer.writeInts(strengths.getLiveStrengths());
         }
 
@@ -2878,11 +2870,7 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
         this.commandDispatchMarkerCount = reader.readInt();
         this.requestedGameSpeed         = reader.readInt();
         this.updateTilesCountdown       = reader.readInt();
-
-        boolean powerRefreshPresent = reader.readBoolean();
-        int powerRefresh = reader.readInt();
-
-        this.buildingPowerRefresh = powerRefreshPresent ? powerRefresh : null;
+        this.buildingPowerRefresh       = reader.readBoolean() ? reader.readInt() : null;
 
         this.cheatsEnabled    = reader.readBoolean();
         this.worldInitialized = reader.readBoolean();
@@ -2890,25 +2878,25 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
 
         GameExecutionScope scope = this.executionScope;
 
-        if (ScrSnapshotUtils.readPresence(reader, scope, "execution scope")) {
+        if (reader.readPresence(scope, "execution scope")) {
             scope.readSnapshot(reader);
         }
 
         GameFrame gameFrame = this.frame;
 
-        if (ScrSnapshotUtils.readPresence(reader, gameFrame, "frame")) {
+        if (reader.readPresence(gameFrame, "frame")) {
             gameFrame.readSnapshot(reader, this.unitSystem.getUnitPool());
         }
 
         MapStringSection mapStrings = this.interfaceLink.getMessageLines().getMapStringSection();
 
-        if (ScrSnapshotUtils.readPresence(reader, mapStrings, "map string section")) {
+        if (reader.readPresence(mapStrings, "map string section")) {
             mapStrings.readSnapshot(reader);
         }
 
         Foliage gameFoliage = this.foliage;
 
-        if (ScrSnapshotUtils.readPresence(reader, gameFoliage, "foliage")) {
+        if (reader.readPresence(gameFoliage, "foliage")) {
             gameFoliage.readSnapshot(reader);
         }
 
@@ -2916,7 +2904,7 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
 
         UnitStrengthTable strengths = this.unitStrengthTable;
 
-        if (ScrSnapshotUtils.readPresence(reader, strengths, "unit strength table")) {
+        if (reader.readPresence(strengths, "unit strength table")) {
             reader.readInts(strengths.getLiveStrengths());
         }
 

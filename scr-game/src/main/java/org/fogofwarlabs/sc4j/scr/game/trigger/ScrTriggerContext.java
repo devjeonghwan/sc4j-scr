@@ -20,7 +20,6 @@ import org.fogofwarlabs.sc4j.scr.game.map.MapStringSection;
 import org.fogofwarlabs.sc4j.scr.game.player.*;
 import org.fogofwarlabs.sc4j.scr.game.presentation.MessageLines;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
-import org.fogofwarlabs.sc4j.scr.game.state.ScrSnapshotUtils;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicAddressSpace;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicRegion;
 import org.jetbrains.annotations.NotNull;
@@ -2852,9 +2851,8 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         writer.writeBoolean(this.evaluationControlsInitialized);
         writer.writeInt(this.evaluationStopFlags);
         writer.writeInt(this.currentPlayer);
-        writer.writeBoolean(this.teamLeaders != null);
 
-        if (this.teamLeaders != null) {
+        if (writer.writePresence(this.teamLeaders)) {
             writer.writeInts(this.teamLeaders);
         }
 
@@ -2879,7 +2877,10 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         writer.writeInts(this.switches);
         writer.writeInts(this.missionObjectives);
         writer.writeInts(this.upperMissionObjectives);
-        ScrSnapshotUtils.writeByteArray(writer, this.unitProperties);
+
+        if (writer.writePresence(this.unitProperties)) {
+            writer.writeBytes(this.unitProperties);
+        }
 
         for (TriggerLocation location : this.locations) {
             location.writeSnapshot(writer);
@@ -2887,9 +2888,8 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
 
         writer.writeInt(this.preparedLocation);
         writer.writeInts(this.countCacheGap);
-        writer.writeBoolean(this.accountingSnapshot != null);
 
-        if (this.accountingSnapshot != null) {
+        if (writer.writePresence(this.accountingSnapshot)) {
             this.accountingSnapshot.writeSnapshot(writer);
         }
 
@@ -2961,7 +2961,14 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         reader.readInts(this.switches);
         reader.readInts(this.missionObjectives);
         reader.readInts(this.upperMissionObjectives);
-        this.unitProperties = ScrSnapshotUtils.readByteArray(reader, UNIT_PROPERTIES_SIZE);
+
+        byte[] properties = reader.readBoolean() ? reader.readByteArray() : null;
+
+        if (properties != null && properties.length > UNIT_PROPERTIES_SIZE) {
+            throw Exceptions.newIOException("Invalid unit property length {0} in the state snapshot.", properties.length);
+        }
+
+        this.unitProperties = properties;
 
         for (TriggerLocation location : this.locations) {
             location.readSnapshot(reader);
@@ -2996,9 +3003,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     private void writeRecordSnapshot(@NotNull StateSnapshotWriter writer) {
         ScrRunningTrigger[][] records = this.playerRecords;
 
-        writer.writeBoolean(records != null);
-
-        if (records == null) {
+        if (!writer.writePresence(records)) {
             return;
         }
 

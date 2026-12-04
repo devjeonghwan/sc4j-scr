@@ -10,7 +10,6 @@ import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
-import org.fogofwarlabs.sc4j.scr.game.state.ScrSnapshotUtils;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -123,9 +122,7 @@ public final class ScrUnitRegistrySystem implements GameSystem, StateHashContrib
     public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
         UnitRegistry unitRegistry = this.registry;
 
-        writer.writeBoolean(unitRegistry != null);
-
-        if (unitRegistry != null) {
+        if (writer.writePresence(unitRegistry)) {
             unitRegistry.writeSnapshot(writer);
         }
     }
@@ -141,7 +138,7 @@ public final class ScrUnitRegistrySystem implements GameSystem, StateHashContrib
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
         UnitRegistry unitRegistry = this.registry;
 
-        if (ScrSnapshotUtils.readPresence(reader, unitRegistry, "unit registry")) {
+        if (reader.readPresence(unitRegistry, "unit registry")) {
             Game attached = this.game;
             GameData gameData = attached == null ? null : attached.getGameData();
 

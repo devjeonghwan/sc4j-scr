@@ -426,7 +426,7 @@ public final class UnitRegistry {
      * @param writer the writer of the snapshot
      */
     public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
-        writer.writeBoolean(this.units != null);
+        writer.writePresence(this.units);
         writer.writeInt(this.frameDuration);
 
         writer.writeBoolean(this.initializationActive);

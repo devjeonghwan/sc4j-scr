@@ -97,9 +97,7 @@ public final class ScrResourceAreaSystem implements GameSystem, StateHashContrib
     public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
         ResourceAreas resourceAreas = this.areas;
 
-        writer.writeBoolean(resourceAreas != null);
-
-        if (resourceAreas != null) {
+        if (writer.writePresence(resourceAreas)) {
             resourceAreas.writeSnapshot(writer);
         }
     }
@@ -114,11 +112,7 @@ public final class ScrResourceAreaSystem implements GameSystem, StateHashContrib
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
         ResourceAreas resourceAreas = this.areas;
 
-        if (reader.readBoolean() != (resourceAreas != null)) {
-            throw Exceptions.newIOException("The state snapshot and the game differ in whether the resource areas are installed.");
-        }
-
-        if (resourceAreas != null) {
+        if (reader.readPresence(resourceAreas, "resource areas")) {
             resourceAreas.readSnapshot(reader);
         }
     }

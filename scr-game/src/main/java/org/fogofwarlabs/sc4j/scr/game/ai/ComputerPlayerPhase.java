@@ -2987,9 +2987,8 @@ public final class ComputerPlayerPhase {
         ComputerScripts currentScripts = this.scripts;
 
         this.writeSaveSections(writer::writeBytes, references, false);
-        writer.writeBoolean(currentScripts != null);
 
-        if (currentScripts != null) {
+        if (writer.writePresence(currentScripts)) {
             this.writeSaveScriptSections(writer::writeBytes, false);
             writer.writeInt(currentScripts.getCallReturn());
         }
@@ -3010,7 +3009,7 @@ public final class ComputerPlayerPhase {
         writer.writeBoolean(this.spellSearchForced);
         writer.writeInt(this.lastError);
 
-        writer.writeBoolean(this.failureGame != null);
+        writer.writePresence(this.failureGame);
         ScrSnapshotUtils.writeUnit(writer, this.failureProducer);
         writer.writeInt(this.failureType);
 
@@ -3040,7 +3039,7 @@ public final class ComputerPlayerPhase {
         try {
             this.readSaveSections(sections, references);
 
-            if (ScrSnapshotUtils.readPresence(reader, currentScripts, "computer script pool")) {
+            if (reader.readPresence(currentScripts, "computer script pool")) {
                 this.readSaveScriptSections(sections);
                 currentScripts.setCallReturn(reader.readInt());
             }

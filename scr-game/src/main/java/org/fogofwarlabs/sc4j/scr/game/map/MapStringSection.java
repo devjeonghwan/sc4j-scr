@@ -5,7 +5,6 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.data.format.text.LegacyTextUtils;
-import org.fogofwarlabs.sc4j.scr.game.state.ScrSnapshotUtils;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -269,7 +268,7 @@ public final class MapStringSection {
         writer.writeInt(this.registeredStrings.size());
 
         for (byte[] text : this.registeredStrings) {
-            ScrSnapshotUtils.writeByteArray(writer, text);
+            writer.writeBytes(text);
         }
     }
 
@@ -301,10 +300,10 @@ public final class MapStringSection {
         this.registeredStrings.clear();
 
         for (int index = 0; index < count; index++) {
-            byte[] text = ScrSnapshotUtils.readByteArray(reader, MAXIMUM_REGISTERED_LENGTH);
+            byte[] text = reader.readByteArray();
 
-            if (text == null) {
-                throw Exceptions.newIOException("The state snapshot holds a missing registered string.");
+            if (text.length > MAXIMUM_REGISTERED_LENGTH) {
+                throw Exceptions.newIOException("Invalid registered string length {0} in the state snapshot.", text.length);
             }
 
             this.registeredStrings.add(text);

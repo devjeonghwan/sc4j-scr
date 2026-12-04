@@ -7,7 +7,6 @@ import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.UnitsDat;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTypeFlags;
 import org.fogofwarlabs.sc4j.scr.game.save.SaveReferences;
-import org.fogofwarlabs.sc4j.scr.game.state.ScrSnapshotUtils;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -1374,7 +1373,7 @@ public final class ComputerPlayer {
         writer.writeInt(this.requestCount);
         writer.writeBytes(this.requestPriorities);
         writer.writeBytes(this.requestKinds);
-        ScrSnapshotUtils.writeShorts(writer, this.requestTypes);
+        writer.writeShorts(this.requestTypes);
 
         for (ComputerTown town : this.requestTowns) {
             writer.writeInt(town == null ? NO_POOL_INDEX : town.getPoolIndex());
@@ -1407,7 +1406,7 @@ public final class ComputerPlayer {
         this.requestCount = count;
         reader.readBytes(this.requestPriorities);
         reader.readBytes(this.requestKinds);
-        ScrSnapshotUtils.readShorts(reader, this.requestTypes);
+        reader.readShorts(this.requestTypes);
 
         for (int index = 0; index < this.requestTowns.length; index++) {
             this.requestTowns[index] = readPoolEntry(reader, towns);

@@ -77,10 +77,6 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
      * The mask of a BYTE value.
      */
     private static final int BYTE_MASK = 0xFF;
-    /**
-     * The longest table a state snapshot of the context may hold.
-     */
-    private static final int MAXIMUM_SNAPSHOT_LENGTH = 0x1000000;
 
     /**
      * Reads the bytes of a string of a {@code stat_txt} table in the {@code rez\stat_txt.tbl} layout (the string count, the string
@@ -631,31 +627,54 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
         writer.writeInt(this.contextTileset);
         writer.writeInt(this.gameSeed);
 
-        ScrSnapshotUtils.writeByteArray(writer, this.gameHeaderSection);
-        ScrSnapshotUtils.writeByteArray(writer, this.forceSnapshot);
-        writer.writeBoolean(this.limits != null);
+        if (writer.writePresence(this.gameHeaderSection)) {
+            writer.writeBytes(this.gameHeaderSection);
+        }
 
-        if (this.limits != null) {
+        if (writer.writePresence(this.forceSnapshot)) {
+            writer.writeBytes(this.forceSnapshot);
+        }
+
+        if (writer.writePresence(this.limits)) {
             writer.writeInts(this.limits);
         }
 
         writer.writeInt(this.elapsedSecondsBase);
         writer.writeInt(this.elapsedFrameBase);
-        ScrSnapshotUtils.writeByteArray(writer, this.lobbyTypes);
-        ScrSnapshotUtils.writeByteArray(writer, this.lobbyRaces);
+
+        if (writer.writePresence(this.lobbyTypes)) {
+            writer.writeBytes(this.lobbyTypes);
+        }
+
+        if (writer.writePresence(this.lobbyRaces)) {
+            writer.writeBytes(this.lobbyRaces);
+        }
+
         writer.writeInt(this.lobbySlot);
 
         writer.writeBytes(this.contextLobbyColors);
         writer.writeBytes(this.contextPauses);
         writer.writeBytes(this.contextStorage);
         writer.writeBoolean(this.contextSnapshotsTaken);
-        ScrSnapshotUtils.writeByteArray(writer, this.statTextTable);
-        ScrSnapshotUtils.writeByteArray(writer, this.mapArchivePath);
-        ScrSnapshotUtils.writeByteArray(writer, this.mapArchiveFile);
+
+        if (writer.writePresence(this.statTextTable)) {
+            writer.writeBytes(this.statTextTable);
+        }
+
+        if (writer.writePresence(this.mapArchivePath)) {
+            writer.writeBytes(this.mapArchivePath);
+        }
+
+        if (writer.writePresence(this.mapArchiveFile)) {
+            writer.writeBytes(this.mapArchiveFile);
+        }
 
         this.hostButtonSets.writeSnapshot(writer);
         writer.writeInt(this.visibleFogLevel);
-        ScrSnapshotUtils.writeByteArray(writer, this.lastErrorBytes);
+
+        if (writer.writePresence(this.lastErrorBytes)) {
+            writer.writeBytes(this.lastErrorBytes);
+        }
     }
 
     /**
@@ -670,26 +689,26 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
         this.contextTileset = reader.readInt();
         this.gameSeed       = reader.readInt();
 
-        this.gameHeaderSection = ScrSnapshotUtils.readByteArray(reader, this.gameHeaderSection, MAXIMUM_SNAPSHOT_LENGTH);
-        this.forceSnapshot     = ScrSnapshotUtils.readByteArray(reader, this.forceSnapshot, MAXIMUM_SNAPSHOT_LENGTH);
+        this.gameHeaderSection = ScrSnapshotUtils.readByteArray(reader, this.gameHeaderSection);
+        this.forceSnapshot     = ScrSnapshotUtils.readByteArray(reader, this.forceSnapshot);
         this.limits            = reader.readBoolean() ? reader.readIntArray() : null;
 
         this.elapsedSecondsBase = reader.readInt();
         this.elapsedFrameBase   = reader.readInt();
-        this.lobbyTypes         = ScrSnapshotUtils.readByteArray(reader, MAXIMUM_SNAPSHOT_LENGTH);
-        this.lobbyRaces         = ScrSnapshotUtils.readByteArray(reader, MAXIMUM_SNAPSHOT_LENGTH);
+        this.lobbyTypes         = reader.readBoolean() ? reader.readByteArray() : null;
+        this.lobbyRaces         = reader.readBoolean() ? reader.readByteArray() : null;
         this.lobbySlot          = reader.readInt();
 
         reader.readBytes(this.contextLobbyColors);
         reader.readBytes(this.contextPauses);
         reader.readBytes(this.contextStorage);
         this.contextSnapshotsTaken = reader.readBoolean();
-        this.statTextTable         = ScrSnapshotUtils.readByteArray(reader, MAXIMUM_SNAPSHOT_LENGTH);
-        this.mapArchivePath        = ScrSnapshotUtils.readByteArray(reader, MAXIMUM_SNAPSHOT_LENGTH);
-        this.mapArchiveFile        = ScrSnapshotUtils.readByteArray(reader, MAXIMUM_SNAPSHOT_LENGTH);
+        this.statTextTable         = reader.readBoolean() ? reader.readByteArray() : null;
+        this.mapArchivePath        = reader.readBoolean() ? reader.readByteArray() : null;
+        this.mapArchiveFile        = reader.readBoolean() ? reader.readByteArray() : null;
 
         this.hostButtonSets.readSnapshot(reader);
         this.visibleFogLevel = reader.readInt();
-        this.lastErrorBytes  = ScrSnapshotUtils.readByteArray(reader, MAXIMUM_SNAPSHOT_LENGTH);
+        this.lastErrorBytes  = reader.readBoolean() ? reader.readByteArray() : null;
     }
 }

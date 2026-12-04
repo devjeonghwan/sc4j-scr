@@ -325,33 +325,25 @@ public final class PathSystem implements GameSystem, StateHashContributor, Snaps
     public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
         PathPool paths = this.pathPool;
 
-        writer.writeBoolean(paths != null);
-
-        if (paths != null) {
+        if (writer.writePresence(paths)) {
             paths.writeSnapshot(writer);
         }
 
         LocalPathSearch search = this.localPathSearch;
 
-        writer.writeBoolean(search != null);
-
-        if (search != null) {
+        if (writer.writePresence(search)) {
             search.writeSnapshot(writer);
         }
 
         UnitPath path = this.unitPath;
 
-        writer.writeBoolean(path != null);
-
-        if (path != null) {
+        if (writer.writePresence(path)) {
             ScrSnapshotUtils.writeUnit(writer, path.getConsideredCollisionUnit());
         }
 
         TerrainContours contours = this.terrainContours;
 
-        writer.writeBoolean(contours != null);
-
-        if (contours != null) {
+        if (writer.writePresence(contours)) {
             writer.writeBoolean(contours == this.startTerrainContours);
             contours.writeFootprintControls(writer);
         }
@@ -370,19 +362,19 @@ public final class PathSystem implements GameSystem, StateHashContributor, Snaps
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
         PathPool paths = this.pathPool;
 
-        if (ScrSnapshotUtils.readPresence(reader, paths, "path pool")) {
+        if (reader.readPresence(paths, "path pool")) {
             paths.readSnapshot(reader);
         }
 
         LocalPathSearch search = this.localPathSearch;
 
-        if (ScrSnapshotUtils.readPresence(reader, search, "local path search")) {
+        if (reader.readPresence(search, "local path search")) {
             search.readSnapshot(reader);
         }
 
         UnitPath path = this.unitPath;
 
-        if (ScrSnapshotUtils.readPresence(reader, path, "unit path workspace")) {
+        if (reader.readPresence(path, "unit path workspace")) {
             Game attached = this.game;
 
             path.setConsideredCollisionUnit(ScrSnapshotUtils.readUnit(reader, attached != null ? attached.getUnitSystem().getUnitPool() : null));
@@ -404,7 +396,7 @@ public final class PathSystem implements GameSystem, StateHashContributor, Snaps
     private void readContours(@NotNull StateSnapshotReader reader) throws IOException {
         TerrainContours contours = this.terrainContours;
 
-        if (!ScrSnapshotUtils.readPresence(reader, contours, "terrain contours")) {
+        if (!reader.readPresence(contours, "terrain contours")) {
             return;
         }
 

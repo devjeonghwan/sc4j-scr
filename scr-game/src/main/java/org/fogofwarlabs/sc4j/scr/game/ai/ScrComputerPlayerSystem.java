@@ -15,7 +15,6 @@ import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.save.SaveReferences;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
-import org.fogofwarlabs.sc4j.scr.game.state.ScrSnapshotUtils;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -142,9 +141,7 @@ public final class ScrComputerPlayerSystem implements ComputerPlayerSystem, Stat
         Game attached = this.requireGame();
         ComputerPlayerPhase computerPhase = attached.getComputerPlayerPhase();
 
-        writer.writeBoolean(computerPhase != null);
-
-        if (computerPhase != null) {
+        if (writer.writePresence(computerPhase)) {
             computerPhase.writeSnapshot(writer, new SaveReferences(attached));
         }
     }
@@ -162,7 +159,7 @@ public final class ScrComputerPlayerSystem implements ComputerPlayerSystem, Stat
         Game attached = this.requireGame();
         ComputerPlayerPhase computerPhase = attached.getComputerPlayerPhase();
 
-        if (ScrSnapshotUtils.readPresence(reader, computerPhase, "computer-player phase")) {
+        if (reader.readPresence(computerPhase, "computer-player phase")) {
             computerPhase.readSnapshot(reader, new SaveReferences(attached));
         }
     }

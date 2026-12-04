@@ -8,7 +8,6 @@ import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
-import org.fogofwarlabs.sc4j.scr.game.state.ScrSnapshotUtils;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -93,9 +92,7 @@ public final class ScrTriggerContextSystem implements GameSystem, StateHashContr
     public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
         ScrTriggerContext triggerContext = this.context;
 
-        writer.writeBoolean(triggerContext != null);
-
-        if (triggerContext != null) {
+        if (writer.writePresence(triggerContext)) {
             triggerContext.writeSnapshot(writer);
         }
     }
@@ -111,7 +108,7 @@ public final class ScrTriggerContextSystem implements GameSystem, StateHashContr
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
         ScrTriggerContext triggerContext = this.context;
 
-        if (ScrSnapshotUtils.readPresence(reader, triggerContext, "trigger context")) {
+        if (reader.readPresence(triggerContext, "trigger context")) {
             triggerContext.readSnapshot(reader);
         }
     }

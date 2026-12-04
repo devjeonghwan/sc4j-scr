@@ -5,7 +5,6 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
-import org.fogofwarlabs.sc4j.scr.game.state.ScrSnapshotUtils;
 import org.fogofwarlabs.sc4j.scr.game.visibility.SightGrid;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -862,17 +861,13 @@ public final class GameMap implements SightGrid {
 
         int[] overlays = this.overlayTileIdentifiers;
 
-        writer.writeBoolean(overlays != null);
-
-        if (overlays != null) {
+        if (writer.writePresence(overlays)) {
             writer.writeInts(overlays);
         }
 
         int[] flags = this.tileFlags;
 
-        writer.writeBoolean(flags != null);
-
-        if (flags != null) {
+        if (writer.writePresence(flags)) {
             int[] sharedFlags = new int[flags.length];
 
             for (int tileIndex = 0; tileIndex < flags.length; tileIndex++) {
@@ -914,7 +909,7 @@ public final class GameMap implements SightGrid {
 
         int[] current = this.tileFlags;
 
-        if (ScrSnapshotUtils.readPresence(reader, current, "tile flags")) {
+        if (reader.readPresence(current, "tile flags")) {
             int[] flags = new int[current.length];
 
             reader.readInts(flags);
