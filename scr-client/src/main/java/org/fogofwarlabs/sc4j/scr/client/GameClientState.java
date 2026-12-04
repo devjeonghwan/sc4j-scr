@@ -973,7 +973,7 @@ final class GameClientState implements InputListener {
      * the minimap drag.
      */
     private void followMinimap() {
-        if (this.main.centerViewScroll.isActive()) {
+        if (this.main.cameraDriver.isCenterViewActive()) {
             this.cancelDrag(this.minimapDrag);
 
             return;

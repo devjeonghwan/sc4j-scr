@@ -102,9 +102,30 @@ public final class ScrTerrainGrid {
      * @throws NullPointerException          if the world was built without game data
      */
     public @NotNull TerrainGrid createTerrainGrid() {
-        SquareGridTopology tiles = this.getTileGrid();
         SquareGridTopology walkCells = this.getWalkGrid();
-        TerrainGrid terrain = new TerrainGrid(tiles, walkCells);
+        TerrainGrid terrain = this.createTileTerrainGrid();
+
+        for (int row = 0; row < walkCells.getRowCount(); row++) {
+            for (int column = 0; column < walkCells.getColumnCount(); column++) {
+                terrain.setElevation(column, row, this.getElevation(column, row));
+                terrain.setPassable(MovementLayer.GROUND, column, row, this.isWalkable(column, row));
+            }
+        }
+
+        return terrain;
+    }
+
+    /**
+     * Creates the engine terrain of the map's tiles as they are now: the tile identifier ({@link TerrainLayerKey#TILE},
+     * {@link GameMap#getTileIdentifier}) and the buildability ({@link #isBuildable}) of every tile. The walk cells keep elevation {@code 0} and no
+     * movement layer passes them, so it reads neither the tileset nor the creep field: a game whose world is not initialized yet has its tiles.
+     *
+     * @return the created {@link TerrainGrid} instance
+     * @throws IllegalStateException if expanded terrain flags are unavailable
+     */
+    public @NotNull TerrainGrid createTileTerrainGrid() {
+        SquareGridTopology tiles = this.getTileGrid();
+        TerrainGrid terrain = new TerrainGrid(tiles, this.getWalkGrid());
         TerrainLayer tileLayer = terrain.addLayer(TerrainLayerKey.TILE);
         GameMap map = this.game.getMap();
 
@@ -112,13 +133,6 @@ public final class ScrTerrainGrid {
             for (int column = 0; column < tiles.getColumnCount(); column++) {
                 tileLayer.set(column, row, map.getTileIdentifier(column, row));
                 terrain.setBuildable(column, row, this.isBuildable(column, row));
-            }
-        }
-
-        for (int row = 0; row < walkCells.getRowCount(); row++) {
-            for (int column = 0; column < walkCells.getColumnCount(); column++) {
-                terrain.setElevation(column, row, this.getElevation(column, row));
-                terrain.setPassable(MovementLayer.GROUND, column, row, this.isWalkable(column, row));
             }
         }
 

@@ -174,10 +174,9 @@ final class LiveDrawThrottleTest {
          */
         private void runPass(int now) {
             int frameDuration = this.runtime.getFrameTiming().getDuration(GameSpeed.FASTEST);
-            double elapsedSeconds = (now - this.lastPass) / MILLISECONDS_PER_SECOND;
             int lagLimit = GameSpeed.getLagLimit(GameSpeed.FASTEST);
 
-            this.playback.runLiveFrames(elapsedSeconds, frameDuration, lagLimit, () -> this.runFrame(frameDuration, now));
+            this.playback.runLiveFrames(now - this.lastPass, frameDuration, lagLimit, () -> this.runFrame(frameDuration, now));
 
             this.lastPass = now;
 

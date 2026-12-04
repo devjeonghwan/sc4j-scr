@@ -23,6 +23,8 @@ import org.fogofwarlabs.sc4j.engine.resource.graphics.Picture;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
 import org.fogofwarlabs.sc4j.engine.terrain.GameTerrain;
 import org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid;
+import org.fogofwarlabs.sc4j.engine.terrain.TerrainLayer;
+import org.fogofwarlabs.sc4j.engine.terrain.TerrainLayerKey;
 import org.fogofwarlabs.sc4j.engine.visibility.VisibilitySystem;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrTextPresenter;
 import org.fogofwarlabs.sc4j.scr.client.ui.input.RememberedResources;
@@ -68,6 +70,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.util.*;
+import java.util.function.IntUnaryOperator;
 
 /**
  * Shows a running SC:R game to the client as the engine's {@link GameView}. The general part reads the SC:R state the engine systems of the game
@@ -340,7 +343,7 @@ public final class ScrGameView implements GameView {
     private @Nullable ScrUnitView @NotNull [] unitViews;
     private @Nullable PlayerView @NotNull [] playerViews;
     /**
-     * The terrain of a game without a map model: a snapshot of its SC:R terrain, taken once.
+     * The terrain of a game without a map model: a snapshot of its tiles and buildability, taken once.
      */
     private @Nullable GameTerrain terrainSnapshot;
 
@@ -1170,7 +1173,7 @@ public final class ScrGameView implements GameView {
     /**
      * @return the terrain of the game, which changes while it runs
      * @implSpec The engine game's terrain, whose layers read the game's tiles and tile flags; a game without a map model shows a snapshot of its
-     *         SC:R terrain ({@link ScrTerrainGrid#createTerrainGrid()}), taken once.
+     *         tiles and buildability ({@link ScrTerrainGrid#createTileTerrainGrid()}), taken once.
      */
     @Override
     public @NotNull GameTerrain getTerrain() {
@@ -1183,7 +1186,7 @@ public final class ScrGameView implements GameView {
         GameTerrain snapshot = this.terrainSnapshot;
 
         if (snapshot == null) {
-            TerrainGrid grid = this.game.getTerrain().createTerrainGrid();
+            TerrainGrid grid = this.game.getTerrain().createTileTerrainGrid();
 
             grid.seal();
 
@@ -1192,6 +1195,21 @@ public final class ScrGameView implements GameView {
         }
 
         return snapshot;
+    }
+
+    /**
+     * Creates an {@link IntUnaryOperator} instance that reads the game's tile identifiers by row-major tile index through the
+     * {@link TerrainLayerKey#TILE} layer of its terrain ({@link #getTerrain}). The reader reads the layer at every call, so it shows the tile
+     * changes of a running game.
+     *
+     * @return the created {@link IntUnaryOperator} instance
+     * @throws IllegalArgumentException if the terrain has no tile layer
+     */
+    public @NotNull IntUnaryOperator createTileReader() {
+        TerrainLayer tileLayer = this.getTerrain().getLayer(TerrainLayerKey.TILE);
+        int columnCount = tileLayer.getGrid().getColumnCount();
+
+        return tileIndex -> tileLayer.get(tileIndex % columnCount, tileIndex / columnCount);
     }
 
     /**

@@ -454,7 +454,7 @@ public final class WorldSceneExtraction {
         try {
             scene.drawFoliage(gameView.getMap(),
                               gameView.getGameContext().getGameSeed(), gameView.getCurrentFrame(),
-                              gameView.getMap()::getTileIdentifier,
+                              gameView.createTileReader(),
                               this.foliageResources, count);
         } catch (IOException exception) {
             warnings.accept("Foliage: " + exception.getMessage());

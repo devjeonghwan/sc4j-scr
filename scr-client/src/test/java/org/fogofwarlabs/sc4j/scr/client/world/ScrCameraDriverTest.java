@@ -10,10 +10,13 @@ import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
+import java.util.concurrent.atomic.AtomicInteger;
+
 /**
  * Tests SC:R's camera driver: one native scroll step per interface tick by the held keys and none at a frame update, the edge zones in interface
- * pixels at the host's pointer, no edge scroll without a pointer in the window, a paused scroll clearing the edge, no key events, and the engine
- * camera of the shown game.
+ * pixels at the host's pointer, no edge scroll without a pointer in the window, a paused scroll clearing the edge, no key events, the engine
+ * camera of the shown game, and the Center View scroll: its steps toward the target in place of the native scroll, its pause, its finish and its
+ * reset.
  */
 final class ScrCameraDriverTest {
     private static final int MAP_SIZE = 128 * 32;
@@ -23,13 +26,25 @@ final class ScrCameraDriverTest {
     private static final int TARGET_Y = 500;
     private static final int STEP_UNIT = 8;
     /**
-     * The step count of the test table, whose one speed row takes the step index times the unit.
+     * The speed rows of the test table, through the Center View's row {@code 6}.
+     */
+    private static final int SPEED_COUNT = 7;
+    /**
+     * The step count of the test table, whose speed row {@code 0} takes the step index times the unit.
      */
     private static final int STEP_COUNT = 7;
     /**
      * The first two steps of the test table: one unit, then two.
      */
     private static final int FIRST_TWO_STEPS = 3 * STEP_UNIT;
+    /**
+     * The first step of the Center View's speed row {@code 6} in the test table: seven units.
+     */
+    private static final int CENTER_VIEW_FIRST_STEP = 7 * STEP_UNIT;
+    /**
+     * The distance to a Center View target several steps away, aligned to the target alignment.
+     */
+    private static final int CENTER_VIEW_DISTANCE = 400;
     /**
      * A window row in the middle of the game view, outside the top and bottom edge zones.
      */
@@ -43,6 +58,7 @@ final class ScrCameraDriverTest {
         private final @NotNull ClientCamera camera;
 
         private boolean paused;
+        private boolean centerViewPaused;
         private @Nullable Key heldKey;
 
         private float pointerX;
@@ -51,8 +67,9 @@ final class ScrCameraDriverTest {
         private TestHost(@NotNull ClientCamera camera) {
             this.camera = camera;
 
-            this.paused  = false;
-            this.heldKey = null;
+            this.paused           = false;
+            this.centerViewPaused = false;
+            this.heldKey          = null;
 
             this.pointerX = ScrCameraDriver.NO_POINTER;
             this.pointerY = ScrCameraDriver.NO_POINTER;
@@ -66,6 +83,11 @@ final class ScrCameraDriverTest {
         @Override
         public boolean isScrollPaused() {
             return this.paused;
+        }
+
+        @Override
+        public boolean isCenterViewPaused() {
+            return this.centerViewPaused;
         }
 
         @Override
@@ -114,7 +136,7 @@ final class ScrCameraDriverTest {
     }
 
     private static @NotNull ScrCameraDriver createDriver(@NotNull GameViewport viewport, @NotNull TestHost host) {
-        return new ScrCameraDriver(viewport, new LinearScrollStepTable(1, STEP_COUNT, STEP_UNIT), host);
+        return new ScrCameraDriver(viewport, new LinearScrollStepTable(SPEED_COUNT, STEP_COUNT, STEP_UNIT), host);
     }
 
     @Test
@@ -190,6 +212,101 @@ final class ScrCameraDriverTest {
 
         Assertions.assertEquals(0, driver.getScrollEdgeX());
         Assertions.assertEquals(x, view.getX());
+    }
+
+    @Test
+    void update_tick_should_step_the_center_view_in_place_of_the_native_scroll() {
+        GameViewport viewport = createViewport();
+        ClientCamera camera = createCamera(viewport);
+        TestHost host = new TestHost(camera);
+        ScrCameraDriver driver = createDriver(viewport, host);
+        GameScreenCamera view = GameScreenCamera.ofWholeView(camera, viewport);
+        AtomicInteger arrivals = new AtomicInteger();
+
+        host.pointerX = 0;
+        host.pointerY = MIDDLE_ROW;
+        host.heldKey  = Key.LEFT;
+        driver.startCenterView(TARGET_X + CENTER_VIEW_DISTANCE, TARGET_Y, arrivals::incrementAndGet);
+        driver.updateTick(ScrCameraDriver.NO_POINTER, ScrCameraDriver.NO_POINTER, false);
+
+        Assertions.assertTrue(driver.isCenterViewActive());
+        Assertions.assertEquals(TARGET_X + CENTER_VIEW_FIRST_STEP, view.getX(), "step 1 of the Center View row");
+        Assertions.assertEquals(TARGET_Y, view.getY());
+        Assertions.assertEquals(0, driver.getScrollEdgeX(), "the edge clears while the Center View runs");
+        Assertions.assertEquals(0, arrivals.get());
+    }
+
+    @Test
+    void update_tick_should_hold_the_center_view_while_the_host_pauses_it() {
+        GameViewport viewport = createViewport();
+        ClientCamera camera = createCamera(viewport);
+        TestHost host = new TestHost(camera);
+        ScrCameraDriver driver = createDriver(viewport, host);
+        GameScreenCamera view = GameScreenCamera.ofWholeView(camera, viewport);
+
+        host.centerViewPaused = true;
+        driver.startCenterView(TARGET_X + CENTER_VIEW_DISTANCE, TARGET_Y, () -> {
+        });
+        driver.updateTick(ScrCameraDriver.NO_POINTER, ScrCameraDriver.NO_POINTER, false);
+
+        Assertions.assertTrue(driver.isCenterViewActive());
+        Assertions.assertEquals(TARGET_X, view.getX(), "held");
+
+        host.centerViewPaused = false;
+        driver.updateTick(ScrCameraDriver.NO_POINTER, ScrCameraDriver.NO_POINTER, false);
+
+        Assertions.assertEquals(TARGET_X + CENTER_VIEW_FIRST_STEP, view.getX(), "step 1 after the pause");
+    }
+
+    @Test
+    void finish_center_view_should_let_the_native_scroll_run_again_after_the_arrival() {
+        GameViewport viewport = createViewport();
+        ClientCamera camera = createCamera(viewport);
+        TestHost host = new TestHost(camera);
+        ScrCameraDriver driver = createDriver(viewport, host);
+        GameScreenCamera view = GameScreenCamera.ofPlayView(camera, viewport);
+        AtomicInteger arrivals = new AtomicInteger();
+
+        host.heldKey = Key.RIGHT;
+        driver.startCenterView(TARGET_X + CENTER_VIEW_FIRST_STEP, TARGET_Y, arrivals::incrementAndGet);
+        driver.updateTick(ScrCameraDriver.NO_POINTER, ScrCameraDriver.NO_POINTER, false);
+        driver.updateTick(ScrCameraDriver.NO_POINTER, ScrCameraDriver.NO_POINTER, false);
+
+        Assertions.assertEquals(1, arrivals.get(), "the arrival runs once");
+        Assertions.assertTrue(driver.isCenterViewActive(), "the Center View runs until it is finished");
+        Assertions.assertEquals(TARGET_X + CENTER_VIEW_FIRST_STEP, view.getX(), "no key scroll before the finish");
+
+        driver.finishCenterView();
+        driver.updateTick(ScrCameraDriver.NO_POINTER, ScrCameraDriver.NO_POINTER, false);
+
+        Assertions.assertFalse(driver.isCenterViewActive());
+        Assertions.assertEquals(TARGET_X + CENTER_VIEW_FIRST_STEP + STEP_UNIT, view.getX(), "key scroll step 1");
+    }
+
+    @Test
+    void reset_should_drop_the_center_view_and_its_pending_arrival() {
+        GameViewport viewport = createViewport();
+        ClientCamera camera = createCamera(viewport);
+        TestHost host = new TestHost(camera);
+        ScrCameraDriver driver = createDriver(viewport, host);
+        GameScreenCamera view = GameScreenCamera.ofPlayView(camera, viewport);
+        AtomicInteger arrivals = new AtomicInteger();
+
+        driver.startCenterView(TARGET_X + CENTER_VIEW_DISTANCE, TARGET_Y, arrivals::incrementAndGet);
+        driver.reset();
+
+        Assertions.assertFalse(driver.isCenterViewActive());
+
+        driver.startCenterView(TARGET_X + CENTER_VIEW_DISTANCE, TARGET_Y, () -> {
+        });
+
+        Assertions.assertEquals(0, arrivals.get(), "the arrival of the previous game never runs");
+
+        driver.reset();
+        host.heldKey = Key.RIGHT;
+        driver.updateTick(ScrCameraDriver.NO_POINTER, ScrCameraDriver.NO_POINTER, false);
+
+        Assertions.assertEquals(TARGET_X + STEP_UNIT, view.getX(), "key scroll step 1");
     }
 
     @Test
