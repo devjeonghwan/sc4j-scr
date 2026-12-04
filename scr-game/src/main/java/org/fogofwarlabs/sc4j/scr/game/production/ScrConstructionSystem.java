@@ -14,11 +14,13 @@ import org.fogofwarlabs.sc4j.scr.content.ScrNativeIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrResources;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
+import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandIds;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTypeFlags;
 import org.fogofwarlabs.sc4j.scr.game.order.UnitOrderEligibility;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
+import org.fogofwarlabs.sc4j.scr.game.replay.ScrCommandType;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitQueries;
@@ -49,7 +51,8 @@ import org.jetbrains.annotations.Nullable;
  * add-on type of its Place Add-on order or the type of the add-on it constructs (the Build Add-on secondary order, whose current build unit is
  * the add-on). A building is under construction while its type is a {@code units.dat} building and it lacks the completed status; its remaining
  * time is its native remaining build time, out of the type's build time. A cancellation is the native one
- * ({@link UnitConstruction#cancelBuildingUnit}).
+ * ({@link UnitConstruction#cancelBuildingUnit}); the native Cancel Build and Cancel Morph commands reach it through the player actions with their
+ * request ({@link #cancelConstruction(ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit)}).
  * <p>
  * The build orders place, construct and complete the buildings in the unit phase of the SC:R frame sequence, so this system is not a tick phase of
  * the game and carries out no steps of the engine's standard build order ({@link #findSteps()} is {@code null}).
@@ -522,15 +525,58 @@ public final class ScrConstructionSystem implements ConstructionSystem {
     public boolean cancelConstruction(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit building) {
         Unit unit = Unit.of(building);
 
-        if (!this.isUnderConstruction(unit)) {
-            return false;
-        }
+        return this.isUnderConstruction(unit) && this.cancelUnit(unit);
+    }
 
+    /**
+     * Cancels the construction of a building under construction for the request of an action: the cancel of the player actions
+     * ({@link org.fogofwarlabs.sc4j.engine.action.PlayerActions#cancel}) for a building under construction, which checked before that the
+     * request's player owns the building. A preview request ({@link ActionRequest#isPreview()}) is only checked and changes nothing. A game whose
+     * construction rules depend on the command that carries the request overrides this form.
+     * <p>
+     * A request of the native Cancel Build or Cancel Morph command cancels in the form of the command: the native cancellation of the unit, a
+     * building, an Egg or a Cocoon as well ({@link UnitConstruction#cancelBuildingUnit}), with the instruction limit of the current frame, for an
+     * executing request and its tests ({@link UnitConstruction#canCancelBuildingUnit}) for a preview; the production system hands these commands
+     * here for a complete unit too, which the cancellation refuses. Cancel Train cancels nothing at a unit without the completed status. A request
+     * without native command is answered by whether the unit is under construction for a preview and cancels the construction otherwise
+     * ({@link #cancelConstruction(org.fogofwarlabs.sc4j.engine.entity.Unit)}).
+     *
+     * @param request  the request of the action: the issuing player, the command that carries it and whether it is a preview
+     * @param building the building
+     * @return {@link ActionVerdict#ALLOWED} if the construction was cancelled (or would be), {@link ActionVerdict#INVALID_TARGET} if none runs, else why not
+     * @throws IllegalArgumentException      if the building is not an SC:R unit
+     * @throws IllegalStateException         if the system is not attached, or the order pool is missing for a unit that is not a grounded building
+     * @throws NullPointerException          if the world was built without game data
+     * @throws UnsupportedOperationException if no frame runs for an executing request
+     */
+    @Override
+    public @NotNull ActionVerdict cancelConstruction(@NotNull ActionRequest request, org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit building) {
+        return switch (ScrCommandType.findId(request)) {
+            case ReplayCommandIds.CANCEL_BUILD, ReplayCommandIds.CANCEL_MORPH -> this.cancelUnit(request, Unit.of(building));
+            case ReplayCommandIds.CANCEL_TRAIN -> ActionVerdict.NOT_COMPLETE;
+            default -> ConstructionSystem.super.cancelConstruction(request, building);
+        };
+    }
+
+
+    /**
+     * Cancels a unit in the form of the native Cancel Build and Cancel Morph commands
+     * ({@link #cancelConstruction(ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit)}); a preview only checks.
+     */
+    private @NotNull ActionVerdict cancelUnit(@NotNull ActionRequest request, @NotNull Unit unit) {
+        boolean cancelled = request.isPreview() ? this.requireGame().getUnitConstruction().canCancelBuildingUnit(unit) : this.cancelUnit(unit);
+
+        return cancelled ? ActionVerdict.ALLOWED : ActionVerdict.INVALID_TARGET;
+    }
+
+    /**
+     * Cancels a unit by the native cancellation ({@link UnitConstruction#cancelBuildingUnit}) with the instruction limit of the current frame.
+     */
+    private boolean cancelUnit(@NotNull Unit unit) {
         Game attached = this.requireGame();
 
         return attached.getUnitConstruction().cancelBuildingUnit(unit, attached.requireFrame().getInstructionLimit());
     }
-
 
     /**
      * Returns the native order with which a unit places a building type: Place Add-on for an add-on and a {@code units.dat} building as the unit,

@@ -30,6 +30,7 @@ import org.fogofwarlabs.sc4j.scr.game.production.ScrRequirementResult;
 import org.fogofwarlabs.sc4j.scr.game.production.ScrRequirementSystem;
 import org.fogofwarlabs.sc4j.scr.game.production.UnitProduction;
 import org.fogofwarlabs.sc4j.scr.game.production.UnitTypeIdentifierUtils;
+import org.fogofwarlabs.sc4j.scr.game.replay.ScrCommandType;
 import org.fogofwarlabs.sc4j.scr.game.resource.CarryingFlags;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
@@ -322,18 +323,6 @@ public final class UnitCommands {
     }
 
     /**
-     * Checks that a request is not a preview: a selection command gives its units their orders and has no check-only form.
-     *
-     * @param request the request of the command
-     * @throws IllegalArgumentException if the request is a preview
-     */
-    private static void requireExecution(@NotNull ActionRequest request) {
-        if (request.isPreview()) {
-            throw Exceptions.newIllegalArgumentException("A selection command takes no preview request; the order check of the request decides.");
-        }
-    }
-
-    /**
      * Checks whether the explicit order command refuses an order for every unit: the orders the game gives its units itself, such as Die, the
      * construction, landing and lift-off steps, the harvest steps, Infest and the flag beacon placement.
      *
@@ -479,7 +468,7 @@ public final class UnitCommands {
      * @throws NullPointerException          if the world was built without game data
      */
     public boolean build(@NotNull ActionRequest request, int orderId, int unitType, int tileX, int tileY, int instructionLimit) {
-        requireExecution(request);
+        ScrCommandType.requireExecution(request);
 
         int owner = request.getPlayer().getIndex();
         UnitSelection selection = this.game.requireSelection();
@@ -691,7 +680,7 @@ public final class UnitCommands {
      * @throws NullPointerException          if the world was built without game data
      */
     public boolean liftOff(@NotNull ActionRequest request, int positionX, int positionY, int instructionLimit) {
-        requireExecution(request);
+        ScrCommandType.requireExecution(request);
 
         if (this.isOutsideMap(positionX, positionY)) {
             return false;
@@ -761,7 +750,7 @@ public final class UnitCommands {
                          int targetUnitType,
                          boolean queue,
                          int instructionLimit) {
-        requireExecution(request);
+        ScrCommandType.requireExecution(request);
 
         this.groupTarget.set(positionX, positionY, target);
 
@@ -1732,7 +1721,7 @@ public final class UnitCommands {
      */
     private boolean giveUntargetedOrder(@NotNull ActionRequest request, @NotNull OrderType orderType, @NotNull CommandForm form, boolean queue,
                                         int instructionLimit, @NotNull OrderResolver resolver) {
-        requireExecution(request);
+        ScrCommandType.requireExecution(request);
 
         UnitSelection selection = this.game.requireSelection();
 

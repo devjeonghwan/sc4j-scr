@@ -17,7 +17,8 @@ import java.io.IOException;
  * case of the native command dispatcher ({@link ReplayCommandExecutor}), run for the command player of the issuing record. A case that needs the
  * issuing record itself ({@link IssuerAction}) receives it besides the command player: in a team game the command player of every member is the
  * team's leader, while the issuing record is the member's own record. A case that acts through the player actions ({@link RequestAction})
- * receives the request of the command player with the command type.
+ * receives the request of the command player with the command type. The game's systems tell the native commands apart by the type byte of the
+ * request's command ({@link #findId}).
  * <p>
  * The dispatcher runs a type in one of three ways ({@link Dispatch}): a keep-alive marker, a session command outside the current selection, or a
  * command of the issuer's current selection.
@@ -25,6 +26,11 @@ import java.io.IOException;
  * @param <C> the command class
  */
 public final class ScrCommandType<C> implements CommandType<C> {
+    /**
+     * The value {@link #findId} returns for a request that no native command carries.
+     */
+    public static final int NO_ID = -1;
+
     /**
      * Says how the native dispatcher runs a command type.
      */
@@ -111,6 +117,29 @@ public final class ScrCommandType<C> implements CommandType<C> {
     public static <C> @NotNull ScrCommandType<C> ofRequest(int id, @NotNull ReplayCommandCodec<C> codec, @NotNull Dispatch dispatch,
                                                            @NotNull RequestAction<C> action) {
         return new ScrCommandType<>(id, codec, dispatch, action);
+    }
+
+
+    /**
+     * Finds the type byte of the native command that carries a request.
+     *
+     * @param request the request of an action
+     * @return the command type byte, or {@link #NO_ID} for a request without command or with a command that is no native command type
+     */
+    public static int findId(@NotNull ActionRequest request) {
+        return request.findCommand() instanceof ScrCommandType<?> command ? command.getId() : NO_ID;
+    }
+
+    /**
+     * Checks that a request is not a preview: the case of a native command gives its units what the command asks for and has no check-only form.
+     *
+     * @param request the request of the command
+     * @throws IllegalArgumentException if the request is a preview
+     */
+    public static void requireExecution(@NotNull ActionRequest request) {
+        if (request.isPreview()) {
+            throw Exceptions.newIllegalArgumentException("A native command takes no preview request.");
+        }
     }
 
 

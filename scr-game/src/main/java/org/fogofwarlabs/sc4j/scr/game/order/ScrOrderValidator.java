@@ -48,22 +48,6 @@ import org.jetbrains.annotations.NotNull;
  * destination of a point order is the command's choice, not a check of this validator.
  */
 public final class ScrOrderValidator implements OrderValidator {
-    /**
-     * The command id of a request that no native command carries.
-     */
-    private static final int NO_NATIVE_COMMAND = -1;
-
-    /**
-     * Returns the type byte of the native command that carries a request.
-     *
-     * @param request the request
-     * @return the command type byte, or {@link #NO_NATIVE_COMMAND} if no native command carries the request
-     */
-    private static int findNativeCommandId(@NotNull ActionRequest request) {
-        return request.findCommand() instanceof ScrCommandType<?> command ? command.getId() : NO_NATIVE_COMMAND;
-    }
-
-
     private final @NotNull Game game;
 
     /**
@@ -105,7 +89,7 @@ public final class ScrOrderValidator implements OrderValidator {
         int owner = request.getPlayer().getIndex();
         int orderId = ScrNativeIds.toNative(this.game.getEngineGame().getContent().getDefinition(), orderType);
 
-        return switch (findNativeCommandId(request)) {
+        return switch (ScrCommandType.findId(request)) {
             case ReplayCommandIds.TARGETED_ORDER, ReplayCommandIds.TARGETED_ORDER_121 -> this.checkOrderCommand(scrUnit, orderId, owner, target);
             case ReplayCommandIds.STOP -> commands.checkStop(scrUnit, owner);
             case ReplayCommandIds.HOLD_POSITION -> commands.checkHoldPosition(scrUnit, owner);

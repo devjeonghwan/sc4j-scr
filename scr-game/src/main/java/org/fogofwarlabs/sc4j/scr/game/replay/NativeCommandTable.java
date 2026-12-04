@@ -180,57 +180,46 @@ final class NativeCommandTable {
             game.getUnitCommands().build(request, command.getOrder(), command.getUnitType(), command.getTileX(), command.getTileY(),
                                          this.instructionLimit);
         }, ReplayCommandIds.BUILD);
-        register(registry,
-                 raw,
-                 dispatch,
-                 (game, commandPlayer, command) -> game.getUnitConstruction().cancelSelected(commandPlayer, false, this.instructionLimit),
-                 ReplayCommandIds.CANCEL_BUILD);
-        register(registry,
-                 raw,
-                 dispatch,
-                 (game, commandPlayer, command) -> game.getUnitConstruction().cancelSelected(commandPlayer, true, this.instructionLimit),
-                 ReplayCommandIds.CANCEL_MORPH);
-        register(registry,
-                 ReplayValueCommand.BYTE,
-                 dispatch,
-                 (game, commandPlayer, command) -> game.getUnitResearch().research(commandPlayer, command.getValue(), this.instructionLimit),
-                 ReplayCommandIds.TECH);
-        register(registry,
-                 raw,
-                 dispatch,
-                 (game, commandPlayer, command) -> game.getUnitResearch().cancelResearch(commandPlayer, this.instructionLimit),
-                 ReplayCommandIds.CANCEL_TECH);
-        register(registry,
-                 ReplayValueCommand.BYTE,
-                 dispatch,
-                 (game, commandPlayer, command) -> game.getUnitResearch().upgrade(commandPlayer, command.getValue(), this.instructionLimit),
-                 ReplayCommandIds.UPGRADE);
-        register(registry,
-                 raw,
-                 dispatch,
-                 (game, commandPlayer, command) -> game.getUnitResearch().cancelUpgrade(commandPlayer, this.instructionLimit),
-                 ReplayCommandIds.CANCEL_UPGRADE);
-        register(registry,
-                 ReplayValueCommand.WORD,
-                 dispatch,
-                 (game, commandPlayer, command) -> game.getProductionQueueCommands().cancelEntry(commandPlayer, command.getValue(),
-                                                                                                 this.instructionLimit),
-                 ReplayCommandIds.CANCEL_TRAIN);
-        register(registry,
-                 ReplayValueCommand.WORD,
-                 dispatch,
-                 (game, commandPlayer, command) -> game.getUnitProduction().train(commandPlayer, command.getValue()),
-                 ReplayCommandIds.TRAIN);
-        register(registry,
-                 ReplayValueCommand.WORD,
-                 dispatch,
-                 (game, commandPlayer, command) -> game.getUnitProduction().morph(commandPlayer, command.getValue(), this.instructionLimit),
-                 ReplayCommandIds.UNIT_MORPH);
-        register(registry,
-                 ReplayValueCommand.WORD,
-                 dispatch,
-                 (game, commandPlayer, command) -> game.getUnitProduction().morphBuilding(commandPlayer, command.getValue(), this.instructionLimit),
-                 ReplayCommandIds.BUILDING_MORPH);
+        registerWithRequest(registry,
+                            raw,
+                            dispatch,
+                            (game, request, command) -> game.getUnitConstruction().cancelSelected(request, false),
+                            ReplayCommandIds.CANCEL_BUILD);
+        registerWithRequest(registry,
+                            raw,
+                            dispatch,
+                            (game, request, command) -> game.getUnitConstruction().cancelSelected(request, true),
+                            ReplayCommandIds.CANCEL_MORPH);
+        registerWithRequest(registry,
+                            ReplayValueCommand.BYTE,
+                            dispatch,
+                            (game, request, command) -> game.getUnitResearch().research(request, command.getValue()),
+                            ReplayCommandIds.TECH);
+        registerWithRequest(registry,
+                            ReplayValueCommand.BYTE,
+                            dispatch,
+                            (game, request, command) -> game.getUnitResearch().upgrade(request, command.getValue()),
+                            ReplayCommandIds.UPGRADE);
+        registerWithRequest(registry,
+                            raw,
+                            dispatch,
+                            (game, request, command) -> game.getUnitResearch().cancelSelected(request),
+                            ReplayCommandIds.CANCEL_TECH, ReplayCommandIds.CANCEL_UPGRADE);
+        registerWithRequest(registry,
+                            ReplayValueCommand.WORD,
+                            dispatch,
+                            (game, request, command) -> game.getProductionQueueCommands().cancelEntry(request, command.getValue()),
+                            ReplayCommandIds.CANCEL_TRAIN);
+        registerWithRequest(registry,
+                            ReplayValueCommand.WORD,
+                            dispatch,
+                            (game, request, command) -> game.getUnitProduction().train(request, command.getValue()),
+                            ReplayCommandIds.TRAIN);
+        registerWithRequest(registry,
+                            ReplayValueCommand.WORD,
+                            dispatch,
+                            (game, request, command) -> game.getUnitProduction().morph(request, command.getValue()),
+                            ReplayCommandIds.UNIT_MORPH, ReplayCommandIds.BUILDING_MORPH);
         register(registry,
                  raw,
                  dispatch,
