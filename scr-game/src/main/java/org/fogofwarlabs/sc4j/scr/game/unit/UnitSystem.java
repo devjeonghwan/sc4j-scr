@@ -3,21 +3,28 @@ package org.fogofwarlabs.sc4j.scr.game.unit;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
-import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
+import org.fogofwarlabs.sc4j.scr.game.ai.ComputerPlayerPhase;
+import org.fogofwarlabs.sc4j.scr.game.ai.ComputerUnitRecord;
 import org.fogofwarlabs.sc4j.scr.game.order.OrderPool;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteEffect;
+import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.unit.finder.SearchCounter;
 import org.fogofwarlabs.sc4j.scr.game.unit.finder.UnitSpatialIndex;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+
+import java.io.IOException;
 
 /**
  * Owns the unit storage of one game: the unit pool, the unit finder (spatial index) with the host's search counter and the creation inputs of
@@ -28,13 +35,36 @@ import org.jetbrains.annotations.Nullable;
  * {@code null} until then.
  * <p>
  * The SC:R game creates its unit system with itself, and the engine game registers that instance under {@link #KEY}, so the engine state hash
- * mixes the unit state through this system.
+ * mixes the unit state through this system and the engine state snapshot writes and reads it. The slots of the unit pool and their columns are the
+ * engine unit pool, which the engine game hashes and writes itself.
  */
-public final class UnitSystem implements GameSystem, StateHashContributor {
+public final class UnitSystem implements GameSystem, StateHashContributor, SnapshotContributor {
     /**
      * The key of the unit system of an SC:R game.
      */
     public static final @NotNull SystemKey<UnitSystem> KEY = SystemKey.of("scr-units", UnitSystem.class);
+
+    /**
+     * Returns a record of the record pools of an SC:R game's computer-player phase ({@link ComputerPlayerPhase#getUnitRecord}); a game holds no
+     * records before world initialization installs the phase.
+     *
+     * @param game      the SC:R game
+     * @param kind      the record kind ({@link ComputerUnitRecord#getKind()})
+     * @param poolIndex the zero-based index in the kind's pool
+     * @return the record
+     * @throws IndexOutOfBoundsException if the game has no computer-player phase or the kind has no such record
+     */
+    private static @NotNull ComputerUnitRecord getComputerRecord(@NotNull Game game, int kind, int poolIndex) {
+        ComputerPlayerPhase phase = game.getComputerPlayerPhase();
+
+        if (phase == null) {
+            throw Exceptions.newIndexOutOfBoundsException("The game holds no computer record {0} of kind {1} without a computer-player phase.",
+                                                          poolIndex, kind);
+        }
+
+        return phase.getUnitRecord(kind, poolIndex);
+    }
+
 
     private @Nullable UnitPool unitPool;
     /**
@@ -172,13 +202,15 @@ public final class UnitSystem implements GameSystem, StateHashContributor {
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
      * Hands the players of the engine game to this system and its unit pool, the engine owners of the native owner BYTEs ({@link #setPlayers}),
-     * and binds the object links of the unit pool over the engine unit pool to the game's sprite, sprite effect and order pools
-     * ({@link UnitPool#bindSprites}, {@link UnitPool#bindSpriteEffects}, {@link UnitPool#bindOrders}).
+     * binds the object links of the unit pool over the engine unit pool to the game's sprite, sprite effect and order pools
+     * ({@link UnitPool#bindSprites}, {@link UnitPool#bindSpriteEffects}, {@link UnitPool#bindOrders}) and its computer records to the record pools
+     * of the SC:R game's computer-player phase ({@link UnitPool#bindComputerRecords}), which world initialization installs later; the game holds
+     * no records until then.
      *
      * @param game the game
      */
     @Override
-    public void attach(@NotNull Game game) {
+    public void attach(org.fogofwarlabs.sc4j.engine.game.@NotNull Game game) {
         Player[] gamePlayers = new Player[game.getPlayerCount()];
 
         for (int index = 0; index < gamePlayers.length; index++) {
@@ -190,9 +222,12 @@ public final class UnitSystem implements GameSystem, StateHashContributor {
         UnitPool pool = this.slotPool;
 
         if (pool != null) {
+            Game scrGame = game.getSystem(Game.SYSTEM_KEY);
+
             pool.bindSprites(game.getPool(Sprite.KIND));
             pool.bindSpriteEffects(game.getPool(SpriteEffect.KIND));
             pool.bindOrders(game.getPool(OrderPool.Order.KIND));
+            pool.bindComputerRecords((kind, poolIndex) -> getComputerRecord(scrGame, kind, poolIndex));
         }
     }
 
@@ -326,6 +361,58 @@ public final class UnitSystem implements GameSystem, StateHashContributor {
         if (creationContext != null) {
             hash.mix(creationContext.computeStateHash(0));
         }
+    }
+
+    /**
+     * Writes this part of the simulation state: whether the unit finder is created and its state ({@link UnitSpatialIndex#writeSnapshot}), whether
+     * the unit pool is initialized and its lists and creation tags ({@link UnitPool#writeSnapshot}), then whether the creation inputs of the
+     * current phase are established and their values ({@link UnitCreationContext#writeSnapshot}).
+     *
+     * @param writer the writer of the snapshot
+     */
+    @Override
+    public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        UnitSpatialIndex spatialIndex = this.unitSpatialIndex;
+
+        if (writer.writePresence(spatialIndex)) {
+            spatialIndex.writeSnapshot(writer);
+        }
+
+        UnitPool pool = this.unitPool;
+
+        if (writer.writePresence(pool)) {
+            pool.writeSnapshot(writer);
+        }
+
+        UnitCreationContext creationContext = this.unitCreationContext;
+
+        if (writer.writePresence(creationContext)) {
+            creationContext.writeSnapshot(writer);
+        }
+    }
+
+    /**
+     * Reads this part of the simulation state back, replacing the current values: the state of the unit finder and of the unit pool, which the game
+     * must have as the snapshot does, and the creation inputs of the current phase, which the snapshot decides.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the snapshot ends early or its values do not fit this part (another size, an unknown reference or a part one side lacks)
+     */
+    @Override
+    public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        UnitSpatialIndex spatialIndex = this.unitSpatialIndex;
+
+        if (reader.readPresence(spatialIndex, "unit finder")) {
+            spatialIndex.readSnapshot(reader);
+        }
+
+        UnitPool pool = this.unitPool;
+
+        if (reader.readPresence(pool, "unit pool")) {
+            pool.readSnapshot(reader);
+        }
+
+        this.unitCreationContext = reader.readBoolean() ? UnitCreationContext.readSnapshot(reader) : null;
     }
 
     private void contributeSpatialIndexHash(@NotNull StateHash hash) {

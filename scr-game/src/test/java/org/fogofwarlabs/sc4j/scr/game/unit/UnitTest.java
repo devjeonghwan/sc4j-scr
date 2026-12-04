@@ -8,6 +8,8 @@ import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.game.ai.ComputerUnitRecord;
+import org.fogofwarlabs.sc4j.scr.game.ai.ComputerUnitRecordScenario;
 import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMotionUtils;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
@@ -23,7 +25,8 @@ import java.util.Arrays;
 
 /**
  * Checks the engine fields of a unit, a unit in the game moved to no engine type, the order type of its primary order, unit direction vectors, the
- * rank increase byte and the narrowing, packing and reset ranges of the unit fields.
+ * rank increase byte, the narrowing, packing and reset ranges of the unit fields and the computer record a unit references in the record pools of
+ * its pool.
  */
 final class UnitTest {
     /**
@@ -87,6 +90,12 @@ final class UnitTest {
     private static final int PATTERN_ADDEND = 91;
     private static final int FILL_BYTE = 0xA5;
     private static final int FILL_WORD = 0xA5A5;
+    /**
+     * The pool index of the military record of the computer record tests, and the reference of a unit to it: the kind in the high WORD and the
+     * one-based index in the low WORD.
+     */
+    private static final int MILITARY_RECORD_INDEX = 5;
+    private static final int MILITARY_RECORD_REFERENCE = 0x40006;
 
     private static @NotNull Unit findUnitInGame(@NotNull Game game) {
         UnitPool pool = game.getUnitSystem().requireUnitPool();
@@ -438,5 +447,42 @@ final class UnitTest {
 
         Assertions.assertEquals(7, unit.getRankIncrease());
         Assertions.assertEquals(7, NativeUnitFields.readByte(unit, RANK_INCREASE_OFFSET));
+    }
+
+    @Test
+    void set_computer_record_should_store_the_reference_of_a_record_of_the_bound_record_pools() {
+        UnitPool pool = new UnitPool(1);
+        ComputerUnitRecord record = new ComputerUnitRecord(ComputerUnitRecord.KIND_MILITARY, MILITARY_RECORD_INDEX);
+
+        pool.bindComputerRecords(ComputerUnitRecordScenario.createRecordPools(record));
+
+        Unit unit = pool.getUnit(1);
+
+        unit.setComputerRecord(record);
+
+        Assertions.assertSame(record, unit.getComputerRecord());
+        Assertions.assertEquals(MILITARY_RECORD_REFERENCE, pool.getComputerRecords().get(1));
+
+        unit.setComputerRecord(null);
+
+        Assertions.assertNull(unit.getComputerRecord());
+        Assertions.assertEquals(0, pool.getComputerRecords().get(1));
+    }
+
+    @Test
+    void set_computer_record_should_refuse_a_record_outside_the_bound_record_pools() {
+        UnitPool pool = new UnitPool(1);
+        ComputerUnitRecord record = new ComputerUnitRecord(ComputerUnitRecord.KIND_MILITARY, MILITARY_RECORD_INDEX);
+        ComputerUnitRecord other = new ComputerUnitRecord(ComputerUnitRecord.KIND_MILITARY, MILITARY_RECORD_INDEX);
+        ComputerUnitRecord missing = new ComputerUnitRecord(ComputerUnitRecord.KIND_BUILDING, MILITARY_RECORD_INDEX);
+        Unit unit = pool.getUnit(1);
+
+        Assertions.assertThrows(IllegalStateException.class, () -> unit.setComputerRecord(record), "the pool is not bound to record pools");
+
+        pool.bindComputerRecords(ComputerUnitRecordScenario.createRecordPools(record));
+
+        Assertions.assertThrows(IllegalArgumentException.class, () -> unit.setComputerRecord(other), "another record of the same kind and index");
+        Assertions.assertThrows(IllegalArgumentException.class, () -> unit.setComputerRecord(missing), "a kind and index the pools lack");
+        Assertions.assertNull(unit.getComputerRecord());
     }
 }

@@ -40,15 +40,16 @@ import java.util.Objects;
  * Allocation, generation and recycling belong to the owning {@link UnitPool}, over the engine unit pool of the game ({@link UnitPoolLayout})
  * whose slots are the units: the slot index is the entity index ({@link #getIndex()}) and the generation is kept by the pool. The unit type, the
  * owner, the status and path collision flags, the vitals, the order, combat, status, build, movement and cargo state, the flingy motion, the spare
- * fields and the skin, the links to other units and to the sprites, sprite effects and orders of the game, the scalar fields of the native union
- * and the status timers are columns of that pool ({@link UnitPool#getColumns()}): the holders {@link UnitBaseState}, {@link UnitVitals},
- * {@link UnitOrderState}, {@link UnitCombatState}, {@link UnitStatusState}, {@link UnitBuildState}, {@link UnitMovementState},
- * {@link UnitCargoState}, {@link FlingyMotion}, {@link UnitSpareState}, {@link UnitLinks}, {@link UnitObjectLinks} and {@link UnitStatusTimers}
- * and the SC:R systems of the native union define them, and the local interface bytes (the alert mark and the local event bytes) are local
- * columns of the pool, which follow the local player ({@link UnitInterfaceState}). The accessors read and write the columns; a link to a unit
- * holds the slot index of the linked unit, so a unit links only units of its own pool, and a link to a sprite, sprite effect or order holds its
- * entity index in the pool of its kind the unit pool is bound to. The order type follows the primary order column ({@link #getOrderType()}).
- * The computer player's record of the unit is a field of the unit.
+ * fields and the skin, the links to other units and to the sprites, sprite effects and orders of the game, the computer player's record, the
+ * scalar fields of the native union and the status timers are columns of that pool ({@link UnitPool#getColumns()}): the holders
+ * {@link UnitBaseState}, {@link UnitVitals}, {@link UnitOrderState}, {@link UnitCombatState}, {@link UnitStatusState}, {@link UnitBuildState},
+ * {@link UnitMovementState}, {@link UnitCargoState}, {@link FlingyMotion}, {@link UnitSpareState}, {@link UnitLinks}, {@link UnitObjectLinks},
+ * {@link ComputerUnitRecord} and {@link UnitStatusTimers} and the SC:R systems of the native union define them, and the local interface bytes (the
+ * alert mark and the local event bytes) are local columns of the pool, which follow the local player ({@link UnitInterfaceState}). The accessors
+ * read and write the columns; a link to a unit holds the slot index of the linked unit, so a unit links only units of its own pool, a link to a
+ * sprite, sprite effect or order holds its entity index in the pool of its kind the unit pool is bound to, and the computer record holds its kind
+ * and index in the record pools the unit pool is bound to ({@link ComputerUnitRecord#encodeReference}). The order type follows the primary order
+ * column ({@link #getOrderType()}).
  */
 public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit implements FlingyEntity {
     /**
@@ -225,8 +226,6 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
 
     private final @NotNull UnitPool pool;
 
-    private @Nullable ComputerUnitRecord computerRecord;
-
     /**
      * Creates a {@link Unit} instance for one persistent slot of its pool.
      *
@@ -242,8 +241,6 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
         super(index);
 
         this.pool = pool;
-
-        this.computerRecord = null;
     }
 
     /**
@@ -1700,20 +1697,26 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
     }
 
     /**
+     * Returns the computer player's record of this unit, which the unit references by its kind and index ({@link ComputerUnitRecord#UNIT_COLUMN})
+     * in the record pools its pool is bound to.
+     *
      * @return the computer player's record of this unit, or {@code null} if no computer player tracks it
+     * @throws IllegalStateException     if the unit references a record and its pool is not bound to record pools
+     * @throws IndexOutOfBoundsException if the reference names no record of the pools
      */
     public @Nullable ComputerUnitRecord getComputerRecord() {
-        return this.computerRecord;
+        return this.pool.getComputerRecordLinkTargets().find(this.pool.getComputerRecords().get(this.getIndex()));
     }
 
     /**
      * Returns the computer player's record of a unit that must have one, such as a guard away from its post.
      *
      * @return the computer player's record of this unit
-     * @throws IllegalStateException if no computer player tracks the unit
+     * @throws IllegalStateException     if no computer player tracks the unit or its pool is not bound to record pools
+     * @throws IndexOutOfBoundsException if the reference names no record of the pools
      */
     public @NotNull ComputerUnitRecord requireComputerRecord() {
-        ComputerUnitRecord record = this.computerRecord;
+        ComputerUnitRecord record = this.getComputerRecord();
 
         if (record == null) {
             throw Exceptions.newIllegalStateException("Unit {0} has no computer record.", this.getIndex());
@@ -1723,12 +1726,14 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
     }
 
     /**
-     * Sets the computer player's record of this unit.
+     * Sets the computer player's record of this unit, a record of the record pools its pool is bound to.
      *
      * @param record the record, or {@code null}
+     * @throws IllegalStateException    if the record is not {@code null} and the pool of the unit is not bound to record pools
+     * @throws IllegalArgumentException if the record is not in the record pools the pool of the unit is bound to
      */
     public void setComputerRecord(@Nullable ComputerUnitRecord record) {
-        this.computerRecord = record;
+        this.pool.getComputerRecords().set(this.getIndex(), this.pool.getComputerRecordLinkTargets().referenceOf(record));
     }
 
     /**
@@ -3644,22 +3649,22 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
         hash = STATE_HASH_MULTIPLIER * hash + this.pool.getCarriedPowerups().get(this.getIndex());
         hash = STATE_HASH_MULTIPLIER * hash + this.pool.getPowerupCarriers().get(this.getIndex());
 
-        if (this.computerRecord != null) {
-            hash = this.computerRecord.computeStateHash(hash);
+        ComputerUnitRecord computerRecord = this.getComputerRecord();
+
+        if (computerRecord != null) {
+            hash = computerRecord.computeStateHash(hash);
         }
 
         return hash;
     }
 
     /**
-     * Zeroes the fields of the slot that are not unit pool columns, the computer record and the position, as a saved game's unit reader clears the
-     * whole unit array before it restores the saved units. {@link UnitPool#clear()} resets the unit pool columns of the slot to their defaults, so a
-     * cleared slot also has type, owner, status and path collision flags {@code 0}, no flingy motion, skin {@code 0}, no links to other units,
-     * sprites, sprite effects or orders, no path ({@code -1}) and no local interface bytes.
+     * Zeroes the field of the slot that is not a unit pool column, the position, as a saved game's unit reader clears the whole unit array before it
+     * restores the saved units. {@link UnitPool#clear()} resets the unit pool columns of the slot to their defaults, so a cleared slot also has
+     * type, owner, status and path collision flags {@code 0}, no flingy motion, skin {@code 0}, no links to other units, sprites, sprite effects or
+     * orders, no computer record, no path ({@code -1}) and no local interface bytes.
      */
     void clearStorage() {
-        this.computerRecord = null;
-
         this.setPosition(0, 0);
     }
 

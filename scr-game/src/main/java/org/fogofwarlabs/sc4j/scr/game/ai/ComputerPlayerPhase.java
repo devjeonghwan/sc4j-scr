@@ -47,7 +47,7 @@ import java.util.function.IntFunction;
  * The phase owns the per-player records, the region records, the script records, and the town, worker and building
  * pools.
  */
-public final class ComputerPlayerPhase {
+public final class ComputerPlayerPhase implements ComputerUnitRecordPools {
     /**
      * The size of the region count section of the computer-player part.
      */
@@ -624,19 +624,20 @@ public final class ComputerPlayerPhase {
     }
 
     /**
-     * Returns the computer unit record a saved unit references; a saved unit holds the kind in the high WORD and the
-     * one-based record index in the low WORD.
+     * Returns the record of a kind's pool.
      *
      * @param kind      the record kind ({@link ComputerUnitRecord#getKind()})
      * @param poolIndex the zero-based index in the kind's pool
      * @return the record
      * @throws IndexOutOfBoundsException if the kind has no such record
      */
+    @Override
     public @NotNull ComputerUnitRecord getUnitRecord(int kind, int poolIndex) {
         return switch (kind) {
+            case ComputerUnitRecord.KIND_GUARD, ComputerUnitRecord.KIND_MILITARY -> this.military.getRecord(kind, poolIndex);
             case ComputerUnitRecord.KIND_WORKER -> this.workerRecords[poolIndex];
             case ComputerUnitRecord.KIND_BUILDING -> this.buildingRecords[poolIndex];
-            default -> this.military.getRecord(kind, poolIndex);
+            default -> throw Exceptions.newIndexOutOfBoundsException("The computer unit records have no kind {0}.", kind);
         };
     }
 

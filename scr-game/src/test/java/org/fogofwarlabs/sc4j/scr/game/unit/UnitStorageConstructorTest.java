@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.DatTable;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.UnitsDat;
 import org.fogofwarlabs.sc4j.scr.game.ai.ComputerUnitRecord;
+import org.fogofwarlabs.sc4j.scr.game.ai.ComputerUnitRecordScenario;
 import org.fogofwarlabs.sc4j.scr.game.test.UnitTestUtils;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -162,13 +163,16 @@ final class UnitStorageConstructorTest {
         UnitPool pool = new UnitPool(TWO_POOL_CAPACITY);
         Unit unit = pool.getUnit(1);
         Unit cloaked = pool.getUnit(2);
+        ComputerUnitRecord record = new ComputerUnitRecord(ComputerUnitRecord.KIND_MILITARY, unit.getIndex());
+
+        pool.bindComputerRecords(ComputerUnitRecordScenario.createRecordPools(record));
 
         unit.setNextHitNearTargetIndex(RELEASED_NEAR_TARGET_INDEX);
         unit.setPreviousUnitType(ScrUnitIds.ZERG_DRONE);
         unit.setLocalEventBytes(RELEASED_LOCAL_EVENT_BYTES);
         unit.setPreviousCloakedUnit(cloaked);
         unit.setNextCloakedUnit(cloaked);
-        unit.setComputerRecord(new ComputerUnitRecord(ComputerUnitRecord.KIND_MILITARY, unit.getIndex()));
+        unit.setComputerRecord(record);
 
         UnitStorageConstructor.clearBeforeInnerInitialization(unit);
 

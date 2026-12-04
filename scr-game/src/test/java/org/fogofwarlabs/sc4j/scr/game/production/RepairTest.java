@@ -12,6 +12,7 @@ import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitGroupFlags;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTypeFlags;
 import org.fogofwarlabs.sc4j.scr.game.ai.ComputerRegionScenario;
 import org.fogofwarlabs.sc4j.scr.game.ai.ComputerUnitRecord;
+import org.fogofwarlabs.sc4j.scr.game.ai.ComputerUnitRecordScenario;
 import org.fogofwarlabs.sc4j.scr.game.order.OrderPool;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.presentation.CommandErrorEvents;
@@ -478,7 +479,7 @@ final class RepairTest {
             }
 
             if (worker.getComputerRecord() == null) {
-                worker.setComputerRecord(new ComputerUnitRecord(ComputerUnitRecord.KIND_GUARD, worker.getIndex()));
+                worker.setComputerRecord(ComputerUnitRecordScenario.takeFreeRecord(game.requireComputerPlayerPhase(), ComputerUnitRecord.KIND_GUARD));
             }
 
             target.setHitPoints(units.getHitPoints(target.getUnitId()) / DAMAGED_HIT_POINT_DIVISOR);

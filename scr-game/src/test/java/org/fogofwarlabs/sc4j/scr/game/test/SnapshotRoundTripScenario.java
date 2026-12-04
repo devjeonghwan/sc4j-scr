@@ -64,7 +64,7 @@ public final class SnapshotRoundTripScenario {
      * @return the created change
      */
     public static @NotNull Change copyFromLaterGame(@NotNull GameData gameData, @NotNull Function<Game, ? extends SnapshotContributor> part) {
-        return copyFromLaterGame(() -> RunningGameScenario.start(gameData), part);
+        return copyFromLaterGame(() -> startFromFirstSearch(gameData), part);
     }
 
     /**
@@ -99,7 +99,7 @@ public final class SnapshotRoundTripScenario {
      */
     public static void checkRoundTrip(@NotNull GameData gameData,
                                       @NotNull Function<Game, ? extends SnapshotContributor> part, @NotNull Change change) throws IOException {
-        checkRoundTrip(() -> RunningGameScenario.start(gameData), part, change);
+        checkRoundTrip(() -> startFromFirstSearch(gameData), part, change);
     }
 
     /**
@@ -166,6 +166,20 @@ public final class SnapshotRoundTripScenario {
 
             Assertions.assertEquals(computeStateHash(uncaptured), computeStateHash(captured), "frame " + frame + " after the capture");
         }
+    }
+
+    /**
+     * Starts the running game of {@link RunningGameScenario} with the unit finder search counter of the data at {@code 0}, as the first game of a
+     * process starts, so that two started games also hold equal query markers.
+     *
+     * @param gameData the installed game data, which must stay open while the runtime is used
+     * @return the started runtime
+     * @throws IOException if the replay cannot be read
+     */
+    private static @NotNull ReplayRuntime startFromFirstSearch(@NotNull GameData gameData) throws IOException {
+        gameData.getUnitFinderSearchCounter().setValue(0);
+
+        return RunningGameScenario.start(gameData);
     }
 
     /**
