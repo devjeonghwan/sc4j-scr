@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client.configuration;
 
 import org.fogofwarlabs.sc4j.manifest.settings.EngineSettings;
+import org.fogofwarlabs.sc4j.manifest.settings.SettingKey;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
 import org.fogofwarlabs.sc4j.scr.client.audio.SoundSettings;
@@ -10,12 +11,23 @@ import org.junit.jupiter.api.Test;
 
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
- * Verifies the defaults of the client's options: options at their defaults start the client with the values of a run without options.
+ * Verifies the client's options schema: options at their defaults start the client with the values of a run without options, and values
+ * outside an option are refused when they are set or read from the saved values.
  */
 final class ScrOptionsTest {
+    /**
+     * A frame rate limit above the options' range.
+     */
+    private static final int TOO_HIGH_FRAME_RATE_LIMIT = 5000;
+    /**
+     * A gamma above the options' range.
+     */
+    private static final int TOO_HIGH_GAMMA = 150;
+
     /**
      * Reads the values of the client options that the run's options set, by option name; the display's vertical sync and window mode are the
      * engine settings of the run and are left out.
@@ -36,7 +48,7 @@ final class ScrOptionsTest {
         values.put("graphics.shadowStacking", graphics.isShadowStacking());
         values.put("graphics.environmentEffects", graphics.isEnvironmentEffects());
         values.put("graphics.sdFilterMode", graphics.getSdFilterMode());
-        values.put(ScrOptions.ORIGINAL_ASPECT_RATIO, graphics.isOriginalAspectRatio());
+        values.put("graphics.originalAspectRatio", graphics.isOriginalAspectRatio());
         values.put("graphics.gamma", graphics.getGamma());
         values.put("graphics.hdSkin", options.getHdSkin());
         values.put("graphics.hdLighting", options.isHdLighting());
@@ -84,7 +96,6 @@ final class ScrOptionsTest {
         values.put("game.apmAlertColor", settings.isActionsPerMinuteAlertColorEnabled());
         values.put("game.apmAlertSound", settings.isActionsPerMinuteAlertSoundEnabled());
 
-        values.put("createGame", options.getCreateGame());
         values.put("logging.level", options.getLogLevel());
         values.put("logging.file", options.isLogFileEnabled());
         values.put("paths.data", options.getGameDirectory());
@@ -102,5 +113,29 @@ final class ScrOptionsTest {
         ClientOptions atDefaults = ClientLaunchScenario.createOptions(layout, store);
 
         Assertions.assertEquals(readClientValues(withoutOptions), readClientValues(atDefaults));
+    }
+
+    @Test
+    void options_refuse_a_value_that_does_not_fit() {
+        SettingValues options = OptionStore.createDefaults().getOptions();
+
+        Assertions.assertThrows(IllegalArgumentException.class, () -> options.set(ScrOptions.FRAME_RATE_LIMIT, TOO_HIGH_FRAME_RATE_LIMIT));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> options.set(ScrOptions.GAMMA, TOO_HIGH_GAMMA));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> options.set(ScrOptions.HD_SKIN, "hd"));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> options.set(SettingKey.of("graphics.smoothTurning", Integer.class), 1));
+        Assertions.assertEquals(0, options.getChangeCount(), "a refused value is not kept");
+    }
+
+    @Test
+    void options_refuse_invalid_saved_values() {
+        List<Map<String, Object>> invalid = List.of(Map.of("graphics.fpsLimit", 5000L), Map.of("audio.set", "hd"),
+                                                    Map.of("audio.musicVolume", 101L), Map.of("audio.sfxEnabled", 1L),
+                                                    Map.of("graphics.gamma", 150L), Map.of("graphics.smoothTurning", "no"),
+                                                    Map.of("paths.data", 3L), Map.of("paths.data", " "), Map.of("game.speed", "x3"),
+                                                    Map.of("input.hotkeys", Map.of("664", "q")));
+
+        for (Map<String, Object> saved : invalid) {
+            Assertions.assertThrows(SettingValuesException.class, () -> SettingValues.resolve(ScrOptions.SCHEMA, saved), saved.toString());
+        }
     }
 }

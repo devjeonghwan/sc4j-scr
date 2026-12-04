@@ -18,10 +18,13 @@ import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.DatTable;
+import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandCodecs;
+import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandIds;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.type.button.ButtonAction;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameExecutionScope;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameFrame;
+import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.presentation.LocalSelection;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayCommandExecutor;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
@@ -104,6 +107,11 @@ final class WorldInterfaceTest {
     private static final int PLACEMENT_HALF_DIVISOR = 2;
     private static final int SUPPLY_DEPOT_TYPE = 109;
     private static final byte PLACE_BUILDING_ORDER = 0x1e;
+    /**
+     * The packed alliances and the shared vision mask the alliance dialog sends: allied with player 2, vision shared with players 2 and 3.
+     */
+    private static final int PACKED_ALLIANCES = 0x0000_0010;
+    private static final int SHARED_VISION = 0x000C;
 
     /**
      * The last frame searched for a dying unit, and the frames both sessions are compared after the click.
@@ -650,6 +658,39 @@ final class WorldInterfaceTest {
             console.update(0, CommandCard.Perspective.PLAYER, true, GAME_SPEED_SETTING, REPLAY_SPEED);
             Assertions.assertSame(worker, world.getSelectedUnit(0));
             Assertions.assertEquals(COMMAND_CENTER, world.getSelectedUnit(1).getUnitId());
+        }
+    }
+
+    @Test
+    void alliance_and_speed_choices_send_their_command_types() throws IOException {
+        try (ClientSession session = startAtInteractionFrame()) {
+            Game game = session.getGame();
+            ConsoleModel console = new ConsoleModel(new ScrGameView(game), new ScrPresentation(game));
+
+            console.setOwnLocalSelection(0);
+            console.update(0, CommandCard.Perspective.PLAYER, false, GAME_SPEED_SETTING, REPLAY_SPEED);
+
+            RecordingCommandSink sink = new RecordingCommandSink();
+            WorldInterface world = new WorldInterface(console, sink, sink.getCommandTypes(), true, () -> CLOCK_TIME);
+
+            world.submitAlliances(PACKED_ALLIANCES, SHARED_VISION);
+            world.submitGameSpeed(GameSpeed.FASTEST);
+
+            List<RecordingCommandSink.Command> commands = sink.getCommands();
+
+            Assertions.assertEquals(List.of(ReplayCommandIds.ALLIANCE, ReplayCommandIds.VISION, ReplayCommandIds.GAME_SPEED),
+                                    commands.stream().map(RecordingCommandSink.Command::getOpcode).toList());
+            Assertions.assertArrayEquals(ReplayCommandCodecs.encodeValue(ReplayCommandIds.ALLIANCE, PACKED_ALLIANCES), commands.get(0).getPayload());
+            Assertions.assertArrayEquals(ReplayCommandCodecs.encodeValue(ReplayCommandIds.VISION, SHARED_VISION), commands.get(1).getPayload());
+            Assertions.assertArrayEquals(ReplayCommandCodecs.encodeValue(ReplayCommandIds.GAME_SPEED, GameSpeed.FASTEST),
+                                         commands.get(2).getPayload());
+            Assertions.assertThrows(IllegalArgumentException.class, () -> world.submitGameSpeed(GameSpeed.FASTEST + 1));
+
+            CommandSink viewerSink = new EncodedCommandSink((player, opcode, payload) -> Assertions.fail("the viewer sends no command"));
+            WorldInterface viewer = new WorldInterface(console, viewerSink, new ReplayCommandExecutor().getCommandTypes(), false, () -> CLOCK_TIME);
+
+            viewer.submitAlliances(PACKED_ALLIANCES, SHARED_VISION);
+            viewer.submitGameSpeed(GameSpeed.FASTEST);
         }
     }
 

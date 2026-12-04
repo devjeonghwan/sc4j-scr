@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.data.resource;
 
 import org.fogofwarlabs.sc4j.engine.resource.ResourceKey;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.AssetResolver;
+import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -104,6 +105,11 @@ public final class ScrResourceKeys {
      */
     private static final @NotNull String IMAGE_FILE_FOLDER = "unit/";
     /**
+     * The folder of the tileset files and the extension of a tileset's palette file.
+     */
+    private static final @NotNull String TILESET_FOLDER = "tileset/";
+    private static final @NotNull String PALETTE_EXTENSION = ".wpe";
+    /**
      * The folder separator of a native path that an asset key and an image file path replace with {@link ResourceKey#SEGMENT_SEPARATOR}.
      */
     private static final char WINDOWS_SEPARATOR = '\\';
@@ -146,6 +152,17 @@ public final class ScrResourceKeys {
      */
     public static @NotNull ResourceKey ofPalette(@NotNull String path) {
         return ResourceKey.of(PALETTE_PREFIX + path);
+    }
+
+    /**
+     * Creates the key of the {@code .wpe} palette of a tileset, {@code tileset/<name>.wpe}.
+     *
+     * @param tileset the tileset index from {@code 0} through {@code 7}
+     * @return the key
+     * @throws IllegalArgumentException if the tileset index is unsupported
+     */
+    public static @NotNull ResourceKey ofTilesetPalette(int tileset) {
+        return ofPalette(TILESET_FOLDER + TerrainTileset.getTilesetName(tileset) + PALETTE_EXTENSION);
     }
 
     /**

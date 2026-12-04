@@ -16,10 +16,13 @@ import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.core.test.TestResultUtils;
+import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqArchive;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandIds;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
+import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
+import org.fogofwarlabs.sc4j.scr.data.resource.ScrSoundFiles;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrSoundTypeView;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameExecutionScope;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTechnology;
@@ -432,11 +435,12 @@ final class ClientSoundPlaybackTest {
      * availability) and every device decision of the playback; the device decisions of a loop follow its events.
      *
      * @param gameData the game data
+     * @param files    the installed sound files
      * @param replay   the replay, a {@link GameTestResources} name
      * @return the trace
      * @throws IOException if the replay cannot be read
      */
-    private static @NotNull String recordTrace(@NotNull GameData gameData, @NotNull String replay) throws IOException {
+    private static @NotNull String recordTrace(@NotNull GameData gameData, @NotNull ScrSoundFiles files, @NotNull String replay) throws IOException {
         ReplayFile replayFile = ReplayFile.parse(Files.readAllBytes(GameTestResources.getPath(replay)));
         byte[] mapContents = replayFile.getMapData();
 
@@ -471,7 +475,7 @@ final class ClientSoundPlaybackTest {
 
         // The traces record the gains of the playback itself, so the sound effects bus stays at full gain.
         try (AudioMixer mixer = new AudioMixer(device);
-             ClientSoundPlayback playback = new ClientSoundPlayback(decoder, FixedVolume.createFullAudio(mixer, decoder))) {
+             ClientSoundPlayback playback = new ClientSoundPlayback(decoder, files, FixedVolume.createFullAudio(mixer, decoder))) {
             ScrSoundEffectListener listener = listenToSounds(runtime, playback, camera);
             TickEffects effects = runtime.getSimulation().getEffects();
 
@@ -530,10 +534,13 @@ final class ClientSoundPlaybackTest {
     void replay_sound_decisions_match_recorded_traces() throws IOException, NoSuchAlgorithmException {
         List<String> digests = new ArrayList<>();
 
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath());
+             GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+            ScrSoundFiles files = new ScrSoundFiles(ScrResourceProvider.borrow(storage));
+
             for (int index = 0; index < TRACE_REPLAYS.size(); index++) {
                 String replay = TRACE_REPLAYS.get(index);
-                String trace = recordTrace(gameData, replay);
+                String trace = recordTrace(gameData, files, replay);
                 byte[] contents = trace.getBytes(StandardCharsets.UTF_8);
                 String name = Path.of(replay).getFileName().toString();
                 Path result = TestResultUtils.getResultPath(TRACE_FILE_PREFIX + name + TRACE_FILE_SUFFIX);
@@ -557,8 +564,10 @@ final class ClientSoundPlaybackTest {
 
         ChkFile map = ChkFile.parseTolerant(mapContents);
 
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath());
-             ClientSoundPlayback playback = new ClientSoundPlayback(new LwjglPlatform(VideoDecoder.NONE).getSoundDecoder(), null)) {
+        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath());
+             GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath());
+             ClientSoundPlayback playback = new ClientSoundPlayback(new LwjglPlatform(VideoDecoder.NONE).getSoundDecoder(),
+                                                                    new ScrSoundFiles(ScrResourceProvider.borrow(storage)), null)) {
             ReplayRuntime runtime = new ReplayRuntime(replayFile,
                                                       map,
                                                       gameData,
@@ -627,7 +636,8 @@ final class ClientSoundPlaybackTest {
 
         byte[] mapData = MpqArchive.open(mapPath).readFile(SCENARIO_FILE);
 
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath());
+             GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
             MeleeGameSetup setup = new MeleeGameSetup(mapData, PLAYER_NAME, ScrRaceIds.TERRAN, 0, new int[]{ScrRaceIds.ZERG}, FASTEST_SPEED);
             LiveGame game = new LiveGame(setup, GAME_SEED);
             ChkFile map = ChkFile.parseTolerant(mapData);
@@ -647,7 +657,9 @@ final class ClientSoundPlaybackTest {
             List<int[]> heard = new ArrayList<>();
             ClientCamera camera = new ClientCamera(map.getWidth() * TILE_SIZE, map.getHeight() * TILE_SIZE);
 
-            try (ClientSoundPlayback playback = new ClientSoundPlayback(new LwjglPlatform(VideoDecoder.NONE).getSoundDecoder(), null)) {
+            ScrSoundFiles files = new ScrSoundFiles(ScrResourceProvider.borrow(storage));
+
+            try (ClientSoundPlayback playback = new ClientSoundPlayback(new LwjglPlatform(VideoDecoder.NONE).getSoundDecoder(), files, null)) {
                 TickEffects effects = live.getSimulation().getEffects();
 
                 listenToSounds(live, playback, camera);

@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.engine.client.render.Texture;
 import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
 import org.fogofwarlabs.sc4j.engine.client.video.VideoStream;
+import org.fogofwarlabs.sc4j.scr.client.configuration.ScrOptions;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueCanvas;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueContext;
 import org.fogofwarlabs.sc4j.scr.client.glue.GluePalette;
@@ -84,10 +85,6 @@ public final class EstablishingShotScreen extends GlueScreen {
      */
     private static final char BACKSLASH = '\\';
     private static final char SLASH = '/';
-    /**
-     * The options' Original 1998 Campaign ({@code originalCampaign}).
-     */
-    private static final @NotNull String ORIGINAL_CAMPAIGN = "audio.originalCampaign";
 
     /**
      * The key of this screen's video frame texture in the canvas's dynamic textures.
@@ -185,7 +182,7 @@ public final class EstablishingShotScreen extends GlueScreen {
 
         // Prefer the HD script only when HD graphics are enabled and the original campaign option is disabled.
         boolean highDefinition = canvas.isHighDefinition() &&
-                                 !(glueContext.getSettings().getOption(ORIGINAL_CAMPAIGN) instanceof Boolean original && original);
+                                 !Boolean.TRUE.equals(glueContext.getSettings().findOption(ScrOptions.ORIGINAL_CAMPAIGN));
 
         for (String candidate : highDefinition ? new String[]{name + HD_SUFFIX, name} : new String[]{name}) {
             try {

@@ -6,13 +6,16 @@ import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.manifest.settings.BooleanSetting;
 import org.fogofwarlabs.sc4j.manifest.settings.DecimalPair;
 import org.fogofwarlabs.sc4j.manifest.settings.DecimalSetting;
+import org.fogofwarlabs.sc4j.manifest.settings.EngineSettings;
 import org.fogofwarlabs.sc4j.manifest.settings.IntegerPair;
 import org.fogofwarlabs.sc4j.manifest.settings.IntegerSetting;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition;
+import org.fogofwarlabs.sc4j.manifest.settings.SettingKey;
 import org.fogofwarlabs.sc4j.manifest.settings.StringSetting;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.fogofwarlabs.sc4j.scr.client.ReplayPlayback;
 import org.fogofwarlabs.sc4j.scr.client.audio.SoundSettings;
+import org.fogofwarlabs.sc4j.scr.client.ui.input.HotkeyBindingsUtils;
 import org.fogofwarlabs.sc4j.scr.client.ui.input.HotkeyProfile;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.SoundPathResolver;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
@@ -21,8 +24,10 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.*;
+import java.util.function.BiConsumer;
 
 /**
  * Holds the client's launch options ({@link ScrLaunchOptions}) over the run's options and engine display settings, and checks the rules between
@@ -67,6 +72,11 @@ public final class ClientOptions {
     private static final @NotNull String DEFAULT_MELEE_RACE = "terran";
     private static final @NotNull String DEFAULT_MELEE_COMPUTERS = "";
     private static final @NotNull String DEFAULT_PLAYER_NAME = "Player";
+
+    /**
+     * The options the client applies while it runs, by key.
+     */
+    private static final @NotNull Map<SettingKey<?>, LiveOption<?>> LIVE_OPTIONS = createLiveOptions();
 
     /**
      * A single-player game against computer players ({@code --melee}), with the map's own settings ({@code --ums}),
@@ -184,9 +194,46 @@ public final class ClientOptions {
     }
 
     /**
+     * An option the client applies while it runs: its key and the live value it sets.
+     *
+     * @param <T> the Java type of the value
+     */
+    private static final class LiveOption<T> {
+        private final @NotNull SettingKey<T> key;
+        private final @NotNull BiConsumer<ClientOptions, T> target;
+
+        /**
+         * Creates a {@link LiveOption} instance.
+         *
+         * @param key    the key of the option
+         * @param target sets the live value of a client to a value of the option
+         */
+        private LiveOption(@NotNull SettingKey<T> key, @NotNull BiConsumer<ClientOptions, T> target) {
+            this.key    = key;
+            this.target = target;
+        }
+
+        /**
+         * Sets the live value of a client to the option's value; an option without a value leaves it as it is.
+         *
+         * @param client the client
+         * @param values the run's options
+         */
+        private void apply(@NotNull ClientOptions client, @NotNull SettingValues values) {
+            T value = values.find(this.key);
+
+            if (value != null) {
+                this.target.accept(client, value);
+            }
+        }
+    }
+
+    /**
      * Creates a {@link ClientOptions} instance from the values of the launch options ({@link ScrLaunchOptions#SCHEMA}) and the replay of the
      * launch request: the run's options and engine display settings first, then the launch options given, with relative paths and the client
-     * folders below a given root. A hidden run and {@code --help} read nothing of the run and keep nothing the menus choose.
+     * folders below a given root. A hidden run, {@code --help}, a client without a run and a run whose options are ignored (a data folder that is
+     * not a path) start from the defaults of the options and keep the menus' choices for the run only. The created instance applies the options
+     * the menus change later to its live values.
      *
      * @param launchOptions the values of the launch options, of {@link ScrLaunchOptions#SCHEMA}
      * @param replay        the replay of the launch request, or {@code null} for none
@@ -206,7 +253,6 @@ public final class ClientOptions {
 
         String data = launchOptions.find(ScrLaunchOptions.DATA.getKey());
         InstallLayout.DataDirectory dataDirectory = data == null ? null : new InstallLayout.DataDirectory(layout.resolveUserPath(Path.of(data)), "--data");
-        String dataDirectorySetting = null;
         Path replayPath = replay == null ? null : layout.resolveUserPath(replay);
         String screenshot = launchOptions.find(ScrLaunchOptions.SCREENSHOT.getKey());
         Path screenshotPath = screenshot == null ? null : layout.resolveUserPath(Path.of(screenshot));
@@ -218,7 +264,6 @@ public final class ClientOptions {
         int imageAnimation = readInteger(launchOptions, ScrLaunchOptions.IMAGE_ANIMATION, -1);
         int imageSteps = readInteger(launchOptions, ScrLaunchOptions.IMAGE_STEPS, 0);
         boolean inspectMap = isSet(launchOptions, ScrLaunchOptions.INSPECT_MAP);
-        boolean noGrab = readFlag(launchOptions, ScrLaunchOptions.NO_GRAB, !DEFAULT_MOUSE_CONFINE);
         boolean mapCompatibility = readFlag(launchOptions, ScrLaunchOptions.MAP_COMPATIBILITY, DEFAULT_MAP_COMPATIBILITY);
 
         boolean playRequested = isSet(launchOptions, ScrLaunchOptions.PLAY);
@@ -343,151 +388,72 @@ public final class ClientOptions {
             throw Exceptions.newIllegalArgumentException("--pointer requires --replay, --melee, --ums or --campaign.");
         }
 
-        String hotkeyProfile = HotkeyProfile.DEVICE;
-        Map<Integer, Integer> hotkeys = new HashMap<>();
+        // The run's options first, then only the launch options actually given. A hidden run and --help start from the defaults and keep the
+        // menus' choices for this run only.
+        OptionStore store = hidden || help || run == null ? OptionStore.createDefaults() : run;
+        SettingValues values = store.getOptions();
         boolean extendedUnitLimits = DEFAULT_EXTENDED_UNIT_LIMITS;
         boolean customHotkeys = DEFAULT_CUSTOM_HOTKEYS;
-        int gameSpeed = DEFAULT_GAME_SPEED;
-        Map<String, Object> createGame = Map.of();
-        Boolean logFile = null;
+        boolean logFile = !hidden && DEFAULT_LOG_FILE;
+        String dataFolder = null;
 
-        GraphicsSettings graphics = new GraphicsSettings();
-        SoundSettings sound = new SoundSettings();
-        InterfaceSettings interfaceSettings = new InterfaceSettings();
-
-        // A hidden run opens no tips at a mission start unless its options ask for them, as it writes no log file unless asked.
+        // A hidden run opens no tips at a mission start and writes no log file.
         if (hidden) {
-            interfaceSettings.setTipsShown(false);
+            values.set(ScrOptions.SHOW_TIPS, false);
+            values.set(ScrOptions.LOG_FILE, false);
         }
 
-        // The run's options and engine display settings first (visible windows only), then only the launch options actually given.
-        OptionStore store = hidden || help ? null : run;
+        try {
+            // The data folder is checked before any option is used: a folder that is not a path ignores all options.
+            dataFolder = readDataFolder(values);
 
-        if (store != null) {
-            graphics.setVsync(OptionStore.readVsync(store.getEngineSettings()));
-            graphics.setWindowMode(OptionStore.readWindowMode(store.getEngineSettings()));
-
-            try {
-                ClientSettings settings = ClientSettings.load(store.getOptions());
-
-                settings.applyTo(graphics);
-                settings.applyTo(sound);
-                settings.applyTo(interfaceSettings);
-
-                if (settings.hasRenderer() && !isGiven(launchOptions, ScrLaunchOptions.RENDERER)) {
-                    sceneQuality = settings.getRendererQuality();
-                }
-
-                if (settings.hasHdSkin() && !isGiven(launchOptions, ScrLaunchOptions.HD_SKIN)) {
-                    hdSkin = settings.getHdSkin();
-                }
-
-                if (settings.getHdLighting() != null && !isGiven(launchOptions, ScrLaunchOptions.HD_LIGHTING)) {
-                    hdLighting = settings.getHdLighting();
-                }
-
-                if (settings.getAudioSet() != null && !isGiven(launchOptions, ScrLaunchOptions.AUDIO)) {
-                    audioSet = settings.getAudioSet();
-                }
-
-                if (settings.getExtendedUnitLimits() != null) {
-                    extendedUnitLimits = settings.getExtendedUnitLimits();
-                }
-
-                if (settings.getCustomHotkeys() != null) {
-                    customHotkeys = settings.getCustomHotkeys();
-                }
-
-                if (settings.getGameSpeed() != null) {
-                    gameSpeed = settings.getGameSpeed();
-                }
-
-                createGame = settings.getCreateGame();
-
-                if (settings.getMouseConfine() != null && !isGiven(launchOptions, ScrLaunchOptions.NO_GRAB)) {
-                    noGrab = !settings.getMouseConfine();
-                }
-
-                if (settings.getMapCompatibility() != null && !isGiven(launchOptions, ScrLaunchOptions.MAP_COMPATIBILITY)) {
-                    mapCompatibility = settings.getMapCompatibility();
-                }
-
-                if (settings.getHotkeyProfile() != null) {
-                    hotkeyProfile = settings.getHotkeyProfile();
-                }
-
-                hotkeys.putAll(settings.getHotkeys());
-
-                if (settings.getSpeedIndex() != null && !isGiven(launchOptions, ScrLaunchOptions.SPEED)) {
-                    speedIndex = settings.getSpeedIndex();
-                }
-
-                if (settings.getLocale() != null && !isGiven(launchOptions, ScrLaunchOptions.LOCALE)) {
-                    locale = settings.getLocale();
-                }
-
-                if (settings.getLogLevel() != null && !isGiven(launchOptions, ScrLaunchOptions.LOG_LEVEL)) {
-                    logLevel = settings.getLogLevel();
-                }
-
-                if (settings.getLogFile() != null) {
-                    logFile = settings.getLogFile();
-                }
-
-                dataDirectorySetting = settings.getDataDirectory();
-
-            } catch (RuntimeException exception) {
-                LOGGER.warning("OPTIONS IGNORED: {0}", exception.getMessage());
+            if (!isGiven(launchOptions, ScrLaunchOptions.RENDERER)) {
+                sceneQuality = values.get(ScrOptions.RENDERER).getQuality();
             }
-        }
 
-        // A window size on the command line and the hidden runs keep a window.
-        if (hidden || window != null) {
-            graphics.setWindowMode(GraphicsSettings.WINDOWED);
-        }
+            if (!isGiven(launchOptions, ScrLaunchOptions.HD_SKIN)) {
+                hdSkin = ClientValuesUtils.parseHdSkin(ScrOptions.HD_SKIN.getName(), values.get(ScrOptions.HD_SKIN));
+            }
 
-        GraphicsSettings.Vsync requestedVsync = launchOptions.find(ScrLaunchOptions.VSYNC.getKey());
-        Boolean requestedSmoothTurning = launchOptions.find(ScrLaunchOptions.SMOOTH_TURNING.getKey());
-        Boolean requestedShadowStacking = launchOptions.find(ScrLaunchOptions.SHADOW_STACKING.getKey());
-        Boolean requestedEnvironmentEffects = launchOptions.find(ScrLaunchOptions.ENVIRONMENT_EFFECTS.getKey());
-        Integer requestedSdFilterMode = launchOptions.find(ScrLaunchOptions.SD_FILTER.getKey());
-        Boolean requestedOriginalAspectRatio = launchOptions.find(ScrLaunchOptions.ORIGINAL_ASPECT_RATIO.getKey());
-        Integer requestedGamma = launchOptions.find(ScrLaunchOptions.GAMMA.getKey());
-        Integer requestedFrameRateLimit = launchOptions.find(ScrLaunchOptions.MAXIMUM_FPS.getKey());
+            if (!isGiven(launchOptions, ScrLaunchOptions.HD_LIGHTING)) {
+                hdLighting = values.get(ScrOptions.HD_LIGHTING);
+            }
 
-        if (requestedSmoothTurning != null) {
-            graphics.setSmoothTurning(requestedSmoothTurning);
-        }
+            if (!isGiven(launchOptions, ScrLaunchOptions.AUDIO)) {
+                audioSet = values.get(ScrOptions.AUDIO_SET);
+            }
 
-        if (requestedShadowStacking != null) {
-            graphics.setShadowStacking(requestedShadowStacking);
-        }
+            if (!isGiven(launchOptions, ScrLaunchOptions.MAP_COMPATIBILITY)) {
+                mapCompatibility = values.get(ScrOptions.MAP_COMPATIBILITY);
+            }
 
-        if (requestedEnvironmentEffects != null) {
-            graphics.setEnvironmentEffects(requestedEnvironmentEffects);
-        }
+            if (!isGiven(launchOptions, ScrLaunchOptions.SPEED)) {
+                speedIndex = ReplayPlayback.parseSpeed(values.get(ScrOptions.REPLAY_SPEED));
+            }
 
-        if (requestedSdFilterMode != null) {
-            graphics.setSdFilterMode(requestedSdFilterMode);
-        }
+            String savedLocale = values.find(ScrOptions.LOCALE);
 
-        if (requestedOriginalAspectRatio != null) {
-            graphics.setOriginalAspectRatio(requestedOriginalAspectRatio);
-        }
+            if (savedLocale != null && !isGiven(launchOptions, ScrLaunchOptions.LOCALE)) {
+                locale = savedLocale;
+            }
 
-        if (requestedGamma != null) {
-            graphics.setGamma(requestedGamma);
+            if (!isGiven(launchOptions, ScrLaunchOptions.LOG_LEVEL)) {
+                logLevel = values.get(ScrOptions.LOG_LEVEL);
+            }
+
+            extendedUnitLimits = values.get(ScrOptions.EXTENDED_UNIT_LIMITS);
+            customHotkeys      = values.get(ScrOptions.CUSTOM_HOTKEYS);
+            logFile            = values.get(ScrOptions.LOG_FILE);
+        } catch (RuntimeException exception) {
+            LOGGER.warning("OPTIONS IGNORED: {0}", exception.getMessage());
+
+            // The client runs with the defaults, which the menus show and keep for this run only.
+            store  = OptionStore.createDefaults(store.getEngineSettings());
+            values = store.getOptions();
         }
 
         if (dataDirectory == null) {
-            dataDirectory = layout.resolveDataDirectory(dataDirectorySetting);
-        }
-
-        String hdConsole = launchOptions.find(ScrLaunchOptions.HD_CONSOLE.getKey());
-
-        // --hd-console overrides the options' Mini-Map Position (consoleSplit: the wide layout is the split one).
-        if (hdConsole != null) {
-            interfaceSettings.setConsoleSplit(!HD_CONSOLE_CENTERED.equals(hdConsole));
+            dataDirectory = layout.resolveDataDirectory(dataFolder);
         }
 
         Melee meleeGame = meleeMap == null ? null : new Melee(meleeMap, campaign, ums != null,
@@ -521,33 +487,103 @@ public final class ClientOptions {
                                                   windowWidth, windowHeight,
                                                   locale,
                                                   commands,
-                                                  meleeGame);
+                                                  meleeGame,
+                                                  store);
 
         created.contentScale       = contentScale;
-        created.noGrab             = noGrab;
         created.mapCompatibility   = mapCompatibility;
-        created.hotkeyProfile      = hotkeyProfile;
-        created.hotkeys            = Map.copyOf(hotkeys);
         created.audioSet           = audioSet;
         created.extendedUnitLimits = extendedUnitLimits;
         created.customHotkeys      = customHotkeys;
-        created.gameSpeed          = gameSpeed;
-        created.createGame         = Map.copyOf(createGame);
-        // The menus' choices are kept in the run; not in hidden runs and for --help.
-        created.optionStore = store;
 
-        created.graphics               = graphics;
-        created.vsyncOverride          = requestedVsync;
-        created.frameRateLimitOverride = requestedFrameRateLimit;
-        created.sound                  = sound;
-        created.interfaceSettings      = interfaceSettings;
+        created.vsyncOverride          = launchOptions.find(ScrLaunchOptions.VSYNC.getKey());
+        created.frameRateLimitOverride = launchOptions.find(ScrLaunchOptions.MAXIMUM_FPS.getKey());
 
         created.logLevel = logLevel;
-        created.logFile  = logFile != null ? logFile : !hidden && DEFAULT_LOG_FILE;
+        created.logFile  = logFile;
+
+        // The live values: the run's display settings and options first, then only the launch options actually given.
+        created.graphics.setVsync(store.getVsync());
+        created.graphics.setWindowMode(store.getWindowMode());
+
+        for (LiveOption<?> option : LIVE_OPTIONS.values()) {
+            option.apply(created, values);
+        }
+
+        created.applyLaunchOptions(launchOptions, hidden || window != null);
+
+        // The menus' later choices apply as they are kept.
+        values.addListener(created::applyOption);
+        store.getEngineSettings().addListener(created::applyOption);
 
         return created;
     }
 
+
+    /**
+     * Creates the options the client applies while it runs: the graphics, sound and interface values, the mouse confinement, the hotkeys and
+     * the game speed.
+     *
+     * @return the options by key
+     */
+    private static @NotNull Map<SettingKey<?>, LiveOption<?>> createLiveOptions() {
+        List<LiveOption<?>> options = List.of(
+                new LiveOption<>(ScrOptions.FRAME_RATE_LIMIT_ENABLED, (client, value) -> client.graphics.setFrameRateLimitEnabled(value)),
+                new LiveOption<>(ScrOptions.FRAME_RATE_LIMIT, (client, value) -> client.graphics.setFrameRateLimit(value)),
+                new LiveOption<>(ScrOptions.SMOOTH_TURNING, (client, value) -> client.graphics.setSmoothTurning(value)),
+                new LiveOption<>(ScrOptions.SHADOW_STACKING, (client, value) -> client.graphics.setShadowStacking(value)),
+                new LiveOption<>(ScrOptions.ENVIRONMENT_EFFECTS, (client, value) -> client.graphics.setEnvironmentEffects(value)),
+                new LiveOption<>(ScrOptions.SD_FILTER_MODE, (client, value) -> client.graphics.setSdFilterMode(value)),
+                new LiveOption<>(ScrOptions.ORIGINAL_ASPECT_RATIO, (client, value) -> client.graphics.setOriginalAspectRatio(value)),
+                new LiveOption<>(ScrOptions.GAMMA, (client, value) -> client.graphics.setGamma(value)),
+                new LiveOption<>(ScrOptions.MUSIC_VOLUME, (client, value) -> client.sound.setMusicVolume(value)),
+                new LiveOption<>(ScrOptions.MUSIC_ENABLED, (client, value) -> client.sound.setMusicEnabled(value)),
+                new LiveOption<>(ScrOptions.SOUND_EFFECTS_VOLUME, (client, value) -> client.sound.setSoundEffectsVolume(value)),
+                new LiveOption<>(ScrOptions.SOUND_EFFECTS_ENABLED, (client, value) -> client.sound.setSoundEffectsEnabled(value)),
+                new LiveOption<>(ScrOptions.UNIT_SPEECH, (client, value) -> client.sound.setUnitSpeech(value)),
+                new LiveOption<>(ScrOptions.UNIT_ACKNOWLEDGMENTS, (client, value) -> client.sound.setUnitAcknowledgments(value)),
+                new LiveOption<>(ScrOptions.BUILDING_SOUNDS, (client, value) -> client.sound.setBuildingSounds(value)),
+                new LiveOption<>(ScrOptions.SOUND_IN_BACKGROUND, (client, value) -> client.sound.setSoundInBackground(value)),
+                new LiveOption<>(ScrOptions.GAME_SUBTITLES, (client, value) -> client.sound.setGameSubtitles(value)),
+                new LiveOption<>(ScrOptions.CINEMATIC_SUBTITLES, (client, value) -> client.sound.setCinematicSubtitles(value)),
+                new LiveOption<>(ScrOptions.ORIGINAL_UNIT_VOICES, (client, value) -> client.sound.setOriginalUnitVoices(value)),
+                new LiveOption<>(ScrOptions.ORIGINAL_CAMPAIGN, (client, value) -> client.sound.setOriginalCampaign(value)),
+                new LiveOption<>(ScrOptions.MOUSE_CONFINE, (client, value) -> client.noGrab = !value),
+                new LiveOption<>(ScrOptions.MOUSE_SENSITIVITY_ENABLED, (client, value) -> client.interfaceSettings.setMouseSensitivityEnabled(value)),
+                new LiveOption<>(ScrOptions.MOUSE_SENSITIVITY, (client, value) -> client.interfaceSettings.setMouseSensitivity(value)),
+                new LiveOption<>(ScrOptions.MOUSE_SCALING, (client, value) -> client.interfaceSettings.setMouseScaling(value)),
+                new LiveOption<>(ScrOptions.HARDWARE_CURSOR, (client, value) -> client.interfaceSettings.setHardwareCursor(value)),
+                new LiveOption<>(ScrOptions.KEY_SCROLL, (client, value) -> client.interfaceSettings.setKeyScroll(value)),
+                new LiveOption<>(ScrOptions.MOUSE_SCROLL, (client, value) -> client.interfaceSettings.setMouseScroll(value)),
+                new LiveOption<>(ScrOptions.HOTKEY_PROFILE, (client, value) -> client.hotkeyProfile = toHotkeyProfile(value)),
+                new LiveOption<>(ScrOptions.HOTKEYS, (client, value) -> client.hotkeys = Map.copyOf(HotkeyBindingsUtils.fromBindings(value))),
+                new LiveOption<>(ScrOptions.GAME_SPEED, (client, value) -> client.gameSpeed = value),
+                new LiveOption<>(ScrOptions.SHOW_FRAME_RATE, (client, value) -> client.interfaceSettings.setFrameRateShown(value)),
+                new LiveOption<>(ScrOptions.SHOW_TURN_RATE, (client, value) -> client.interfaceSettings.setTurnRateShown(value)),
+                new LiveOption<>(ScrOptions.GAME_TIMER, (client, value) -> client.interfaceSettings.setGameTimer(value)),
+                new LiveOption<>(ScrOptions.TIP_NUMBER, (client, value) -> client.interfaceSettings.setTipNumber(value)),
+                new LiveOption<>(ScrOptions.SHOW_TIPS, (client, value) -> client.interfaceSettings.setTipsShown(value)),
+                new LiveOption<>(ScrOptions.COLOR_CYCLING, (client, value) -> client.interfaceSettings.setColorCycling(value)),
+                new LiveOption<>(ScrOptions.UNIT_PORTRAITS, (client, value) -> client.interfaceSettings.setUnitPortraits(value)),
+                new LiveOption<>(ScrOptions.CONSOLE_SPLIT, (client, value) -> client.interfaceSettings.setConsoleSplit(value)),
+                new LiveOption<>(ScrOptions.SHOW_ACTIONS_PER_MINUTE, (client, value) -> client.interfaceSettings.setActionsPerMinuteShown(value)),
+                new LiveOption<>(ScrOptions.ACTIONS_PER_MINUTE_ALERT,
+                                 (client, value) -> client.interfaceSettings.setActionsPerMinuteAlertEnabled(value)),
+                new LiveOption<>(ScrOptions.ACTIONS_PER_MINUTE_ALERT_THRESHOLD,
+                                 (client, value) -> client.interfaceSettings.setActionsPerMinuteAlertThreshold(value)),
+                new LiveOption<>(ScrOptions.ACTIONS_PER_MINUTE_ALERT_COLOR,
+                                 (client, value) -> client.interfaceSettings.setActionsPerMinuteAlertColorEnabled(value)),
+                new LiveOption<>(ScrOptions.ACTIONS_PER_MINUTE_ALERT_SOUND,
+                                 (client, value) -> client.interfaceSettings.setActionsPerMinuteAlertSoundEnabled(value))
+        );
+        Map<SettingKey<?>, LiveOption<?>> byKey = new LinkedHashMap<>();
+
+        for (LiveOption<?> option : options) {
+            byKey.put(option.key, option);
+        }
+
+        return Collections.unmodifiableMap(byKey);
+    }
 
     private static boolean isSet(@NotNull SettingValues launchOptions, @NotNull BooleanSetting option) {
         return Boolean.TRUE.equals(launchOptions.find(option.getKey()));
@@ -555,6 +591,35 @@ public final class ClientOptions {
 
     private static boolean isGiven(@NotNull SettingValues launchOptions, @NotNull SettingDefinition<?> option) {
         return launchOptions.hasValue(option.getKey());
+    }
+
+    /**
+     * Reads the data folder of the options ({@link ScrOptions#DATA_FOLDER}).
+     *
+     * @param values the run's options
+     * @return the folder as written, or {@code null} without a value
+     * @throws IllegalArgumentException if the folder is not a valid path
+     */
+    private static @Nullable String readDataFolder(@NotNull SettingValues values) {
+        String folder = values.find(ScrOptions.DATA_FOLDER);
+
+        if (folder != null) {
+            try {
+                Path.of(folder);
+            } catch (InvalidPathException exception) {
+                throw Exceptions.newIllegalArgumentException(exception, "{0} is not a valid path: {1}", ScrOptions.DATA_FOLDER, folder);
+            }
+        }
+
+        return folder;
+    }
+
+    /**
+     * @param choice the choice of {@link ScrOptions#HOTKEY_PROFILE}, in lower case
+     * @return the profile name with its canonical spelling
+     */
+    private static @NotNull String toHotkeyProfile(@NotNull String choice) {
+        return choice.equalsIgnoreCase(HotkeyProfile.NO_HOTKEYS) ? HotkeyProfile.NO_HOTKEYS : HotkeyProfile.DEVICE;
     }
 
     private static boolean readFlag(@NotNull SettingValues launchOptions, @NotNull BooleanSetting option, boolean absent) {
@@ -618,14 +683,12 @@ public final class ClientOptions {
     private boolean extendedUnitLimits;
     private boolean customHotkeys;
     private int gameSpeed;
-    private @NotNull Map<String, Object> createGame;
-    private @Nullable OptionStore optionStore;
 
-    private @NotNull GraphicsSettings graphics;
+    private final @NotNull GraphicsSettings graphics;
     private GraphicsSettings.@Nullable Vsync vsyncOverride;
     private @Nullable Integer frameRateLimitOverride;
-    private @NotNull SoundSettings sound;
-    private @NotNull InterfaceSettings interfaceSettings;
+    private final @NotNull SoundSettings sound;
+    private final @NotNull InterfaceSettings interfaceSettings;
 
     private @NotNull LogLevel logLevel;
     private boolean logFile;
@@ -677,6 +740,8 @@ public final class ClientOptions {
 
     private final @Nullable Melee melee;
 
+    private final @NotNull OptionStore optionStore;
+
     /**
      * Creates a {@link ClientOptions} instance. The seek frames and commands are copied.
      *
@@ -713,6 +778,7 @@ public final class ClientOptions {
      * @param locale                the requested locale, or {@code null} when absent
      * @param commands              the startup commands, copied on construction
      * @param melee                 the game creation options, or {@code null} when absent
+     * @param optionStore           the store of the run's options and engine settings
      */
     private ClientOptions(@NotNull InstallLayout installLayout,
                           @NotNull InstallLayout.DataDirectory dataDirectory,
@@ -738,7 +804,8 @@ public final class ClientOptions {
                           int windowWidth, int windowHeight,
                           @Nullable String locale,
                           @NotNull List<String> commands,
-                          @Nullable Melee melee) {
+                          @Nullable Melee melee,
+                          @NotNull OptionStore optionStore) {
         this.installLayout = installLayout;
 
         this.hotkeyProfile = HotkeyProfile.DEVICE;
@@ -748,8 +815,6 @@ public final class ClientOptions {
         this.extendedUnitLimits = DEFAULT_EXTENDED_UNIT_LIMITS;
         this.customHotkeys      = DEFAULT_CUSTOM_HOTKEYS;
         this.gameSpeed          = DEFAULT_GAME_SPEED;
-        this.createGame         = Map.of();
-        this.optionStore        = null;
 
         this.graphics               = new GraphicsSettings();
         this.vsyncOverride          = null;
@@ -806,6 +871,8 @@ public final class ClientOptions {
         this.commands = List.copyOf(commands);
 
         this.melee = melee;
+
+        this.optionStore = optionStore;
     }
 
     /**
@@ -1089,17 +1156,6 @@ public final class ClientOptions {
     }
 
     /**
-     * Sets the active hotkey profile and its key mapping for the next game.
-     *
-     * @param hotkeyProfile the active profile name
-     * @param hotkeys       the profile keys by {@code stat_txt} identifier
-     */
-    public void setHotkeys(@NotNull String hotkeyProfile, @NotNull Map<Integer, Integer> hotkeys) {
-        this.hotkeyProfile = hotkeyProfile;
-        this.hotkeys       = Map.copyOf(hotkeys);
-    }
-
-    /**
      * @return {@code true} if maps load with the relaxed {@code 1.16}-era rules ({@code --map-compat}, settings {@code maps.compatibility}), {@code false} otherwise (the native rules)
      */
     public boolean isMapCompatibility() {
@@ -1111,15 +1167,6 @@ public final class ClientOptions {
      */
     public boolean isNoGrab() {
         return this.noGrab;
-    }
-
-    /**
-     * Sets whether the cursor is left free: the options' Use Mouse Confine and Alt+F1 ({@code input.mouseConfine}) change it while the client runs.
-     *
-     * @param noGrab whether the cursor is left free
-     */
-    public void setNoGrab(boolean noGrab) {
-        this.noGrab = noGrab;
     }
 
     /**
@@ -1137,15 +1184,6 @@ public final class ClientOptions {
     }
 
     /**
-     * Sets the speed of the games started from the menus (the options popup's Game Speed).
-     *
-     * @param gameSpeed the speed {@code 0..6}
-     */
-    public void setGameSpeed(int gameSpeed) {
-        this.gameSpeed = gameSpeed;
-    }
-
-    /**
      * @return {@code true} if created games use extended unit limits, {@code false} otherwise (classic limits)
      */
     public boolean isExtendedUnitLimits() {
@@ -1160,16 +1198,12 @@ public final class ClientOptions {
     }
 
     /**
-     * @return the create screen values read from the options' {@code createGame} group ({@link ClientSettings#getCreateGame})
+     * Returns the store of the run's options and engine settings that keeps the menus' choices. A hidden run, {@code --help}, a client without a
+     * run and a run whose options are ignored have a store of the defaults, kept for the run only.
+     *
+     * @return the store of the menus' choices
      */
-    public @NotNull Map<String, Object> getCreateGame() {
-        return this.createGame;
-    }
-
-    /**
-     * @return the store of the run that keeps the menus' choices ({@link OptionStore#write}), or {@code null} when nothing is kept (no run, hidden runs, {@code --help})
-     */
-    public @Nullable OptionStore getOptionStore() {
+    public @NotNull OptionStore getOptionStore() {
         return this.optionStore;
     }
 
@@ -1245,6 +1279,82 @@ public final class ClientOptions {
      */
     public @NotNull InterfaceSettings getInterfaceSettings() {
         return this.interfaceSettings;
+    }
+
+    /**
+     * Applies the launch options given for this run over the live values of the options.
+     *
+     * @param launchOptions the values of the launch options, of {@link ScrLaunchOptions#SCHEMA}
+     * @param windowed      whether the run keeps a window: a hidden run or a window size on the command line
+     */
+    private void applyLaunchOptions(@NotNull SettingValues launchOptions, boolean windowed) {
+        if (windowed) {
+            this.graphics.setWindowMode(GraphicsSettings.WINDOWED);
+        }
+
+        Boolean smoothTurning = launchOptions.find(ScrLaunchOptions.SMOOTH_TURNING.getKey());
+        Boolean shadowStacking = launchOptions.find(ScrLaunchOptions.SHADOW_STACKING.getKey());
+        Boolean environmentEffects = launchOptions.find(ScrLaunchOptions.ENVIRONMENT_EFFECTS.getKey());
+        Integer sdFilterMode = launchOptions.find(ScrLaunchOptions.SD_FILTER.getKey());
+        Boolean originalAspectRatio = launchOptions.find(ScrLaunchOptions.ORIGINAL_ASPECT_RATIO.getKey());
+        Integer gamma = launchOptions.find(ScrLaunchOptions.GAMMA.getKey());
+        String hdConsole = launchOptions.find(ScrLaunchOptions.HD_CONSOLE.getKey());
+        Boolean noGrab = launchOptions.find(ScrLaunchOptions.NO_GRAB.getKey());
+
+        if (smoothTurning != null) {
+            this.graphics.setSmoothTurning(smoothTurning);
+        }
+
+        if (shadowStacking != null) {
+            this.graphics.setShadowStacking(shadowStacking);
+        }
+
+        if (environmentEffects != null) {
+            this.graphics.setEnvironmentEffects(environmentEffects);
+        }
+
+        if (sdFilterMode != null) {
+            this.graphics.setSdFilterMode(sdFilterMode);
+        }
+
+        if (originalAspectRatio != null) {
+            this.graphics.setOriginalAspectRatio(originalAspectRatio);
+        }
+
+        if (gamma != null) {
+            this.graphics.setGamma(gamma);
+        }
+
+        // --hd-console overrides the options' Mini-Map Position (consoleSplit: the wide layout is the split one).
+        if (hdConsole != null) {
+            this.interfaceSettings.setConsoleSplit(!HD_CONSOLE_CENTERED.equals(hdConsole));
+        }
+
+        if (noGrab != null) {
+            this.noGrab = noGrab;
+        }
+    }
+
+    /**
+     * Applies the run's value of an option or engine setting to the live values: the display's vertical sync and window mode, and the options
+     * the client applies while it runs. The client applies every change of the run's values; a caller applies a value that did not change
+     * while the live value differs from it, as after a launch option. An option the client reads only at start, or one without a value, is
+     * left as it is.
+     *
+     * @param key the key of the option or engine setting
+     */
+    public void applyOption(@NotNull SettingKey<?> key) {
+        if (key.equals(EngineSettings.VSYNC)) {
+            this.graphics.setVsync(this.optionStore.getVsync());
+        } else if (key.equals(EngineSettings.WINDOW_MODE)) {
+            this.graphics.setWindowMode(this.optionStore.getWindowMode());
+        } else {
+            LiveOption<?> option = LIVE_OPTIONS.get(key);
+
+            if (option != null) {
+                option.apply(this, this.optionStore.getOptions());
+            }
+        }
     }
 
     /**

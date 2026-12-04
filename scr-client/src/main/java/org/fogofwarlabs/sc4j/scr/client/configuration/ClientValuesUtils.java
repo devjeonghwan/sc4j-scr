@@ -1,17 +1,16 @@
 package org.fogofwarlabs.sc4j.scr.client.configuration;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.scr.render.hd.HdRenderAssets;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Locale;
 
 /**
- * Parses the values shared by the options ({@link ClientSettings}) and the launch options ({@link ClientOptions}).
+ * Parses the values shared by the options ({@link ScrOptions}) and the launch options ({@link ClientOptions}).
  * <p>
  * Both accept the same spellings, case-insensitively, and report an invalid value with the same message: {@code "<name> must be one of <values>."},
- * where the name is the settings key ({@code graphics.renderer}) or the option ({@code --renderer}).
+ * where the name is the option key ({@code graphics.hdSkin}) or the launch option ({@code --hd-skin}).
  */
 public final class ClientValuesUtils {
     /**
@@ -23,38 +22,6 @@ public final class ClientValuesUtils {
      * The message of a numeric option whose value is not a number: the option, then the value.
      */
     private static final @NotNull String NUMBER_MESSAGE = "{0} must be a number, not \"{1}\".";
-
-    /**
-     * Parses the renderer quality from an option or settings value.
-     *
-     * @param name  the option or settings key reported for invalid input
-     * @param value the supplied value
-     * @return the HD quality for {@code hd} or {@code hd2}; {@code null} for {@code classic}
-     * @throws IllegalArgumentException if the value is not supported
-     */
-    public static HdRenderAssets.@Nullable Quality parseRenderer(@NotNull String name, @Nullable Object value) {
-        return switch (parseChoice(name, value, "classic", "hd", "hd2")) {
-            case "hd" -> HdRenderAssets.Quality.HD;
-            case "hd2" -> HdRenderAssets.Quality.HD2;
-            default -> null;
-        };
-    }
-
-    /**
-     * Parses the vertical synchronization mode from an option or settings value.
-     *
-     * @param name  the option or settings key reported for invalid input
-     * @param value the supplied value
-     * @return the synchronization of {@code on}, {@code off} or {@code adaptive}
-     * @throws IllegalArgumentException if the value is not supported
-     */
-    public static GraphicsSettings.@NotNull Vsync parseVsync(@NotNull String name, @Nullable Object value) {
-        return switch (parseChoice(name, value, "on", "off", "adaptive")) {
-            case "on" -> GraphicsSettings.Vsync.ON;
-            case "off" -> GraphicsSettings.Vsync.OFF;
-            default -> GraphicsSettings.Vsync.ADAPTIVE;
-        };
-    }
 
     /**
      * Parses the HD unit skin from an option or settings value.

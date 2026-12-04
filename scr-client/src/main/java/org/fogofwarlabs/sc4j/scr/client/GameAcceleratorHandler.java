@@ -245,15 +245,15 @@ final class GameAcceleratorHandler {
             case GameAccelerators.INCREASE_SPEED -> {
                 if (!session.isLive()) {
                     session.increaseReplaySpeed();
-                } else if (!multiplayer && session.getGameSpeed() < GameSpeed.FASTEST) {
-                    session.requestGameSpeed(session.getGameSpeed() + 1);
+                } else if (!multiplayer && session.getGameSpeed() < GameSpeed.FASTEST && this.main.worldInterface != null) {
+                    this.main.worldInterface.submitGameSpeed(session.getGameSpeed() + 1);
                 }
             }
             case GameAccelerators.DECREASE_SPEED -> {
                 if (!session.isLive()) {
                     session.decreaseReplaySpeed();
-                } else if (!multiplayer && session.getGameSpeed() != SLOWEST_SPEED) {
-                    session.requestGameSpeed(session.getGameSpeed() - 1);
+                } else if (!multiplayer && session.getGameSpeed() != SLOWEST_SPEED && this.main.worldInterface != null) {
+                    this.main.worldInterface.submitGameSpeed(session.getGameSpeed() - 1);
                 }
             }
             default -> {

@@ -1209,21 +1209,21 @@ final class ClientSessionTest {
         try (ClientSession session = ClientSession.load(ExternalInput.INSTALLATION.getPath(), replay)) {
             Assertions.assertEquals(SoundPathResolver.AudioSet.REMASTERED, session.getAudioSet());
 
-            remastered    = session.getGameData().readSound(BUZZ_SOUND);
+            remastered    = session.getSoundFiles().read(session.getGameData().getSoundTypes(), BUZZ_SOUND);
             remasteredRun = playFramesAndDescribeState(session);
         }
 
         try (ClientSession session = ClientSession.load(ExternalInput.INSTALLATION.getPath(), replay)) {
             session.setAudioSet(SoundPathResolver.AudioSet.CLASSIC);
 
-            byte[] classic = session.getGameData().readSound(BUZZ_SOUND);
+            byte[] classic = session.getSoundFiles().read(session.getGameData().getSoundTypes(), BUZZ_SOUND);
 
             Assertions.assertFalse(Arrays.equals(remastered, classic), "Classic and remastered Misc\\Buzz.wav are different files.");
             Assertions.assertEquals(remasteredRun, playFramesAndDescribeState(session));
 
             session.setAudioSet(SoundPathResolver.AudioSet.REMASTERED);
 
-            Assertions.assertArrayEquals(remastered, session.getGameData().readSound(BUZZ_SOUND));
+            Assertions.assertArrayEquals(remastered, session.getSoundFiles().read(session.getGameData().getSoundTypes(), BUZZ_SOUND));
         }
     }
 

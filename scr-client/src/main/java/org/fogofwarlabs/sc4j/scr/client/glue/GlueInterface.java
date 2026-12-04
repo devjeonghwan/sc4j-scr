@@ -11,7 +11,6 @@ import org.fogofwarlabs.sc4j.engine.client.ui.UiPointerTarget;
 import org.fogofwarlabs.sc4j.engine.client.ui.model.TextEditOperation;
 import org.fogofwarlabs.sc4j.scr.client.ClientContext;
 import org.fogofwarlabs.sc4j.scr.client.TextTables;
-import org.fogofwarlabs.sc4j.scr.client.configuration.ScrOptions;
 import org.fogofwarlabs.sc4j.scr.client.cursor.GameCursor;
 import org.fogofwarlabs.sc4j.scr.client.glue.campaign.*;
 import org.fogofwarlabs.sc4j.scr.client.glue.menu.MainMenuScreen;
@@ -297,6 +296,7 @@ public final class GlueInterface implements AutoCloseable {
     private final @NotNull GlueScreenRegistry registry;
 
     private @NotNull String qualityPrefix;
+    private boolean originalAspectRatio;
     private @Nullable RenderTarget target;
 
     private boolean overGame;
@@ -368,8 +368,9 @@ public final class GlueInterface implements AutoCloseable {
 
         NativeGlueScreensUtils.register(this.registry);
 
-        this.qualityPrefix = GlueCanvas.SD_PREFIX;
-        this.target        = null;
+        this.qualityPrefix       = GlueCanvas.SD_PREFIX;
+        this.originalAspectRatio = false;
+        this.target              = null;
 
         this.overGame        = false;
         this.loadingPanel    = LoadingPanel.load(this.context);
@@ -474,6 +475,15 @@ public final class GlueInterface implements AutoCloseable {
      */
     public void setQualityPrefix(@NotNull String prefix) {
         this.qualityPrefix = prefix;
+    }
+
+    /**
+     * Sets whether the client keeps the original aspect ratio, which also sets the glue width.
+     *
+     * @param originalAspectRatio whether the original {@code 4:3} game screen is kept
+     */
+    public void setOriginalAspectRatio(boolean originalAspectRatio) {
+        this.originalAspectRatio = originalAspectRatio;
     }
 
     /**
@@ -728,8 +738,7 @@ public final class GlueInterface implements AutoCloseable {
         }
 
         this.canvas.setClip(0, 0, GlueCanvas.NO_CLIP_SIZE, GlueCanvas.NO_CLIP_SIZE);
-        this.canvas.setViewport(this.qualityPrefix, surface,
-                                Boolean.TRUE.equals(this.context.getSettings().getOption(ScrOptions.ORIGINAL_ASPECT_RATIO)));
+        this.canvas.setViewport(this.qualityPrefix, surface, this.originalAspectRatio);
         this.context.placeDialogs();
 
         if (!this.overGame) {

@@ -2,7 +2,10 @@ package org.fogofwarlabs.sc4j.scr.game.sprite.script;
 
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
 import org.fogofwarlabs.sc4j.scr.data.format.iscript.IscriptInstruction;
+import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
+import org.fogofwarlabs.sc4j.scr.data.resource.ScrSoundFiles;
 import org.fogofwarlabs.sc4j.scr.game.presentation.SoundEvents;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteImage;
@@ -152,7 +155,11 @@ final class IscriptSoundTest {
         Assertions.assertSame(sprite, events.getSource(FIRST_EVENT));
         Assertions.assertEquals(0, game.getRandom().getTotalRandomCounts());
 
-        byte[] wave = gameData.readSound(soundId);
+        byte[] wave;
+
+        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath())) {
+            wave = new ScrSoundFiles(ScrResourceProvider.borrow(storage)).read(gameData.getSoundTypes(), soundId);
+        }
 
         Assertions.assertTrue(wave.length > RIFF_HEADER_SIZE);
         Assertions.assertEquals("RIFF", new String(wave, RIFF_TAG_OFFSET, TAG_LENGTH, StandardCharsets.US_ASCII));

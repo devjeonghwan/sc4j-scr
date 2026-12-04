@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client.configuration;
 
 import org.fogofwarlabs.sc4j.install.ModFiles;
+import org.fogofwarlabs.sc4j.manifest.settings.EngineSettings;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingArgumentsUtils;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
@@ -15,7 +16,7 @@ import java.util.Map;
 /**
  * Creates the client's options from command line arguments as a client run does: the runtime's {@code --replay <file>} becomes the replay of
  * the launch request, the other arguments are read against the launch options schema and its aliases ({@link ScrLaunchOptions#SCHEMA},
- * {@link ScrLaunchOptions#ALIASES}).
+ * {@link ScrLaunchOptions#ALIASES}). The run's options come from a store of saved option values.
  */
 public final class ClientLaunchScenario {
     private static final @NotNull String REPLAY_OPTION = "--replay";
@@ -31,6 +32,17 @@ public final class ClientLaunchScenario {
         ModFiles files = org.fogofwarlabs.sc4j.install.InstallLayout.of(storage).getModFiles(MOD_ID).withStorageDirectory(storage);
 
         return InstallLayout.of(files);
+    }
+
+    /**
+     * Creates the store of a run whose options hold saved values, with the default engine settings.
+     *
+     * @param saved the saved option values by name
+     * @return the created {@link OptionStore} instance
+     * @throws SettingValuesException if a value does not pass the options schema
+     */
+    public static @NotNull OptionStore createStore(@NotNull Map<String, ?> saved) throws SettingValuesException {
+        return new OptionStore(SettingValues.resolve(ScrOptions.SCHEMA, saved), SettingValues.ofDefaults(EngineSettings.SCHEMA));
     }
 
     /**

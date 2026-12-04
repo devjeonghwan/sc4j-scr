@@ -7,25 +7,22 @@ import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.InputListener;
 import org.fogofwarlabs.sc4j.engine.client.render.RenderTarget;
 import org.fogofwarlabs.sc4j.engine.client.ui.model.TextEditOperation;
-import org.fogofwarlabs.sc4j.manifest.settings.KeyBindings;
-import org.fogofwarlabs.sc4j.scr.client.audio.SoundSettings;
+import org.fogofwarlabs.sc4j.manifest.settings.EngineSettings;
+import org.fogofwarlabs.sc4j.manifest.settings.SettingKey;
+import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.fogofwarlabs.sc4j.scr.client.configuration.*;
 import org.fogofwarlabs.sc4j.scr.client.glue.*;
 import org.fogofwarlabs.sc4j.scr.client.glue.popup.GlueLoadPopup;
 import org.fogofwarlabs.sc4j.scr.client.glue.popup.GlueSavePopup;
 import org.fogofwarlabs.sc4j.scr.client.glue.score.GlueResume;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrDialog;
-import org.fogofwarlabs.sc4j.scr.client.ui.input.HotkeyBindingsUtils;
 import org.fogofwarlabs.sc4j.scr.render.hd.HdRenderAssets;
 import org.fogofwarlabs.sc4j.scr.render.ui.InterfaceFonts;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
-import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 import java.util.function.IntSupplier;
@@ -68,444 +65,10 @@ final class GlueState implements InputListener {
         void select(HdRenderAssets.@Nullable Quality quality);
     }
 
-    /**
-     * The menu choices kept in the run's options and engine settings, written through the run's {@link OptionStore} when the user changes them
-     * (never when nothing is kept): the create screen's {@code createGame} group and the options popup's values under their option keys. The options start
-     * from the effective launch values; the display pacing ({@code graphics.vsync}, {@code graphics.fpsLimitEnabled}, {@code graphics.fpsLimit}), the
-     * unit turning ({@code graphics.smoothTurning}), the shadow stacking ({@code graphics.shadowStacking}), the environment effects
-     * ({@code graphics.environmentEffects}), the SD filter ({@code graphics.sdFilterMode}), the original aspect ratio
-     * ({@code graphics.originalAspectRatio}), the gamma ({@code graphics.gamma}, full screen only), the game speed ({@code game.gameSpeed}, also of a
-     * running single-player game), the mouse confinement ({@code input.mouseConfine}), the scroll speeds ({@code input.keyScroll},
-     * {@code input.mouseScroll}), the frame and turn rate displays ({@code game.showFps}, {@code game.showTurnRate}), the game time
-     * ({@code game.gameTimer}) and the sound settings ({@code audio.*} other than {@code audio.set}, held by {@link SoundSettings}, which the client
-     * applies every frame) apply at once, the others at the next start (the audio set and the locale are read at start).
-     */
-    private static final class OptionSettings implements GlueSettings {
-        private static final @NotNull String GROUP_PREFIX = "createGame.";
-        private static final @NotNull String TYPE = "type";
-
-        /**
-         * The start-only setting of the sound set.
-         */
-        private static final @NotNull String AUDIO_SET = "audio.set";
-        /**
-         * The start-only setting of the text locale.
-         */
-        private static final @NotNull String LOCALE = "game.locale";
-
-        private static final @NotNull String VSYNC = OptionStore.VSYNC;
-        private static final @NotNull String FRAME_RATE_LIMIT_ENABLED = "graphics.fpsLimitEnabled";
-        private static final @NotNull String FRAME_RATE_LIMIT = "graphics.fpsLimit";
-
-        private static final @NotNull String SMOOTH_TURNING = "graphics.smoothTurning";
-        private static final @NotNull String SHADOW_STACKING = "graphics.shadowStacking";
-        private static final @NotNull String ENVIRONMENT_EFFECTS = "graphics.environmentEffects";
-        private static final @NotNull String SD_FILTER_MODE = "graphics.sdFilterMode";
-        private static final @NotNull String GAMMA = "graphics.gamma";
-
-        private static final @NotNull String GAME_SPEED = "game.gameSpeed";
-
-        /**
-         * The read-only menu setting of the custom hotkeys: {@link #getOption} reads the launch value and {@link #setOption}
-         * ignores it, so it is never written.
-         */
-        private static final @NotNull String CUSTOM_HOTKEYS = "game.customHotkeys";
-        /**
-         * The read-only menu setting of the extended unit limits: {@link #getOption} reads the launch value and {@link #setOption}
-         * ignores it, so it is never written.
-         */
-        private static final @NotNull String EXTENDED_UNIT_LIMITS = "game.extendedUnitLimits";
-
-        private static final @NotNull String RENDERER = "graphics.renderer";
-        private static final @NotNull String WINDOW_MODE = OptionStore.WINDOW_MODE;
-        private static final @NotNull String HD_LIGHTING = "graphics.hdLighting";
-
-        private static final @NotNull String MUSIC_VOLUME = "audio.musicVolume";
-        private static final @NotNull String MUSIC_ENABLED = "audio.musicEnabled";
-        private static final @NotNull String SOUND_EFFECTS_VOLUME = "audio.sfxVolume";
-        private static final @NotNull String SOUND_EFFECTS_ENABLED = "audio.sfxEnabled";
-        private static final @NotNull String UNIT_SPEECH = "audio.unitSpeech";
-        private static final @NotNull String UNIT_ACKNOWLEDGMENTS = "audio.unitAcknowledgments";
-        private static final @NotNull String BUILDING_SOUNDS = "audio.buildingSounds";
-        private static final @NotNull String SOUND_IN_BACKGROUND = "audio.soundInBackground";
-        private static final @NotNull String GAME_SUBTITLES = "audio.gameSubtitles";
-        private static final @NotNull String CINEMATIC_SUBTITLES = "audio.cinematicSubtitles";
-        private static final @NotNull String ORIGINAL_UNIT_VOICES = "audio.originalUnitVoices";
-        private static final @NotNull String ORIGINAL_CAMPAIGN = "audio.originalCampaign";
-
-        private static final @NotNull String MOUSE_CONFINE = "input.mouseConfine";
-        private static final @NotNull String KEY_SCROLL = "input.keyScroll";
-        private static final @NotNull String MOUSE_SCROLL = "input.mouseScroll";
-        private static final @NotNull String USE_MOUSE_SENSITIVITY = "input.useMouseSensitivity";
-        private static final @NotNull String MOUSE_SENSITIVITY = "input.mouseSensitivity";
-        private static final @NotNull String MOUSE_SCALING = "input.mouseScaling";
-        private static final @NotNull String HARDWARE_CURSOR = "input.hardwareCursor";
-
-        private static final @NotNull String SHOW_FRAME_RATE = "game.showFps";
-        private static final @NotNull String SHOW_TURN_RATE = "game.showTurnRate";
-        private static final @NotNull String GAME_TIMER = "game.gameTimer";
-
-        /**
-         * The menu setting applied through the client settings writer.
-         */
-        private static final @NotNull String TIP_NUMBER = "game.tipNumber";
-        /**
-         * The menu setting applied through the client settings writer.
-         */
-        private static final @NotNull String SHOW_TIPS = "game.showTips";
-
-        private static final @NotNull String COLOR_CYCLING = "game.colorCycling";
-        private static final @NotNull String UNIT_PORTRAITS = "game.unitPortraits";
-        private static final @NotNull String CONSOLE_SPLIT = "game.consoleSplit";
-
-        /**
-         * The latency of the running game: {@link #getOption} reads it through the latency access and {@link #setOption} stages it for the game,
-         * never keeping it in the options.
-         */
-        private static final @NotNull String LATENCY = "network.latency";
-
-        private static final @NotNull String SHOW_ACTIONS_PER_MINUTE = "game.showApm";
-        private static final @NotNull String ACTIONS_PER_MINUTE_ALERT = "game.apmAlert";
-        private static final @NotNull String ACTIONS_PER_MINUTE_ALERT_VALUE = "game.apmAlertValue";
-        private static final @NotNull String ACTIONS_PER_MINUTE_ALERT_COLOR = "game.apmAlertColor";
-        private static final @NotNull String ACTIONS_PER_MINUTE_ALERT_SOUND = "game.apmAlertSound";
-
-        /**
-         * The menu setting applied through the client settings writer.
-         */
-        private static final @NotNull String HOTKEY_PROFILE = "input.hotkeyProfile";
-        /**
-         * The menu setting applied through the client settings writer.
-         */
-        private static final @NotNull String HOTKEYS = "input.hotkeys";
-
-        private final @NotNull Map<String, Integer> createGame;
-
-        private final @NotNull GraphicsSelection selection;
-
-        private final @Nullable OptionStore store;
-        private final @NotNull GraphicsSettings graphics;
-        private final @NotNull SoundSettings sound;
-        private final @NotNull InterfaceSettings interfaceSettings;
-        private final @NotNull ClientOptions launch;
-
-        private final @NotNull Map<String, Object> options;
-
-        private int gameType;
-
-        private @NotNull Predicate<String> availability;
-        private @NotNull IntSupplier latencyAccess;
-        private @NotNull IntConsumer latencyStage;
-
-        /**
-         * Creates an {@link OptionSettings} instance.
-         *
-         * @param options   the effective launch options
-         * @param selection the client graphics selection
-         */
-        private OptionSettings(@NotNull ClientOptions options, @NotNull GraphicsSelection selection) {
-            this.createGame = new HashMap<>();
-
-            this.selection = selection;
-
-            this.store             = options.getOptionStore();
-            this.graphics          = options.getGraphicsSettings();
-            this.sound             = options.getSoundSettings();
-            this.interfaceSettings = options.getInterfaceSettings();
-            this.launch            = options;
-
-            this.options = new HashMap<>();
-
-            this.gameType = options.getCreateGame().get(TYPE) instanceof Integer type ? type : NONE;
-
-            this.availability  = key -> true;
-            this.latencyAccess = () -> -1;
-            this.latencyStage  = latency -> {
-            };
-
-            for (String key : new String[]{SUBTYPE, SPEED, TURN_RATE}) {
-                if (options.getCreateGame().get(key) instanceof Integer value) {
-                    this.createGame.put(key, value);
-                }
-            }
-
-            this.options.put(HD_LIGHTING, options.isHdLighting());
-            this.options.put(AUDIO_SET, options.getAudioSet().name().toLowerCase(Locale.ROOT));
-
-            String locale = options.getLocale();
-
-            if (locale != null) {
-                this.options.put(LOCALE, locale);
-            }
-        }
-
-        /**
-         * Returns the current value of a client option, by its option name.
-         *
-         * @param key the key as {@code group.key}, for example {@code graphics.vsync}
-         * @return the value ({@link Boolean}, {@link Integer} or {@link String}), or {@code null} when the client does not have the option
-         */
-        @Override
-        public @Nullable Object getOption(@NotNull String key) {
-            return switch (key) {
-                case VSYNC -> this.graphics.getVsync().name().toLowerCase(Locale.ROOT);
-                case FRAME_RATE_LIMIT_ENABLED -> this.graphics.isFrameRateLimitEnabled();
-                case FRAME_RATE_LIMIT -> this.graphics.getFrameRateLimit();
-                case SMOOTH_TURNING -> this.graphics.isSmoothTurning();
-                case SHADOW_STACKING -> this.graphics.isShadowStacking();
-                case ENVIRONMENT_EFFECTS -> this.graphics.isEnvironmentEffects();
-                case SD_FILTER_MODE -> this.graphics.getSdFilterMode();
-                case ScrOptions.ORIGINAL_ASPECT_RATIO -> this.graphics.isOriginalAspectRatio();
-                case GAMMA -> this.graphics.getGamma();
-                case WINDOW_MODE -> this.graphics.getWindowMode();
-                case RENDERER -> GraphicsChoice.of(this.selection.getQuality()).getName();
-                case GAME_SPEED -> this.launch.getGameSpeed();
-                case MUSIC_VOLUME -> this.sound.getMusicVolume();
-                case MUSIC_ENABLED -> this.sound.isMusicEnabled();
-                case SOUND_EFFECTS_VOLUME -> this.sound.getSoundEffectsVolume();
-                case SOUND_EFFECTS_ENABLED -> this.sound.isSoundEffectsEnabled();
-                case UNIT_SPEECH -> this.sound.isUnitSpeech();
-                case UNIT_ACKNOWLEDGMENTS -> this.sound.isUnitAcknowledgments();
-                case BUILDING_SOUNDS -> this.sound.isBuildingSounds();
-                case SOUND_IN_BACKGROUND -> this.sound.isSoundInBackground();
-                case GAME_SUBTITLES -> this.sound.isGameSubtitles();
-                case CINEMATIC_SUBTITLES -> this.sound.isCinematicSubtitles();
-                case ORIGINAL_UNIT_VOICES -> this.sound.isOriginalUnitVoices();
-                case ORIGINAL_CAMPAIGN -> this.sound.isOriginalCampaign();
-                case CUSTOM_HOTKEYS -> this.launch.isCustomHotkeys();
-                case EXTENDED_UNIT_LIMITS -> this.launch.isExtendedUnitLimits();
-                case MOUSE_CONFINE -> !this.launch.isNoGrab();
-                case KEY_SCROLL -> this.interfaceSettings.getKeyScroll();
-                case MOUSE_SCROLL -> this.interfaceSettings.getMouseScroll();
-                case USE_MOUSE_SENSITIVITY -> this.interfaceSettings.isMouseSensitivityEnabled();
-                case MOUSE_SENSITIVITY -> this.interfaceSettings.getMouseSensitivity();
-                case MOUSE_SCALING -> this.interfaceSettings.isMouseScaling();
-                case HARDWARE_CURSOR -> this.interfaceSettings.isHardwareCursor();
-                case SHOW_FRAME_RATE -> this.interfaceSettings.isFrameRateShown();
-                case SHOW_TURN_RATE -> this.interfaceSettings.isTurnRateShown();
-                case GAME_TIMER -> this.interfaceSettings.isGameTimer();
-                case TIP_NUMBER -> this.interfaceSettings.getTipNumber();
-                case SHOW_TIPS -> this.interfaceSettings.isTipsShown();
-                case COLOR_CYCLING -> this.interfaceSettings.isColorCycling();
-                case UNIT_PORTRAITS -> this.interfaceSettings.getUnitPortraits();
-                case CONSOLE_SPLIT -> this.interfaceSettings.isConsoleSplit();
-                case LATENCY -> {
-                    int latency = this.latencyAccess.getAsInt();
-
-                    yield latency < 0 ? null : latency;
-                }
-                case SHOW_ACTIONS_PER_MINUTE -> this.interfaceSettings.isActionsPerMinuteShown();
-                case ACTIONS_PER_MINUTE_ALERT -> this.interfaceSettings.isActionsPerMinuteAlertEnabled();
-                case ACTIONS_PER_MINUTE_ALERT_VALUE -> this.interfaceSettings.getActionsPerMinuteAlertThreshold();
-                case ACTIONS_PER_MINUTE_ALERT_COLOR -> this.interfaceSettings.isActionsPerMinuteAlertColorEnabled();
-                case ACTIONS_PER_MINUTE_ALERT_SOUND -> this.interfaceSettings.isActionsPerMinuteAlertSoundEnabled();
-                case HOTKEY_PROFILE -> this.launch.getHotkeyProfile();
-                case HOTKEYS -> HotkeyBindingsUtils.toBindings(this.launch.getHotkeys());
-                default -> this.options.get(key);
-            };
-        }
-
-        /**
-         * Sets and applies a client option chosen in the options popup.
-         *
-         * @param key   the key as {@code group.key}
-         * @param value the value: {@link Boolean}, {@link Integer} or {@link String}
-         */
-        @Override
-        public void setOption(@NotNull String key, @NotNull Object value) {
-            switch (key) {
-                case VSYNC -> this.graphics.setVsync(ClientValuesUtils.parseVsync(key, value));
-                case FRAME_RATE_LIMIT_ENABLED -> this.graphics.setFrameRateLimitEnabled((Boolean) value);
-                case FRAME_RATE_LIMIT -> this.graphics.setFrameRateLimit((Integer) value);
-                case SMOOTH_TURNING -> this.graphics.setSmoothTurning((Boolean) value);
-                case SHADOW_STACKING -> this.graphics.setShadowStacking((Boolean) value);
-                case ENVIRONMENT_EFFECTS -> this.graphics.setEnvironmentEffects((Boolean) value);
-                case SD_FILTER_MODE -> this.graphics.setSdFilterMode((Integer) value);
-                case ScrOptions.ORIGINAL_ASPECT_RATIO -> this.graphics.setOriginalAspectRatio((Boolean) value);
-                case GAMMA -> this.graphics.setGamma((Integer) value);
-                // A changed display mode is applied on the next client frame.
-                case WINDOW_MODE -> this.graphics.setWindowMode((Integer) value);
-                // The options' HD graphics apply at once, as F5 does (one image set in the client context).
-                case RENDERER -> this.selection.select(ClientValuesUtils.parseRenderer(key, value.toString()));
-                case GAME_SPEED -> this.launch.setGameSpeed((Integer) value);
-                case MUSIC_VOLUME -> this.sound.setMusicVolume((Integer) value);
-                case MUSIC_ENABLED -> this.sound.setMusicEnabled((Boolean) value);
-                case SOUND_EFFECTS_VOLUME -> this.sound.setSoundEffectsVolume((Integer) value);
-                case SOUND_EFFECTS_ENABLED -> this.sound.setSoundEffectsEnabled((Boolean) value);
-                case UNIT_SPEECH -> this.sound.setUnitSpeech((Boolean) value);
-                case UNIT_ACKNOWLEDGMENTS -> this.sound.setUnitAcknowledgments((Boolean) value);
-                case BUILDING_SOUNDS -> this.sound.setBuildingSounds((Boolean) value);
-                case SOUND_IN_BACKGROUND -> this.sound.setSoundInBackground((Boolean) value);
-                case GAME_SUBTITLES -> this.sound.setGameSubtitles((Boolean) value);
-                // Read when a cinematic, a game or an establishing shot starts (the page disables them in a game).
-                case CINEMATIC_SUBTITLES -> this.sound.setCinematicSubtitles((Boolean) value);
-                case ORIGINAL_UNIT_VOICES -> this.sound.setOriginalUnitVoices((Boolean) value);
-                case ORIGINAL_CAMPAIGN -> this.sound.setOriginalCampaign((Boolean) value);
-                // MouseConfine applies at once: the cursor confinement reads it every frame.
-                case MOUSE_CONFINE -> this.launch.setNoGrab(!(Boolean) value);
-                case KEY_SCROLL -> this.interfaceSettings.setKeyScroll((Integer) value);
-                case MOUSE_SCROLL -> this.interfaceSettings.setMouseScroll((Integer) value);
-                // The pointer speed and the cursor surface follow these every frame.
-                case USE_MOUSE_SENSITIVITY -> this.interfaceSettings.setMouseSensitivityEnabled((Boolean) value);
-                case MOUSE_SENSITIVITY -> this.interfaceSettings.setMouseSensitivity((Integer) value);
-                case MOUSE_SCALING -> this.interfaceSettings.setMouseScaling((Boolean) value);
-                case HARDWARE_CURSOR -> this.interfaceSettings.setHardwareCursor((Boolean) value);
-                case SHOW_FRAME_RATE -> this.interfaceSettings.setFrameRateShown((Boolean) value);
-                case SHOW_TURN_RATE -> this.interfaceSettings.setTurnRateShown((Boolean) value);
-                case GAME_TIMER -> this.interfaceSettings.setGameTimer((Boolean) value);
-                case TIP_NUMBER -> this.interfaceSettings.setTipNumber((Integer) value);
-                case SHOW_TIPS -> this.interfaceSettings.setTipsShown((Boolean) value);
-                // The palette step, the portrait and the HD console layout read these every frame.
-                case COLOR_CYCLING -> this.interfaceSettings.setColorCycling((Boolean) value);
-                case UNIT_PORTRAITS -> this.interfaceSettings.setUnitPortraits((Integer) value);
-                case CONSOLE_SPLIT -> this.interfaceSettings.setConsoleSplit((Boolean) value);
-                // The latency belongs to the running game: it is staged and sent, never written to the file.
-                case LATENCY -> {
-                    this.latencyStage.accept((Integer) value);
-
-                    return;
-                }
-                // The console APM and its alert read these every frame.
-                case SHOW_ACTIONS_PER_MINUTE -> this.interfaceSettings.setActionsPerMinuteShown((Boolean) value);
-                case ACTIONS_PER_MINUTE_ALERT -> this.interfaceSettings.setActionsPerMinuteAlertEnabled((Boolean) value);
-                case ACTIONS_PER_MINUTE_ALERT_VALUE -> this.interfaceSettings.setActionsPerMinuteAlertThreshold((Integer) value);
-                case ACTIONS_PER_MINUTE_ALERT_COLOR -> this.interfaceSettings.setActionsPerMinuteAlertColorEnabled((Boolean) value);
-                case ACTIONS_PER_MINUTE_ALERT_SOUND -> this.interfaceSettings.setActionsPerMinuteAlertSoundEnabled((Boolean) value);
-                // The next game builds its hotkey profile from these (Main, at the session start).
-                case HOTKEY_PROFILE -> this.launch.setHotkeys((String) value, this.launch.getHotkeys());
-                case HOTKEYS -> this.launch.setHotkeys(this.launch.getHotkeyProfile(), HotkeyBindingsUtils.fromBindings((KeyBindings) value));
-                // Rebuild the selected image set when real-time lighting changes, as a graphics selection does.
-                case HD_LIGHTING -> {
-                    this.options.put(key, value);
-
-                    if ((Boolean) value != this.launch.isHdLighting()) {
-                        this.launch.setHdLighting((Boolean) value);
-                        this.selection.select(this.selection.getQuality());
-                    }
-                }
-                default -> {
-                    if (!this.options.containsKey(key) && !key.equals(LOCALE)) {
-                        return;
-                    }
-
-                    this.options.put(key, value);
-                }
-            }
-
-            this.write(key, value);
-        }
-
-        /**
-         * Returns whether an option can be changed now: the options page disables some controls by the client's state.
-         *
-         * @param key the key as {@code group.key}
-         * @return {@code true} if the option's control is enabled, {@code false} otherwise
-         */
-        @Override
-        public boolean isOptionEnabled(@NotNull String key) {
-            // The Video page enables Gamma (and Monitor) only for WindowMode 2, full screen in a video mode.
-            if (key.equals(GAMMA)) {
-                return this.graphics.getWindowMode() == GraphicsSettings.FULLSCREEN;
-            }
-
-            return this.availability.test(key);
-        }
-
-        /**
-         * @return the game type identifier last chosen on the create screen ({@code 2} Melee, {@code 3} Free For All, {@code 10} Use Map Settings), or {@link #NONE}
-         */
-        @Override
-        public int getCreateGameType() {
-            return this.gameType;
-        }
-
-        /**
-         * Sets the game type chosen on the create screen.
-         *
-         * @param gameType the game type identifier
-         */
-        @Override
-        public void setCreateGameType(int gameType) {
-            if (gameType == this.gameType) {
-                return;
-            }
-
-            this.gameType = gameType;
-
-            this.write(GROUP_PREFIX + TYPE, gameType);
-        }
-
-        /**
-         * Reads a remembered create-screen subtype, speed or turn rate value independently of the game type.
-         *
-         * @param key {@link #SUBTYPE}, {@link #SPEED} or {@link #TURN_RATE}
-         * @return the value, or {@link #NONE}
-         */
-        @Override
-        public int getCreateGameValue(@NotNull String key) {
-            return this.createGame.getOrDefault(key, NONE);
-        }
-
-        /**
-         * Sets a create screen value other than the game type.
-         *
-         * @param key   {@link #SUBTYPE}, {@link #SPEED} or {@link #TURN_RATE}
-         * @param value the value
-         */
-        @Override
-        public void setCreateGameValue(@NotNull String key, int value) {
-            Integer previous = this.createGame.put(key, value);
-
-            if (previous != null && previous == value) {
-                return;
-            }
-
-            this.write(GROUP_PREFIX + key, value);
-        }
-
-        /**
-         * Sets the test of the options that are enabled only in some client states.
-         *
-         * @param availability the test by settings key
-         */
-        private void setAvailability(@NotNull Predicate<String> availability) {
-            this.availability = availability;
-        }
-
-        /**
-         * Sets the latency access of the Network tab: the running game's latency.
-         *
-         * @param access the shown latency, or {@code -1} outside a game
-         * @param stage  takes a chosen latency
-         */
-        private void setLatencyAccess(@NotNull IntSupplier access, @NotNull IntConsumer stage) {
-            this.latencyAccess = access;
-            this.latencyStage  = stage;
-        }
-
-        /**
-         * Keeps one chosen value in the run when it keeps the menus' choices; a value the option refuses is logged.
-         *
-         * @param key   the key as {@code group.key}
-         * @param value the value
-         */
-        private void write(@NotNull String key, @NotNull Object value) {
-            OptionStore current = this.store;
-
-            if (current == null) {
-                return;
-            }
-
-            try {
-                current.write(key, value);
-            } catch (IllegalArgumentException exception) {
-                LOGGER.warning("OPTION NOT KEPT: " + key + ": " + exception.getMessage());
-            }
-        }
-    }
-
     private final @NotNull ClientOptions options;
-    private final @NotNull OptionSettings settings;
+    private final @NotNull GraphicsSelection selection;
+    private final @NotNull GlueSettings settings;
+    private @NotNull Predicate<SettingKey<?>> availability;
 
     private @Nullable GlueInterface glue;
     private boolean unavailable;
@@ -515,14 +78,17 @@ final class GlueState implements InputListener {
     private int gluePalette;
 
     /**
-     * Creates a {@link GlueState} instance.
+     * Creates a {@link GlueState} instance whose menus keep their choices in the run's options of the launch options; a chosen value applies to
+     * the client's live values also when the option held it already, and the graphics options apply through the client's graphics selection.
      *
-     * @param options  the launch options (install folders, map compatibility)
-     * @param graphics the client's graphics selection, which the options' HD graphics setting applies through
+     * @param options   the launch options (install folders, map compatibility, the run's options)
+     * @param selection the client's graphics selection, which the options' HD graphics setting applies through
      */
-    GlueState(@NotNull ClientOptions options, @NotNull GraphicsSelection graphics) {
-        this.options  = options;
-        this.settings = new OptionSettings(options, graphics);
+    GlueState(@NotNull ClientOptions options, @NotNull GraphicsSelection selection) {
+        this.options      = options;
+        this.selection    = selection;
+        this.settings     = new GlueSettings(options.getOptionStore());
+        this.availability = key -> true;
 
         this.glue        = null;
         this.unavailable = false;
@@ -530,6 +96,12 @@ final class GlueState implements InputListener {
         this.pendingError = null;
         this.resume       = null;
         this.gluePalette  = 0;
+
+        // Without a chosen Mouse Sensitivity the menus show the one the client runs with, which follows the system.
+        this.settings.setUnchosenValue(ScrOptions.MOUSE_SENSITIVITY, () -> options.getInterfaceSettings().getMouseSensitivity());
+        this.settings.setAvailability(this::isOptionAvailable);
+        this.settings.setApplication(this::applyOption);
+        options.getOptionStore().getOptions().addListener(this::applyGraphicsOption);
     }
 
     /**
@@ -561,21 +133,21 @@ final class GlueState implements InputListener {
     }
 
     /**
-     * Sets the display mode, which is applied and persisted through the shared settings writer.
+     * Sets the display mode, which is kept in the run's engine settings and applied at once, as the options popup's display mode is.
      *
      * @param windowMode the selected display mode
      */
     void setWindowMode(int windowMode) {
-        this.settings.setOption(OptionSettings.WINDOW_MODE, windowMode);
+        this.settings.setOption(EngineSettings.WINDOW_MODE, OptionStore.toWindowModeChoice(windowMode));
     }
 
     /**
-     * Selects the graphics, which are applied and persisted as the options popup's HD graphics are.
+     * Selects the graphics, which are kept in the run's options and applied at once, as the options popup's HD graphics are.
      *
      * @param choice the graphics
      */
     void selectGraphics(@NotNull GraphicsChoice choice) {
-        this.settings.setOption(OptionSettings.RENDERER, choice.getName());
+        this.settings.setOption(ScrOptions.RENDERER, choice);
     }
 
     /**
@@ -584,7 +156,7 @@ final class GlueState implements InputListener {
      * @return the selected graphics
      */
     @NotNull GraphicsChoice cycleGraphics() {
-        GraphicsChoice next = GraphicsChoice.of(this.settings.selection.getQuality()).getNext();
+        GraphicsChoice next = GraphicsChoice.of(this.selection.getQuality()).getNext();
 
         this.selectGraphics(next);
 
@@ -604,10 +176,67 @@ final class GlueState implements InputListener {
     /**
      * Sets the test of the options that are enabled only in some client states ({@link GlueSettings#isOptionEnabled}).
      *
-     * @param availability the test by settings key
+     * @param availability the test by option key
      */
-    void setOptionAvailability(@NotNull Predicate<String> availability) {
-        this.settings.setAvailability(availability);
+    void setOptionAvailability(@NotNull Predicate<SettingKey<?>> availability) {
+        this.availability = availability;
+    }
+
+    /**
+     * Returns whether an option can be changed now: the client state's test, and Gamma only in full screen.
+     *
+     * @param key the key of the option or engine setting
+     * @return {@code true} if the option's control is enabled, {@code false} otherwise
+     */
+    private boolean isOptionAvailable(@NotNull SettingKey<?> key) {
+        // The Video page enables Gamma (and Monitor) only for WindowMode 2, full screen in a video mode.
+        if (key.equals(ScrOptions.GAMMA)) {
+            return this.options.getGraphicsSettings().getWindowMode() == GraphicsSettings.FULLSCREEN;
+        }
+
+        return this.availability.test(key);
+    }
+
+    /**
+     * Applies a chosen option or engine setting that the run's values held already to the client's live values and graphics.
+     *
+     * @param key the key of the option or engine setting
+     */
+    private void applyOption(@NotNull SettingKey<?> key) {
+        this.options.applyOption(key);
+        this.applyGraphicsOption(key);
+    }
+
+    /**
+     * Applies a graphics option of the run: the HD graphics apply at once, as F5 does (one image set in the client context), and a real-time
+     * lighting other than the client's rebuilds the selected image set, as a graphics selection does.
+     *
+     * @param key the key of the option
+     */
+    private void applyGraphicsOption(@NotNull SettingKey<?> key) {
+        SettingValues values = this.options.getOptionStore().getOptions();
+
+        if (key.equals(ScrOptions.RENDERER)) {
+            this.selectQuality(values.get(ScrOptions.RENDERER).getQuality());
+        } else if (key.equals(ScrOptions.HD_LIGHTING)) {
+            boolean hdLighting = values.get(ScrOptions.HD_LIGHTING);
+
+            if (hdLighting != this.options.isHdLighting()) {
+                this.options.setHdLighting(hdLighting);
+                this.selection.select(this.selection.getQuality());
+            }
+        }
+    }
+
+    /**
+     * Selects the graphics of an HD quality unless they are selected already.
+     *
+     * @param quality the HD quality, or {@code null} for the classic graphics
+     */
+    private void selectQuality(HdRenderAssets.@Nullable Quality quality) {
+        if (quality != this.selection.getQuality()) {
+            this.selection.select(quality);
+        }
     }
 
     /**
@@ -838,7 +467,7 @@ final class GlueState implements InputListener {
     boolean toggleMusicEnabled() {
         boolean enabled = !this.options.getSoundSettings().isMusicEnabled();
 
-        this.settings.setOption(OptionSettings.MUSIC_ENABLED, enabled);
+        this.settings.setOption(ScrOptions.MUSIC_ENABLED, enabled);
 
         return enabled;
     }
@@ -851,7 +480,7 @@ final class GlueState implements InputListener {
     boolean toggleSoundEffectsEnabled() {
         boolean enabled = !this.options.getSoundSettings().isSoundEffectsEnabled();
 
-        this.settings.setOption(OptionSettings.SOUND_EFFECTS_ENABLED, enabled);
+        this.settings.setOption(ScrOptions.SOUND_EFFECTS_ENABLED, enabled);
 
         return enabled;
     }
@@ -864,7 +493,7 @@ final class GlueState implements InputListener {
     boolean toggleMouseConfine() {
         boolean confined = this.options.isNoGrab();
 
-        this.settings.setOption(OptionSettings.MOUSE_CONFINE, confined);
+        this.settings.setOption(ScrOptions.MOUSE_CONFINE, confined);
 
         return confined;
     }
@@ -877,7 +506,7 @@ final class GlueState implements InputListener {
     boolean toggleShowFrameRate() {
         boolean shown = !this.options.getInterfaceSettings().isFrameRateShown();
 
-        this.settings.setOption(OptionSettings.SHOW_FRAME_RATE, shown);
+        this.settings.setOption(ScrOptions.SHOW_FRAME_RATE, shown);
 
         return shown;
     }
@@ -890,7 +519,7 @@ final class GlueState implements InputListener {
     boolean toggleShowTurnRate() {
         boolean shown = !this.options.getInterfaceSettings().isTurnRateShown();
 
-        this.settings.setOption(OptionSettings.SHOW_TURN_RATE, shown);
+        this.settings.setOption(ScrOptions.SHOW_TURN_RATE, shown);
 
         return shown;
     }
@@ -902,13 +531,8 @@ final class GlueState implements InputListener {
      * @param showTips  whether tips open at mission start
      */
     void storeTips(int tipNumber, boolean showTips) {
-        if (tipNumber != this.options.getInterfaceSettings().getTipNumber()) {
-            this.settings.setOption(OptionSettings.TIP_NUMBER, tipNumber);
-        }
-
-        if (showTips != this.options.getInterfaceSettings().isTipsShown()) {
-            this.settings.setOption(OptionSettings.SHOW_TIPS, showTips);
-        }
+        this.settings.setOption(ScrOptions.TIP_NUMBER, tipNumber);
+        this.settings.setOption(ScrOptions.SHOW_TIPS, showTips);
     }
 
     /**
@@ -979,6 +603,7 @@ final class GlueState implements InputListener {
         }
 
         menus.setQualityPrefix(qualityPrefix);
+        menus.setOriginalAspectRatio(this.options.getGraphicsSettings().isOriginalAspectRatio());
         menus.setLoading(loadingCaption, loading ? loadingProgress : -1);
         menus.draw(surface, time);
     }

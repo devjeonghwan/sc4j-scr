@@ -13,6 +13,8 @@ import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepTransport;
 import org.fogofwarlabs.sc4j.engine.lockstep.PeerDeparture;
+import org.fogofwarlabs.sc4j.engine.resource.ResourceTypes;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.Palette;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.fogofwarlabs.sc4j.engine.session.ReplayPlayer;
 import org.fogofwarlabs.sc4j.engine.session.ReplayStart;
@@ -48,7 +50,9 @@ import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqCryptoUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.*;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.format.text.LegacyTextUtils;
+import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceKeys;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
+import org.fogofwarlabs.sc4j.scr.data.resource.ScrSoundFiles;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.player.*;
@@ -80,7 +84,6 @@ import org.fogofwarlabs.sc4j.scr.net.lan.LanClient;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderPeer;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderSession;
 import org.fogofwarlabs.sc4j.scr.render.OverlayPass;
-import org.fogofwarlabs.sc4j.scr.render.RenderAssets;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -1083,6 +1086,10 @@ public final class ClientSession implements AutoCloseable {
      */
     private @Nullable ClientAudio audio;
     private @Nullable ClientSoundPlayback soundPlayback;
+    /**
+     * The installed sound files the session's sounds play from, under the sound locale and the audio set.
+     */
+    private final @NotNull ScrSoundFiles soundFiles;
     private @Nullable FrameTiming phaseTiming;
     private MessageLines.@Nullable TextLayout messageLayout;
     private @Nullable TextTables textTables;
@@ -1215,6 +1222,7 @@ public final class ClientSession implements AutoCloseable {
         this.gameSubtitles       = true;
         this.audio               = null;
         this.soundPlayback       = null;
+        this.soundFiles          = new ScrSoundFiles(this.installation.getResources());
         this.phaseTiming         = null;
         this.messageLayout       = null;
         this.textTables          = null;
@@ -1257,6 +1265,13 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
+     * @return the installed sound files the session's sounds play from, under the sound locale ({@link #getSoundLocale()}) and the audio set
+     */
+    public @NotNull ScrSoundFiles getSoundFiles() {
+        return this.soundFiles;
+    }
+
+    /**
      * @return the shared game data, valid until this session is closed
      */
     public @NotNull GameData getGameData() {
@@ -1290,7 +1305,7 @@ public final class ClientSession implements AutoCloseable {
 
         this.audioSet     = audioSet;
         this.mapFilePaths = this.installation.getResources().createSoundPaths(this.locale, audioSet);
-        this.gameData.setSoundPaths(this.installation.getResources().createSoundPaths(this.getSoundLocale(), audioSet));
+        this.soundFiles.setPaths(this.installation.getResources().createSoundPaths(this.getSoundLocale(), audioSet));
 
         if (this.soundPlayback != null) {
             this.soundPlayback.invalidate();
@@ -1308,7 +1323,7 @@ public final class ClientSession implements AutoCloseable {
         }
 
         this.originalUnitVoices = originalUnitVoices;
-        this.gameData.setSoundPaths(this.installation.getResources().createSoundPaths(this.getSoundLocale(), this.audioSet));
+        this.soundFiles.setPaths(this.installation.getResources().createSoundPaths(this.getSoundLocale(), this.audioSet));
 
         if (this.soundPlayback != null) {
             this.soundPlayback.invalidate();
@@ -1351,7 +1366,7 @@ public final class ClientSession implements AutoCloseable {
      * @return the sound length in milliseconds from its decoded WAV data, or {@code 0} if unavailable
      */
     public int getSoundLength(int soundIdentifier) {
-        return this.soundPlayback == null ? 0 : this.soundPlayback.getLength(this.gameData, soundIdentifier);
+        return this.soundPlayback == null ? 0 : this.soundPlayback.getLength(this.gameData.getSoundTypes(), soundIdentifier);
     }
 
     /**
@@ -2445,7 +2460,7 @@ public final class ClientSession implements AutoCloseable {
 
             // One set of sound channels per session: a restart and the new game of a seek back reuse it instead of creating it again.
             if (this.soundPlayback == null) {
-                this.soundPlayback = new ClientSoundPlayback(this.soundDecoder, this.audio);
+                this.soundPlayback = new ClientSoundPlayback(this.soundDecoder, this.soundFiles, this.audio);
                 this.soundPlayback.setPhaseTiming(this.phaseTiming);
             }
 
@@ -2570,7 +2585,7 @@ public final class ClientSession implements AutoCloseable {
             this.textTables.install(messageLines);
         }
 
-        byte[] chatPalette = this.gameData.loadTerrainPalette(this.mapFile.getTileset());
+        Palette chatPalette = this.getResources().load(ResourceTypes.PALETTE, ScrResourceKeys.ofTilesetPalette(this.mapFile.getTileset()));
 
         messageLines.setNameColors(slot -> getChatNameColor(game, chatPalette, slot));
         messageLines.setTeamForceNames(slot -> this.isTeamGame()
@@ -2710,7 +2725,7 @@ public final class ClientSession implements AutoCloseable {
         this.attachCodeConstants(this.state);
         this.locale       = this.installation.getResources().selectLocale(requested, gameDirectory);
         this.mapFilePaths = this.installation.getResources().createSoundPaths(this.locale, this.audioSet);
-        this.gameData.setSoundPaths(this.installation.getResources().createSoundPaths(this.getSoundLocale(), this.audioSet));
+        this.soundFiles.setPaths(this.installation.getResources().createSoundPaths(this.getSoundLocale(), this.audioSet));
     }
 
     /**
@@ -2732,21 +2747,15 @@ public final class ClientSession implements AutoCloseable {
      * @param slot    the sender slot
      * @return the packed {@code 0xRRGGBBAA} color, or {@code 0} if unavailable
      */
-    private static int getChatNameColor(@NotNull Game target, byte @NotNull [] palette, int slot) {
+    private static int getChatNameColor(@NotNull Game target, @NotNull Palette palette, int slot) {
         PlayerColorRows rows = slot >= 0 && slot < PlayerTable.PLAYER_SLOTS ? target.getPlayerTable().getPlayerColorRows() : null;
 
         if (rows == null) {
             return 0;
         }
 
-        return rows.getPlayerColor(slot, index -> {
-            int entry = index * RenderAssets.PALETTE_ENTRY_SIZE;
-
-            return Byte.toUnsignedInt(palette[entry]) << 3 * Byte.SIZE |
-                   Byte.toUnsignedInt(palette[entry + RenderAssets.PALETTE_GREEN]) << Short.SIZE |
-                   Byte.toUnsignedInt(palette[entry + RenderAssets.PALETTE_BLUE]) << Byte.SIZE |
-                   Byte.toUnsignedInt(OverlayPass.OPAQUE_ALPHA);
-        });
+        // The palette's colors are 0xAARRGGBB; the chat takes them as 0xRRGGBBAA.
+        return rows.getPlayerColor(slot, index -> palette.getColor(index) << Byte.SIZE | Byte.toUnsignedInt(OverlayPass.OPAQUE_ALPHA));
     }
 
     private void refreshPendingCommand() {
@@ -3518,7 +3527,7 @@ public final class ClientSession implements AutoCloseable {
      * @return {@code true} if a channel started, {@code false} otherwise
      */
     public boolean playInterfaceSound(int soundIdentifier, int sourceUnitType, int volume) {
-        return this.soundPlayback != null && this.soundPlayback.playInterface(this.gameData, soundIdentifier, sourceUnitType, volume);
+        return this.soundPlayback != null && this.soundPlayback.playInterface(this.gameData.getSoundTypes(), soundIdentifier, sourceUnitType, volume);
     }
 
     /**
@@ -3658,20 +3667,6 @@ public final class ClientSession implements AutoCloseable {
         // The buffer is the readable start of the game's longer label buffer: a label that fills it is cut at a byte and keeps no terminator in it.
         Arrays.fill(live, (byte) 0);
         System.arraycopy(bytes, 0, live, 0, Math.min(bytes.length, live.length));
-    }
-
-    /**
-     * Queues packed alliance and vision commands into the next turn.
-     *
-     * @param alliances the packed alliances
-     * @param vision    the vision mask
-     * @throws IllegalStateException if this session has no live game
-     */
-    public void submitAlliances(int alliances, int vision) {
-        LiveGame game = this.requireLiveGame();
-
-        game.submit(ReplayCommandIds.ALLIANCE, ReplayCommandCodecs.encodeValue(ReplayCommandIds.ALLIANCE, alliances));
-        game.submit(ReplayCommandIds.VISION, ReplayCommandCodecs.encodeValue(ReplayCommandIds.VISION, vision));
     }
 
     /**
@@ -4023,21 +4018,6 @@ public final class ClientSession implements AutoCloseable {
 
         this.requireLiveGame();
         this.state.setRequestedGameSpeed(speed);
-    }
-
-    /**
-     * Requests the game speed by queuing a Game Speed command into the live game's turn buffer.
-     *
-     * @param speed the game speed, {@code 0} (Slowest) through {@code 6} (Fastest)
-     * @throws IllegalArgumentException if the speed is out of range
-     * @throws IllegalStateException    if the speed is valid but this session has no live game
-     */
-    public void requestGameSpeed(int speed) {
-        if (speed < 0 || speed > GameSpeed.FASTEST) {
-            throw Exceptions.newIllegalArgumentException("Game speed must be 0 through 6.");
-        }
-
-        this.requireLiveGame().submit(ReplayCommandIds.GAME_SPEED, ReplayCommandCodecs.encodeValue(ReplayCommandIds.GAME_SPEED, speed));
     }
 
     /**

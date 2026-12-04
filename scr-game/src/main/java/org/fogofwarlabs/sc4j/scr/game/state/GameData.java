@@ -13,7 +13,6 @@ import org.fogofwarlabs.sc4j.scr.content.table.ScrDatBindingUtils;
 import org.fogofwarlabs.sc4j.scr.content.table.ScrDatKind;
 import org.fogofwarlabs.sc4j.scr.core.AuditedResourceUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
-import org.fogofwarlabs.sc4j.scr.data.format.casc.SoundPathResolver;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.*;
 import org.fogofwarlabs.sc4j.scr.data.format.image.GrpFile;
 import org.fogofwarlabs.sc4j.scr.data.format.image.PcxIndexedImage;
@@ -257,8 +256,6 @@ public final class GameData implements AutoCloseable {
     private @NotNull AnimationLibrary iscriptLibrary;
     private @NotNull AnimationProgram iscriptProgram;
     private final @NotNull TblFile imagesTbl;
-    private @Nullable TblFile soundNames;
-    private @Nullable SoundPathResolver soundPaths;
     private final @NotNull Map<Integer, GrpFile> grpCache;
     /**
      * The files of this game copy that win over the installed and mod files of the same path ({@link #putGameFile}), by path; empty in the
@@ -385,8 +382,6 @@ public final class GameData implements AutoCloseable {
         this.iscriptLibrary = new ScrIscriptImporter(iscript, this.iscriptOffsets).importLibrary();
         this.iscriptProgram = this.iscriptLibrary.getPrograms().get(ScrIscriptImporter.PROGRAM_ID);
         this.imagesTbl      = imagesTbl;
-        this.soundNames     = null;
-        this.soundPaths     = null;
         this.grpCache       = new HashMap<>();
         this.gameFiles      = new HashMap<>();
         this.gameGrps       = new HashMap<>();
@@ -473,8 +468,6 @@ public final class GameData implements AutoCloseable {
         this.iscriptLibrary = base.iscriptLibrary;
         this.iscriptProgram = base.iscriptProgram;
         this.imagesTbl      = base.imagesTbl;
-        this.soundNames     = base.soundNames;
-        this.soundPaths     = base.soundPaths;
         this.grpCache       = base.grpCache;
         this.gameFiles      = new HashMap<>();
         this.gameGrps       = new HashMap<>();
@@ -842,15 +835,6 @@ public final class GameData implements AutoCloseable {
      */
     public @NotNull AnimationProgram getIscriptProgram() {
         return this.iscriptProgram;
-    }
-
-    /**
-     * Sets the locale and audio set for {@link #readSound(int)}. Presentation only; the simulation never reads sounds.
-     *
-     * @param soundPaths the resolver, or {@code null} for the plain {@code sound/} root
-     */
-    public void setSoundPaths(@Nullable SoundPathResolver soundPaths) {
-        this.soundPaths = soundPaths;
     }
 
     /**
@@ -1412,35 +1396,6 @@ public final class GameData implements AutoCloseable {
 
             return this.soundPreloadLists[0][race];
         }
-    }
-
-    /**
-     * Reads an original sound file selected by {@code sfxdata.dat} and {@code sfxdata.tbl}.
-     *
-     * @param soundId the sound table identifier
-     * @return the actual WAV resource bytes
-     * @throws IOException if the table entry or resource is unavailable
-     */
-    public byte @NotNull [] readSound(int soundId) throws IOException {
-        if (soundId < 0 || soundId >= SfxdataDat.SOUND_COUNT) {
-            throw Exceptions.newIOException("Invalid sound identifier: {0}", soundId);
-        }
-
-        if (this.soundNames == null) {
-            this.soundNames = TblFile.parse(this.storage.readFile("arr/sfxdata.tbl"));
-        }
-
-        int stringIndex = this.soundTypes.getFile(soundId) - 1;
-
-        if (stringIndex < 0 || stringIndex >= this.soundNames.getStringCount()) {
-            throw Exceptions.newIOException("Invalid sound filename index: {0}", stringIndex);
-        }
-
-        if (this.soundPaths != null) {
-            return this.soundPaths.read(this.soundNames.getString(stringIndex));
-        }
-
-        return this.storage.readFile("sound/" + this.soundNames.getString(stringIndex).replace('\\', '/'));
     }
 
     /**
