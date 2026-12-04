@@ -18,7 +18,6 @@ import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.presentation.MusicRotation;
 import org.fogofwarlabs.sc4j.scr.game.presentation.PaletteAnimation;
 import org.fogofwarlabs.sc4j.scr.game.presentation.StartScreenUtils;
-import org.fogofwarlabs.sc4j.scr.game.presentation.StatusButtonPanel;
 import org.fogofwarlabs.sc4j.scr.game.session.PauseNotice;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.PlayerSlots;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
@@ -914,20 +913,9 @@ public final class ReplayRuntime {
 
             units.initializeLurkerHitHistory();
 
-            StatusButtonPanel panel = StatusButtonPanel.createReplayAfterStartup(this.gameData.loadReplayStatusButtonDefinition(),
-                                                                                 this.viewport[VIEWPORT_WIDTH_INDEX] - CONSOLE_WIDTH,
-                                                                                 new int[StatusButtonPanel.REFERENCE_COUNT],
-                                                                                 new long[StatusButtonPanel.TOOLTIP_VALUE_COUNT],
-                                                                                 this.gameData.loadReplayLabelInitialText(),
-                                                                                 this.gameData.loadReplayLabelsLocalization(),
-                                                                                 this.gameData.loadReplayProgressResources());
-
-            units.getDisplayState().initializeFreshReplayPanels(panel,
-                                                                this.gameData.loadStatisticsPanelDefinition(),
-                                                                new int[]{0, 0, 0, this.initialization.getLocalPlayer(), 0,
-                                                                          this.initialization.getFrameTiming().getSpeedIndex(),
-                                                                          1, 0, 0},
-                                                                0, 0);
+            game.getInterfaceLink().requestDisplayStart(this.viewport[VIEWPORT_WIDTH_INDEX] - CONSOLE_WIDTH,
+                                                        this.initialization.getLocalPlayer(),
+                                                        this.initialization.getFrameTiming().getSpeedIndex());
 
             byte[] paletteBytes = this.gameData.loadTerrainPalette(game.getMap().getTileset());
             int[] palette = new int[PaletteAnimation.COLOR_COUNT];
@@ -937,7 +925,6 @@ public final class ReplayRuntime {
             }
 
             this.display = new ReplayDisplay(game,
-                                             units.getDisplayState(),
                                              PaletteAnimation.createForTileset(game.getMap().getTileset(), palette, 0),
                                              this.initialization.createFrameIndicators(),
                                              (int) this.replay.getHeader().getFrames(),
@@ -971,7 +958,6 @@ public final class ReplayRuntime {
             ScrTriggerContext triggers = this.startup.createTriggers(new byte[PlayerTable.PLAYABLE_PLAYER_SLOTS], 0);
             ReplayFrameRunner frameRunner = new ReplayFrameRunner(game,
                                                                   frame,
-                                                                  units,
                                                                   triggers,
                                                                   this.initialization.getFrameTiming(), this.replay.getHeader().getSpeed(),
                                                                   true,

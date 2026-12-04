@@ -6,7 +6,7 @@ import org.fogofwarlabs.sc4j.scr.game.frame.FrameSequence;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameExecutionScope;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameFrame;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
-import org.fogofwarlabs.sc4j.scr.game.frame.UnitPhase;
+import org.fogofwarlabs.sc4j.scr.game.presentation.InterfaceLink;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerSystem;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
@@ -27,7 +27,6 @@ public final class ReplayFrameRunner {
 
     private final @NotNull Game game;
     private final @NotNull GameFrame frame;
-    private final UnitPhase.@NotNull Context unitContext;
     private final @NotNull ScrTriggerContext triggerContext;
 
     private final @NotNull GameSpeed timing;
@@ -54,7 +53,6 @@ public final class ReplayFrameRunner {
      *
      * @param game                      the initialized world after both startup phases and following calls
      * @param frame                     the retained phase contexts
-     * @param unitContext               the same unit context retained by the frame
      * @param triggerContext            the initialized trigger scheduler
      * @param timing                    the established profile speed calculation
      * @param recordedSpeed             the recorded replay header speed
@@ -68,7 +66,6 @@ public final class ReplayFrameRunner {
      */
     public ReplayFrameRunner(@NotNull Game game,
                              @NotNull GameFrame frame,
-                             UnitPhase.@NotNull Context unitContext,
                              @NotNull ScrTriggerContext triggerContext,
                              @NotNull GameSpeed timing, int recordedSpeed,
                              boolean foliageEnabled,
@@ -82,7 +79,6 @@ public final class ReplayFrameRunner {
 
         this.game           = game;
         this.frame          = frame;
-        this.unitContext    = unitContext;
         this.triggerContext = triggerContext;
 
         this.timing                = timing;
@@ -275,8 +271,10 @@ public final class ReplayFrameRunner {
     }
 
     /**
-     * Runs the display clock step, also while paused: refreshes the display state when the second of the display clock changes. A tick without
-     * a frame ({@link #skipFrame}) runs no display clock step.
+     * Runs the display clock step, also while paused: refreshes the local interface's display state when the second of the display clock changes
+     * ({@link InterfaceLink#requestDisplayRefresh}). A tick without a frame ({@link #skipFrame}) runs no display clock step.
+     *
+     * @throws UnsupportedOperationException if the local interface refuses the display refresh
      */
     public void updateDisplayClock() {
         if (!this.frameRuns) {
@@ -287,7 +285,7 @@ public final class ReplayFrameRunner {
 
         if (seconds != this.displaySeconds) {
             this.displaySeconds = seconds;
-            this.unitContext.getDisplayState().refreshDisplayState();
+            this.game.getInterfaceLink().requestDisplayRefresh();
         }
     }
 

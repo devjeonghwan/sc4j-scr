@@ -133,7 +133,7 @@ final class DialogLayoutTest {
 
         placement.setMinimapSize(LARGE_MINIMAP);
 
-        DialogLayout placed = ConsoleView.placeDialog(createMinimap(), ScrConsolePlacement.Dialog.MINIMAP, placement, SCREEN_WIDTH);
+        DialogLayout placed = ScrHudLayout.placeDialog(createMinimap(), ScrConsolePlacement.Dialog.MINIMAP, placement, SCREEN_WIDTH);
         DialogLayout.Control area = placed.getControl(ScrConsolePlacement.MINIMAP_AREA_CONTROL);
         DialogLayout.Control installedArea = createMinimap().getControl(ScrConsolePlacement.MINIMAP_AREA_CONTROL);
 
@@ -152,7 +152,7 @@ final class DialogLayoutTest {
         placement.setDialogAnchor(ScrConsolePlacement.Dialog.MINIMAP, ScrConsolePlacement.Anchor.RIGHT);
         placement.moveDialog(ScrConsolePlacement.Dialog.MINIMAP, SCREEN_WIDTH - (MINIMAP_WIDTH + GROWTH), SCREEN_HEIGHT - (MINIMAP_HEIGHT + GROWTH));
 
-        DialogLayout placed = ConsoleView.placeDialog(createMinimap(), ScrConsolePlacement.Dialog.MINIMAP, placement, WIDE_INTERFACE);
+        DialogLayout placed = ScrHudLayout.placeDialog(createMinimap(), ScrConsolePlacement.Dialog.MINIMAP, placement, WIDE_INTERFACE);
         DialogLayout.Control area = placed.getControl(ScrConsolePlacement.MINIMAP_AREA_CONTROL);
 
         Assertions.assertEquals(WIDE_INTERFACE, placed.getX() + placed.getWidth());

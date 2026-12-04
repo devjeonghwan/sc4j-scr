@@ -81,7 +81,7 @@ import java.util.function.LongSupplier;
  * The view owns its cached textures and interface timers; fonts, renderer, cursor and resources are supplied by the client.
  * Loaded control identifiers select status values, wireframes, production icons, tooltips and dialog state.
  */
-public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRectangles {
+public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRectangles, ScrHudLayout.Console, ScrMessageDisplay.Lines {
     /**
      * The {@code tblink} row {@code 16}, red: the minimap ping of attack alerts.
      */
@@ -123,25 +123,21 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      */
     public static final int MINIMAP_PIXEL_SCALE_INDEX = 6;
     /**
-     * The index of the left edge in a rectangle of {@link #findDialogRectangle}, {@link #findControlRectangle} and {@link #findDialogBounds}.
+     * The index of the left edge in a rectangle of {@link #findDialogRectangle} and {@link #findControlRectangle}.
      */
     public static final int RECTANGLE_LEFT_INDEX = 0;
     /**
-     * The index of the top edge in a rectangle of {@link #findDialogRectangle}, {@link #findControlRectangle} and {@link #findDialogBounds}.
+     * The index of the top edge in a rectangle of {@link #findDialogRectangle} and {@link #findControlRectangle}.
      */
     public static final int RECTANGLE_TOP_INDEX = 1;
     /**
-     * The index of the width in a rectangle of {@link #findDialogRectangle}, {@link #findControlRectangle} and {@link #findDialogBounds}.
+     * The index of the width in a rectangle of {@link #findDialogRectangle} and {@link #findControlRectangle}.
      */
     public static final int RECTANGLE_WIDTH_INDEX = 2;
     /**
-     * The index of the height in a rectangle of {@link #findDialogRectangle}, {@link #findControlRectangle} and {@link #findDialogBounds}.
+     * The index of the height in a rectangle of {@link #findDialogRectangle} and {@link #findControlRectangle}.
      */
     public static final int RECTANGLE_HEIGHT_INDEX = 3;
-    /**
-     * The length of a rectangle of {@link #findDialogRectangle}, {@link #findControlRectangle} and {@link #findDialogBounds}.
-     */
-    public static final int RECTANGLE_LENGTH = 4;
     /**
      * The index of the minimap bitmap's left screen column in the result of {@link #placeMinimap}.
      */
@@ -159,13 +155,6 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      */
     public static final int MINIMAP_PLACEMENT_VALUES = 3;
 
-    /**
-     * The console dialogs a placement moves, in the order of {@link ConsoleLayout#createPlacedLayout}.
-     */
-    private static final ScrConsolePlacement.Dialog @NotNull [] PLACED_DIALOGS = {
-            ScrConsolePlacement.Dialog.COMMAND_CARD, ScrConsolePlacement.Dialog.SELECTION, ScrConsolePlacement.Dialog.RESOURCES,
-            ScrConsolePlacement.Dialog.PORTRAIT, ScrConsolePlacement.Dialog.MINIMAP, ScrConsolePlacement.Dialog.MENU
-    };
     /**
      * The bytes of an RGBA pixel and the index of its alpha byte.
      */
@@ -823,17 +812,6 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      */
     private @Nullable ScrConsolePlacement placement;
     /**
-     * The HD layout of the interface width, before the placement moves its dialogs.
-     */
-    private @Nullable ConsoleLayout hdLayout;
-    /**
-     * The layout with the placement's dialog and control moves, the layout it was moved from, the placement and its change count.
-     */
-    private @Nullable ConsoleLayout placedLayout;
-    private @Nullable ConsoleLayout placedBase;
-    private @Nullable ScrConsolePlacement placedFrom;
-    private long placedChange;
-    /**
      * The text box placed by the placement, the text box it was placed from, the interface width and the placement change count.
      */
     private @Nullable DialogLayout placedTextBox;
@@ -1016,7 +994,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      * @param fonts      the client's game font set, shared and not closed here
      * @param cursor     the client's game cursor, shared and not closed here
      * @param text       the interface strings
-     * @param timers     the client's interface timer list, pumped once per drawn frame while in game
+     * @param timers     the client's interface timer list, pumped once per pass of the in-game update step ({@link #pumpTimers})
      * @param sceneClock the scene clock of the client's frames in milliseconds
      * @param records    the client's classic frame records of the dialog sheets, shared with the glue
      * @param tilesets   the client's interface data per tileset, kept for the run
@@ -1066,11 +1044,6 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         this.replayPaused          = false;
         this.consoleTexture        = null;
         this.placement             = null;
-        this.hdLayout              = null;
-        this.placedLayout          = null;
-        this.placedBase            = null;
-        this.placedFrom            = null;
-        this.placedChange          = -1;
         this.placedTextBox         = null;
         this.placedTextBoxBase     = null;
         this.placedTextBoxWidth    = -1;
@@ -1186,20 +1159,30 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     }
 
     /**
-     * @return the layout of the last drawn race, or {@code null} before drawing
+     * @return the placed layout of the shown console ({@link #setLayout}), or {@code null} before the HUD layout placed it
      */
     public @Nullable ConsoleLayout getLayout() {
         return this.layout;
     }
 
     /**
-     * Finds the rectangle of a console dialog as it was last drawn, placed by the console placement, in interface units from the game screen's
+     * Sets the placed layout the console draws and hits.
+     *
+     * @param layout the placed layout, fitted to the window
+     */
+    @Override
+    public void setLayout(@NotNull ConsoleLayout layout) {
+        this.layout = layout;
+    }
+
+    /**
+     * Finds the rectangle of a console dialog as it was last placed, the console placement included, in interface units from the game screen's
      * top: the console's rows moved down by the view extension, as {@link GameViewport#toScreenY} places the game screen. The minimap dialog is
      * sized by the minimap size of the placement ({@link ScrConsolePlacement#setMinimapSize}).
      *
      * @param dialog    the dialog
      * @param rectangle receives the left, top, width and height
-     * @return {@code true} if the console was drawn with the dialog shown, {@code false} if the dialog is hidden or not drawn yet, the rectangle then unchanged
+     * @return {@code true} if the placed console shows the dialog, {@code false} if the dialog is hidden or no layout is placed yet, the rectangle then unchanged
      */
     @Override
     public boolean findDialogRectangle(ScrConsolePlacement.@NotNull Dialog dialog, float @NotNull [] rectangle) {
@@ -1218,13 +1201,13 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     }
 
     /**
-     * Finds the rectangle of a control of a console dialog as it was last drawn, placed by the console placement, in interface units; the minimap
-     * area takes the minimap size of the placement.
+     * Finds the rectangle of a control of a console dialog as it was last placed, the console placement included, in interface units; the
+     * minimap area takes the minimap size of the placement.
      *
      * @param dialog    the dialog
      * @param control   the control's identifier in the dialog's definition
      * @param rectangle receives the left, top, width and height
-     * @return {@code true} if the console was drawn with the dialog and the control shown, {@code false} otherwise, the rectangle then unchanged
+     * @return {@code true} if the placed console shows the dialog and the control, {@code false} otherwise, the rectangle then unchanged
      */
     @Override
     public boolean findControlRectangle(ScrConsolePlacement.@NotNull Dialog dialog, int control, float @NotNull [] rectangle) {
@@ -1252,32 +1235,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     }
 
     /**
-     * Finds the screen rectangle of a console dialog as it was last laid out ({@link #layOut}), in the window pixels the console draws it at. The
-     * panels of the observer console are not given.
-     *
-     * @param dialog the dialog
-     * @param bounds receives the left, top, width and height
-     * @return {@code true} if the laid-out console shows the dialog, {@code false} if the dialog is hidden, the console shows the replay controls
-     *         or is not laid out yet, the bounds then unchanged
-     */
-    public boolean findDialogBounds(ScrConsolePlacement.@NotNull Dialog dialog, float @NotNull [] bounds) {
-        DialogLayout shown = this.findShownDialog(dialog);
-        ConsoleLayout console = this.layout;
-
-        if (shown == null || console == null || this.layoutReplay) {
-            return false;
-        }
-
-        bounds[RECTANGLE_LEFT_INDEX]   = console.toScreenX(shown.getX());
-        bounds[RECTANGLE_TOP_INDEX]    = console.toScreenY(shown.getY());
-        bounds[RECTANGLE_WIDTH_INDEX]  = shown.getWidth() * console.getScale();
-        bounds[RECTANGLE_HEIGHT_INDEX] = shown.getHeight() * console.getScale();
-
-        return true;
-    }
-
-    /**
-     * @return the view extension of the last drawn console in interface rows, {@code 0} before drawing
+     * @return the view extension of the placed console in interface rows, {@code 0} before it is placed
      */
     private float getViewExtensionRows() {
         ConsoleLayout console = this.layout;
@@ -1286,11 +1244,44 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     }
 
     /**
-     * Finds the drawn layout of a shown console dialog.
+     * Finds the dialogs of the shown console before the placement: the race console's dialogs as installed, or the observer console's dialogs
+     * where its frames put them for the interface width ({@link #prepare}).
      *
-     * @return the placed layout of the last drawn console, or {@code null} before drawing or for a hidden dialog
+     * @return the dialogs, or {@code null} while the console has loaded none
      */
-    private @Nullable DialogLayout findShownDialog(ScrConsolePlacement.@NotNull Dialog dialog) {
+    @Override
+    public @Nullable ConsoleLayout findInstalledLayout() {
+        if (this.layoutRace < 0) {
+            return null;
+        }
+
+        return this.layoutReplay ? this.observerLayout : this.sdLayout;
+    }
+
+    /**
+     * @return {@code true} if the installed dialogs are the observer console's, {@code false} otherwise
+     */
+    @Override
+    public boolean isObserverConsole() {
+        return this.layoutReplay;
+    }
+
+    /**
+     * @return {@code true} if the race console shows the remastered art, whose dialogs move for a wide interface, {@code false} otherwise
+     */
+    @Override
+    public boolean isRemastered() {
+        return this.hdScale != 0;
+    }
+
+    /**
+     * Finds a dialog of the placed layout while the console shows it.
+     *
+     * @param dialog the dialog
+     * @return the placed dialog, or {@code null} if the placement hides it, a closed pane of the observer console hides it, or no layout is placed
+     */
+    @Override
+    public @Nullable DialogLayout findShownDialog(ScrConsolePlacement.@NotNull Dialog dialog) {
         ConsoleLayout console = this.layout;
         ScrConsolePlacement shownPlacement = this.placement;
 
@@ -1386,6 +1377,14 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     public void setGluText(@NotNull GluText gluText) {
         this.replayPanel = new ReplayPanel(this.text, gluText);
         this.gluText     = gluText;
+    }
+
+    /**
+     * @return how the game's plugins place the race console's dialogs, or {@code null} for the installed console
+     */
+    @Override
+    public @Nullable ScrConsolePlacement getPlacement() {
+        return this.placement;
     }
 
     /**
@@ -1519,6 +1518,14 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
 
             this.resourceIconTextures[index] = null;
         }
+    }
+
+    /**
+     * @return the arrangement of the remastered race console in a wide interface
+     */
+    @Override
+    public HdConsoleLayout.@NotNull Variant getHdVariant() {
+        return this.hdVariant;
     }
 
     /**
@@ -2225,17 +2232,17 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     }
 
     /**
-     * Lays the console of the model out on the screen without drawing it: loads the layout and the art of the model's race, sizes the HD layout to
-     * the interface width and places the dialogs where the console placement puts them. A console laid out for the same race, width and
-     * placement stays as it is; {@link #draw} lays the console out first as well. The dialogs' screen rectangles ({@link #findDialogBounds}) then
-     * show this layout.
+     * Prepares the console of the model for its HUD layout and the drawing: loads the dialogs and the art of the model's race, or the observer
+     * console's dialogs, places the remastered art's pieces for the interface width and puts the observer console's dialogs where its frames
+     * stand. The HUD layout ({@link ScrHudLayout}) then places the dialogs ({@link #setLayout}). A console prepared for the same race and width
+     * stays as it is.
      *
      * @param model    the console model, updated for the current frame
      * @param viewport the client's screen geometry: the window, the interface and the game view
      * @throws IOException           if an interface image cannot be decoded
      * @throws IllegalStateException if the console art of the race is not loaded
      */
-    public void layOut(@NotNull ConsoleModel model, @NotNull GameViewport viewport) throws IOException {
+    public void prepare(@NotNull ConsoleModel model, @NotNull GameViewport viewport) throws IOException {
         InterfaceAssets loaded = this.assets;
 
         if (loaded == null) {
@@ -2246,11 +2253,11 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         boolean replay = model.getPerspective() == CommandCard.Perspective.NATIVE_REPLAY;
 
         if (race != this.layoutRace || replay != this.layoutReplay) {
-            // A failed load is tried again on the next draw.
+            // A failed load is tried again on the next preparation.
             this.layoutRace   = -1;
             this.layoutReplay = replay;
             this.sdLayout     = ConsoleLayout.load(this.resources, race, replay, this.hdScale != 0);
-            this.layout       = this.sdLayout;
+            this.layout       = null;
 
             this.releaseConsoleArt();
 
@@ -2289,6 +2296,8 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         }
 
         if (replay) {
+            this.prepareObserver(loaded, viewport.getInterfaceWidth());
+
             return;
         }
 
@@ -2298,33 +2307,47 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
             throw Exceptions.newIllegalStateException("The console art of race {0} is not loaded.", race);
         }
 
-        ConsoleLayout console;
+        // W = trunc(clamp(aspect, 4/3, 16/9) * 480), from the shared viewport.
+        float interfaceWidth = viewport.getInterfaceWidth();
 
-        if (this.hdScale == 0) {
-            console = this.sdLayout;
-        } else {
-            // W = trunc(clamp(aspect, 4/3, 16/9) * 480), from the shared viewport.
-            float interfaceWidth = viewport.getInterfaceWidth();
+        if (this.hdScale != 0 && interfaceWidth != this.layoutWidth) {
+            art.placePieces(interfaceWidth, this.hdVariant);
 
-            if (interfaceWidth != this.layoutWidth || this.hdLayout == null) {
-                this.hdLayout = HdConsoleLayout.createLayout(this.sdLayout, interfaceWidth, this.hdVariant);
-
-                art.placePieces(interfaceWidth, this.hdVariant);
-
-                this.layoutWidth = interfaceWidth;
-            }
-
-            console = this.hdLayout;
+            this.layoutWidth = interfaceWidth;
         }
-
-        console     = this.placeDialogs(console);
-        this.layout = console;
-
-        console.setViewport(viewport);
     }
 
     /**
-     * Draws the console of the model over a screen rectangle, laid out first ({@link #layOut}).
+     * Puts the observer console's dialogs and its unit frame where the frame with the timer band places them for the interface width.
+     */
+    private void prepareObserver(@NotNull InterfaceAssets loaded, int interfaceWidth) throws IOException {
+        ConsoleLayout replay = this.sdLayout;
+
+        if (replay == null || this.observerLayout != null && interfaceWidth == this.observerWidth) {
+            return;
+        }
+
+        InterfaceImageCache.Sprite squareRight = this.images.getImage(loaded, ObserverConsoleUtils.SQUARE_RIGHT);
+        InterfaceImageCache.Sprite squareFull = this.images.getImage(loaded, ObserverConsoleUtils.SQUARE_FULL);
+
+        this.observerLayout = ObserverConsoleUtils.createLayout(replay,
+                                                                interfaceWidth,
+                                                                squareRight.getHeight(),
+                                                                squareFull.getWidth(), squareFull.getHeight());
+        this.observerWidth  = interfaceWidth;
+    }
+
+    /**
+     * Runs the due timers of the client's interface timer list at the scene clock: the console's step of the interface loop, once per pass of
+     * the in-game update step.
+     */
+    public void pumpTimers() {
+        this.timers.pump((int) this.sceneClock.getAsLong());
+    }
+
+    /**
+     * Draws the console of the model over a screen rectangle at the dialogs its HUD layout placed ({@link #setLayout}), prepared first
+     * ({@link #prepare}); a console whose dialogs are not placed yet is not drawn.
      *
      * @param model    the console model, updated for the current frame
      * @param viewport the client's screen geometry: the window, the interface and the game view
@@ -2346,16 +2369,16 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
             return;
         }
 
-        // The interface loop pumps the client's timer list once; in game this is the console's frame.
-        this.timers.pump((int) this.sceneClock.getAsLong());
-
         this.pictureView = model.getView();
 
         // Text path, shared with the renderer's developer text.
         this.fonts.setViewport(getAssetSet(this.hdScale), width, height);
 
         this.rememberedBuildings.update(model.getView(), model.getView().getCurrentFrame());
-        this.layOut(model, viewport);
+
+        if (this.layout == null) {
+            return;
+        }
 
         if (this.layoutReplay) {
             this.drawObserver(model, loaded, viewport, viewLeft, viewTop, viewWidth, viewHeight);
@@ -3051,8 +3074,8 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     }
 
     /**
-     * Places the game cursor of the frame at a screen position with the interface scale of the last drawn console; the
-     * present draws it over the whole frame.
+     * Places the game cursor of the frame at a screen position with the interface scale of the placed console; the present draws it over the
+     * whole frame.
      *
      * @param context      the cursor context, shown with its native picture ({@link ScrCursorUtils#getPictureName})
      * @param screenX      the pointer column in framebuffer pixels
@@ -4223,10 +4246,26 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     }
 
     /**
-     * Shows a status line (placement and order errors): line {@code 12} of the message model, white, {@code 7} seconds.
+     * Shows a game message line of the installed message lines in the game message color for the default duration.
      *
      * @param text the text
      */
+    @Override
+    public void showMessage(@NotNull String text) {
+        MessageLines lines = this.messageLines;
+
+        if (lines != null) {
+            lines.writeGameMessage(text.getBytes(StandardCharsets.UTF_8), 0);
+        }
+    }
+
+    /**
+     * Shows a status line (placement and order errors): line {@code 12} of the message model, white, {@code 7} seconds; an empty text clears the
+     * line.
+     *
+     * @param text the text
+     */
+    @Override
     public void showStatus(@NotNull String text) {
         MessageLines lines = this.messageLines;
 
@@ -5114,9 +5153,9 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
                               @NotNull InterfaceAssets loaded,
                               @NotNull GameViewport viewport,
                               float viewLeft, float viewTop, float viewWidth, float viewHeight) throws IOException {
-        ConsoleLayout replay = this.sdLayout;
+        ConsoleLayout console = this.layout;
 
-        if (replay == null) {
+        if (console == null) {
             return;
         }
 
@@ -5128,21 +5167,6 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         InterfaceImageCache.Sprite consoleCenter = this.images.getImage(loaded, ObserverConsoleUtils.CONSOLE_CENTER);
         InterfaceImageCache.Sprite consoleRight = this.images.getImage(loaded, ObserverConsoleUtils.CONSOLE_RIGHT);
         InterfaceImageCache.Sprite squareFull = this.images.getImage(loaded, ObserverConsoleUtils.SQUARE_FULL);
-        ConsoleLayout console = this.observerLayout;
-
-        if (console == null || interfaceWidth != this.observerWidth) {
-            console             = ObserverConsoleUtils.createLayout(replay,
-                                                                    interfaceWidth,
-                                                                    squareRight.getHeight(),
-                                                                    squareFull.getWidth(), squareFull.getHeight());
-            this.observerLayout = console;
-            this.observerWidth  = interfaceWidth;
-        }
-
-        this.layout = console;
-
-        console.setViewport(viewport);
-
         int interfaceHeight = ConsoleLayout.INTERFACE_HEIGHT;
 
         // With draw flags 0x16 and tint (1, 1, 1, 1); each frame only while the page shows its pane.
@@ -5587,44 +5611,6 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     }
 
     /**
-     * Moves the dialogs of a layout and their controls to the places the placement gives them, in the classic screen at each dialog's anchor,
-     * and the hidden dialogs and controls out of the interface.
-     *
-     * @param base the layout of the interface width
-     * @return the layout with the dialogs placed, the same layout while the placement is unchanged, or {@code base} without a placed dialog
-     */
-    private @NotNull ConsoleLayout placeDialogs(@NotNull ConsoleLayout base) {
-        ScrConsolePlacement shownPlacement = this.placement;
-
-        if (shownPlacement == null) {
-            return base;
-        }
-
-        if (this.placedLayout != null && this.placedBase == base && this.placedFrom == shownPlacement &&
-            this.placedChange == shownPlacement.getChangeCount()) {
-            return this.placedLayout;
-        }
-
-        DialogLayout[] dialogs = {base.getCommandButtons(), base.getSelectionPanel(), base.getResources(), base.getPortrait(), base.getMinimap(),
-                                  base.getMenu()};
-        boolean placed = false;
-
-        for (int index = 0; index < dialogs.length; index++) {
-            DialogLayout dialog = placeDialog(dialogs[index], PLACED_DIALOGS[index], shownPlacement, base.getInterfaceWidth());
-
-                             placed |= dialog != dialogs[index];
-            dialogs[index] = dialog;
-        }
-
-        this.placedLayout = placed ? base.createPlacedLayout(dialogs[0], dialogs[1], dialogs[2], dialogs[3], dialogs[4], dialogs[5]) : base;
-        this.placedBase   = base;
-        this.placedFrom   = shownPlacement;
-        this.placedChange = shownPlacement.getChangeCount();
-
-        return this.placedLayout;
-    }
-
-    /**
      * Places the text box where the placement moves it, in the classic screen at its anchor, or as a popup.
      *
      * @param textBox the installed text box
@@ -5642,66 +5628,13 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
 
         if (this.placedTextBox == null || this.placedTextBoxBase != textBox || this.placedTextBoxWidth != console.getInterfaceWidth() ||
             this.placedTextBoxChange != shownPlacement.getChangeCount()) {
-            this.placedTextBox       = placeDialog(textBox, dialog, shownPlacement, console.getInterfaceWidth());
+            this.placedTextBox       = ScrHudLayout.placeDialog(textBox, dialog, shownPlacement, console.getInterfaceWidth());
             this.placedTextBoxBase   = textBox;
             this.placedTextBoxWidth  = console.getInterfaceWidth();
             this.placedTextBoxChange = shownPlacement.getChangeCount();
         }
 
         return this.placedTextBox;
-    }
-
-    /**
-     * Places one dialog and its controls: a moved dialog or control at its place in the classic screen, which stands where the dialog's anchor
-     * puts it in the interface width ({@link ScrConsolePlacement.Anchor#computeClassicLeft}), a hidden one past the interface's right edge, where
-     * it is neither drawn nor hit; the controls of a hidden dialog are hidden with it. The minimap dialog first grows or shrinks with its area to
-     * the minimap size of the placement, its bottom-left corner kept ({@link DialogLayout#createResizedLayout}), so that a moved dialog keeps its
-     * top left and an unmoved one the bottom of its area.
-     *
-     * @param layout         the dialog
-     * @param dialog         the dialog's name in the placement
-     * @param placement      the placement
-     * @param interfaceWidth the interface width
-     * @return the placed dialog, or {@code layout} when neither it nor a control of it is placed and its size is the installed one
-     */
-    static @NotNull DialogLayout placeDialog(@NotNull DialogLayout layout,
-                                             ScrConsolePlacement.@NotNull Dialog dialog,
-                                             @NotNull ScrConsolePlacement placement,
-                                             float interfaceWidth) {
-        int minimapSize = placement.getMinimapSize();
-        DialogLayout sized = dialog == ScrConsolePlacement.Dialog.MINIMAP && minimapSize != ScrConsolePlacement.MINIMAP_SIZE
-                             ? layout.createResizedLayout(ScrConsolePlacement.MINIMAP_AREA_CONTROL, minimapSize, minimapSize)
-                             : layout;
-        int classicLeft = placement.getDialogAnchor(dialog).computeClassicLeft(interfaceWidth);
-        int hiddenLeft = (int) Math.ceil(interfaceWidth);
-        int[] controls = placement.getPlacedControls(dialog);
-        int left = sized.getX();
-        int top = sized.getY();
-
-        if (placement.isDialogHidden(dialog)) {
-            return sized.createPlacedLayout(hiddenLeft, top, identifier -> null);
-        }
-
-        if (placement.isDialogMoved(dialog)) {
-            left = placement.getDialogLeft(dialog) + classicLeft;
-            top  = placement.getDialogTop(dialog);
-        } else if (controls.length == 0) {
-            return sized;
-        }
-
-        int dialogTop = top;
-
-        return sized.createPlacedLayout(left, top, identifier -> {
-            if (placement.isControlHidden(dialog, identifier)) {
-                return new int[]{hiddenLeft, dialogTop};
-            }
-
-            if (placement.isControlMoved(dialog, identifier)) {
-                return new int[]{placement.getControlLeft(dialog, identifier) + classicLeft, placement.getControlTop(dialog, identifier)};
-            }
-
-            return null;
-        });
     }
 
     /**
@@ -5794,7 +5727,6 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         this.maskedArtTexture = null;
         this.maskedArtChange  = -1;
         this.layoutWidth      = -1;
-        this.hdLayout         = null;
         this.consoleArt       = null;
     }
 

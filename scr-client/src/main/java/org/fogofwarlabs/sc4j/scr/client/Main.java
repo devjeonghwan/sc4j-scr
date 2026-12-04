@@ -27,6 +27,7 @@ import org.fogofwarlabs.sc4j.engine.client.game.GameScreen;
 import org.fogofwarlabs.sc4j.engine.client.host.*;
 import org.fogofwarlabs.sc4j.engine.client.host.DisplayMode;
 import org.fogofwarlabs.sc4j.engine.client.hud.HudLayer;
+import org.fogofwarlabs.sc4j.engine.client.hud.HudStyles;
 import org.fogofwarlabs.sc4j.engine.client.input.*;
 import org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform;
 import org.fogofwarlabs.sc4j.engine.client.platform.GammaControl;
@@ -41,6 +42,7 @@ import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
 import org.fogofwarlabs.sc4j.engine.client.ui.model.TextClipboard;
 import org.fogofwarlabs.sc4j.engine.client.ui.model.TextEditOperation;
 import org.fogofwarlabs.sc4j.engine.client.ui.model.WindowClipboard;
+import org.fogofwarlabs.sc4j.engine.client.ui.theme.ColorBoxStyle;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.fogofwarlabs.sc4j.engine.client.video.VideoClipDecoder;
 import org.fogofwarlabs.sc4j.engine.client.world.layer.WorldView;
@@ -3620,6 +3622,11 @@ public final class Main {
 
         this.advancePlayback(elapsedMilliseconds);
         this.showPauseNotices();
+
+        // The interface loop pumps the client's timer list once per pass; in game this is the console's step.
+        if (this.isConsoleShown()) {
+            this.requireConsoleView().pumpTimers();
+        }
     }
 
     private void advancePlayback(long elapsedMilliseconds) {
@@ -5332,8 +5339,8 @@ public final class Main {
     /**
      * Builds the game screen of the shown game when its game session or the world interface changed: the session's camera with the native
      * scroll ({@link ScrCameraDriver}), the native selection ({@link ScrScreenSelection}), the world interface's issuer, no engine world layer
-     * (the client's world pass draws the world), the console panels as HUD parts at the rectangles where the console lays them out
-     * ({@link ScrHudLayout}), the engine notices, the client's input route and the world interface's cursor resolver.
+     * (the client's world pass draws the world), the console panels as HUD parts at the console's dialogs ({@link ScrHudLayout}), the engine
+     * notices, the client's input route and the world interface's cursor resolver.
      *
      * @throws IOException if the text tables cannot be read
      */
@@ -5365,7 +5372,7 @@ public final class Main {
                 .setSelection(context -> new ScrScreenSelection(world, selection, camera, this.gameClientState::cancelSelectionBox))
                 .setIssuer(context -> world.getIssuer())
                 .setWorldView(context -> new WorldView(List.of()))
-                .setHud(context -> this.createHud(context, console, view))
+                .setHud(context -> this.createHud(context, shown, console, view))
                 .setInput(this.gameClientState::createInputRoute)
                 .build();
 
@@ -5377,22 +5384,31 @@ public final class Main {
     }
 
     /**
-     * Creates the HUD of the game screen: the console plate, the resource display, the minimap and the selection display over the areas where
-     * the console draws them, placed by {@link ScrHudLayout}.
+     * Creates the HUD of the game screen: the console plate, the resource display, the minimap, the selection display, the replay controls of a
+     * replay and the message display over the areas where the console draws them, placed at the console's dialogs by {@link ScrHudLayout}. The
+     * queue region that hosts the replay controls draws no box: the console draws the replay pane.
      *
      * @param context the context of the screen being built
+     * @param session the shown session
      * @param console the console that draws the panels
      * @param view    the game view of the shown game
      * @return the created {@link HudLayer} instance
      */
-    private @NotNull HudLayer createHud(GameScreen.@NotNull PartContext context, @NotNull ConsoleView console, @NotNull ScrGameView view) {
-        HudLayer created = new HudLayer(Theme.builder().set(Widget.FONT, context.getFont()).build(), context.getTexts());
+    private @NotNull HudLayer createHud(GameScreen.@NotNull PartContext context, @NotNull ClientSession session,
+                                        @NotNull ConsoleView console, @NotNull ScrGameView view) {
+        Theme theme = Theme.builder().set(Widget.FONT, context.getFont()).set(HudStyles.QUEUE_PANEL, ColorBoxStyle.NONE).build();
+        HudLayer created = new HudLayer(theme, context.getTexts());
 
-        created.setHudLayout(new ScrHudLayout(this.gameViewport, console::findDialogBounds, this::isConsoleDrawn));
+        created.setHudLayout(new ScrHudLayout(this.gameViewport, console, this::isConsoleDrawn));
         created.setConsolePlate(new ScrConsolePlate(console::isConsoleHit));
         created.setResourceDisplay(new ScrResourceDisplay());
         created.setMinimapDisplay(new ScrMinimapDisplay(console, view.getMapWidth(), view.getMapHeight()));
         created.setSelectionDisplay(new ScrSelectionDisplay());
+        created.setMessageDisplay(new ScrMessageDisplay(console));
+
+        if (!session.isLive()) {
+            created.setReplayControls(new ScrReplayControls(session::getReplayPlayer));
+        }
 
         return created;
     }
@@ -5772,8 +5788,8 @@ public final class Main {
                 this.consoleView.setPlacement(placement);
                 this.consoleView.setResourceIcons(iconPalette ? resourceIcons : null, this.screenOverlayCycled);
                 this.consoleView.setTargetResumer(this::beginConsoleTarget);
-                // The console lays its dialogs out, the screen places the HUD's parts at the dialogs' rectangles, and the console draws.
-                this.consoleView.layOut(this.consoleModel, this.gameViewport);
+                // The console loads its dialogs, the screen's HUD layout places them and its parts, and the console draws.
+                this.consoleView.prepare(this.consoleModel, this.gameViewport);
                 this.layOutGameScreen();
                 this.consoleView.draw(this.consoleModel, this.gameViewport, camera);
 

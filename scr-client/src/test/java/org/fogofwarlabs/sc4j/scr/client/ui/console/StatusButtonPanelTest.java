@@ -1,8 +1,7 @@
-package org.fogofwarlabs.sc4j.scr.game.presentation;
+package org.fogofwarlabs.sc4j.scr.client.ui.console;
 
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
-import org.fogofwarlabs.sc4j.scr.game.frame.UnitPhase;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
 import org.jetbrains.annotations.NotNull;
@@ -258,13 +257,13 @@ final class StatusButtonPanelTest {
     @RequiresInstallation
     @Test
     void matches_native_empty_panel_callback_cases() throws Exception {
-        this.comparePanelCases(GameTestResources.CAPTURE_EMPTY_STATUS_PANEL, EMPTY_PANEL_CAPTURE_HASH);
+        this.comparePanelCases(ConsoleTestResources.CAPTURE_EMPTY_STATUS_PANEL, EMPTY_PANEL_CAPTURE_HASH);
     }
 
     @RequiresInstallation
     @Test
     void matches_native_installed_button_callback_cases() throws Exception {
-        this.comparePanelCases(GameTestResources.CAPTURE_INSTALLED_STATUS_PANEL_CALLBACK, INSTALLED_CALLBACK_CAPTURE_HASH);
+        this.comparePanelCases(ConsoleTestResources.CAPTURE_INSTALLED_STATUS_PANEL_CALLBACK, INSTALLED_CALLBACK_CAPTURE_HASH);
     }
 
     @RequiresInstallation
@@ -303,7 +302,7 @@ final class StatusButtonPanelTest {
 
     @Test
     void matches_native_replay_button_condition_cases() throws Exception {
-        byte[] bytes = GameTestResources.readNativeCapture(GameTestResources.CAPTURE_REPLAY_BUTTON_CONDITION, CONDITION_CAPTURE_HASH);
+        byte[] bytes = GameTestResources.readNativeCapture(ConsoleTestResources.CAPTURE_REPLAY_BUTTON_CONDITION, CONDITION_CAPTURE_HASH);
         ByteBuffer records = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN);
 
         for (int index = 0; index < CONDITION_CASE_COUNT; index++) {
@@ -330,7 +329,7 @@ final class StatusButtonPanelTest {
     @RequiresInstallation
     @Test
     void matches_native_replay_button_presentation_cases() throws Exception {
-        byte[] bytes = GameTestResources.readNativeCapture(GameTestResources.CAPTURE_REPLAY_BUTTON_PRESENTATION, PRESENTATION_CAPTURE_HASH);
+        byte[] bytes = GameTestResources.readNativeCapture(ConsoleTestResources.CAPTURE_REPLAY_BUTTON_PRESENTATION, PRESENTATION_CAPTURE_HASH);
         ByteBuffer records = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN);
 
         try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
@@ -400,7 +399,7 @@ final class StatusButtonPanelTest {
     @RequiresInstallation
     @Test
     void matches_native_hidden_statistics_panel_cases() throws Exception {
-        byte[] bytes = GameTestResources.readNativeCapture(GameTestResources.CAPTURE_HIDDEN_STATISTICS_PANEL, HIDDEN_STATISTICS_CAPTURE_HASH);
+        byte[] bytes = GameTestResources.readNativeCapture(ConsoleTestResources.CAPTURE_HIDDEN_STATISTICS_PANEL, HIDDEN_STATISTICS_CAPTURE_HASH);
         ByteBuffer records = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN);
 
         try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
@@ -424,42 +423,41 @@ final class StatusButtonPanelTest {
                     childFlags[child] = records.getInt();
                 }
 
-                UnitPhase.Context context = new UnitPhase.Context(UnitPhase.INITIAL_PRIMARY_REDISTRIBUTION_TIMER,
-                                                                  UnitPhase.INITIAL_SECONDARY_REDISTRIBUTION_TIMER);
+                GameDisplayState displayState = new GameDisplayState();
 
-                context.getDisplayState().initializeDisplayRefresh(new long[]{FIXTURE_PANEL_IDENTITY, SET_FLAG, SET_FLAG, dirty, 0, 0});
-                context.getDisplayState().initializeEmptySelectionPanel(panel, new long[]{REPLAY_MODE, 0, 0,
-                                                                                          EMPTY_BUTTON_SET, EMPTY_BUTTON_SET, EMPTY_BUTTON_SET,
-                                                                                          0, 0, 0, FIXTURE_PANEL_IDENTITY});
-                context.getDisplayState().initializeEmptySelectionStatistics(STATISTICS_ROOT_IDENTITY, childFlags, secondaryDirty);
+                displayState.initializeDisplayRefresh(new long[]{FIXTURE_PANEL_IDENTITY, SET_FLAG, SET_FLAG, dirty, 0, 0});
+                displayState.initializeEmptySelectionPanel(panel, new long[]{REPLAY_MODE, 0, 0,
+                                                                             EMPTY_BUTTON_SET, EMPTY_BUTTON_SET, EMPTY_BUTTON_SET,
+                                                                             0, 0, 0, FIXTURE_PANEL_IDENTITY});
+                displayState.initializeEmptySelectionStatistics(STATISTICS_ROOT_IDENTITY, childFlags, secondaryDirty);
 
-                context.getDisplayState().refreshEmptySelectionStatistics();
+                displayState.refreshEmptySelectionStatistics();
 
                 int expectedDirty = records.getInt();
-                long[] displayRefresh = context.getDisplayState().getDisplayRefreshState();
+                long[] displayRefresh = displayState.getDisplayRefreshState();
 
                 Assertions.assertNotNull(displayRefresh);
 
                 Assertions.assertEquals(expectedDirty, displayRefresh[STATISTICS_DIRTY_CONTROL], "Statistics dirty " + index);
-                Assertions.assertEquals(records.getInt(), context.getDisplayState().getStatisticsSecondaryDirty(), "Statistics secondary " + index);
+                Assertions.assertEquals(records.getInt(), displayState.getStatisticsSecondaryDirty(), "Statistics secondary " + index);
 
                 childFlags[0] |= StatusButtonPanel.VISIBLE_FLAG;
 
-                context.getDisplayState().initializeEmptySelectionStatistics(STATISTICS_ROOT_IDENTITY, childFlags, secondaryDirty);
+                displayState.initializeEmptySelectionStatistics(STATISTICS_ROOT_IDENTITY, childFlags, secondaryDirty);
 
-                context.getDisplayState().initializeDisplayRefresh(new long[]{FIXTURE_PANEL_IDENTITY, SET_FLAG, SET_FLAG, SET_FLAG, 0, 0});
+                displayState.initializeDisplayRefresh(new long[]{FIXTURE_PANEL_IDENTITY, SET_FLAG, SET_FLAG, SET_FLAG, 0, 0});
 
-                long[] rejectedDisplay = context.getDisplayState().getDisplayRefreshState();
-                long[] rejectedSelection = context.getDisplayState().getPanelSelectionState();
-                int retainedSecondaryDirty = context.getDisplayState().getStatisticsSecondaryDirty();
+                long[] rejectedDisplay = displayState.getDisplayRefreshState();
+                long[] rejectedSelection = displayState.getPanelSelectionState();
+                int retainedSecondaryDirty = displayState.getStatisticsSecondaryDirty();
 
                 Assertions.assertNotNull(rejectedDisplay);
                 Assertions.assertNotNull(rejectedSelection);
 
-                Assertions.assertThrows(UnsupportedOperationException.class, context.getDisplayState()::refreshEmptySelectionStatistics);
-                Assertions.assertArrayEquals(rejectedDisplay, context.getDisplayState().getDisplayRefreshState());
-                Assertions.assertArrayEquals(rejectedSelection, context.getDisplayState().getPanelSelectionState());
-                Assertions.assertEquals(retainedSecondaryDirty, context.getDisplayState().getStatisticsSecondaryDirty());
+                Assertions.assertThrows(UnsupportedOperationException.class, displayState::refreshEmptySelectionStatistics);
+                Assertions.assertArrayEquals(rejectedDisplay, displayState.getDisplayRefreshState());
+                Assertions.assertArrayEquals(rejectedSelection, displayState.getPanelSelectionState());
+                Assertions.assertEquals(retainedSecondaryDirty, displayState.getStatisticsSecondaryDirty());
             }
         }
 
@@ -553,43 +551,41 @@ final class StatusButtonPanelTest {
                                                                 references,
                                                                 tooltip);
 
-                UnitPhase.Context context = new UnitPhase.Context(UnitPhase.INITIAL_PRIMARY_REDISTRIBUTION_TIMER,
-                                                                  UnitPhase.INITIAL_SECONDARY_REDISTRIBUTION_TIMER);
+                GameDisplayState displayState = new GameDisplayState();
 
-                context.getDisplayState().initializeDisplayRefresh(new long[]{FIXTURE_PANEL_IDENTITY, 0, 0, 0, 0, 0});
-                context.getDisplayState().initializeEmptySelectionPanel(panel, new long[]{0, 0, 0,
-                                                                                          EMPTY_BUTTON_SET, EMPTY_BUTTON_SET, EMPTY_BUTTON_SET,
-                                                                                          STALE_HOVER_IDENTITY, pointerX, pointerY,
-                                                                                          FIXTURE_PANEL_IDENTITY});
+                displayState.initializeDisplayRefresh(new long[]{FIXTURE_PANEL_IDENTITY, 0, 0, 0, 0, 0});
+                displayState.initializeEmptySelectionPanel(panel, new long[]{0, 0, 0,
+                                                                             EMPTY_BUTTON_SET, EMPTY_BUTTON_SET, EMPTY_BUTTON_SET,
+                                                                             STALE_HOVER_IDENTITY, pointerX, pointerY,
+                                                                             FIXTURE_PANEL_IDENTITY});
 
-                long[] initialDisplay = context.getDisplayState().getDisplayRefreshState();
-                long[] initialSelection = context.getDisplayState().getPanelSelectionState();
+                long[] initialDisplay = displayState.getDisplayRefreshState();
+                long[] initialSelection = displayState.getPanelSelectionState();
 
                 Assertions.assertNotNull(initialDisplay);
                 Assertions.assertNotNull(initialSelection);
 
-                context.getDisplayState().refreshDisplayPanel();
+                displayState.refreshDisplayPanel();
 
-                Assertions.assertArrayEquals(initialDisplay, context.getDisplayState().getDisplayRefreshState(),
-                                             "Clean panel remains unchanged " + index);
-                Assertions.assertArrayEquals(initialSelection, context.getDisplayState().getPanelSelectionState());
+                Assertions.assertArrayEquals(initialDisplay, displayState.getDisplayRefreshState(), "Clean panel remains unchanged " + index);
+                Assertions.assertArrayEquals(initialSelection, displayState.getPanelSelectionState());
 
-                long[] cleanSelection = context.getDisplayState().getPanelSelectionState();
+                long[] cleanSelection = displayState.getPanelSelectionState();
 
                 Assertions.assertNotNull(cleanSelection);
 
                 Assertions.assertEquals(STALE_HOVER_IDENTITY, cleanSelection[HOVER_IDENTITY_CONTROL]);
 
-                context.getDisplayState().initializeDisplayRefresh(new long[]{FIXTURE_PANEL_IDENTITY, SET_FLAG, 0, 0, 0, 0});
-                context.getDisplayState().refreshDisplayPanel();
+                displayState.initializeDisplayRefresh(new long[]{FIXTURE_PANEL_IDENTITY, SET_FLAG, 0, 0, 0, 0});
+                displayState.refreshDisplayPanel();
 
-                long[] refreshedDisplay = context.getDisplayState().getDisplayRefreshState();
+                long[] refreshedDisplay = displayState.getDisplayRefreshState();
 
                 Assertions.assertNotNull(refreshedDisplay);
 
                 Assertions.assertEquals(SET_FLAG, refreshedDisplay[PANEL_DIRTY_CONTROL]);
 
-                long[] refreshedSelection = context.getDisplayState().getPanelSelectionState();
+                long[] refreshedSelection = displayState.getPanelSelectionState();
 
                 Assertions.assertNotNull(refreshedSelection);
 
@@ -619,22 +615,22 @@ final class StatusButtonPanelTest {
 
                 Assertions.assertEquals((int) records.getLong(), hit, "Hit case " + index);
 
-                context.getDisplayState().finishDisplayPanelFrame();
+                displayState.finishDisplayPanelFrame();
 
-                long[] finishedDisplay = context.getDisplayState().getDisplayRefreshState();
+                long[] finishedDisplay = displayState.getDisplayRefreshState();
 
                 Assertions.assertNotNull(finishedDisplay);
 
                 Assertions.assertEquals(CLEAR_FLAG, finishedDisplay[PANEL_DIRTY_CONTROL]);
 
-                long[] finishedSelection = context.getDisplayState().getPanelSelectionState();
+                long[] finishedSelection = displayState.getPanelSelectionState();
 
                 Assertions.assertNotNull(finishedSelection);
 
-                context.getDisplayState().finishDisplayPanelFrame();
+                displayState.finishDisplayPanelFrame();
 
-                Assertions.assertArrayEquals(finishedDisplay, context.getDisplayState().getDisplayRefreshState());
-                Assertions.assertArrayEquals(finishedSelection, context.getDisplayState().getPanelSelectionState());
+                Assertions.assertArrayEquals(finishedDisplay, displayState.getDisplayRefreshState());
+                Assertions.assertArrayEquals(finishedSelection, displayState.getPanelSelectionState());
             }
         }
 
