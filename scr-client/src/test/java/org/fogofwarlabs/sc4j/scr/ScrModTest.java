@@ -11,7 +11,6 @@ import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
 import org.fogofwarlabs.sc4j.engine.mod.test.TestModHost;
 import org.fogofwarlabs.sc4j.manifest.ManifestException;
 import org.fogofwarlabs.sc4j.manifest.ModManifest;
-import org.fogofwarlabs.sc4j.manifest.ModManifestReader;
 import org.fogofwarlabs.sc4j.manifest.settings.ChoiceSetting;
 import org.fogofwarlabs.sc4j.manifest.settings.DirectorySetting;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
@@ -47,19 +46,11 @@ final class ScrModTest {
     private static final @NotNull String MACOS_EXECUTABLE = "x86_64/StarCraft.app/Contents/MacOS/StarCraft";
     private static final byte @NotNull [] PNG_SIGNATURE = {(byte) 0x89, 'P', 'N', 'G'};
 
-    private static @NotNull ModManifest readManifest() throws IOException, ManifestException {
-        try (InputStream input = ScrModTest.class.getClassLoader().getResourceAsStream(ModManifestReader.FILE_NAME)) {
-            Assertions.assertNotNull(input);
-
-            return ModManifestReader.parse(input.readAllBytes());
-        }
-    }
-
     private static @NotNull ModHost openHost(@NotNull Path installation, @NotNull Path directory) throws IOException,
                                                                                                          ManifestException,
                                                                                                          SettingValuesException,
                                                                                                          ModException {
-        ModManifest manifest = readManifest();
+        ModManifest manifest = ScrModTestResources.readManifest();
         SettingValues values = SettingValues.resolve(manifest.getSettings(), Map.of(ScrMod.GAME_FOLDER_SETTING, installation.toString()));
         ModHostOptions options = TestModHost.createOptions(directory.resolve("install")).setSettings(values).build();
 
@@ -76,7 +67,7 @@ final class ScrModTest {
 
     @Test
     void manifest_names_this_entry_and_declares_the_installation_and_locale_settings() throws IOException, ManifestException {
-        ModManifest manifest = readManifest();
+        ModManifest manifest = ScrModTestResources.readManifest();
         DirectorySetting folder = (DirectorySetting) manifest.getSettings().findDefinition(ScrMod.GAME_FOLDER_SETTING);
         ChoiceSetting locale = (ChoiceSetting) manifest.getSettings().findDefinition(ScrMod.LOCALE_SETTING);
 
@@ -131,7 +122,7 @@ final class ScrModTest {
 
         try (ModHost host = openHost(ExternalInput.INSTALLATION.getPath(), directory)) {
             ModRun run = host.getRun();
-            ModIdentity expected = ModIdentity.create(EngineVersion.CURRENT, readManifest(), new byte[0], List.of(buildData));
+            ModIdentity expected = ModIdentity.create(EngineVersion.CURRENT, ScrModTestResources.readManifest(), new byte[0], List.of(buildData));
             ContentDefinition content = run.getGameDefinition().getContentDefinition();
 
             Assertions.assertNotNull(host.findClient(), "the client");

@@ -431,12 +431,6 @@ public final class ClientOptions {
                 speedIndex = ReplayPlayback.parseSpeed(values.get(ScrOptions.REPLAY_SPEED));
             }
 
-            String savedLocale = values.find(ScrOptions.LOCALE);
-
-            if (savedLocale != null && !isGiven(launchOptions, ScrLaunchOptions.LOCALE)) {
-                locale = savedLocale;
-            }
-
             if (!isGiven(launchOptions, ScrLaunchOptions.LOG_LEVEL)) {
                 logLevel = values.get(ScrOptions.LOG_LEVEL);
             }

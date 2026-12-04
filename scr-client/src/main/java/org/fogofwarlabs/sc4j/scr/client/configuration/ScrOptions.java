@@ -11,6 +11,7 @@ import org.fogofwarlabs.sc4j.manifest.settings.SettingKey;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema;
 import org.fogofwarlabs.sc4j.manifest.settings.StringSetting;
 import org.fogofwarlabs.sc4j.manifest.text.LocalizedText;
+import org.fogofwarlabs.sc4j.scr.ScrMod;
 import org.fogofwarlabs.sc4j.scr.client.ReplayPlayback;
 import org.fogofwarlabs.sc4j.scr.client.audio.SoundSettings;
 import org.fogofwarlabs.sc4j.scr.client.ui.input.HotkeyBindingsUtils;
@@ -30,9 +31,9 @@ import java.util.regex.Pattern;
  * run's options): one option per key of the client's option pages and menus, named {@code group.key}, read and written through its typed key
  * constant. No option is required. An option has the value the client starts from as its default: the default of its live option object
  * ({@link GraphicsSettings}, {@link SoundSettings}, {@link InterfaceSettings}) or of the launch value it sets ({@link ClientOptions}). An option
- * without a default holds a value only once one is chosen: the mouse sensitivity and the text language, whose defaults follow the system and
- * the installation, the last choices of the create game screen and the data folder. The display's vertical sync and window mode are the engine
- * settings of the run, not options of the client.
+ * without a default holds a value only once one is chosen: the mouse sensitivity, whose default follows the system, the last choices of the
+ * create game screen and the data folder. The display's vertical sync and window mode are the engine settings of the run and the text language
+ * is the mod's setting ({@link ScrMod#LOCALE_SETTING}), not options of the client.
  */
 public final class ScrOptions {
     /**
@@ -179,10 +180,6 @@ public final class ScrOptions {
      */
     public static final @NotNull SettingKey<Integer> GAME_SPEED = SettingKey.of("game.gameSpeed", Integer.class);
     /**
-     * The text language, a four-letter locale such as {@code koKR}, read at start; without a value the installation's.
-     */
-    public static final @NotNull SettingKey<String> LOCALE = SettingKey.of("game.locale", String.class);
-    /**
      * The extended unit limits of created games.
      */
     public static final @NotNull SettingKey<Boolean> EXTENDED_UNIT_LIMITS = SettingKey.of("game.extendedUnitLimits", Boolean.class);
@@ -287,7 +284,6 @@ public final class ScrOptions {
 
     private static final @NotNull String ENGLISH = "en";
     private static final int NO_LIMIT = 0;
-    private static final @NotNull Pattern LOCALE_PATTERN = Pattern.compile("[A-Za-z]{4}");
     private static final @NotNull Pattern SPEED_PATTERN = Pattern.compile("(?i)(x)?(1/4|1/2|1|2|4|8|16|max)");
     private static final @NotNull Pattern FOLDER_PATTERN = Pattern.compile(".*\\S.*");
 
@@ -348,7 +344,6 @@ public final class ScrOptions {
             new KeyBindingSetting(HOTKEYS.getName(), label("Hotkeys"), null, false, KeyBindings.EMPTY, null, HotkeyBindingsUtils.getNames(), true),
             text(REPLAY_SPEED, "Replay speed", SPEED_PATTERN, ReplayPlayback.getNormalSpeedLabel()),
             number(GAME_SPEED, "Game speed", 0, GameSpeed.FASTEST, ClientOptions.DEFAULT_GAME_SPEED),
-            text(LOCALE, "Language", LOCALE_PATTERN, null),
             flag(EXTENDED_UNIT_LIMITS, "Extended unit limits", ClientOptions.DEFAULT_EXTENDED_UNIT_LIMITS),
             flag(CUSTOM_HOTKEYS, "Custom hotkeys", ClientOptions.DEFAULT_CUSTOM_HOTKEYS),
             flag(SHOW_FRAME_RATE, "Show frame rate", INTERFACE_DEFAULTS.isFrameRateShown()),

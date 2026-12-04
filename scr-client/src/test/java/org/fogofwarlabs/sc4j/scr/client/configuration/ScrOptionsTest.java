@@ -79,7 +79,6 @@ final class ScrOptionsTest {
 
         values.put("game.speed", options.getSpeedIndex());
         values.put("game.gameSpeed", options.getGameSpeed());
-        values.put("game.locale", options.getLocale());
         values.put("game.extendedUnitLimits", options.isExtendedUnitLimits());
         values.put("game.customHotkeys", options.isCustomHotkeys());
         values.put("game.showFps", settings.isFrameRateShown());

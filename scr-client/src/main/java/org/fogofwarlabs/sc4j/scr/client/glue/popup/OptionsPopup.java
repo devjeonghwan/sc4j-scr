@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogDefinition;
 import org.fogofwarlabs.sc4j.manifest.settings.EngineSettings;
 import org.fogofwarlabs.sc4j.manifest.settings.IntegerSetting;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingKey;
+import org.fogofwarlabs.sc4j.scr.ScrMod;
 import org.fogofwarlabs.sc4j.scr.client.configuration.GraphicsChoice;
 import org.fogofwarlabs.sc4j.scr.client.configuration.GraphicsSettings;
 import org.fogofwarlabs.sc4j.scr.client.configuration.InterfaceSettings;
@@ -197,7 +198,7 @@ public final class OptionsPopup extends GluePopup {
      * The options Restore to Default keeps as they are.
      */
     private static final @NotNull Set<SettingKey<?>> KEPT_ON_RESTORE = Set.of(ScrOptions.FRAME_RATE_LIMIT_ENABLED, ScrOptions.RENDERER,
-                                                                             ScrOptions.HD_LIGHTING, ScrOptions.AUDIO_SET, ScrOptions.LOCALE);
+                                                                             ScrOptions.HD_LIGHTING, ScrOptions.AUDIO_SET, ScrMod.LOCALE_KEY);
 
     /**
      * The installed text locales offered by Language ({@code bnet119_optionsPanel_language_<code>}).
@@ -870,20 +871,6 @@ public final class OptionsPopup extends GluePopup {
 
         Column game = new Column(Tab.GAME, CONTENT_LEFT, HALF_WIDTH);
         Column gameRight = new Column(Tab.GAME, CONTENT_LEFT + HALF_WIDTH + COLUMN_GAP, HALF_WIDTH);
-        List<String> localeNames = new ArrayList<>();
-        List<Object> locales = new ArrayList<>();
-
-        for (String locale : LOCALES) {
-            if (!glueContext.getCanvas().getResources().containsFile(LOCALE_FOLDER + locale + LOCALE_TEXT_FILE)) {
-                continue;
-            }
-
-            localeNames.add(LANGUAGE_TEXT_PREFIX + locale);
-            locales.add(locale);
-        }
-
-        // Without a chosen language the shown one is the language the menus run with.
-        int currentLocale = Math.max(0, locales.indexOf(glueContext.getCanvas().getLocale()));
 
         // The gameplay column contains timer, color, portrait and console-position settings.
         game.addCheckBox(PREFIX + "game_label_gameTimer", ScrOptions.GAME_TIMER);
@@ -898,8 +885,27 @@ public final class OptionsPopup extends GluePopup {
                            ScrOptions.CONSOLE_SPLIT,
                            List.of(PREFIX + "game_label_consolePosition_leftCorner", PREFIX + "game_label_consolePosition_standard"),
                            List.of(true, false));
-        // The right column: Language and its description, then Actions Per Minute Tracking (the console APM and its alert, ApmAlert).
-        gameRight.addComboBoxControl(PREFIX + "game_label_textLanguage", ScrOptions.LOCALE, localeNames, locales, currentLocale);
+
+        // The right column: Language, the mod's text language setting of the run, and its description, then Actions Per Minute Tracking (the
+        // console APM and its alert, ApmAlert).
+        if (glueContext.getSettings().hasOption(ScrMod.LOCALE_KEY)) {
+            List<String> localeNames = new ArrayList<>();
+            List<Object> locales = new ArrayList<>();
+
+            for (String locale : LOCALES) {
+                if (!glueContext.getCanvas().getResources().containsFile(LOCALE_FOLDER + locale + LOCALE_TEXT_FILE)) {
+                    continue;
+                }
+
+                localeNames.add(LANGUAGE_TEXT_PREFIX + locale);
+                locales.add(locale);
+            }
+
+            // The default is the language the menus run with, which a chosen language whose texts are not installed also shows.
+            int currentLocale = Math.max(0, locales.indexOf(glueContext.getCanvas().getLocale()));
+
+            gameRight.addComboBoxControl(PREFIX + "game_label_textLanguage", ScrMod.LOCALE_KEY, localeNames, locales, currentLocale);
+        }
 
         if (!gameRight.empty) {
             gameRight.addDescription(PREFIX + "game_language_description");
@@ -1045,7 +1051,7 @@ public final class OptionsPopup extends GluePopup {
     }
 
     /**
-     * Shows a value on its control.
+     * Shows a value on its control; a combo box shows its option's default for a value it does not offer.
      *
      * @param identifier the control id
      * @param value      the value in the page's form
@@ -1069,7 +1075,9 @@ public final class OptionsPopup extends GluePopup {
             slider.setValue((number - option.minimum) / option.step);
             this.showSliderValue(identifier);
         } else if (comboBox != null) {
-            comboBox.select(option.values.indexOf(value));
+            int index = option.values.indexOf(value);
+
+            comboBox.select(index >= 0 ? index : option.values.indexOf(option.defaultValue));
         } else if (value instanceof Boolean checked) {
             this.getBoundControl(identifier).setChecked(checked);
         }

@@ -373,13 +373,14 @@ public final class ClientSession implements AutoCloseable {
      */
     private final class ReplayRestarts implements ReplayRuntime.Restarts, ReplayPlayer.Listener {
         /**
-         * The runtime of the new game, its host timing, the view and presentation the session shows it with and the player of its sounds, from
-         * their creation until the session moves to them.
+         * The runtime of the new game, its host timing, the view, presentation and display palette the session shows it with and the player of
+         * its sounds, from their creation until the session moves to them.
          */
         private @Nullable ReplayRuntime restartedRuntime;
         private @Nullable HostTiming restartTiming;
         private @Nullable ScrGameView restartView;
         private @Nullable ScrPresentation restartPresentation;
+        private @Nullable PaletteAnimation restartPalette;
         private @Nullable ScrSoundPlayer restartSoundPlayer;
 
         /**
@@ -390,6 +391,7 @@ public final class ClientSession implements AutoCloseable {
             this.restartTiming       = null;
             this.restartView         = null;
             this.restartPresentation = null;
+            this.restartPalette      = null;
             this.restartSoundPlayer  = null;
         }
 
@@ -397,10 +399,10 @@ public final class ClientSession implements AutoCloseable {
          * Creates the runtime of a new game of the replay, set up as the host set up the runtime before it, without starting it: the seek back
          * starts it with its host clock ({@link ReplayRuntime#setHostTickSource}) and moves the replay player to it.
          * <p>
-         * The new runtime has a host timing of its own, the vision of the game before it ({@link LocalVision#restartReplay}), the view and
-         * presentation the session shows its game with once it moves to it, and the sound listener with a player over them, which submits its
-         * sounds from its startup phases on ({@link ClientSession#listenToSounds}), and is set up as the replay's first runtime
-         * ({@link ClientSession#prepareRuntime}).
+         * The new runtime has a host timing of its own, the vision of the game before it ({@link LocalVision#restartReplay}), the view,
+         * presentation and display palette ({@link ClientSession#createDisplayPalette}) the session shows its game with once it moves to it, and
+         * the sound listener with a player over them, which submits its sounds from its startup phases on ({@link ClientSession#listenToSounds}),
+         * and is set up as the replay's first runtime ({@link ClientSession#prepareRuntime}).
          *
          * @return the created runtime
          * @throws IOException if a required installed resource or the source file cannot be read
@@ -411,6 +413,7 @@ public final class ClientSession implements AutoCloseable {
             ReplayRuntime restarted = ClientSession.this.createRuntime();
             ScrGameView restartView = new ScrGameView(restarted.getGame(), ClientSession.this.getResources());
             ScrPresentation restartPresentation = new ScrPresentation(restarted.getGame());
+            PaletteAnimation restartPalette = ClientSession.this.createDisplayPalette();
 
             ClientSession.this.prepareRuntime(restarted, restartTiming, ClientSession.this.state.getLocalVision());
 
@@ -418,6 +421,7 @@ public final class ClientSession implements AutoCloseable {
             this.restartTiming       = restartTiming;
             this.restartView         = restartView;
             this.restartPresentation = restartPresentation;
+            this.restartPalette      = restartPalette;
             this.restartSoundPlayer  = ClientSession.this.listenToSounds(restarted, restartView, restartPresentation);
 
             return restarted;
@@ -440,9 +444,10 @@ public final class ClientSession implements AutoCloseable {
             HostTiming restartTiming = this.restartTiming;
             ScrGameView restartView = this.restartView;
             ScrPresentation restartPresentation = this.restartPresentation;
+            PaletteAnimation restartPalette = this.restartPalette;
             ScrSoundPlayer restartSoundPlayer = this.restartSoundPlayer;
 
-            if (restarted == null || restartTiming == null || restartView == null || restartPresentation == null ||
+            if (restarted == null || restartTiming == null || restartView == null || restartPresentation == null || restartPalette == null ||
                 restartSoundPlayer == null || restarted.getGame().getEngineGame() != player.getSimulation().getGame()) {
                 throw Exceptions.newIllegalStateException("The replay restarted on a game whose runtime the session did not create.");
             }
@@ -451,9 +456,10 @@ public final class ClientSession implements AutoCloseable {
             this.restartTiming       = null;
             this.restartView         = null;
             this.restartPresentation = null;
+            this.restartPalette      = null;
             this.restartSoundPlayer  = null;
 
-            ClientSession.this.moveToRestart(restarted, restartTiming, restartView, restartPresentation, restartSoundPlayer, player);
+            ClientSession.this.moveToRestart(restarted, restartTiming, restartView, restartPresentation, restartPalette, restartSoundPlayer, player);
         }
     }
 
@@ -1069,6 +1075,12 @@ public final class ClientSession implements AutoCloseable {
     private MessageLines.@Nullable TextLayout messageLayout;
     private @Nullable TextTables textTables;
     private @Nullable NativeCodeConstants codeConstants;
+    /**
+     * The display palette of the shown game's tileset, which the colour cycle cycles ({@link #findCyclingPalette}): created before a runtime
+     * starts ({@link #createDisplayPalette}) and set once it started or the session moved to the runtime of a restart, {@code null} while the
+     * session has no started runtime.
+     */
+    private @Nullable PaletteAnimation displayPalette;
 
     private @Nullable Path mapArchive;
     private boolean mapCompatibility;
@@ -1202,6 +1214,7 @@ public final class ClientSession implements AutoCloseable {
         this.messageLayout       = null;
         this.textTables          = null;
         this.codeConstants       = null;
+        this.displayPalette      = null;
 
         this.mapArchive        = null;
         this.mapCompatibility  = false;
@@ -2459,11 +2472,14 @@ public final class ClientSession implements AutoCloseable {
             this.useGame(this.runtime.getGame());
             this.prepareRuntime(this.runtime, this.hostTiming, previousVision);
 
+            PaletteAnimation displayPalette = this.createDisplayPalette();
             ReplayRestarts restarts = this.liveGame == null ? new ReplayRestarts() : null;
             ScrSoundPlayer soundPlayer = this.listenToSounds(this.runtime, this.view, this.presentation);
 
             this.runtime.setRestarts(restarts);
             this.runtime.start(this.hostTiming.readElapsedTicks());
+
+            this.displayPalette = displayPalette;
 
             SaveGameFile saved = this.restoredGame;
 
@@ -2617,7 +2633,7 @@ public final class ClientSession implements AutoCloseable {
         localInterface.setStatusPanelCache(new int[LocalInterfaceState.STATUS_PANEL_CACHE_DWORDS]);
 
         // The HUD's native display panels follow the refreshes the game requests from its start on.
-        game.getInterfaceLink().setDisplayRefreshListener(new ScrDisplayPanels(this.gameData));
+        game.getInterfaceLink().setDisplayRefreshListener(new ScrDisplayPanels(this.getResources()));
 
         created.setPlaybackControl(this.playbackControl);
     }
@@ -2747,6 +2763,28 @@ public final class ClientSession implements AutoCloseable {
 
         // The palette's colors are 0xAARRGGBB; the chat takes them as 0xRRGGBBAA.
         return rows.getPlayerColor(slot, index -> palette.getColor(index) << Byte.SIZE | Byte.toUnsignedInt(OverlayPass.OPAQUE_ALPHA));
+    }
+
+    /**
+     * Creates the display palette of the session's map that the colour cycle cycles: the {@code .wpe} palette of the map's tileset
+     * ({@link ScrResourceKeys#ofTilesetPalette}) from the resource provider, with the colour cycles of the tileset
+     * ({@link PaletteAnimation#createForTileset}).
+     *
+     * @return the created {@link PaletteAnimation} instance, its colors packed {@code 0x00BBGGRR}
+     * @throws IOException                   if the tileset's palette cannot be read
+     * @throws UnsupportedOperationException if the tileset is not one of the eight original tilesets
+     */
+    private @NotNull PaletteAnimation createDisplayPalette() throws IOException {
+        int tileset = this.mapFile.getTileset();
+        Palette palette = this.getResources().load(ResourceTypes.PALETTE, ScrResourceKeys.ofTilesetPalette(tileset));
+        int[] colors = new int[PaletteAnimation.COLOR_COUNT];
+
+        // The palette's colors are 0xAARRGGBB; the display palette holds them as 0x00BBGGRR.
+        for (int index = 0; index < colors.length; index++) {
+            colors[index] = Integer.reverseBytes(palette.getColor(index)) >>> Byte.SIZE;
+        }
+
+        return PaletteAnimation.createForTileset(tileset, colors, 0);
     }
 
     private void refreshPendingCommand() {
@@ -3326,6 +3364,7 @@ public final class ClientSession implements AutoCloseable {
         this.attachCodeConstants(initialState);
 
         this.runtime           = null;
+        this.displayPalette    = null;
         this.gameSession       = null;
         this.tickEffects       = null;
         this.soundPlayer       = null;
@@ -3346,19 +3385,20 @@ public final class ClientSession implements AutoCloseable {
     /**
      * Moves the session to the runtime of the new game that a seek back restarted the replay player on ({@link ReplayRestarts}), as a restarted
      * replay starts: unpaused, without the selected placement, the minimap pings and the failure of the game before, with the game session,
-     * the view and presentation created with the runtime, the tick effects of the player's new simulation with the player of the sounds its
-     * sound listener submits, and at the speed setting and factor the viewer played at.
+     * the view, presentation and display palette created with the runtime, the tick effects of the player's new simulation with the player of the
+     * sounds its sound listener submits, and at the speed setting and factor the viewer played at.
      *
-     * @param restarted    the runtime of the new game, started
-     * @param timing       the host timing of the new game
-     * @param view         the view the session shows the new game with
-     * @param presentation the presentation state the session shows the new game with
-     * @param soundPlayer  the player of the sounds of the new game, whose listener was added before its start
-     * @param player       the replay player, which runs the new game
+     * @param restarted      the runtime of the new game, started
+     * @param timing         the host timing of the new game
+     * @param view           the view the session shows the new game with
+     * @param presentation   the presentation state the session shows the new game with
+     * @param displayPalette the display palette the session shows the new game with
+     * @param soundPlayer    the player of the sounds of the new game, whose listener was added before its start
+     * @param player         the replay player, which runs the new game
      * @throws IllegalStateException if the new game's startup is incomplete
      */
     private void moveToRestart(@NotNull ReplayRuntime restarted, @NotNull HostTiming timing,
-                               @NotNull ScrGameView view, @NotNull ScrPresentation presentation,
+                               @NotNull ScrGameView view, @NotNull ScrPresentation presentation, @NotNull PaletteAnimation displayPalette,
                                @NotNull ScrSoundPlayer soundPlayer,
                                @NotNull ReplayPlayer player) {
         GameSpeed previousTiming = this.requireRuntime().getFrameTiming();
@@ -3371,8 +3411,9 @@ public final class ClientSession implements AutoCloseable {
         this.clearRestartState();
         player.setPaused(false);
 
-        this.runtime    = restarted;
-        this.hostTiming = timing;
+        this.runtime        = restarted;
+        this.hostTiming     = timing;
+        this.displayPalette = displayPalette;
 
         this.useGame(restarted.getGame(), view, presentation);
         this.followGame(player, commandTypes, soundPlayer);
@@ -3979,7 +4020,7 @@ public final class ClientSession implements AutoCloseable {
     public @Nullable PaletteAnimation findCyclingPalette() {
         ReplayRuntime current = this.runtime;
 
-        return current == null || current.getFailure() != null ? null : current.getDisplayPalette();
+        return current == null || current.getFailure() != null ? null : this.displayPalette;
     }
 
     /**
@@ -3990,7 +4031,7 @@ public final class ClientSession implements AutoCloseable {
      * @throws IndexOutOfBoundsException if the array holds fewer than {@code 256} colors
      */
     public boolean copyDisplayPalette(int @NotNull [] colors) {
-        PaletteAnimation palette = this.runtime == null ? null : this.runtime.getDisplayPalette();
+        PaletteAnimation palette = this.displayPalette;
 
         if (palette == null) {
             return false;

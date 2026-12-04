@@ -1,20 +1,30 @@
 package org.fogofwarlabs.sc4j.scr.client.glue;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.manifest.ManifestException;
 import org.fogofwarlabs.sc4j.manifest.settings.EngineSettings;
+import org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingKey;
+import org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema;
+import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
+import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
+import org.fogofwarlabs.sc4j.scr.ScrMod;
+import org.fogofwarlabs.sc4j.scr.ScrModTestResources;
 import org.fogofwarlabs.sc4j.scr.client.configuration.OptionStore;
 import org.fogofwarlabs.sc4j.scr.client.configuration.ScrOptions;
+import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
 /**
  * Verifies the menu choices of a run: options and engine settings are read and written through their typed keys, a chosen value the option
- * held already is applied again, an option without a value shows the value the client runs with, a refused value is not kept, and the create
- * screen's values read {@link GlueSettings#NONE} until chosen.
+ * held already is applied again, an option without a value shows the value the client runs with, a refused value is not kept, the create
+ * screen's values read {@link GlueSettings#NONE} until chosen, and the text language is the mod's run setting, present only in a run with the
+ * mod's settings.
  */
 final class GlueSettingsTest {
     /**
@@ -32,6 +42,9 @@ final class GlueSettingsTest {
      * The latency the settings give outside a game.
      */
     private static final int NO_LATENCY = -1;
+
+    private static final @NotNull String CHOSEN_LOCALE = "koKR";
+    private static final @NotNull String UNKNOWN_LOCALE = "xxXX";
 
     @Test
     void set_option_should_keep_options_and_engine_settings_in_their_values() {
@@ -142,6 +155,34 @@ final class GlueSettingsTest {
 
         Assertions.assertFalse(settings.isOptionEnabled(ScrOptions.GAME_SPEED));
         Assertions.assertTrue(settings.isOptionEnabled(ScrOptions.MOUSE_CONFINE));
+    }
+
+    @Test
+    void has_option_should_tell_whether_the_options_or_engine_settings_hold_the_key() {
+        GlueSettings settings = GlueSettings.createInMemory();
+
+        Assertions.assertTrue(settings.hasOption(ScrOptions.GAME_SPEED));
+        Assertions.assertTrue(settings.hasOption(EngineSettings.VSYNC));
+        Assertions.assertFalse(settings.hasOption(ScrMod.LOCALE_KEY), "a run without the mod's settings has no text language");
+    }
+
+    @Test
+    void set_option_should_keep_the_text_language_in_the_run_settings() throws IOException, ManifestException, SettingValuesException {
+        SettingDefinition<String> definition = ScrModTestResources.readManifest().getSettings().findDefinition(ScrMod.LOCALE_KEY);
+
+        Assertions.assertNotNull(definition);
+
+        SettingValues runSettings = SettingValues.ofDefaults(SettingsSchema.of(List.of(definition)));
+        GlueSettings settings = new GlueSettings(OptionStore.createDefaults(runSettings));
+
+        Assertions.assertTrue(settings.hasOption(ScrMod.LOCALE_KEY));
+
+        settings.setOption(ScrMod.LOCALE_KEY, CHOSEN_LOCALE);
+        settings.setOption(ScrMod.LOCALE_KEY, UNKNOWN_LOCALE);
+
+        Assertions.assertEquals(CHOSEN_LOCALE, runSettings.get(ScrMod.LOCALE_KEY));
+        Assertions.assertEquals(CHOSEN_LOCALE, settings.findOption(ScrMod.LOCALE_KEY));
+        Assertions.assertEquals(1, runSettings.getChangeCount(), "the changed run setting is saved");
     }
 
     @Test

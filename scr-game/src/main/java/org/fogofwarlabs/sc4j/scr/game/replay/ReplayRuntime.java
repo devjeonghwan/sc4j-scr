@@ -1,6 +1,5 @@
 package org.fogofwarlabs.sc4j.scr.game.replay;
 
-import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.game.TickRate;
@@ -16,7 +15,6 @@ import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.frame.UnitPhase;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.presentation.MusicRotation;
-import org.fogofwarlabs.sc4j.scr.game.presentation.PaletteAnimation;
 import org.fogofwarlabs.sc4j.scr.game.presentation.StartScreenUtils;
 import org.fogofwarlabs.sc4j.scr.game.session.PauseNotice;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.PlayerSlots;
@@ -40,7 +38,6 @@ import java.util.function.BooleanSupplier;
 public final class ReplayRuntime {
     private static final int VIEWPORT_WIDTH_INDEX = 2;
     private static final int CONSOLE_WIDTH = 640;
-    private static final int PALETTE_ENTRY_BYTES = 4;
     private static final int STARTUP_PHASE_COUNT = 2;
 
     /**
@@ -442,7 +439,6 @@ public final class ReplayRuntime {
 
 
     private final @NotNull ReplayFile replay;
-    private final @NotNull GameData gameData;
     private final @NotNull ReplayInitialization initialization;
     private final @NotNull ReplayStartup startup;
     /**
@@ -484,7 +480,6 @@ public final class ReplayRuntime {
      */
     private @Nullable PlayerRuntimes playerRuntimes;
     private @Nullable ReplayFrameRunner frameRunner;
-    private @Nullable PaletteAnimation displayPalette;
     private @Nullable ReplayDisplay display;
     private @Nullable ReplayCommandExecutor commandExecutor;
 
@@ -565,7 +560,6 @@ public final class ReplayRuntime {
                           int viewportWidth, int viewportHeight,
                           int instructionLimit) throws IOException {
         this.replay         = replay;
-        this.gameData       = gameData;
         this.initialization = initialization;
         this.startup        = game == null
                               ? new ReplayStartup(replay, mapFile, gameData, initialization, viewportWidth, viewportHeight, instructionLimit)
@@ -593,7 +587,6 @@ public final class ReplayRuntime {
         this.player          = null;
         this.playerRuntimes  = null;
         this.frameRunner     = null;
-        this.displayPalette  = null;
         this.display         = null;
         this.commandExecutor = null;
 
@@ -693,13 +686,6 @@ public final class ReplayRuntime {
         ReplayCommandExecutor executor = this.commandExecutor;
 
         return executor != null ? executor.getCommandTypes() : null;
-    }
-
-    /**
-     * @return the display palette of the game's tileset, or {@code null} before startup
-     */
-    public @Nullable PaletteAnimation getDisplayPalette() {
-        return this.displayPalette;
     }
 
     /**
@@ -903,17 +889,9 @@ public final class ReplayRuntime {
                                                         this.initialization.getLocalPlayer(),
                                                         this.initialization.getFrameTiming().getSpeedIndex());
 
-            byte[] paletteBytes = this.gameData.loadTerrainPalette(game.getMap().getTileset());
-            int[] palette = new int[PaletteAnimation.COLOR_COUNT];
-
-            for (int colorIndex = 0; colorIndex < palette.length; colorIndex++) {
-                palette[colorIndex] = LittleEndianUtils.readInt32(paletteBytes, colorIndex * PALETTE_ENTRY_BYTES);
-            }
-
-            this.displayPalette = PaletteAnimation.createForTileset(game.getMap().getTileset(), palette, 0);
-            this.display        = new ReplayDisplay(game,
-                                                    (int) this.replay.getHeader().getFrames(),
-                                                    this.initialization.getFrameTiming().getDuration(this.replay.getHeader().getSpeed()));
+            this.display = new ReplayDisplay(game,
+                                             (int) this.replay.getHeader().getFrames(),
+                                             this.initialization.getFrameTiming().getDuration(this.replay.getHeader().getSpeed()));
 
             GameFrame frame = this.startup.createFrame(units);
 

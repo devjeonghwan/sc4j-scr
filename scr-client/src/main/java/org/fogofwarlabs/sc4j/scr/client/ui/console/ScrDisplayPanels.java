@@ -1,8 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.console;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.game.presentation.DisplayRefreshListener;
-import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
@@ -12,9 +12,12 @@ import java.io.IOException;
  * panel ({@link GameDisplayState}), and the replay overlay ({@link ReplayOverlay}). The panels follow the refreshes the game requests
  * ({@link DisplayRefreshListener}): they start fresh from the installed panel resources at the game's start, refresh when the game asks, and
  * finish the host display frame of each game loop with the empty local selection.
+ * <p>
+ * The panel resources are files of the installation read through the client's resource provider and checked against the SHA-256 digests of
+ * their audited assets.
  */
 public final class ScrDisplayPanels implements DisplayRefreshListener {
-    private final @NotNull GameData data;
+    private final @NotNull ScrResourceProvider resources;
 
     private final @NotNull GameDisplayState displayState;
     private final @NotNull ReplayOverlay overlay;
@@ -22,10 +25,10 @@ public final class ScrDisplayPanels implements DisplayRefreshListener {
     /**
      * Creates a {@link ScrDisplayPanels} instance with a display state not started yet and the hidden replay overlay.
      *
-     * @param data the game data the panel resources load from
+     * @param resources the client's resource provider the panel resources load from
      */
-    public ScrDisplayPanels(@NotNull GameData data) {
-        this.data = data;
+    public ScrDisplayPanels(@NotNull ScrResourceProvider resources) {
+        this.resources = resources;
 
         this.displayState = new GameDisplayState();
         this.overlay      = new ReplayOverlay(0, 0, 0);
@@ -43,16 +46,16 @@ public final class ScrDisplayPanels implements DisplayRefreshListener {
      */
     @Override
     public void onDisplayStart(int panelOffset, int localPlayer, int speedIndex) throws IOException {
-        StatusButtonPanel panel = StatusButtonPanel.createReplayAfterStartup(this.data.loadReplayStatusButtonDefinition(),
+        StatusButtonPanel panel = StatusButtonPanel.createReplayAfterStartup(PanelResourceUtils.readReplayStatusButtonDefinition(this.resources),
                                                                              panelOffset,
                                                                              new int[StatusButtonPanel.REFERENCE_COUNT],
                                                                              new long[StatusButtonPanel.TOOLTIP_VALUE_COUNT],
-                                                                             this.data.loadReplayLabelInitialText(),
-                                                                             this.data.loadReplayLabelsLocalization(),
-                                                                             this.data.loadReplayProgressResources());
+                                                                             PanelResourceUtils.readReplayLabelInitialText(this.resources),
+                                                                             PanelResourceUtils.readReplayLabelsLocalization(this.resources),
+                                                                             PanelResourceUtils.readReplayProgressResources(this.resources));
 
         this.displayState.initializeFreshReplayPanels(panel,
-                                                      this.data.loadStatisticsPanelDefinition(),
+                                                      PanelResourceUtils.readStatisticsPanelDefinition(this.resources),
                                                       new int[]{0, 0, 0, localPlayer, 0, speedIndex, 1, 0, 0},
                                                       0, 0);
     }
