@@ -56,7 +56,7 @@ final class ScrGameExtensionTest {
         NetworkReplayScenario.copyCodeConstants(game, resources.getGamePath());
         NetworkReplayScenario.prepare(game);
         runtime.setSourceFile(GameSourceFile.read(map));
-        runtime.start(0, 0);
+        runtime.start(0);
 
         new ReplayRunScenario(runtime, GameSpeed.FASTEST_DURATION, frame -> {
             hashes.add(game.getEngineGame().computeStateHash());

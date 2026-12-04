@@ -281,24 +281,17 @@ public abstract class ScrClientScene implements ClientScene {
     }
 
     /**
-     * Shows the loading scene over this scene while the client's loading runs ({@link LoadingScene}) and hands the rest of the pass over to
-     * it. This scene stays open under it as the switcher's retained scene.
+     * Covers this scene with the loading scene while the client's loading runs ({@link LoadingScene}, {@link SceneSwitcher#cover}) and hands the
+     * rest of the pass over to it. This scene stays open under it as the covered scene.
      *
      * @param time the scene time in milliseconds
      */
     final void showLoading(long time) {
-        SceneSwitcher<SceneClient, Canvas, ClientScene> scenes = this.requireClient().getScenes();
-        LoadingScene loading = new LoadingScene(this.main, this);
+        LoadingScene loading = new LoadingScene(this.main);
 
-        scenes.setRetainedScene(this);
-
-        if (!scenes.switchTo(loading)) {
-            scenes.setRetainedScene(null);
-
-            return;
+        if (this.requireClient().getScenes().cover(loading)) {
+            loading.runPass(time);
         }
-
-        loading.runPass(time);
     }
 
     /**

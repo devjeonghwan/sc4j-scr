@@ -136,12 +136,12 @@ final class ScrRequirementSystemTest {
         gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath());
         runtime  = RunningGameScenario.createRuntime(replay, gameData);
 
-        runtime.start(0, 0);
+        runtime.start(0);
 
         Game game = runtime.getGame();
 
         while (game.getCurrentFrame() < START_FRAME) {
-            Assertions.assertTrue(runtime.step(0, game.getCurrentFrame() * runtime.getFrameDuration()));
+            Assertions.assertTrue(runtime.step(0));
         }
     }
 

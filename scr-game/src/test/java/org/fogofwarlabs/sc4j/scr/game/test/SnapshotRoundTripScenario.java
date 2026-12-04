@@ -188,7 +188,7 @@ public final class SnapshotRoundTripScenario {
      * @param runtime the runtime of the game
      */
     private static void step(@NotNull ReplayRuntime runtime) {
-        Assertions.assertTrue(runtime.step(0, runtime.getGame().getCurrentFrame() * runtime.getFrameDuration()));
+        Assertions.assertTrue(runtime.step(0));
     }
 
     /**

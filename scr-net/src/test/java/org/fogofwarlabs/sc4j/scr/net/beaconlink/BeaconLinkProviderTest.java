@@ -347,7 +347,7 @@ final class BeaconLinkProviderTest {
      * Starts a player's live game from its lobby with the client's turn stream.
      */
     private static void startGame(@NotNull Player player, @NotNull ChkFile scenario, byte @NotNull [] mapData, @NotNull Path mapPath,
-                                  byte @NotNull [] mapFile, @NotNull GameData data, int now) throws IOException {
+                                  byte @NotNull [] mapFile, @NotNull GameData data) throws IOException {
         LanLobby lobby = player.requireLobby();
         MeleeGameSetup setup = lobby.createGameSetup(mapData, GameSpeed.FASTEST, true);
         LanClient client = player.client;
@@ -366,7 +366,7 @@ final class BeaconLinkProviderTest {
 
         runtime.setSourceFile(GameSourceFile.create(mapPath, mapFile));
         live.setSyncSource(runtime.getGame(), () -> 0);
-        runtime.start(0, now);
+        runtime.start(0);
 
         Assertions.assertNull(runtime.getFailure());
 
@@ -393,15 +393,14 @@ final class BeaconLinkProviderTest {
                                                    VIEWPORT_WIDTH, VIEWPORT_HEIGHT,
                                                    INSTRUCTION_LIMIT);
 
-        playback.start(0, 0);
+        playback.start(0);
 
         Assertions.assertNull(playback.getFailure());
 
         List<Integer> hashes = new ArrayList<>();
 
         for (int frame = 0; frame < FRAMES; frame++) {
-            Assertions.assertTrue(playback.step(FRAME_MILLISECONDS, frame * FRAME_MILLISECONDS),
-                                  () -> "replay frame failed: " + playback.getFailure());
+            Assertions.assertTrue(playback.step(FRAME_MILLISECONDS), () -> "replay frame failed: " + playback.getFailure());
             hashes.add(SyncChecksumUtils.calculateUnitHash(playback.getGame()));
         }
 
@@ -913,7 +912,7 @@ final class BeaconLinkProviderTest {
 
                 try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
                     for (Player player : players) {
-                        startGame(player, scenario, mapData, mapPath, mapFile, data, driver.getElapsedMilliseconds());
+                        startGame(player, scenario, mapData, mapPath, mapFile, data);
                     }
 
                     driver.runUntil(() -> {
@@ -939,7 +938,7 @@ final class BeaconLinkProviderTest {
                             }
 
                             if (live.exchangeTurn(frame)) {
-                                runtime.step(FRAME_MILLISECONDS, driver.getElapsedMilliseconds());
+                                runtime.step(FRAME_MILLISECONDS);
 
                                 Assertions.assertNull(runtime.getFailure(), () -> "frame " + frame + ": " + runtime.getFailure());
                                 Assertions.assertEquals(frame + 1, player.requireGame().getCurrentFrame());

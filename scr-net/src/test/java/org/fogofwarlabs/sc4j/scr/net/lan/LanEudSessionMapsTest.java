@@ -238,7 +238,7 @@ final class LanEudSessionMapsTest {
 
                 this.clock = (int) frame * FRAME_MILLISECONDS;
                 game.getInterfaceLink().getMessageLines().expire(this.clock);
-                runtime.step(FRAME_MILLISECONDS, this.now);
+                runtime.step(FRAME_MILLISECONDS);
 
                 Assertions.assertNull(runtime.getFailure(), () -> "frame " + game.getCurrentFrame() + ": " + runtime.getFailure());
 
@@ -315,7 +315,7 @@ final class LanEudSessionMapsTest {
                 // The client's camera follows the moved local view (Main.applyLocalViewWrite) and supplies it again.
                 view.takeWritten();
                 view.setView(view.getScreenX(), view.getScreenY(), width / HALF_DIVISOR, height / HALF_DIVISOR);
-                lanGame.runtime.step(FRAME_MILLISECONDS, this.now);
+                lanGame.runtime.step(FRAME_MILLISECONDS);
 
                 Assertions.assertNull(lanGame.runtime.getFailure(), () -> "frame " + game.getCurrentFrame() + ": " + lanGame.runtime.getFailure());
 
@@ -406,7 +406,7 @@ final class LanEudSessionMapsTest {
                 game.getInterfaceLink().getLocalKeyStates().setState('K', isHeld(frame, SNOW_KEY_FRAME, SNOW_KEY_END) ? KEY_DOWN : KEY_UP);
                 view.takeWritten();
                 view.setView(view.getScreenX(), view.getScreenY(), width / HALF_DIVISOR, height / HALF_DIVISOR);
-                lanGame.runtime.step(FRAME_MILLISECONDS, this.now);
+                lanGame.runtime.step(FRAME_MILLISECONDS);
 
                 Assertions.assertNull(lanGame.runtime.getFailure(), () -> "frame " + game.getCurrentFrame() + ": " + lanGame.runtime.getFailure());
 
@@ -456,13 +456,12 @@ final class LanEudSessionMapsTest {
             this.prepareLocalInterface(game);
             runtime.setSourceFile(GameSourceFile.create(mapPath, mapFile));
             live.startSession(game, runtime.getFrameTiming());
-            runtime.start(0, 0);
+            runtime.start(0);
 
             Assertions.assertNull(runtime.getFailure(), () -> "startup: " + runtime.getFailure());
 
             ReplaySession session = runtime.getSession();
             List<String> notices = new ArrayList<>();
-            int tick = 0;
 
             Assertions.assertNotNull(session);
 
@@ -472,7 +471,7 @@ final class LanEudSessionMapsTest {
                 this.clock = (int) frame * FRAME_MILLISECONDS;
                 game.getInterfaceLink().getMessageLines().expire(this.clock);
                 live.exchangeTurn(frame);
-                runtime.step(FRAME_MILLISECONDS, tick += FRAME_MILLISECONDS);
+                runtime.step(FRAME_MILLISECONDS);
 
                 Assertions.assertNull(runtime.getFailure(), () -> "frame " + game.getCurrentFrame() + ": " + runtime.getFailure());
 
@@ -577,7 +576,7 @@ final class LanEudSessionMapsTest {
         runtime.setSourceFile(GameSourceFile.create(mapPath, mapFile));
         live.startSession(game, runtime.getFrameTiming());
         live.setSyncSource(game, () -> 0);
-        runtime.start(0, this.now);
+        runtime.start(0);
 
         Assertions.assertNull(runtime.getFailure(), () -> "startup: " + runtime.getFailure());
 

@@ -138,7 +138,7 @@ final class AddedBuildingMorphTest {
                                                         this.live.getLocalPlayer(),
                                                         RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
                                                         RunningGameScenario.INSTRUCTION_LIMIT);
-            this.runtime.start(0, 0);
+            this.runtime.start(0);
             this.game   = this.runtime.getGame();
             this.player = this.live.getLocalPlayer();
 
@@ -153,7 +153,7 @@ final class AddedBuildingMorphTest {
 
             this.live.exchangeTurn(frame);
 
-            Assertions.assertTrue(this.runtime.step(GameSpeed.FASTEST_DURATION, frame * GameSpeed.FASTEST_DURATION));
+            Assertions.assertTrue(this.runtime.step(GameSpeed.FASTEST_DURATION));
             Assertions.assertNull(this.runtime.getFailure());
         }
 
@@ -363,11 +363,11 @@ final class AddedBuildingMorphTest {
                                                    RunningGameScenario.INSTRUCTION_LIMIT);
         List<Long> hashes = new ArrayList<>();
 
-        playback.start(0, 0);
+        playback.start(0);
 
         Game game = playback.getGame();
 
-        for (int frame = 0; playback.step(GameSpeed.FASTEST_DURATION, frame * GameSpeed.FASTEST_DURATION); frame++) {
+        while (playback.step(GameSpeed.FASTEST_DURATION)) {
             Assertions.assertNull(playback.getFailure());
 
             hashes.add(game.getEngineGame().computeStateHash());

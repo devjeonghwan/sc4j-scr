@@ -323,7 +323,7 @@ final class UnitLifecycleTest {
         try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
             ReplayRuntime runtime = RunningGameScenario.createRuntime(replay, gameData);
 
-            runtime.start(0, 0);
+            runtime.start(0);
 
             Assertions.assertNull(runtime.getFailure());
 
@@ -332,11 +332,10 @@ final class UnitLifecycleTest {
 
             Assertions.assertNotNull(pool);
 
-            int tick = 0;
             Unit refinery = null;
 
             while (refinery == null && game.getCurrentFrame() < REFINERY_SEARCH_FRAME_LIMIT) {
-                Assertions.assertTrue(runtime.step(STEP_MILLISECONDS, tick += STEP_MILLISECONDS));
+                Assertions.assertTrue(runtime.step(STEP_MILLISECONDS));
 
                 for (int index = pool.getFirstCreatedIndex(true); index != 0 && refinery == null; index = pool.getNextCreatedIndex(index)) {
                     Unit unit = pool.getUnit(index);
@@ -357,7 +356,7 @@ final class UnitLifecycleTest {
             game.getUnitLifecycle().hide(refinery, true);
             game.getUnitLifecycle().kill(refinery, RunningGameScenario.INSTRUCTION_LIMIT);
 
-            Assertions.assertTrue(runtime.step(STEP_MILLISECONDS, tick + STEP_MILLISECONDS));
+            Assertions.assertTrue(runtime.step(STEP_MILLISECONDS));
             Assertions.assertNull(runtime.getFailure());
             Assertions.assertNotEquals(VESPENE_GEYSER_TYPE, refinery.getUnitId(), "A hidden refinery does not turn back into a geyser.");
             Assertions.assertNull(refinery.getSpriteOrNull(), "The hidden refinery's sprite is destroyed with it.");

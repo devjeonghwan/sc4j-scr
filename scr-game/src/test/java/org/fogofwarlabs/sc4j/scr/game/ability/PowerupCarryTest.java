@@ -55,15 +55,14 @@ final class PowerupCarryTest {
         try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
             ReplayRuntime runtime = RunningGameScenario.createRuntime(replay, gameData);
 
-            runtime.start(0, 0);
+            runtime.start(0);
 
             Assertions.assertNull(runtime.getFailure());
 
             Game game = runtime.getGame();
-            int tick = 0;
 
             while (game.getCurrentFrame() < START_FRAME) {
-                Assertions.assertTrue(runtime.step(STEP_HOST_TICKS, tick += STEP_HOST_TICKS));
+                Assertions.assertTrue(runtime.step(STEP_HOST_TICKS));
             }
 
             ScrTriggerContext elapsedTriggers = game.getTriggerContext();
@@ -78,7 +77,7 @@ final class PowerupCarryTest {
             int until = game.getCurrentFrame() + FLAG_CREATION_FRAMES;
 
             while (game.getCurrentFrame() < until) {
-                Assertions.assertTrue(runtime.step(STEP_HOST_TICKS, tick += STEP_HOST_TICKS));
+                Assertions.assertTrue(runtime.step(STEP_HOST_TICKS));
             }
 
             UnitPool pool = game.getUnitSystem().getUnitPool();
@@ -137,7 +136,7 @@ final class PowerupCarryTest {
             while (game.getCurrentFrame() < until && worker.getCarriedPowerup() == null) {
                 trace.append(flag.getPrimaryOrder()).append(' ');
 
-                Assertions.assertTrue(runtime.step(STEP_HOST_TICKS, tick += STEP_HOST_TICKS));
+                Assertions.assertTrue(runtime.step(STEP_HOST_TICKS));
                 Assertions.assertNull(runtime.getFailure());
             }
 
@@ -177,7 +176,7 @@ final class PowerupCarryTest {
             until = game.getCurrentFrame() + RETURN_FRAMES;
 
             while (game.getCurrentFrame() < until) {
-                Assertions.assertTrue(runtime.step(STEP_HOST_TICKS, tick += STEP_HOST_TICKS));
+                Assertions.assertTrue(runtime.step(STEP_HOST_TICKS));
                 Assertions.assertNull(runtime.getFailure());
             }
 

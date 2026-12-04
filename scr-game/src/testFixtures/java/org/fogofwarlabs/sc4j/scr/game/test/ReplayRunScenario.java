@@ -159,7 +159,6 @@ public final class ReplayRunScenario {
     public void runTo(int lastFrame) {
         Game game = this.runtime.getGame();
         ReplaySession session = this.runtime.getSession();
-        int hostTick = 0;
         int stalledSteps = 0;
 
         if (this.runtime.getFailure() != null || session == null) {
@@ -172,13 +171,11 @@ public final class ReplayRunScenario {
             while (!session.isFinished() && !session.isEnded() && game.getCurrentFrame() < lastFrame) {
                 int frame = game.getCurrentFrame();
 
-                hostTick += this.hostTicksPerFrame;
-
                 if (this.beforeStep != null) {
                     this.beforeStep.accept(frame);
                 }
 
-                this.runtime.step(this.hostTicksPerFrame, this.hostTicksPerFrame == 0 ? frame * this.runtime.getFrameDuration() : hostTick);
+                this.runtime.step(this.hostTicksPerFrame);
 
                 if (game.getCurrentFrame() == frame) {
                     stalledSteps++;

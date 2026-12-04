@@ -192,18 +192,14 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
     private @Nullable CommandSink sink;
 
     /**
-     * The host clocks read before each tick that runs a frame ({@link #setHostTickSource}), or {@code null} when the readings are given
-     * ({@link #setHostTicks}).
+     * The host clock read before each tick that runs a frame ({@link #setHostTickSource}), or {@code null} when the readings are given
+     * ({@link #setElapsedHostTicks}).
      */
     private @Nullable HostTickSource hostTickSource;
     /**
      * The measured host ticks of the next game loop's frame, which that frame takes once.
      */
     private int elapsedHostTicks;
-    /**
-     * The host uptime clock of the running or last game loop's frame, which the host display update reads ({@link #getHostTick()}).
-     */
-    private int hostTick;
 
     private int commandIndex;
     /**
@@ -303,7 +299,6 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
 
         this.hostTickSource   = null;
         this.elapsedHostTicks = 0;
-        this.hostTick         = 0;
 
         this.commandIndex             = 0;
         this.dueIndex                 = 0;
@@ -471,32 +466,23 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
     }
 
     /**
-     * Sets the host clocks that the session reads before each tick that runs a game loop's frame (not before a held paused tick): the elapsed
-     * tick difference the frame's unit phase gets and the host uptime clock of the frame ({@link #getHostTick()}).
+     * Sets the host clock that the session reads before each tick that runs a game loop's frame (not before a held paused tick): the elapsed
+     * tick difference the frame's unit phase gets.
      *
-     * @param hostTickSource the host clocks, or {@code null} to take only the readings given by {@link #setHostTicks}
+     * @param hostTickSource the host clock, or {@code null} to take only the readings given by {@link #setElapsedHostTicks}
      */
     public void setHostTickSource(@Nullable HostTickSource hostTickSource) {
         this.hostTickSource = hostTickSource;
     }
 
     /**
-     * Sets the host readings of the next game loop's frame: its unit phase takes the elapsed ticks once, a later frame without a new value gets
-     * none (a headless run), and the host uptime clock stays the frame's until the next reading.
+     * Sets the host reading of the next game loop's frame: its unit phase takes the elapsed ticks once, and a later frame without a new value
+     * gets none (a headless run).
      *
      * @param elapsedHostTicks the measured DWORD difference for the unit phase
-     * @param currentHostTick  the host uptime clock of the frame
      */
-    public void setHostTicks(int elapsedHostTicks, int currentHostTick) {
+    public void setElapsedHostTicks(int elapsedHostTicks) {
         this.elapsedHostTicks = elapsedHostTicks;
-        this.hostTick         = currentHostTick;
-    }
-
-    /**
-     * @return the host uptime clock of the running or last game loop's frame, which host display scheduling reads
-     */
-    public int getHostTick() {
-        return this.hostTick;
     }
 
     /**
@@ -676,7 +662,7 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
     }
 
     /**
-     * Prepares the game loop of a tick before the tick runs: reads the host clocks of a tick that is not held ({@link #setHostTickSource}),
+     * Prepares the game loop of a tick before the tick runs: reads the host clock of a tick that is not held ({@link #setHostTickSource}),
      * clears the interface events the previous loop raised and checks the established contexts before any pending command is consumed
      * ({@link ReplayFrameRunner#prepareCommands()}).
      *
@@ -690,9 +676,7 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
         HostTickSource source = this.hostTickSource;
 
         if (source != null && !game.getClock().isHeld()) {
-            int elapsedTicks = source.readElapsedTicks();
-
-            this.setHostTicks(elapsedTicks, source.readHostTicks());
+            this.setElapsedHostTicks(source.readElapsedTicks());
         }
 
         this.executedCount = 0;
@@ -708,7 +692,7 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
     /**
      * Runs the game loop of a tick at its command point: takes the turn-wait budget, runs the startup turn step in the first loop, delivers
      * the due commands to the sink, runs the loop's turn step and the commands-executed call, then prepares the tick's frame with the measured
-     * host ticks ({@link #setHostTicks}), or makes the tick run none when the tick is held paused (the paused viewer's loop) or the game
+     * host ticks ({@link #setElapsedHostTicks}), or makes the tick run none when the tick is held paused (the paused viewer's loop) or the game
      * ended.
      *
      * @param game the engine game, in its state before the tick's commands

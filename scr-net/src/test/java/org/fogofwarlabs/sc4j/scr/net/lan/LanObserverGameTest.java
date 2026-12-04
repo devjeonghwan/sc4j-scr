@@ -74,15 +74,13 @@ final class LanObserverGameTest {
 
         /**
          * Exchanges the turn of the current frame and runs the frame when every player's turn arrived.
-         *
-         * @param now the network clock
          */
-        private void step(int now) {
+        private void step() {
             if (!this.live.exchangeTurn(this.game.getCurrentFrame())) {
                 return;
             }
 
-            this.runtime.step(FRAME_MILLISECONDS, now);
+            this.runtime.step(FRAME_MILLISECONDS);
 
             Assertions.assertNull(this.runtime.getFailure(), () -> "frame " + this.game.getCurrentFrame() + ": " + this.runtime.getFailure());
         }
@@ -120,7 +118,7 @@ final class LanObserverGameTest {
 
         live.startSession(runtime.getGame(), runtime.getFrameTiming());
         live.setSyncSource(runtime.getGame(), () -> 0);
-        runtime.start(0, network.now);
+        runtime.start(0);
 
         Assertions.assertNull(runtime.getFailure());
 
@@ -165,10 +163,10 @@ final class LanObserverGameTest {
                 }
 
                 if (!observerLeft) {
-                    observer.step(network.now);
+                    observer.step();
                 }
 
-                host.step(network.now);
+                host.step();
 
                 if (!observerLeft && observer.game.getCurrentFrame() == game.getCurrentFrame()) {
                     Assertions.assertEquals(SyncChecksumUtils.calculateUnitHash(game), SyncChecksumUtils.calculateUnitHash(observer.game),

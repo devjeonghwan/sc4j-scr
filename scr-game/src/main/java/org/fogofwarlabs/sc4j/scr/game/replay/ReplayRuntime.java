@@ -55,7 +55,7 @@ public final class ReplayRuntime {
     public interface Restarts {
         /**
          * Creates the runtime of a new game of the replay, set up as the host set up the runtime before it, without starting it: the seek back
-         * starts it with its host clocks ({@link ReplayRuntime#setHostTickSource}) and moves the replay player to it.
+         * starts it with its host clock ({@link ReplayRuntime#setHostTickSource}) and moves the replay player to it.
          *
          * @return the created runtime
          * @throws IOException if a required installed resource cannot be loaded
@@ -104,7 +104,7 @@ public final class ReplayRuntime {
          * Creates the start of the playback over a new game.
          * <p>
          * The first start is the one over the session of the runtime that created the player; each later start, for a restart, is over the
-         * session of a new runtime of the restarts, which it starts with that runtime's host clocks ({@link #start}).
+         * session of a new runtime of the restarts, which it starts with that runtime's host clock ({@link #start}).
          *
          * @return the created start
          * @throws IOException           if the replay's start does not fit the new game, or the new runtime cannot be created or its startup
@@ -128,10 +128,10 @@ public final class ReplayRuntime {
             }
 
             ReplayRuntime next = current.createRuntime();
-            HostTickSource clocks = next.hostTickSource;
+            HostTickSource source = next.hostTickSource;
 
             next.playerRuntimes = this;
-            next.start(clocks == null ? 0 : clocks.readElapsedTicks(), clocks == null ? 0 : clocks.readHostTicks());
+            next.start(source == null ? 0 : source.readElapsedTicks());
 
             Exception failure = next.failure;
 
@@ -176,8 +176,7 @@ public final class ReplayRuntime {
          * Called after each tick a seek runs on its way to the target: the playback reached {@link ReplayPlayer#getTick()} of the ticks from
          * the first tick of the seek's run up to the target.
          * <p>
-         * Runs the host display update of the loop's frame on the runtime the player runs, at the frame's host uptime clock, unless the loop
-         * ended the game.
+         * Runs the host display update of the loop's frame on the runtime the player runs, unless the loop ended the game.
          *
          * @param player     the player
          * @param firstTick  the tick the seek's run started at: the playback's tick or the replay's start tick after a restart
@@ -771,10 +770,10 @@ public final class ReplayRuntime {
     }
 
     /**
-     * Sets the host clocks that the session reads before each game loop that runs a frame ({@link ReplaySession#setHostTickSource}); it may be
+     * Sets the host clock that the session reads before each game loop that runs a frame ({@link ReplaySession#setHostTickSource}); it may be
      * set before or after {@link #start}.
      *
-     * @param hostTickSource the host clocks, or {@code null} to take only the readings that {@link #step} gives
+     * @param hostTickSource the host clock, or {@code null} to take only the readings that {@link #step} gives
      */
     public void setHostTickSource(@Nullable HostTickSource hostTickSource) {
         this.hostTickSource = hostTickSource;
@@ -876,11 +875,10 @@ public final class ReplayRuntime {
      * ({@link #createStart}) or the runtime is the runtime of a restart ({@link Restarts}), which takes the player of the runtime before it.
      *
      * @param elapsedHostTicks the measured unsigned host tick difference at startup
-     * @param currentHostTick  the absolute host DWORD clock sampled for startup display
      * @throws IllegalStateException         if startup has already been attempted
      * @throws UnsupportedOperationException if the execution scope, the unit registry, the foliage or the creep field is not initialized
      */
-    public void start(int elapsedHostTicks, int currentHostTick) {
+    public void start(int elapsedHostTicks) {
         if (this.started) {
             throw Exceptions.newIllegalStateException("Replay startup cannot be retried after partial execution.");
         }
@@ -914,7 +912,6 @@ public final class ReplayRuntime {
 
             this.displayPalette = PaletteAnimation.createForTileset(game.getMap().getTileset(), palette, 0);
             this.display        = new ReplayDisplay(game,
-                                                    this.initialization.createFrameIndicators(),
                                                     (int) this.replay.getHeader().getFrames(),
                                                     this.initialization.getFrameTiming().getDuration(this.replay.getHeader().getSpeed()));
 
@@ -932,7 +929,7 @@ public final class ReplayRuntime {
                 this.phase = "startup game phase " + phaseIndex;
                 this.simulation.setupTick();
                 this.phase = "startup display phase " + phaseIndex;
-                this.display.update(currentHostTick);
+                this.display.update();
             }
 
             this.phase = "startup completion";
@@ -1058,9 +1055,9 @@ public final class ReplayRuntime {
     }
 
     /**
-     * Runs the next game loop with a frame through the replay player ({@link ReplayPlayer#runTick()}), whose loop reads the host clocks
-     * ({@link #setHostTickSource}), then executes its separate host display update at the frame's host uptime clock
-     * ({@link ReplaySession#getHostTick()}). A failed call retains its partial state and prevents subsequent attempts.
+     * Runs the next game loop with a frame through the replay player ({@link ReplayPlayer#runTick()}), whose loop reads the host clock
+     * ({@link #setHostTickSource}), then executes its separate host display update ({@link ReplayDisplay#update}). A failed call retains its
+     * partial state and prevents subsequent attempts.
      *
      * @return {@code true} if a replay frame completed, {@code false} otherwise (the replay had finished or the game ended)
      * @throws IllegalStateException if startup is incomplete or an earlier call failed
@@ -1085,7 +1082,7 @@ public final class ReplayRuntime {
                 return false;
             }
 
-            this.runDisplayFrame(current, currentDisplay);
+            this.runDisplayFrame(currentDisplay);
             this.phase = "running";
 
             return true;
@@ -1097,21 +1094,20 @@ public final class ReplayRuntime {
     }
 
     /**
-     * Runs the next game loop with a frame with given host readings ({@link ReplaySession#setHostTicks}, {@link #runTick()}).
+     * Runs the next game loop with a frame with a given host reading ({@link ReplaySession#setElapsedHostTicks}, {@link #runTick()}).
      *
      * @param elapsedHostTicks the measured unsigned host tick difference for the game phase
-     * @param currentHostTick  the absolute host DWORD clock for display timers
      * @return {@code true} if a replay frame completed, {@code false} otherwise (the replay had finished or the game ended)
      * @throws IllegalStateException if startup is incomplete or an earlier call failed
      */
-    public boolean step(int elapsedHostTicks, int currentHostTick) {
+    public boolean step(int elapsedHostTicks) {
         ReplaySession current = this.session;
 
         if (current == null) {
             throw Exceptions.newIllegalStateException("Replay execution requires successfully completed startup.");
         }
 
-        current.setHostTicks(elapsedHostTicks, currentHostTick);
+        current.setElapsedHostTicks(elapsedHostTicks);
 
         return this.runTick();
     }
@@ -1303,18 +1299,17 @@ public final class ReplayRuntime {
             return;
         }
 
-        this.runDisplayFrame(current, currentDisplay);
+        this.runDisplayFrame(currentDisplay);
         this.phase = "replay game frame";
     }
 
     /**
-     * Runs the host display update of the game loop that ran last at its frame's host uptime clock ({@link ReplaySession#getHostTick()}).
+     * Runs the host display update of the game loop that ran last ({@link ReplayDisplay#update}).
      *
-     * @param current        the replay session
      * @param currentDisplay the host display
      */
-    private void runDisplayFrame(@NotNull ReplaySession current, @NotNull ReplayDisplay currentDisplay) {
+    private void runDisplayFrame(@NotNull ReplayDisplay currentDisplay) {
         this.phase = "replay display frame";
-        currentDisplay.update(current.getHostTick());
+        currentDisplay.update();
     }
 }

@@ -562,12 +562,12 @@ final class CommandCardTest {
             );
             ReplayRuntime runtime = RunningGameScenario.createRuntime(ReplayFile.parse(GameTestResources.readAllBytes(REPLAY)), gameData);
 
-            runtime.start(0, 0);
+            runtime.start(0);
 
             Game game = runtime.getGame();
 
             while (game.getCurrentFrame() < SETTLE_FRAMES) {
-                Assertions.assertTrue(runtime.step(0, game.getCurrentFrame() * runtime.getFrameDuration()));
+                Assertions.assertTrue(runtime.step(0));
             }
 
             Unit hatchery = findHatchery(game);
@@ -621,12 +621,12 @@ final class CommandCardTest {
             );
             ReplayRuntime runtime = RunningGameScenario.createRuntime(ReplayFile.parse(GameTestResources.readAllBytes(REPLAY)), gameData);
 
-            runtime.start(0, 0);
+            runtime.start(0);
 
             Game game = runtime.getGame();
 
             while (game.getCurrentFrame() < SETTLE_FRAMES) {
-                Assertions.assertTrue(runtime.step(0, game.getCurrentFrame() * runtime.getFrameDuration()));
+                Assertions.assertTrue(runtime.step(0));
             }
 
             Unit hatchery = findHatchery(game);

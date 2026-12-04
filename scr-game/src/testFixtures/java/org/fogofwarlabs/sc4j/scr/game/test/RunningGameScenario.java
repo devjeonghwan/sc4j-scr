@@ -153,12 +153,12 @@ public final class RunningGameScenario {
      * @return the started runtime
      */
     private static @NotNull ReplayRuntime run(@NotNull ReplayRuntime runtime) {
-        runtime.start(0, 0);
+        runtime.start(0);
 
         Game game = runtime.getGame();
 
         while (game.getCurrentFrame() < START_FRAME) {
-            Assertions.assertTrue(runtime.step(0, game.getCurrentFrame() * runtime.getFrameDuration()));
+            Assertions.assertTrue(runtime.step(0));
         }
 
         return runtime;

@@ -1219,6 +1219,18 @@ public final class MessageLines {
     }
 
     /**
+     * Expires nonempty lines whose deadlines the host clock ({@link #setHostClock}) has passed ({@link #expire}); without a host clock nothing
+     * expires.
+     */
+    public void expireByHostClock() {
+        IntSupplier clock = this.hostClock;
+
+        if (clock != null) {
+            this.expire(clock.getAsInt());
+        }
+    }
+
+    /**
      * Reads an unsigned message byte.
      *
      * @param offset the byte offset from the first line, below {@link #LINE_COUNT} times {@link #LINE_SIZE}

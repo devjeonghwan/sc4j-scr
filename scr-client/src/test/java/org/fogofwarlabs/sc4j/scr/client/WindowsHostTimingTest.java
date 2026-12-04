@@ -50,10 +50,10 @@ final class WindowsHostTimingTest {
         Assertions.assertNotNull(clock);
 
         WindowsHostTiming timing = new WindowsHostTiming(clock);
-        int initialHostTick = timing.readHostTicks();
+        int initialHostTick = clock.readTicks();
         long initialMeasurement = System.nanoTime();
         int elapsedTicks = timing.readElapsedTicks();
-        int finalHostTick = timing.readHostTicks();
+        int finalHostTick = clock.readTicks();
         long measurementMilliseconds = (System.nanoTime() - initialMeasurement) / NANOSECONDS_PER_MILLISECOND;
 
         Assertions.assertTrue(Integer.toUnsignedLong(finalHostTick - initialHostTick) <= measurementMilliseconds + CLOCK_TOLERANCE_MILLISECONDS,

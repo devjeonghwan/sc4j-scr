@@ -283,7 +283,7 @@ public final class SharedReplayRunScenario {
 
         this.runtime.setSourceFile(this.sourceFile);
         this.runtime.setCommandObserver(new RunObserver(this.acceptance, this.validity));
-        this.runtime.start(0, 0);
+        this.runtime.start(0);
 
         this.run = new ReplayRunScenario(this.runtime, 0);
     }

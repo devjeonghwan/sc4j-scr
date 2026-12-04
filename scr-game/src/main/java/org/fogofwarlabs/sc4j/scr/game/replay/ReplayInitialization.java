@@ -12,7 +12,6 @@ import org.fogofwarlabs.sc4j.scr.game.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.presentation.MusicRotation;
-import org.fogofwarlabs.sc4j.scr.game.presentation.TimedIndicators;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.PlayerSlots;
 import org.fogofwarlabs.sc4j.scr.game.state.RuntimeRandom;
 import org.fogofwarlabs.sc4j.scr.game.state.VictoryCondition;
@@ -444,15 +443,6 @@ public final class ReplayInitialization {
      */
     public int @NotNull [] createTriggerEvaluationControls(int decodedSessionState) {
         return new int[]{0, decodedSessionState, this.multiplayerSession, 0, this.triggerLocalPlayer};
-    }
-
-    /**
-     * Creates a {@link TimedIndicators} instance for a session with no prior host notifications.
-     *
-     * @return the created {@link TimedIndicators} instance
-     */
-    public @NotNull TimedIndicators createFrameIndicators() {
-        return new TimedIndicators(new byte[TimedIndicators.INDICATOR_COUNT], new int[TimedIndicators.INDICATOR_COUNT]);
     }
 
     /**

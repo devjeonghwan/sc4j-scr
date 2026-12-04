@@ -176,7 +176,7 @@ final class LiveDrawThrottleTest {
             int frameDuration = this.runtime.getFrameTiming().getDuration(GameSpeed.FASTEST);
             int lagLimit = GameSpeed.getLagLimit(GameSpeed.FASTEST);
 
-            this.playback.runLiveFrames(now - this.lastPass, frameDuration, lagLimit, () -> this.runFrame(frameDuration, now));
+            this.playback.runLiveFrames(now - this.lastPass, frameDuration, lagLimit, () -> this.runFrame(frameDuration));
 
             this.lastPass = now;
 
@@ -200,17 +200,16 @@ final class LiveDrawThrottleTest {
          * later due frames stay owed.
          *
          * @param frameDuration the frame duration in milliseconds
-         * @param now           the host time in milliseconds
          * @return {@code true} if the frame ran, {@code false} if it waits for a turn
          */
-        private boolean runFrame(int frameDuration, int now) {
+        private boolean runFrame(int frameDuration) {
             long frame = this.runtime.getGame().getCurrentFrame();
 
             if (!this.game.exchangeTurn(frame)) {
                 return false;
             }
 
-            this.runtime.step(frameDuration, now);
+            this.runtime.step(frameDuration);
 
             Assertions.assertNull(this.runtime.getFailure(), () -> "frame " + frame + ": " + this.runtime.getFailure());
             Assertions.assertEquals(frame + 1, this.runtime.getGame().getCurrentFrame());
@@ -303,7 +302,7 @@ final class LiveDrawThrottleTest {
                                                                      RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
                                                                      RunningGameScenario.INSTRUCTION_LIMIT);
 
-                runtime.start(0, 0);
+                runtime.start(0);
                 game.startSession(runtime.getGame(), runtime.getFrameTiming());
                 clients[index] = new Client(game, runtime, DRAW_MILLISECONDS[index], frameRateLimit);
             }

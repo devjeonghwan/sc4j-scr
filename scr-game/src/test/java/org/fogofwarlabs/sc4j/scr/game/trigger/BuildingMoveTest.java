@@ -85,15 +85,14 @@ final class BuildingMoveTest {
                                                       RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
                                                       RunningGameScenario.INSTRUCTION_LIMIT);
 
-            runtime.start(0, 0);
+            runtime.start(0);
 
             Assertions.assertNull(runtime.getFailure());
 
             Game game = runtime.getGame();
-            int tick = 0;
 
             while (game.getCurrentFrame() < DEPOT_FRAME) {
-                Assertions.assertTrue(runtime.step(HOST_TICK_INTERVAL, tick += HOST_TICK_INTERVAL));
+                Assertions.assertTrue(runtime.step(HOST_TICK_INTERVAL));
             }
 
             UnitPool pool = game.getUnitSystem().getUnitPool();
@@ -176,7 +175,7 @@ final class BuildingMoveTest {
             int until = game.getCurrentFrame() + SETTLE_FRAMES;
 
             while (game.getCurrentFrame() < until) {
-                Assertions.assertTrue(runtime.step(HOST_TICK_INTERVAL, tick += HOST_TICK_INTERVAL));
+                Assertions.assertTrue(runtime.step(HOST_TICK_INTERVAL));
                 Assertions.assertNull(runtime.getFailure());
             }
         }
@@ -196,15 +195,14 @@ final class BuildingMoveTest {
                                                       RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
                                                       RunningGameScenario.INSTRUCTION_LIMIT);
 
-            runtime.start(0, 0);
+            runtime.start(0);
 
             Assertions.assertNull(runtime.getFailure());
 
             Game game = runtime.getGame();
-            int tick = 0;
 
             while (game.getCurrentFrame() < SPAWNING_POOL_FRAME) {
-                Assertions.assertTrue(runtime.step(HOST_TICK_INTERVAL, tick += HOST_TICK_INTERVAL));
+                Assertions.assertTrue(runtime.step(HOST_TICK_INTERVAL));
             }
 
             UnitPool pool = game.getUnitSystem().getUnitPool();
@@ -268,7 +266,7 @@ final class BuildingMoveTest {
             int until = game.getCurrentFrame() + SETTLE_FRAMES;
 
             while (game.getCurrentFrame() < until) {
-                Assertions.assertTrue(runtime.step(HOST_TICK_INTERVAL, tick += HOST_TICK_INTERVAL));
+                Assertions.assertTrue(runtime.step(HOST_TICK_INTERVAL));
                 Assertions.assertNull(runtime.getFailure());
             }
         }

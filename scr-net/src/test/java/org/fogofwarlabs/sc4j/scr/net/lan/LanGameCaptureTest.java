@@ -292,7 +292,7 @@ final class LanGameCaptureTest {
                                                            live.getLocalPlayer(),
                                                            VIEWPORT_WIDTH, VIEWPORT_HEIGHT,
                                                            INSTRUCTION_LIMIT);
-                    runtime.start(0, 0);
+                    runtime.start(0);
 
                     Game game = runtime.getGame();
                     ReplaySession replaySession = runtime.getSession();
@@ -323,7 +323,7 @@ final class LanGameCaptureTest {
                         break;
                     }
 
-                    runtime.step(FRAME_MILLISECONDS, 0);
+                    runtime.step(FRAME_MILLISECONDS);
 
                     nextTurn = session.getSelf().getChannel(ProviderPacket.TURN).getNextOutgoingSequence();
                     turnTime = turnTimes.get(nextTurn);

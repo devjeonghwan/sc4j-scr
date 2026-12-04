@@ -105,7 +105,7 @@ final class LanTeamCaptureTheFlagTest {
                                                                  VIEWPORT_WIDTH, VIEWPORT_HEIGHT,
                                                                  INSTRUCTION_LIMIT);
 
-            runtime.start(0, 0);
+            runtime.start(0);
 
             Assertions.assertNull(runtime.getFailure());
 
@@ -138,10 +138,8 @@ final class LanTeamCaptureTheFlagTest {
             Assertions.assertNotNull(triggers);
             Assertions.assertEquals(CAPTURE_THE_FLAG_TRIGGER_RECORDS, triggers.getPlayerRecordCount(live.getLocalPlayer()));
 
-            int tick = 0;
-
             while (game.getCurrentFrame() < FRAMES) {
-                Assertions.assertTrue(runtime.step(FRAME_MILLISECONDS, tick += FRAME_MILLISECONDS));
+                Assertions.assertTrue(runtime.step(FRAME_MILLISECONDS));
                 Assertions.assertNull(runtime.getFailure());
             }
         }

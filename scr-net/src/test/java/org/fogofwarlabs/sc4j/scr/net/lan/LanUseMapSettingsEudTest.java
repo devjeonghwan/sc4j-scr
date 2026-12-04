@@ -199,11 +199,9 @@ final class LanUseMapSettingsEudTest {
             local.setDisplayedButtonSet(ButtonSetIds.EMPTY);
             game.getInterfaceLink().setOutgoingTurn(live.getOutgoingTurn());
             game.getInterfaceLink().setSessionTurnLimits(LiveGame.LATENCY_TURNS, LiveGame.MAXIMUM_TURN_BYTES);
-            runtime.start(0, 0);
+            runtime.start(0);
 
             Assertions.assertNull(runtime.getFailure(), () -> "startup: " + runtime.getFailure());
-
-            int tick = 0;
 
             while (game.getCurrentFrame() < FRAMES) {
                 long frame = game.getCurrentFrame();
@@ -226,7 +224,7 @@ final class LanUseMapSettingsEudTest {
 
                 game.getInterfaceLink().getMessageLines().expire(this.clock);
                 live.exchangeTurn(frame);
-                runtime.step(FRAME_MILLISECONDS, tick += FRAME_MILLISECONDS);
+                runtime.step(FRAME_MILLISECONDS);
 
                 Throwable failure = runtime.getFailure();
 

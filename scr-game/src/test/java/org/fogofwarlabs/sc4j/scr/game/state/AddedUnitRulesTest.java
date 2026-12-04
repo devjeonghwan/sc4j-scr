@@ -172,7 +172,7 @@ final class AddedUnitRulesTest {
         UnitPool pool = game.getUnitSystem().requireUnitPool();
 
         for (int frame = 0; frame < FIGHT_FRAMES; frame++) {
-            Assertions.assertTrue(runtime.step(0, game.getCurrentFrame() * runtime.getFrameDuration()));
+            Assertions.assertTrue(runtime.step(0));
             Assertions.assertNull(runtime.getFailure());
 
             StringBuilder units = new StringBuilder();

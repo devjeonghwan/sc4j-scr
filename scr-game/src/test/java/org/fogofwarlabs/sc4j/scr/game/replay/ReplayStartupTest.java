@@ -102,9 +102,7 @@ final class ReplayStartupTest {
     }
 
     private static void runToEnd(@NotNull ReplayRuntime runtime) {
-        int tick = 0;
-
-        while (runtime.step(GameSpeed.FASTEST_DURATION, tick += GameSpeed.FASTEST_DURATION)) {
+        while (runtime.step(GameSpeed.FASTEST_DURATION)) {
             Assertions.assertNull(runtime.getFailure());
         }
 
@@ -175,7 +173,7 @@ final class ReplayStartupTest {
         try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
             ReplayRuntime runtime = RunningGameScenario.createRuntime(replay, gameData);
 
-            runtime.start(0, 0);
+            runtime.start(0);
 
             Assertions.assertNull(runtime.getFailure());
 
@@ -235,7 +233,7 @@ final class ReplayStartupTest {
         try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
             ReplayRuntime runtime = RunningGameScenario.createRuntime(replay, gameData);
 
-            runtime.start(0, 0);
+            runtime.start(0);
 
             Assertions.assertNull(runtime.getFailure());
 
@@ -282,7 +280,7 @@ final class ReplayStartupTest {
             Assertions.assertEquals(installedHitPoints, gameData.getUnits().get("Hit Points", 0), "The installed tables are unchanged.");
             Assertions.assertNotNull(game.getPlayerTable().getPlayerUnitAvailability());
 
-            runtime.start(0, 0);
+            runtime.start(0);
 
             Assertions.assertNull(runtime.getFailure());
 
@@ -305,7 +303,7 @@ final class ReplayStartupTest {
         try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
             ReplayRuntime runtime = RunningGameScenario.createRuntime(replay, gameData);
 
-            runtime.start(0, 0);
+            runtime.start(0);
 
             Assertions.assertNull(runtime.getFailure(), "Use Map Settings startup completes.");
 
@@ -314,10 +312,7 @@ final class ReplayStartupTest {
             Assertions.assertNotNull(relations);
             Assertions.assertEquals(PLAYER_0_VISION, relations.getSharedVision(PLAYER_0));
 
-            int tick = 0;
-
-            while (runtime.getGame().getCurrentFrame() < VISION_SHARED_FRAME &&
-                   runtime.step(GameSpeed.FASTEST_DURATION, tick += GameSpeed.FASTEST_DURATION)) {
+            while (runtime.getGame().getCurrentFrame() < VISION_SHARED_FRAME && runtime.step(GameSpeed.FASTEST_DURATION)) {
                 Assertions.assertNull(runtime.getFailure());
             }
 
@@ -339,7 +334,7 @@ final class ReplayStartupTest {
         try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
             ReplayRuntime runtime = RunningGameScenario.createRuntime(replay, gameData);
 
-            runtime.start(0, 0);
+            runtime.start(0);
 
             Assertions.assertNull(runtime.getFailure());
 
@@ -358,7 +353,7 @@ final class ReplayStartupTest {
         try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
             ReplayRuntime runtime = RunningGameScenario.createRuntime(replay, gameData);
 
-            runtime.start(0, 0);
+            runtime.start(0);
 
             Assertions.assertNull(runtime.getFailure());
 

@@ -93,7 +93,7 @@ final class UnitLimitTest {
                                                               RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
                                                               RunningGameScenario.INSTRUCTION_LIMIT);
 
-            live.start(0, 0);
+            live.start(0);
 
             Game state = live.getGame();
             UnitPool pool = state.getUnitSystem().getUnitPool();

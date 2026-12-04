@@ -5,8 +5,8 @@ import org.fogofwarlabs.sc4j.scr.game.replay.HostTickSource;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Reads the host clocks of a game's frames on the host the client runs on: the host uptime clock of display scheduling and the elapsed tick
- * difference that the unit phase compares with its host-timing diagnostic range.
+ * Reads the host clock of a game's frames on the host the client runs on: the elapsed tick difference that the unit phase compares with its
+ * host-timing diagnostic range.
  * <p>
  * The elapsed tick difference is the uptime clock minus an earlier reading of the same clock, so it is {@code 0} or a few ticks on every host
  * and the unit phase stays outside the diagnostic range.

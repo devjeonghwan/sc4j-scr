@@ -11,10 +11,10 @@ import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayHeaderBuilder;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameExecutionScope;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameFrame;
-import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.ProductionStatistics;
+import org.fogofwarlabs.sc4j.scr.game.presentation.MessageLines;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.test.*;
@@ -34,6 +34,7 @@ import java.io.StringWriter;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -42,7 +43,7 @@ import java.util.List;
 /**
  * Checks construction bounds, partial startup, independent replay timing, the independence of the simulation from the host tick spacing, the recorded
  * player colors, complete runs of recorded replays, the start screen of replay playback and of an observer, a seek across game loops that Pause
- * Game holds, and the end of a replay at an EUD failure or at a stale Restart Game command.
+ * Game holds, the message line expiry of the display path, and the end of a replay at an EUD failure or at a stale Restart Game command.
  */
 final class ReplayRuntimeTest {
     private static final int BROOD_WAR_ENGINE = 1;
@@ -56,9 +57,8 @@ final class ReplayRuntimeTest {
     private static final int UNKNOWN_OPCODE = 0xFF;
 
     /**
-     * The host clock at startup, and an elapsed host tick count at startup that the host-timing diagnostics reject.
+     * An elapsed host tick count at startup that the host-timing diagnostics reject.
      */
-    private static final int STARTUP_HOST_TICK = 10000;
     private static final int DIAGNOSTIC_ELAPSED_HOST_TICKS = 7501;
     /**
      * The frame phase index a completed startup leaves.
@@ -112,13 +112,20 @@ final class ReplayRuntimeTest {
     private static final @NotNull Charset SOURCE_PATH_CHARSET = Charset.forName("x-windows-949");
     private static final int CHECKPOINT_FRAME_INTERVAL = 500;
     /**
-     * The host spacing value that paces the replay by its speed profile.
+     * A host spacing of no elapsed host ticks between frames.
      */
-    private static final int PROFILE_PACING = -1;
+    private static final int NO_ELAPSED_HOST_TICKS = 0;
     /**
      * A host spacing far above any frame duration.
      */
     private static final int WIDE_HOST_TICKS_PER_FRAME = 5000;
+    /**
+     * The text of the expiring game message, the duration that asks for the default duration, and the message's deadline when written at
+     * host clock {@code 0}.
+     */
+    private static final @NotNull String EXPIRING_MESSAGE = "expiring message";
+    private static final int DEFAULT_MESSAGE_DURATION = 0;
+    private static final int EXPIRING_MESSAGE_DEADLINE = 7000;
     /**
      * The player colors the replay records for the first eight slots.
      */
@@ -160,7 +167,7 @@ final class ReplayRuntimeTest {
      *
      * @param gameData          the installed game resources
      * @param replay            the parsed replay
-     * @param hostTicksPerFrame the host spacing, or a negative value such as {@link #PROFILE_PACING} for profile pacing
+     * @param hostTicksPerFrame the elapsed host ticks passed per step
      * @return the ordered completed-frame state checkpoints
      * @throws Exception if resources cannot be read or replay execution fails
      */
@@ -170,9 +177,7 @@ final class ReplayRuntimeTest {
         List<String> checkpoints = new ArrayList<>();
         ReplayRuntime runtime = RunningGameScenario.createRuntime(replay, gameData);
 
-        runtime.start(0, 0);
-
-        int hostTick = 0;
+        runtime.start(0);
 
         while (true) {
             ReplaySession sessionBeforeStep = runtime.getSession();
@@ -183,12 +188,7 @@ final class ReplayRuntimeTest {
                 break;
             }
 
-            if (hostTicksPerFrame < 0) {
-                runtime.step(0, runtime.getGame().getCurrentFrame() * runtime.getFrameDuration());
-            } else {
-                hostTick += hostTicksPerFrame;
-                runtime.step(hostTicksPerFrame, hostTick);
-            }
+            runtime.step(hostTicksPerFrame);
 
             ReplaySession sessionAfterStep = runtime.getSession();
 
@@ -223,7 +223,7 @@ final class ReplayRuntimeTest {
      * @return the screen {@code {x, y}} after startup
      */
     private static int @NotNull [] readStartScreen(@NotNull ReplayRuntime runtime) {
-        runtime.start(0, 0);
+        runtime.start(0);
 
         Assertions.assertNull(runtime.getFailure());
 
@@ -286,9 +286,9 @@ final class ReplayRuntimeTest {
                                                       RunningGameScenario.INSTRUCTION_LIMIT);
             Game state = runtime.getGame();
 
-            Assertions.assertThrows(IllegalStateException.class, () -> runtime.step(0, STARTUP_HOST_TICK));
+            Assertions.assertThrows(IllegalStateException.class, () -> runtime.step(0));
 
-            runtime.start(DIAGNOSTIC_ELAPSED_HOST_TICKS, STARTUP_HOST_TICK);
+            runtime.start(DIAGNOSTIC_ELAPSED_HOST_TICKS);
 
             Assertions.assertInstanceOf(UnsupportedOperationException.class, runtime.getFailure());
 
@@ -316,8 +316,8 @@ final class ReplayRuntimeTest {
 
             long interruptedHash = state.getEngineGame().computeStateHash();
 
-            Assertions.assertThrows(IllegalStateException.class, () -> runtime.start(0, STARTUP_HOST_TICK + 1));
-            Assertions.assertThrows(IllegalStateException.class, () -> runtime.step(0, STARTUP_HOST_TICK + 1));
+            Assertions.assertThrows(IllegalStateException.class, () -> runtime.start(0));
+            Assertions.assertThrows(IllegalStateException.class, () -> runtime.step(0));
             Assertions.assertEquals(interruptedHash, state.getEngineGame().computeStateHash());
         }
     }
@@ -336,7 +336,7 @@ final class ReplayRuntimeTest {
                                                       RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
                                                       RunningGameScenario.INSTRUCTION_LIMIT);
 
-            runtime.start(0, STARTUP_HOST_TICK);
+            runtime.start(0);
 
             Assertions.assertNull(runtime.getFailure());
             Assertions.assertNotNull(runtime.getSession());
@@ -357,7 +357,7 @@ final class ReplayRuntimeTest {
             Assertions.assertEquals(1, initialStatistics.getSampleCount());
             Assertions.assertEquals(FAST_FRAME_DURATION, runtime.getFrameDuration());
             Assertions.assertEquals(FASTEST_SPEED, replay.getHeader().getSpeed());
-            Assertions.assertTrue(runtime.step(0, STARTUP_HOST_TICK + GameSpeed.FAST_DURATION));
+            Assertions.assertTrue(runtime.step(0));
 
             ReplaySession advancedSession = runtime.getSession();
 
@@ -472,7 +472,7 @@ final class ReplayRuntimeTest {
                                                       RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
                                                       RunningGameScenario.INSTRUCTION_LIMIT);
 
-            runtime.start(0, 0);
+            runtime.start(0);
 
             Game state = runtime.getGame();
             Exception executionFailure = runtime.getFailure();
@@ -481,7 +481,7 @@ final class ReplayRuntimeTest {
             if (session != null) {
                 try {
                     while (!session.isFinished()) {
-                        runtime.step(0, state.getCurrentFrame() * runtime.getFrameDuration());
+                        runtime.step(0);
                     }
                 } catch (RuntimeException exception) {
                     executionFailure = exception;
@@ -552,7 +552,7 @@ final class ReplayRuntimeTest {
             Assertions.assertTrue(session.getLastCompletedFrame() >= MINIMUM_COMPLETED_FRAMES, result.toString());
             Assertions.assertTrue(session.getNextCommandIndex() >= MINIMUM_EXECUTED_COMMANDS, result.toString());
             Assertions.assertEquals(0, state.getRandom().getEnabled());
-            Assertions.assertThrows(IllegalStateException.class, () -> runtime.start(0, 0));
+            Assertions.assertThrows(IllegalStateException.class, () -> runtime.start(0));
         }
     }
 
@@ -562,10 +562,33 @@ final class ReplayRuntimeTest {
         ReplayFile replay = ReplayFile.parse(Files.readAllBytes(GameTestResources.getPath(GameTestResources.REPLAY_PVP_FORTRESS)));
 
         try (GameData gameData = GameData.load(CascStorage.open(ExternalInput.INSTALLATION.getPath()))) {
-            List<String> profileCheckpoints = runReplayAndReadCheckpoints(gameData, replay, PROFILE_PACING);
+            List<String> checkpoints = runReplayAndReadCheckpoints(gameData, replay, NO_ELAPSED_HOST_TICKS);
 
-            Assertions.assertEquals(profileCheckpoints, runReplayAndReadCheckpoints(gameData, replay, 1));
-            Assertions.assertEquals(profileCheckpoints, runReplayAndReadCheckpoints(gameData, replay, WIDE_HOST_TICKS_PER_FRAME));
+            Assertions.assertEquals(checkpoints, runReplayAndReadCheckpoints(gameData, replay, 1));
+            Assertions.assertEquals(checkpoints, runReplayAndReadCheckpoints(gameData, replay, WIDE_HOST_TICKS_PER_FRAME));
+        }
+    }
+
+    @RequiresInstallation
+    @Test
+    void display_path_expires_the_message_lines_on_the_host_clock_after_each_frame() throws IOException {
+        try (GameData gameData = GameData.load(CascStorage.open(ExternalInput.INSTALLATION.getPath()))) {
+            ReplayRuntime runtime = RunningGameScenario.start(gameData);
+            MessageLines lines = runtime.getGame().getInterfaceLink().getMessageLines();
+            int offset = lines.getNextLine() % MessageLines.ROTATING_LINES * MessageLines.LINE_SIZE;
+
+            lines.setLayout(text -> new int[]{text.length});
+            lines.setHostClock(() -> 0);
+            lines.writeGameMessage(EXPIRING_MESSAGE.getBytes(StandardCharsets.US_ASCII), DEFAULT_MESSAGE_DURATION);
+            lines.setHostClock(() -> EXPIRING_MESSAGE_DEADLINE - 1);
+
+            Assertions.assertTrue(runtime.step(0));
+            Assertions.assertEquals(EXPIRING_MESSAGE.charAt(0), lines.readByte(offset), "A line stays before its deadline.");
+
+            lines.setHostClock(() -> EXPIRING_MESSAGE_DEADLINE);
+
+            Assertions.assertTrue(runtime.step(0));
+            Assertions.assertEquals(0, lines.readByte(offset), "The display path after the frame expires the line.");
         }
     }
 
@@ -579,7 +602,7 @@ final class ReplayRuntimeTest {
         try (GameData gameData = GameData.load(CascStorage.open(ExternalInput.INSTALLATION.getPath()))) {
             ReplayRuntime runtime = RunningGameScenario.createRuntime(readReplay(GameTestResources.REPLAY_PVP_FORTRESS), gameData);
 
-            runtime.start(0, 0);
+            runtime.start(0);
 
             ReplayPlayer player = runtime.getPlayer();
             ReplaySession session = runtime.getSession();
@@ -625,7 +648,7 @@ final class ReplayRuntimeTest {
             ReplayRuntime runtime = RunningGameScenario.createRuntime(replay, gameData);
             List<ReplayRuntime> restarts = new ArrayList<>();
 
-            forward.start(0, 0);
+            forward.start(0);
 
             runtime.setRestarts(() -> {
                 ReplayRuntime restarted = RunningGameScenario.createRuntime(replay, gameData);
@@ -634,7 +657,7 @@ final class ReplayRuntimeTest {
 
                 return restarted;
             });
-            runtime.start(0, 0);
+            runtime.start(0);
 
             ReplayPlayer forwardPlayer = forward.getPlayer();
             ReplayPlayer player = runtime.getPlayer();

@@ -1,42 +1,27 @@
 package org.fogofwarlabs.sc4j.scr.client;
 
-import org.fogofwarlabs.sc4j.base.log.LogLevel;
-import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.app.ClientScene;
 import org.fogofwarlabs.sc4j.engine.app.FrameContext;
-import org.fogofwarlabs.sc4j.engine.app.SceneClient;
-import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.scene.LoadingService;
 import org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
-
-import java.io.IOException;
 
 /**
- * Shows the SC:R client's loading over the scene it interrupts: while the client's loading runs ({@link LoadingService}), the pass advances it
- * within its budget and updates the glue's loading panel, and the frame draws the covered scene's loading look (the glue's screen with its
- * loading panel, the panel over the game frame, or the loading bar). The covered scene stays open as the switcher's retained scene and takes
- * the window's input and the frame limit; the glue's screen switches while the loading runs replace the covered scene. Once the loading
- * finished, the covered scene is current again and runs the pass.
+ * Shows the SC:R client's loading over the scene it interrupts, which it covers on the switcher ({@link SceneSwitcher#cover}): while the client's
+ * loading runs ({@link LoadingService}), the pass advances it within its budget and updates the glue's loading panel, and the frame draws the
+ * covered scene's loading look (the glue's screen with its loading panel, the panel over the game frame, or the loading bar). The covered scene
+ * ({@link SceneSwitcher#getCoveredScene}) stays open and takes the window's input and the frame limit; the switcher's switches while the loading
+ * runs replace it. Once the loading finished, the scene uncovers the covered scene, which runs the rest of the pass.
  */
 final class LoadingScene extends ScrClientScene {
-    private static final @NotNull Logger LOGGER = Logger.of(LoadingScene.class);
-
-    private @NotNull ScrClientScene covered;
-    private @Nullable ScrClientScene pendingCovered;
-
     /**
      * Creates a {@link LoadingScene} instance of an SC:R client.
      *
-     * @param main    the client, which the scenes share
-     * @param covered the scene the loading interrupts, which stays open under it
+     * @param main the client, which the scenes share
      */
-    LoadingScene(@NotNull Main main, @NotNull ScrClientScene covered) {
+    LoadingScene(@NotNull Main main) {
         super(main);
-
-        this.covered        = covered;
-        this.pendingCovered = null;
     }
 
     /**
@@ -48,7 +33,7 @@ final class LoadingScene extends ScrClientScene {
      */
     @Override
     public @NotNull FrameContext getFrameContext() {
-        return this.covered.getFrameContext();
+        return this.requireCovered().getFrameContext();
     }
 
     /**
@@ -57,7 +42,7 @@ final class LoadingScene extends ScrClientScene {
      */
     @Override
     @NotNull ClientState getInputState() {
-        return this.covered.getInputState();
+        return this.requireCovered().getInputState();
     }
 
     /**
@@ -66,7 +51,7 @@ final class LoadingScene extends ScrClientScene {
      */
     @Override
     boolean isShowingMenus() {
-        return this.covered.isShowingMenus();
+        return this.requireCovered().isShowingMenus();
     }
 
     /**
@@ -75,59 +60,23 @@ final class LoadingScene extends ScrClientScene {
      */
     @Override
     @NotNull ScrClientScene getShownScene() {
-        return this.covered;
+        return this.requireCovered();
     }
 
-
     /**
-     * Makes a scene the covered scene now, the way the switcher switches its current scene ({@link SceneSwitcher#switchTo}) but for the
-     * switcher's retained scene under the loading scene: opens it, cancels the running pointer drag when the scene is another one, keeps it as
-     * the switcher's retained scene and closes the covered scene before. When the scene cannot be opened the covered scene stays.
-     *
-     * @param next the next covered scene
-     * @return {@code true} if the scene became the covered scene, {@code false} if it could not be opened
+     * @return the scene the loading scene covers on the switcher ({@link SceneSwitcher#getCoveredScene})
+     * @throws IllegalStateException if the scene covers no scene of the SC:R client
      */
-    boolean switchCovered(@NotNull ScrClientScene next) {
-        SceneClient client = this.requireClient();
+    private @NotNull ScrClientScene requireCovered() {
+        ClientScene covered = this.requireClient().getScenes().getCoveredScene();
 
-        try {
-            next.open(client);
-        } catch (IOException | RuntimeException exception) {
-            LOGGER.exception(LogLevel.ERROR, exception, "COVERED SCENE OPEN FAILED: {0}", next.getClass().getSimpleName());
-
-            return false;
+        if (!(covered instanceof ScrClientScene scene)) {
+            throw Exceptions.newIllegalStateException("The loading scene covers no scene of the client.");
         }
 
-        ScrClientScene previous = this.covered;
-
-        this.covered = next;
-        client.getScenes().setRetainedScene(next);
-
-        if (previous != next) {
-            client.getLayers().getPointerCapture().cancel();
-            previous.close();
-        }
-
-        LOGGER.info("COVERED SCENE: {0}", next.getClass().getSimpleName());
-
-        return true;
+        return scene;
     }
 
-    /**
-     * Requests a covered scene at the start of the next pass ({@link #switchCovered}), replacing a scene requested before.
-     *
-     * @param next the next covered scene, not opened yet
-     */
-    void replaceCovered(@NotNull ScrClientScene next) {
-        this.pendingCovered = next;
-    }
-
-    /**
-     * Drops the covered scene requested with {@link #replaceCovered}, if any.
-     */
-    void clearPendingCovered() {
-        this.pendingCovered = null;
-    }
 
     /**
      * Enters what the scene shows once the scene is open, after the SC:R client is open.
@@ -144,22 +93,17 @@ final class LoadingScene extends ScrClientScene {
      * ({@link #handOver}).
      *
      * @param time the scene time in milliseconds
-     * @implSpec Switches to a covered scene requested since the last pass. While the client's loading runs, advances it
-     *         ({@link Main#advanceLoading}) and updates the glue's loading panel ({@link Main#updateGlue}); input and simulation wait. Once
-     *         the loading finished, makes the covered scene current again, which runs the pass.
+     * @implSpec While the client's loading runs, advances it ({@link Main#advanceLoading}) and updates the glue's loading panel
+     *         ({@link Main#updateGlue}); input and simulation wait. Once the loading finished, uncovers the covered scene
+     *         ({@link SceneSwitcher#uncover}), which closes this scene, and hands the rest of the pass over to it.
      */
     @Override
     void runPass(long time) {
         Main main = this.getMain();
-        ScrClientScene requested = this.pendingCovered;
-
-        if (requested != null) {
-            this.pendingCovered = null;
-            this.switchCovered(requested);
-        }
 
         if (!main.prepareLoading()) {
-            this.showCovered(time);
+            this.requireClient().getScenes().uncover();
+            this.handOver(time);
 
             return;
         }
@@ -177,7 +121,7 @@ final class LoadingScene extends ScrClientScene {
      */
     @Override
     boolean renderFrame() {
-        this.getMain().renderLoadingFrame(this.covered);
+        this.getMain().renderLoadingFrame(this.requireCovered());
 
         return false;
     }
@@ -189,7 +133,7 @@ final class LoadingScene extends ScrClientScene {
      */
     @Override
     void drawFrame() {
-        this.covered.drawFrame();
+        this.requireCovered().drawFrame();
     }
 
     /**
@@ -200,21 +144,7 @@ final class LoadingScene extends ScrClientScene {
      */
     @Override
     void drawLoadingFrame() {
-        this.covered.drawLoadingFrame();
-    }
-
-    /**
-     * Makes the covered scene current again, which closes this scene, and hands the rest of the pass over to it.
-     *
-     * @param time the scene time in milliseconds
-     */
-    private void showCovered(long time) {
-        SceneSwitcher<SceneClient, Canvas, ClientScene> scenes = this.requireClient().getScenes();
-
-        scenes.setRetainedScene(null);
-        scenes.switchTo(this.covered);
-
-        this.handOver(time);
+        this.requireCovered().drawLoadingFrame();
     }
 
     /**

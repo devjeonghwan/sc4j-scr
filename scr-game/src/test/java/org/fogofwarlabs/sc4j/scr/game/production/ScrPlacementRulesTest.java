@@ -79,10 +79,10 @@ final class ScrPlacementRulesTest {
         MeleeGameSetup setup = MeleeGameSetup.load(map, "tester", "terran", "zerg", 0, GameSpeed.FASTEST);
         ReplayRuntime runtime = RunningGameScenario.createRuntime(new LiveGame(setup, GAME_SEED).getReplay(), data);
 
-        runtime.start(0, 0);
+        runtime.start(0);
 
         for (int frame = 0; frame < FRAMES; frame++) {
-            Assertions.assertTrue(runtime.step(0, frame * runtime.getFrameDuration()));
+            Assertions.assertTrue(runtime.step(0));
         }
 
         return runtime;

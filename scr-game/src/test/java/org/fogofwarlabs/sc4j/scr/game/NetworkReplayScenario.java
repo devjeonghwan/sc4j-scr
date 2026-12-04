@@ -120,7 +120,7 @@ public final class NetworkReplayScenario {
         runtime.getFrameTiming().startSession(MULTIPLAYER_SESSION, NETWORK_TURNS_PER_SECOND, NETWORK_TURNS_PER_SECOND);
         runtime.setSourceFile(GameSourceFile.read(map));
         runtime.setCommandObserver(observer);
-        runtime.start(0, 0);
+        runtime.start(0);
 
         return runtime;
     }
@@ -264,12 +264,8 @@ public final class NetworkReplayScenario {
                 }
             });
 
-            int now = 0;
-
             while (game.getCurrentFrame() <= lastFrame) {
-                now += GameSpeed.FASTEST_DURATION;
-
-                Assertions.assertTrue(runtime.step(GameSpeed.FASTEST_DURATION, now), "The replay ends before the last frame to run.");
+                Assertions.assertTrue(runtime.step(GameSpeed.FASTEST_DURATION), "The replay ends before the last frame to run.");
             }
         }
 

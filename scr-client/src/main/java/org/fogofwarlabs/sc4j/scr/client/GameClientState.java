@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.engine.client.game.GameScreen;
 import org.fogofwarlabs.sc4j.engine.client.game.ScreenInput;
 import org.fogofwarlabs.sc4j.engine.client.host.PointerClip;
 import org.fogofwarlabs.sc4j.engine.client.input.*;
+import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
 import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
 import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
 import org.fogofwarlabs.sc4j.engine.client.ui.model.TextEditKey;
@@ -1401,8 +1402,8 @@ final class GameClientState implements ClientState {
     }
 
     /**
-     * Rebuilds the game's dialog list ({@link #syncGameDialogs}) while the console takes input, which cancels the running drag under a modal
-     * dialog.
+     * Rebuilds the game's dialog list ({@link #syncGameDialogs}) while the console takes input, which cancels the running drag and the HUD's press
+     * under a modal dialog.
      */
     private void syncDialogs() {
         if (this.findInteractiveConsoleLayout() == null) {
@@ -1419,7 +1420,8 @@ final class GameClientState implements ClientState {
     /**
      * Refreshes the in-game dialogs on the client's dialog stack in drawing order, placing open game and glue popups above the console dialogs:
      * the dialogs no longer open are closed, the open ones move to the top in order and keep their press and hover; a modal dialog on the stack
-     * cancels the running drag. Nothing changes without the client's context.
+     * cancels the running drag and the press of the game screen's HUD ({@link UiLayer#cancelPress}). Nothing changes without the client's
+     * context.
      *
      * @throws IOException if a dialog asset cannot be loaded
      */
@@ -1453,10 +1455,16 @@ final class GameClientState implements ClientState {
             context.openDialog(layer);
         }
 
-        // A modal dialog over the game (a popup, the network wait dialog, a glue popup) ends the running drag; a button still held does not
-        // resume it.
+        // A modal dialog over the game (a popup, the network wait dialog, a glue popup) ends the running drag and the press a part of the HUD
+        // holds before it takes the release; a button still held does not resume them.
         if (context.getLayers().hasModal()) {
             this.cancelPointerCapture();
+
+            GameScreen screen = this.main.getGameScreen();
+
+            if (screen != null) {
+                screen.getHud().cancelPress();
+            }
         }
     }
 

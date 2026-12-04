@@ -395,7 +395,7 @@ public final class ClientSession implements AutoCloseable {
 
         /**
          * Creates the runtime of a new game of the replay, set up as the host set up the runtime before it, without starting it: the seek back
-         * starts it with its host clocks ({@link ReplayRuntime#setHostTickSource}) and moves the replay player to it.
+         * starts it with its host clock ({@link ReplayRuntime#setHostTickSource}) and moves the replay player to it.
          * <p>
          * The new runtime has a host timing of its own, the vision of the game before it ({@link LocalVision#restartReplay}), the view and
          * presentation the session shows its game with once it moves to it, and the sound listener with a player over them, which submits its
@@ -2463,7 +2463,7 @@ public final class ClientSession implements AutoCloseable {
             ScrSoundPlayer soundPlayer = this.listenToSounds(this.runtime, this.view, this.presentation);
 
             this.runtime.setRestarts(restarts);
-            this.runtime.start(this.hostTiming.readElapsedTicks(), this.hostTiming.readHostTicks());
+            this.runtime.start(this.hostTiming.readElapsedTicks());
 
             SaveGameFile saved = this.restoredGame;
 

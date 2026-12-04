@@ -138,13 +138,13 @@ final class LanSyncCaptureTest {
                                                                  VIEWPORT_WIDTH, VIEWPORT_HEIGHT,
                                                                  INSTRUCTION_LIMIT);
 
-            runtime.start(0, 0);
+            runtime.start(0);
 
             Game game = runtime.getGame();
 
             for (int update = 1; update <= UPDATES; update++) {
                 while (game.getCurrentFrame() < Math.max(0, update - UPDATE_FRAME_LAG)) {
-                    runtime.step(FRAME_MILLISECONDS, 0);
+                    runtime.step(FRAME_MILLISECONDS);
                 }
 
                 Integer expected = KIND_2_WORDS.get(update);
@@ -262,7 +262,7 @@ final class LanSyncCaptureTest {
                                                                  VIEWPORT_WIDTH, VIEWPORT_HEIGHT,
                                                                  INSTRUCTION_LIMIT);
 
-            runtime.start(0, 0);
+            runtime.start(0);
 
             Game game = runtime.getGame();
 
@@ -276,7 +276,7 @@ final class LanSyncCaptureTest {
 
             while (sent.size() < expected.length) {
                 Assertions.assertTrue(live.exchangeTurn(game.getCurrentFrame()));
-                runtime.step(FRAME_MILLISECONDS, 0);
+                runtime.step(FRAME_MILLISECONDS);
             }
         }
 

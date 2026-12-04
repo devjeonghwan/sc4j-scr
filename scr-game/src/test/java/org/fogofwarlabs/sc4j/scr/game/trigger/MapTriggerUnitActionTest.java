@@ -109,7 +109,7 @@ final class MapTriggerUnitActionTest {
         ReplayFile replay = ReplayFile.parse(Files.readAllBytes(GameTestResources.getPath(GameTestResources.REPLAY_UMS_TEAM_FIGHTING_SPIRIT)));
         ReplayRuntime runtime = RunningGameScenario.createRuntime(replay, gameData);
 
-        runtime.start(0, 0);
+        runtime.start(0);
 
         Assertions.assertNull(runtime.getFailure());
 
@@ -118,10 +118,9 @@ final class MapTriggerUnitActionTest {
 
     private static void runFrames(@NotNull ReplayRuntime runtime, int frames) {
         int targetFrame = runtime.getGame().getCurrentFrame() + frames;
-        int hostTimeMilliseconds = 0;
 
         while (runtime.getGame().getCurrentFrame() < targetFrame) {
-            Assertions.assertTrue(runtime.step(HOST_TICK_INTERVAL, hostTimeMilliseconds += HOST_TICK_INTERVAL));
+            Assertions.assertTrue(runtime.step(HOST_TICK_INTERVAL));
             Assertions.assertNull(runtime.getFailure());
         }
     }

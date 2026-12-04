@@ -348,7 +348,7 @@ final class ScrConstructionSystemTest {
             Assertions.assertEquals(ScrOrderIds.PLACE_ADDON, factory.getPrimaryOrder());
 
             for (int frame = 0; frame < PLACEMENT_FRAMES && factory.getSecondaryOrder() != ScrOrderIds.BUILD_ADDON; frame++) {
-                Assertions.assertTrue(runtime.step(0, game.getCurrentFrame() * runtime.getFrameDuration()));
+                Assertions.assertTrue(runtime.step(0));
             }
 
             Unit addon = factory.getCurrentBuildUnit();
