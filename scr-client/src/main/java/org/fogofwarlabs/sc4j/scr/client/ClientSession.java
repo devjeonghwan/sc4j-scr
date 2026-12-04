@@ -2966,7 +2966,7 @@ public final class ClientSession implements AutoCloseable {
             return 0;
         }
 
-        return this.updatePlayer(elapsedMilliseconds, true, tickGate);
+        return this.updatePlayer(elapsedMilliseconds, tickGate);
     }
 
     /**
@@ -2982,7 +2982,8 @@ public final class ClientSession implements AutoCloseable {
      * at its start, also after a failed step or at the replay's end: the new game takes the vision of the game before
      * ({@link LocalVision#restartReplay}) and places its start screen with the set screen size ({@link #setScreenSize}), the session moves to it
      * unpaused at the speed setting and factor it played at, and the seek runs the replay's own frames from the start, without the game loops
-     * the playback ran paused. A new seek replaces the running one. A seek forward of a session that cannot step starts none.
+     * the playback ran paused. The replay player discards the sounds of the new game's startup phases too ({@link ReplayPlayer#requestSeek}). A
+     * new seek replaces the running one. A seek forward of a session that cannot step starts none.
      *
      * @param frame the frame to reach
      * @return {@code true} if the replay restarted on a new game, whose start screen the caller shows ({@link #placeStartScreen}), {@code false}
@@ -3012,8 +3013,9 @@ public final class ClientSession implements AutoCloseable {
 
     /**
      * Runs the game loops of the seek ({@link #requestSeek}) for at most the replay player's seek budget, at least one loop
-     * ({@link ReplayRuntime#update}). The session follows each loop after its tick ({@link #followLoop}) and discards its sounds; nothing
-     * presents the loops. A failed loop ends the seek and is retained as the stopping reason.
+     * ({@link ReplayRuntime#update}). The session follows each loop after its tick ({@link #followLoop}); nothing presents the loops, and the
+     * replay player does not present their effects, so their sounds are discarded. A failed loop ends the seek and is retained as the stopping
+     * reason.
      *
      * @return the loops that ran
      */
@@ -3028,7 +3030,7 @@ public final class ClientSession implements AutoCloseable {
             return 0;
         }
 
-        int ran = this.updatePlayer(0, false, () -> true);
+        int ran = this.updatePlayer(0, () -> true);
 
         if (this.playbackFailure != null) {
             this.cancelSeek();
@@ -3052,13 +3054,15 @@ public final class ClientSession implements AutoCloseable {
      * runs after the loop's tick: before the gate is asked for the next loop and after the update. Each loop the gate lets run is watched by the
      * watchdog until the next gate or the end of the update. A failure of a loop or of following one is retained as the stopping reason, and no
      * further loop runs.
+     * <p>
+     * The paused loops play their sounds. The loops of a seek play none: the replay player does not present them
+     * ({@link ReplayPlayer#requestSeek}), so the tick effect journal neither queues nor plays their effects ({@link TickEffects#setPresenting}).
      *
      * @param elapsedMilliseconds the host time since the last update in milliseconds
-     * @param audible             whether the loops' sound events are played
      * @param tickGate            asked before each loop once the loop before it was followed
      * @return the loops that ran
      */
-    private int updatePlayer(long elapsedMilliseconds, boolean audible, @NotNull BooleanSupplier tickGate) {
+    private int updatePlayer(long elapsedMilliseconds, @NotNull BooleanSupplier tickGate) {
         SimulationWatchdog loopWatchdog = this.watchdog;
         BooleanSupplier gate = () -> {
             if (loopWatchdog != null) {
@@ -3077,7 +3081,7 @@ public final class ClientSession implements AutoCloseable {
         };
 
         this.loopPending = false;
-        this.setLoopsAudible(audible);
+        this.setLoopsAudible(true);
 
         try {
             return this.requireRuntime().update(elapsedMilliseconds, gate);
@@ -3096,7 +3100,8 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * Sets whether the game loops that run next play their sounds ({@link ScrSoundEffectListener#setAudible}).
+     * Sets whether the game loops that run next play their sounds ({@link ScrSoundEffectListener#setAudible}), for loops the session presents:
+     * a frame step without sound still presents its loop's other effects ({@link FramePresenter#submitEffects}).
      *
      * @param audible whether the loops' sounds play
      */

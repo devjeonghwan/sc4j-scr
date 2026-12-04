@@ -22,13 +22,14 @@ import org.fogofwarlabs.sc4j.engine.client.cursor.CursorContext;
 import org.fogofwarlabs.sc4j.engine.client.cursor.CursorSurface;
 import org.fogofwarlabs.sc4j.engine.client.display.DisplayScale;
 import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
-import org.fogofwarlabs.sc4j.engine.client.game.CursorResolver;
 import org.fogofwarlabs.sc4j.engine.client.game.GameScreen;
+import org.fogofwarlabs.sc4j.engine.client.game.ScreenPointer;
 import org.fogofwarlabs.sc4j.engine.client.host.*;
 import org.fogofwarlabs.sc4j.engine.client.host.DisplayMode;
 import org.fogofwarlabs.sc4j.engine.client.hud.CommandDisplay;
 import org.fogofwarlabs.sc4j.engine.client.hud.HudLayer;
 import org.fogofwarlabs.sc4j.engine.client.hud.HudStyles;
+import org.fogofwarlabs.sc4j.engine.client.hud.MinimapPingKind;
 import org.fogofwarlabs.sc4j.engine.client.input.*;
 import org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform;
 import org.fogofwarlabs.sc4j.engine.client.platform.GammaControl;
@@ -62,6 +63,7 @@ import org.fogofwarlabs.sc4j.scr.client.audio.*;
 import org.fogofwarlabs.sc4j.scr.client.configuration.*;
 import org.fogofwarlabs.sc4j.scr.client.cursor.GameCursor;
 import org.fogofwarlabs.sc4j.scr.client.cursor.PointerSpeed;
+import org.fogofwarlabs.sc4j.scr.client.cursor.ScrCursorPresenter;
 import org.fogofwarlabs.sc4j.scr.client.cursor.ScrCursorResolver;
 import org.fogofwarlabs.sc4j.scr.client.debug.*;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrChatSurface;
@@ -550,6 +552,10 @@ public final class Main {
     private static final int PING_SENDER_INDEX = 0;
     private static final int PING_X_INDEX = 1;
     private static final int PING_Y_INDEX = 2;
+    /**
+     * The bits of a replay ping's sender index that choose the colour of a sender outside the game's players.
+     */
+    private static final int PING_SENDER_MASK = 0xFF;
     /**
      * The kinds of the presentation effects of a game loop that present no event of a queue ({@link #submitFrameEffects}), whose source is the
      * session.
@@ -1105,6 +1111,10 @@ public final class Main {
     @Nullable WorldInterface worldInterface;
     private @Nullable ScrCursorResolver cursorResolver;
     /**
+     * The presenter of the game screen's cursor, whose context the client places as the animated cursor ({@link #placeGameCursor}).
+     */
+    private final @NotNull ScrCursorPresenter cursorPresenter;
+    /**
      * The game screen of the shown game over the world interface, or {@code null} before the console model.
      */
     private @Nullable GameScreen gameScreen;
@@ -1194,6 +1204,10 @@ public final class Main {
      * The camera driver of the game screen, which also steps the Center View scroll of the triggers.
      */
     final @NotNull ScrCameraDriver cameraDriver;
+    /**
+     * The pointer the native scroll reads ({@link #createScrollPointer}), the game screen's pointer.
+     */
+    private final @NotNull ScreenPointer scrollPointer;
 
     private @NotNull PointerMode pointerMode;
     /**
@@ -1500,9 +1514,10 @@ public final class Main {
 
         this.consoleModel = null;
 
-        this.worldInterface = null;
-        this.cursorResolver = null;
-        this.gameScreen     = null;
+        this.worldInterface  = null;
+        this.cursorResolver  = null;
+        this.cursorPresenter = new ScrCursorPresenter();
+        this.gameScreen      = null;
 
         this.systemCursorHidden = false;
 
@@ -1545,7 +1560,8 @@ public final class Main {
         this.fullscreenMode = GraphicsSettings.WINDOWED_FULLSCREEN;
         this.appliedGamma   = GraphicsSettings.DEFAULT_GAMMA;
 
-        this.cameraDriver = new ScrCameraDriver(this.gameViewport, new ScrScrollStepTable(this::readLocalInterface), this.createCameraDriverHost());
+        this.cameraDriver  = new ScrCameraDriver(this.gameViewport, new ScrScrollStepTable(this::readLocalInterface), this.createCameraDriverHost());
+        this.scrollPointer = this.createScrollPointer();
 
         this.pointerMode   = PointerMode.NORMAL;
         this.pointerClip   = null;
@@ -1958,24 +1974,6 @@ public final class Main {
             }
 
             /**
-             * @return the window column of the pointer while it is in the window ({@link #isScrollPointerInWindow}), else
-             *         {@link ScrCameraDriver#NO_POINTER}
-             */
-            @Override
-            public float getPointerX() {
-                return Main.this.isScrollPointerInWindow() ? Main.this.pointerHorizontal : ScrCameraDriver.NO_POINTER;
-            }
-
-            /**
-             * @return the window row of the pointer while it is in the window ({@link #isScrollPointerInWindow}), else
-             *         {@link ScrCameraDriver#NO_POINTER}
-             */
-            @Override
-            public float getPointerY() {
-                return Main.this.isScrollPointerInWindow() ? Main.this.pointerVertical : ScrCameraDriver.NO_POINTER;
-            }
-
-            /**
              * @param key a scroll key
              * @return {@code true} if the window holds the key down and the key scrolls (Home only in a live game), {@code false} otherwise
              */
@@ -1998,6 +1996,35 @@ public final class Main {
             @Override
             public int getEdgeScrollSpeed() {
                 return Main.this.options.getInterfaceSettings().getMouseScroll();
+            }
+        };
+    }
+
+    /**
+     * Creates a {@link ScreenPointer} instance that gives the game screen ({@link GameScreen#getPointer}) the pointer the native scroll reads:
+     * the client's pointer while it is in the window ({@link #isScrollPointerInWindow}), else no pointer ({@link ScrCameraDriver#NO_POINTER}).
+     * The game screen is laid out in window pixels ({@link #layOutGameScreen}), the units of the client's pointer.
+     *
+     * @return the created {@link ScreenPointer} instance
+     */
+    private @NotNull ScreenPointer createScrollPointer() {
+        return new ScreenPointer() {
+            /**
+             * @return the logical column of the pointer, negative without pointer: the window column while the pointer is in the window
+             *         ({@link #isScrollPointerInWindow}), else {@link ScrCameraDriver#NO_POINTER}
+             */
+            @Override
+            public float getPointerX() {
+                return Main.this.isScrollPointerInWindow() ? Main.this.pointerHorizontal : ScrCameraDriver.NO_POINTER;
+            }
+
+            /**
+             * @return the logical row of the pointer: the window row while the pointer is in the window ({@link #isScrollPointerInWindow}),
+             *         else {@link ScrCameraDriver#NO_POINTER}
+             */
+            @Override
+            public float getPointerY() {
+                return Main.this.isScrollPointerInWindow() ? Main.this.pointerVertical : ScrCameraDriver.NO_POINTER;
             }
         };
     }
@@ -3602,13 +3629,16 @@ public final class Main {
         float startX = camera.getX();
         float startY = camera.getY();
 
-        // The screen's parts move the camera by the native scroll and the Center View scroll once per interface tick. Before the screen is built,
-        // the driver takes the steps alone; the native scroll reads the host's pointer and keys.
+        // The screen's parts move the camera by the native scroll and the Center View scroll once per interface tick, at the screen's pointer.
+        // Before the screen is built, the driver takes the steps alone at the same pointer; the native scroll reads the host's keys.
         if (screen != null) {
             screen.updateParts(elapsedMilliseconds, this.interfaceTicksDue);
         } else {
+            float pointerX = this.scrollPointer.getPointerX();
+            float pointerY = this.scrollPointer.getPointerY();
+
             for (int tick = 0; tick < this.interfaceTicksDue; tick++) {
-                this.cameraDriver.updateTick(ScrCameraDriver.NO_POINTER, ScrCameraDriver.NO_POINTER, false);
+                this.cameraDriver.updateTick(pointerX, pointerY, false);
             }
         }
 
@@ -5341,7 +5371,8 @@ public final class Main {
      * Builds the game screen of the shown game when its game session or the world interface changed: the session's camera with the native
      * scroll ({@link ScrCameraDriver}), the native selection ({@link ScrScreenSelection}), the world interface's issuer, no engine world layer
      * (the client's world pass draws the world), the console panels as HUD parts at the console's dialogs ({@link ScrHudLayout}), the engine
-     * notices, the client's input route and the world interface's cursor resolver.
+     * notices, the client's input route, the native scroll's pointer ({@link #createScrollPointer}), the world interface's cursor resolver and
+     * the client's cursor presenter ({@link ScrCursorPresenter}).
      *
      * @throws IOException if the text tables cannot be read
      */
@@ -5375,11 +5406,14 @@ public final class Main {
                 .setWorldView(context -> new WorldView(List.of()))
                 .setHud(context -> this.createHud(context, shown, console, view))
                 .setInput(this.gameClientState::createInputRoute)
+                .setPointer(this.scrollPointer)
                 .build();
 
         if (resolver != null) {
             created.setCursorResolver(resolver);
         }
+
+        created.setCursor(this.cursorPresenter);
 
         this.gameScreen = created;
     }
@@ -5980,7 +6014,9 @@ public final class Main {
 
     /**
      * Places the game cursor of the frame while the pointer is over the game view and hides the system cursor there; the console area shows the
-     * arrow. The present draws the placed cursor ({@link #composeFrame}).
+     * arrow. The cursor shows the context the game screen's cursor step gives its presenter ({@link GameScreen#updateCursor},
+     * {@link ScrCursorPresenter}), or the client's resolver while the shown session has no game screen (a start that failed before its game
+     * session existed). The present draws the placed cursor ({@link #composeFrame}).
      */
     private void placeGameCursor() {
         // The window's focus loss ends the running drag; hidden runs have no window focus.
@@ -6036,15 +6072,22 @@ public final class Main {
         }
 
         GameScreen screen = this.getGameScreen();
-        CursorResolver resolver = screen != null ? screen.getCursorResolver() : this.cursorResolver;
+        ScrCursorResolver resolver = this.cursorResolver;
 
-        if (this.worldInterface == null || resolver == null) {
+        if (this.worldInterface == null || screen == null && resolver == null) {
             this.clientContext.getCursor().hide();
 
             return;
         }
 
-        this.requireConsoleView().placeCursor(resolver.findContext(), this.pointerHorizontal, this.pointerVertical, this.getSceneTime());
+        // The game screen's cursor step tells the presenter the pointer's context; without a game screen, the client's resolver finds it.
+        if (screen != null) {
+            screen.updateCursor();
+        } else {
+            this.cursorPresenter.show(resolver.findContext(), null);
+        }
+
+        this.requireConsoleView().placeCursor(this.cursorPresenter.getContext(), this.pointerHorizontal, this.pointerVertical, this.getSceneTime());
     }
 
     /**
@@ -6929,7 +6972,7 @@ public final class Main {
         }
 
         this.consoleView.blinkUnit(unit.getPoolIndex(), ALERT_BLINK_COUNT, NOTIFICATION_COLOR_INDEX);
-        this.consoleView.addMinimapPing(unit.getPositionX(), unit.getPositionY(), NOTIFICATION_COLOR_INDEX, false);
+        this.consoleView.addMinimapPing(unit.getPositionX(), unit.getPositionY(), MinimapPingKind.ALERT);
     }
 
     private void showCommandError(@NotNull ClientSession live, int statTextIdentifier, @NotNull String soundName, int race) {
@@ -6966,7 +7009,8 @@ public final class Main {
     }
 
     /**
-     * Displays an in-bounds ping of any replay sender or of an allied live sender, using the corresponding player or alert color.
+     * Displays an in-bounds ping of any replay sender in the sender's colour ({@link #PING_SENDER_MASK} for a sender outside the game's players),
+     * or of an allied live sender as an alert ping of the local player's own or an ally ping.
      *
      * @param sender the player who sent the ping
      * @param x      the horizontal map position of the ping
@@ -6985,7 +7029,14 @@ public final class Main {
         }
 
         if (this.consoleReplayControls) {
-            this.consoleView.addMinimapPing(x, y, sender, true);
+            org.fogofwarlabs.sc4j.engine.player.Player player = state.findPlayer(sender);
+
+            // A sender outside the game's players shows the colour of its index's low byte.
+            if (player == null) {
+                player = new org.fogofwarlabs.sc4j.engine.player.Player(sender & PING_SENDER_MASK);
+            }
+
+            this.consoleView.addMinimapPing(x, y, player);
 
             return;
         }
@@ -6998,7 +7049,7 @@ public final class Main {
             return;
         }
 
-        this.consoleView.addMinimapPing(x, y, sender == local ? ConsoleView.ALERT_PING_COLOR : ConsoleView.ALLY_PING_COLOR, false);
+        this.consoleView.addMinimapPing(x, y, sender == local ? MinimapPingKind.ALERT : ConsoleView.ALLY_PING);
     }
 
     /**
@@ -7059,7 +7110,7 @@ public final class Main {
             case TriggerEvents.CENTER_VIEW_FINISH -> this.cameraDriver.finishCenterView();
             case TriggerEvents.MINIMAP_PING -> {
                 if (this.consoleView != null) {
-                    this.consoleView.addMinimapPing(first, second, ConsoleView.ALERT_PING_COLOR, false);
+                    this.consoleView.addMinimapPing(first, second, MinimapPingKind.ALERT);
                 }
             }
             case TriggerEvents.WAV -> this.playTriggerSound(path);
@@ -7070,7 +7121,7 @@ public final class Main {
                     this.consoleView.showTransmission(first, fourth, this.getSceneTime());
 
                     if (second != TriggerEvents.NO_POSITION) {
-                        this.consoleView.addMinimapPing(second, third, ConsoleView.ALERT_PING_COLOR, false);
+                        this.consoleView.addMinimapPing(second, third, MinimapPingKind.ALERT);
 
                         if (this.viewJumps != null) {
                             this.viewJumps.storeAlert(second, third);
@@ -7269,7 +7320,7 @@ public final class Main {
         this.alertCooldownEnd = frame + ATTACK_ALERT_COOLDOWN_FRAMES;
         this.requireSession().getPresentation().getLocalInterfaceEffects().markAttackAlertArea(x, y);
 
-        this.consoleView.addMinimapPing(x, y, ConsoleView.ATTACK_ALERT_PING_COLOR, false);
+        this.consoleView.addMinimapPing(x, y, ConsoleView.ATTACK_ALERT_PING);
         this.consoleView.blinkUnit(poolIndex, ATTACK_AREA_BLINK_COUNT, ATTACK_AREA_BLINK_COLOR);
 
         if (this.viewJumps != null) {

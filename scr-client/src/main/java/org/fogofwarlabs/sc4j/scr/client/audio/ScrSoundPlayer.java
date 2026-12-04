@@ -1,9 +1,9 @@
 package org.fogofwarlabs.sc4j.scr.client.audio;
 
+import org.fogofwarlabs.sc4j.engine.animation.effect.SoundEffect;
 import org.fogofwarlabs.sc4j.engine.animation.effect.SoundPlayer;
 import org.fogofwarlabs.sc4j.engine.content.type.SoundType;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeResolver;
-import org.fogofwarlabs.sc4j.engine.entity.Entity;
 import org.fogofwarlabs.sc4j.scr.client.world.ClientCamera;
 import org.fogofwarlabs.sc4j.scr.client.world.ScrGameView;
 import org.fogofwarlabs.sc4j.scr.client.world.ScrPresentation;
@@ -52,20 +52,20 @@ public final class ScrSoundPlayer implements SoundPlayer {
 
 
     /**
-     * Plays a sound at a world position.
+     * Plays a sound a tick raised.
      * <p>
-     * The voice is the type of a source unit as it is now, or {@link ScrUnitIds#NONE} for any other source.
+     * The sound plays at its world position with the voice of its source: the type of a source unit as it is now, or {@link ScrUnitIds#NONE}
+     * for any other source.
      *
-     * @param source the entity whose animation made the sound
-     * @param sound  the sound type
-     * @param x      the world x of the sound, in world units
-     * @param y      the world y of the sound, in world units
+     * @param effect the sound with its source entity, its sound type, its world position and the values the game took when it raised it
      * @throws IllegalArgumentException if the game's content did not register the sound type
      * @throws NullPointerException     if the game was built without game data
      */
     @Override
-    public void play(@NotNull Entity source, @NotNull SoundType sound, int x, int y) {
-        this.play(sound, source instanceof Unit unit ? unit.getUnitId() : ScrUnitIds.NONE, x, y);
+    public void play(@NotNull SoundEffect effect) {
+        int voice = effect.getSource() instanceof Unit unit ? unit.getUnitId() : ScrUnitIds.NONE;
+
+        this.play(effect.getSound(), voice, effect.getX(), effect.getY());
     }
 
     /**

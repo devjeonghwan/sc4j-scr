@@ -378,11 +378,8 @@ final class ClientSoundPlaybackTest {
      * @param runtime  the runtime
      * @param playback the playback that plays the sounds
      * @param camera   the camera used to resolve sound positions
-     * @return the created listener
      */
-    private static @NotNull ScrSoundEffectListener listenToSounds(@NotNull ReplayRuntime runtime,
-                                                                  @NotNull ClientSoundPlayback playback,
-                                                                  @NotNull ClientCamera camera) {
+    private static void listenToSounds(@NotNull ReplayRuntime runtime, @NotNull ClientSoundPlayback playback, @NotNull ClientCamera camera) {
         Game game = runtime.getGame();
         Simulation simulation = runtime.getSimulation();
         ScrSoundPlayer soundPlayer = new ScrSoundPlayer(game.getEngineGame().getContent().getDefinition(),
@@ -391,8 +388,6 @@ final class ClientSoundPlaybackTest {
         ScrSoundEffectListener listener = new ScrSoundEffectListener(simulation.getEffects(), game.getInterfaceLink().getSoundEvents(), soundPlayer);
 
         simulation.addTickListener(listener);
-
-        return listener;
     }
 
     /**
@@ -476,8 +471,9 @@ final class ClientSoundPlaybackTest {
         // The traces record the gains of the playback itself, so the sound effects bus stays at full gain.
         try (AudioMixer mixer = new AudioMixer(device);
              ClientSoundPlayback playback = new ClientSoundPlayback(decoder, files, FixedVolume.createFullAudio(mixer, decoder))) {
-            ScrSoundEffectListener listener = listenToSounds(runtime, playback, camera);
             TickEffects effects = runtime.getSimulation().getEffects();
+
+            listenToSounds(runtime, playback, camera);
 
             playback.setObserver((soundId, sourceUnitType, positionX, positionY, volume, available) -> {
                 boolean known = soundId >= 0 && soundId < sounds.getCount();
@@ -488,13 +484,13 @@ final class ClientSoundPlaybackTest {
                           .append(' ').append(available).append('\n');
             });
 
-            listener.setAudible(false);
+            effects.setPresenting(false);
 
             for (int loop = 0; loop < TRACE_SKIPPED_LOOPS && runtime.getFailure() == null; loop++) {
                 runtime.step(FRAME_DURATION, loop * FRAME_DURATION);
             }
 
-            listener.setAudible(true);
+            effects.setPresenting(true);
 
             for (int loop = TRACE_SKIPPED_LOOPS; loop < TRACE_SKIPPED_LOOPS + TRACE_LOOPS; loop++) {
                 time[0] = loop * FRAME_DURATION * NANOSECONDS_PER_MILLISECOND;

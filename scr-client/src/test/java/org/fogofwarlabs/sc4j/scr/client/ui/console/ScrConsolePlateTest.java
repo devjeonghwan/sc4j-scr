@@ -1,13 +1,14 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.console;
 
+import org.fogofwarlabs.sc4j.engine.client.hud.HudArea;
 import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests the console plate of SC:R's HUD: its widget holds the points on the console art's mask, above its area too, and no point off the art
- * or while it is hidden.
+ * Tests the console plate of SC:R's HUD: its HUD area holds the points on the console art's mask, above its area too, and no point off the
+ * art or while it is hidden.
  */
 final class ScrConsolePlateTest {
     private static final float PLATE_TOP = 720;
@@ -50,6 +51,11 @@ final class ScrConsolePlateTest {
         widget.setBounds(0, PLATE_TOP, PLATE_WIDTH, PLATE_HEIGHT);
 
         return widget;
+    }
+
+    @Test
+    void get_widget_should_return_a_hud_area() {
+        Assertions.assertInstanceOf(HudArea.class, createPlateWidget());
     }
 
     @Test

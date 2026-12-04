@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.engine.client.cursor.CursorContext;
 import org.fogofwarlabs.sc4j.engine.client.host.PointerClip;
+import org.fogofwarlabs.sc4j.engine.client.hud.MinimapPingKind;
 import org.fogofwarlabs.sc4j.engine.client.hud.MinimapPings;
 import org.fogofwarlabs.sc4j.engine.client.render.Texture;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiKey;
@@ -83,17 +84,21 @@ import java.util.function.LongSupplier;
  */
 public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRectangles, ScrHudLayout.Console, ScrMessageDisplay.Lines {
     /**
-     * The {@code tblink} row {@code 16}, red: the minimap ping of attack alerts.
+     * The colour of {@link #ATTACK_ALERT_PING} pings on the engine minimap, packed {@code 0xRRGGBBAA}: red, as its {@code tblink} row.
      */
-    public static final int ATTACK_ALERT_PING_COLOR = 0x10;
+    private static final int ATTACK_ALERT_PING_COLOR = 0xFF0000FF;
     /**
-     * The {@code tblink} row {@code 17}, green: the minimap ping of unit alerts, transmissions, trigger pings and the local player's own pings.
+     * The colour of {@link #ALLY_PING} pings on the engine minimap, packed {@code 0xRRGGBBAA}: yellow, as its {@code tblink} row.
      */
-    public static final int ALERT_PING_COLOR = 0x11;
+    private static final int ALLY_PING_COLOR = 0xFFFF00FF;
     /**
-     * The {@code tblink} row {@code 18}, yellow: the minimap ping of allies.
+     * The minimap ping of attack alerts, shown in the {@code tblink} row {@code 16}.
      */
-    public static final int ALLY_PING_COLOR = 0x12;
+    public static final @NotNull MinimapPingKind ATTACK_ALERT_PING = MinimapPingKind.of("attack-alert", ATTACK_ALERT_PING_COLOR);
+    /**
+     * The minimap ping of allies, shown in the {@code tblink} row {@code 18}.
+     */
+    public static final @NotNull MinimapPingKind ALLY_PING = MinimapPingKind.of("ally", ALLY_PING_COLOR);
     /**
      * The index of the pointer's column relative to the minimap bitmap in the result of {@link #getMinimapGeometry}.
      */
@@ -239,9 +244,18 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      */
     private static final int MINIMAP_PING_INTERVAL = 100;
     /**
-     * The mask of the byte-sized colour of a ping.
+     * The {@code tblink} row of {@link #ATTACK_ALERT_PING} pings.
      */
-    private static final int PING_COLOR_MASK = 0xFF;
+    private static final int ATTACK_ALERT_PING_ROW = 0x10;
+    /**
+     * The {@code tblink} row {@code 17} of the engine's {@link MinimapPingKind#ALERT} pings (unit alerts, transmissions, trigger pings and the
+     * local player's own pings) and of every other kind without a row of its own.
+     */
+    private static final int ALERT_PING_ROW = 0x11;
+    /**
+     * The {@code tblink} row of {@link #ALLY_PING} pings.
+     */
+    private static final int ALLY_PING_ROW = 0x12;
     private static final int MINIMAP_COLOR_MODES = 3;
     private static final int TEAM_COLOR_MODE = 2;
     private static final int NO_PORTRAIT = 0xFFFF;
@@ -723,6 +737,25 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      */
     private static float getMinimapTop(DialogLayout.@NotNull Control area, @NotNull MinimapImage image, float minimapScale) {
         return area.getY() + (MINIMAP_BITMAP_SIDE - image.getHeight()) / 2 * minimapScale;
+    }
+
+    /**
+     * Finds the {@code tblink} row a minimap ping of a kind shows in, by the kind's identity: {@link #ATTACK_ALERT_PING} and {@link #ALLY_PING}
+     * their own rows, the engine's {@link MinimapPingKind#ALERT} and every other kind the alert row.
+     *
+     * @param kind the kind of the ping
+     * @return the {@code tblink} row
+     */
+    private static int getPingRow(@NotNull MinimapPingKind kind) {
+        if (kind == ATTACK_ALERT_PING) {
+            return ATTACK_ALERT_PING_ROW;
+        }
+
+        if (kind == ALLY_PING) {
+            return ALLY_PING_ROW;
+        }
+
+        return ALERT_PING_ROW;
     }
 
     /**
@@ -4920,8 +4953,8 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     }
 
     /**
-     * Draws active ping frames clipped to the bitmap, using the selected player or blink color.
-     * The renderer clip is restored in finally.
+     * Draws active ping frames clipped to the bitmap, in the selected player colour of a player's ping or the {@code tblink} row of a ping's
+     * kind ({@link #getPingRow}). The renderer clip is restored in finally.
      */
     private void drawMinimapPings(@NotNull ConsoleModel model,
                                   @NotNull ConsoleLayout console,
@@ -4942,15 +4975,18 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
 
         try {
             for (int slot = 0; slot < MINIMAP_PING_SLOTS; slot++) {
-                if (!this.minimapPings.isActive(slot)) {
+                MinimapPingKind kind = this.minimapPings.findKind(slot);
+                Player player = this.minimapPings.findPlayer(slot);
+
+                // An active ping holds a kind or a player; a free slot holds neither.
+                if (kind == null && player == null) {
                     continue;
                 }
 
                 float x = left + image.toBitmap(this.minimapPings.getX(slot) >>> TerrainTileset.TILE_SHIFT) * minimapScale - PING_ORIGIN_OFFSET;
                 float y = top + image.toBitmap(this.minimapPings.getY(slot) >>> TerrainTileset.TILE_SHIFT) * minimapScale - PING_ORIGIN_OFFSET;
-                Player player = this.minimapPings.findPlayer(slot);
-                int color = player != null ? MinimapImage.getPlayerColor(model.getView(), loaded, player.getIndex(), this.minimapColorMode)
-                                           : loaded.getBlinkColor(this.minimapPings.getColor(slot));
+                int color = kind != null ? loaded.getBlinkColor(getPingRow(kind))
+                                         : MinimapImage.getPlayerColor(model.getView(), loaded, player.getIndex(), this.minimapColorMode);
 
                 // The plain image draw: no classic frame offset (blink.grp's frames are offset).
                 this.painter.begin(console, loaded);
@@ -5069,20 +5105,27 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     }
 
     /**
-     * Starts a minimap ping at a map position (see {@link MinimapPings}): it takes the first free of the {@code 16} slots and shows the
-     * {@code 20} frames of {@code blink}, one per {@code 100} milliseconds.
+     * Starts a minimap ping of a kind at a map position (see {@link MinimapPings}): it takes the first free of the {@code 16} slots and shows
+     * the {@code 20} frames of {@code blink}, one per {@code 100} milliseconds, in the {@code tblink} row of the kind ({@link #getPingRow}).
      *
-     * @param x           the map x in pixels
-     * @param y           the map y in pixels
-     * @param color       the {@code tblink} row ({@link #ALERT_PING_COLOR} and the others), or the player with {@code playerColor}
-     * @param playerColor whether the ping is tinted with the player color of {@code color}
+     * @param x    the map x in pixels
+     * @param y    the map y in pixels
+     * @param kind the kind of the ping, for example {@link MinimapPingKind#ALERT}
      */
-    public void addMinimapPing(int x, int y, int color, boolean playerColor) {
-        if (playerColor) {
-            this.minimapPings.add(x, y, new Player(color & PING_COLOR_MASK));
-        } else {
-            this.minimapPings.add(x, y, color & PING_COLOR_MASK);
-        }
+    public void addMinimapPing(int x, int y, @NotNull MinimapPingKind kind) {
+        this.minimapPings.add(x, y, kind);
+    }
+
+    /**
+     * Starts a minimap ping in a player's colour at a map position, as {@link #addMinimapPing(int, int, MinimapPingKind)} does: it shows in the
+     * player's colour of the selected minimap colour mode.
+     *
+     * @param x      the map x in pixels
+     * @param y      the map y in pixels
+     * @param player the player whose colour the ping shows
+     */
+    public void addMinimapPing(int x, int y, @NotNull Player player) {
+        this.minimapPings.add(x, y, player);
     }
 
     /**

@@ -3,15 +3,17 @@ package org.fogofwarlabs.sc4j.scr.client.ui.console;
 import org.fogofwarlabs.sc4j.engine.client.command.CommandTarget;
 import org.fogofwarlabs.sc4j.engine.client.hud.HudArea;
 import org.fogofwarlabs.sc4j.engine.client.hud.MinimapDisplay;
+import org.fogofwarlabs.sc4j.engine.client.hud.MinimapPingKind;
 import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
+import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
  * Fills the minimap role of SC:R's HUD: its area takes the screen rectangle where {@link ConsoleView} draws the console's minimap from its own
  * layout ({@link ScrHudLayout}) and animates it on its own timers. As a target picker it gives the map pixel under a screen position on the minimap
- * bitmap, as a minimap press targets it; a ping shows in the native alert colour, since the console's pings take the colour rows of the ping
- * graphic.
+ * bitmap, as a minimap press targets it. Its pings are the console's ({@link ConsoleView#addMinimapPing}): a ping of a kind shows in the
+ * {@code tblink} row of the kind, the engine's {@link MinimapPingKind#ALERT} in the alert row, and a player's ping in the player's colour.
  */
 public final class ScrMinimapDisplay implements MinimapDisplay {
     private final @NotNull HudArea area;
@@ -76,14 +78,26 @@ public final class ScrMinimapDisplay implements MinimapDisplay {
     }
 
     /**
-     * Marks a world position for a while in the native alert colour, for example where a unit of the local player is attacked.
+     * Marks a world position for a while with a ping of a kind, for example where a unit of the local player is attacked.
      *
      * @param worldX the world x
      * @param worldY the world y
-     * @param color  the packed colour {@code 0xRRGGBBAA}, not read: the ping shows in the native alert colour
+     * @param kind   the kind of the ping, for example {@link MinimapPingKind#ALERT}
      */
     @Override
-    public void addPing(int worldX, int worldY, int color) {
-        this.console.addMinimapPing(worldX, worldY, ConsoleView.ALERT_PING_COLOR, false);
+    public void addPing(int worldX, int worldY, @NotNull MinimapPingKind kind) {
+        this.console.addMinimapPing(worldX, worldY, kind);
+    }
+
+    /**
+     * Marks a world position for a while with a ping in a player's colour, for example where an ally points.
+     *
+     * @param worldX the world x
+     * @param worldY the world y
+     * @param player the player whose colour the ping shows
+     */
+    @Override
+    public void addPing(int worldX, int worldY, @NotNull Player player) {
+        this.console.addMinimapPing(worldX, worldY, player);
     }
 }

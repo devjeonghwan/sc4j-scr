@@ -14,7 +14,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Tests SC:R's camera driver: one native scroll step per interface tick by the held keys and none at a frame update, the edge zones in interface
- * pixels at the host's pointer, no edge scroll without a pointer in the window, a paused scroll clearing the edge, no key events, the engine
+ * pixels at the screen's pointer, no edge scroll without a pointer in the window, a paused scroll clearing the edge, no key events, the engine
  * camera of the shown game, and the Center View scroll: its steps toward the target in place of the native scroll, its pause, its finish and its
  * reset.
  */
@@ -61,18 +61,12 @@ final class ScrCameraDriverTest {
         private boolean centerViewPaused;
         private @Nullable Key heldKey;
 
-        private float pointerX;
-        private float pointerY;
-
         private TestHost(@NotNull ClientCamera camera) {
             this.camera = camera;
 
             this.paused           = false;
             this.centerViewPaused = false;
             this.heldKey          = null;
-
-            this.pointerX = ScrCameraDriver.NO_POINTER;
-            this.pointerY = ScrCameraDriver.NO_POINTER;
         }
 
         @Override
@@ -88,16 +82,6 @@ final class ScrCameraDriverTest {
         @Override
         public boolean isCenterViewPaused() {
             return this.centerViewPaused;
-        }
-
-        @Override
-        public float getPointerX() {
-            return this.pointerX;
-        }
-
-        @Override
-        public float getPointerY() {
-            return this.pointerY;
         }
 
         @Override
@@ -171,7 +155,7 @@ final class ScrCameraDriverTest {
     }
 
     @Test
-    void update_tick_should_scroll_toward_the_edge_zone_of_the_host_pointer_in_the_window() {
+    void update_tick_should_scroll_toward_the_edge_zone_of_the_pointer_in_the_window() {
         GameViewport viewport = createViewport();
         ClientCamera camera = createCamera(viewport);
         TestHost host = new TestHost(camera);
@@ -183,9 +167,7 @@ final class ScrCameraDriverTest {
         Assertions.assertEquals(0, driver.getScrollEdgeX(), "no pointer in the window");
         Assertions.assertEquals(TARGET_X, view.getX());
 
-        host.pointerX = 0;
-        host.pointerY = MIDDLE_ROW;
-        driver.updateTick(ScrCameraDriver.NO_POINTER, ScrCameraDriver.NO_POINTER, true);
+        driver.updateTick(0, MIDDLE_ROW, true);
 
         Assertions.assertEquals(-1, driver.getScrollEdgeX(), "the left edge zone, also during a drag");
         Assertions.assertEquals(0, driver.getScrollEdgeY());
@@ -200,15 +182,13 @@ final class ScrCameraDriverTest {
         ScrCameraDriver driver = createDriver(viewport, host);
         GameScreenCamera view = GameScreenCamera.ofPlayView(camera, viewport);
 
-        host.pointerX = 0;
-        host.pointerY = MIDDLE_ROW;
-        driver.updateTick(ScrCameraDriver.NO_POINTER, ScrCameraDriver.NO_POINTER, false);
+        driver.updateTick(0, MIDDLE_ROW, false);
 
         float x = view.getX();
 
         host.paused  = true;
         host.heldKey = Key.RIGHT;
-        driver.updateTick(ScrCameraDriver.NO_POINTER, ScrCameraDriver.NO_POINTER, false);
+        driver.updateTick(0, MIDDLE_ROW, false);
 
         Assertions.assertEquals(0, driver.getScrollEdgeX());
         Assertions.assertEquals(x, view.getX());
@@ -223,11 +203,9 @@ final class ScrCameraDriverTest {
         GameScreenCamera view = GameScreenCamera.ofWholeView(camera, viewport);
         AtomicInteger arrivals = new AtomicInteger();
 
-        host.pointerX = 0;
-        host.pointerY = MIDDLE_ROW;
-        host.heldKey  = Key.LEFT;
+        host.heldKey = Key.LEFT;
         driver.startCenterView(TARGET_X + CENTER_VIEW_DISTANCE, TARGET_Y, arrivals::incrementAndGet);
-        driver.updateTick(ScrCameraDriver.NO_POINTER, ScrCameraDriver.NO_POINTER, false);
+        driver.updateTick(0, MIDDLE_ROW, false);
 
         Assertions.assertTrue(driver.isCenterViewActive());
         Assertions.assertEquals(TARGET_X + CENTER_VIEW_FIRST_STEP, view.getX(), "step 1 of the Center View row");

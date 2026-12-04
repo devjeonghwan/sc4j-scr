@@ -19,9 +19,11 @@ import org.jetbrains.annotations.NotNull;
  * ({@link TickEffects#play()}) through the {@link ScrSoundPlayer} with the position and the voice the sound was raised with: a sound of the
  * sound table by its sound type, a sound past the table, which a game plugin gives, by its id ({@link ScrSoundPlayer#playSound}).
  * <p>
- * A muted loop, such as a loop of a seek or of an unpaced fast forward, submits nothing ({@link #setAudible}); the game drops its sounds before
- * the next loop's commands. After each setup tick, which the listener hears when it was added before the game's start, the sounds the tick
- * raised become effects of the tick {@link TickEffects#SETUP_TICK}, which play at the next play step, and are dropped.
+ * A loop the client presents without sound, such as a loop of an unpaced fast forward, submits nothing ({@link #setAudible}); a loop the client
+ * does not present, such as a loop of a seek, submits its sounds to a journal that neither queues nor plays them
+ * ({@link TickEffects#setPresenting}). The game drops its sounds before the next loop's commands. After each setup tick, which the listener
+ * hears when it was added before the game's start, the sounds the tick raised become effects of the tick {@link TickEffects#SETUP_TICK}, which
+ * play at the next play step unless the journal drops them, and are dropped.
  */
 public final class ScrSoundEffectListener implements TickListener {
     /**
@@ -59,7 +61,8 @@ public final class ScrSoundEffectListener implements TickListener {
     }
 
     /**
-     * Sets whether the next game loops play their sounds.
+     * Sets whether the next game loops play their sounds, for loops the client presents without sound; the journal's switch mutes the loops it
+     * does not present ({@link TickEffects#setPresenting}).
      *
      * @param audible whether the sounds of the next loops play
      */
