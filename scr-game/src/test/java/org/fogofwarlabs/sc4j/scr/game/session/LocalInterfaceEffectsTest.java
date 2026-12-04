@@ -222,7 +222,7 @@ final class LocalInterfaceEffectsTest {
                                                               RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
                                                               RunningGameScenario.INSTRUCTION_LIMIT);
 
-            live.start(0, 0);
+            live.start(0);
 
             Assertions.assertNull(live.getFailure());
 
@@ -231,7 +231,7 @@ final class LocalInterfaceEffectsTest {
             for (int frame = 0; frame < CRITTER_STARTUP_FRAMES; frame++) {
                 game.exchangeTurn(state.getCurrentFrame());
 
-                Assertions.assertTrue(live.step(GameSpeed.FASTEST_DURATION, frame * GameSpeed.FASTEST_DURATION));
+                Assertions.assertTrue(live.step(GameSpeed.FASTEST_DURATION));
             }
 
             UnitPool pool = state.getUnitSystem().getUnitPool();
@@ -259,7 +259,7 @@ final class LocalInterfaceEffectsTest {
             for (int frame = CRITTER_STARTUP_FRAMES; frame < FINAL_EFFECT_FRAME; frame++) {
                 game.exchangeTurn(state.getCurrentFrame());
 
-                Assertions.assertTrue(live.step(GameSpeed.FASTEST_DURATION, frame * GameSpeed.FASTEST_DURATION));
+                Assertions.assertTrue(live.step(GameSpeed.FASTEST_DURATION));
             }
 
             Assertions.assertTrue(unit.getSpriteOrNull() == null || !pool.isAllocated(critter) ||

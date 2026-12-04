@@ -79,7 +79,7 @@ public final class LiveMapGameScenario {
 
         runtime.setSourceFile(GameSourceFile.read(mapPath));
         live.startSession(runtime.getGame(), runtime.getFrameTiming());
-        runtime.start(0, 0);
+        runtime.start(0);
 
         Assertions.assertNull(runtime.getFailure());
 
@@ -183,7 +183,7 @@ public final class LiveMapGameScenario {
         }
 
         runtime.getGame().getInterfaceLink().getMessageLines().expire(frame * GameSpeed.FASTEST_DURATION);
-        runtime.step(GameSpeed.FASTEST_DURATION, frame * GameSpeed.FASTEST_DURATION);
+        runtime.step(GameSpeed.FASTEST_DURATION);
 
         if (live != null) {
             live.updateOutcome(runtime.getGame());

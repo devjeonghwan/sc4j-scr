@@ -358,7 +358,7 @@ final class SaveGameTest {
                                                                    RunningGameScenario.INSTRUCTION_LIMIT);
 
                 savedLive.startSession(saved.getGame(), saved.getFrameTiming());
-                saved.start(0, 0);
+                saved.start(0);
 
                 Assertions.assertNull(saved.getFailure(), "The live game must start before it is saved.");
 
@@ -420,7 +420,7 @@ final class SaveGameTest {
                                                                     RunningGameScenario.INSTRUCTION_LIMIT);
 
                 loadedLive.startSession(loaded.getGame(), loaded.getFrameTiming());
-                loaded.start(0, 0);
+                loaded.start(0);
 
                 Assertions.assertNull(loaded.getFailure(), "The saved live game must start before its parts are read.");
                 Assertions.assertEquals(localPlayer, loadedLive.getLocalPlayer());

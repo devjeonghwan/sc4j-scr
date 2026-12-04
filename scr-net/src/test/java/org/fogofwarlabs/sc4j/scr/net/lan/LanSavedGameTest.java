@@ -148,7 +148,7 @@ final class LanSavedGameTest {
                 return;
             }
 
-            this.runtime.step(FRAME_MILLISECONDS, frame * FRAME_MILLISECONDS);
+            this.runtime.step(FRAME_MILLISECONDS);
 
             Assertions.assertNull(this.runtime.getFailure(), () -> "frame " + this.getFrame() + ": " + this.runtime.getFailure());
         }
@@ -211,7 +211,7 @@ final class LanSavedGameTest {
                                                                  VIEWPORT_WIDTH, VIEWPORT_HEIGHT,
                                                                  INSTRUCTION_LIMIT);
 
-            runtime.start(0, network.now);
+            runtime.start(0);
             Files.createDirectories(folder);
             Files.write(file,
                         SaveGameUtils.write(new SaveGameContext(runtime, live),
@@ -406,7 +406,7 @@ final class LanSavedGameTest {
         runtime.setSourceFile(GameSourceFile.create(mapPath, mapFile));
         live.startSession(game, runtime.getFrameTiming());
         live.setSyncSource(game, () -> 0);
-        runtime.start(0, 0);
+        runtime.start(0);
 
         Assertions.assertNull(runtime.getFailure());
 

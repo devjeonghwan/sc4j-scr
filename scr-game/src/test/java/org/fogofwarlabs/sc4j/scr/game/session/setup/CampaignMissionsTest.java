@@ -165,7 +165,7 @@ final class CampaignMissionsTest {
                                                               RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
                                                               RunningGameScenario.INSTRUCTION_LIMIT);
 
-            live.start(0, 0);
+            live.start(0);
 
             Assertions.assertNull(live.getFailure());
 
@@ -190,7 +190,7 @@ final class CampaignMissionsTest {
 
                 game.exchangeTurn(state.getCurrentFrame());
 
-                Assertions.assertTrue(live.step(GameSpeed.FASTEST_DURATION, frame * GameSpeed.FASTEST_DURATION));
+                Assertions.assertTrue(live.step(GameSpeed.FASTEST_DURATION));
 
                 ScrTriggerContext triggers = state.getTriggerContext();
 
@@ -249,7 +249,7 @@ final class CampaignMissionsTest {
                                                               RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
                                                               RunningGameScenario.INSTRUCTION_LIMIT);
 
-            live.start(0, 0);
+            live.start(0);
 
             Assertions.assertNull(live.getFailure());
 
@@ -269,7 +269,7 @@ final class CampaignMissionsTest {
 
                 game.exchangeTurn(state.getCurrentFrame());
 
-                Assertions.assertTrue(live.step(GameSpeed.FASTEST_DURATION, frame * GameSpeed.FASTEST_DURATION));
+                Assertions.assertTrue(live.step(GameSpeed.FASTEST_DURATION));
             }
 
             Assertions.assertEquals(OUTCOME_VICTORY, game.getLocalOutcome(), "no victory by loop " + frame);
@@ -289,13 +289,11 @@ final class CampaignMissionsTest {
                                                        RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
                                                        RunningGameScenario.INSTRUCTION_LIMIT);
 
-            playback.start(0, 0);
+            playback.start(0);
 
             Assertions.assertNull(playback.getFailure());
 
-            int step = 0;
-
-            while (playback.step(GameSpeed.FASTEST_DURATION, step++ * GameSpeed.FASTEST_DURATION)) {
+            while (playback.step(GameSpeed.FASTEST_DURATION)) {
             }
 
             Assertions.assertNull(playback.getFailure());
@@ -333,7 +331,7 @@ final class CampaignMissionsTest {
                                                               RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
                                                               RunningGameScenario.INSTRUCTION_LIMIT);
 
-            live.start(0, 0);
+            live.start(0);
 
             Assertions.assertNull(live.getFailure());
 
@@ -348,7 +346,7 @@ final class CampaignMissionsTest {
             for (int frame = 0; frame < ORIGINAL_MISSION_FRAMES; frame++) {
                 game.exchangeTurn(state.getCurrentFrame());
 
-                Assertions.assertTrue(live.step(GameSpeed.FASTEST_DURATION, frame * GameSpeed.FASTEST_DURATION));
+                Assertions.assertTrue(live.step(GameSpeed.FASTEST_DURATION));
             }
 
             ReplayFile saved = ReplayFile.parse(game.writeReplay(state.getCurrentFrame(), 0L));
@@ -363,13 +361,11 @@ final class CampaignMissionsTest {
                                                        RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
                                                        RunningGameScenario.INSTRUCTION_LIMIT);
 
-            playback.start(0, 0);
+            playback.start(0);
 
             Assertions.assertNull(playback.getFailure());
 
-            int step = 0;
-
-            while (playback.step(GameSpeed.FASTEST_DURATION, step++ * GameSpeed.FASTEST_DURATION)) {
+            while (playback.step(GameSpeed.FASTEST_DURATION)) {
             }
 
             Assertions.assertEquals(state.getCurrentFrame(), playback.getGame().getCurrentFrame());

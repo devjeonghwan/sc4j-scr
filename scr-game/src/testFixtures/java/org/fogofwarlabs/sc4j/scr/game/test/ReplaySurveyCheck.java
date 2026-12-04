@@ -188,7 +188,7 @@ public final class ReplaySurveyCheck {
 
         runtime.setSourceFile(GameSourceFile.create(replay, contents));
         runtime.setCommandObserver(validity);
-        runtime.start(0, 0);
+        runtime.start(0);
 
         ReplayRunScenario run = new ReplayRunScenario(runtime, 0);
 

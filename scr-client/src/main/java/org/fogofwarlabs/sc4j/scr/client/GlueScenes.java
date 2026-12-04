@@ -11,7 +11,8 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Switches the glue's current screen through the engine client's scenes: each glue screen becomes a {@link GlueScene}, and the game a
- * {@link GameScene}. While the loading scene is current ({@link LoadingScene}), a switch replaces the scene it covers.
+ * {@link GameScene}. While the loading scene covers a scene ({@link LoadingScene}), the switches replace the covered scene
+ * ({@link SceneSwitcher#cover}).
  */
 final class GlueScenes implements GlueScreenSwitch {
     private final @NotNull Main main;
@@ -35,20 +36,12 @@ final class GlueScenes implements GlueScreenSwitch {
      * Makes a screen current at the start of the next frame, replacing a screen requested before.
      *
      * @param screen the next screen
-     * @implSpec Replaces the engine client's scene at the start of its next frame ({@link SceneSwitcher#replace}), or the scene the loading
-     *         scene covers at the start of its next pass ({@link LoadingScene#replaceCovered}).
+     * @implSpec Replaces the engine client's scene at the start of its next frame ({@link SceneSwitcher#replace}), the covered scene while the
+     *         loading scene covers one.
      */
     @Override
     public void replace(@NotNull GlueScreen screen) {
-        GlueScene next = new GlueScene(this.main, this.glue, screen);
-
-        if (this.scenes.getScene() instanceof LoadingScene loading) {
-            loading.replaceCovered(next);
-
-            return;
-        }
-
-        this.scenes.replace(next);
+        this.scenes.replace(new GlueScene(this.main, this.glue, screen));
     }
 
     /**
@@ -56,34 +49,30 @@ final class GlueScenes implements GlueScreenSwitch {
      *
      * @param screen the next screen
      * @return {@code true} if the screen became current, {@code false} if it could not be entered
-     * @implSpec Switches the engine client's scene ({@link SceneSwitcher#switchTo}), or the scene the loading scene covers
-     *         ({@link LoadingScene#switchCovered}); both log a screen that cannot be entered.
+     * @implSpec Switches the engine client's scene ({@link SceneSwitcher#switchTo}), the covered scene while the loading scene covers one; the
+     *         switcher logs a screen that cannot be entered.
      */
     @Override
     public boolean switchTo(@NotNull GlueScreen screen) {
-        return this.show(new GlueScene(this.main, this.glue, screen));
+        return this.scenes.switchTo(new GlueScene(this.main, this.glue, screen));
     }
 
     /**
      * Drops the screen requested with {@link #replace}, if any.
      *
-     * @implSpec Drops the engine client's pending scene ({@link SceneSwitcher#clearPendingScene}) and the covered scene the loading scene
-     *         holds for its next pass ({@link LoadingScene#clearPendingCovered}).
+     * @implSpec Drops the engine client's pending scene ({@link SceneSwitcher#clearPendingScene}), also a covered scene requested while the
+     *         loading scene covers one.
      */
     @Override
     public void clearPendingScreen() {
         this.scenes.clearPendingScene();
-
-        if (this.scenes.getScene() instanceof LoadingScene loading) {
-            loading.clearPendingCovered();
-        }
     }
 
     /**
      * Shows the game in place of the glue's screens as a game starts: drops the screen requested with {@link #replace} and leaves the current
      * screen, if any. The glue's empty screen stays entered over the game ({@link GlueInterface#enterGame}).
      *
-     * @implSpec Drops the pending scenes and shows a game scene ({@link GameScene}) unless the window shows the game scene
+     * @implSpec Drops the pending scene and shows a game scene ({@link GameScene}) unless the window shows the game scene
      *         ({@link Main#findGameScene}: the glue opened over a game of the launch options).
      */
     @Override
@@ -91,15 +80,7 @@ final class GlueScenes implements GlueScreenSwitch {
         this.clearPendingScreen();
 
         if (this.main.findGameScene() == null) {
-            this.show(new GameScene(this.main));
+            this.scenes.switchTo(new GameScene(this.main));
         }
-    }
-
-    private boolean show(@NotNull ScrClientScene next) {
-        if (this.scenes.getScene() instanceof LoadingScene loading) {
-            return loading.switchCovered(next);
-        }
-
-        return this.scenes.switchTo(next);
     }
 }

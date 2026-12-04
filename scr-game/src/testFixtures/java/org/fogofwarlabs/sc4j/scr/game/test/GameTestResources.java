@@ -347,9 +347,9 @@ public final class GameTestResources {
     public static final @NotNull String CAPTURE_TRIGGER_EVALUATION = "native-capture/trigger/trigger-evaluation.bin.gz";
 
     /**
-     * The native timed indicator update cases.
+     * The native message line expiry cases.
      */
-    public static final @NotNull String CAPTURE_TIMED_INDICATORS = "native-capture/ui/frame-indicators.bin";
+    public static final @NotNull String CAPTURE_MESSAGE_LINE_EXPIRY = "native-capture/ui/message-line-expiry.bin";
     /**
      * The native frame timing cases.
      */

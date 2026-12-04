@@ -4211,7 +4211,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     }
 
     /**
-     * Draws the message area ({@link MessageAreaUtils}) of the installed message lines and expires old lines (run from the interface loop).
+     * Draws the message area ({@link MessageAreaUtils}) of the installed message lines (run from the interface loop).
      */
     private void drawMessages(@NotNull ConsoleLayout console) {
         MessageLines lines = this.messageLines;
@@ -4223,9 +4223,6 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         }
 
         int hostTime = (int) this.sceneClock.getAsLong();
-
-        lines.expire(hostTime);
-
         float width = console.getInterfaceWidth();
         int next = lines.getNextLine();
         int oldest = next < MessageLines.ROTATING_LINES ? next : 0;

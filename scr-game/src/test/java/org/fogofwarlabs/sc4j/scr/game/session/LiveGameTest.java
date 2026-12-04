@@ -627,7 +627,7 @@ final class LiveGameTest {
                                                                  RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
                                                                  RunningGameScenario.INSTRUCTION_LIMIT);
 
-            runtime.start(0, 0);
+            runtime.start(0);
             live.startSession(runtime.getGame(), runtime.getFrameTiming());
 
             Assertions.assertEquals(JOINER_PLAYER, runtime.getGame().getPlayerTable().requirePlayer(RELEASED_SLOT).getId(),
@@ -653,7 +653,7 @@ final class LiveGameTest {
                                                                  RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
                                                                  RunningGameScenario.INSTRUCTION_LIMIT);
 
-            runtime.start(0, 0);
+            runtime.start(0);
 
             Game game = runtime.getGame();
 
@@ -662,13 +662,13 @@ final class LiveGameTest {
 
             for (int loop = 0; loop < RESTART_LOOP_LIMIT && game.getEnd() == null; loop++) {
                 live.exchangeTurn(game.getCurrentFrame());
-                runtime.step(GameSpeed.FASTEST_DURATION, loop * GameSpeed.FASTEST_DURATION);
+                runtime.step(GameSpeed.FASTEST_DURATION);
             }
 
             int endFrame = game.getCurrentFrame();
 
             Assertions.assertEquals(GameEnd.RESTART, game.getEnd());
-            Assertions.assertFalse(runtime.step(GameSpeed.FASTEST_DURATION, RESTART_LOOP_LIMIT * GameSpeed.FASTEST_DURATION));
+            Assertions.assertFalse(runtime.step(GameSpeed.FASTEST_DURATION));
             Assertions.assertEquals(endFrame, game.getCurrentFrame(), "the ended game runs no further frame");
             Assertions.assertTrue(live.getHistory().stream().noneMatch(command -> command.getTypeId() == ReplayCommandIds.RESTART_GAME),
                                   "the replay does not record Restart Game");

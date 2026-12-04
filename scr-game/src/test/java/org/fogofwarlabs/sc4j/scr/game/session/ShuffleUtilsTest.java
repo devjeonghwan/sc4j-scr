@@ -62,14 +62,14 @@ final class ShuffleUtilsTest {
                                                              RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
                                                              RunningGameScenario.INSTRUCTION_LIMIT);
 
-        runtime.start(0, 0);
+        runtime.start(0);
 
         Game game = runtime.getGame();
         RuntimeRandom runtimeRandom = game.getRuntimeRandom();
         int startDraws = runtimeRandom.getDrawCount();
 
         while (game.getCurrentFrame() < SHUFFLE_FRAME) {
-            Assertions.assertTrue(runtime.step(0, game.getCurrentFrame() * runtime.getFrameDuration()));
+            Assertions.assertTrue(runtime.step(0));
         }
 
         creepGrowth[0] = runtimeRandom.getDrawCount() - startDraws;
@@ -78,7 +78,7 @@ final class ShuffleUtilsTest {
 
         int shuffleDraws = runtimeRandom.getDrawCount();
 
-        while (game.getCurrentFrame() < END_FRAME && runtime.step(0, game.getCurrentFrame() * runtime.getFrameDuration())) {
+        while (game.getCurrentFrame() < END_FRAME && runtime.step(0)) {
             // The game runs past its creep growth.
         }
 

@@ -68,7 +68,7 @@ final class CampaignScreenTest {
                                                               RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
                                                               INSTRUCTION_LIMIT);
 
-            live.start(0, 0);
+            live.start(0);
 
             Assertions.assertNull(live.getFailure());
 
@@ -86,7 +86,7 @@ final class CampaignScreenTest {
 
                 game.exchangeTurn(state.getCurrentFrame());
 
-                Assertions.assertTrue(live.step(FRAME_MILLISECONDS, frame * FRAME_MILLISECONDS));
+                Assertions.assertTrue(live.step(FRAME_MILLISECONDS));
             }
 
             Assertions.assertEquals(VICTORY_OUTCOME, game.getLocalOutcome());

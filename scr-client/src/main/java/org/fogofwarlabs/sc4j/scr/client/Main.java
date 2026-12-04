@@ -5398,7 +5398,7 @@ public final class Main {
     private @NotNull HudLayer createHud(GameScreen.@NotNull PartContext context, @NotNull ClientSession session,
                                         @NotNull ConsoleView console, @NotNull ScrGameView view) {
         Theme theme = Theme.builder().set(Widget.FONT, context.getFont()).set(HudStyles.QUEUE_PANEL, ColorBoxStyle.NONE).build();
-        ScrSideBarArea sideBar = new ScrSideBarArea(console, this::isGamePopupOpen, this.gameClientState::performSideBarAction);
+        ScrSideBarArea sideBar = new ScrSideBarArea(console, this.gameClientState::performSideBarAction);
         HudLayer created = new ScrHudLayer(theme, context.getTexts(), sideBar, new ScrGamePopupCover(this::isGamePopupOpen));
 
         created.setHudLayout(new ScrHudLayout(this.gameViewport, console, this::isConsoleShown, this::isConsoleDrawn));

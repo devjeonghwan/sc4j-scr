@@ -227,7 +227,7 @@ final class LanUseMapSettingsGameTest {
 
         runtime.setSourceFile(GameSourceFile.create(mapPath, mapFile));
         live.setSyncSource(game, () -> 0);
-        runtime.start(0, network.now);
+        runtime.start(0);
 
         Assertions.assertNull(runtime.getFailure(), () -> "startup: " + runtime.getFailure());
 
@@ -368,7 +368,7 @@ final class LanUseMapSettingsGameTest {
                         firstFrameChecked = true;
                     }
 
-                    client.runtime.step(FRAME_MILLISECONDS, network.now);
+                    client.runtime.step(FRAME_MILLISECONDS);
 
                     Assertions.assertNull(client.runtime.getFailure(),
                                           () -> "frame " + client.game.getCurrentFrame() + ": " + client.runtime.getFailure());

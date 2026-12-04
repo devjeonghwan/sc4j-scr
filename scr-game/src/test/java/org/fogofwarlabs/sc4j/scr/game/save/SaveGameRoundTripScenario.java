@@ -232,7 +232,7 @@ public final class SaveGameRoundTripScenario {
                                                   RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
                                                   RunningGameScenario.INSTRUCTION_LIMIT);
 
-        runtime.start(0, 0);
+        runtime.start(0);
 
         if (runtime.getFailure() != null) {
             throw Exceptions.newIllegalStateException(runtime.getFailure(), "The replay did not start.");
@@ -298,7 +298,7 @@ public final class SaveGameRoundTripScenario {
                                                   RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
                                                   RunningGameScenario.INSTRUCTION_LIMIT);
 
-        runtime.start(0, 0);
+        runtime.start(0);
 
         if (runtime.getFailure() != null) {
             throw Exceptions.newIllegalStateException(runtime.getFailure(), "The saved game did not start.");
@@ -330,7 +330,7 @@ public final class SaveGameRoundTripScenario {
      * @return {@code true} if a frame was advanced, {@code false} otherwise
      */
     static boolean stepFrame(@NotNull ReplayRuntime runtime) {
-        return runtime.step(0, runtime.getGame().getCurrentFrame() * runtime.getFrameDuration());
+        return runtime.step(0);
     }
 
     /**

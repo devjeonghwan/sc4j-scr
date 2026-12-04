@@ -9,8 +9,8 @@ import org.jetbrains.annotations.NotNull;
 /**
  * Fills the message display role of SC:R's HUD: its area takes the rows of the console's message lines across the interface ({@link ScrHudLayout}),
  * where {@link ConsoleView} draws the lines from its own layout. A message is a game message line and the status the system line of the game's
- * message lines, which expire by the host clock as the console draws them. The area takes no presses: the world under the lines stays
- * reachable.
+ * message lines, which the game's display path expires on the host clock after each frame. The area takes no presses: the world under the
+ * lines stays reachable.
  */
 public final class ScrMessageDisplay implements MessageDisplay {
     /**
@@ -93,12 +93,12 @@ public final class ScrMessageDisplay implements MessageDisplay {
     }
 
     /**
-     * Lets time pass for the lines: nothing, the lines expire by the host clock as the console draws them.
+     * Lets time pass for the lines: nothing, the game's display path expires the lines on the host clock after each frame.
      *
      * @param milliseconds the time since the last frame
      */
     @Override
     public void update(long milliseconds) {
-        // The lines expire by the host clock.
+        // The lines expire on the host clock after each frame.
     }
 }

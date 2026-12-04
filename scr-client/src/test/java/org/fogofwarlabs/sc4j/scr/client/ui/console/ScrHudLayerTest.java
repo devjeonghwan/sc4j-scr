@@ -17,8 +17,8 @@ import java.util.Locale;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Tests SC:R's HUD layer: the replay side bar runs an icon released on it and takes only its left presses, the cover of a game popup takes every
- * button and covers the bar, and the parts of the roles go under both.
+ * Tests SC:R's HUD layer: the replay side bar runs an icon released on it, ends a press released elsewhere, dropped or closed without its action
+ * and takes only its left presses, the cover of a game popup takes every button and covers the bar, and the parts of the roles go under both.
  */
 final class ScrHudLayerTest {
     /**
@@ -80,7 +80,7 @@ final class ScrHudLayerTest {
 
     private static @NotNull ScrHudLayer createHud(@NotNull TestBar bar, @NotNull AtomicBoolean popupOpen,
                                                   @NotNull List<ReplaySideBar.@NotNull Action> actions) {
-        return createHud(new ScrSideBarArea(bar, popupOpen::get, actions::add), new ScrGamePopupCover(popupOpen::get));
+        return createHud(new ScrSideBarArea(bar, actions::add), new ScrGamePopupCover(popupOpen::get));
     }
 
     @Test
@@ -100,21 +100,24 @@ final class ScrHudLayerTest {
 
     @Test
     void side_bar_runs_nothing_for_a_press_released_off_the_bar() {
+        TestBar bar = new TestBar();
         List<ReplaySideBar.Action> actions = new ArrayList<>();
-        ScrHudLayer hud = createHud(new TestBar(), new AtomicBoolean(), actions);
+        ScrHudLayer hud = createHud(bar, new AtomicBoolean(), actions);
 
         hud.handleInput(createPress(PointerButton.LEFT, getIconX(), getIconY(ReplaySideBar.Button.DIPLOMACY)));
 
         Assertions.assertTrue(hud.handleInput(createRelease(PointerButton.LEFT, OFF_BAR, OFF_BAR)), "the HUD takes the release of its press");
         Assertions.assertEquals(List.of(), actions);
+        Assertions.assertNull(bar.getReplaySideBar().getPressed(), "the release off the bar ends the bar's press");
         Assertions.assertFalse(hud.handleInput(createPress(PointerButton.LEFT, OFF_BAR, OFF_BAR)), "the ended press leaves the map its presses");
     }
 
     @Test
     void side_bar_runs_nothing_for_a_press_released_under_an_open_popup() {
+        TestBar bar = new TestBar();
         AtomicBoolean popupOpen = new AtomicBoolean();
         List<ReplaySideBar.Action> actions = new ArrayList<>();
-        ScrHudLayer hud = createHud(new TestBar(), popupOpen, actions);
+        ScrHudLayer hud = createHud(bar, popupOpen, actions);
         float x = getIconX();
         float y = getIconY(ReplaySideBar.Button.MENU);
 
@@ -123,17 +126,49 @@ final class ScrHudLayerTest {
 
         Assertions.assertTrue(hud.handleInput(createRelease(PointerButton.LEFT, x, y)));
         Assertions.assertEquals(List.of(), actions);
+        Assertions.assertNull(bar.getReplaySideBar().getPressed());
     }
 
     @Test
     void side_bar_leaves_the_map_its_presses_after_a_lost_release() {
+        TestBar bar = new TestBar();
         List<ReplaySideBar.Action> actions = new ArrayList<>();
-        ScrHudLayer hud = createHud(new TestBar(), new AtomicBoolean(), actions);
+        ScrHudLayer hud = createHud(bar, new AtomicBoolean(), actions);
 
         hud.handleInput(createPress(PointerButton.LEFT, getIconX(), getIconY(ReplaySideBar.Button.DIPLOMACY)));
 
         Assertions.assertFalse(hud.handleInput(createPress(PointerButton.LEFT, OFF_BAR, OFF_BAR)));
+        Assertions.assertNull(bar.getReplaySideBar().getPressed(), "the press elsewhere ends the bar's press");
         Assertions.assertFalse(hud.handleInput(createRelease(PointerButton.LEFT, OFF_BAR, OFF_BAR)));
+        Assertions.assertEquals(List.of(), actions);
+    }
+
+    @Test
+    void side_bar_ends_its_press_without_its_action_when_the_hud_cancels_it() {
+        TestBar bar = new TestBar();
+        List<ReplaySideBar.Action> actions = new ArrayList<>();
+        ScrHudLayer hud = createHud(bar, new AtomicBoolean(), actions);
+        float x = getIconX();
+        float y = getIconY(ReplaySideBar.Button.DIPLOMACY);
+
+        hud.handleInput(createPress(PointerButton.LEFT, x, y));
+        hud.cancelPress();
+
+        Assertions.assertNull(bar.getReplaySideBar().getPressed());
+        Assertions.assertFalse(hud.handleInput(createRelease(PointerButton.LEFT, x, y)), "the dropped press takes no release");
+        Assertions.assertEquals(List.of(), actions);
+    }
+
+    @Test
+    void side_bar_ends_its_press_without_its_action_when_the_hud_closes() {
+        TestBar bar = new TestBar();
+        List<ReplaySideBar.Action> actions = new ArrayList<>();
+        ScrHudLayer hud = createHud(bar, new AtomicBoolean(), actions);
+
+        hud.handleInput(createPress(PointerButton.LEFT, getIconX(), getIconY(ReplaySideBar.Button.DIPLOMACY)));
+        hud.close();
+
+        Assertions.assertNull(bar.getReplaySideBar().getPressed());
         Assertions.assertEquals(List.of(), actions);
     }
 
@@ -173,7 +208,7 @@ final class ScrHudLayerTest {
     void parts_of_the_roles_go_under_the_side_bar_and_the_popup_cover() {
         AtomicBoolean popupOpen = new AtomicBoolean();
         List<ReplaySideBar.Action> actions = new ArrayList<>();
-        ScrSideBarArea sideBar = new ScrSideBarArea(new TestBar(), popupOpen::get, actions::add);
+        ScrSideBarArea sideBar = new ScrSideBarArea(new TestBar(), actions::add);
         ScrGamePopupCover popupCover = new ScrGamePopupCover(popupOpen::get);
         ScrHudLayer hud = createHud(sideBar, popupCover);
 

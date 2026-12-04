@@ -138,12 +138,12 @@ final class AddedUnitTypeTest {
         ReplayRuntime runtime = RunningGameScenario.createRuntime(replay, requireGameData());
         List<Long> hashes = new ArrayList<>();
 
-        runtime.start(0, 0);
+        runtime.start(0);
 
         Game game = runtime.getGame();
 
         while (game.getCurrentFrame() < lastFrame) {
-            Assertions.assertTrue(runtime.step(0, game.getCurrentFrame() * runtime.getFrameDuration()));
+            Assertions.assertTrue(runtime.step(0));
 
             hashes.add(game.getEngineGame().computeStateHash());
         }
@@ -311,7 +311,7 @@ final class AddedUnitTypeTest {
             });
 
             for (int frame = 0; frame < WAVE_FRAMES; frame++) {
-                Assertions.assertTrue(runtime.step(0, game.getCurrentFrame() * runtime.getFrameDuration()));
+                Assertions.assertTrue(runtime.step(0));
                 Assertions.assertNull(runtime.getFailure());
 
                 hashes.add(game.getEngineGame().computeStateHash());
@@ -423,7 +423,7 @@ final class AddedUnitTypeTest {
         int addedHitPoints = added.getHitPoints();
 
         for (int frame = 0; frame < FIGHT_FRAMES && !enemy.isDestroyed() && !added.isDestroyed(); frame++) {
-            Assertions.assertTrue(runtime.step(0, game.getCurrentFrame() * runtime.getFrameDuration()));
+            Assertions.assertTrue(runtime.step(0));
         }
 
         UnitAccounting accounting = game.getPlayerTable().requireUnitAccounting();

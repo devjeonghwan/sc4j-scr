@@ -93,7 +93,7 @@ final class EudOrderRequirementBuildTest {
             this.runtime = ReplayRuntime.createLiveGame(this.live.getReplay(), ChkFile.parseTolerant(mapData), gameData, this.live.getLocalPlayer(),
                                                         RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
                                                         RunningGameScenario.INSTRUCTION_LIMIT);
-            this.runtime.start(0, 0);
+            this.runtime.start(0);
             this.game   = this.runtime.getGame();
             this.player = this.live.getLocalPlayer();
 
@@ -106,7 +106,7 @@ final class EudOrderRequirementBuildTest {
 
                 this.live.exchangeTurn(current);
 
-                Assertions.assertTrue(this.runtime.step(GameSpeed.FASTEST_DURATION, current * GameSpeed.FASTEST_DURATION));
+                Assertions.assertTrue(this.runtime.step(GameSpeed.FASTEST_DURATION));
                 Assertions.assertNull(this.runtime.getFailure());
             }
         }

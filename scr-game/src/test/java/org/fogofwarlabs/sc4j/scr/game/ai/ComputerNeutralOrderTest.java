@@ -73,7 +73,7 @@ final class ComputerNeutralOrderTest {
             for (; frame < START_FRAMES; frame++) {
                 game.exchangeTurn(simulation.getCurrentFrame());
 
-                Assertions.assertTrue(live.step(GameSpeed.FASTEST_DURATION, frame * GameSpeed.FASTEST_DURATION));
+                Assertions.assertTrue(live.step(GameSpeed.FASTEST_DURATION));
             }
 
             Player neutralPlayerBeforeHit = simulation.getPlayerTable().getPlayer(NEUTRAL_OWNER);
@@ -113,7 +113,7 @@ final class ComputerNeutralOrderTest {
             for (; frame < SWITCH_FRAME_LIMIT && !switched; frame++) {
                 game.exchangeTurn(simulation.getCurrentFrame());
 
-                Assertions.assertTrue(live.step(GameSpeed.FASTEST_DURATION, frame * GameSpeed.FASTEST_DURATION));
+                Assertions.assertTrue(live.step(GameSpeed.FASTEST_DURATION));
 
                 Player playerAfterStep = simulation.getPlayerTable().getPlayer(NEUTRAL_OWNER);
 

@@ -377,14 +377,14 @@ final class ReplaySessionTest {
 
         NetworkReplayScenario.copyCodeConstants(state, installation);
         NetworkReplayScenario.prepare(state);
-        runtime.start(0, 0);
+        runtime.start(0);
 
         Assertions.assertNull(runtime.getFailure());
 
         OutgoingTurnBuffer turn = state.getInterfaceLink().getOutgoingTurn();
 
         while (state.getCurrentFrame() < frames) {
-            Assertions.assertTrue(runtime.step(0, state.getCurrentFrame() * runtime.getFrameDuration()), () -> String.valueOf(runtime.getFailure()));
+            Assertions.assertTrue(runtime.step(0), () -> String.valueOf(runtime.getFailure()));
 
             StringBuilder command = new StringBuilder();
 
@@ -430,7 +430,7 @@ final class ReplaySessionTest {
      */
     private boolean step(@NotNull ReplaySession session, int elapsedHostTicks) {
         session.clearExecutedCommands();
-        session.setHostTicks(elapsedHostTicks, 0);
+        session.setElapsedHostTicks(elapsedHostTicks);
 
         return this.play(session).runTick() && session.getGame().getEnd() == null;
     }
@@ -923,7 +923,7 @@ final class ReplaySessionTest {
                 public void onAfterCommand(@NotNull Game game, @NotNull ReplayCommand command) {
                 }
             });
-            runtime.start(0, 0);
+            runtime.start(0);
 
             ReplaySession session = runtime.getSession();
 
@@ -934,7 +934,7 @@ final class ReplaySessionTest {
                 ReplayCommand pendingCommand = session.getPendingCommand();
 
                 handledCommands.clear();
-                Assertions.assertTrue(runtime.step(0, frame * runtime.getFrameDuration()), "frame " + frame);
+                Assertions.assertTrue(runtime.step(0), "frame " + frame);
 
                 List<ReplayCommand> executedCommands = session.getExecutedCommands();
 

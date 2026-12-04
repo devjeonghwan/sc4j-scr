@@ -161,7 +161,7 @@ final class LiveGamePauseTest {
                                                               RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
                                                               RunningGameScenario.INSTRUCTION_LIMIT);
 
-            live.start(0, 0);
+            live.start(0);
 
             Assertions.assertNull(live.getFailure());
             Assertions.assertEquals(triggerUpdateMilliseconds, live.getFrameDuration());
@@ -180,7 +180,7 @@ final class LiveGamePauseTest {
 
                 int gateBefore = triggersBeforeStep.getPhaseGate();
 
-                Assertions.assertTrue(live.step(GameSpeed.FASTEST_DURATION, iteration * GameSpeed.FASTEST_DURATION));
+                Assertions.assertTrue(live.step(GameSpeed.FASTEST_DURATION));
 
                 if (state.getCurrentFrame() == before) {
                     pausedIterations++;
@@ -213,12 +213,12 @@ final class LiveGamePauseTest {
                                                        RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
                                                        RunningGameScenario.INSTRUCTION_LIMIT);
 
-            playback.start(0, 0);
+            playback.start(0);
 
             Assertions.assertNull(playback.getFailure());
 
             for (int iteration = 0; iteration < ITERATIONS; iteration++) {
-                Assertions.assertTrue(playback.step(GameSpeed.FASTEST_DURATION, iteration * GameSpeed.FASTEST_DURATION), "iteration " + iteration);
+                Assertions.assertTrue(playback.step(GameSpeed.FASTEST_DURATION), "iteration " + iteration);
                 Assertions.assertEquals(liveTrace.get(iteration), createTrace(playback.getGame()), "iteration " + iteration);
             }
         }

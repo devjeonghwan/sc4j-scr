@@ -119,7 +119,7 @@ public final class ScrReplayPlayback implements GamePlayback {
                                                              StartScreenUtils.DEFAULT_SCREEN_WIDTH, StartScreenUtils.DEFAULT_SCREEN_HEIGHT,
                                                              INSTRUCTION_LIMIT);
 
-        runtime.start(0, 0);
+        runtime.start(0);
 
         Exception failure = runtime.getFailure();
 

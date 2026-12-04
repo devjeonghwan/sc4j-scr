@@ -132,14 +132,12 @@ final class CommandErrorEventsTest {
         ReplayFile replay = ReplayFile.parse(Files.readAllBytes(GameTestResources.getPath(GameTestResources.REPLAY_TVT_BAEKDUDAEGAN)));
         ReplayRuntime runtime = RunningGameScenario.createRuntime(replay, gameData);
 
-        runtime.start(0, 0);
+        runtime.start(0);
 
         Assertions.assertNull(runtime.getFailure());
 
-        int hostTicks = 0;
-
         while (runtime.getGame().getCurrentFrame() < INITIAL_FRAME_COUNT) {
-            Assertions.assertTrue(runtime.step(GameSpeed.FASTEST_DURATION, hostTicks += GameSpeed.FASTEST_DURATION));
+            Assertions.assertTrue(runtime.step(GameSpeed.FASTEST_DURATION));
         }
 
         return runtime.getGame();

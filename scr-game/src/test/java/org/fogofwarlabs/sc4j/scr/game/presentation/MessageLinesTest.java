@@ -2,15 +2,18 @@ package org.fogofwarlabs.sc4j.scr.game.presentation;
 
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.presentation.MessageLines.TextLayout;
+import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
 import org.fogofwarlabs.sc4j.scr.game.test.PlayerProgressTestUtils;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicAddressSpace;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
+import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -89,6 +92,23 @@ final class MessageLinesTest {
      * The length of the first piece of the expiring trigger text.
      */
     private static final int FIRST_PIECE_LENGTH = 2;
+
+    /**
+     * The SHA-256 digest of the message line expiry capture.
+     */
+    private static final @NotNull String EXPIRY_CAPTURE_HASH = "0036c0912d7ef9f71cdde5b929743f90e16407476ad48d88ca9534d041e636ed";
+    /**
+     * The cases of the message line expiry capture.
+     */
+    private static final int EXPIRY_CAPTURE_CASE_COUNT = 1024;
+    /**
+     * The line between the rotating lines and the system line, to which no writer gives a deadline.
+     */
+    private static final int UNWRITTEN_LINE = 11;
+    /**
+     * The text a captured line is written with before the capture's first byte replaces its own.
+     */
+    private static final byte @NotNull [] CAPTURED_TEXT = {'x'};
 
     /**
      * The first player slot.
@@ -228,6 +248,25 @@ final class MessageLinesTest {
         return lines;
     }
 
+    /**
+     * Writes a captured line: the system line or a rotating line with the captured deadline, then the captured first byte.
+     *
+     * @param lines    the message lines
+     * @param line     the system line or a rotating line
+     * @param value    the captured first byte
+     * @param deadline the captured deadline
+     */
+    private static void writeCapturedLine(@NotNull MessageLines lines, int line, int value, int deadline) {
+        if (line == MessageLines.SYSTEM_LINE) {
+            lines.writeSystemLine(CAPTURED_TEXT, deadline - DEFAULT_MESSAGE_DURATION);
+        } else {
+            lines.setNextLine(line);
+            lines.write(CAPTURED_TEXT, deadline);
+        }
+
+        lines.writeByte(line * MessageLines.LINE_SIZE, value);
+    }
+
     private static byte @NotNull [] @NotNull [] encodeNames(@NotNull String @NotNull ... names) {
         byte[][] encoded = new byte[names.length][];
 
@@ -291,6 +330,77 @@ final class MessageLinesTest {
 
         Assertions.assertEquals(CLEARED_BYTE, lines.readByte(FIRST_LINE * MessageLines.LINE_SIZE));
         Assertions.assertEquals('b', lines.readByte(FIRST_LINE * MessageLines.LINE_SIZE + 1), "The rest of an expired line stays.");
+    }
+
+    @Test
+    void expire_by_host_clock_should_expire_at_the_host_clock_and_keep_the_lines_without_one() {
+        MessageLines lines = new MessageLines();
+
+        lines.setLayout(SINGLE_LINE);
+        lines.setHostClock(() -> 0);
+        lines.writeTriggerText("ab".getBytes(StandardCharsets.US_ASCII), TRIGGER_TEXT_DURATION);
+
+        lines.setHostClock(() -> TRIGGER_TEXT_DURATION - 1);
+        lines.expireByHostClock();
+
+        Assertions.assertEquals('a', lines.readByte(FIRST_LINE * MessageLines.LINE_SIZE));
+
+        lines.setHostClock(null);
+        lines.expireByHostClock();
+
+        Assertions.assertEquals('a', lines.readByte(FIRST_LINE * MessageLines.LINE_SIZE), "Nothing expires without a host clock.");
+
+        lines.setHostClock(() -> TRIGGER_TEXT_DURATION);
+        lines.expireByHostClock();
+
+        Assertions.assertEquals(CLEARED_BYTE, lines.readByte(FIRST_LINE * MessageLines.LINE_SIZE));
+    }
+
+    @Test
+    void matches_native_expire_cases() throws IOException, NoSuchAlgorithmException {
+        byte[] bytes = GameTestResources.readNativeCapture(GameTestResources.CAPTURE_MESSAGE_LINE_EXPIRY, EXPIRY_CAPTURE_HASH);
+        ByteBuffer records = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN);
+
+        for (int caseIndex = 0; caseIndex < EXPIRY_CAPTURE_CASE_COUNT; caseIndex++) {
+            int hostTicks = records.getInt();
+            int[] values = new int[MessageLines.LINE_COUNT];
+            int[] deadlines = new int[MessageLines.LINE_COUNT];
+
+            for (int line = 0; line < values.length; line++) {
+                values[line] = records.getInt();
+            }
+
+            for (int line = 0; line < deadlines.length; line++) {
+                deadlines[line] = records.getInt();
+            }
+
+            MessageLines lines = new MessageLines();
+            // The entry of the line no writer gives a deadline runs on a rotating line of other lines.
+            MessageLines spare = new MessageLines();
+
+            lines.setLayout(SINGLE_LINE);
+            spare.setLayout(SINGLE_LINE);
+
+            for (int line = 0; line < MessageLines.LINE_COUNT; line++) {
+                if (line == UNWRITTEN_LINE) {
+                    writeCapturedLine(spare, WRAPPED_LINE, values[line], deadlines[line]);
+                } else {
+                    writeCapturedLine(lines, line, values[line], deadlines[line]);
+                }
+            }
+
+            lines.expire(hostTicks);
+            spare.expire(hostTicks);
+
+            for (int line = 0; line < MessageLines.LINE_COUNT; line++) {
+                int expired = line == UNWRITTEN_LINE ? spare.readByte(WRAPPED_LINE * MessageLines.LINE_SIZE)
+                                                     : lines.readByte(line * MessageLines.LINE_SIZE);
+
+                Assertions.assertEquals(records.getInt(), expired, "case " + caseIndex + ", line " + line);
+            }
+        }
+
+        Assertions.assertFalse(records.hasRemaining());
     }
 
     @Test

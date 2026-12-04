@@ -1,9 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.game.replay;
 
 /**
- * Reads the host clocks of a game's frames: the elapsed tick difference that the unit phase compares with its host-timing diagnostic range,
- * and the host uptime clock of display scheduling. A replay session reads both before each tick that runs a frame
- * ({@link ReplaySession#setHostTickSource}).
+ * Reads the host clock of a game's frames: the elapsed tick difference that the unit phase compares with its host-timing diagnostic range. A
+ * replay session reads it before each tick that runs a frame ({@link ReplaySession#setHostTickSource}).
  */
 public interface HostTickSource {
     /**
@@ -13,12 +12,4 @@ public interface HostTickSource {
      * @throws IllegalStateException if the platform call fails
      */
     int readElapsedTicks();
-
-    /**
-     * Reads the host uptime clock used by host display scheduling.
-     *
-     * @return the milliseconds counter, wrapping at {@code 2^32}
-     * @throws IllegalStateException if the platform call fails
-     */
-    int readHostTicks();
 }

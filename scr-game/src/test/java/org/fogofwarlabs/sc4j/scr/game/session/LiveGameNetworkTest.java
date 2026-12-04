@@ -297,7 +297,7 @@ final class LiveGameNetworkTest {
                                                               RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
                                                               RunningGameScenario.INSTRUCTION_LIMIT);
 
-            live.start(0, 0);
+            live.start(0);
             game.startSession(live.getGame(), live.getFrameTiming());
 
             for (int iteration = 0; iteration < SCHEDULED_FRAMES; iteration++) {
@@ -310,7 +310,7 @@ final class LiveGameNetworkTest {
                     turnFrames.add(frame);
                 }
 
-                Assertions.assertTrue(live.step(GameSpeed.FASTEST_DURATION, iteration * GameSpeed.FASTEST_DURATION));
+                Assertions.assertTrue(live.step(GameSpeed.FASTEST_DURATION));
             }
 
             Assertions.assertEquals(SCHEDULED_FRAMES, live.getGame().getCurrentFrame(), "Every frame runs, with or without a turn.");
@@ -335,7 +335,7 @@ final class LiveGameNetworkTest {
                                                               RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
                                                               RunningGameScenario.INSTRUCTION_LIMIT);
 
-            live.start(0, 0);
+            live.start(0);
             game.startSession(live.getGame(), live.getFrameTiming());
             game.setSyncSource(live.getGame(), () -> CAMERA_ROW_BASE + live.getGame().getCurrentFrame() * CAMERA_ROW_STEP);
 
@@ -347,7 +347,7 @@ final class LiveGameNetworkTest {
 
             for (int iteration = 0; iteration < SCHEDULED_FRAMES; iteration++) {
                 Assertions.assertTrue(game.exchangeTurn(live.getGame().getCurrentFrame()));
-                Assertions.assertTrue(live.step(GameSpeed.FASTEST_DURATION, iteration * GameSpeed.FASTEST_DURATION));
+                Assertions.assertTrue(live.step(GameSpeed.FASTEST_DURATION));
             }
 
             byte[] sync = network.sent.stream()
@@ -378,11 +378,11 @@ final class LiveGameNetworkTest {
                                                               RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
                                                               RunningGameScenario.INSTRUCTION_LIMIT);
 
-            live.start(0, 0);
+            live.start(0);
             game.startSession(live.getGame(), live.getFrameTiming());
 
             Assertions.assertTrue(game.exchangeTurn(live.getGame().getCurrentFrame()));
-            Assertions.assertTrue(live.step(GameSpeed.FASTEST_DURATION, GameSpeed.FASTEST_DURATION));
+            Assertions.assertTrue(live.step(GameSpeed.FASTEST_DURATION));
 
             // The local player leaves the session: the next turn step's receive finds the departure and ends the game.
             PeerDeparture departure = new PeerDeparture(NetworkPeerUtils.getPeer(LiveGame.HUMAN_PLAYER_ID), DepartureKind.LEFT,
@@ -395,7 +395,7 @@ final class LiveGameNetworkTest {
                 exchanged = game.exchangeTurn(live.getGame().getCurrentFrame());
 
                 if (exchanged) {
-                    Assertions.assertTrue(live.step(GameSpeed.FASTEST_DURATION, (iteration + 1) * GameSpeed.FASTEST_DURATION));
+                    Assertions.assertTrue(live.step(GameSpeed.FASTEST_DURATION));
                 }
             }
 
@@ -407,7 +407,7 @@ final class LiveGameNetworkTest {
             int endFrame = live.getGame().getCurrentFrame();
 
             Assertions.assertFalse(game.exchangeTurn(endFrame));
-            Assertions.assertFalse(live.step(GameSpeed.FASTEST_DURATION, SCHEDULED_FRAMES * GameSpeed.FASTEST_DURATION));
+            Assertions.assertFalse(live.step(GameSpeed.FASTEST_DURATION));
             Assertions.assertEquals(endFrame, live.getGame().getCurrentFrame(), "no frame runs after the departure");
         }
     }
@@ -427,7 +427,7 @@ final class LiveGameNetworkTest {
                                                               RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
                                                               RunningGameScenario.INSTRUCTION_LIMIT);
 
-            live.start(0, 0);
+            live.start(0);
             game.startSession(live.getGame(), live.getFrameTiming());
 
             ReplaySession session = live.getSession();
@@ -459,7 +459,7 @@ final class LiveGameNetworkTest {
             Assertions.assertTrue(game.submit(ReplayCommandIds.SELECT_121, select.array()));
             Assertions.assertTrue(game.exchangeTurn(live.getGame().getCurrentFrame()));
             Assertions.assertEquals(1, game.getStartupTurnCommandCount(), "The first turn sent carries the selection and is the startup turn.");
-            Assertions.assertTrue(live.step(GameSpeed.FASTEST_DURATION, GameSpeed.FASTEST_DURATION));
+            Assertions.assertTrue(live.step(GameSpeed.FASTEST_DURATION));
             Assertions.assertEquals(SELECT_COMMAND_TYPE, session.getExecutedCommands().getFirst().getTypeId());
             Assertions.assertNotEquals(0, selection.getHistoryHandle(game.getLocalPlayer(), FIRST_HISTORY_RECORD, 0), "The selection is recorded.");
             Assertions.assertEquals(0, selection.getHistoryTimestamp(game.getLocalPlayer(), FIRST_HISTORY_RECORD),

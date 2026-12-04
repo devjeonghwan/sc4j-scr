@@ -287,7 +287,7 @@ final class LanMeleeSameFrameGameTest {
 
                 runtime.setSourceFile(GameSourceFile.create(mapPath, mapFile));
                 live.setSyncSource(runtime.getGame(), () -> 0);
-                runtime.start(0, network.now);
+                runtime.start(0);
 
                 Assertions.assertNull(runtime.getFailure());
 
@@ -322,7 +322,7 @@ final class LanMeleeSameFrameGameTest {
                         continue;
                     }
 
-                    client.runtime.step(FRAME_MILLISECONDS, network.now);
+                    client.runtime.step(FRAME_MILLISECONDS);
 
                     Assertions.assertNull(client.runtime.getFailure(),
                                           () -> "frame " + client.game.getCurrentFrame() + ": " + client.runtime.getFailure());

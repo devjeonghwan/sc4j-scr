@@ -78,17 +78,14 @@ final class CaptureTheFlagTest {
         ReplayFile replay = ReplayFile.parse(Files.readAllBytes(GameTestResources.getPath(GameTestResources.REPLAY_UMS_CAPTURE_THE_FLAG)));
         ReplayRuntime runtime = RunningGameScenario.createRuntime(replay, gameData);
 
-        runtime.start(0, 0);
+        runtime.start(0);
 
         Assertions.assertNull(runtime.getFailure());
 
         Game game = runtime.getGame();
-        int hostTick = 0;
 
         while (game.getCurrentFrame() < INITIAL_FRAME_COUNT) {
-            hostTick += HOST_TICK_INTERVAL;
-
-            Assertions.assertTrue(runtime.step(HOST_TICK_INTERVAL, hostTick));
+            Assertions.assertTrue(runtime.step(HOST_TICK_INTERVAL));
             Assertions.assertNull(runtime.getFailure());
         }
 

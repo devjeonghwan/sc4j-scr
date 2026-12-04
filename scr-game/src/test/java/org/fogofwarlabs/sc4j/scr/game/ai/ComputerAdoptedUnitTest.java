@@ -148,7 +148,7 @@ final class ComputerAdoptedUnitTest {
             for (; frame < START_FRAMES; frame++) {
                 game.exchangeTurn(simulation.getCurrentFrame());
 
-                Assertions.assertTrue(live.step(GameSpeed.FASTEST_DURATION, frame * GameSpeed.FASTEST_DURATION));
+                Assertions.assertTrue(live.step(GameSpeed.FASTEST_DURATION));
             }
 
             // The trigger "Create Unit" of the Nydus Canal at (1472, 1280) made this Zergling after the map units.
@@ -174,7 +174,7 @@ final class ComputerAdoptedUnitTest {
             for (; frame < ATTACK_FRAME_LIMIT && !attacked; frame++) {
                 game.exchangeTurn(simulation.getCurrentFrame());
 
-                Assertions.assertTrue(live.step(GameSpeed.FASTEST_DURATION, frame * GameSpeed.FASTEST_DURATION));
+                Assertions.assertTrue(live.step(GameSpeed.FASTEST_DURATION));
 
                 attacked = zergling.getOrderTargetUnit() == zealot;
             }
@@ -265,7 +265,7 @@ final class ComputerAdoptedUnitTest {
         Game game = runtime.getGame();
 
         for (int frame = 0; frame < VISION_FRAMES; frame++) {
-            Assertions.assertTrue(runtime.step(0, game.getCurrentFrame() * runtime.getFrameDuration()));
+            Assertions.assertTrue(runtime.step(0));
         }
 
         Unit templar = caster[0];
@@ -284,7 +284,7 @@ final class ComputerAdoptedUnitTest {
         });
 
         for (int frame = 0; frame < CAST_FRAMES && templar.getPrimaryOrder() == ScrOrderIds.CAST_HALLUCINATION; frame++) {
-            Assertions.assertTrue(runtime.step(0, game.getCurrentFrame() * runtime.getFrameDuration()));
+            Assertions.assertTrue(runtime.step(0));
         }
 
         RunningGameScenario.runInCommandDispatch(runtime, () -> {

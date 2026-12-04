@@ -96,7 +96,7 @@ final class MapDetectionCheck {
             runtime.setSourceFile(GameSourceFile.read(map));
         }
 
-        runtime.start(0, 0);
+        runtime.start(0);
 
         ReplayRunScenario run = new ReplayRunScenario(runtime, GameSpeed.FASTEST_DURATION, frame -> game.exchangeTurn(state.getCurrentFrame()));
 

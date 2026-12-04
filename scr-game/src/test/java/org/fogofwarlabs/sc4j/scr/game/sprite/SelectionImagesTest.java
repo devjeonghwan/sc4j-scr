@@ -410,7 +410,7 @@ final class SelectionImagesTest {
         ReplayFile replay = ReplayFile.parse(GameTestResources.readAllBytes(GameTestResources.REPLAY_UMS_TEAM_FIGHTING_SPIRIT));
         ReplayRuntime runtime = RunningGameScenario.createRuntime(replay, requireGameData());
 
-        runtime.start(0, 0);
+        runtime.start(0);
 
         Game game = runtime.getGame();
         FollowingLocalSelection selection = new FollowingLocalSelection(game);

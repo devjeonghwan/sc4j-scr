@@ -105,12 +105,9 @@ final class GameTypeSetupTest {
     private static void runConfiguredFrames(@NotNull ReplayRuntime runtime) {
         Game state = runtime.getGame();
         int until = state.getCurrentFrame() + FRAMES;
-        int hostTicks = 0;
 
         while (state.getCurrentFrame() < until) {
-            hostTicks += GameSpeed.FASTEST_DURATION;
-
-            Assertions.assertTrue(runtime.step(GameSpeed.FASTEST_DURATION, hostTicks));
+            Assertions.assertTrue(runtime.step(GameSpeed.FASTEST_DURATION));
             Assertions.assertNull(runtime.getFailure());
         }
     }
@@ -179,7 +176,7 @@ final class GameTypeSetupTest {
                                                                   RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
                                                                   RunningGameScenario.INSTRUCTION_LIMIT);
 
-                live.start(0, 0);
+                live.start(0);
 
                 Assertions.assertNull(live.getFailure(), name);
 
@@ -204,7 +201,7 @@ final class GameTypeSetupTest {
                                                          RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
                                                          RunningGameScenario.INSTRUCTION_LIMIT);
 
-                replay.start(0, 0);
+                replay.start(0);
 
                 Assertions.assertNull(replay.getFailure(), name + " replay");
 
@@ -235,7 +232,7 @@ final class GameTypeSetupTest {
                                                                   RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
                                                                   RunningGameScenario.INSTRUCTION_LIMIT);
 
-                live.start(0, 0);
+                live.start(0);
                 runConfiguredFrames(live);
 
                 Game state = live.getGame();

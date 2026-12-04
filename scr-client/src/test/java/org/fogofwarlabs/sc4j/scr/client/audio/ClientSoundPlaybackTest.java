@@ -163,7 +163,6 @@ final class ClientSoundPlaybackTest {
      */
     private static final int TRACE_CAMERA_LOOPS = 100;
     private static final long NANOSECONDS_PER_MILLISECOND = 1_000_000L;
-    private static final int TRACE_START_HOST_TICK = 0;
     private static final @NotNull String TRACE_FILE_PREFIX = "audio-trace-";
     private static final @NotNull String TRACE_FILE_SUFFIX = ".txt";
     private static final @NotNull String TRACE_DIGEST_ALGORITHM = "SHA-256";
@@ -496,7 +495,7 @@ final class ClientSoundPlaybackTest {
         ChkFile map = readMap(replayFile);
         ReplayRuntime runtime = createReplayRuntime(replayFile, map, gameData);
 
-        runtime.start(0, TRACE_START_HOST_TICK);
+        runtime.start(0);
 
         Assertions.assertNull(runtime.getFailure());
 
@@ -542,7 +541,7 @@ final class ClientSoundPlaybackTest {
             effects.setPresenting(false);
 
             for (int loop = 0; loop < TRACE_SKIPPED_LOOPS && runtime.getFailure() == null; loop++) {
-                runtime.step(FRAME_DURATION, loop * FRAME_DURATION);
+                runtime.step(FRAME_DURATION);
             }
 
             effects.setPresenting(true);
@@ -555,7 +554,7 @@ final class ClientSoundPlaybackTest {
                 firstSound[0] = 0;
                 firstSound[1] = 0;
 
-                runtime.step(FRAME_DURATION, loop * FRAME_DURATION);
+                runtime.step(FRAME_DURATION);
 
                 boolean positioned = firstSound[0] != 0 || firstSound[1] != 0;
 
@@ -648,13 +647,13 @@ final class ClientSoundPlaybackTest {
                 }
             });
 
-            runtime.start(0, TRACE_START_HOST_TICK);
+            runtime.start(0);
 
             Assertions.assertNull(runtime.getFailure());
             Assertions.assertNotEquals(0, setupTicks[0], "the start ran setup ticks");
             Assertions.assertEquals(List.of(), heard, "no sound plays inside the start");
 
-            Assertions.assertTrue(runtime.step(FRAME_DURATION, 0));
+            Assertions.assertTrue(runtime.step(FRAME_DURATION));
             Assertions.assertEquals(1, loops[0], "one loop ran");
 
             runtime.getSimulation().getEffects().play();
@@ -677,7 +676,7 @@ final class ClientSoundPlaybackTest {
              ClientSoundPlayback playback = createPlayback(new ScrSoundFiles(ScrResourceProvider.borrow(storage)))) {
             ReplayRuntime runtime = createReplayRuntime(replayFile, map, gameData);
 
-            runtime.start(0, TRACE_START_HOST_TICK);
+            runtime.start(0);
 
             Assertions.assertNull(runtime.getFailure());
 
@@ -701,7 +700,7 @@ final class ClientSoundPlaybackTest {
 
             soundPlayer.setAudible(false);
 
-            Assertions.assertTrue(runtime.step(FRAME_DURATION, 0));
+            Assertions.assertTrue(runtime.step(FRAME_DURATION));
 
             effects.play();
 
@@ -709,7 +708,7 @@ final class ClientSoundPlaybackTest {
 
             soundPlayer.setAudible(true);
 
-            Assertions.assertTrue(runtime.step(FRAME_DURATION, FRAME_DURATION));
+            Assertions.assertTrue(runtime.step(FRAME_DURATION));
 
             effects.play();
 
@@ -741,7 +740,7 @@ final class ClientSoundPlaybackTest {
                                                               RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
                                                               INSTRUCTION_LIMIT);
 
-            live.start(0, 0);
+            live.start(0);
 
             Assertions.assertNull(live.getFailure());
 
@@ -763,11 +762,10 @@ final class ClientSoundPlaybackTest {
                     heard.add(new int[]{soundId, volume, available ? AVAILABLE : 0});
                 });
 
-                int[] frame = {0};
                 Runnable step = () -> {
                     game.exchangeTurn(state.getCurrentFrame());
 
-                    Assertions.assertTrue(live.step(FRAME_DURATION, frame[0]++ * FRAME_DURATION));
+                    Assertions.assertTrue(live.step(FRAME_DURATION));
 
                     effects.play();
                 };

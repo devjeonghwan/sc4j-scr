@@ -72,7 +72,7 @@ public final class CampaignMissionScenario {
                                                               RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
                                                               RunningGameScenario.INSTRUCTION_LIMIT);
 
-            live.start(0, 0);
+            live.start(0);
 
             Assertions.assertNull(live.getFailure());
 
@@ -93,8 +93,7 @@ public final class CampaignMissionScenario {
         for (int turn = 0; turn < turns; turn++) {
             game.exchangeTurn(state.getCurrentFrame());
 
-            Assertions.assertTrue(live.step(GameSpeed.FASTEST_DURATION, state.getCurrentFrame() * GameSpeed.FASTEST_DURATION),
-                                  () -> String.valueOf(live.getFailure()));
+            Assertions.assertTrue(live.step(GameSpeed.FASTEST_DURATION), () -> String.valueOf(live.getFailure()));
         }
     }
 
