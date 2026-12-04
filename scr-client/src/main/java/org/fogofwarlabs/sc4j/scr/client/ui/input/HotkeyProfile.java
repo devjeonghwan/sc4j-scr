@@ -2,6 +2,8 @@ package org.fogofwarlabs.sc4j.scr.client.ui.input;
 
 import org.fogofwarlabs.sc4j.scr.client.ui.text.StatText;
 import org.fogofwarlabs.sc4j.scr.client.world.ScrGameView;
+import org.fogofwarlabs.sc4j.scr.content.ScrAddedUnitType;
+import org.fogofwarlabs.sc4j.scr.data.type.button.ButtonDefinition;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -194,22 +196,24 @@ public final class HotkeyProfile {
     }
 
     /**
-     * @param identifier the one-based {@code stat_txt} id
-     * @return the hotkey of the button string (its first character), or {@code 0} for an empty string
+     * Returns the enabled button string a shown button uses (hotkey, button kind, text): of a button a mod adds, its text in the language of
+     * the {@code stat_txt} strings ({@link ScrAddedUnitType.TrainButton#getText(String)}); of a button of a changed table, its own text; else the
+     * string of its enabled {@code stat_txt} id ({@link #getString(ScrGameView, int)}).
+     *
+     * @param view   the game view, or {@code null} outside a game
+     * @param button the button
+     * @return the button string
      */
-    public char getHotkey(int identifier) {
-        return this.getHotkey(null, identifier);
-    }
+    public @NotNull String getButtonString(@Nullable ScrGameView view, @NotNull ButtonDefinition button) {
+        ScrAddedUnitType.TrainButton added = button.getAddedButton();
 
-    /**
-     * @param view       the game view, or {@code null} outside a game
-     * @param identifier the one-based {@code stat_txt} id
-     * @return the hotkey of the game's button string (its first character), or {@code 0} for an empty string
-     */
-    public char getHotkey(@Nullable ScrGameView view, int identifier) {
-        String value = this.getString(view, identifier);
+        if (added != null) {
+            return String.valueOf(added.getHotkey()) + ButtonDefinition.UNIT_PRODUCTION_KIND + added.getText(this.text.getLocale()).getEnabledText();
+        }
 
-        return value.isEmpty() ? 0 : value.charAt(0);
+        String enabledText = button.getEnabledText();
+
+        return enabledText != null ? enabledText : this.getString(view, button.getEnabledString());
     }
 
     /**

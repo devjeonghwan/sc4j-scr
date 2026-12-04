@@ -1,12 +1,15 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.input;
 
 import org.fogofwarlabs.sc4j.engine.client.cursor.CursorContext;
+import org.fogofwarlabs.sc4j.engine.client.input.Hotkey;
+import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.scr.client.ClientReplayScenario;
 import org.fogofwarlabs.sc4j.scr.client.ClientSession;
 import org.fogofwarlabs.sc4j.scr.client.cursor.ScrCursorResolver;
 import org.fogofwarlabs.sc4j.scr.client.cursor.ScrCursorUtils;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.CommandCard;
+import org.fogofwarlabs.sc4j.scr.client.ui.command.CommandCardButtons;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.CommandInput;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.EncodedCommandSink;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.RecordingCommandSink;
@@ -90,7 +93,8 @@ final class WorldInterfaceTest {
     private static final int GROUND_SEARCH_POSITION = 100;
     private static final int GROUND_SEARCH_STRIDE = 64;
     private static final int TARGET_BUTTON_SET = 229;
-    private static final char ESCAPE_CHARACTER = 27;
+    private static final @NotNull Hotkey ATTACK_HOTKEY = Hotkey.of(Key.A);
+    private static final @NotNull Hotkey ESCAPE_HOTKEY = Hotkey.of(Key.ESCAPE);
     private static final int PLACEMENT_SEARCH_RADIUS = 8;
     private static final int DEPOT_CENTER_OFFSET_X = 48;
     private static final int CLICK_TILE_OFFSET = 5;
@@ -424,15 +428,18 @@ final class WorldInterfaceTest {
             Assertions.assertEquals(GROUND_MARKER, world.getMarkerRelation(0));
 
             HotkeyProfile text = new HotkeyProfile(StatText.load(session.getResources(), "enUS"), HotkeyProfile.DEVICE, Map.of());
+            CommandCardButtons buttons = world.getCommandButtons();
+            CommandInput input = world.getCommandInput();
 
-            Assertions.assertEquals(CommandInput.Result.INTERFACE,
-                                    world.getCommandInput().pressHotkey(text, 'a', false),
+            buttons.update(text, null);
+
+            Assertions.assertEquals(CommandInput.Result.INTERFACE, input.pressSlot(buttons.findSlot(ATTACK_HOTKEY), false, true),
                                     "A starts attack targeting");
             Assertions.assertTrue(console.getMode().getUnitTargetOrder() >= 0);
             console.update(1, CommandCard.Perspective.PLAYER, true, GAME_SPEED_SETTING, REPLAY_SPEED);
+            buttons.update(text, null);
             Assertions.assertEquals(TARGET_BUTTON_SET, console.getCommandCard().getDisplayedSet());
-            Assertions.assertEquals(CommandInput.Result.INTERFACE,
-                                    world.getCommandInput().pressHotkey(text, ESCAPE_CHARACTER, false),
+            Assertions.assertEquals(CommandInput.Result.INTERFACE, input.pressSlot(buttons.findSlot(ESCAPE_HOTKEY), false, true),
                                     "Escape cancels targeting");
             Assertions.assertTrue(console.getMode().getUnitTargetOrder() < 0);
 

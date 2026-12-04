@@ -1633,9 +1633,9 @@ final class GameClientState implements ClientState {
             if (releasedControl != null &&
                 press.isMousePressKept(this.main.requireConsoleModel().getCommandCard()::getPressCancellations, releasedControl.getId() - 1)) {
                 int slot = releasedControl.getId() - 1;
-                CommandInput.Result result = this.main.worldInterface.getCommandInput().pressSlot(slot, queued);
+                boolean ran = this.main.worldInterface.getCommandButtons().pressButton(slot, queued);
 
-                LOGGER.debug("UI BUTTON: slot " + releasedControl.getId() + " " + result);
+                LOGGER.debug("UI BUTTON: slot " + releasedControl.getId() + (ran ? " ran" : " ignored"));
             }
 
             press.releaseMouse();

@@ -108,16 +108,16 @@ final class StatTextTest {
 
             Assertions.assertEquals("q\0[Q] 스킬", text.getString(new ScrGameView(game), CUSTOM), "Type 0: the text from the pointer plus two.");
             Assertions.assertEquals("q\0[Q] 스킬", profile.getString(new ScrGameView(game), CUSTOM), "An id outside the profile table is the plain string.");
-            Assertions.assertEquals('q', profile.getHotkey(new ScrGameView(game), CUSTOM), "The map's key.");
+            Assertions.assertEquals('q', profile.getString(new ScrGameView(game), CUSTOM).charAt(0), "The map's key.");
             Assertions.assertEquals("z\u0001\u0004Move \u0002(Z)", profile.getString(new ScrGameView(game), MOVE), "A profile id is the plain string.");
-            Assertions.assertEquals('z', profile.getHotkey(new ScrGameView(game), MOVE), "A profile id takes the map's key.");
+            Assertions.assertEquals('z', profile.getString(new ScrGameView(game), MOVE).charAt(0), "A profile id takes the map's key.");
 
             Game next = Game.create(data.createGameCopy(), new GameMap(1, 1, 0, new int[1]), 0);
 
             Assertions.assertEquals("Young Chrysalis\0*\0Powerups", text.getString(new ScrGameView(next), CUSTOM), "A new game reads the installed strings.");
-            Assertions.assertEquals('Y', profile.getHotkey(new ScrGameView(next), CUSTOM));
+            Assertions.assertEquals('Y', profile.getString(new ScrGameView(next), CUSTOM).charAt(0));
             Assertions.assertEquals("m\0Move [\u0003M\u0001]", profile.getString(new ScrGameView(next), MOVE), "A new game applies the profile.");
-            Assertions.assertEquals('m', profile.getHotkey(new ScrGameView(next), MOVE));
+            Assertions.assertEquals('m', profile.getString(new ScrGameView(next), MOVE).charAt(0));
         }
     }
 
@@ -175,7 +175,7 @@ final class StatTextTest {
             presenter.showMapText("\u0003생산 \u0004[S]", "\u0003Train \u0004[S]");
 
             Assertions.assertEquals("s\u0001\u0003Train \u0004[S]", text.getString(view, BUILD_SCV));
-            Assertions.assertEquals('s', profile.getHotkey(view, BUILD_SCV), "The hotkey stays.");
+            Assertions.assertEquals('s', profile.getString(view, BUILD_SCV).charAt(0), "The hotkey stays.");
             Assertions.assertEquals(move, text.getString(view, MOVE));
             Assertions.assertEquals(List.of("\u0003생산 \u0004[S]"), presenter.getMapTexts().stream().distinct().toList());
         }

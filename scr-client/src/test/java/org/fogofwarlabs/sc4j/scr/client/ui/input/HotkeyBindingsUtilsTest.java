@@ -1,11 +1,14 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.input;
 
+import org.fogofwarlabs.sc4j.engine.client.input.Hotkey;
+import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.manifest.settings.KeyBindings;
 import org.fogofwarlabs.sc4j.manifest.settings.KeyStroke;
 import org.fogofwarlabs.sc4j.scr.client.ClientSession;
 import org.fogofwarlabs.sc4j.scr.client.ClientSessionScenario;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.CommandCard;
+import org.fogofwarlabs.sc4j.scr.client.ui.command.CommandCardButtons;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.CommandInput;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.EncodedCommandSink;
 import org.fogofwarlabs.sc4j.scr.client.ui.console.ConsoleModel;
@@ -58,6 +61,11 @@ final class HotkeyBindingsUtilsTest {
     private static final int TRAINING_FRAMES = 2;
     private static final int SETTLE_FRAMES = 60;
     private static final int SCV_TYPE = 7;
+    /**
+     * The default hotkey of the SCV button, and the character the test binds instead.
+     */
+    private static final @NotNull Hotkey DEFAULT_SCV_HOTKEY = Hotkey.of(Key.S);
+    private static final @NotNull Hotkey BOUND_SCV_HOTKEY = Hotkey.ofCharacter(';', 0);
 
     private static void stepFrames(@NotNull ClientSession session, int frames) {
         for (int frame = 0; frame < frames; frame++) {
@@ -149,10 +157,10 @@ final class HotkeyBindingsUtilsTest {
         Map<Integer, Integer> overrides = HotkeyBindingsUtils.fromBindings(HotkeyBindingsUtils.toBindings(Map.of(MOVE, (int) ';')));
         HotkeyProfile profile = new HotkeyProfile(text, HotkeyProfile.DEVICE, overrides);
 
-        Assertions.assertEquals(';', profile.getHotkey(MOVE));
+        Assertions.assertEquals(';', profile.getString(MOVE).charAt(0));
         Assertions.assertEquals(";\u0007Move [\u0003;\u0001]", profile.getString(MOVE));
         // The stop button keeps its default key.
-        Assertions.assertEquals('s', profile.getHotkey(STOP));
+        Assertions.assertEquals('s', profile.getString(STOP).charAt(0));
         Assertions.assertEquals((int) ';', profile.getKey(MOVE));
         Assertions.assertEquals("Move", profile.getNameText(MOVE));
         Assertions.assertFalse(profile.getNameText(RESEARCH_STIM).isEmpty());
@@ -178,6 +186,7 @@ final class HotkeyBindingsUtilsTest {
             CommandSink sink = new EncodedCommandSink(session::submitLocalCommand);
             WorldInterface world = new WorldInterface(console, sink, new ReplayCommandExecutor().getCommandTypes(), true, () -> 0L);
             CommandInput input = world.getCommandInput();
+            CommandCardButtons buttons = world.getCommandButtons();
             Map<Integer, Integer> overrides = HotkeyBindingsUtils.fromBindings(KeyBindings.of(Map.of("STR_MAKE_T_SCV", KeyStroke.ofCharacter(';', 0))));
             HotkeyProfile profile = new HotkeyProfile(StatText.load(session.getResources(), "enUS"), HotkeyProfile.DEVICE, overrides);
 
@@ -189,11 +198,12 @@ final class HotkeyBindingsUtilsTest {
             input.select(commandCenter);
             stepFrames(session, COMMAND_FRAMES);
             console.update(player, CommandCard.Perspective.PLAYER, true, GAME_SPEED_SETTING, REPLAY_SPEED);
+            buttons.update(profile, null);
 
-            Assertions.assertEquals(-1, input.findHotkeySlot(profile, 's'), "the default key no longer trains an SCV");
-            Assertions.assertTrue(input.findHotkeySlot(profile, ';') >= 0, "the bound key finds the SCV button");
+            Assertions.assertEquals(CommandCardButtons.NO_SLOT, buttons.findSlot(DEFAULT_SCV_HOTKEY), "the default key no longer trains an SCV");
+            Assertions.assertNotEquals(CommandCardButtons.NO_SLOT, buttons.findSlot(BOUND_SCV_HOTKEY), "the bound key finds the SCV button");
             Assertions.assertTrue(profile.getString(TRAIN_SCV).endsWith(" [\u0003;\u0001]"), "the tooltip names the bound key");
-            Assertions.assertEquals(CommandInput.Result.COMMAND, input.pressHotkey(profile, ';', false));
+            Assertions.assertEquals(CommandInput.Result.COMMAND, input.pressSlot(buttons.findSlot(BOUND_SCV_HOTKEY), false, true));
             stepFrames(session, TRAINING_FRAMES);
             Assertions.assertEquals(SCV_TYPE, commandCenter.getBuildQueueUnitType(commandCenter.getBuildQueueIndex()), "an SCV trains");
         }

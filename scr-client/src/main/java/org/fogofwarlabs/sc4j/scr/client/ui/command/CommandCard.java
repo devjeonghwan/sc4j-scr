@@ -32,6 +32,14 @@ public final class CommandCard {
      * The number of command card slots.
      */
     public static final int SLOT_COUNT = 9;
+    /**
+     * The number of slot columns: the slots fill the card row by row from the top left, three to a row.
+     */
+    public static final int COLUMNS = 3;
+    /**
+     * The number of slot rows.
+     */
+    public static final int ROWS = SLOT_COUNT / COLUMNS;
 
     /**
      * The slot state of an empty slot.
