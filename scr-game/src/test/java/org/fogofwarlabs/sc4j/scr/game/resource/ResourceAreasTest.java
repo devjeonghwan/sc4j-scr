@@ -132,7 +132,7 @@ final class ResourceAreasTest {
         unit.setUnitId(type);
         unit.setStatus(UnitStatusFlags.COMPLETED);
         unit.setPrimaryOrder(ScrOrderIds.NOTHING);
-        unit.setSprite(SpriteScenario.createSprite(0, BUILDING_HORIZONTAL_POSITION, verticalPosition, 0));
+        unit.setSprite(SpriteScenario.createUnitSprite(game, 0, BUILDING_HORIZONTAL_POSITION, verticalPosition, 0));
         pool.prependToOwnerList(unit, 0);
         pool.insertCreatedUnit(unit);
         pool.transferCreatedUnitToActive(unit);

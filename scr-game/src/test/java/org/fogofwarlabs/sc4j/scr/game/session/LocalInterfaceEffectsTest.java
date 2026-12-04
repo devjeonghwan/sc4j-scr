@@ -134,7 +134,7 @@ final class LocalInterfaceEffectsTest {
             Unit unit = pool.getUnit(UnitPoolScenario.allocate(pool));
 
             unit.setUnitId(types[index]);
-            unit.setSprite(SpriteScenario.createSprite(0, positions[index][0], positions[index][1], 0));
+            unit.setSprite(SpriteScenario.createUnitSprite(game, 0, positions[index][0], positions[index][1], 0));
             finder.insert(unit, unitTypes);
         }
 

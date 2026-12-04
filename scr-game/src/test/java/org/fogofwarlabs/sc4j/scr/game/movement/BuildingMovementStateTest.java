@@ -7,7 +7,6 @@ import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteScenario;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
-import org.fogofwarlabs.sc4j.scr.game.test.UnitTestUtils;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitStatusFlags;
 import org.jetbrains.annotations.NotNull;
@@ -51,9 +50,8 @@ final class BuildingMovementStateTest {
     }
 
     private static @NotNull Unit createUnit(int movementState) {
-        Unit unit = UnitTestUtils.createUnit(1);
+        Unit unit = SpriteScenario.createUnitWithSprite(1, 0, UNIT_POSITION, UNIT_POSITION, 0);
 
-        unit.setSprite(SpriteScenario.createSprite(0, UNIT_POSITION, UNIT_POSITION, 0));
         unit.setPositionX(UNIT_POSITION);
         unit.setPositionY(UNIT_POSITION);
         unit.setMovementDestinationX(UNIT_POSITION);

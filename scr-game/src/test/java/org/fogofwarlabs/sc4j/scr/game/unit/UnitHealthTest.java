@@ -11,7 +11,6 @@ import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteScenario;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
-import org.fogofwarlabs.sc4j.scr.game.test.UnitTestUtils;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -45,7 +44,7 @@ final class UnitHealthTest {
             sprite.insertHeadImage(image);
             sprite.setMainImage(image);
 
-            Unit unit = UnitTestUtils.createUnit(1);
+            Unit unit = UnitPoolScenario.createUnit(game, 1);
 
             unit.setUnitId(unitType);
             unit.setStatus(UnitStatusFlags.COMPLETED);

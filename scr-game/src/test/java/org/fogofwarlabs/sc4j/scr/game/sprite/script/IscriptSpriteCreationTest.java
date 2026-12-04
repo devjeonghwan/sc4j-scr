@@ -11,10 +11,10 @@ import org.fogofwarlabs.sc4j.scr.game.sprite.SpritePool;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
-import org.fogofwarlabs.sc4j.scr.game.test.UnitTestUtils;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitMemoryScenario;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
+import org.fogofwarlabs.sc4j.scr.game.unit.UnitPoolScenario;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.AfterAll;
@@ -573,7 +573,7 @@ final class IscriptSpriteCreationTest {
                 game.getSpriteSystem().initializeSpritePool(SINGLE_SPRITE_POOL_CAPACITY);
                 game.getSpriteSystem().initializeImagePool(CONSTRUCTION_IMAGE_POOL_CAPACITY);
 
-                Unit unit = UnitTestUtils.createUnit(UNIT_POOL_INDEX);
+                Unit unit = UnitPoolScenario.createUnit(game, UNIT_POOL_INDEX);
 
                 UnitMemoryScenario.of(unit).writeMemoryWord(UNIT_TYPE_OFFSET, unitType);
 
@@ -651,7 +651,7 @@ final class IscriptSpriteCreationTest {
             game.getSpriteSystem().initializeSpritePool(SINGLE_SPRITE_POOL_CAPACITY);
             game.getSpriteSystem().initializeImagePool(CONSTRUCTION_IMAGE_POOL_CAPACITY);
 
-            Unit unit = UnitTestUtils.createUnit(UNIT_POOL_INDEX);
+            Unit unit = UnitPoolScenario.createUnit(game, UNIT_POOL_INDEX);
 
             UnitMemoryScenario.of(unit).writeMemoryWord(UNIT_TYPE_OFFSET, ScrUnitIds.TERRAN_COMMAND_CENTER);
 
@@ -682,7 +682,7 @@ final class IscriptSpriteCreationTest {
             game.getSpriteSystem().initializeSpritePool(SINGLE_SPRITE_POOL_CAPACITY);
             game.getSpriteSystem().initializeImagePool(CONSTRUCTION_IMAGE_POOL_CAPACITY);
 
-            Unit unit = UnitTestUtils.createUnit(UNIT_POOL_INDEX);
+            Unit unit = UnitPoolScenario.createUnit(game, UNIT_POOL_INDEX);
 
             UnitMemoryScenario.of(unit).writeMemoryWord(UNIT_TYPE_OFFSET, ScrUnitIds.RESOURCE_VESPENE_GEYSER);
 
@@ -744,7 +744,7 @@ final class IscriptSpriteCreationTest {
                 game.getSpriteSystem().initializeSpritePool(SINGLE_SPRITE_POOL_CAPACITY);
                 game.getSpriteSystem().initializeImagePool(CONSTRUCTION_IMAGE_POOL_CAPACITY);
 
-                Unit unit = UnitTestUtils.createUnit(UNIT_POOL_INDEX);
+                Unit unit = UnitPoolScenario.createUnit(game, UNIT_POOL_INDEX);
 
                 UnitMemoryScenario.of(unit).writeMemoryWord(UNIT_TYPE_OFFSET, unitType);
 

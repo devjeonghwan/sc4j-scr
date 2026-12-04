@@ -78,7 +78,7 @@ final class UnitGroupMovementTest {
             unit.setStatus(UnitStatusFlags.COMPLETED);
             unit.setPrimaryOrder(ScrOrderIds.PLAYER_GUARD);
             unit.setPathCollisionFlags(collisionEnabled ? UnitInitializer.GROUND_ELEVATION_PATH_FLAG : 0);
-            unit.setSprite(SpriteScenario.createSprite(0, index == FIRST_POOL_INDEX ? UNIT_POSITION : secondX, UNIT_POSITION, 0));
+            unit.setSprite(SpriteScenario.createUnitSprite(game, 0, index == FIRST_POOL_INDEX ? UNIT_POSITION : secondX, UNIT_POSITION, 0));
         }
 
         return game;

@@ -86,10 +86,10 @@ final class MovementCollisionTest {
 
             ByteBuffer records = ByteBuffer.wrap(capture).order(ByteOrder.LITTLE_ENDIAN);
 
-            UnitSpatialIndexScenario.seed(spatialIndex, pool, data.getUnitTypes(), records, CAPTURED_UNIT_COUNT);
+            UnitSpatialIndexScenario.seed(game, spatialIndex, pool, data.getUnitTypes(), records, CAPTURED_UNIT_COUNT);
 
             Unit incoming = pool.getUnit(1);
-            Sprite sprite = SpriteScenario.createSprite(0, QUERY_ORIGIN, QUERY_ORIGIN, 0);
+            Sprite sprite = SpriteScenario.createUnitSprite(game, 0, QUERY_ORIGIN, QUERY_ORIGIN, 0);
 
             incoming.setSprite(sprite);
 

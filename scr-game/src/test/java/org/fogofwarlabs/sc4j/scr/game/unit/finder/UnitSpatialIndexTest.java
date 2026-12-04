@@ -15,6 +15,7 @@ import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTypeFlags;
 import org.fogofwarlabs.sc4j.scr.game.movement.UnitMovement;
 import org.fogofwarlabs.sc4j.scr.game.movement.WalkableTerrainScenario;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
+import org.fogofwarlabs.sc4j.scr.game.sprite.SpritePool;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteScenario;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
@@ -302,8 +303,9 @@ final class UnitSpatialIndexTest {
         return new DatSchema().fieldU32(UnitsDat.FLAGS, UnitsDat.UNIT_COUNT).parse(contents.array());
     }
 
-    private static @NotNull Sprite createGridSprite(int unitIndex) {
-        return SpriteScenario.createSprite(0,
+    private static @NotNull Sprite createGridSprite(@NotNull SpritePool sprites, int unitIndex) {
+        return SpriteScenario.createSprite(sprites,
+                                           0,
                                            BASE_SPRITE_X + unitIndex % SPRITE_GRID_COLUMNS * SPRITE_GRID_SPACING,
                                            BASE_SPRITE_Y + unitIndex / SPRITE_GRID_COLUMNS * SPRITE_GRID_SPACING,
                                            0);
@@ -325,13 +327,15 @@ final class UnitSpatialIndexTest {
 
         DatTable units = createDimensionSchema(UnitsDat.UNIT_COUNT).parse(contents.array());
         UnitPool pool = new UnitPool(SMALL_POOL_CAPACITY);
+        SpritePool sprites = SpriteScenario.createBoundPool(pool, SMALL_POOL_CAPACITY);
         UnitSpatialIndex spatialIndex = new UnitSpatialIndex(pool);
 
         for (int unitIndex = 1; unitIndex <= SMALL_POOL_CAPACITY; unitIndex++) {
             Unit unit = pool.getUnit(unitIndex);
 
             unit.setUnitId(unitIndex - 1);
-            unit.setSprite(SpriteScenario.createSprite(0,
+            unit.setSprite(SpriteScenario.createSprite(sprites,
+                                                       0,
                                                        BASE_SPRITE_X + unitIndex % EDGE_TIE_PERIOD,
                                                        BASE_SPRITE_Y - unitIndex % EDGE_TIE_PERIOD,
                                                        0));
@@ -408,7 +412,7 @@ final class UnitSpatialIndexTest {
         UnitPool pool = new UnitPool(SINGLE_POOL_CAPACITY);
         Unit unit = pool.getUnit(FIRST_UNIT_INDEX);
 
-        unit.setSprite(SpriteScenario.createSprite(0, BASE_SPRITE_X, BASE_SPRITE_Y, 0));
+        unit.setSprite(SpriteScenario.createSprite(SpriteScenario.createBoundPool(pool, SINGLE_POOL_CAPACITY), 0, BASE_SPRITE_X, BASE_SPRITE_Y, 0));
 
         UnitSpatialIndex spatialIndex = new UnitSpatialIndex(pool);
 
@@ -434,6 +438,7 @@ final class UnitSpatialIndexTest {
     void matches_native_register_flying_unit_cases() throws Exception {
         DatTable units = createFlyingCaseFlags();
         UnitPool pool = new UnitPool(SINGLE_POOL_CAPACITY);
+        SpritePool sprites = SpriteScenario.createBoundPool(pool, FLYING_CASE_COUNT);
         UnitSpatialIndex spatialIndex = new UnitSpatialIndex(pool);
 
         spatialIndex.initializeFlyingUnits();
@@ -455,7 +460,8 @@ final class UnitSpatialIndexTest {
             int registration = caseIndex % REGISTERED_CASE_PERIOD != 0 ? caseIndex % REGISTRATION_VARIANT_COUNT : caseIndex & UNREGISTERED_CASE_MASK;
 
             UnitMemoryScenario.of(unit).writeMemoryInteger(REPULSION_FIELD_OFFSET, REGISTRATION_FIELD_SAMPLE | registration);
-            unit.setSprite(SpriteScenario.createSprite(0,
+            unit.setSprite(SpriteScenario.createSprite(sprites,
+                                                       0,
                                                        FLYING_CASE_COORDINATES[(caseIndex / SPRITE_COORDINATE_CASE_INTERVAL) %
                                                                                FLYING_CASE_COORDINATES.length],
                                                        FLYING_CASE_COORDINATES[caseIndex % FLYING_CASE_COORDINATES.length],
@@ -490,7 +496,10 @@ final class UnitSpatialIndexTest {
 
         UnitMemoryScenario.of(unit).writeMemoryWord(UNIT_TYPE_OFFSET, ScrUnitIds.ZERG_OVERLORD);
         UnitMemoryScenario.of(unit).writeMemoryInteger(STATUS_OFFSET, MOVING_STATUS_SAMPLE);
-        unit.setSprite(SpriteScenario.createSprite(0, CELL_FAILURE_SPRITE_X, CELL_FAILURE_SPRITE_Y, 0));
+
+        SpritePool sprites = SpriteScenario.createBoundPool(pool, SINGLE_POOL_CAPACITY);
+
+        unit.setSprite(SpriteScenario.createSprite(sprites, 0, CELL_FAILURE_SPRITE_X, CELL_FAILURE_SPRITE_Y, 0));
 
         LcgRandom random = new LcgRandom(RANDOM_SEED);
 
@@ -506,13 +515,14 @@ final class UnitSpatialIndexTest {
     void matches_native_relocate_cases() throws Exception {
         DatTable units = createCapturedDimensions();
         UnitPool pool = new UnitPool(CAPTURED_UNIT_COUNT);
+        SpritePool sprites = SpriteScenario.createBoundPool(pool, CAPTURED_UNIT_COUNT);
         UnitSpatialIndex spatialIndex = new UnitSpatialIndex(pool);
 
         for (int unitIndex = 0; unitIndex < CAPTURED_UNIT_COUNT; unitIndex++) {
             Unit unit = pool.getUnit(unitIndex + 1);
 
             UnitMemoryScenario.of(unit).writeMemoryWord(UNIT_TYPE_OFFSET, unitIndex);
-            unit.setSprite(createGridSprite(unitIndex));
+            unit.setSprite(createGridSprite(sprites, unitIndex));
             spatialIndex.insert(unit, UnitsDat.createTypeTable(units));
         }
 
@@ -546,6 +556,7 @@ final class UnitSpatialIndexTest {
     void notify_collision_should_set_the_collision_status_on_overlapping_units() throws IOException {
         DatTable units = createCapturedDimensions();
         UnitPool pool = new UnitPool(CAPTURED_UNIT_COUNT);
+        SpritePool sprites = SpriteScenario.createBoundPool(pool, CAPTURED_UNIT_COUNT);
         UnitSpatialIndex spatialIndex = new UnitSpatialIndex(pool);
 
         spatialIndex.initializeQueryBounds(UnitsDat.createTypeTable(units));
@@ -559,7 +570,7 @@ final class UnitSpatialIndexTest {
 
             UnitMemoryScenario.of(unit).writeMemoryWord(UNIT_TYPE_OFFSET, unitIndex);
             UnitMemoryScenario.of(unit).writeMemoryInteger(STATUS_OFFSET, COLLISION_STATUS_SAMPLES[unitIndex % COLLISION_STATUS_SAMPLES.length]);
-            unit.setSprite(createGridSprite(unitIndex));
+            unit.setSprite(createGridSprite(sprites, unitIndex));
 
             for (int offset = FIRST_EDGE_OFFSET; offset <= LAST_EDGE_OFFSET; offset += Integer.BYTES) {
                 UnitMemoryScenario.of(unit).writeMemoryInteger(offset, -1);
@@ -602,6 +613,7 @@ final class UnitSpatialIndexTest {
 
         DatTable units = createDimensionSchema(SMALL_TYPE_COUNT).parse(contents.array());
         UnitPool pool = new UnitPool(SMALL_POOL_CAPACITY);
+        SpritePool sprites = SpriteScenario.createBoundPool(pool, SMALL_POOL_CAPACITY);
         UnitSpatialIndex spatialIndex = new UnitSpatialIndex(pool);
 
         for (int unitIndex = 0; unitIndex < SMALL_POOL_CAPACITY; unitIndex++) {
@@ -609,7 +621,8 @@ final class UnitSpatialIndexTest {
             boolean wideCase = unitIndex < SIGNED_COORDINATE_CASE_SPLIT;
 
             UnitMemoryScenario.of(unit).writeMemoryWord(UNIT_TYPE_OFFSET, unitIndex);
-            unit.setSprite(SpriteScenario.createSprite(0,
+            unit.setSprite(SpriteScenario.createSprite(sprites,
+                                                       0,
                                                        wideCase ? WIDE_COORDINATE_SAMPLE : MAXIMUM_SIGNED_COORDINATE_SAMPLE,
                                                        wideCase ? BASE_SPRITE_X : MINIMUM_SIGNED_COORDINATE_WORD,
                                                        0));
@@ -645,6 +658,7 @@ final class UnitSpatialIndexTest {
     void matches_native_update_flying_unit_cell_cases() throws Exception {
         DatTable units = createFlyingCaseFlags();
         UnitPool pool = new UnitPool(SINGLE_POOL_CAPACITY);
+        SpritePool sprites = SpriteScenario.createBoundPool(pool, FLYING_CASE_COUNT);
         UnitSpatialIndex spatialIndex = new UnitSpatialIndex(pool);
 
         spatialIndex.initializeFlyingUnits();
@@ -670,7 +684,8 @@ final class UnitSpatialIndexTest {
                             REPULSION_FLAGS_SAMPLE | registration;
 
             UnitMemoryScenario.of(unit).writeMemoryInteger(REPULSION_FIELD_OFFSET, repulsion);
-            unit.setSprite(SpriteScenario.createSprite(0,
+            unit.setSprite(SpriteScenario.createSprite(sprites,
+                                                       0,
                                                        FLYING_CASE_COORDINATES[(caseIndex / SPRITE_COORDINATE_CASE_INTERVAL) %
                                                                                FLYING_CASE_COORDINATES.length],
                                                        FLYING_CASE_COORDINATES[caseIndex % FLYING_CASE_COORDINATES.length],
@@ -751,7 +766,7 @@ final class UnitSpatialIndexTest {
 
             ByteBuffer records = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN);
 
-            UnitSpatialIndexScenario.seed(spatialIndex, pool, data.getUnitTypes(), records, NEARBY_UNIT_COUNT);
+            UnitSpatialIndexScenario.seed(game, spatialIndex, pool, data.getUnitTypes(), records, NEARBY_UNIT_COUNT);
 
             for (int unitIndex = 1; unitIndex <= NEARBY_UNIT_COUNT; unitIndex++) {
                 Unit unit = pool.getUnit(unitIndex);
@@ -762,7 +777,7 @@ final class UnitSpatialIndexTest {
 
                 int current = records.getInt();
 
-                unit.setSprite(SpriteScenario.createSprite(0, (short) current, (short) (current >>> Short.SIZE), 0));
+                unit.setSprite(SpriteScenario.createUnitSprite(game, 0, (short) current, (short) (current >>> Short.SIZE), 0));
                 UnitMemoryScenario.of(unit).writeMemoryByte(NEARBY_GROUP_OFFSET, records.getInt());
                 UnitMemoryScenario.of(unit).writeMemoryByte(PRIMARY_ORDER_OFFSET, records.getInt());
             }
@@ -877,11 +892,12 @@ final class UnitSpatialIndexTest {
 
             spatialIndex.initializeFlyingUnits();
 
-            Unit unit = UnitTestUtils.createUnit(1);
+            UnitPool units = new UnitPool(1);
+            Unit unit = units.getUnit(1);
 
             unit.setUnitId(ScrUnitIds.ZERG_OVERLORD);
             unit.setStatus(UnitStatusFlags.CAN_MOVE);
-            unit.setSprite(SpriteScenario.createSprite(0, SEPARATION_POSITION, SEPARATION_POSITION, 0));
+            unit.setSprite(SpriteScenario.createSprite(SpriteScenario.createBoundPool(units, 1), 0, SEPARATION_POSITION, SEPARATION_POSITION, 0));
             unit.setPositionX(SEPARATION_POSITION);
             unit.setPositionY(SEPARATION_POSITION);
             unit.setMovementDestinationX(SEPARATION_POSITION);

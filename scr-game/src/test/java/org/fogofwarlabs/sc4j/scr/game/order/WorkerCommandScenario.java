@@ -91,7 +91,7 @@ public final class WorkerCommandScenario {
         Unit resource = resourceUnitPool.getUnit(RESOURCE_POOL_INDEX);
 
         resource.setUnitId(ScrUnitIds.RESOURCE_MINERAL_FIELD);
-        resource.setSprite(SpriteScenario.createSprite(0, RESOURCE_POSITION, RESOURCE_POSITION, RESOURCE_ELEVATION));
+        resource.setSprite(SpriteScenario.createUnitSprite(game, 0, RESOURCE_POSITION, RESOURCE_POSITION, RESOURCE_ELEVATION));
 
         UnitSelection selection = new UnitSelection(workerPool, false, 0, LOCAL_PLAYER_INDEX);
 

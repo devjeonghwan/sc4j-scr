@@ -205,7 +205,7 @@ final class CreepFieldTest {
                     UnitMemoryScenario.of(hatchery).writeMemoryInteger(PENDING_POSITION_X_OFFSET, -1);
                     UnitMemoryScenario.of(hatchery).writeMemoryInteger(PENDING_POSITION_Y_OFFSET, -1);
                     UnitMemoryScenario.of(hatchery).writeMemoryByte(SECONDARY_ORDER_POSITION_OFFSET, PENDING_POSITION_BYTE);
-                    hatchery.setSprite(SpriteScenario.createSprite(0, horizontal, vertical, 0));
+                    hatchery.setSprite(SpriteScenario.createSprite(SpriteScenario.createBoundPool(units, 1), 0, horizontal, vertical, 0));
                     hatchery.setCurrentBuildUnit(units.getUnit(BUILD_UNIT_POOL_INDEX));
 
                     game.getLarvaSpawner().updateHatchery(hatchery, HATCHERY_FRAME_NUMBER);

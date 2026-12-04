@@ -67,7 +67,7 @@ final class ComputerTerrainTest {
             Unit unit = pool.getUnit(poolIndex);
 
             unit.setUnitId(ScrUnitIds.TERRAN_MARINE);
-            unit.setSprite(SpriteScenario.createSprite(0, UNIT_POSITION, UNIT_POSITION, 0));
+            unit.setSprite(SpriteScenario.createUnitSprite(game, 0, UNIT_POSITION, UNIT_POSITION, 0));
             index.insert(unit, units);
         }
 

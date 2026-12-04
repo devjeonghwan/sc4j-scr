@@ -206,14 +206,14 @@ final class UnitCompletionTest {
             for (int status : FIRST_PHASE_STATUSES) {
                 for (int remainingTime : REMAINING_TIMES) {
                     Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), RANDOM_SEED);
-                    Unit unit = UnitTestUtils.createUnit(1);
+                    Unit unit = UnitPoolScenario.createUnit(game, 1);
 
                     for (int offset = 0; offset < UnitMemoryCheck.SIZE; offset += Integer.BYTES) {
                         UnitMemoryScenario.of(unit).writeMemoryInteger(offset, FILL_DWORD);
                     }
 
                     UnitMemoryScenario.of(unit).clearMemoryBytes(SPRITE_REFERENCE_OFFSET, REFERENCE_WIDTH);
-                    unit.setSprite(SpriteScenario.createSprite(0, CAPTURE_SPRITE_X, CREATION_Y, 0));
+                    unit.setSprite(SpriteScenario.createUnitSprite(game, 0, CAPTURE_SPRITE_X, CREATION_Y, 0));
                     UnitMemoryScenario.of(unit).writeMemoryInteger(CURRENT_SPEED_OFFSET, MAXIMUM_SPEED);
                     UnitMemoryScenario.of(unit).writeMemoryWord(UNIT_TYPE_OFFSET, unitType);
                     UnitMemoryScenario.of(unit).writeMemoryWord(REMAINING_BUILD_TIME_OFFSET, remainingTime);
@@ -374,7 +374,7 @@ final class UnitCompletionTest {
 
                         game.setUnitStrengthTable(new UnitStrengthTable(gameData.getUnitTypes(), gameData.getWeaponTypes()));
 
-                        Unit unit = UnitTestUtils.createUnit(1);
+                        Unit unit = UnitPoolScenario.createUnit(game, 1);
 
                         for (int offset = 0; offset < UnitMemoryCheck.SIZE; offset += Integer.BYTES) {
                             UnitMemoryScenario.of(unit).writeMemoryInteger(offset, FILL_DWORD);
@@ -390,7 +390,7 @@ final class UnitCompletionTest {
                         UnitMemoryScenario.of(unit).writeMemoryByte(PRIMARY_ORDER_OFFSET, NOTHING_ORDER);
                         UnitMemoryScenario.of(unit).writeMemoryByte(HIGHLIGHTED_ORDER_COUNT_OFFSET, 0);
 
-                        Sprite sprite = SpriteScenario.createSprite(0, 0, 0, 0);
+                        Sprite sprite = SpriteScenario.createUnitSprite(game, 0, 0, 0, 0);
                         SpriteImage image = SpriteScenario.createImage(0, 0, 0);
 
                         image.setAnimationType(BUILT_ANIMATION);

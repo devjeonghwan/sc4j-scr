@@ -46,10 +46,10 @@ final class BunkerStrengthTest {
     private static final int HIT_POINT_SHIFT = 8;
     private static final int WORD_MASK = 0xFFFF;
 
-    private static @NotNull Unit createPassenger(@NotNull UnitPool pool, int unitType) {
+    private static @NotNull Unit createPassenger(@NotNull Game game, @NotNull UnitPool pool, int unitType) {
         Unit passenger = pool.getUnit(UnitPoolScenario.allocate(pool));
 
-        passenger.setSprite(SpriteScenario.createSprite(0, 0, 0, 0));
+        passenger.setSprite(SpriteScenario.createUnitSprite(game, 0, 0, 0, 0));
         passenger.setUnitId(unitType);
         passenger.setPrimaryOrder(ScrOrderIds.NOTHING);
 
@@ -80,9 +80,9 @@ final class BunkerStrengthTest {
                 Assertions.assertEquals(0, strengths.calculate(game, bunker, 1, UnitsDat.createTypeTable(units)), "An empty Bunker has no strength.");
                 Assertions.assertThrows(UnsupportedOperationException.class, () -> strengths.calculate(bunker, 1, UnitsDat.createTypeTable(units)));
 
-                Unit marine = createPassenger(pool, ScrUnitIds.TERRAN_MARINE);
-                Unit ghost = createPassenger(pool, ScrUnitIds.TERRAN_GHOST);
-                Unit firebat = createPassenger(pool, ScrUnitIds.TERRAN_FIREBAT);
+                Unit marine = createPassenger(game, pool, ScrUnitIds.TERRAN_MARINE);
+                Unit ghost = createPassenger(game, pool, ScrUnitIds.TERRAN_GHOST);
+                Unit firebat = createPassenger(game, pool, ScrUnitIds.TERRAN_FIREBAT);
                 int slot = 0;
                 int extension = 0;
 

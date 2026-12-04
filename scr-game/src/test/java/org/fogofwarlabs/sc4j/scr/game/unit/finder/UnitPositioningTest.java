@@ -8,6 +8,7 @@ import org.fogofwarlabs.sc4j.scr.data.format.dat.UnitsDat;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.game.creep.CreepField;
 import org.fogofwarlabs.sc4j.scr.game.order.OrderPool;
+import org.fogofwarlabs.sc4j.scr.game.order.OrderPoolScenario;
 import org.fogofwarlabs.sc4j.scr.game.player.UnitAccounting;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
@@ -240,7 +241,11 @@ final class UnitPositioningTest {
             UnitMemoryScenario.of(blocker).writeMemoryWord(UNIT_TYPE_OFFSET, blockers[blockerIndex][CASE_TYPE_COLUMN]);
             UnitMemoryScenario.of(blocker).writeMemoryByte(PRIMARY_ORDER_OFFSET, STOP_ORDER);
             UnitMemoryScenario.of(blocker).writeMemoryInteger(STATUS_OFFSET, blockers[blockerIndex][BLOCKER_STATUS_COLUMN]);
-            blocker.setSprite(SpriteScenario.createSprite(0, blockers[blockerIndex][CASE_X_COLUMN], blockers[blockerIndex][CASE_Y_COLUMN], 0));
+            blocker.setSprite(SpriteScenario.createUnitSprite(game,
+                                                              0,
+                                                              blockers[blockerIndex][CASE_X_COLUMN],
+                                                              blockers[blockerIndex][CASE_Y_COLUMN],
+                                                              0));
             placementIndex.insert(blocker, gameData.getUnitTypes());
         }
 
@@ -251,7 +256,7 @@ final class UnitPositioningTest {
 
         if (regionComparison) {
             UnitMemoryScenario.of(unit).writeMemoryByte(PATH_COLLISION_FLAGS_OFFSET, GROUND_ELEVATION_PATH_FLAG);
-            unit.setSprite(SpriteScenario.createSprite(0, SEARCHER_POSITION, SEARCHER_POSITION, 0));
+            unit.setSprite(SpriteScenario.createUnitSprite(game, 0, SEARCHER_POSITION, SEARCHER_POSITION, 0));
 
             TerrainContours placementContours = game.getPathSystem().getTerrainContours();
 
@@ -430,11 +435,12 @@ final class UnitPositioningTest {
         );
 
         for (int orderType = 0; orderType < OrdersDat.ORDER_COUNT; orderType++) {
-            Unit unit = UnitTestUtils.createUnit(UNIT_POOL_INDEX);
+            UnitPool unitPool = new UnitPool(UNIT_POOL_INDEX);
+            Unit unit = unitPool.getUnit(UNIT_POOL_INDEX);
 
             UnitMemoryScenario.of(unit).writeMemoryByte(MOVEMENT_FLAGS_OFFSET, INITIAL_MOVEMENT_FLAGS);
 
-            OrderPool pool = new OrderPool(ORDER_POOL_CAPACITY);
+            OrderPool pool = OrderPoolScenario.createBoundPool(unitPool, ORDER_POOL_CAPACITY);
             OrderPool.Order order = pool.allocate(orderType, 0, 0, 0, null);
 
             unit.setFirstOrder(order);
@@ -463,7 +469,7 @@ final class UnitPositioningTest {
         Unit candidate = units.getUnit(CANDIDATE_POOL_INDEX);
         Unit incoming = units.getUnit(INCOMING_POOL_INDEX);
 
-        candidate.setSprite(SpriteScenario.createSprite(0, 0, 0, 0));
+        candidate.setSprite(SpriteScenario.createSprite(SpriteScenario.createBoundPool(units, 1), 0, 0, 0, 0));
         UnitMemoryScenario.of(candidate).writeMemoryByte(PRIMARY_ORDER_OFFSET, STOP_ORDER);
 
         MessageDigest digest = MessageDigest.getInstance(DIGEST_ALGORITHM);

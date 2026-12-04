@@ -20,6 +20,7 @@ import org.fogofwarlabs.sc4j.scr.game.ability.UnitBuildingFlight;
 import org.fogofwarlabs.sc4j.scr.game.ability.UnitHangar;
 import org.fogofwarlabs.sc4j.scr.game.ability.UnitNuclear;
 import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMotion;
+import org.fogofwarlabs.sc4j.scr.game.order.OrderPool;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.production.LarvaSpawner;
 import org.fogofwarlabs.sc4j.scr.game.production.UnitAddons;
@@ -27,6 +28,8 @@ import org.fogofwarlabs.sc4j.scr.game.production.UnitResearch;
 import org.fogofwarlabs.sc4j.scr.game.production.UnitTerranConstruction;
 import org.fogofwarlabs.sc4j.scr.game.production.UnitTypeIdentifierUtils;
 import org.fogofwarlabs.sc4j.scr.game.resource.UnitHarvesting;
+import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
+import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteEffect;
 import org.fogofwarlabs.sc4j.scr.game.state.GameLoader;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -45,11 +48,12 @@ import java.util.stream.Stream;
  * ({@link org.fogofwarlabs.sc4j.engine.entity.Unit#KIND}, laid out by {@link UnitPoolLayout}), or outside a game an {@link EntityPool} of its own,
  * with the native slot policy ({@link UnitSlotPolicy}); this pool adds the native owner, creation, dead and map-revealer lists and the creation
  * metadata, and keeps the native checks of every operation. The type, owner, status and path collision flags, the vitals, the order, combat,
- * status, build, movement and cargo state, the flingy motion, the spare fields and the links to other units of a unit are columns of the entity
- * pool ({@link UnitBaseState#COLUMNS}, {@link UnitVitals#COLUMNS}, {@link UnitOrderState#COLUMNS}, {@link UnitCombatState#COLUMNS},
- * {@link UnitStatusState#COLUMNS}, {@link UnitBuildState#COLUMNS}, {@link UnitMovementState#COLUMNS}, {@link UnitCargoState#COLUMNS},
- * {@link FlingyMotion#COLUMNS}, {@link UnitSpareState#COLUMNS} and {@link UnitLinks#COLUMNS}, a link as the slot index of the linked unit), and
- * so are the scalar unit fields of the native union, registered by their SC:R systems
+ * status, build, movement and cargo state, the flingy motion, the spare fields and skin, the links to other units and the links to the sprites,
+ * sprite effects and orders of a unit are columns of the entity pool ({@link UnitBaseState#COLUMNS}, {@link UnitVitals#COLUMNS},
+ * {@link UnitOrderState#COLUMNS}, {@link UnitCombatState#COLUMNS}, {@link UnitStatusState#COLUMNS}, {@link UnitBuildState#COLUMNS},
+ * {@link UnitMovementState#COLUMNS}, {@link UnitCargoState#COLUMNS}, {@link FlingyMotion#COLUMNS}, {@link UnitSpareState#COLUMNS},
+ * {@link UnitLinks#COLUMNS}, a link as the slot index of the linked unit, and {@link UnitObjectLinks#COLUMNS}, a link as the entity index of the
+ * linked object in the pool the unit pool is bound to), and so are the scalar unit fields of the native union, registered by their SC:R systems
  * ({@link LarvaSpawner#COLUMNS}, {@link UnitHarvesting#RESOURCE_COLUMNS}, {@link UnitResearch#RESEARCH_COLUMNS}, {@link UnitAddons#ADDON_COLUMNS},
  * {@link UnitBuildingFlight#LANDING_COLUMNS}, {@link UnitHarvesting#WORKER_COLUMNS}, {@link UnitTerranConstruction#REPAIR_COLUMNS},
  * {@link UnitHangar#HANGAR_COLUMNS} and {@link UnitNuclear#SILO_COLUMNS}), and so are the status timers of the spells
@@ -96,14 +100,15 @@ public final class UnitPool {
 
     /**
      * The unit pool columns, in registration order: the base state (type, owner, status and path collision flags), the vitals, the order, combat,
-     * status, build, movement and cargo state, the flingy motion, the spare fields, the links to other units, the columns of the native union,
-     * the status timers, then the local interface bytes.
+     * status, build, movement and cargo state, the flingy motion, the spare fields and skin, the links to other units, the links to sprites,
+     * sprite effects and orders, the columns of the native union, the status timers, then the local interface bytes.
      */
     private static final @NotNull List<@NotNull ColumnKey<?>> COLUMNS = Stream.of(
             UnitBaseState.COLUMNS,
             UnitVitals.COLUMNS, UnitOrderState.COLUMNS, UnitCombatState.COLUMNS, UnitStatusState.COLUMNS, UnitBuildState.COLUMNS,
             UnitMovementState.COLUMNS, UnitCargoState.COLUMNS, FlingyMotion.COLUMNS, UnitSpareState.COLUMNS,
             UnitLinks.COLUMNS,
+            UnitObjectLinks.COLUMNS,
             LarvaSpawner.COLUMNS,
             UnitHarvesting.RESOURCE_COLUMNS,
             UnitResearch.RESEARCH_COLUMNS, UnitAddons.ADDON_COLUMNS, UnitBuildingFlight.LANDING_COLUMNS,
@@ -245,6 +250,7 @@ public final class UnitPool {
 
         private final @NotNull IntColumn spareWords;
         private final @NotNull IntColumn classicUnusedBytes;
+        private final @NotNull IntColumn skins;
 
         private final @NotNull IntColumn previousPsiProviders;
         private final @NotNull IntColumn nextPsiProviders;
@@ -274,6 +280,12 @@ public final class UnitPool {
         private final @NotNull IntColumn addons;
         private final @NotNull IntColumn previousHangarUnits;
         private final @NotNull IntColumn previousCloakedUnits;
+
+        private final @NotNull IntColumn psiFieldSprites;
+        private final @NotNull IntColumn nukeDots;
+        private final @NotNull IntColumn sprites;
+        private final @NotNull IntColumn firstOrders;
+        private final @NotNull IntColumn lastOrders;
 
         private final @NotNull IntColumn larvaSpawnCountdowns;
         private final @NotNull IntColumn secondLarvaSideCounts;
@@ -415,6 +427,7 @@ public final class UnitPool {
 
             this.spareWords         = this.pool.getColumn(UnitSpareState.SPARE_WORD_COLUMN);
             this.classicUnusedBytes = this.pool.getColumn(UnitSpareState.CLASSIC_UNUSED_BYTE_COLUMN);
+            this.skins              = this.pool.getColumn(UnitSpareState.SKIN_COLUMN);
 
             this.previousPsiProviders     = this.pool.getColumn(UnitLinks.PREVIOUS_PSI_PROVIDER_COLUMN);
             this.nextPsiProviders         = this.pool.getColumn(UnitLinks.NEXT_PSI_PROVIDER_COLUMN);
@@ -444,6 +457,12 @@ public final class UnitPool {
             this.addons                   = this.pool.getColumn(UnitLinks.ADDON_COLUMN);
             this.previousHangarUnits      = this.pool.getColumn(UnitLinks.PREVIOUS_HANGAR_UNIT_COLUMN);
             this.previousCloakedUnits     = this.pool.getColumn(UnitLinks.PREVIOUS_CLOAKED_UNIT_COLUMN);
+
+            this.psiFieldSprites = this.pool.getColumn(UnitObjectLinks.PSI_FIELD_SPRITE_COLUMN);
+            this.nukeDots        = this.pool.getColumn(UnitObjectLinks.NUKE_DOT_COLUMN);
+            this.sprites         = this.pool.getColumn(UnitObjectLinks.SPRITE_COLUMN);
+            this.firstOrders     = this.pool.getColumn(UnitObjectLinks.FIRST_ORDER_COLUMN);
+            this.lastOrders      = this.pool.getColumn(UnitObjectLinks.LAST_ORDER_COLUMN);
 
             this.larvaSpawnCountdowns  = this.pool.getColumn(LarvaSpawner.SPAWN_COUNTDOWN_COLUMN);
             this.secondLarvaSideCounts = this.pool.getColumn(LarvaSpawner.SECOND_SIDE_COUNT_COLUMN);
@@ -495,11 +514,12 @@ public final class UnitPool {
     }
 
     /**
-     * Returns the unit pool columns, in registration order: the vitals ({@link UnitVitals}), the order, combat, status, build, movement and cargo
-     * state ({@link UnitOrderState}, {@link UnitCombatState}, {@link UnitStatusState}, {@link UnitBuildState}, {@link UnitMovementState},
-     * {@link UnitCargoState}), the spare fields ({@link UnitSpareState}), the links to other units ({@link UnitLinks}), the columns of the native
-     * union, the status timers ({@link UnitStatusTimers}), then the local interface bytes ({@link UnitInterfaceState}), which a game declares for
-     * its engine unit pool.
+     * Returns the unit pool columns, in registration order: the base state ({@link UnitBaseState}), the vitals ({@link UnitVitals}), the order,
+     * combat, status, build, movement and cargo state ({@link UnitOrderState}, {@link UnitCombatState}, {@link UnitStatusState},
+     * {@link UnitBuildState}, {@link UnitMovementState}, {@link UnitCargoState}), the flingy motion ({@link FlingyMotion}), the spare fields and
+     * skin ({@link UnitSpareState}), the links to other units ({@link UnitLinks}), the links to sprites, sprite effects and orders
+     * ({@link UnitObjectLinks}), the columns of the native union, the status timers ({@link UnitStatusTimers}), then the local interface bytes
+     * ({@link UnitInterfaceState}), which a game declares for its engine unit pool.
      *
      * @return the column keys
      */
@@ -547,6 +567,14 @@ public final class UnitPool {
      */
     private int retiredCount;
     private final int @NotNull [] creationTags;
+
+    /**
+     * The pools the object links of the units resolve through ({@link UnitObjectLinks}): the sprites, the sprite effects and the orders the pool
+     * is bound to ({@link #bindSprites}, {@link #bindSpriteEffects}, {@link #bindOrders}).
+     */
+    private final @NotNull LinkTargetPool<Sprite> spriteLinkTargets;
+    private final @NotNull LinkTargetPool<SpriteEffect> spriteEffectLinkTargets;
+    private final @NotNull LinkTargetPool<OrderPool.Order> orderLinkTargets;
 
     private final int @NotNull [] firstOwnerIndices;
     private final int @NotNull [] previousOwnerIndices;
@@ -604,6 +632,10 @@ public final class UnitPool {
         this.unitTypes    = null;
         this.retiredCount = 0;
         this.creationTags = new int[slotCapacity + 1];
+
+        this.spriteLinkTargets       = new LinkTargetPool<>(Sprite.KIND);
+        this.spriteEffectLinkTargets = new LinkTargetPool<>(SpriteEffect.KIND);
+        this.orderLinkTargets        = new LinkTargetPool<>(OrderPool.Order.KIND);
 
         this.firstOwnerIndices    = new int[PlayerTable.PLAYER_SLOTS];
         this.previousOwnerIndices = new int[slotCapacity + 1];
@@ -742,6 +774,40 @@ public final class UnitPool {
     public void setLifecycle(org.fogofwarlabs.sc4j.engine.lifecycle.@NotNull UnitLifecycle lifecycle, @NotNull TypeRegistry<UnitType> unitTypes) {
         this.lifecycle = lifecycle;
         this.unitTypes = unitTypes;
+    }
+
+    /**
+     * Binds the sprite links of the units, the sprite and the psi field sprite ({@link UnitObjectLinks}), to the pool they resolve through. The unit
+     * system binds the pool of a game to the game's sprite pool when the game attaches ({@link UnitSystem#attach}); a unit of a pool that is not
+     * bound takes no sprite.
+     *
+     * @param sprites the sprite pool
+     * @throws IllegalStateException if the sprite links are bound to another pool
+     */
+    void bindSprites(@NotNull EntityPool<Sprite> sprites) {
+        this.spriteLinkTargets.bind(sprites);
+    }
+
+    /**
+     * Binds the sprite effect link of the units, the nuclear target dot ({@link UnitObjectLinks}), to the pool it resolves through, as
+     * {@link #bindSprites} binds the sprite links.
+     *
+     * @param spriteEffects the sprite effect pool
+     * @throws IllegalStateException if the sprite effect links are bound to another pool
+     */
+    void bindSpriteEffects(@NotNull EntityPool<SpriteEffect> spriteEffects) {
+        this.spriteEffectLinkTargets.bind(spriteEffects);
+    }
+
+    /**
+     * Binds the order links of the units, the first and the last order of the queue ({@link UnitObjectLinks}), to the pool they resolve through, as
+     * {@link #bindSprites} binds the sprite links.
+     *
+     * @param orders the order pool
+     * @throws IllegalStateException if the order links are bound to another pool
+     */
+    void bindOrders(@NotNull EntityPool<OrderPool.Order> orders) {
+        this.orderLinkTargets.bind(orders);
     }
 
     /**
@@ -1507,6 +1573,13 @@ public final class UnitPool {
     }
 
     /**
+     * @return the skin WORD of every slot ({@link Unit#getSkin()})
+     */
+    @NotNull IntColumn getSkins() {
+        return this.requireSlots().skins;
+    }
+
+    /**
      * @return the slot index of the previous psi provider of every slot, {@code 0} for none ({@link Unit#getPreviousPsiProvider()})
      */
     @NotNull IntColumn getPreviousPsiProviders() {
@@ -1700,6 +1773,62 @@ public final class UnitPool {
      */
     @NotNull IntColumn getPreviousCloakedUnits() {
         return this.requireSlots().previousCloakedUnits;
+    }
+
+    /**
+     * @return the entity index of the psi field sprite of every slot, {@link UnitObjectLinks#NONE} for none ({@link Unit#getPsiFieldSprite()})
+     */
+    @NotNull IntColumn getPsiFieldSprites() {
+        return this.requireSlots().psiFieldSprites;
+    }
+
+    /**
+     * @return the entity index of the nuclear target dot of every slot, {@link UnitObjectLinks#NONE} for none ({@link Unit#getNukeDot()})
+     */
+    @NotNull IntColumn getNukeDots() {
+        return this.requireSlots().nukeDots;
+    }
+
+    /**
+     * @return the entity index of the sprite of every slot, {@link UnitObjectLinks#NONE} for none ({@link Unit#getSpriteOrNull()})
+     */
+    @NotNull IntColumn getSprites() {
+        return this.requireSlots().sprites;
+    }
+
+    /**
+     * @return the entity index of the first queued order of every slot, {@link UnitObjectLinks#NONE} for none ({@link Unit#getFirstOrder()})
+     */
+    @NotNull IntColumn getFirstOrders() {
+        return this.requireSlots().firstOrders;
+    }
+
+    /**
+     * @return the entity index of the last queued order of every slot, {@link UnitObjectLinks#NONE} for none ({@link Unit#getLastOrder()})
+     */
+    @NotNull IntColumn getLastOrders() {
+        return this.requireSlots().lastOrders;
+    }
+
+    /**
+     * @return the resolver of the sprite links, bound by {@link #bindSprites}
+     */
+    @NotNull LinkTargetPool<Sprite> getSpriteLinkTargets() {
+        return this.spriteLinkTargets;
+    }
+
+    /**
+     * @return the resolver of the nuclear target dot links, bound by {@link #bindSpriteEffects}
+     */
+    @NotNull LinkTargetPool<SpriteEffect> getSpriteEffectLinkTargets() {
+        return this.spriteEffectLinkTargets;
+    }
+
+    /**
+     * @return the resolver of the order links, bound by {@link #bindOrders}
+     */
+    @NotNull LinkTargetPool<OrderPool.Order> getOrderLinkTargets() {
+        return this.orderLinkTargets;
     }
 
     /**

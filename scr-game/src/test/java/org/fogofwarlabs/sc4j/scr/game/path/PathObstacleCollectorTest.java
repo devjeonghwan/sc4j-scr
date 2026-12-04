@@ -156,7 +156,7 @@ final class PathObstacleCollectorTest {
         unit.setPathCollisionFlags(UnitInitializer.GROUND_ELEVATION_PATH_FLAG);
         unit.setPositionX(horizontal);
         unit.setPositionY(vertical);
-        unit.setSprite(SpriteScenario.createSprite(0, horizontal, vertical, 0));
+        unit.setSprite(SpriteScenario.createUnitSprite(game, 0, horizontal, vertical, 0));
         unit.setMovementDestinationX(horizontal);
         unit.setMovementDestinationY(vertical);
 

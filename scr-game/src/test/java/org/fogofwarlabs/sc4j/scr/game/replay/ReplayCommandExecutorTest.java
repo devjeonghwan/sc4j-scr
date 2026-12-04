@@ -210,7 +210,7 @@ final class ReplayCommandExecutorTest {
         UnitPoolScenario.setFreeGeneration(unitPool, poolIndex, 1);
 
         // A unit's sprite always has an image, which the team selection circle is linked to.
-        Sprite sprite = SpriteScenario.createSprite(0, 0, 0, 0);
+        Sprite sprite = SpriteScenario.createUnitSprite(state, 0, 0, 0, 0);
 
         sprite.insertTailImage(SpriteScenario.createImage(0, 0, 0));
         unit.setSprite(sprite);

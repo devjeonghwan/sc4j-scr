@@ -84,7 +84,7 @@ final class UnitMovementCollisionTest {
             unit.setMovementControl(ScrFlingyTypeView.MOVEMENT_CONTROL_ISCRIPT);
             unit.setPositionX(index == MOVING_POOL_INDEX ? UNIT_POSITION : BLOCKER_X);
             unit.setPositionY(UNIT_POSITION);
-            unit.setSprite(SpriteScenario.createSprite(0, unit.getPositionX(), unit.getPositionY(), 0));
+            unit.setSprite(SpriteScenario.createUnitSprite(game, 0, unit.getPositionX(), unit.getPositionY(), 0));
         }
 
         Unit unit = unitPool.getUnit(MOVING_POOL_INDEX);

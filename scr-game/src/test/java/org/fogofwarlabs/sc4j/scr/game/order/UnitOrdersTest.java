@@ -12,6 +12,7 @@ import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerUpgrades;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteImage;
+import org.fogofwarlabs.sc4j.scr.game.sprite.SpritePool;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteScenario;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
@@ -208,6 +209,10 @@ final class UnitOrdersTest {
      * The sprite position of the units of the hatchery test and of the captured unit order cases.
      */
     private static final int CAPTURE_SPRITE_POSITION = 64;
+    /**
+     * The capacity of the sprite pool of a captured unit order case, whose unit owns the sprite of index {@code 1}.
+     */
+    private static final int CAPTURE_SPRITE_CAPACITY = 2;
 
     /**
      * The order capacity of the hatchery test.
@@ -393,7 +398,7 @@ final class UnitOrdersTest {
             worker.setOwnerIndex(0);
             worker.setStatus(UnitStatusFlags.COMPLETED | UnitStatusFlags.CAN_MOVE);
             worker.setPrimaryOrder(ScrOrderIds.PLAYER_GUARD);
-            worker.setSprite(SpriteScenario.createSprite(0, WORKER_POSITION, WORKER_POSITION, 0));
+            worker.setSprite(SpriteScenario.createUnitSprite(game, 0, WORKER_POSITION, WORKER_POSITION, 0));
 
             UnitPool neutralUnitPool = game.getUnitSystem().getUnitPool();
 
@@ -403,7 +408,7 @@ final class UnitOrdersTest {
 
             neutral.setUnitId(ScrUnitIds.RESOURCE_MINERAL_FIELD);
             neutral.setOwnerIndex(PlayerTable.NEUTRAL_PLAYER_ID);
-            neutral.setSprite(SpriteScenario.createSprite(0, NEAR_POSITION, WORKER_POSITION, 0));
+            neutral.setSprite(SpriteScenario.createUnitSprite(game, 0, NEAR_POSITION, WORKER_POSITION, 0));
 
             Sprite neutralSprite = neutral.getSpriteOrNull();
 
@@ -425,7 +430,7 @@ final class UnitOrdersTest {
 
             hiddenEnemy.setUnitId(ScrUnitIds.TERRAN_SCV);
             hiddenEnemy.setOwnerIndex(ENEMY_OWNER);
-            hiddenEnemy.setSprite(SpriteScenario.createSprite(0, NEAR_POSITION, NEAR_POSITION, 0));
+            hiddenEnemy.setSprite(SpriteScenario.createUnitSprite(game, 0, NEAR_POSITION, NEAR_POSITION, 0));
 
             UnitPool distantEnemyUnitPool = game.getUnitSystem().getUnitPool();
 
@@ -435,7 +440,7 @@ final class UnitOrdersTest {
 
             distantEnemy.setUnitId(ScrUnitIds.TERRAN_SCV);
             distantEnemy.setOwnerIndex(ENEMY_OWNER);
-            distantEnemy.setSprite(SpriteScenario.createSprite(0, DISTANT_POSITION, DISTANT_POSITION, 0));
+            distantEnemy.setSprite(SpriteScenario.createUnitSprite(game, 0, DISTANT_POSITION, DISTANT_POSITION, 0));
             distantEnemy.getSpriteOrNull().setVisibilityFlags(WORKER_OWNER_VISIBILITY);
 
             for (int poolIndex = WORKER_INDEX; poolIndex <= WORKER_TEST_UNIT_CAPACITY; poolIndex++) {
@@ -542,9 +547,9 @@ final class UnitOrdersTest {
         game.initializeOrderPool(HATCHERY_ORDER_CAPACITY);
         game.setCurrentFrame(AFTER_INITIAL_FRAME);
 
-        UnitPool units = new UnitPool(BUILD_UNIT_INDEX);
+        UnitPool units = UnitPoolScenario.createPool(game, BUILD_UNIT_INDEX);
         Unit unit = units.getUnit(CAPTURE_UNIT_INDEX);
-        Sprite sprite = SpriteScenario.createSprite(0, CAPTURE_SPRITE_POSITION, CAPTURE_SPRITE_POSITION, 0);
+        Sprite sprite = SpriteScenario.createUnitSprite(game, 0, CAPTURE_SPRITE_POSITION, CAPTURE_SPRITE_POSITION, 0);
         SpriteImage image = SpriteScenario.createImage(0, 0, 0);
 
         sprite.insertTailImage(image);
@@ -608,8 +613,10 @@ final class UnitOrdersTest {
                 ScrUnitIds.HERO_DEVOURING_ONE
         }) {
             for (int caseIndex = 0; caseIndex < CASE_COUNT; caseIndex++) {
-                Unit unit = UnitTestUtils.createUnit(CAPTURE_UNIT_INDEX);
-                Sprite sprite = SpriteScenario.createSprite(0, CAPTURE_SPRITE_POSITION, CAPTURE_SPRITE_POSITION, 0, 1);
+                UnitPool unitPool = new UnitPool(CAPTURE_UNIT_INDEX);
+                Unit unit = unitPool.getUnit(CAPTURE_UNIT_INDEX);
+                SpritePool sprites = SpriteScenario.createBoundPool(unitPool, CAPTURE_SPRITE_CAPACITY);
+                Sprite sprite = SpriteScenario.createSprite(sprites, 0, CAPTURE_SPRITE_POSITION, CAPTURE_SPRITE_POSITION, 0, 1);
 
                 sprite.setFlags(((caseIndex & SELECTED_CASE_BIT) != 0 ? Sprite.FLAG_SELECTED : 0) |
                                 ((caseIndex & HIDDEN_CASE_BIT) != 0 ? Sprite.FLAG_HIDDEN : 0));

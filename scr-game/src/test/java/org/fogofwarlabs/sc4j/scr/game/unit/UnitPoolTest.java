@@ -464,7 +464,7 @@ final class UnitPoolTest {
         UnitPool pool = new UnitPool(capacity);
         Unit unit = pool.getUnit(UnitPoolScenario.allocate(pool));
 
-        unit.setSprite(SpriteScenario.createSprite(0, SPRITE_POSITION, SPRITE_POSITION, 0));
+        unit.setSprite(SpriteScenario.createSprite(SpriteScenario.createBoundPool(pool, 1), 0, SPRITE_POSITION, SPRITE_POSITION, 0));
 
         Assertions.assertNull(pool.resolveHandle(UnitHandle.encode(0, 1, capacity)), "Index zero addresses the storage before the pool.");
         Assertions.assertNull(pool.resolveHandle(capacity + 1), "An index past the capacity addresses no unit.");

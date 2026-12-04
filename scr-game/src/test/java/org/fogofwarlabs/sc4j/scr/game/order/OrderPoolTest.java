@@ -149,8 +149,8 @@ final class OrderPoolTest {
 
     @Test
     void pooled_orders_retain_exact_target_fields_and_recycle_after_free_head() throws IOException {
-        OrderPool pool = new OrderPool(TARGET_FIELD_CAPACITY);
         UnitPool units = new UnitPool(TARGET_POOL_INDEX);
+        OrderPool pool = OrderPoolScenario.createBoundPool(units, TARGET_FIELD_CAPACITY);
         Unit unit = units.getUnit(UNIT_POOL_INDEX);
         Unit target = units.getUnit(TARGET_POOL_INDEX);
         DatTable orders = new DatSchema().fieldU16(HIGHLIGHT_COLUMN, HIGHLIGHT_ORDER_COUNT).parse(new byte[HIGHLIGHT_ORDER_COUNT * Short.BYTES]);
@@ -207,8 +207,9 @@ final class OrderPoolTest {
 
     @Test
     void highlighted_order_count_wraps_as_byte_and_clamps_underflow_unconditionally() throws IOException {
-        OrderPool pool = new OrderPool(WRAP_CAPACITY);
-        Unit unit = UnitTestUtils.createUnit(UNIT_POOL_INDEX);
+        UnitPool units = new UnitPool(UNIT_POOL_INDEX);
+        Unit unit = units.getUnit(UNIT_POOL_INDEX);
+        OrderPool pool = OrderPoolScenario.createBoundPool(units, WRAP_CAPACITY);
         DatTable orders = new DatSchema().fieldU16(HIGHLIGHT_COLUMN, HIGHLIGHT_CASE_ORDER_COUNT).parse(HIGHLIGHT_CASE_COLUMN.clone());
         Order order = pool.allocate(HIGHLIGHTED_CASE_ORDER, ScrUnitIds.NONE, 0, 0, null);
 
@@ -243,8 +244,9 @@ final class OrderPoolTest {
 
     @Test
     void enqueue_front_should_prepend_orders_and_preserve_both_queue_endpoints() throws IOException {
-        OrderPool pool = new OrderPool(FRONT_ENQUEUE_CAPACITY);
-        Unit unit = UnitTestUtils.createUnit(UNIT_POOL_INDEX);
+        UnitPool units = new UnitPool(UNIT_POOL_INDEX);
+        Unit unit = units.getUnit(UNIT_POOL_INDEX);
+        OrderPool pool = OrderPoolScenario.createBoundPool(units, FRONT_ENQUEUE_CAPACITY);
         DatTable orders = new DatSchema().fieldU16(HIGHLIGHT_COLUMN, HIGHLIGHT_CASE_ORDER_COUNT).parse(HIGHLIGHT_CASE_COLUMN.clone());
         Order tail = pool.allocate(HIGHLIGHTED_CASE_ORDER, ScrUnitIds.NONE, 0, 0, null);
         Order head = pool.allocate(UNHIGHLIGHTED_CASE_ORDER, ScrUnitIds.NONE, 0, 0, null);

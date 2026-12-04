@@ -64,7 +64,7 @@ final class UnitSlidingTest {
 
         Unit unit = unitPool.getUnit(1);
 
-        unit.setSprite(SpriteScenario.createSprite(0, UNIT_POSITION, UNIT_POSITION, 0));
+        unit.setSprite(SpriteScenario.createUnitSprite(game, 0, UNIT_POSITION, UNIT_POSITION, 0));
         unit.setPositionX(UNIT_POSITION);
         unit.setPositionY(UNIT_POSITION);
         unit.setFixedPositionX(UNIT_POSITION << FIXED_POSITION_SHIFT);

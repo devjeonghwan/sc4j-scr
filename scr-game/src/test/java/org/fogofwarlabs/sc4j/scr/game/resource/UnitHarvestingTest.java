@@ -21,7 +21,6 @@ import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.game.terrain.MapTileFlags;
 import org.fogofwarlabs.sc4j.scr.game.test.PlayerProgressTestUtils;
-import org.fogofwarlabs.sc4j.scr.game.test.UnitTestUtils;
 import org.fogofwarlabs.sc4j.scr.game.unit.*;
 import org.fogofwarlabs.sc4j.scr.game.unit.finder.UnitSpatialIndex;
 import org.fogofwarlabs.sc4j.scr.game.visibility.SightCoverage;
@@ -315,7 +314,7 @@ final class UnitHarvestingTest {
 
         game.initializeOrderPool(SMALL_ORDER_CAPACITY);
 
-        UnitPool units = new UnitPool(2);
+        UnitPool units = UnitPoolScenario.createPool(game, 2);
         Unit worker = units.getUnit(1);
 
         worker.setUnitId(ScrUnitIds.PROTOSS_PROBE);
@@ -323,7 +322,7 @@ final class UnitHarvestingTest {
         worker.setPrimaryOrder(ScrOrderIds.GATHERING_INTERRUPTED);
         worker.setPrimaryOrderCountdown(INTERRUPTION_COUNTDOWN);
 
-        Sprite sprite = SpriteScenario.createSprite(0, WORKER_POSITION, WORKER_POSITION, 0);
+        Sprite sprite = SpriteScenario.createUnitSprite(game, 0, WORKER_POSITION, WORKER_POSITION, 0);
         SpriteImage image = SpriteScenario.createImage(0, 0, 0);
 
         image.setAnimationType(IscriptExecutor.ANIMATION_BUILT);
@@ -374,7 +373,7 @@ final class UnitHarvestingTest {
             workerSprite.insertHeadImage(workerMain);
             workerSprite.setMainImage(workerMain);
 
-            UnitPool units = new UnitPool(2);
+            UnitPool units = UnitPoolScenario.createPool(game, 2);
             Unit worker = units.getUnit(1);
 
             worker.setUnitId(ScrUnitIds.PROTOSS_PROBE);
@@ -413,7 +412,7 @@ final class UnitHarvestingTest {
 
         game.initializeOrderPool(ORDER_CAPACITY);
 
-        UnitPool units = new UnitPool(2);
+        UnitPool units = UnitPoolScenario.createPool(game, 2);
         Unit worker = units.getUnit(1);
 
         worker.setUnitId(ScrUnitIds.PROTOSS_PROBE);
@@ -421,7 +420,7 @@ final class UnitHarvestingTest {
         Unit mineral = units.getUnit(2);
 
         mineral.setUnitId(ScrUnitIds.RESOURCE_MINERAL_FIELD);
-        mineral.setSprite(SpriteScenario.createSprite(0, WORKER_POSITION, WORKER_POSITION, RESOURCE_ELEVATION));
+        mineral.setSprite(SpriteScenario.createUnitSprite(game, 0, WORKER_POSITION, WORKER_POSITION, RESOURCE_ELEVATION));
         worker.setTargetResource(mineral, SAVED_TARGET_HORIZONTAL_POSITION, SAVED_TARGET_VERTICAL_POSITION);
         worker.setGatherTarget(mineral);
         worker.setGatheringResource(true);
@@ -479,7 +478,7 @@ final class UnitHarvestingTest {
                 sprite.insertHeadImage(main);
                 sprite.setMainImage(main);
 
-                UnitPool units = new UnitPool(2);
+                UnitPool units = UnitPoolScenario.createPool(game, 2);
                 Unit worker = units.getUnit(1);
 
                 worker.setUnitId(workerType);
@@ -513,12 +512,12 @@ final class UnitHarvestingTest {
 
         game.initializeOrderPool(ORDER_CAPACITY);
 
-        UnitPool units = new UnitPool(3);
+        UnitPool units = UnitPoolScenario.createPool(game, 3);
         Unit refinery = units.getUnit(1);
 
         refinery.setUnitId(ScrUnitIds.TERRAN_REFINERY);
         refinery.setStatus(UnitStatusFlags.COMPLETED | UnitStatusFlags.GROUNDED_BUILDING);
-        refinery.setSprite(SpriteScenario.createSprite(0, FIELD_POSITION, FIELD_POSITION, RESOURCE_ELEVATION));
+        refinery.setSprite(SpriteScenario.createUnitSprite(game, 0, FIELD_POSITION, FIELD_POSITION, RESOURCE_ELEVATION));
 
         Unit active = units.getUnit(2);
         Unit waiting = units.getUnit(3);
@@ -529,7 +528,7 @@ final class UnitHarvestingTest {
             worker.setPrimaryOrder(ScrOrderIds.WAIT_FOR_GAS);
             worker.setOrderTargetUnit(refinery);
 
-            Sprite sprite = SpriteScenario.createSprite(0, WAITING_WORKER_HORIZONTAL_POSITION, FIELD_POSITION, 0);
+            Sprite sprite = SpriteScenario.createUnitSprite(game, 0, WAITING_WORKER_HORIZONTAL_POSITION, FIELD_POSITION, 0);
             SpriteImage image = SpriteScenario.createImage(0, 0, 0);
 
             image.setAnimationType(IscriptExecutor.ANIMATION_BUILT);
@@ -577,7 +576,7 @@ final class UnitHarvestingTest {
     @Test
     void is_active_depot_should_accept_incomplete_hatchery_only_during_building_morph() {
         Game game = Game.create(gameData, new GameMap(SMALL_MAP_DIMENSION, SMALL_MAP_DIMENSION, 0, new int[SMALL_MAP_TILE_COUNT]), 0);
-        Unit hatchery = UnitTestUtils.createUnit(1);
+        Unit hatchery = UnitPoolScenario.createUnit(game, 1);
 
         hatchery.setUnitId(ScrUnitIds.ZERG_HATCHERY);
         hatchery.setStatus(UnitStatusFlags.GROUNDED_BUILDING);
@@ -683,7 +682,7 @@ final class UnitHarvestingTest {
         player.setGatheredMinerals(GATHERED_MINERALS);
         game.getPlayerTable().setPlayer(0, player);
 
-        UnitPool units = new UnitPool(3);
+        UnitPool units = UnitPoolScenario.createPool(game, 3);
         Unit worker = units.getUnit(1);
 
         worker.setUnitId(ScrUnitIds.ZERG_DRONE);
@@ -695,7 +694,7 @@ final class UnitHarvestingTest {
         worker.setMovementDestinationX(FIELD_POSITION);
         worker.setMovementDestinationY(RETURN_VERTICAL_POSITION);
 
-        Sprite sprite = SpriteScenario.createSprite(0, FIELD_POSITION, RETURN_VERTICAL_POSITION, 0);
+        Sprite sprite = SpriteScenario.createUnitSprite(game, 0, FIELD_POSITION, RETURN_VERTICAL_POSITION, 0);
         SpriteImage image = SpriteScenario.createImage(0, 0, 0);
 
         image.setAnimationType(IscriptExecutor.ANIMATION_BUILT);
@@ -706,7 +705,7 @@ final class UnitHarvestingTest {
 
         depot.setUnitId(ScrUnitIds.ZERG_HATCHERY);
         depot.setStatus(UnitStatusFlags.COMPLETED | UnitStatusFlags.GROUNDED_BUILDING);
-        depot.setSprite(SpriteScenario.createSprite(0, FIELD_POSITION, FIELD_POSITION, 0));
+        depot.setSprite(SpriteScenario.createUnitSprite(game, 0, FIELD_POSITION, FIELD_POSITION, 0));
         depot.setResources(LARVA_SIDE_COUNT);
         depot.setSecondLarvaSideCount(LARVA_SIDE_COUNT);
         depot.setThirdLarvaSideCount(LARVA_SIDE_COUNT);
@@ -717,7 +716,7 @@ final class UnitHarvestingTest {
 
         mineral.setUnitId(ScrUnitIds.RESOURCE_MINERAL_FIELD);
         mineral.setPrimaryOrder(ScrOrderIds.NOTHING);
-        mineral.setSprite(SpriteScenario.createSprite(0, SAVED_FIELD_HORIZONTAL_POSITION, RETURN_VERTICAL_POSITION, RESOURCE_ELEVATION));
+        mineral.setSprite(SpriteScenario.createUnitSprite(game, 0, SAVED_FIELD_HORIZONTAL_POSITION, RETURN_VERTICAL_POSITION, RESOURCE_ELEVATION));
         worker.setTargetResource(mineral, SAVED_FIELD_HORIZONTAL_POSITION, RETURN_VERTICAL_POSITION);
 
         game.getOrders().queueFront(worker, ScrOrderIds.RESET_HARVEST_COLLISION, null, 0, 0, ScrUnitIds.NONE);
@@ -742,13 +741,13 @@ final class UnitHarvestingTest {
 
         game.initializeOrderPool(ORDER_CAPACITY);
 
-        Unit worker = UnitTestUtils.createUnit(1);
+        Unit worker = UnitPoolScenario.createUnit(game, 1);
 
         worker.setUnitId(ScrUnitIds.ZERG_DRONE);
         worker.setPrimaryOrder(ScrOrderIds.RESET_HARVEST_COLLISION);
         worker.setStatus(UnitStatusFlags.COMPLETED | UnitStatusFlags.ORDER_NOT_INTERRUPTIBLE | UnitStatusFlags.GATHERING);
 
-        Sprite sprite = SpriteScenario.createSprite(0, WAITING_WORKER_HORIZONTAL_POSITION, FIELD_POSITION, 0);
+        Sprite sprite = SpriteScenario.createUnitSprite(game, 0, WAITING_WORKER_HORIZONTAL_POSITION, FIELD_POSITION, 0);
         SpriteImage image = SpriteScenario.createImage(0, 0, 0);
 
         image.setAnimationType(IscriptExecutor.ANIMATION_BUILT);
@@ -780,11 +779,11 @@ final class UnitHarvestingTest {
     @Test
     void target_movement_uses_bounding_box_range_and_keeps_existing_border_destination() {
         Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), 0);
-        UnitPool units = new UnitPool(2);
+        UnitPool units = UnitPoolScenario.createPool(game, 2);
         Unit worker = units.getUnit(1);
 
         worker.setUnitId(ScrUnitIds.PROTOSS_PROBE);
-        worker.setSprite(SpriteScenario.createSprite(0, WORKER_POSITION, WORKER_POSITION, 0));
+        worker.setSprite(SpriteScenario.createUnitSprite(game, 0, WORKER_POSITION, WORKER_POSITION, 0));
 
         Unit mineral = units.getUnit(2);
 
@@ -795,7 +794,7 @@ final class UnitHarvestingTest {
         int targetX = WORKER_POSITION + gameData.getUnits().get("Unit Size Right", ScrUnitIds.PROTOSS_PROBE) +
                       gameData.getUnits().get("Unit Size Left", ScrUnitIds.RESOURCE_MINERAL_FIELD) + TARGET_GAP;
 
-        mineral.setSprite(SpriteScenario.createSprite(0, targetX, WORKER_POSITION, RESOURCE_ELEVATION));
+        mineral.setSprite(SpriteScenario.createUnitSprite(game, 0, targetX, WORKER_POSITION, RESOURCE_ELEVATION));
 
         Assertions.assertTrue(game.getUnitTargetMovement().isTargetInRange(worker, mineral, GAP_RANGE));
         Assertions.assertFalse(game.getUnitTargetMovement().isTargetInRange(worker, mineral, SHORT_RANGE));
@@ -823,14 +822,14 @@ final class UnitHarvestingTest {
 
         game.initializeOrderPool(ORDER_CAPACITY);
 
-        UnitPool units = new UnitPool(4);
+        UnitPool units = UnitPoolScenario.createPool(game, 4);
         Unit worker = units.getUnit(1);
 
         worker.setUnitId(ScrUnitIds.PROTOSS_PROBE);
         worker.setPrimaryOrder(ScrOrderIds.WAIT_FOR_MINERALS);
         worker.setStatus(UnitStatusFlags.COMPLETED | UnitStatusFlags.GATHERING);
 
-        Sprite sprite = SpriteScenario.createSprite(0, WAITING_WORKER_HORIZONTAL_POSITION, FIELD_POSITION, 0);
+        Sprite sprite = SpriteScenario.createUnitSprite(game, 0, WAITING_WORKER_HORIZONTAL_POSITION, FIELD_POSITION, 0);
         SpriteImage image = SpriteScenario.createImage(0, 0, 0);
 
         image.setAnimationType(IscriptExecutor.ANIMATION_BUILT);
@@ -841,7 +840,7 @@ final class UnitHarvestingTest {
 
         mineral.setUnitId(ScrUnitIds.RESOURCE_MINERAL_FIELD);
         mineral.setPrimaryOrder(ScrOrderIds.NOTHING);
-        mineral.setSprite(SpriteScenario.createSprite(0, FIELD_POSITION, FIELD_POSITION, RESOURCE_ELEVATION));
+        mineral.setSprite(SpriteScenario.createUnitSprite(game, 0, FIELD_POSITION, FIELD_POSITION, RESOURCE_ELEVATION));
         worker.setOrderTargetUnit(mineral);
 
         game.getOrders().queueFront(worker, ScrOrderIds.RESET_HARVEST_COLLISION, null, 0, 0, ScrUnitIds.NONE);
@@ -877,7 +876,7 @@ final class UnitHarvestingTest {
             waiting.setPrimaryOrder(ScrOrderIds.WAIT_FOR_MINERALS);
             waiting.setStatus(UnitStatusFlags.COMPLETED | UnitStatusFlags.GATHERING);
 
-            Sprite waitingSprite = SpriteScenario.createSprite(0, WAITING_WORKER_HORIZONTAL_POSITION, FIELD_POSITION, 0);
+            Sprite waitingSprite = SpriteScenario.createUnitSprite(game, 0, WAITING_WORKER_HORIZONTAL_POSITION, FIELD_POSITION, 0);
             SpriteImage waitingImage = SpriteScenario.createImage(0, 0, 0);
 
             waitingImage.setAnimationType(IscriptExecutor.ANIMATION_BUILT);
@@ -915,13 +914,13 @@ final class UnitHarvestingTest {
         game.initializeOrderPool(ORDER_CAPACITY);
         game.getPathSystem().setPathPool(new PathPool());
 
-        UnitPool units = new UnitPool(2);
+        UnitPool units = UnitPoolScenario.createPool(game, 2);
         Unit worker = units.getUnit(1);
 
         worker.setUnitId(ScrUnitIds.PROTOSS_PROBE);
         worker.setPrimaryOrder(ScrOrderIds.MOVE_TO_MINERALS);
         worker.setStatus(UnitStatusFlags.COMPLETED | UnitStatusFlags.IMMOVABLE);
-        worker.setSprite(SpriteScenario.createSprite(0, MOVING_WORKER_POSITION, MOVING_WORKER_POSITION, 0));
+        worker.setSprite(SpriteScenario.createUnitSprite(game, 0, MOVING_WORKER_POSITION, MOVING_WORKER_POSITION, 0));
 
         PathPool pathPool = game.getPathSystem().getPathPool();
 
@@ -935,7 +934,7 @@ final class UnitHarvestingTest {
         Unit mineral = units.getUnit(2);
 
         mineral.setUnitId(ScrUnitIds.RESOURCE_MINERAL_FIELD);
-        mineral.setSprite(SpriteScenario.createSprite(0, FIELD_POSITION, FIELD_POSITION, RESOURCE_ELEVATION));
+        mineral.setSprite(SpriteScenario.createUnitSprite(game, 0, FIELD_POSITION, FIELD_POSITION, RESOURCE_ELEVATION));
         worker.setOrderTargetUnit(mineral);
         worker.setOrderTargetX(FIELD_POSITION);
         worker.setOrderTargetY(FIELD_POSITION);

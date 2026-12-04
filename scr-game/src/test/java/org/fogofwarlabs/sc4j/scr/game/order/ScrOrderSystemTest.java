@@ -23,7 +23,6 @@ import org.fogofwarlabs.sc4j.scr.game.presentation.CommandErrorEvents;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteImage;
-import org.fogofwarlabs.sc4j.scr.game.sprite.SpritePool;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteScenario;
 import org.fogofwarlabs.sc4j.scr.game.sprite.script.IscriptExecutor;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
@@ -32,11 +31,11 @@ import org.fogofwarlabs.sc4j.scr.game.state.GameRulesVersion;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
 import org.fogofwarlabs.sc4j.scr.game.test.RunningGameScenario;
-import org.fogofwarlabs.sc4j.scr.game.test.UnitTestUtils;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitDiagnosticAssert;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitMemoryScenario;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
+import org.fogofwarlabs.sc4j.scr.game.unit.UnitPoolScenario;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitStatusFlags;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -306,12 +305,10 @@ final class ScrOrderSystemTest {
         return sprite;
     }
 
-    private static @NotNull Unit prepareOrderUnit(@NotNull Unit unit) {
+    private static @NotNull Unit prepareOrderUnit(@NotNull Game game, @NotNull Unit unit) {
         unit.setPrimaryOrder(ScrOrderIds.NOTHING);
 
-        Sprite sprite = new SpritePool(1).allocate();
-
-        Assertions.assertNotNull(sprite);
+        Sprite sprite = SpriteScenario.allocateSprite(game);
 
         SpriteImage image = SpriteScenario.createImage(0, 0, 0);
 
@@ -397,11 +394,11 @@ final class ScrOrderSystemTest {
 
             for (int initialStatus : INITIAL_STATUSES) {
                 Game game = createGame(CAPTURE_ORDER_CAPACITY);
-                Unit unit = UnitTestUtils.createUnit(FIRST_UNIT_INDEX);
+                Unit unit = UnitPoolScenario.createUnit(game, FIRST_UNIT_INDEX);
 
                 writeCaptureMemory(unit, ScrUnitIds.TERRAN_MARINE, initialStatus);
 
-                Sprite sprite = attachCaptureSprite(unit, new SpritePool(1).allocate());
+                Sprite sprite = attachCaptureSprite(unit, SpriteScenario.allocateSprite(game));
 
                 game.getOrders().issueUntargeted(unit, orderId, FIXTURE_INSTRUCTION_LIMIT);
 
@@ -435,15 +432,14 @@ final class ScrOrderSystemTest {
                 }
 
                 Game game = createGame(CAPTURE_ORDER_CAPACITY);
-                UnitPool unitPool = new UnitPool(SECOND_UNIT_INDEX);
+                UnitPool unitPool = UnitPoolScenario.createPool(game, SECOND_UNIT_INDEX);
                 Unit[] units = {unitPool.getUnit(FIRST_UNIT_INDEX), unitPool.getUnit(SECOND_UNIT_INDEX)};
-                SpritePool sprites = new SpritePool(units.length);
 
                 for (int unitIndex = 0; unitIndex < units.length; unitIndex++) {
                     Unit unit = units[unitIndex];
 
                     writeCaptureMemory(unit, unitTypes[unitIndex], READY_STATUS);
-                    attachCaptureSprite(unit, sprites.allocate());
+                    attachCaptureSprite(unit, SpriteScenario.allocateSprite(game));
                 }
 
                 units[0].setSubunit(units[1]);
@@ -480,9 +476,9 @@ final class ScrOrderSystemTest {
     void activate_next_should_refresh_queued_unit_target_and_recycle_order() {
         Game game = createGame(QUEUE_ORDER_CAPACITY);
         ScrOrderSystem assignment = game.getOrders();
-        UnitPool units = new UnitPool(SECOND_UNIT_INDEX);
-        Unit unit = prepareOrderUnit(units.getUnit(FIRST_UNIT_INDEX));
-        Unit target = prepareOrderUnit(units.getUnit(SECOND_UNIT_INDEX));
+        UnitPool units = UnitPoolScenario.createPool(game, SECOND_UNIT_INDEX);
+        Unit unit = prepareOrderUnit(game, units.getUnit(FIRST_UNIT_INDEX));
+        Unit target = prepareOrderUnit(game, units.getUnit(SECOND_UNIT_INDEX));
 
         Sprite horizontalSprite = target.getSpriteOrNull();
 
@@ -538,7 +534,7 @@ final class ScrOrderSystemTest {
     void repeated_runtime_order_replaces_pending_target_and_waits_for_script() {
         Game game = createGame(QUEUE_ORDER_CAPACITY);
         ScrOrderSystem assignment = game.getOrders();
-        Unit unit = prepareOrderUnit(UnitTestUtils.createUnit(FIRST_UNIT_INDEX));
+        Unit unit = prepareOrderUnit(game, UnitPoolScenario.createUnit(game, FIRST_UNIT_INDEX));
 
         unit.setStatus(UnitStatusFlags.ISCRIPT_NO_BREAK);
 
@@ -581,7 +577,7 @@ final class ScrOrderSystemTest {
     @Test
     void issue_should_replace_interruptible_queued_orders_and_activate_the_new_order() {
         Game game = createGame(QUEUE_ORDER_CAPACITY);
-        Unit unit = prepareOrderUnit(UnitTestUtils.createUnit(FIRST_UNIT_INDEX));
+        Unit unit = prepareOrderUnit(game, UnitPoolScenario.createUnit(game, FIRST_UNIT_INDEX));
 
         unit.setPrimaryOrder(ScrOrderIds.FOLLOW);
 
@@ -606,9 +602,9 @@ final class ScrOrderSystemTest {
     void issue_should_activate_the_pending_death_order_when_a_targeted_order_reaches_a_dying_unit() {
         Game game = createGame(QUEUE_ORDER_CAPACITY);
         ScrOrderSystem assignment = game.getOrders();
-        UnitPool units = new UnitPool(SECOND_UNIT_INDEX);
-        Unit unit = prepareOrderUnit(units.getUnit(FIRST_UNIT_INDEX));
-        Unit target = prepareOrderUnit(units.getUnit(SECOND_UNIT_INDEX));
+        UnitPool units = UnitPoolScenario.createPool(game, SECOND_UNIT_INDEX);
+        Unit unit = prepareOrderUnit(game, units.getUnit(FIRST_UNIT_INDEX));
+        Unit target = prepareOrderUnit(game, units.getUnit(SECOND_UNIT_INDEX));
 
         unit.setPrimaryOrder(ScrOrderIds.DIE);
 
@@ -633,7 +629,7 @@ final class ScrOrderSystemTest {
     void finish_order_should_complete_internal_queue_before_returning_to_idle() {
         Game game = createGame(QUEUE_ORDER_CAPACITY);
         ScrOrderSystem assignment = game.getOrders();
-        Unit unit = prepareOrderUnit(UnitTestUtils.createUnit(FIRST_UNIT_INDEX));
+        Unit unit = prepareOrderUnit(game, UnitPoolScenario.createUnit(game, FIRST_UNIT_INDEX));
 
         unit.setPrimaryOrder(ScrOrderIds.MOVE);
 

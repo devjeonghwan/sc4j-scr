@@ -87,7 +87,7 @@ final class UnitPointMovementTest {
             unit.setUnitId(ScrUnitIds.TERRAN_MARINE);
             unit.setPrimaryOrder(ScrOrderIds.MOVE);
 
-            Sprite sprite = SpriteScenario.createSprite(0, UNIT_POSITION, UNIT_POSITION, 0);
+            Sprite sprite = SpriteScenario.createUnitSprite(game, 0, UNIT_POSITION, UNIT_POSITION, 0);
             SpriteImage image = SpriteScenario.createImage(0, 0, 0);
 
             image.setAnimationType(IscriptExecutor.ANIMATION_BUILT);
