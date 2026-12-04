@@ -2,10 +2,12 @@ package org.fogofwarlabs.sc4j.scr.game.production;
 
 import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
+import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.production.AttachedFootprint;
 import org.fogofwarlabs.sc4j.engine.production.ConstructionSystem;
 import org.fogofwarlabs.sc4j.engine.production.PlacementVerdict;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
+import org.fogofwarlabs.sc4j.scr.content.ScrOrders;
 import org.fogofwarlabs.sc4j.scr.content.ScrResources;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnits;
@@ -31,7 +33,8 @@ import java.io.IOException;
 
 /**
  * Checks that the SC:R construction system serves the native build orders: the construction checks of the native build command, an order of a
- * preview request that only checks, the add-on order of a building with its add-on and building sites and its target at the building's
+ * preview request, with or without a requested order, that only checks, the requested order of a request without command, which is checked as
+ * the worker's own build order or refused, the add-on order of a building with its add-on and building sites and its target at the building's
  * footprint, the add-on the building then places in a running game, the construction type and building of a worker's build order and of a
  * building's add-on order, and the construction time of a building.
  */
@@ -148,7 +151,7 @@ final class ScrConstructionSystemTest {
     }
 
     @Test
-    void order_construction_should_only_check_when_the_request_is_a_preview() throws IOException {
+    void order_construction_should_only_check_when_the_request_is_a_preview_with_or_without_a_requested_order() throws IOException {
         try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
             Game game = TwoUnitGameScenario.createGame(data, ScrUnitIds.ZERG_DRONE, ScrUnitIds.ZERG_ZERGLING);
             UnitPool pool = game.getUnitSystem().requireUnitPool();
@@ -157,6 +160,7 @@ final class ScrConstructionSystemTest {
             ConstructionSystem construction = game.getEngineGame().getSystem(ConstructionSystem.KEY);
             Player player = game.getPlayerTable().requirePlayer(TwoUnitGameScenario.PLAYER);
             ActionRequest preview = ActionRequest.of(game.getEngineGame().getPlayer(TwoUnitGameScenario.PLAYER)).getPreview();
+            OrderType startBuild = ScrOrders.get(ScrOrderIds.DRONE_START_BUILD);
 
             emptyBuildQueue(drone);
             player.setMinerals(RICH_AMOUNT);
@@ -170,9 +174,58 @@ final class ScrConstructionSystemTest {
             Assertions.assertSame(ActionVerdict.ofSite(PlacementVerdict.BLOCKED),
                                   construction.orderConstruction(preview, drone, ScrUnits.ZERG_HATCHERY,
                                                                  zergling.getPositionX(), zergling.getPositionY()));
+            Assertions.assertSame(ActionVerdict.ALLOWED,
+                                  construction.orderConstruction(preview, drone, ScrUnits.ZERG_HATCHERY, INSIDE_COORDINATE, INSIDE_COORDINATE,
+                                                                 startBuild));
+            Assertions.assertSame(ActionVerdict.ofSite(PlacementVerdict.BLOCKED),
+                                  construction.orderConstruction(preview, drone, ScrUnits.ZERG_HATCHERY,
+                                                                 zergling.getPositionX(), zergling.getPositionY(), startBuild));
             Assertions.assertEquals(primaryOrder, drone.getPrimaryOrder());
             Assertions.assertEquals(ScrUnitIds.NONE, drone.getBuildQueueUnitType(0));
             Assertions.assertEquals(RICH_AMOUNT, player.getMinerals());
+        }
+    }
+
+    @Test
+    void order_construction_should_take_a_requested_order_without_command_only_as_the_worker_build_order() throws IOException {
+        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+            Game game = TwoUnitGameScenario.createGame(data, ScrUnitIds.ZERG_DRONE, ScrUnitIds.ZERG_ZERGLING);
+            Unit drone = game.getUnitSystem().requireUnitPool().getUnit(TwoUnitGameScenario.CASTER_INDEX);
+            ConstructionSystem construction = game.getEngineGame().getSystem(ConstructionSystem.KEY);
+            Player player = game.getPlayerTable().requirePlayer(TwoUnitGameScenario.PLAYER);
+            ActionRequest request = ActionRequest.of(game.getEngineGame().getPlayer(TwoUnitGameScenario.PLAYER));
+            OrderType startBuild = ScrOrders.get(ScrOrderIds.DRONE_START_BUILD);
+
+            emptyBuildQueue(drone);
+
+            int primaryOrder = drone.getPrimaryOrder();
+
+            Assertions.assertSame(ActionVerdict.UNSUPPORTED,
+                                  construction.orderConstruction(request, drone, ScrUnits.ZERG_HATCHERY, INSIDE_COORDINATE, INSIDE_COORDINATE,
+                                                                 ScrOrders.get(ScrOrderIds.PLACE_BUILDING)),
+                                  "the build order of another worker");
+            Assertions.assertSame(ActionVerdict.UNSUPPORTED,
+                                  construction.orderConstruction(request, drone, ScrUnits.ZERG_HATCHERY, INSIDE_COORDINATE, INSIDE_COORDINATE,
+                                                                 ScrOrders.get(ScrOrderIds.MOVE)),
+                                  "an order that is no construction order");
+            Assertions.assertSame(ActionVerdict.Reason.MISSING_REQUIREMENT,
+                                  construction.orderConstruction(request, drone, ScrUnits.ZERG_SPAWNING_POOL, INSIDE_COORDINATE, INSIDE_COORDINATE,
+                                                                 startBuild).getReason());
+            Assertions.assertSame(ScrResources.MINERALS,
+                                  construction.orderConstruction(request, drone, ScrUnits.ZERG_HATCHERY, INSIDE_COORDINATE, INSIDE_COORDINATE,
+                                                                 startBuild).getResourceKind());
+            Assertions.assertEquals(primaryOrder, drone.getPrimaryOrder());
+            Assertions.assertEquals(ScrUnitIds.NONE, drone.getBuildQueueUnitType(0));
+
+            player.setMinerals(RICH_AMOUNT);
+            player.setGas(RICH_AMOUNT);
+            game.setFrame(GameFrameScenario.createFrame(game, data));
+
+            Assertions.assertSame(ActionVerdict.ALLOWED,
+                                  construction.orderConstruction(request, drone, ScrUnits.ZERG_HATCHERY, INSIDE_COORDINATE, INSIDE_COORDINATE,
+                                                                 startBuild));
+            Assertions.assertEquals(ScrOrderIds.DRONE_START_BUILD, drone.getPrimaryOrder());
+            Assertions.assertSame(ScrUnits.ZERG_HATCHERY, construction.getConstructionType(drone));
         }
     }
 

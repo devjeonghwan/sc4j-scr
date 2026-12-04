@@ -375,25 +375,33 @@ public final class ClientSession implements AutoCloseable {
      */
     private final class ReplayRestarts implements ReplayRuntime.Restarts, ReplayPlayer.Listener {
         /**
-         * The runtime of the new game and its host timing, from their creation until the session moves to them.
+         * The runtime of the new game, its host timing, the view and presentation the session shows it with and the listener that submits its
+         * sounds, from their creation until the session moves to them.
          */
         private @Nullable ReplayRuntime restartedRuntime;
         private @Nullable HostTiming restartTiming;
+        private @Nullable ScrGameView restartView;
+        private @Nullable ScrPresentation restartPresentation;
+        private @Nullable ScrSoundEffectListener restartSoundEffectListener;
 
         /**
          * Creates a {@link ReplayRestarts} instance without a restart.
          */
         private ReplayRestarts() {
-            this.restartedRuntime = null;
-            this.restartTiming    = null;
+            this.restartedRuntime           = null;
+            this.restartTiming              = null;
+            this.restartView                = null;
+            this.restartPresentation        = null;
+            this.restartSoundEffectListener = null;
         }
 
         /**
          * Creates the runtime of a new game of the replay, set up as the host set up the runtime before it, without starting it: the seek back
          * starts it with its host clocks ({@link ReplayRuntime#setHostTickSource}) and moves the replay player to it.
          * <p>
-         * The new runtime has a host timing of its own and the vision of the game before it ({@link LocalVision#restartReplay}), and is set up
-         * as the replay's first runtime ({@link ClientSession#prepareRuntime}).
+         * The new runtime has a host timing of its own, the vision of the game before it ({@link LocalVision#restartReplay}), the view and
+         * presentation the session shows its game with once it moves to it, and a listener over them that submits its sounds from its startup
+         * phases on ({@link ClientSession#listenToSounds}), and is set up as the replay's first runtime ({@link ClientSession#prepareRuntime}).
          *
          * @return the created runtime
          * @throws IOException if a required installed resource or the source file cannot be read
@@ -402,11 +410,16 @@ public final class ClientSession implements AutoCloseable {
         public @NotNull ReplayRuntime createRuntime() throws IOException {
             HostTiming restartTiming = HostTiming.create(ClientSession.this.hostTickClock);
             ReplayRuntime restarted = ClientSession.this.createRuntime();
+            ScrGameView restartView = new ScrGameView(restarted.getGame());
+            ScrPresentation restartPresentation = new ScrPresentation(restarted.getGame());
 
             ClientSession.this.prepareRuntime(restarted, restartTiming, ClientSession.this.state.getLocalVision());
 
-            this.restartedRuntime = restarted;
-            this.restartTiming    = restartTiming;
+            this.restartedRuntime           = restarted;
+            this.restartTiming              = restartTiming;
+            this.restartView                = restartView;
+            this.restartPresentation        = restartPresentation;
+            this.restartSoundEffectListener = ClientSession.this.listenToSounds(restarted, restartView, restartPresentation);
 
             return restarted;
         }
@@ -426,15 +439,22 @@ public final class ClientSession implements AutoCloseable {
         public void onRestarted(@NotNull ReplayPlayer player, org.fogofwarlabs.sc4j.engine.game.@NotNull Game previousGame) {
             ReplayRuntime restarted = this.restartedRuntime;
             HostTiming restartTiming = this.restartTiming;
+            ScrGameView restartView = this.restartView;
+            ScrPresentation restartPresentation = this.restartPresentation;
+            ScrSoundEffectListener restartSoundEffectListener = this.restartSoundEffectListener;
 
-            if (restarted == null || restartTiming == null || restarted.getGame().getEngineGame() != player.getSimulation().getGame()) {
+            if (restarted == null || restartTiming == null || restartView == null || restartPresentation == null ||
+                restartSoundEffectListener == null || restarted.getGame().getEngineGame() != player.getSimulation().getGame()) {
                 throw Exceptions.newIllegalStateException("The replay restarted on a game whose runtime the session did not create.");
             }
 
-            this.restartedRuntime = null;
-            this.restartTiming    = null;
+            this.restartedRuntime           = null;
+            this.restartTiming              = null;
+            this.restartView                = null;
+            this.restartPresentation        = null;
+            this.restartSoundEffectListener = null;
 
-            ClientSession.this.moveToRestart(restarted, restartTiming, player);
+            ClientSession.this.moveToRestart(restarted, restartTiming, restartView, restartPresentation, restartSoundEffectListener, player);
         }
     }
 
@@ -2437,6 +2457,7 @@ public final class ClientSession implements AutoCloseable {
             this.prepareRuntime(this.runtime, this.hostTiming, previousVision);
 
             ReplayRestarts restarts = this.liveGame == null ? new ReplayRestarts() : null;
+            ScrSoundEffectListener soundEffectListener = this.listenToSounds(this.runtime, this.view, this.presentation);
 
             this.runtime.setRestarts(restarts);
             this.runtime.start(this.hostTiming.readElapsedTicks(), this.hostTiming.readHostTicks());
@@ -2456,7 +2477,7 @@ public final class ClientSession implements AutoCloseable {
             CommandRegistry<ScrCommandType<?>> commandTypes = this.runtime.getCommandTypes();
 
             if (player != null && commandTypes != null) {
-                this.followGame(player, commandTypes);
+                this.followGame(player, commandTypes, soundEffectListener);
 
                 if (restarts != null) {
                     player.addListener(restarts);
@@ -2595,34 +2616,51 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * Follows the game of the runtime's replay player: the engine game session over the player ({@link #createGameSession}), the tick effect
-     * journal of the player's simulation with the listener that submits the loops' sounds to it, and the session's own tick listener
-     * ({@link #onTick}); the sounds the startup phases raised play at once ({@link ScrSoundEffectListener#playHeld()}).
+     * Adds the listener that submits the sounds of a runtime's game to the tick effect journal of the runtime's simulation, before the start, so
+     * that it hears the startup phases: their sounds play at the session's first play step, before the sounds of the first loop.
      *
-     * @param player       the runtime's replay player
-     * @param commandTypes the native command types of the runtime's command dispatcher
+     * @param created      the created runtime, not started
+     * @param view         the view the session shows the runtime's game with
+     * @param presentation the presentation state the session shows the runtime's game with
+     * @return the added listener
      * @throws IllegalStateException if the session has no sound playback
      */
-    private void followGame(@NotNull ReplayPlayer player, @NotNull CommandRegistry<ScrCommandType<?>> commandTypes) {
+    private @NotNull ScrSoundEffectListener listenToSounds(@NotNull ReplayRuntime created, @NotNull ScrGameView view,
+                                                           @NotNull ScrPresentation presentation) {
         ClientSoundPlayback sounds = this.soundPlayback;
 
         if (sounds == null) {
             throw Exceptions.newIllegalStateException("The session's sound playback is created at the replay's start.");
         }
 
+        Game game = created.getGame();
+        Simulation simulation = created.getSimulation();
+        ScrSoundPlayer soundPlayer = new ScrSoundPlayer(game.getEngineGame().getContent().getDefinition(), sounds, view, presentation, this.camera);
+        ScrSoundEffectListener listener = new ScrSoundEffectListener(simulation.getEffects(), game.getInterfaceLink().getSoundEvents(), soundPlayer);
+
+        simulation.addTickListener(listener);
+
+        return listener;
+    }
+
+    /**
+     * Follows the game of the runtime's replay player: the engine game session over the player ({@link #createGameSession}), the tick effect
+     * journal of the player's simulation with the listener that submits the game's sounds to it ({@link #listenToSounds}), and the session's own
+     * tick listener ({@link #onTick}).
+     *
+     * @param player              the runtime's replay player
+     * @param commandTypes        the native command types of the runtime's command dispatcher
+     * @param soundEffectListener the listener that submits the sounds of the player's game, added before the game's start
+     */
+    private void followGame(@NotNull ReplayPlayer player, @NotNull CommandRegistry<ScrCommandType<?>> commandTypes,
+                            @NotNull ScrSoundEffectListener soundEffectListener) {
         Simulation simulation = player.getSimulation();
-        ScrSoundPlayer soundPlayer = new ScrSoundPlayer(this.state.getEngineGame().getContent().getDefinition(),
-                                                        sounds,
-                                                        this.view, this.presentation, this.camera);
 
         this.gameSession         = this.createGameSession(new FrameDriver(player), commandTypes);
         this.tickEffects         = simulation.getEffects();
-        this.soundEffectListener = new ScrSoundEffectListener(this.tickEffects, this.state.getInterfaceLink().getSoundEvents(), soundPlayer);
+        this.soundEffectListener = soundEffectListener;
 
-        simulation.addTickListener(this.soundEffectListener);
         simulation.addTickListener(this::onTick);
-
-        this.soundEffectListener.playHeld();
     }
 
     /**
@@ -3272,14 +3310,21 @@ public final class ClientSession implements AutoCloseable {
     /**
      * Moves the session to the runtime of the new game that a seek back restarted the replay player on ({@link ReplayRestarts}), as a restarted
      * replay starts: unpaused, without the selected placement, the minimap pings and the failure of the game before, with the game session,
-     * the tick effects and the sound listener over the player's new simulation, and at the speed setting and factor the viewer played at.
+     * the view and presentation created with the runtime, the tick effects and the sound listener over the player's new simulation, and at the
+     * speed setting and factor the viewer played at.
      *
-     * @param restarted the runtime of the new game, started
-     * @param timing    the host timing of the new game
-     * @param player    the replay player, which runs the new game
+     * @param restarted           the runtime of the new game, started
+     * @param timing              the host timing of the new game
+     * @param view                the view the session shows the new game with
+     * @param presentation        the presentation state the session shows the new game with
+     * @param soundEffectListener the listener that submits the sounds of the new game, added before its start
+     * @param player              the replay player, which runs the new game
      * @throws IllegalStateException if the new game's startup is incomplete
      */
-    private void moveToRestart(@NotNull ReplayRuntime restarted, @NotNull HostTiming timing, @NotNull ReplayPlayer player) {
+    private void moveToRestart(@NotNull ReplayRuntime restarted, @NotNull HostTiming timing,
+                               @NotNull ScrGameView view, @NotNull ScrPresentation presentation,
+                               @NotNull ScrSoundEffectListener soundEffectListener,
+                               @NotNull ReplayPlayer player) {
         GameSpeed previousTiming = this.requireRuntime().getFrameTiming();
         CommandRegistry<ScrCommandType<?>> commandTypes = restarted.getCommandTypes();
 
@@ -3293,8 +3338,8 @@ public final class ClientSession implements AutoCloseable {
         this.runtime    = restarted;
         this.hostTiming = timing;
 
-        this.useGame(restarted.getGame());
-        this.followGame(player, commandTypes);
+        this.useGame(restarted.getGame(), view, presentation);
+        this.followGame(player, commandTypes, soundEffectListener);
 
         // The restart configures the viewer's speed setting first, as a start does, then the setting and factor it played at.
         this.configureViewerSpeed(restarted);
@@ -3321,9 +3366,20 @@ public final class ClientSession implements AutoCloseable {
      * @param game the game
      */
     private void useGame(@NotNull Game game) {
+        this.useGame(game, new ScrGameView(game), new ScrPresentation(game));
+    }
+
+    /**
+     * Makes a game the session's game state, with a view and presentation over it.
+     *
+     * @param game         the game
+     * @param view         the view over the game
+     * @param presentation the presentation state of the game
+     */
+    private void useGame(@NotNull Game game, @NotNull ScrGameView view, @NotNull ScrPresentation presentation) {
         this.state        = game;
-        this.view         = new ScrGameView(game);
-        this.presentation = new ScrPresentation(game);
+        this.view         = view;
+        this.presentation = presentation;
     }
 
     /**

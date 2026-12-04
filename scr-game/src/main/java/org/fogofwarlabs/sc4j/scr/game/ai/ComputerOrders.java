@@ -347,12 +347,13 @@ public final class ComputerOrders {
      * @throws UnsupportedOperationException if the order is unrepresented or the order pool is not initialized
      */
     void assignOrder(@NotNull Unit unit, @NotNull OrderType orderType, int instructionLimit) {
-        this.game.getOrders().assignOrder(unit, orderType, this.orderTarget.setNone(), instructionLimit);
+        this.game.getOrders().assignOrder(unit, orderType, this.orderTarget.setNone(), false, instructionLimit);
     }
 
     /**
      * Gives a unit an order a computer routine chose through the order system: the order replaces the unit's orders, unchecked
-     * ({@link ScrOrderSystem#assignOrder(Unit, OrderType, OrderTarget, int)}), with no target type and the instruction limit of the routine.
+     * ({@link ScrOrderSystem#assignOrder(Unit, OrderType, OrderTarget, boolean, int)}), with no target type and the instruction limit of the
+     * routine.
      *
      * @param unit             the unit
      * @param orderType        the order type
@@ -363,8 +364,9 @@ public final class ComputerOrders {
      * @throws IllegalStateException         if the target unit has no sprite
      * @throws UnsupportedOperationException if the order is unrepresented or the order pool is not initialized
      */
-    void assignOrder(@NotNull Unit unit, @NotNull OrderType orderType, @Nullable Unit targetUnit, int positionX, int positionY, int instructionLimit) {
-        this.game.getOrders().assignOrder(unit, orderType, this.orderTarget.set(positionX, positionY, targetUnit), instructionLimit);
+    void assignOrder(@NotNull Unit unit, @NotNull OrderType orderType, @Nullable Unit targetUnit, int positionX, int positionY,
+                     int instructionLimit) {
+        this.game.getOrders().assignOrder(unit, orderType, this.orderTarget.set(positionX, positionY, targetUnit), false, instructionLimit);
     }
 
     /**
@@ -551,7 +553,8 @@ public final class ComputerOrders {
 
     /**
      * Unburrows a burrowed unit to attack: a burrowed Lurker with an order target stays; otherwise the unit unburrows
-     * and, with an empty queue, queues the Computer AI order.
+     * and, with an empty queue, queues the Computer AI order through the order system's trusted queued path
+     * ({@link ScrOrderSystem#assignOrder(Unit, OrderType, OrderTarget, boolean, int)}).
      *
      * @param unit             the unit
      * @param instructionLimit the iscript budget for issued orders
@@ -576,7 +579,7 @@ public final class ComputerOrders {
         }
 
         if (unit.getFirstOrder() == null) {
-            this.game.getOrders().issue(unit, ScrOrderIds.COMPUTER_AI, null, 0, 0, ScrUnitIds.NONE, true, instructionLimit);
+            this.game.getOrders().assignOrder(unit, ScrOrders.COMPUTER_AI, this.orderTarget.setNone(), true, instructionLimit);
         }
     }
 

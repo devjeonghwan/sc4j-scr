@@ -359,10 +359,12 @@ public final class ScrOrderSystem implements OrderSystem {
      * Gives a unit an order after checking it ({@link #checkOrder}): the order replaces the unit's orders and becomes current, or with
      * {@code queued} is appended after them. A preview request ({@link ActionRequest#isPreview()}) is only checked and changes nothing.
      * <p>
-     * The SC:R form is {@link #issue(Unit, int, Unit, int, int, int, boolean, int)} with the {@code orders.dat} entry of the type and the unit type
-     * operand of the target as the target unit type, with the instruction limit of the current frame. A queued order that would be appended to a
-     * full queue or order pool ({@link #isQueueFull}) shows its native status text and gives no order; a preview of it answers
-     * {@link ActionVerdict#QUEUE_FULL} and shows nothing.
+     * After the check, the order is given as the game's rules give theirs
+     * ({@link #assignOrder(org.fogofwarlabs.sc4j.engine.entity.Unit, OrderType, OrderTarget, boolean)}): the SC:R form
+     * {@link #issue(Unit, int, Unit, int, int, int, boolean, int)} with the {@code orders.dat} entry of the type and the unit type operand of the
+     * target as the target unit type, with the instruction limit of the current frame. A queued order that would be appended to a full queue or
+     * order pool ({@link #isQueueFull}) shows its native status text and gives no order; a preview answers as {@link #checkAssignment}, for that
+     * order {@link ActionVerdict#QUEUE_FULL}, and shows nothing.
      *
      * @param request   the request of the order
      * @param unit      the unit
@@ -371,7 +373,8 @@ public final class ScrOrderSystem implements OrderSystem {
      * @param queued    whether the order is appended after the unit's orders instead of replacing them
      * @return {@link ActionVerdict#ALLOWED} if the order was given (or would be, for a preview), {@link ActionVerdict#QUEUE_FULL} if no queued
      *         order is left, else why not
-     * @throws IllegalArgumentException      if a unit is not an SC:R unit or the operand is not registered in the game content
+     * @throws IllegalArgumentException      if a unit is not an SC:R unit, the operand is not registered in the game content or, for a queued
+     *                                       order, the primary order of the unit is not a valid order
      * @throws IllegalStateException         if the system is not attached or the target unit has no sprite
      * @throws NullPointerException          if the world was built without game data
      * @throws UnsupportedOperationException if the order is unrepresented, the order pool is not initialized or no frame runs
@@ -379,27 +382,17 @@ public final class ScrOrderSystem implements OrderSystem {
     @Override
     public @NotNull ActionVerdict issue(@NotNull ActionRequest request, org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit,
                                        @NotNull OrderType orderType, @NotNull OrderTarget target, boolean queued) {
-        Game attached = this.requireGame();
         ActionVerdict verdict = this.checkOrder(request, unit, orderType, target, queued);
 
         if (verdict != ActionVerdict.ALLOWED) {
             return verdict;
         }
 
-        Unit scrUnit = Unit.of(unit);
-        int orderId = this.toOrderId(orderType);
-        boolean full = queued && this.isQueueFull(scrUnit, orderId);
-
         if (request.isPreview()) {
-            return full ? ActionVerdict.QUEUE_FULL : ActionVerdict.ALLOWED;
+            return this.checkAssignment(unit, orderType, target, queued);
         }
 
-        OrderPool.Order last = scrUnit.getLastOrder();
-
-        this.issue(scrUnit, orderId, toUnit(target), target.getX(), target.getY(), this.toTargetUnitType(target), queued,
-                   attached.requireFrame().getInstructionLimit());
-
-        return full && scrUnit.getLastOrder() == last ? ActionVerdict.QUEUE_FULL : ActionVerdict.ALLOWED;
+        return this.assignOrder(unit, orderType, target, queued);
     }
 
     /**
@@ -452,46 +445,89 @@ public final class ScrOrderSystem implements OrderSystem {
     }
 
     /**
-     * Replaces a unit's orders with an order the game's rules chose, without checking it: a behavior or a system moves a unit to its next order
-     * through it (a worker that returns its load, a fighter that attacks what came near, a new unit that goes to its rally point, an order of a
-     * computer player's script).
+     * Checks whether a unit would take an order the game's rules chose now
+     * ({@link #assignOrder(org.fogofwarlabs.sc4j.engine.entity.Unit, OrderType, OrderTarget, boolean)}), without giving it and without the
+     * validator: what a preview on the trusted path of the player actions answers
+     * ({@link PlayerActions#assignOrder(ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit, OrderType, OrderTarget, boolean)}).
      * <p>
-     * The SC:R form is {@link #assignOrder(Unit, OrderType, OrderTarget, int)} with the instruction limit of the current frame.
+     * The SC:R rule is the one of a preview of
+     * {@link #issue(ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit, OrderType, OrderTarget, boolean)} after its check: a queued order
+     * that would be appended to a full queue or order pool ({@link #isQueueFull}) gives no order; every other order is taken.
      *
      * @param unit      the unit
      * @param orderType the order type
      * @param target    what the order is aimed at, with its operand
-     * @throws IllegalArgumentException      if a unit is not an SC:R unit or the operand is not registered in the game content
+     * @param queued    whether the order would be appended after the unit's orders instead of replacing them
+     * @return {@link ActionVerdict#ALLOWED} if the unit would take the order, {@link ActionVerdict#QUEUE_FULL} if no queued order is left
+     * @throws IllegalArgumentException      if the unit is not an SC:R unit, the order type is not registered in the game content or the primary
+     *                                       order of the unit is not a valid order
+     * @throws IllegalStateException         if the system is not attached
+     * @throws NullPointerException          if the world was built without game data
+     * @throws UnsupportedOperationException if the order pool is not initialized
+     */
+    @Override
+    public @NotNull ActionVerdict checkAssignment(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit, @NotNull OrderType orderType,
+                                                  @NotNull OrderTarget target, boolean queued) {
+        return queued && this.isQueueFull(Unit.of(unit), this.toOrderId(orderType)) ? ActionVerdict.QUEUE_FULL : ActionVerdict.ALLOWED;
+    }
+
+    /**
+     * Gives a unit an order the game's rules chose, without checking it: the order replaces the unit's orders and becomes current, or with
+     * {@code queued} is appended after them by the system's queue rules. A behavior or a system moves a unit to its next order through it, and a
+     * computer player gives or queues an order its rules chose through the trusted path of the player actions
+     * ({@link PlayerActions#assignOrder(ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit, OrderType, OrderTarget, boolean)}).
+     * <p>
+     * The SC:R form is {@link #assignOrder(Unit, OrderType, OrderTarget, boolean, int)} with the instruction limit of the current frame.
+     *
+     * @param unit      the unit
+     * @param orderType the order type
+     * @param target    what the order is aimed at, with its operand
+     * @param queued    whether the order is appended after the unit's orders instead of replacing them
+     * @return {@link ActionVerdict#ALLOWED} if the unit took the order, {@link ActionVerdict#QUEUE_FULL} if no queued order is left
+     * @throws IllegalArgumentException      if a unit is not an SC:R unit, the operand is not registered in the game content or, for a queued
+     *                                       order, the primary order of the unit is not a valid order
      * @throws IllegalStateException         if the system is not attached or the target unit has no sprite
      * @throws NullPointerException          if the world was built without game data
      * @throws UnsupportedOperationException if the order is unrepresented, the order pool is not initialized or no frame runs
      */
     @Override
-    public void assignOrder(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit, @NotNull OrderType orderType, @NotNull OrderTarget target) {
+    public @NotNull ActionVerdict assignOrder(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit, @NotNull OrderType orderType,
+                                              @NotNull OrderTarget target, boolean queued) {
         Game attached = this.requireGame();
 
-        this.assignOrder(Unit.of(unit), orderType, target, attached.requireFrame().getInstructionLimit());
+        return this.assignOrder(Unit.of(unit), orderType, target, queued, attached.requireFrame().getInstructionLimit());
     }
 
     /**
-     * Replaces a unit's orders with an order the game's rules chose, without checking it ({@link OrderSystem#assignOrder}), with the instruction
-     * limit of the routine that chose it: a computer player's routine passes the limit it runs with.
+     * Gives a unit an order the game's rules chose, without checking it
+     * ({@link OrderSystem#assignOrder(org.fogofwarlabs.sc4j.engine.entity.Unit, OrderType, OrderTarget, boolean)}), with the instruction limit of
+     * the routine that chose it: a computer player's routine passes the limit it runs with.
      * <p>
-     * It is {@link #issue(Unit, int, Unit, int, int, int, boolean, int)} with the {@code orders.dat} entry of the type, the unit type operand of the
-     * target as the target unit type and no queueing.
+     * It is the native queued or replacing issue {@link #issue(Unit, int, Unit, int, int, int, boolean, int)} with the {@code orders.dat} entry of
+     * the type and the unit type operand of the target as the target unit type. A queued order that would be appended to a full queue or order
+     * pool ({@link #isQueueFull}) shows its native status text and gives no order.
      *
      * @param unit             the unit
      * @param orderType        the order type
      * @param target           what the order is aimed at, with its operand
+     * @param queued           whether the order is appended after the unit's orders instead of replacing them
      * @param instructionLimit the script limit for cleanup animations
-     * @throws IllegalArgumentException      if the operand is not registered in the game content
+     * @return {@link ActionVerdict#ALLOWED} if the unit took the order, {@link ActionVerdict#QUEUE_FULL} if no queued order is left
+     * @throws IllegalArgumentException      if the operand is not registered in the game content or, for a queued order, the primary order of
+     *                                       the unit is not a valid order
      * @throws IllegalStateException         if the system is not attached or the target unit has no sprite
      * @throws NullPointerException          if the world was built without game data
      * @throws UnsupportedOperationException if the order is unrepresented or the order pool is not initialized
      */
-    public void assignOrder(@NotNull Unit unit, @NotNull OrderType orderType, @NotNull OrderTarget target, int instructionLimit) {
-        this.issue(unit, this.toOrderId(orderType), toUnit(target), target.getX(), target.getY(), this.toTargetUnitType(target), false,
-                   instructionLimit);
+    public @NotNull ActionVerdict assignOrder(@NotNull Unit unit, @NotNull OrderType orderType, @NotNull OrderTarget target,
+                                              boolean queued, int instructionLimit) {
+        int orderId = this.toOrderId(orderType);
+        boolean full = queued && this.isQueueFull(unit, orderId);
+        OrderPool.Order last = unit.getLastOrder();
+
+        this.issue(unit, orderId, toUnit(target), target.getX(), target.getY(), this.toTargetUnitType(target), queued, instructionLimit);
+
+        return full && unit.getLastOrder() == last ? ActionVerdict.QUEUE_FULL : ActionVerdict.ALLOWED;
     }
 
     /**

@@ -1,10 +1,12 @@
 package org.fogofwarlabs.sc4j.scr.game.order;
 
 import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
+import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandIds;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.SelectionRequest;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
@@ -14,6 +16,7 @@ import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.presentation.CommandErrorEvents;
 import org.fogofwarlabs.sc4j.scr.game.production.PlacementResult;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
+import org.fogofwarlabs.sc4j.scr.game.replay.ScrCommandType;
 import org.fogofwarlabs.sc4j.scr.game.resource.CarryingFlags;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
@@ -1030,6 +1033,7 @@ final class UnitCommandsTest {
         ReplayRuntime runtime = RunningGameScenario.start(gameData);
         Game game = runtime.getGame();
         UnitPool pool = game.getUnitSystem().requireUnitPool();
+        CommandRegistry<ScrCommandType<?>> commandTypes = runtime.getCommandTypes();
         Unit scv = null;
 
         for (int index = pool.getFirstOwnerIndex(RunningGameScenario.HUMAN); index != 0 && scv == null; index = pool.getNextOwnerIndex(index)) {
@@ -1041,11 +1045,13 @@ final class UnitCommandsTest {
         }
 
         Assertions.assertNotNull(scv);
+        Assertions.assertNotNull(commandTypes);
 
         Unit builder = scv;
         ScrUnitTypeView units = game.requireGameData().getUnitTypes();
         CommandErrorEvents events = game.getInterfaceLink().getCommandErrorEvents();
-        ActionRequest request = requestOf(game, RunningGameScenario.HUMAN);
+        ActionRequest request = ActionRequest.ofCommand(game.getEngineGame().getPlayer(RunningGameScenario.HUMAN),
+                                                        commandTypes.get(ReplayCommandIds.BUILD));
         int depotX = BUILD_TILE_X * TerrainTileset.TILE_SIZE + units.getPlacementWidth(ScrUnitIds.TERRAN_SUPPLY_DEPOT) / CENTER_DIVISOR;
         int depotY = BUILD_TILE_Y * TerrainTileset.TILE_SIZE + units.getPlacementHeight(ScrUnitIds.TERRAN_SUPPLY_DEPOT) / CENTER_DIVISOR;
         int primaryOrder = builder.getPrimaryOrder();
@@ -1070,7 +1076,6 @@ final class UnitCommandsTest {
                                                  INSTRUCTION_LIMIT));
             Assertions.assertEquals(primaryOrder, builder.getPrimaryOrder(), "a footprint that leaves the map gives no order");
             Assertions.assertEquals(PlacementResult.getMessageId(PlacementResult.OFF_MAP), events.get(0).getTextIdentifier());
-            Assertions.assertFalse(commands.isConstructing(request));
 
             Assertions.assertTrue(commands.build(request, ScrOrderIds.PLACE_BUILDING, ScrUnitIds.TERRAN_SUPPLY_DEPOT, BUILD_TILE_X, BUILD_TILE_Y,
                                                  INSTRUCTION_LIMIT));
@@ -1085,7 +1090,6 @@ final class UnitCommandsTest {
             Assertions.assertEquals(ScrUnitIds.TERRAN_SUPPLY_DEPOT, UnitQueries.getQueuedType(builder));
             Assertions.assertEquals(BUILD_MINERALS, game.getPlayerTable().requirePlayer(RunningGameScenario.HUMAN).getMinerals(),
                                     "the cost is spent when the building is placed");
-            Assertions.assertFalse(commands.isConstructing(request));
         });
     }
 }

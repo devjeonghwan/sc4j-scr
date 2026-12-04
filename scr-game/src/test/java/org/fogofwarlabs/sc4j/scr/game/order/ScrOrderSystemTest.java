@@ -53,8 +53,8 @@ import java.util.List;
 
 /**
  * Checks initial order assignment, subunit inheritance, queued target activation, the order pool capacity tests, untargeted order activation
- * for living units and units whose death has been requested, the preview of an order on the engine order path and a group order without a
- * selection command.
+ * for living units and units whose death has been requested, the preview of an order on the engine order path, the check and the append of a
+ * queued order on the trusted order path and a group order without a selection command.
  */
 @RequiresInstallation
 final class ScrOrderSystemTest {
@@ -122,8 +122,9 @@ final class ScrOrderSystemTest {
      */
     private static final int NEARLY_FULL_RESERVE_DIVISOR = 10;
     /**
-     * The {@code stat_txt} id of the exhausted-order-pool text.
+     * The {@code stat_txt} ids of the full-queue text and of the exhausted-order-pool text.
      */
+    private static final int TEXT_QUEUE_FULL = 0x367;
     private static final int TEXT_ORDER_POOL_FULL = 0x369;
 
     /**
@@ -818,6 +819,75 @@ final class ScrOrderSystemTest {
         Assertions.assertSame(ActionVerdict.QUEUE_FULL, orders.issue(preview, defiler, move, point, true));
         Assertions.assertSame(ActionVerdict.ALLOWED, orders.issue(preview, defiler, move, point, false));
         Assertions.assertNull(defiler.getFirstOrder());
+    }
+
+    @Test
+    void check_assignment_should_answer_a_full_queue_for_a_queued_order_that_would_be_appended() {
+        Game game = TwoUnitGameScenario.createGame(gameData, ScrUnitIds.ZERG_DEFILER, ScrUnitIds.ZERG_ZERGLING);
+        Unit defiler = game.getUnitSystem().requireUnitPool().getUnit(TwoUnitGameScenario.CASTER_INDEX);
+        OrderSystem orders = game.getEngineGame().getSystem(OrderSystem.KEY);
+        OrderType move = ScrOrders.get(ScrOrderIds.MOVE);
+        OrderTarget point = OrderTarget.ofPoint(PREVIEW_TARGET_COORDINATE, PREVIEW_TARGET_COORDINATE);
+
+        Assertions.assertSame(ActionVerdict.ALLOWED, orders.checkAssignment(defiler, move, point, true));
+
+        defiler.setHighlightedOrderCount(GameRulesVersion.HIGHLIGHTED_ORDER_CAPACITY);
+
+        // A queued order replaces the orders of a unit in Player Guard, so a full queue does not refuse it.
+        Assertions.assertSame(ActionVerdict.ALLOWED, orders.checkAssignment(defiler, move, point, true));
+
+        defiler.setPrimaryOrder(ScrOrderIds.MOVE);
+
+        Assertions.assertSame(ActionVerdict.QUEUE_FULL, orders.checkAssignment(defiler, move, point, true));
+        Assertions.assertSame(ActionVerdict.ALLOWED, orders.checkAssignment(defiler, move, point, false));
+        Assertions.assertEquals(ScrOrderIds.MOVE, defiler.getPrimaryOrder());
+        Assertions.assertNull(defiler.getFirstOrder());
+    }
+
+    @Test
+    void assign_order_should_append_a_queued_order_after_the_orders_of_the_unit_until_the_queue_is_full() throws IOException {
+        ReplayRuntime liveRuntime = startLiveGame();
+
+        RunningGameScenario.runInCommandDispatch(liveRuntime, () -> {
+            Game game = liveRuntime.getGame();
+            Unit marine = RunningGameScenario.createUnit(game, ScrUnitIds.TERRAN_MARINE, UNIT_POSITION_X, UNIT_POSITION_Y, RunningGameScenario.HUMAN);
+            PlayerActions actions = game.getEngineGame().getPlayerActions();
+            ActionRequest request = ActionRequest.of(game.getEngineGame().getPlayer(RunningGameScenario.HUMAN));
+            CommandErrorEvents errors = game.getInterfaceLink().getCommandErrorEvents();
+            OrderType move = ScrOrders.get(ScrOrderIds.MOVE);
+            OrderTarget point = OrderTarget.ofPoint(MOVE_TARGET_X, MOVE_TARGET_Y);
+            OrderTarget queuedPoint = OrderTarget.ofPoint(QUEUED_TARGET_X, MOVE_TARGET_Y);
+
+            Assertions.assertSame(ActionVerdict.ALLOWED, actions.assignOrder(request, marine, move, point));
+            Assertions.assertEquals(MOVE_ORDER, marine.getPrimaryOrder());
+            Assertions.assertNull(marine.getFirstOrder());
+
+            Assertions.assertSame(ActionVerdict.ALLOWED, actions.assignOrder(request, marine, move, queuedPoint, true));
+
+            Order queued = marine.getLastOrder();
+
+            Assertions.assertNotNull(queued);
+            Assertions.assertEquals(MOVE_ORDER, queued.getOrderId());
+            Assertions.assertEquals(QUEUED_TARGET_X, queued.getTargetX());
+            Assertions.assertEquals(MOVE_TARGET_Y, queued.getTargetY());
+            Assertions.assertEquals(MOVE_ORDER, marine.getPrimaryOrder());
+            Assertions.assertEquals(MOVE_TARGET_X, marine.getOrderTargetX(), "the current order stays");
+
+            marine.setHighlightedOrderCount(GameRulesVersion.HIGHLIGHTED_ORDER_CAPACITY);
+
+            int errorCount = errors.getCount();
+
+            // A preview answers what the execution gives and shows no text.
+            Assertions.assertSame(ActionVerdict.QUEUE_FULL, actions.assignOrder(request.getPreview(), marine, move, queuedPoint, true));
+            Assertions.assertSame(ActionVerdict.ALLOWED, actions.assignOrder(request.getPreview(), marine, move, queuedPoint, false));
+            Assertions.assertSame(queued, marine.getLastOrder());
+            Assertions.assertEquals(errorCount, errors.getCount());
+
+            Assertions.assertSame(ActionVerdict.QUEUE_FULL, actions.assignOrder(request, marine, move, queuedPoint, true));
+            Assertions.assertSame(queued, marine.getLastOrder());
+            Assertions.assertEquals(errorCount + 1, errors.getCount());
+            Assertions.assertEquals(TEXT_QUEUE_FULL, errors.get(errorCount).getTextIdentifier());
+        });
     }
 
     @Test

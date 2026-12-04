@@ -4,18 +4,19 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost;
+import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.production.ConstructionSystem;
 import org.fogofwarlabs.sc4j.engine.production.PlacementRules;
 import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
 import org.fogofwarlabs.sc4j.scr.content.ScrCapacityKinds;
+import org.fogofwarlabs.sc4j.scr.content.ScrNativeIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrResources;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTypeFlags;
-import org.fogofwarlabs.sc4j.scr.game.order.UnitCommands;
 import org.fogofwarlabs.sc4j.scr.game.order.UnitOrderEligibility;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
@@ -396,38 +397,54 @@ public final class ScrConstructionSystem implements ConstructionSystem {
      * building; the cost is spent when the building is placed. A preview request ({@link ActionRequest#isPreview()}) is only checked and changes
      * nothing.
      * <p>
-     * The site is checked too, as the native build command checks it, and the order is the native placement of the unit's order on the snapped
-     * footprint, for an add-on on the footprint of the unit's type at the add-on's offset ({@link UnitConstruction#place}), with the instruction
-     * limit of the current frame. The native rules are the same for every request.
+     * The build order is the order the request asks for, or without one the order the system chooses: a game whose commands build by different
+     * orders passes each command's order with its request, and the system gives the worker that order or refuses it.
      * <p>
-     * The request of the native build command that orders its construction now ({@link UnitCommands#isConstructing}) gets the construction in the
-     * command's form ({@link #orderConstruction(Unit, int, int, int, int, int)}) with the command's order and instruction limit, without the
-     * checks of the worker: the command tested the worker with its order. Such a request is never a preview.
+     * Without a requested order, the worker and the site are checked as the native build command checks them, and the order is the native
+     * placement of the unit's own build order on the snapped footprint, for an add-on on the footprint of the unit's type at the add-on's offset
+     * ({@link UnitConstruction#place}), with the instruction limit of the current frame. A request without command may ask only for the unit's
+     * own build order, which takes this path; any other order is refused ({@link ActionVerdict#UNSUPPORTED}) and nothing changes. A preview of a
+     * command's request gets these checks whatever order it asks for.
+     * <p>
+     * The requested order of an executing request that a command carries is the order of a native build command, which tested the worker with it
+     * ({@link UnitOrderEligibility#canPlace}): the construction is given in the command's form
+     * ({@link #orderConstruction(Unit, int, int, int, int, int)}) with that order and the instruction limit of the current frame, without the
+     * checks of the worker.
      *
-     * @param request the request of the order: the issuing player, the command that carries it and whether it is a preview
-     * @param worker  the worker
-     * @param type    the building type
-     * @param x       the x coordinate of the site's center
-     * @param y       the y coordinate of the site's center
+     * @param request   the request of the order: the issuing player, the command that carries it and whether it is a preview
+     * @param worker    the worker
+     * @param type      the building type
+     * @param x         the x coordinate of the site's center
+     * @param y         the y coordinate of the site's center
+     * @param orderType the order the request asks the worker to construct with, or {@code null} for the order the system chooses
      * @return {@link ActionVerdict#ALLOWED} if the worker got the order (or would get it, for a preview), else why not, and nothing changed
-     * @throws IllegalArgumentException      if the worker is not an SC:R unit or the type is not a unit type of the game
+     * @throws IllegalArgumentException      if the worker is not an SC:R unit, the type is not a unit type of the game or the order type is not
+     *                                       registered in the game content
      * @throws IllegalStateException         if the system is not attached
      * @throws NullPointerException          if the world was built without game data
-     * @throws UnsupportedOperationException if no frame runs or the build command's order is not a construction order
+     * @throws UnsupportedOperationException if no frame runs or the requested order of a command's request is not a construction order
      */
     @Override
     public @NotNull ActionVerdict orderConstruction(@NotNull ActionRequest request, org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit worker,
-                                                    @NotNull UnitType type, int x, int y) {
+                                                    @NotNull UnitType type, int x, int y, @Nullable OrderType orderType) {
         Game attached = this.requireGame();
-        UnitCommands commands = attached.getUnitCommands();
         Unit unit = Unit.of(worker);
         int unitType = this.toUnitType(type);
         ScrUnitTypeView units = this.getUnitTypes();
         int tileX = ScrPlacementRules.toFootprintTile(x, units.getPlacementWidth(unitType));
         int tileY = ScrPlacementRules.toFootprintTile(y, units.getPlacementHeight(unitType));
+        boolean command = request.findCommand() != null;
 
-        if (commands.isConstructing(request)) {
-            return this.orderConstruction(unit, commands.getConstructionOrder(), unitType, tileX, tileY, commands.getConstructionInstructionLimit());
+        if (orderType != null && command && !request.isPreview()) {
+            int orderId = ScrNativeIds.toNative(attached.getEngineGame().getContent().getDefinition(), orderType);
+
+            return this.orderConstruction(unit, orderId, unitType, tileX, tileY, attached.requireFrame().getInstructionLimit());
+        }
+
+        int order = this.getPlacingOrder(unit, unitType);
+
+        if (orderType != null && !command && ScrNativeIds.toNative(attached.getEngineGame().getContent().getDefinition(), orderType) != order) {
+            return ActionVerdict.UNSUPPORTED;
         }
 
         ActionVerdict verdict = this.checkConstruction(worker, type, x, y);
@@ -439,7 +456,7 @@ public final class ScrConstructionSystem implements ConstructionSystem {
         int positionX = this.toOrderPositionX(unit, unitType, tileX);
         int positionY = this.toOrderPositionY(unit, unitType, tileY);
         boolean placed = attached.getUnitConstruction().place(unit,
-                                                              this.getPlacingOrder(unit, unitType),
+                                                              order,
                                                               unitType,
                                                               positionX, positionY,
                                                               attached.requireFrame().getInstructionLimit());
@@ -449,9 +466,9 @@ public final class ScrConstructionSystem implements ConstructionSystem {
 
     /**
      * Orders a worker to construct a building type at a site in the form of the native build command, after the command tested the worker with
-     * the command's order ({@link UnitOrderEligibility#canPlace}): the running build command's request
-     * ({@link #orderConstruction(ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit, UnitType, int, int)}) and a build command that the
-     * engine cannot order, for a type without engine type, take this form.
+     * the command's order ({@link UnitOrderEligibility#canPlace}): the construction of a command's request with the command's order
+     * ({@link #orderConstruction(ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit, UnitType, int, int, OrderType)}) and a build command
+     * that the engine cannot order, for a type without engine type, take this form.
      * <p>
      * The site is checked as {@link #checkConstruction(org.fogofwarlabs.sc4j.engine.entity.Unit, UnitType, int, int)} checks it, and the first
      * failing placement code shows its text on the status line of the worker's owner. Then the native placement gives the worker the command's

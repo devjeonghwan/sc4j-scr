@@ -4,9 +4,9 @@ import org.fogofwarlabs.sc4j.engine.client.audio.*;
 import org.fogofwarlabs.sc4j.engine.client.lwjgl.LwjglPlatform;
 import org.fogofwarlabs.sc4j.engine.client.video.VideoDecoder;
 import org.fogofwarlabs.sc4j.engine.resource.audio.SoundClip;
-import org.fogofwarlabs.sc4j.engine.session.ReplayPlayer;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.simulation.TickEffects;
+import org.fogofwarlabs.sc4j.engine.simulation.TickListener;
 import org.fogofwarlabs.sc4j.scr.client.world.ClientCamera;
 import org.fogofwarlabs.sc4j.scr.client.world.ScrGameView;
 import org.fogofwarlabs.sc4j.scr.client.world.ScrPresentation;
@@ -46,6 +46,7 @@ import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.function.BooleanSupplier;
@@ -54,9 +55,10 @@ import java.util.stream.Stream;
 /**
  * Verifies that the sounds of a Stim Pack command, a single-unit Unload command and an Unload All order in a headless
  * live single-player game survive the frame increment of their game loop and reach the client's playback layer through
- * the tick effect journal ({@link ScrSoundEffectListener}, {@link ClientSoundPlayback#playEvent}), and that the playback's
- * decisions for replays on a silent device on a simulated clock (which sound plays on which channel at which gain and
- * position, which channel stops) match their recorded traces.
+ * the tick effect journal ({@link ScrSoundEffectListener}, {@link ClientSoundPlayback#playEvent}), that the sounds of the
+ * startup phases play at the first play step before the sounds of the first loop, and that the playback's decisions for
+ * replays on a silent device on a simulated clock (which sound plays on which channel at which gain and position, which
+ * channel stops) match their recorded traces.
  */
 @RequiresInstallation
 final class ClientSoundPlaybackTest {
@@ -106,6 +108,13 @@ final class ClientSoundPlaybackTest {
      * Terran race offset {@code 1}.
      */
     private static final int TERRAN_TRANSPORT_UNLOAD_SOUND = 44;
+    /**
+     * The sounds raised after each setup tick and after the first game loop of a replay, which its start and first loop do not raise, and the
+     * slot index of their source unit.
+     */
+    private static final int SETUP_TICK_SOUND = FIRST_STIM_SOUND;
+    private static final int FIRST_LOOP_SOUND = TERRAN_TRANSPORT_UNLOAD_SOUND;
+    private static final int SOUND_SOURCE_INDEX = 1;
 
     /**
      * The game loop budgets of a command sound, a boarding, the pause after the unload and the Unload All order.
@@ -360,9 +369,10 @@ final class ClientSoundPlaybackTest {
     }
 
     /**
-     * Creates a sound effect listener for the audible loops of a runtime and adds it to the simulation of the runtime's replay player.
+     * Creates a sound effect listener for the audible loops of a runtime and adds it to the simulation of the runtime; added before the start,
+     * it hears the startup phases.
      *
-     * @param runtime  the started runtime
+     * @param runtime  the runtime
      * @param playback the playback that plays the sounds
      * @param camera   the camera used to resolve sound positions
      * @return the created listener
@@ -371,7 +381,7 @@ final class ClientSoundPlaybackTest {
                                                                   @NotNull ClientSoundPlayback playback,
                                                                   @NotNull ClientCamera camera) {
         Game game = runtime.getGame();
-        Simulation simulation = getSimulation(runtime);
+        Simulation simulation = runtime.getSimulation();
         ScrSoundPlayer soundPlayer = new ScrSoundPlayer(game.getEngineGame().getContent().getDefinition(),
                                                         playback,
                                                         new ScrGameView(game), new ScrPresentation(game), camera);
@@ -380,18 +390,6 @@ final class ClientSoundPlaybackTest {
         simulation.addTickListener(listener);
 
         return listener;
-    }
-
-    /**
-     * @param runtime the started runtime
-     * @return the simulation of the runtime's replay player
-     */
-    private static @NotNull Simulation getSimulation(@NotNull ReplayRuntime runtime) {
-        ReplayPlayer player = runtime.getPlayer();
-
-        Assertions.assertNotNull(player);
-
-        return player.getSimulation();
     }
 
     /**
@@ -475,7 +473,7 @@ final class ClientSoundPlaybackTest {
         try (AudioMixer mixer = new AudioMixer(device);
              ClientSoundPlayback playback = new ClientSoundPlayback(decoder, FixedVolume.createFullAudio(mixer, decoder))) {
             ScrSoundEffectListener listener = listenToSounds(runtime, playback, camera);
-            TickEffects effects = getSimulation(runtime).getEffects();
+            TickEffects effects = runtime.getSimulation().getEffects();
 
             playback.setObserver((soundId, sourceUnitType, positionX, positionY, volume, available) -> {
                 boolean known = soundId >= 0 && soundId < sounds.getCount();
@@ -551,6 +549,73 @@ final class ClientSoundPlaybackTest {
     }
 
     @Test
+    void setup_tick_sounds_play_at_the_first_play_step_before_the_sounds_of_the_first_loop() throws IOException {
+        ReplayFile replayFile = ReplayFile.parse(Files.readAllBytes(GameTestResources.getPath(GameTestResources.REPLAY_TERRAN_VS_COMPUTER)));
+        byte[] mapContents = replayFile.getMapData();
+
+        Assertions.assertNotNull(mapContents);
+
+        ChkFile map = ChkFile.parseTolerant(mapContents);
+
+        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath());
+             ClientSoundPlayback playback = new ClientSoundPlayback(new LwjglPlatform(VideoDecoder.NONE).getSoundDecoder(), null)) {
+            ReplayRuntime runtime = new ReplayRuntime(replayFile,
+                                                      map,
+                                                      gameData,
+                                                      RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
+                                                      RunningGameScenario.INSTRUCTION_LIMIT);
+            SoundEvents events = runtime.getGame().getInterfaceLink().getSoundEvents();
+            org.fogofwarlabs.sc4j.engine.entity.Unit source = new org.fogofwarlabs.sc4j.engine.entity.Unit(SOUND_SOURCE_INDEX);
+            int[] setupTicks = {0};
+            int[] loops = {0};
+            List<Integer> heard = new ArrayList<>();
+
+            // Raises one sound after each setup tick and one after the first loop, before the sound listener takes them.
+            runtime.getSimulation().addTickListener(new TickListener() {
+                @Override
+                public void onSetupTick(org.fogofwarlabs.sc4j.engine.game.@NotNull Game game) {
+                    setupTicks[0]++;
+                    events.add(SETUP_TICK_SOUND, source, 0, 0);
+                }
+
+                @Override
+                public void onTick(org.fogofwarlabs.sc4j.engine.game.@NotNull Game game, int tick) {
+                    if (loops[0]++ == 0) {
+                        events.add(FIRST_LOOP_SOUND, source, 0, 0);
+                    }
+                }
+            });
+
+            listenToSounds(runtime, playback, new ClientCamera(map.getWidth() * TILE_SIZE, map.getHeight() * TILE_SIZE));
+
+            // No audio in tests: the observer still sees every played event.
+            playback.setEnabled(false);
+            playback.setObserver((soundId, sourceUnitType, positionX, positionY, volume, available) -> {
+                if (soundId == SETUP_TICK_SOUND || soundId == FIRST_LOOP_SOUND) {
+                    heard.add(soundId);
+                }
+            });
+
+            runtime.start(0, TRACE_START_HOST_TICK);
+
+            Assertions.assertNull(runtime.getFailure());
+            Assertions.assertNotEquals(0, setupTicks[0], "the start ran setup ticks");
+            Assertions.assertEquals(List.of(), heard, "no sound plays inside the start");
+
+            Assertions.assertTrue(runtime.step(FRAME_DURATION, 0));
+            Assertions.assertEquals(1, loops[0], "one loop ran");
+
+            runtime.getSimulation().getEffects().play();
+
+            List<Integer> expected = new ArrayList<>(Collections.nCopies(setupTicks[0], SETUP_TICK_SOUND));
+
+            expected.add(FIRST_LOOP_SOUND);
+
+            Assertions.assertEquals(expected, heard, "each setup tick's sound plays once, before the sound of the first loop");
+        }
+    }
+
+    @Test
     void command_and_order_sounds_reach_playback_layer() throws IOException {
         Path mapPath;
 
@@ -583,7 +648,7 @@ final class ClientSoundPlaybackTest {
             ClientCamera camera = new ClientCamera(map.getWidth() * TILE_SIZE, map.getHeight() * TILE_SIZE);
 
             try (ClientSoundPlayback playback = new ClientSoundPlayback(new LwjglPlatform(VideoDecoder.NONE).getSoundDecoder(), null)) {
-                TickEffects effects = getSimulation(live).getEffects();
+                TickEffects effects = live.getSimulation().getEffects();
 
                 listenToSounds(live, playback, camera);
 

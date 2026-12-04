@@ -7,6 +7,7 @@ import org.fogofwarlabs.sc4j.engine.game.TickRate;
 import org.fogofwarlabs.sc4j.engine.session.ReplayPlayer;
 import org.fogofwarlabs.sc4j.engine.session.ReplayStart;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
+import org.fogofwarlabs.sc4j.engine.simulation.TickListener;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayHeader;
@@ -446,6 +447,11 @@ public final class ReplayRuntime {
     private final @NotNull GameData gameData;
     private final @NotNull ReplayInitialization initialization;
     private final @NotNull ReplayStartup startup;
+    /**
+     * The simulation of the runtime's game: the startup phases run as its setup ticks ({@link #start}), and a replay player runs the game loops
+     * as its ticks.
+     */
+    private final @NotNull Simulation simulation;
 
     private final int @NotNull [] viewport;
     private final int instructionLimit;
@@ -475,7 +481,6 @@ public final class ReplayRuntime {
     private boolean started;
     private @Nullable Exception failure;
 
-    private @Nullable Simulation simulation;
     private @Nullable ReplaySession session;
     private @Nullable ReplayPlayer player;
     /**
@@ -570,6 +575,7 @@ public final class ReplayRuntime {
         this.startup        = game == null
                               ? new ReplayStartup(replay, mapFile, gameData, initialization, viewportWidth, viewportHeight, instructionLimit)
                               : new ReplayStartup(replay, mapFile, gameData, initialization, game, instructionLimit);
+        this.simulation     = new Simulation(this.startup.getGame().getEngineGame());
 
         this.viewport         = new int[]{0, 0, viewportWidth, viewportHeight};
         this.instructionLimit = instructionLimit;
@@ -589,7 +595,6 @@ public final class ReplayRuntime {
         this.started = false;
         this.failure = null;
 
-        this.simulation      = null;
         this.session         = null;
         this.player          = null;
         this.playerRuntimes  = null;
@@ -647,6 +652,15 @@ public final class ReplayRuntime {
      */
     public @Nullable Exception getFailure() {
         return this.failure;
+    }
+
+    /**
+     * @return the simulation of the runtime's game: the startup phases run as its setup ticks ({@link #start}), and the runtime's replay player
+     *         ({@link #getPlayer()}) or the engine's replay player ({@link #createStart}) runs the game loops as its ticks; a tick listener added
+     *         before the start hears the startup phases ({@link TickListener#onSetupTick})
+     */
+    public @NotNull Simulation getSimulation() {
+        return this.simulation;
     }
 
     /**
@@ -864,7 +878,8 @@ public final class ReplayRuntime {
 
     /**
      * Executes the ordered frame-zero startup phases with actual installed UI resources. Failure retains the affected phase
-     * and closes the random scope without retrying it.
+     * and closes the random scope without retrying it. The game phases run as setup ticks of the runtime's simulation
+     * ({@link #getSimulation()}), which its tick listeners hear.
      * <p>
      * A replay or observer start whose local view was not supplied places the game start's screen of the first human
      * ({@link ReplayInitialization#findStartScreenPlayer()}) with the set screen size ({@link #setScreenSize}, {@link StartScreenUtils}),
@@ -939,11 +954,9 @@ public final class ReplayRuntime {
             frame.prepare(elapsedHostTicks, this.viewport, this.instructionLimit);
 
             // The startup phases are setup ticks of the game's simulation, before the session binds its inputs.
-            Simulation simulation = new Simulation(game.getEngineGame());
-
             for (int phaseIndex = 0; phaseIndex < STARTUP_PHASE_COUNT; phaseIndex++) {
                 this.phase = "startup game phase " + phaseIndex;
-                simulation.setupTick();
+                this.simulation.setupTick();
                 this.phase = "startup display phase " + phaseIndex;
                 this.display.update(currentHostTick, false, this.colorCycling, 0, 0);
             }
@@ -994,12 +1007,11 @@ public final class ReplayRuntime {
 
             // The runtime of a restart takes the player of the runtime before it.
             if (!this.playback && this.playerRuntimes == null) {
-                this.player = this.createPlayer(replaySession, simulation);
+                this.player = this.createPlayer(replaySession);
             }
 
-            this.simulation = simulation;
-            this.session    = replaySession;
-            this.phase      = "running";
+            this.session = replaySession;
+            this.phase   = "running";
 
             this.updateTickRate();
         } catch (IOException | RuntimeException exception) {
@@ -1032,31 +1044,30 @@ public final class ReplayRuntime {
      */
     private @NotNull ReplayStart createSessionStart() {
         ReplaySession current = this.session;
-        Simulation started = this.simulation;
 
-        if (current == null || started == null || this.failure != null) {
+        if (current == null || this.failure != null) {
             throw Exceptions.newIllegalStateException("Replay execution requires successfully completed startup.");
         }
 
-        return current.createStart(started);
+        return current.createStart(this.simulation);
     }
 
     /**
-     * Creates the replay player of the runtime over its started session, whose pause runs held paused ticks: with restarts
-     * ({@link #setRestarts}) a player that restarts on a new runtime for a seek back and drops the game loops the playback ran paused
-     * ({@link ReplaySession#createRestartingPlayer}), without them a player that plays forward only ({@link ReplaySession#createPlayer}).
+     * Creates the replay player of the runtime over its started session and its simulation, after the startup phases and without inputs yet,
+     * whose pause runs held paused ticks: with restarts ({@link #setRestarts}) a player that restarts on a new runtime for a seek back and drops
+     * the game loops the playback ran paused ({@link ReplaySession#createRestartingPlayer}), without them a player that plays forward only
+     * ({@link ReplaySession#createPlayer}).
      *
      * @param replaySession the started session
-     * @param simulation    the simulation of the game after the startup phases, without inputs yet
      * @return the created player
      * @throws IOException if the player's first start does not fit the game
      */
-    private @NotNull ReplayPlayer createPlayer(@NotNull ReplaySession replaySession, @NotNull Simulation simulation) throws IOException {
+    private @NotNull ReplayPlayer createPlayer(@NotNull ReplaySession replaySession) throws IOException {
         Restarts current = this.restarts;
 
         if (current == null) {
             PlayerRuntimes playerRuntimes = new PlayerRuntimes(null, this, null);
-            ReplayPlayer created = replaySession.createPlayer(simulation);
+            ReplayPlayer created = replaySession.createPlayer(this.simulation);
 
             created.addListener(playerRuntimes);
             this.playerRuntimes = playerRuntimes;
@@ -1064,7 +1075,7 @@ public final class ReplayRuntime {
             return created;
         }
 
-        PlayerRuntimes playerRuntimes = new PlayerRuntimes(current, this, replaySession.createStart(simulation));
+        PlayerRuntimes playerRuntimes = new PlayerRuntimes(current, this, replaySession.createStart(this.simulation));
         ReplayPlayer created = ReplaySession.createRestartingPlayer(playerRuntimes, ReplayPlayer.DEFAULT_SNAPSHOT_INTERVAL);
 
         created.addListener(playerRuntimes);

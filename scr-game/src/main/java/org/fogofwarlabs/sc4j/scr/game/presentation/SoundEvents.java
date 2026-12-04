@@ -15,8 +15,8 @@ import org.jetbrains.annotations.NotNull;
  * which the speech channel rule compares, is the unit's type when the sound is raised; a sound at a position has no voice.
  * <p>
  * Lifecycle: game code fills the queue while commands and frames run; the replay session clears it before each loop's commands, and the image
- * preview ({@link ImageScriptPreview}) after each of its steps. The client reads the sounds of each audible loop after the loop's tick and plays
- * them at its play step.
+ * preview ({@link ImageScriptPreview}) after each of its steps. The client reads the sounds of each audible loop after the loop's tick, and the
+ * sounds of each setup tick after the setup tick, which it drops then, and plays them at its play step.
  */
 public final class SoundEvents {
     /**

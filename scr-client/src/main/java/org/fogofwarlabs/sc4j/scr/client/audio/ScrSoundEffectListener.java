@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.scr.client.audio;
 import org.fogofwarlabs.sc4j.engine.content.type.SoundType;
 import org.fogofwarlabs.sc4j.engine.entity.Entity;
 import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.simulation.TickEffect;
 import org.fogofwarlabs.sc4j.engine.simulation.TickEffects;
 import org.fogofwarlabs.sc4j.engine.simulation.TickListener;
@@ -19,7 +20,8 @@ import org.jetbrains.annotations.NotNull;
  * sound table by its sound type, a sound past the table, which a game plugin gives, by its id ({@link ScrSoundPlayer#playSound}).
  * <p>
  * A muted loop, such as a loop of a seek or of an unpaced fast forward, submits nothing ({@link #setAudible}); the game drops its sounds before
- * the next loop's commands. The sounds of the setup ticks, which no tick listener hears, play at once ({@link #playHeld()}).
+ * the next loop's commands. After each setup tick, which the listener hears when it was added before the game's start, the sounds the tick
+ * raised become effects of the tick {@link TickEffects#SETUP_TICK}, which play at the next play step, and are dropped.
  */
 public final class ScrSoundEffectListener implements TickListener {
     /**
@@ -67,6 +69,24 @@ public final class ScrSoundEffectListener implements TickListener {
 
 
     /**
+     * Called after a setup tick ran, before the first tick ({@link Simulation#setupTick}). A setup tick runs once and never again: the effects
+     * it raised are final, and a listener submits them with the tick {@link TickEffects#SETUP_TICK}.
+     * <p>
+     * Submits every sound the setup tick raised to the journal while the loops are audible, and drops the sounds, so the next setup tick submits
+     * only its own.
+     *
+     * @param game the game in its state after the setup tick
+     */
+    @Override
+    public void onSetupTick(@NotNull Game game) {
+        if (this.audible) {
+            this.submitSounds(TickEffects.SETUP_TICK);
+        }
+
+        this.events.clear();
+    }
+
+    /**
      * Called after a tick ran, for the first time or again after a restore.
      * <p>
      * Submits every sound of an audible loop to the journal.
@@ -76,26 +96,22 @@ public final class ScrSoundEffectListener implements TickListener {
      */
     @Override
     public void onTick(@NotNull Game game, int tick) {
-        if (!this.audible) {
-            return;
+        if (this.audible) {
+            this.submitSounds(tick);
         }
+    }
 
+    /**
+     * Submits every sound the game holds to the journal with a tick.
+     *
+     * @param tick the tick of the sounds, {@link TickEffects#SETUP_TICK} for the sounds of a setup tick
+     */
+    private void submitSounds(int tick) {
         for (int index = 0; index < this.events.getCount(); index++) {
             long kind = createKind(this.events.getSoundId(index), this.countEarlierEqualSounds(index));
 
             this.journal.submit(tick, this.events.getSource(index), kind, this.createEffect(index));
         }
-    }
-
-    /**
-     * Plays the held sounds at once, outside the journal, and drops them: the sounds the setup ticks of the game raised before its first loop.
-     */
-    public void playHeld() {
-        for (int index = 0; index < this.events.getCount(); index++) {
-            this.createEffect(index).play();
-        }
-
-        this.events.clear();
     }
 
     /**

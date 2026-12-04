@@ -378,10 +378,6 @@ public final class UnitCommands {
     private final @NotNull OrderResolver returnCargoResolver;
     private final @NotNull OrderResolver orderResolver;
 
-    private @Nullable ActionRequest constructionRequest;
-    private int constructionOrder;
-    private int constructionInstructionLimit;
-
     /**
      * Creates a {@link UnitCommands} instance for one game.
      *
@@ -400,26 +396,7 @@ public final class UnitCommands {
         this.nothingResolver      = this::resolveNothing;
         this.returnCargoResolver  = this::resolveReturnCargo;
         this.orderResolver        = this::resolveOrder;
-
-        this.constructionRequest          = null;
-        this.constructionOrder            = ScrOrderIds.NOTHING;
-        this.constructionInstructionLimit = 0;
     }
-
-    /**
-     * @return the construction order of the running building command ({@link #isConstructing}), {@link ScrOrderIds#NOTHING} while none runs
-     */
-    public int getConstructionOrder() {
-        return this.constructionOrder;
-    }
-
-    /**
-     * @return the order animation budget of the running building command ({@link #isConstructing}), {@code 0} while none runs
-     */
-    public int getConstructionInstructionLimit() {
-        return this.constructionInstructionLimit;
-    }
-
 
     /**
      * Checks whether a unit is a transport ({@link UnitQueries#isTransport}) that can load a target unit ({@link UnitTransport#canLoad}): a
@@ -436,12 +413,13 @@ public final class UnitCommands {
 
     /**
      * Validates a building command of the single selected builder of the request's player: landing, Nydus exit and flag beacon orders are issued
-     * at the site directly. The other construction orders go through the player actions ({@link PlayerActions#build}) with the command's request
-     * at the footprint center of the tiles, and while the command runs ({@link #isConstructing}) the construction system gives them in the
-     * command's form with the command's order and instruction limit ({@link ScrConstructionSystem#orderConstruction(Unit, int, int, int, int, int)}).
-     * A building type without engine type, a unit type id without content type, takes the construction in the command's form directly.
+     * at the site directly. The other construction orders go through the player actions with the command's request and order at the footprint
+     * center of the tiles ({@link PlayerActions#build(ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit, UnitType, int, int, OrderType)}),
+     * and the construction system gives them in the command's form with the instruction limit of the current frame
+     * ({@link ScrConstructionSystem#orderConstruction(Unit, int, int, int, int, int)}). A building type without engine type, a unit type id
+     * without content type, takes the construction in the command's form directly, with the command's instruction limit.
      *
-     * @param request          the request of the command
+     * @param request          the request of the command, which names the build command ({@link ActionRequest#findCommand()})
      * @param orderId          the construction order
      * @param unitType         the requested building type
      * @param tileX            the unsigned horizontal tile coordinate
@@ -498,17 +476,7 @@ public final class UnitCommands {
         int positionX = ScrPlacementRules.toFootprintCenter(tileX, unitTypes.getPlacementWidth(unitType));
         int positionY = ScrPlacementRules.toFootprintCenter(tileY, unitTypes.getPlacementHeight(unitType));
 
-        this.constructionRequest          = request;
-        this.constructionOrder            = orderId;
-        this.constructionInstructionLimit = instructionLimit;
-
-        try {
-            this.game.getEngineGame().getPlayerActions().build(request, builder, type, positionX, positionY);
-        } finally {
-            this.constructionRequest          = null;
-            this.constructionOrder            = ScrOrderIds.NOTHING;
-            this.constructionInstructionLimit = 0;
-        }
+        this.game.getEngineGame().getPlayerActions().build(request, builder, type, positionX, positionY, ScrOrders.get(orderId));
 
         return true;
     }
@@ -877,18 +845,6 @@ public final class UnitCommands {
         this.game.getOrders().finishOrder(unit, instructionLimit);
     }
 
-
-    /**
-     * Checks whether a request is the request of the building command that orders its construction now: the construction system gives the
-     * construction of that request in the command's form, with the command's order ({@link #getConstructionOrder}) and instruction limit
-     * ({@link #getConstructionInstructionLimit}). A preview request never is.
-     *
-     * @param request the request of a construction
-     * @return {@code true} if the request is the running building command's, {@code false} otherwise
-     */
-    public boolean isConstructing(@NotNull ActionRequest request) {
-        return this.constructionRequest == request;
-    }
 
     /**
      * Gives a unit of a selection command's group order the order the command chose for it, in the command's form: Stop, Hold Position, Nothing
