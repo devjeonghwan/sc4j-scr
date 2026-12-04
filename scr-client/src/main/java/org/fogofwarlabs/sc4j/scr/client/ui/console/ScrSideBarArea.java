@@ -109,15 +109,20 @@ public final class ScrSideBarArea extends Widget implements HudPart {
     }
 
     /**
-     * Called when the press of the part is released on the part: ends the bar's press and runs the action the bar gives for the icon under the
-     * pointer, nothing off the pressed icon.
+     * Called when the press of the part is released: a release on the part ends the bar's press and runs the action the bar gives for the icon
+     * under the pointer, nothing off the pressed icon; a release elsewhere does nothing.
      *
-     * @param x the x relative to the widget
-     * @param y the y relative to the widget
+     * @param x      the x relative to the widget
+     * @param y      the y relative to the widget
+     * @param inside {@code true} if the release lies on the part, {@code false} otherwise
      * @return {@code false} always: the part runs the action itself
      */
     @Override
-    protected boolean onReleased(float x, float y) {
+    protected boolean onReleased(float x, float y, boolean inside) {
+        if (!inside) {
+            return false;
+        }
+
         this.actions.accept(this.bar.getReplaySideBar().release(this.findButton(x, y)));
 
         return false;

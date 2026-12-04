@@ -386,14 +386,20 @@ public class ScrControl extends Widget {
     }
 
     /**
-     * Called when the press of the control is released on it: a check box toggles and a radio button becomes checked.
+     * Called when the press of the control is released: a release on the control activates it (a check box toggles and a radio button becomes
+     * checked); a release elsewhere does nothing.
      *
-     * @param x the x relative to the control
-     * @param y the y relative to the control
-     * @return {@code true}: the release activates the control
+     * @param x      the x relative to the control
+     * @param y      the y relative to the control
+     * @param inside {@code true} if the release lies on the control, {@code false} otherwise
+     * @return {@code true} if the release lies on the control and activates it, {@code false} otherwise
      */
     @Override
-    protected boolean onReleased(float x, float y) {
+    protected boolean onReleased(float x, float y, boolean inside) {
+        if (!inside) {
+            return false;
+        }
+
         if (this.type == ScrControlType.CHECKBOX || this.type == ScrControlType.RADIOBUTTON) {
             this.check.activate();
         }
