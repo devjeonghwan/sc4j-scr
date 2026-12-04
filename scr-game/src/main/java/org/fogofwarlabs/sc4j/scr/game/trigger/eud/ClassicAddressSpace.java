@@ -223,6 +223,7 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
         private @Nullable GameMap map;
         private @Nullable LocalView view;
         private @Nullable GameContextFields fields;
+        private @Nullable PlayerDeparture departure;
 
         /**
          * Creates a {@link GameDataRegion} instance over the owners of the game-data block.
@@ -253,9 +254,10 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
             this.selection  = selection;
             this.triggers   = triggers;
 
-            this.map    = null;
-            this.view   = null;
-            this.fields = null;
+            this.map       = null;
+            this.view      = null;
+            this.fields    = null;
+            this.departure = null;
         }
 
         /**
@@ -276,6 +278,16 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
          */
         void setFields(@NotNull GameContextFields fields) {
             this.fields = fields;
+        }
+
+        /**
+         * Sets the player departure of the world, which decides a written victory state in the outcome of the game
+         * ({@link PlayerDeparture#decideOutcome}).
+         *
+         * @param departure the player departure of the world
+         */
+        void setPlayerDeparture(@NotNull PlayerDeparture departure) {
+            this.departure = departure;
         }
 
         /**
@@ -337,6 +349,9 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
 
         /**
          * Stores one byte, changing the domain state that holds it.
+         * <p>
+         * A victory-state byte also decides the player in the outcome of the game when the world's player departure is set
+         * ({@link #setPlayerDeparture}, {@link PlayerDeparture#decideOutcome}); writing {@code 0} later does not undo the decision.
          *
          * @param offset the byte offset, below {@link #getSize()}
          * @param value  the byte value in the low eight bits
@@ -381,7 +396,13 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
             }
 
             if (offset >= VICTORY_STATE_OFFSET && offset < VICTORY_STATE_OFFSET + PlayerTable.PLAYABLE_PLAYER_SLOTS) {
-                this.requirePlayer(offset - VICTORY_STATE_OFFSET, offset).setVictoryState(value & BYTE_MASK);
+                int owner = offset - VICTORY_STATE_OFFSET;
+
+                this.requirePlayer(owner, offset).setVictoryState(value & BYTE_MASK);
+
+                if (this.departure != null) {
+                    this.departure.decideOutcome(owner, value & BYTE_MASK);
+                }
 
                 return;
             }
@@ -781,7 +802,8 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
     /**
      * Creates a {@link ClassicAddressSpace} instance with a world's represented regions and the trigger state of a
      * context and the regions of the world's memory sources ({@link ClassicMemorySource}), and hands a read-only view of it to the world's
-     * plugins ({@link ScrGamePlugin#onAddressSpaceCreated}).
+     * plugins ({@link ScrGamePlugin#onAddressSpaceCreated}). A victory state written through it is decided in the outcome of the world's game
+     * ({@link PlayerDeparture#decideOutcome}).
      *
      * @param triggers the trigger context whose state the game-data block shows, or {@code null}
      * @param world    the world
@@ -813,6 +835,7 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
 
         gameData.setMapAndView(world.getMap(), world.getInterfaceLink().getLocalView());
         gameData.setFields(new GameContextFields(world, triggers == null ? -1 : triggers.getLocalPlayer()));
+        gameData.setPlayerDeparture(world.getPlayerDeparture());
 
         ClassicAddressSpace space = create(gameData, world.getInterfaceLink().getMessageLines());
 

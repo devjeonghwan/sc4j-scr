@@ -1,8 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.game.GameOutcome;
-import org.fogofwarlabs.sc4j.engine.game.PlayerOutcome;
 import org.fogofwarlabs.sc4j.engine.game.tick.PhaseSchedule;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.trigger.TriggerSystem;
@@ -10,7 +8,7 @@ import org.fogofwarlabs.sc4j.scr.core.GameSettings;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkSection;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplaySettings;
-import org.fogofwarlabs.sc4j.scr.game.extension.ScrSimulationPlugins;
+import org.fogofwarlabs.sc4j.scr.game.player.PlayerDeparture;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.presentation.MessageLines;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayFrameRunner;
@@ -370,12 +368,13 @@ public final class ScrTriggerSystem implements TriggerSystem, TickPhase {
     /**
      * Propagates the pass results: a result of at least victory for an active player defeats the other active players
      * without a result (the local player also reloads the victory countdown WORD); when every initially active player won,
-     * all draw. Results are then copied only into players without a victory state; a new draw is also decided in the outcome
-     * of the game ({@link GameOutcome#decide}), and a new defeat removes the player. In a multiplayer session the running
-     * triggers of players with a result other than none or secured are discarded.
+     * all draw. Results are then committed only to players without a victory state, with a world through its player departure
+     * ({@link PlayerDeparture#commitVictoryState}: the outcome of the game decides each new victory state and the simulation plugins hear it),
+     * and a new defeat removes the player. In a multiplayer session the running triggers of players with a result other than none or secured
+     * are discarded.
      *
      * @param context          the trigger context
-     * @param world            the world whose players a defeat removes and whose outcome a draw decides, or {@code null} when unavailable
+     * @param world            the world that commits the results and whose players a defeat removes, or {@code null} when unavailable
      * @param instructionLimit the order and animation script budget for player removal
      * @throws UnsupportedOperationException if a player is defeated without a world
      */
@@ -436,16 +435,10 @@ public final class ScrTriggerSystem implements TriggerSystem, TickPhase {
                 continue;
             }
 
-            context.players[player].setVictoryState(result);
-
-            if (result == TriggerPlayerResults.DRAW && world != null) {
-                world.getEngineGame().getOutcome().decide(world.getEngineGame().getPlayer(player), PlayerOutcome.DRAW);
-            }
-
-            ScrSimulationPlugins simulation = world != null ? world.getSimulationPlugins() : null;
-
-            if (simulation != null) {
-                simulation.reportPlayerResult(player, context.players[player].getVictoryState());
+            if (world != null) {
+                world.getPlayerDeparture().commitVictoryState(player, context.players[player], result);
+            } else {
+                context.players[player].setVictoryState(result);
             }
 
             if (result == TriggerPlayerResults.DEFEAT) {

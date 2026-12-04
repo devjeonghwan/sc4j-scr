@@ -15,7 +15,6 @@ import org.fogofwarlabs.sc4j.scr.game.ai.ComputerPlayerPhase;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrSimulationPlugins;
 import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMotionUtils;
 import org.fogofwarlabs.sc4j.scr.game.order.UnitOrderEligibility;
-import org.fogofwarlabs.sc4j.scr.game.order.UnitSelection;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteEffect;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteImage;
@@ -244,40 +243,6 @@ public final class UnitTransport implements TransportCargo {
         }
 
         return Integer.compareUnsigned(left, required) >= 0;
-    }
-
-    /**
-     * Issues {@link ScrOrderIds#UNLOAD} to eligible selected transports that hold units.
-     *
-     * @param owner            the command player
-     * @param queue            whether to append the order
-     * @param instructionLimit the order activation budget
-     * @throws UnsupportedOperationException if the selection storage is missing
-     */
-    public void unloadAll(int owner, boolean queue, int instructionLimit) {
-        UnitSelection selection = this.game.getSelection();
-
-        if (selection == null) {
-            throw Exceptions.newUnsupportedOperationException("Unloading requires initialized selection storage.");
-        }
-
-        for (int position = 0; position < UnitSelection.MAXIMUM_SELECTED; position++) {
-            Unit unit = selection.getSelectedUnit(owner, position);
-
-            if (unit == null) {
-                break;
-            }
-
-            if (unit.isDestroyed()) {
-                continue;
-            }
-
-            if (!this.game.getUnitOrderEligibility().canReceiveOrder(unit, ScrOrderIds.UNLOAD, owner) || !this.hasLoadedUnits(unit)) {
-                continue;
-            }
-
-            this.game.getOrders().issue(unit, ScrOrderIds.UNLOAD, null, 0, 0, ScrUnitIds.NONE, queue, instructionLimit);
-        }
     }
 
     /**

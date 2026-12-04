@@ -9,6 +9,7 @@ import org.fogofwarlabs.sc4j.engine.order.OrderResolver;
 import org.fogofwarlabs.sc4j.engine.order.OrderTarget;
 import org.fogofwarlabs.sc4j.engine.order.OrderValidator;
 import org.fogofwarlabs.sc4j.scr.content.ScrNativeIds;
+import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandIds;
 import org.fogofwarlabs.sc4j.scr.game.replay.ScrCommandType;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
@@ -33,6 +34,11 @@ import org.jetbrains.annotations.NotNull;
  *     <li>Hold Position and Return Cargo test the order the command gives the unit for the requested one: the hold-position order of its base type
  *     ({@link UnitCommands#checkHoldPosition}) and the return order of its load ({@link UnitCommands#checkReturnCargo}). Nothing runs the
  *     requirement script alone ({@link UnitCommands#checkNothing}).</li>
+ *     <li>Siege Mode and Tank Mode test the tank's type and mode, its order and the technology-use script ({@link UnitCommands#checkSiege}); Burrow
+ *     and Unburrow the technology-use script and the burrow state ({@link UnitCommands#checkBurrow}, {@link UnitCommands#checkUnburrow}); Unload
+ *     All, the Carrier and Reaver stops and the lift-off the requirement script of their order, with a loaded transport for Unload All and a
+ *     building that does not produce, research or upgrade for the lift-off, whose target point outside the map is refused first
+ *     ({@link UnitCommands#checkUnloadAll}, {@link UnitCommands#checkStopHangar}, {@link UnitCommands#checkLiftOff}).</li>
  *     <li>The right click chooses each unit's order from its right-click class before it tests the unit, so its check takes the order given as
  *     the unit's order ({@link UnitCommands#checkRightClickOrder}).</li>
  *     <li>Any other request, such as a computer player's action without command, gets the native order rules ({@link #checkNative}).</li>
@@ -105,6 +111,14 @@ public final class ScrOrderValidator implements OrderValidator {
             case ReplayCommandIds.HOLD_POSITION -> commands.checkHoldPosition(scrUnit, owner);
             case ReplayCommandIds.ORDER_NOTHING -> commands.checkNothing(scrUnit, owner);
             case ReplayCommandIds.RETURN_CARGO -> commands.checkReturnCargo(scrUnit, owner);
+            case ReplayCommandIds.SIEGE -> commands.checkSiege(scrUnit, owner, true);
+            case ReplayCommandIds.UNSIEGE -> commands.checkSiege(scrUnit, owner, false);
+            case ReplayCommandIds.BURROW -> commands.checkBurrow(scrUnit, owner);
+            case ReplayCommandIds.UNBURROW -> commands.checkUnburrow(scrUnit, owner);
+            case ReplayCommandIds.UNLOAD_ALL -> commands.checkUnloadAll(scrUnit, owner);
+            case ReplayCommandIds.CARRIER_STOP -> commands.checkStopHangar(scrUnit, owner, ScrOrderIds.CARRIER_STOP);
+            case ReplayCommandIds.REAVER_STOP -> commands.checkStopHangar(scrUnit, owner, ScrOrderIds.REAVER_STOP);
+            case ReplayCommandIds.LIFT_OFF -> commands.checkLiftOff(scrUnit, owner, target);
             case ReplayCommandIds.RIGHT_CLICK, ReplayCommandIds.RIGHT_CLICK_121 ->
                     commands.checkRightClickOrder(scrUnit, orderId, owner, target.getUnit());
             default -> this.checkNative(unit, orderType, target, queued);

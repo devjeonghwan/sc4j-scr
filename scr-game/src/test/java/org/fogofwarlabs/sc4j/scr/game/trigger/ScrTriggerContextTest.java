@@ -12,6 +12,7 @@ import org.fogofwarlabs.sc4j.engine.trigger.TriggerTimers;
 import org.fogofwarlabs.sc4j.engine.trigger.action.SetTimerAction;
 import org.fogofwarlabs.sc4j.engine.trigger.condition.TimerCondition;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
+import org.fogofwarlabs.sc4j.scr.game.map.MapLocations;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
@@ -23,6 +24,8 @@ import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.util.Arrays;
 import java.util.List;
 
@@ -35,7 +38,7 @@ import java.util.List;
  * directly. The list heads are EUD-visible as well, so the tests read their link DWORDs.
  * <p>
  * Also checks the context as the engine trigger context: the engine timer terms on the native countdown and the CHK conditions as engine
- * conditions.
+ * conditions, and the load of the location records from an {@code MRGN} payload.
  */
 final class ScrTriggerContextTest {
     private static final int EMPTY_TYPE = ScrUnitIds.NONE;
@@ -88,6 +91,16 @@ final class ScrTriggerContextTest {
      * The offset of the first node's link address in a classic list head.
      */
     private static final int FIRST_LINK_OFFSET = 2 * Integer.BYTES;
+
+    /*
+     * The first record of the short MRGN section the location load copies.
+     */
+    private static final int LOCATION_LEFT = 32;
+    private static final int LOCATION_TOP = 64;
+    private static final int LOCATION_RIGHT = 95;
+    private static final int LOCATION_BOTTOM = 127;
+    private static final int LOCATION_STRING = 3;
+    private static final int LOCATION_ELEVATION = 0x8;
 
     private static @NotNull Player @NotNull [] createHumans() {
         int[] types = new int[PlayerTable.PLAYABLE_PLAYER_SLOTS];
@@ -255,5 +268,31 @@ final class ScrTriggerContextTest {
 
         Assertions.assertTrue(countdown.test(context));
         Assertions.assertThrows(IllegalArgumentException.class, () -> always.test(other));
+    }
+
+    @Test
+    void load_locations_should_copy_the_records_of_a_section_size_and_refuse_another_size() {
+        ByteBuffer section = ByteBuffer.allocate(MapLocations.SHORT_LOCATION_COUNT * MapLocations.LOCATION_RECORD_SIZE)
+                                       .order(ByteOrder.LITTLE_ENDIAN);
+        ScrTriggerContext context = new ScrTriggerContext();
+
+        section.putInt(MapLocations.LOCATION_LEFT_OFFSET, LOCATION_LEFT)
+               .putInt(MapLocations.LOCATION_TOP_OFFSET, LOCATION_TOP)
+               .putInt(MapLocations.LOCATION_RIGHT_OFFSET, LOCATION_RIGHT)
+               .putInt(MapLocations.LOCATION_BOTTOM_OFFSET, LOCATION_BOTTOM)
+               .putShort(MapLocations.LOCATION_STRING_OFFSET, (short) LOCATION_STRING)
+               .putShort(MapLocations.LOCATION_ELEVATION_OFFSET, (short) LOCATION_ELEVATION);
+        context.loadLocations(section.array());
+
+        TriggerLocation location = context.getLocation(0);
+
+        Assertions.assertEquals(LOCATION_LEFT, location.getLeft());
+        Assertions.assertEquals(LOCATION_TOP, location.getTop());
+        Assertions.assertEquals(LOCATION_RIGHT, location.getRight());
+        Assertions.assertEquals(LOCATION_BOTTOM, location.getBottom());
+        Assertions.assertEquals(LOCATION_STRING, location.getStringIndex());
+        Assertions.assertEquals(LOCATION_ELEVATION, location.getElevationFlags());
+        Assertions.assertThrows(UnsupportedOperationException.class,
+                                () -> context.loadLocations(new byte[MapLocations.LOCATION_RECORD_SIZE]));
     }
 }

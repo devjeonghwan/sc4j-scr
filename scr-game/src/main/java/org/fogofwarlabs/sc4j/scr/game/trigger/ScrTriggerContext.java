@@ -12,6 +12,8 @@ import org.fogofwarlabs.sc4j.engine.trigger.TriggerTimers;
 import org.fogofwarlabs.sc4j.engine.trigger.TriggerWait;
 import org.fogofwarlabs.sc4j.scr.game.ai.ComputerPlayerPhase;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
+import org.fogofwarlabs.sc4j.scr.game.map.MapLocation;
+import org.fogofwarlabs.sc4j.scr.game.map.MapLocations;
 import org.fogofwarlabs.sc4j.scr.game.map.MapStringSection;
 import org.fogofwarlabs.sc4j.scr.game.player.*;
 import org.fogofwarlabs.sc4j.scr.game.presentation.MessageLines;
@@ -66,13 +68,14 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     public static final int EXTENDED_SET_DEATHS_MODE = 2;
 
     /**
-     * The number of map locations of the full {@code MRGN} section.
+     * The number of locations of a game: one for each location slot of its map ({@link MapLocations#LOCATION_COUNT}).
      */
-    public static final int LOCATION_COUNT = 255;
+    public static final int LOCATION_COUNT = MapLocations.LOCATION_COUNT;
     /**
-     * The size of one {@code MRGN} record: four bound DWORDs, a string WORD and an elevation-flag WORD.
+     * The size of one location record of the game context, which has the layout of an {@code MRGN} record
+     * ({@link MapLocations#LOCATION_RECORD_SIZE}).
      */
-    public static final int LOCATION_RECORD_SIZE = 20;
+    public static final int LOCATION_RECORD_SIZE = MapLocations.LOCATION_RECORD_SIZE;
     /**
      * The game context offset of the location records.
      */
@@ -165,32 +168,16 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     static final int SWITCH_BIT_MASK = Integer.SIZE - 1;
 
     /**
-     * The number of locations of the short {@code MRGN} section.
+     * The offsets of the bound DWORDs in a location record of the game context, as in an {@code MRGN} record.
      */
-    private static final int SHORT_LOCATION_COUNT = 64;
+    private static final int LOCATION_LEFT_OFFSET = MapLocations.LOCATION_LEFT_OFFSET;
+    private static final int LOCATION_TOP_OFFSET = MapLocations.LOCATION_TOP_OFFSET;
+    private static final int LOCATION_RIGHT_OFFSET = MapLocations.LOCATION_RIGHT_OFFSET;
+    private static final int LOCATION_BOTTOM_OFFSET = MapLocations.LOCATION_BOTTOM_OFFSET;
     /**
-     * The size of the full {@code MRGN} section.
+     * The offset of the location-name string WORD in a location record of the game context, as in an {@code MRGN} record.
      */
-    private static final int LOCATION_SECTION_SIZE = LOCATION_COUNT * LOCATION_RECORD_SIZE;
-    /**
-     * The size of the short {@code MRGN} section.
-     */
-    private static final int SHORT_LOCATION_SECTION_SIZE = SHORT_LOCATION_COUNT * LOCATION_RECORD_SIZE;
-    /**
-     * The offsets of the bound DWORDs in an {@code MRGN} record.
-     */
-    private static final int LOCATION_LEFT_OFFSET = 0;
-    private static final int LOCATION_TOP_OFFSET = 4;
-    private static final int LOCATION_RIGHT_OFFSET = 8;
-    private static final int LOCATION_BOTTOM_OFFSET = 12;
-    /**
-     * The offset of the location-name string WORD in an {@code MRGN} record.
-     */
-    private static final int LOCATION_STRING_OFFSET = 16;
-    /**
-     * The offset of the elevation-flag WORD in an {@code MRGN} record.
-     */
-    private static final int LOCATION_ELEVATION_OFFSET = 18;
+    private static final int LOCATION_STRING_OFFSET = MapLocations.LOCATION_STRING_OFFSET;
 
     /**
      * The leader slot of a force without a leader in the active-player walk.
@@ -994,8 +981,9 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     /**
      * Finds the regions the triggers move.
      *
-     * @return the locations of the world ({@link Game#getTriggerLocations()}): every location resolves to the game's location of its index, which
-     *         Move Location and {@link TriggerRegions#move} move with the native clamp; {@code null} before the context has its world
+     * @return the locations of the world ({@link Game#getTriggerLocations()}): every location of its map ({@link MapLocation}) resolves to the
+     *         game's location of its index, which Move Location and {@link TriggerRegions#move} move with the native clamp; {@code null} before
+     *         the context has its world
      */
     @Override
     public @Nullable TriggerRegions findRegions() {
@@ -2341,27 +2329,25 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     }
 
     /**
-     * Copies an {@code MRGN} payload into the location records: records of four DWORD bounds, a string WORD and an elevation-flag WORD. Only the
-     * short ({@code 64} records) and the full ({@link #LOCATION_COUNT} records) section sizes are accepted.
+     * Copies an {@code MRGN} payload into the location records, each record as the map's location reads it ({@link MapLocations#readLocation}).
+     * Only the short ({@link MapLocations#SHORT_LOCATION_COUNT} records) and the full ({@link #LOCATION_COUNT} records) section sizes are
+     * accepted ({@link MapLocations#isSectionSize}).
      *
      * @param payload the complete section payload
      * @throws UnsupportedOperationException if the payload has neither the short nor the full section size
      */
     public void loadLocations(byte @NotNull [] payload) {
-        if (payload.length != SHORT_LOCATION_SECTION_SIZE && payload.length != LOCATION_SECTION_SIZE) {
+        if (!MapLocations.isSectionSize(payload.length)) {
             throw Exceptions.newUnsupportedOperationException("An MRGN section of {0} bytes is neither short nor full.", payload.length);
         }
 
         for (int index = 0; index < payload.length / LOCATION_RECORD_SIZE; index++) {
-            int record = index * LOCATION_RECORD_SIZE;
+            MapLocation record = MapLocations.readLocation(payload, index);
             TriggerLocation location = this.locations[index];
 
-            location.setBounds(LittleEndianUtils.readInt32(payload, record + LOCATION_LEFT_OFFSET),
-                               LittleEndianUtils.readInt32(payload, record + LOCATION_TOP_OFFSET),
-                               LittleEndianUtils.readInt32(payload, record + LOCATION_RIGHT_OFFSET),
-                               LittleEndianUtils.readInt32(payload, record + LOCATION_BOTTOM_OFFSET));
-            location.setStringIndex(LittleEndianUtils.readUnsigned16(payload, record + LOCATION_STRING_OFFSET));
-            location.setElevationFlags(LittleEndianUtils.readUnsigned16(payload, record + LOCATION_ELEVATION_OFFSET));
+            location.setBounds(record.getLeft(), record.getTop(), record.getRight(), record.getBottom());
+            location.setStringIndex(record.getStringIndex());
+            location.setElevationFlags(record.getElevationFlags());
         }
     }
 

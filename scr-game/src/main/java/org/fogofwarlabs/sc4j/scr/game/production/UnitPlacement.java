@@ -27,7 +27,7 @@ import java.util.Arrays;
  * An evaluation provides overall and per-tile codes ({@link #evaluateBuilding}, {@link #evaluateAddon}, {@link #canPlaceBuilding}). On unbuildable
  * terrain with tile flag {@link MapTileFlags#FLAG_80000000}, only beacons pass.
  */
-public final class UnitPlacement implements PlacementEvaluator {
+public final class UnitPlacement {
     /**
      * The tile flags that block a building placed by a trigger; non-Zerg buildings are also blocked by creep.
      */
@@ -332,7 +332,6 @@ public final class UnitPlacement implements PlacementEvaluator {
      * @return the result with the overall and per-tile codes
      * @throws NullPointerException if the world was built without game data
      */
-    @Override
     public @NotNull PlacementResult evaluateBuilding(@Nullable Unit builder,
                                                      int owner,
                                                      int unitType,
@@ -379,7 +378,6 @@ public final class UnitPlacement implements PlacementEvaluator {
      * @return the add-on result, carrying the parent's result when it was evaluated
      * @throws NullPointerException if the world was built without game data
      */
-    @Override
     public @NotNull PlacementResult evaluateAddon(@NotNull Unit builder,
                                                   int owner,
                                                   int addonType,

@@ -1,8 +1,12 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger.eud;
 
+import org.fogofwarlabs.sc4j.engine.game.GameOutcome;
+import org.fogofwarlabs.sc4j.engine.game.PlayerOutcome;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.game.player.*;
 import org.fogofwarlabs.sc4j.scr.game.presentation.MessageLines;
+import org.fogofwarlabs.sc4j.scr.game.state.Game;
+import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.game.test.PlayerProgressTestUtils;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicAddressSpace.GameDataRegion;
@@ -11,7 +15,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Checks trigger locations, switches, relations, counters and clocks.
+ * Checks trigger locations, switches, relations, victory states, counters and clocks.
  */
 final class GameDataTriggerStateTest {
     private static final int GAME_DATA = 0x57F0F0;
@@ -118,6 +122,33 @@ final class GameDataTriggerStateTest {
         space.writeDword(GAME_DATA + VICTORY_STATES, 0x0200);
 
         Assertions.assertEquals(2, players[1].getVictoryState());
+    }
+
+    @Test
+    void victory_states_written_by_eud_decide_the_outcome_of_the_game() {
+        Game world = Game.create(null, new GameMap(1, 1, 0, new int[1]), 0);
+        GameOutcome outcome = world.getEngineGame().getOutcome();
+        Player[] players = new Player[PlayerTable.PLAYER_SLOTS];
+
+        for (int index = 0; index < PlayerTable.PLAYABLE_PLAYER_SLOTS; index++) {
+            players[index] = new Player(index, index, PlayerTypes.HUMAN, ScrRaceIds.ZERG, 0);
+        }
+
+        GameDataRegion region = new GameDataRegion(null, PlayerProgressTestUtils.createPlayerScores(), null, players, null, null, null, null);
+        ClassicAddressSpace space = new ClassicAddressSpace();
+
+        region.setPlayerDeparture(world.getPlayerDeparture());
+        space.add(region);
+
+        space.writeDword(GAME_DATA + VICTORY_STATES, Player.VICTORY_STATE_DEFEATED << Byte.SIZE);
+
+        Assertions.assertEquals(PlayerOutcome.PLAYING, outcome.getOutcome(world.getEngineGame().getPlayer(0)), "No victory state decides nothing.");
+        Assertions.assertEquals(PlayerOutcome.DEFEAT, outcome.getOutcome(world.getEngineGame().getPlayer(1)));
+
+        space.writeDword(GAME_DATA + VICTORY_STATES, Player.VICTORY_STATE_NONE);
+
+        Assertions.assertEquals(Player.VICTORY_STATE_NONE, players[1].getVictoryState());
+        Assertions.assertEquals(PlayerOutcome.DEFEAT, outcome.getOutcome(world.getEngineGame().getPlayer(1)), "A decided player keeps its outcome.");
     }
 
     @Test

@@ -1,5 +1,9 @@
 package org.fogofwarlabs.sc4j.scr.game.player;
 
+import org.fogofwarlabs.sc4j.engine.game.GameOutcome;
+import org.fogofwarlabs.sc4j.engine.game.PlayerOutcome;
+import org.jetbrains.annotations.NotNull;
+
 /**
  * Retains player identity, game setup and resource balances for one player slot.
  * <p>
@@ -8,6 +12,10 @@ package org.fogofwarlabs.sc4j.scr.game.player;
  */
 public final class Player {
     /**
+     * The victory state of a player whose game has not ended.
+     */
+    public static final int VICTORY_STATE_NONE = 0;
+    /**
      * The victory state of a player whose connection dropped.
      */
     public static final int VICTORY_STATE_DROPPED = 1;
@@ -15,11 +23,42 @@ public final class Player {
      * The victory state of a defeated player, also of a player who left.
      */
     public static final int VICTORY_STATE_DEFEATED = 2;
+    /**
+     * The victory state of a player who won; a higher victory state other than {@link #VICTORY_STATE_DRAW} also counts as a win.
+     */
+    public static final int VICTORY_STATE_VICTORY = 3;
+    /**
+     * The victory state of a player whose game ended in a draw.
+     */
+    public static final int VICTORY_STATE_DRAW = 5;
 
     /**
      * The mask of the byte the type, race, team and victory state keep.
      */
     private static final int BYTE_MASK = 0xFF;
+
+    /**
+     * Returns where a player with a victory state stands in the outcome of the game ({@link GameOutcome}).
+     *
+     * @param victoryState the victory state byte
+     * @return {@link PlayerOutcome#PLAYING} for no victory state, {@link PlayerOutcome#DRAW} for {@link #VICTORY_STATE_DRAW},
+     *         {@link PlayerOutcome#VICTORY} for {@link #VICTORY_STATE_VICTORY} and every higher state, else {@link PlayerOutcome#DEFEAT}: a defeat, a
+     *         departure or a dropped connection
+     */
+    public static @NotNull PlayerOutcome toOutcome(int victoryState) {
+        int state = victoryState & BYTE_MASK;
+
+        if (state == VICTORY_STATE_NONE) {
+            return PlayerOutcome.PLAYING;
+        }
+
+        if (state == VICTORY_STATE_DRAW) {
+            return PlayerOutcome.DRAW;
+        }
+
+        return state >= VICTORY_STATE_VICTORY ? PlayerOutcome.VICTORY : PlayerOutcome.DEFEAT;
+    }
+
 
     private int commandPlayerIndex;
     private int id;

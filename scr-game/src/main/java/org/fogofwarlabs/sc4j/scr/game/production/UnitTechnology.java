@@ -102,51 +102,6 @@ public final class UnitTechnology {
     }
 
     /**
-     * Issues {@link ScrOrderIds#SIEGING} or {@link ScrOrderIds#UNSIEGING} to each selected tank of the command player in the opposite mode that may
-     * use {@link ScrTechIds#TANK_SIEGE_MODE}.
-     *
-     * @param owner            the command player
-     * @param siege            {@code true} for Siege Mode, {@code false} for Tank Mode
-     * @param queue            whether to append the order
-     * @param instructionLimit the order budget
-     * @return {@code true} if any selected tank received the order, {@code false} otherwise
-     * @throws UnsupportedOperationException if selection storage is absent
-     */
-    public boolean siege(int owner, boolean siege, boolean queue, int instructionLimit) {
-        UnitSelection selection = this.game.requireSelection();
-        int order = siege ? ScrOrderIds.SIEGING : ScrOrderIds.UNSIEGING;
-        boolean accepted = false;
-
-        for (int position = 0; position < UnitSelection.MAXIMUM_SELECTED; position++) {
-            Unit unit = selection.getSelectedUnit(owner, position);
-
-            if (unit == null) {
-                break;
-            }
-
-            if (unit.isDestroyed()) {
-                continue;
-            }
-
-            int type = unit.getUnitId();
-            boolean eligibleType = siege
-                                   ? type == ScrUnitIds.TERRAN_SIEGE_TANK_TANK_MODE || type == ScrUnitIds.HERO_EDMUND_DUKE_TANK_MODE
-                                   : type == ScrUnitIds.TERRAN_SIEGE_TANK_SIEGE_MODE || type == ScrUnitIds.HERO_EDMUND_DUKE_SIEGE_MODE;
-
-            if (unit.getOwnerIndex() != owner || !eligibleType || unit.getPrimaryOrder() == order ||
-                !this.canUseTechnology(unit, ScrTechIds.TANK_SIEGE_MODE)) {
-                continue;
-            }
-
-            this.game.getOrders().issue(unit, order, null, 0, 0, ScrUnitIds.NONE, queue, instructionLimit);
-
-            accepted = true;
-        }
-
-        return accepted;
-    }
-
-    /**
      * Starts the {@link ScrOrderIds#CLOAK} secondary order of eligible selected units after paying their cloaking technology energy cost, or starts
      * the {@link ScrOrderIds#DECLOAK} secondary order.
      *

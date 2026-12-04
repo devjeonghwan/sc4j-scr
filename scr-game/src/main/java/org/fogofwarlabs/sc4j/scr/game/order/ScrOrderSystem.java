@@ -17,6 +17,7 @@ import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrOrderTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTypeFlags;
+import org.fogofwarlabs.sc4j.scr.game.ability.UnitBuildingFlight;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrSimulationPlugins;
 import org.fogofwarlabs.sc4j.scr.game.extension.simulation.OrderDecision;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameFrame;
@@ -27,6 +28,7 @@ import org.fogofwarlabs.sc4j.scr.game.state.GameRulesVersion;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitOrderState;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitStatusFlags;
+import org.fogofwarlabs.sc4j.scr.game.visibility.UnitBurrowing;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -406,8 +408,13 @@ public final class ScrOrderSystem implements OrderSystem {
      * the command's form ({@link UnitCommands#giveCommandOrder}) without a second check: the command tested the unit when it resolved the order,
      * and its request is never a preview. For each unit, it writes in call order:
      * <ul>
-     *     <li>for Stop, Hold Position, Nothing and Return Cargo, the unit's untargeted order, then in the command's state that a unit accepted
-     *     the command;</li>
+     *     <li>for Stop, Hold Position, Nothing, Return Cargo, Siege Mode, Tank Mode, Burrow, Unload All and the Carrier and Reaver stops, the
+     *     unit's untargeted order, then in the command's state that a unit accepted the command;</li>
+     *     <li>for Unburrow, the uninterruptible status flag of a Lurker, then Unburrowing in place of the unit's orders and the completion of its
+     *     order ({@link UnitBurrowing#unburrowUnit}), then in the command's state that a unit accepted the command;</li>
+     *     <li>for the lift-off, BuildingLiftoff at the group's target position in place of the unit's orders, then the unit type's return-to-idle
+     *     order above the position, which replaces the queued orders of the same order ({@link UnitBuildingFlight#liftOff}), then in the
+     *     command's state that a unit accepted the command;</li>
      *     <li>for an order of the explicit order command other than a rally point order: for a point order without target unit type, the group's
      *     formation in the command's state when the first such unit is ordered, measured over the group's units ({@link GroupOrder#getUnits()});
      *     then the unit's order at the group's target, a point order without target unit type at the unit's destination in the formation; for

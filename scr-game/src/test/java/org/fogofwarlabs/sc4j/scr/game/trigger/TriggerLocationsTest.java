@@ -6,7 +6,11 @@ import org.fogofwarlabs.sc4j.engine.trigger.TriggerRegions;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
+import org.fogofwarlabs.sc4j.scr.game.map.MapLocation;
+import org.fogofwarlabs.sc4j.scr.game.map.MapLocations;
+import org.fogofwarlabs.sc4j.scr.game.map.ScrMapModelUtils;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
@@ -25,8 +29,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Checks ground and air elevation filters through completed units with independent public unit WORD storage, and the locations as the trigger
- * regions of the game.
+ * Checks ground and air elevation filters through completed units with independent public unit WORD storage, and the locations of the map
+ * as the trigger regions of the game.
  */
 @RequiresInstallation
 final class TriggerLocationsTest {
@@ -118,8 +122,10 @@ final class TriggerLocationsTest {
 
             TriggerRegions regions = context.requireRegions();
             TriggerLocation location = context.getLocation(LOCATION_INDEX);
-            TriggerLocation named = new TriggerLocation(LOCATION_INDEX);
+            MapLocation named = runtime.getGame().getEngineGame().getMap().get(ScrMapModelUtils.LOCATIONS).getLocation(LOCATION_INDEX);
+            MapLocation foreign = MapLocations.read(ChkFile.parseTolerant(new byte[0])).getLocation(LOCATION_INDEX);
             RectangleRegion other = new RectangleRegion("other", LOCATION_LEFT, LOCATION_TOP, LOCATION_RIGHT, LOCATION_BOTTOM);
+            int namedLeft = named.getLeft();
             List<WorldRegion> changes = new ArrayList<>();
 
             location.setBounds(LOCATION_LEFT, LOCATION_TOP, LOCATION_RIGHT, LOCATION_BOTTOM);
@@ -130,8 +136,12 @@ final class TriggerLocationsTest {
 
             Assertions.assertSame(location, regions.resolve(named));
             Assertions.assertSame(other, regions.resolve(other));
+            Assertions.assertSame(location, regions.resolve(location), "The game's location is no region the map names.");
+            Assertions.assertSame(foreign, regions.resolve(foreign));
             Assertions.assertTrue(regions.isMovable(named));
             Assertions.assertFalse(regions.isMovable(other));
+            Assertions.assertFalse(regions.isMovable(location));
+            Assertions.assertFalse(regions.isMovable(foreign), "A location of another map is no location of the game's map.");
             Assertions.assertTrue(location.contains(LOCATION_LEFT, LOCATION_BOTTOM));
             Assertions.assertFalse(location.contains(LOCATION_RIGHT + 1, LOCATION_TOP));
 
@@ -142,11 +152,13 @@ final class TriggerLocationsTest {
             Assertions.assertEquals(LOCATION_RIGHT - LOCATION_LEFT, location.getRight());
             Assertions.assertEquals(LOCATION_BOTTOM - LOCATION_TOP, location.getBottom());
             Assertions.assertEquals(List.of(named, location), changes);
+            Assertions.assertEquals(namedLeft, named.getLeft(), "The map's location never moves.");
 
             regions.move(named, location.getCenterX(), location.getCenterY());
 
             Assertions.assertEquals(List.of(named, location), changes);
             Assertions.assertThrows(IllegalArgumentException.class, () -> regions.move(other, 0, 0));
+            Assertions.assertThrows(IllegalArgumentException.class, () -> regions.move(location, 0, 0));
         }
     }
 
@@ -163,16 +175,20 @@ final class TriggerLocationsTest {
             ClassicAddressSpace space = ClassicAddressSpace.create(context, game);
             int leftOffset = ScrTriggerContext.LOCATIONS_OFFSET + LOCATION_INDEX * ScrTriggerContext.LOCATION_RECORD_SIZE;
             int address = ClassicAddressSpace.GAME_DATA_ADDRESS + leftOffset;
+            MapLocation named = game.getEngineGame().getMap().get(ScrMapModelUtils.LOCATIONS).getLocation(LOCATION_INDEX);
             List<WorldRegion> changes = new ArrayList<>();
 
             location.setBounds(LOCATION_LEFT, LOCATION_TOP, LOCATION_RIGHT, LOCATION_BOTTOM);
-            context.requireRegions().addChangeListener((region, current) -> changes.add(current));
+            context.requireRegions().addChangeListener((region, current) -> {
+                changes.add(region);
+                changes.add(current);
+            });
 
             space.writeDword(address, WRITTEN_LEFT);
 
             Assertions.assertEquals(WRITTEN_LEFT, location.getLeft());
             Assertions.assertEquals(WRITTEN_LEFT, space.readDword(address));
-            Assertions.assertEquals(List.of(location), changes);
+            Assertions.assertEquals(List.of(named, location), changes, "The listeners hear the map's location and the game's location.");
         }
     }
 }

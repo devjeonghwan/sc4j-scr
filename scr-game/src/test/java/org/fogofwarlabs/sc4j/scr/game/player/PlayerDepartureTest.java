@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.player;
 
+import org.fogofwarlabs.sc4j.engine.game.GameOutcome;
+import org.fogofwarlabs.sc4j.engine.game.PlayerOutcome;
 import org.fogofwarlabs.sc4j.scr.core.GameSettings;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
@@ -463,6 +465,13 @@ final class PlayerDepartureTest {
             Assertions.assertNotNull(remainingPlayer);
             Assertions.assertEquals(0, remainingPlayer.getVictoryState());
 
+            GameOutcome outcome = state.getEngineGame().getOutcome();
+
+            Assertions.assertEquals(PlayerOutcome.DEFEAT,
+                                    outcome.getOutcome(state.getEngineGame().getPlayer(DEPARTING_SLOT)),
+                                    "The departure is a defeat.");
+            Assertions.assertEquals(PlayerOutcome.PLAYING, outcome.getOutcome(state.getEngineGame().getPlayer(VICTORY_REMAINING_SLOT)));
+
             ScrTriggerContext triggers = state.getTriggerContext();
 
             Assertions.assertNotNull(triggers);
@@ -476,6 +485,8 @@ final class PlayerDepartureTest {
 
             Assertions.assertNotNull(victoriousPlayer);
             Assertions.assertEquals(VICTORY_STATE, victoriousPlayer.getVictoryState(), "The melee Opponents trigger awards Victory.");
+            Assertions.assertEquals(PlayerOutcome.VICTORY, outcome.getOutcome(state.getEngineGame().getPlayer(VICTORY_REMAINING_SLOT)));
+            Assertions.assertEquals(PlayerOutcome.DEFEAT, outcome.getOutcome(state.getEngineGame().getPlayer(DEPARTING_SLOT)));
 
             Player departedPlayerAfterVictory = state.getPlayerTable().getPlayer(DEPARTING_SLOT);
 

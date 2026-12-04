@@ -7,7 +7,6 @@ import org.fogofwarlabs.sc4j.engine.column.IntColumn;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
-import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrImageTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.SpriteIds;
@@ -16,11 +15,9 @@ import org.fogofwarlabs.sc4j.scr.game.creep.CreepField;
 import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMotionUtils;
 import org.fogofwarlabs.sc4j.scr.game.movement.UnitSpeed;
 import org.fogofwarlabs.sc4j.scr.game.order.OrderPool;
-import org.fogofwarlabs.sc4j.scr.game.order.UnitSelection;
 import org.fogofwarlabs.sc4j.scr.game.path.PathPool;
 import org.fogofwarlabs.sc4j.scr.game.presentation.LocalInterfaceMode;
 import org.fogofwarlabs.sc4j.scr.game.presentation.NotificationEvents;
-import org.fogofwarlabs.sc4j.scr.game.production.UnitProduction;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteEffect;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteImage;
@@ -149,48 +146,18 @@ public final class UnitBuildingFlight {
     }
 
     /**
-     * Applies the lift-off command to the single selected building.
+     * Gives a building the lift-off of the lift-off command: BuildingLiftoff at the command position in place of its orders, then its unit type's
+     * return-to-idle order above the position, which replaces the queued orders of the same order. The lift-off command tests the building
+     * before.
      *
-     * @param owner            the command player
+     * @param building         the building
      * @param positionX        the unsigned horizontal command coordinate
      * @param positionY        the unsigned vertical command coordinate
      * @param instructionLimit the order activation budget
-     * @return {@code true} if the building accepted the command, {@code false} otherwise
-     * @throws UnsupportedOperationException if the selection storage is missing
      * @throws NullPointerException          if the world was built without game data
+     * @throws UnsupportedOperationException if the order pool is not initialized
      */
-    public boolean liftOff(int owner, int positionX, int positionY, int instructionLimit) {
-        if (positionX < 0 ||
-            positionY < 0 ||
-            positionX >= this.game.getMap().getWidth() * TerrainTileset.TILE_SIZE ||
-            positionY >= this.game.getMap().getHeight() * TerrainTileset.TILE_SIZE) {
-            return false;
-        }
-
-        UnitSelection selection = this.game.getSelection();
-
-        if (selection == null) {
-            throw Exceptions.newUnsupportedOperationException("Lift-off requires initialized selection storage.");
-        }
-
-        Unit building = selection.getSelectedUnit(owner, 0);
-
-        if (building == null || selection.getSelectedUnit(owner, 1) != null) {
-            return false;
-        }
-
-        if (building.isDestroyed()) {
-            return false;
-        }
-
-        if (UnitProduction.isBusy(building)) {
-            return false;
-        }
-
-        if (!this.game.getUnitOrderEligibility().canReceiveOrder(building, ScrOrderIds.BUILDING_LIFTOFF, owner)) {
-            return false;
-        }
-
+    public void liftOff(@NotNull Unit building, int positionX, int positionY, int instructionLimit) {
         this.game.getOrders().issue(building, ScrOrderIds.BUILDING_LIFTOFF, null, positionX, positionY, ScrUnitIds.NONE, false, instructionLimit);
         this.game.getOrders().queueReplacingSameOrders(
                 building,
@@ -199,8 +166,6 @@ public final class UnitBuildingFlight {
                 positionX, positionY - FLIGHT_HEIGHT,
                 ScrUnitIds.NONE
         );
-
-        return true;
     }
 
     /**

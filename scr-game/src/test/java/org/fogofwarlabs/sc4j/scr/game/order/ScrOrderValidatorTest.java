@@ -8,15 +8,18 @@ import org.fogofwarlabs.sc4j.engine.order.OrderTarget;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrders;
+import org.fogofwarlabs.sc4j.scr.content.ScrTechIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandCodec;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandCodecs;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandIds;
+import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayPositionCommand;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayTargetCommand;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayValueCommand;
 import org.fogofwarlabs.sc4j.scr.game.ability.TwoUnitGameScenario;
+import org.fogofwarlabs.sc4j.scr.game.player.PlayerTechnology;
 import org.fogofwarlabs.sc4j.scr.game.replay.ScrCommandType;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
@@ -181,6 +184,78 @@ final class ScrOrderValidatorTest {
             Assertions.assertSame(ActionVerdict.Reason.MISSING_REQUIREMENT,
                                   orders.checkOrder(preview, defiler, stop, OrderTarget.NONE, false).getReason());
             Assertions.assertSame(ActionVerdict.NOT_COMPLETE, orders.checkOrder(stopPreview, defiler, stop, OrderTarget.NONE, false));
+        }
+    }
+
+    @Test
+    void check_should_apply_the_rules_of_the_siege_and_burrow_commands() throws IOException {
+        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+            Game game = TwoUnitGameScenario.createGame(data, ScrUnitIds.ZERG_DEFILER, ScrUnitIds.ZERG_ZERGLING);
+            Unit defiler = game.getUnitSystem().requireUnitPool().getUnit(TwoUnitGameScenario.CASTER_INDEX);
+            OrderSystem orders = game.getEngineGame().getSystem(OrderSystem.KEY);
+            Player player = game.getEngineGame().getPlayer(TwoUnitGameScenario.PLAYER);
+            Player otherPlayer = game.getEngineGame().getPlayer(TwoUnitGameScenario.OTHER_PLAYER);
+            PlayerTechnology technology = game.getPlayerTable().requirePlayerTechnology();
+
+            ScrCommandType<ReplayValueCommand> siegeCommandType = createCommandType(ReplayCommandIds.SIEGE, ReplayCommandCodecs.SIEGE);
+            ScrCommandType<ReplayValueCommand> burrowCommandType = createCommandType(ReplayCommandIds.BURROW, ReplayCommandCodecs.BURROW);
+            ScrCommandType<ReplayValueCommand> unburrowCommandType = createCommandType(ReplayCommandIds.UNBURROW, ReplayCommandCodecs.UNBURROW);
+
+            ActionRequest siegePreview = ActionRequest.ofCommand(player, siegeCommandType).getPreview();
+            ActionRequest burrowPreview = ActionRequest.ofCommand(player, burrowCommandType).getPreview();
+            ActionRequest otherBurrowPreview = ActionRequest.ofCommand(otherPlayer, burrowCommandType).getPreview();
+            ActionRequest unburrowPreview = ActionRequest.ofCommand(player, unburrowCommandType).getPreview();
+
+            OrderType sieging = ScrOrders.get(ScrOrderIds.SIEGING);
+            OrderType burrowing = ScrOrders.get(ScrOrderIds.BURROWING);
+            OrderType unburrowing = ScrOrders.get(ScrOrderIds.UNBURROWING);
+
+            // Siege Mode takes only a tank in Tank Mode.
+            Assertions.assertSame(ActionVerdict.UNSUPPORTED, orders.checkOrder(siegePreview, defiler, sieging, OrderTarget.NONE, false));
+
+            // Burrow needs the research, then refuses a unit of another player and a unit that burrows already.
+            Assertions.assertSame(ActionVerdict.Reason.MISSING_REQUIREMENT,
+                                  orders.checkOrder(burrowPreview, defiler, burrowing, OrderTarget.NONE, false).getReason());
+
+            technology.setResearched(TwoUnitGameScenario.PLAYER, ScrTechIds.BURROWING, true);
+
+            Assertions.assertSame(ActionVerdict.ALLOWED, orders.checkOrder(burrowPreview, defiler, burrowing, OrderTarget.NONE, false));
+            Assertions.assertSame(ActionVerdict.NOT_OWNED, orders.checkOrder(otherBurrowPreview, defiler, burrowing, OrderTarget.NONE, false));
+
+            // Unburrow takes only a burrowing or burrowed unit.
+            Assertions.assertSame(ActionVerdict.UNSUPPORTED, orders.checkOrder(unburrowPreview, defiler, unburrowing, OrderTarget.NONE, false));
+
+            defiler.setStatus(defiler.getStatus() | UnitStatusFlags.BURROWED);
+
+            Assertions.assertSame(ActionVerdict.BUSY, orders.checkOrder(burrowPreview, defiler, burrowing, OrderTarget.NONE, false));
+        }
+    }
+
+    @Test
+    void check_should_refuse_a_lift_off_position_outside_the_map_before_the_building() throws IOException {
+        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+            Game game = TwoUnitGameScenario.createGame(data, ScrUnitIds.TERRAN_BARRACKS, ScrUnitIds.ZERG_ZERGLING);
+            UnitPool pool = game.getUnitSystem().requireUnitPool();
+            Unit barracks = pool.getUnit(TwoUnitGameScenario.CASTER_INDEX);
+            Unit zergling = pool.getUnit(TwoUnitGameScenario.TARGET_INDEX);
+            OrderSystem orders = game.getEngineGame().getSystem(OrderSystem.KEY);
+            Player player = game.getEngineGame().getPlayer(TwoUnitGameScenario.PLAYER);
+
+            ScrCommandType<ReplayPositionCommand> liftOffCommandType = createCommandType(ReplayCommandIds.LIFT_OFF, ReplayCommandCodecs.LIFT_OFF);
+            ActionRequest liftOffPreview = ActionRequest.ofCommand(player, liftOffCommandType).getPreview();
+            OrderType liftOff = ScrOrders.get(ScrOrderIds.BUILDING_LIFTOFF);
+            OrderTarget inside = OrderTarget.ofPoint(INSIDE_COORDINATE, INSIDE_COORDINATE);
+            OrderTarget outside = OrderTarget.ofPoint(OUTSIDE_COORDINATE, INSIDE_COORDINATE);
+
+            // A new native unit has an empty build queue.
+            barracks.setBuildQueueUnitType(barracks.getBuildQueueIndex(), ScrUnitIds.NONE);
+
+            Assertions.assertSame(ActionVerdict.ALLOWED, orders.checkOrder(liftOffPreview, barracks, liftOff, inside, false));
+            Assertions.assertSame(ActionVerdict.INVALID_TARGET, orders.checkOrder(liftOffPreview, barracks, liftOff, outside, false));
+
+            // The position is refused before the unit is tested.
+            Assertions.assertNotSame(ActionVerdict.ALLOWED, orders.checkOrder(liftOffPreview, zergling, liftOff, inside, false));
+            Assertions.assertSame(ActionVerdict.INVALID_TARGET, orders.checkOrder(liftOffPreview, zergling, liftOff, outside, false));
         }
     }
 }
