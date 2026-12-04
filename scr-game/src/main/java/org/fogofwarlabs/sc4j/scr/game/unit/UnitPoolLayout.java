@@ -15,9 +15,8 @@ import org.jetbrains.annotations.NotNull;
  * <p>
  * The layout asks the game's unit system for the pool ({@link UnitSystem#createSlotPool}): a setup with pool limits gives the pool the unit limit as
  * its capacity, established at once; a setup without limits gives it {@link UnitPool#MAXIMUM_CAPACITY} slots, and the native capacity is established
- * later ({@link UnitSystem#initializeUnitPool}). The engine pool has these slots and the stand-in slot after them
- * ({@link UnitPool#getEngineCapacity(int)}, {@link GameSetup#createEngineSetup()}). The created allocator is bound to the pool
- * ({@link UnitPool#bind}).
+ * later ({@link UnitSystem#initializeUnitPool}). The engine pool has these slots ({@link GameSetup#createEngineSetup()}) and the scratch slot of
+ * the stand-in unit ({@link UnitPool#acquireScratch()}). The created allocator is bound to the pool ({@link UnitPool#bind}).
  */
 public final class UnitPoolLayout implements PoolLayout<org.fogofwarlabs.sc4j.engine.entity.Unit> {
     /**

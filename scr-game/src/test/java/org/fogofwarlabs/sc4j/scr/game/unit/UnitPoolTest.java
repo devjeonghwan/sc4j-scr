@@ -602,43 +602,45 @@ final class UnitPoolTest {
     }
 
     @Test
-    void get_stand_in_unit_should_return_the_engine_slot_after_the_unit_slots() {
+    void acquire_scratch_should_return_the_stand_in_unit_outside_the_unit_slots() {
         UnitPool pool = new UnitPool(POOL_CAPACITY);
-        Unit standIn = pool.getStandInUnit();
+        Unit standIn = pool.acquireScratch();
 
-        standIn.setUnitId(ScrUnitIds.TERRAN_MARINE);
+        standIn.setUnitId(ScrUnitIds.TERRAN_SCV);
         standIn.setOwnerIndex(NEUTRAL_PLAYER);
         standIn.setStatus(STAND_IN_STATUS);
         standIn.setPathCollisionFlags(STAND_IN_PATH_COLLISION_FLAGS);
         standIn.setHeading(WRAPPED_HEADING);
 
-        Assertions.assertSame(standIn, pool.getStandInUnit());
-        Assertions.assertEquals(UnitPool.getEngineCapacity(POOL_CAPACITY), standIn.getIndex());
-        Assertions.assertEquals(ScrUnitIds.TERRAN_MARINE, standIn.getUnitId());
+        Assertions.assertEquals(0, standIn.getIndex());
+        Assertions.assertEquals(ScrUnitIds.TERRAN_SCV, standIn.getUnitId());
         Assertions.assertEquals(NEUTRAL_PLAYER, standIn.getOwnerIndex());
         Assertions.assertEquals(STAND_IN_STATUS, standIn.getStatus());
         Assertions.assertEquals(STAND_IN_PATH_COLLISION_FLAGS, standIn.getPathCollisionFlags());
         Assertions.assertEquals(Byte.toUnsignedInt((byte) WRAPPED_HEADING), standIn.getHeading());
-        Assertions.assertEquals(0, pool.getUnit(POOL_CAPACITY).getUnitId(), "the unit slots keep their own state");
+        Assertions.assertFalse(standIn.isInGame());
+        Assertions.assertEquals(0, pool.getUnit(FIRST_UNIT).getUnitId(), "the unit slots keep their own state");
+        Assertions.assertEquals(0, pool.getAllocatedCount());
         Assertions.assertEquals(FIRST_UNIT, pool.getFirstFreeIndex());
-        Assertions.assertEquals(POOL_CAPACITY, pool.getNextFreeIndex(FIRST_UNIT), "the stand-in slot is not free");
+        Assertions.assertEquals(POOL_CAPACITY, pool.getNextFreeIndex(FIRST_UNIT));
         Assertions.assertThrows(IndexOutOfBoundsException.class, () -> pool.getUnit(standIn.getIndex()));
+        Assertions.assertThrows(IllegalStateException.class, pool::acquireScratch);
     }
 
     @Test
-    void reset_stand_in_unit_should_restore_the_column_defaults_of_the_stand_in_slot() {
+    void release_scratch_should_restore_the_column_defaults_of_the_stand_in_unit() {
         UnitPool pool = new UnitPool(POOL_CAPACITY);
-        Unit standIn = pool.getStandInUnit();
+        Unit standIn = pool.acquireScratch();
         Unit lastUnit = pool.getUnit(POOL_CAPACITY);
 
-        standIn.setUnitId(ScrUnitIds.TERRAN_MARINE);
+        standIn.setUnitId(ScrUnitIds.TERRAN_SCV);
         standIn.setOwnerIndex(NEUTRAL_PLAYER);
         standIn.setStatus(STAND_IN_STATUS);
         standIn.setPathCollisionFlags(STAND_IN_PATH_COLLISION_FLAGS);
         standIn.setHeading(WRAPPED_HEADING);
-        lastUnit.setUnitId(ScrUnitIds.TERRAN_MARINE);
+        lastUnit.setUnitId(ScrUnitIds.TERRAN_SCV);
 
-        pool.resetStandInUnit();
+        pool.releaseScratch(standIn);
 
         Assertions.assertEquals(0, standIn.getUnitId());
         Assertions.assertEquals(0, standIn.getOwnerIndex());
@@ -646,6 +648,18 @@ final class UnitPoolTest {
         Assertions.assertEquals(0, standIn.getPathCollisionFlags());
         Assertions.assertEquals(0, standIn.getHeading());
         Assertions.assertNull(standIn.getMotionProfile());
-        Assertions.assertEquals(ScrUnitIds.TERRAN_MARINE, lastUnit.getUnitId(), "the unit slots keep their own state");
+        Assertions.assertEquals(ScrUnitIds.TERRAN_SCV, lastUnit.getUnitId(), "the unit slots keep their own state");
+        Assertions.assertThrows(IllegalStateException.class, () -> pool.releaseScratch(standIn));
+        Assertions.assertSame(standIn, pool.acquireScratch());
+    }
+
+    @Test
+    void release_scratch_should_reject_a_unit_slot() {
+        UnitPool pool = new UnitPool(POOL_CAPACITY);
+        Unit standIn = pool.acquireScratch();
+
+        Assertions.assertThrows(IllegalArgumentException.class, () -> pool.releaseScratch(pool.getUnit(FIRST_UNIT)));
+
+        pool.releaseScratch(standIn);
     }
 }

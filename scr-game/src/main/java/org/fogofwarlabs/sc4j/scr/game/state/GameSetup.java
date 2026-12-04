@@ -14,7 +14,6 @@ import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.replay.WorldStart;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
-import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -465,7 +464,7 @@ public final class GameSetup {
      * reference without name or digest (the SC:R map is this setup's {@link GameMap}), a player slot for every player record whose type
      * is neither none nor closed, the random seed as its seed, the
      * {@link PlayerTable#PLAYER_SLOTS} player slots of the SC:R rules, the unit limit as the unit slots of the engine unit pool of a setup with
-     * limits ({@link UnitPool#getEngineCapacity(int)}) and this setup as the value of {@link #OPTION}.
+     * limits and this setup as the value of {@link #OPTION}.
      *
      * @return the created engine {@link org.fogofwarlabs.sc4j.engine.game.GameSetup} instance
      */
@@ -483,9 +482,7 @@ public final class GameSetup {
         }
 
         if (this.limits != null) {
-            int unitPoolCapacity = UnitPool.getEngineCapacity(this.limits[UNIT_LIMIT]);
-
-            setup.setPoolCapacities(new PoolCapacities.Builder().set(Unit.KIND.getPoolCapacityKey(), unitPoolCapacity).build());
+            setup.setPoolCapacities(new PoolCapacities.Builder().set(Unit.KIND.getPoolCapacityKey(), this.limits[UNIT_LIMIT]).build());
         }
 
         return setup.setSeed(this.randomSeed)

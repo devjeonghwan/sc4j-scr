@@ -123,6 +123,11 @@ final class UnitPositioningTest {
     private static final int SEARCHER_POOL_INDEX = 5;
     private static final int SEARCHER_POSITION = 64;
     /**
+     * The position an earlier use leaves on the stand-in unit.
+     */
+    private static final int STALE_STAND_IN_X = 700;
+    private static final int STALE_STAND_IN_Y = 900;
+    /**
      * The number of captured placement search cases.
      */
     private static final int PLACEMENT_CASE_COUNT = 1056;
@@ -208,7 +213,13 @@ final class UnitPositioningTest {
         }
     }
 
-    private static void verifyPlacementSearch(boolean regionComparison) throws IOException {
+    /**
+     * Creates a {@link Game} instance on the walkable placement map, with its unit pool, unit spatial index and terrain contours.
+     *
+     * @return the created {@link Game} instance
+     * @throws IOException if the placement tileset cannot be parsed
+     */
+    private static @NotNull Game createPlacementGame() throws IOException {
         int[] flags = new int[PLACEMENT_MAP_TILE_COUNT];
 
         Arrays.fill(flags, WALKABLE_TILE);
@@ -227,6 +238,11 @@ final class UnitPositioningTest {
 
         game.getPathSystem().setTerrainContours(TerrainContours.create(map, TerrainTileset.parse(new byte[TILE_GROUPS_BYTES], miniatureFlags)));
 
+        return game;
+    }
+
+    private static void verifyPlacementSearch(boolean regionComparison) throws IOException {
+        Game game = createPlacementGame();
         int[][] blockers = {{0, 80, 80, 0}, {176, 160, 128, 2}, {0, 96, 96, 4}, {0, 24, 40, 0}};
         UnitPool unitPool = game.getUnitSystem().getUnitPool();
         UnitSpatialIndex placementIndex = game.getUnitSystem().getUnitSpatialIndex();
@@ -461,6 +477,33 @@ final class UnitPositioningTest {
     @Test
     void matches_native_region_placement_search_cases() throws IOException {
         verifyPlacementSearch(true);
+    }
+
+    @Test
+    void find_placement_should_prepare_and_release_the_stand_in_unit_whatever_an_earlier_use_left() throws IOException {
+        Game freshGame = createPlacementGame();
+        Game game = createPlacementGame();
+        UnitPool unitPool = game.getUnitSystem().requireUnitPool();
+        Unit standIn = unitPool.acquireScratch();
+
+        standIn.setPositionX(STALE_STAND_IN_X);
+        standIn.setPositionY(STALE_STAND_IN_Y);
+        unitPool.releaseScratch(standIn);
+
+        int[] expected = new int[UnitPositioning.POSITION_COORDINATES];
+        int[] result = new int[UnitPositioning.POSITION_COORDINATES];
+
+        Assertions.assertTrue(freshGame.getUnitPositioning().findPlacement(ScrUnitIds.TERRAN_MARINE, SEARCHER_POSITION, SEARCHER_POSITION, expected));
+        Assertions.assertTrue(game.getUnitPositioning().findPlacement(ScrUnitIds.TERRAN_MARINE, SEARCHER_POSITION, SEARCHER_POSITION, result));
+        Assertions.assertArrayEquals(expected, result);
+        Assertions.assertEquals(SEARCHER_POSITION, result[RESULT_X_INDEX]);
+        Assertions.assertEquals(SEARCHER_POSITION, result[RESULT_Y_INDEX]);
+        Assertions.assertEquals(freshGame.getEngineGame().computeStateHash(), game.getEngineGame().computeStateHash());
+        Assertions.assertSame(standIn, unitPool.acquireScratch(), "the search released the stand-in unit");
+        Assertions.assertEquals(0, standIn.getPositionX());
+        Assertions.assertEquals(0, standIn.getPositionY());
+
+        unitPool.releaseScratch(standIn);
     }
 
     @Test

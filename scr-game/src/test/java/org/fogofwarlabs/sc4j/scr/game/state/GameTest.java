@@ -14,6 +14,7 @@ import org.fogofwarlabs.sc4j.engine.session.ReplayPlayer;
 import org.fogofwarlabs.sc4j.engine.spatial.SpatialIndex;
 import org.fogofwarlabs.sc4j.engine.timeline.Timeline;
 import org.fogofwarlabs.sc4j.engine.visibility.VisibilitySystem;
+import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
@@ -105,6 +106,12 @@ final class GameTest {
     private static final int SELECTION_INDEX = 3;
     private static final int ALERT_MARK = 100;
     private static final int LOCAL_EVENT_BYTES = 0x1234;
+
+    /**
+     * The status and horizontal position the stand-in unit test writes.
+     */
+    private static final int STAND_IN_STATUS = 0x40000;
+    private static final int STAND_IN_POSITION = 96;
 
     /**
      * Two creep variants, and a tile of the CV5 group {@code 2}.
@@ -349,8 +356,8 @@ final class GameTest {
         Assertions.assertEquals(0, engineGame.getClock().getTick());
         Assertions.assertEquals(GameSpeed.FASTEST_DURATION, engineGame.getDefinition().getTickRate().getMilliseconds());
         Assertions.assertEquals(FRAME_STEP_COUNT, engineGame.getTickRunner().getPhases().getCount());
-        Assertions.assertEquals(UnitPool.getEngineCapacity(UnitPool.MAXIMUM_CAPACITY),
-                                engineGame.getPool(org.fogofwarlabs.sc4j.engine.entity.Unit.KIND).getCapacity());
+        Assertions.assertEquals(UnitPool.MAXIMUM_CAPACITY, engineGame.getPool(org.fogofwarlabs.sc4j.engine.entity.Unit.KIND).getCapacity());
+        Assertions.assertTrue(engineGame.getPool(org.fogofwarlabs.sc4j.engine.entity.Unit.KIND).hasScratchSlot());
         Assertions.assertNull(game.getUnitSystem().getUnitPool());
     }
 
@@ -360,12 +367,10 @@ final class GameTest {
         Game game = Game.create(new GameSetup.Builder(null, createMap(), 1).setLimits(limits).build());
 
         Assertions.assertEquals(UNITS, game.getUnitSystem().requireUnitPool().getCapacity());
-        Assertions.assertEquals(UnitPool.getEngineCapacity(UNITS),
-                                game.getEngineGame().getPool(org.fogofwarlabs.sc4j.engine.entity.Unit.KIND).getCapacity());
+        Assertions.assertEquals(UNITS, game.getEngineGame().getPool(org.fogofwarlabs.sc4j.engine.entity.Unit.KIND).getCapacity());
         Assertions.assertSame(game.getUnitSystem().requireUnitPool().getUnit(1),
                               game.getEngineGame().getPool(org.fogofwarlabs.sc4j.engine.entity.Unit.KIND).get(1));
-        Assertions.assertSame(game.getUnitSystem().requireUnitPool().getStandInUnit(),
-                              game.getEngineGame().getPool(org.fogofwarlabs.sc4j.engine.entity.Unit.KIND).get(UnitPool.getEngineCapacity(UNITS)));
+        Assertions.assertTrue(game.getEngineGame().getPool(org.fogofwarlabs.sc4j.engine.entity.Unit.KIND).hasScratchSlot());
         Assertions.assertEquals(0, game.getEngineGame().getPool(Projectile.KIND).getCapacity());
     }
 
@@ -467,6 +472,27 @@ final class GameTest {
 
         Assertions.assertEquals(Sprite.FLAG_HIDDEN, sprite.getSharedFlags());
         Assertions.assertNotEquals(hash, engineGame.computeStateHash(), "The other sprite flags are in the engine state hash.");
+    }
+
+    @Test
+    void engine_state_hash_should_leave_out_the_stand_in_unit() {
+        Game game = createSmallGame();
+        org.fogofwarlabs.sc4j.engine.game.Game engineGame = game.getEngineGame();
+        UnitPool pool = game.getUnitSystem().requireUnitPool();
+        long hash = engineGame.computeStateHash();
+        Unit standIn = pool.acquireScratch();
+
+        standIn.setUnitId(ScrUnitIds.TERRAN_SCV);
+        standIn.setStatus(STAND_IN_STATUS);
+        standIn.setPositionX(STAND_IN_POSITION);
+
+        Assertions.assertEquals(0, standIn.getIndex());
+        Assertions.assertTrue(engineGame.getPool(org.fogofwarlabs.sc4j.engine.entity.Unit.KIND).isScratchHeld());
+        Assertions.assertEquals(hash, engineGame.computeStateHash(), "The stand-in unit stays out of the engine state hash.");
+
+        pool.releaseScratch(standIn);
+
+        Assertions.assertEquals(hash, engineGame.computeStateHash());
     }
 
     @Test

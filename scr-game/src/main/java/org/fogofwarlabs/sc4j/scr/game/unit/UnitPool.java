@@ -12,6 +12,7 @@ import org.fogofwarlabs.sc4j.engine.entity.EntityFactory;
 import org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityAllocator;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
+import org.fogofwarlabs.sc4j.engine.entity.pool.PoolGrowth;
 import org.fogofwarlabs.sc4j.engine.entity.pool.SlotList;
 import org.fogofwarlabs.sc4j.engine.entity.pool.SlotPolicy;
 import org.fogofwarlabs.sc4j.engine.lifecycle.RemovalCause;
@@ -67,9 +68,11 @@ import java.util.stream.Stream;
  * ({@link UnitInterfaceState#COLUMNS}), which it leaves out of its state hash and its snapshot. {@link Unit} reads and writes the columns through its
  * accessors.
  * <p>
- * The engine pool has one slot more than the unit slots ({@link #getEngineCapacity(int)}): the last slot holds the stand-in unit
- * ({@link #getStandInUnit()}), which the pool never allocates, lists or indexes. Outside a query that uses it, the stand-in slot holds the column
- * defaults ({@link #resetStandInUnit()}), so the state hash and the snapshot of the engine pool see the same values in every game.
+ * The engine pool has a scratch slot ({@link EntityPool#acquireScratch()}): the stand-in unit under index {@code 0} ({@link #acquireScratch()}),
+ * which a question about a new unit of a type fills ({@link UnitInitializer#prepareStandIn}) and releases when it ends ({@link #releaseScratch}).
+ * The pool never allocates, lists or indexes it, the engine pool resets its columns to their defaults when it is released, and the state hash and
+ * the snapshot leave it out. Its position, the native unit field outside the columns, keeps what an earlier use wrote;
+ * {@link UnitInitializer#prepareStandIn} zeroes it.
  * <p>
  * In a game with game data the units also live in the engine unit lifecycle ({@link #setLifecycle}): a committed unit whose type WORD has a
  * content type, a units.dat entry or a unit type added after them, is announced with that type and the player of its owner BYTE
@@ -94,6 +97,11 @@ public final class UnitPool {
      * The number of live creation lists: the active list and the hidden list.
      */
     static final int CREATED_LIST_COUNT = 2;
+
+    /**
+     * The entity index of the first unit: the one-based native pool index; the stand-in unit of the scratch slot is index {@code 0} below it.
+     */
+    private static final int INDEX_BASE = 1;
 
     /**
      * The mask of the WORD creation metadata.
@@ -539,16 +547,6 @@ public final class UnitPool {
     }
 
     /**
-     * Returns the capacity of the engine unit pool of a unit pool: its unit slots and the slot of the stand-in unit ({@link #getStandInUnit()}).
-     *
-     * @param slotCapacity the unit slots
-     * @return the engine pool capacity, {@code slotCapacity + 1}
-     */
-    public static int getEngineCapacity(int slotCapacity) {
-        return slotCapacity + 1;
-    }
-
-    /**
      * The slots of the engine pool ({@link #bind}); a native capacity below it leaves the slots above the native capacity outside the free list.
      */
     private final int slotCapacity;
@@ -607,7 +605,7 @@ public final class UnitPool {
     private int lastRevealerIndex;
 
     /**
-     * Creates a {@link UnitPool} instance outside an engine game, on an allocator of its own, with zeroed generations.
+     * Creates a {@link UnitPool} instance outside an engine game, on an allocator of its own with a scratch slot, with zeroed generations.
      * <p>
      * The initial free traversal is {@code 1, capacity, capacity - 1, ..., 2}; slot {@code 2} is the tail when it exists.
      * The supported capacity keeps indices within the thirteen-bit handle field.
@@ -618,17 +616,16 @@ public final class UnitPool {
     public UnitPool(int capacity) {
         this(capacity, capacity);
 
-        this.bind(new EntityAllocator<>(getEngineCapacity(capacity), this.createFactory(), this.slotPolicy, COLUMNS));
+        this.bind(new EntityAllocator<>(capacity, INDEX_BASE, true, this.createFactory(), this.slotPolicy, PoolGrowth.FIXED, COLUMNS));
     }
 
     /**
      * Creates a {@link UnitPool} instance for an engine unit pool that does not exist yet: the pool's factory ({@link #createFactory()}) and
      * slot policy ({@link #getSlotPolicy()}) create its slots, then the pool is bound to its allocator ({@link #bind}).
      *
-     * @param slotCapacity the unit slots of the engine unit pool, which has one slot more for the stand-in unit
+     * @param slotCapacity the unit slots of the engine unit pool
      * @param capacity     the native capacity, at most the slot capacity
-     * @throws IllegalArgumentException if a capacity is outside the supported {@code 0..8191} range or the native capacity exceeds the slot
-     *                                  capacity
+     * @throws IllegalArgumentException if a capacity is outside {@code 0..8191} or the native capacity exceeds the slot capacity
      */
     UnitPool(int slotCapacity, int capacity) {
         if (slotCapacity < 0 || slotCapacity > MAXIMUM_CAPACITY || capacity < 0 || capacity > slotCapacity) {
@@ -687,20 +684,24 @@ public final class UnitPool {
 
     /**
      * Binds this pool to the allocator of its slots, created with this pool's factory and slot policy. The free list starts over with the
-     * native capacity ({@link #establishCapacity}), which leaves the stand-in slot outside it.
+     * native capacity ({@link #establishCapacity}).
      *
-     * @param allocator the allocator, whose pool holds the unit pool columns ({@link #getColumns()})
+     * @param allocator the allocator, whose pool holds the unit pool columns ({@link #getColumns()}) and a scratch slot for the stand-in unit
      * @throws IllegalStateException    if the pool is already bound
-     * @throws IllegalArgumentException if the allocator's capacity is not the engine capacity of the slots or it lacks a unit pool column
+     * @throws IllegalArgumentException if the allocator's capacity is not the slot capacity or its pool lacks the scratch slot or a unit pool column
      */
     void bind(@NotNull EntityAllocator<org.fogofwarlabs.sc4j.engine.entity.Unit> allocator) {
         if (this.slots != null) {
             throw Exceptions.newIllegalStateException("The unit pool is already bound to its slots.");
         }
 
-        if (allocator.getPool().getCapacity() != getEngineCapacity(this.slotCapacity)) {
+        if (allocator.getPool().getCapacity() != this.slotCapacity) {
             throw Exceptions.newIllegalArgumentException("The unit slots hold {0} units, not {1}.", allocator.getPool().getCapacity(),
-                                                         getEngineCapacity(this.slotCapacity));
+                                                         this.slotCapacity);
+        }
+
+        if (!allocator.getPool().hasScratchSlot()) {
+            throw Exceptions.newIllegalArgumentException("The unit slots have no scratch slot for the stand-in unit.");
         }
 
         Slots bound = new Slots(allocator, this.slotPolicy.getFreeSlots());
@@ -737,7 +738,7 @@ public final class UnitPool {
     }
 
     private void relinkFreeSlots(@NotNull Slots bound) {
-        for (int poolIndex = 1; poolIndex <= getEngineCapacity(this.slotCapacity); poolIndex++) {
+        for (int poolIndex = 1; poolIndex <= this.slotCapacity; poolIndex++) {
             bound.freeSlots.setNext(poolIndex, SlotList.NONE);
             bound.freeSlots.setPrevious(poolIndex, SlotList.NONE);
         }
@@ -860,29 +861,29 @@ public final class UnitPool {
     }
 
     /**
-     * Returns the unit of the engine pool's last slot, after the unit slots: the pool never allocates, lists or indexes it, and it has no
-     * sprite. A query that needs a unit of a type that does not exist yet gives it that type ({@link UnitInitializer#prepareStandIn}) and resets
-     * it when it ends ({@link #resetStandInUnit()}).
+     * Takes the stand-in unit, the unit of the engine pool's scratch slot under index {@code 0} ({@link EntityPool#acquireScratch()}), for one
+     * question about a new unit of a type that does not exist yet: the pool never allocates, lists or indexes it, it has no sprite, and every
+     * column of it is at its default. Its position, the native unit field outside the columns, keeps what an earlier use wrote, also across a
+     * restore. The question gives it the position and the type ({@link UnitInitializer#prepareStandIn}) and releases it when it ends
+     * ({@link #releaseScratch}).
      *
      * @return the stand-in unit, the same instance for the pool's lifetime
-     * @throws IllegalStateException if the pool is not bound to its slots
+     * @throws IllegalStateException if the pool is not bound to its slots or the stand-in unit is held
      */
-    public @NotNull Unit getStandInUnit() {
-        return this.getSlot(getEngineCapacity(this.slotCapacity));
+    public @NotNull Unit acquireScratch() {
+        // The pool's factory creates only units of this pool.
+        return (Unit) this.requireSlots().pool.acquireScratch();
     }
 
     /**
-     * Resets every column of the stand-in unit's slot ({@link #getStandInUnit()}) to its default.
+     * Releases the stand-in unit ({@link #acquireScratch()}): the engine pool resets every column of it to its default.
      *
-     * @throws IllegalStateException if the pool is not bound to its slots
+     * @param unit the stand-in unit
+     * @throws IllegalArgumentException if the unit is not the stand-in unit of this pool
+     * @throws IllegalStateException    if the pool is not bound to its slots or the stand-in unit is not held
      */
-    public void resetStandInUnit() {
-        ColumnTable columns = this.requireSlots().pool.getColumns();
-        int standInIndex = getEngineCapacity(this.slotCapacity);
-
-        for (int columnIndex = 0; columnIndex < columns.getCount(); columnIndex++) {
-            columns.getColumn(columnIndex).reset(standInIndex);
-        }
+    public void releaseScratch(@NotNull Unit unit) {
+        this.requireSlots().pool.releaseScratch(unit);
     }
 
     /**
@@ -2799,8 +2800,8 @@ public final class UnitPool {
 
     /**
      * Clears every slot before loading saved units. The units in the engine unit lifecycle leave it first (removed, the dying ones released);
-     * allocation, lists, generations, the unit pool columns, the stand-in slot ({@link #resetStandInUnit()}) and unsaved creation metadata are
-     * reset.
+     * allocation, lists, generations, the unit pool columns and unsaved creation metadata are reset, and the engine pool releases the stand-in unit
+     * with its columns at their defaults ({@link #releaseScratch}).
      */
     public void clear() {
         org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle units = this.lifecycle;
@@ -2828,8 +2829,6 @@ public final class UnitPool {
                 column.reset(poolIndex);
             }
         }
-
-        this.resetStandInUnit();
 
         this.lastRevealerIndex  = 0;
         this.firstRevealerIndex = 0;
