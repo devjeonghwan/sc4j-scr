@@ -17,10 +17,10 @@ import org.jetbrains.annotations.Nullable;
 import java.io.IOException;
 
 /**
- * Connects one game to the local interface: the presentation events the simulation raises for the client (sounds, under-attack alerts, command
- * errors, notifications, message lines, display refreshes) and the local inputs it reads (key states, interface state, view, the local selection
- * and cursor modes, the outgoing turn buffer and turn limits of the session), the mod command submitter and the pause requester of a live
- * session's local player, and the network requester of a live network game's local player.
+ * Connects one game to the local interface: the presentation events the simulation raises for the client (under-attack alerts, command errors,
+ * notifications, message lines, display refreshes; the sounds are the game's {@link UnitSounds}) and the local inputs it reads (key states,
+ * interface state, view, the local selection and cursor modes, the outgoing turn buffer and turn limits of the session), the mod command submitter
+ * and the pause requester of a live session's local player, and the network requester of a live network game's local player.
  * <p>
  * None of this is simulation state; the state hash does not cover it.
  */
@@ -34,7 +34,6 @@ public final class InterfaceLink {
      */
     private static final int FIRST_CARGO_CACHE_ENTRY = 1;
 
-    private final @NotNull SoundEvents soundEvents;
     private final @NotNull AttackAlertEvents attackAlertEvents;
     private final @NotNull CommandErrorEvents commandErrorEvents;
     private final @NotNull NotificationEvents notificationEvents;
@@ -82,7 +81,6 @@ public final class InterfaceLink {
      * Creates an {@link InterfaceLink} instance without a local interface or session.
      */
     public InterfaceLink() {
-        this.soundEvents        = new SoundEvents();
         this.attackAlertEvents  = new AttackAlertEvents();
         this.commandErrorEvents = new CommandErrorEvents();
         this.notificationEvents = new NotificationEvents();
@@ -105,13 +103,6 @@ public final class InterfaceLink {
         this.pauseRequester         = null;
         this.networkRequester       = null;
         this.displayRefreshListener = null;
-    }
-
-    /**
-     * @return the sound events raised since the client last cleared them, excluded from simulation checksums
-     */
-    public @NotNull SoundEvents getSoundEvents() {
-        return this.soundEvents;
     }
 
     /**

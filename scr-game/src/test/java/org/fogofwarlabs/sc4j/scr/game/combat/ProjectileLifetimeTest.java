@@ -274,7 +274,7 @@ final class ProjectileLifetimeTest {
 
         Assertions.assertNotNull(recycledSpritePool);
         Assertions.assertFalse(recycledSpritePool.isAllocated(spriteIndex));
-        Assertions.assertTrue(game.getInterfaceLink().getSoundEvents().getCount() > 0);
+        Assertions.assertTrue(game.getUnitSounds().getCount() > 0);
 
         ProjectilePhase.Bullet following = projectilePhase.create(worker, miningWeapon, LAUNCH_POSITION, LAUNCH_POSITION, INSTRUCTION_LIMIT);
 

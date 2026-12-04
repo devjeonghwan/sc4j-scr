@@ -401,8 +401,8 @@ final class IscriptTransitionTest {
 
         Assertions.assertTrue(exception.getMessage().contains("instruction limit"));
         Assertions.assertEquals(entryOffset + gameData.getIscript().getInstructionSize(entryOffset), image.getProgramCounter());
-        Assertions.assertEquals(SOUND_EVENT_COUNT, game.getInterfaceLink().getSoundEvents().getCount());
-        Assertions.assertEquals(expectedSound, game.getInterfaceLink().getSoundEvents().getSoundId(FIRST_EVENT));
+        Assertions.assertEquals(SOUND_EVENT_COUNT, game.getUnitSounds().getCount());
+        Assertions.assertEquals(expectedSound, game.getUnitSounds().getValues(FIRST_EVENT).getSoundId());
         Assertions.assertEquals(SINGLE_IMAGE_COUNT, sprite.getImages().size());
         Assertions.assertEquals(expectedRandom.getTotalRandomCounts(), game.getRandom().getTotalRandomCounts());
     }

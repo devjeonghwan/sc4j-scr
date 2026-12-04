@@ -13,7 +13,7 @@ import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.SfxdataDat;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrSoundFiles;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrSoundTypeView;
-import org.fogofwarlabs.sc4j.scr.game.presentation.SoundEvents;
+import org.fogofwarlabs.sc4j.scr.game.presentation.ScrSoundValues;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -446,7 +446,7 @@ public final class ClientSoundPlayback implements AutoCloseable {
      * @param gameView        the game view, whose plugins give sound files
      * @param presentation    the presentation state of the game, whose local interface mutes unit speech
      * @param camera          the camera used to resolve the position
-     * @param soundIdentifier the sound id of the event ({@link SoundEvents#getSoundId})
+     * @param soundIdentifier the sound id of the event ({@link ScrSoundValues#getSoundId})
      * @param sourceUnitType  the unit type that speaks the sound, or {@link ScrUnitIds#NONE} for a sound without voice
      * @param positionX       the horizontal map position of the sound; the position {@code (0, 0)} is a sound without position
      * @param positionY       the vertical map position of the sound

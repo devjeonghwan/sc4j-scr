@@ -145,7 +145,7 @@ public final class ImageScriptPreview {
         }
 
         try {
-            this.game.getInterfaceLink().getSoundEvents().clear();
+            this.game.getUnitSounds().clear();
             this.invocationCount++;
 
             this.game.getIscriptExecutor().runImagePreviewAnimation(this.image, this.sprite, this.scriptIdentifier, animationType, INSTRUCTION_LIMIT);
@@ -166,7 +166,7 @@ public final class ImageScriptPreview {
         }
 
         try {
-            this.game.getInterfaceLink().getSoundEvents().clear();
+            this.game.getUnitSounds().clear();
             this.invocationCount++;
 
             this.ended = !this.game.getIscriptExecutor().executeSpritePreview(this.sprite, INSTRUCTION_LIMIT);

@@ -124,7 +124,7 @@ final class ImageScriptPreviewTest {
 
             Assertions.assertEquals(INVOCATIONS_AFTER_REQUEST, preview.getInvocationCount());
             Assertions.assertEquals(stoppedOffset, preview.getImage().getProgramCounter());
-            Assertions.assertEquals(0, game.getInterfaceLink().getSoundEvents().getCount());
+            Assertions.assertEquals(0, game.getUnitSounds().getCount());
             Assertions.assertEquals(initialHash, game.getEngineGame().computeStateHash());
         }
     }

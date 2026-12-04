@@ -2063,7 +2063,8 @@ public final class IscriptExecutor {
     }
 
     /**
-     * Plays a sound at the position of the sprite whose script plays it, with the sprite as its source ({@link UnitSounds#playAt}).
+     * Plays a sound at the position of the sprite whose script plays it, with the sprite as its source, through the sound effects of the game
+     * ({@link UnitSounds#playAt}).
      *
      * @param soundId the {@code sfxdata.dat} index
      * @param sprite  the sprite whose script plays the sound
