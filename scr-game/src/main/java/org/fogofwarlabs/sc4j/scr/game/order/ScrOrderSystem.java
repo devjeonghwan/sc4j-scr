@@ -3,6 +3,8 @@ package org.fogofwarlabs.sc4j.scr.game.order;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
+import org.fogofwarlabs.sc4j.engine.action.GroupOrder;
+import org.fogofwarlabs.sc4j.engine.action.PlayerActions;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
@@ -42,7 +44,8 @@ import org.jetbrains.annotations.Nullable;
  * the orders run in the unit phase of the SC:R frame sequence, so this system is not a tick phase of the game.
  * <p>
  * The orders of a native selection command that gives its units their orders through the player actions ({@link UnitCommands}) are given in
- * the command's own form: the command tests each unit when it resolves the unit's order, and {@link #issue} gives the order as the command does.
+ * the command's own form: the command tests each unit when it resolves the unit's order, and the group form of the order system
+ * ({@link #issue(GroupOrder, org.fogofwarlabs.sc4j.engine.entity.Unit, OrderType)}) gives the order as the command does.
  */
 public final class ScrOrderSystem implements OrderSystem {
     /**
@@ -109,7 +112,14 @@ public final class ScrOrderSystem implements OrderSystem {
     }
 
 
-    private static @Nullable Unit toUnit(@NotNull OrderTarget target) {
+    /**
+     * Returns the target unit of an order target as an SC:R unit.
+     *
+     * @param target the order target
+     * @return the target unit, or {@code null} for a target without unit
+     * @throws IllegalArgumentException if the target unit is not an SC:R unit
+     */
+    static @Nullable Unit toUnit(@NotNull OrderTarget target) {
         org.fogofwarlabs.sc4j.engine.entity.Unit unit = target.getUnit();
 
         return unit != null ? Unit.of(unit) : null;
@@ -353,10 +363,6 @@ public final class ScrOrderSystem implements OrderSystem {
      * operand of the target as the target unit type, with the instruction limit of the current frame. A queued order that would be appended to a
      * full queue or order pool ({@link #isQueueFull}) shows its native status text and gives no order; a preview of it answers
      * {@link ActionVerdict#QUEUE_FULL} and shows nothing.
-     * <p>
-     * The request of a native selection command that gives its orders now ({@link UnitCommands#isGivingOrders}) gives the order in the command's
-     * form ({@link UnitCommands#giveCommandOrder}) without a second check: the command tested the unit when it resolved the order. Such a request
-     * is never a preview.
      *
      * @param request   the request of the order
      * @param unit      the unit
@@ -374,12 +380,6 @@ public final class ScrOrderSystem implements OrderSystem {
     public @NotNull ActionVerdict issue(@NotNull ActionRequest request, org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit,
                                        @NotNull OrderType orderType, @NotNull OrderTarget target, boolean queued) {
         Game attached = this.requireGame();
-        UnitCommands commands = attached.getUnitCommands();
-
-        if (commands.isGivingOrders(request)) {
-            return commands.giveCommandOrder(Unit.of(unit), this.toOrderId(orderType), queued);
-        }
-
         ActionVerdict verdict = this.checkOrder(request, unit, orderType, target, queued);
 
         if (verdict != ActionVerdict.ALLOWED) {
@@ -400,6 +400,55 @@ public final class ScrOrderSystem implements OrderSystem {
                    attached.requireFrame().getInstructionLimit());
 
         return full && scrUnit.getLastOrder() == last ? ActionVerdict.QUEUE_FULL : ActionVerdict.ALLOWED;
+    }
+
+    /**
+     * Gives a unit of a group order the order chosen for it ({@link PlayerActions#issueGroupOrder}) in the group's form: the group order holds
+     * the request, the order type the group was asked for, the group's target, whether the orders are queued, the units of the group and the
+     * state the game keeps for the group ({@link GroupOrder}), so a system can give the unit its order as the group needs it, for example at a
+     * destination in the group's formation, with an order of the unit's attached unit or with a producer's rally point. The player actions
+     * checked before that the request's player owns the unit. A preview request is only checked and changes nothing.
+     * <p>
+     * The group order of a native selection command, which carries the command's state ({@link UnitCommands.CommandState}), gives the order in
+     * the command's form ({@link UnitCommands#giveCommandOrder}) without a second check: the command tested the unit when it resolved the order,
+     * and its request is never a preview. For each unit, it writes in call order:
+     * <ul>
+     *     <li>for Stop, Hold Position, Nothing and Return Cargo, the unit's untargeted order, then in the command's state that a unit accepted
+     *     the command;</li>
+     *     <li>for an order of the explicit order command other than a rally point order: for a point order without target unit type, the group's
+     *     formation in the command's state when the first such unit is ordered, measured over the group's units ({@link GroupOrder#getUnits()});
+     *     then the unit's order at the group's target, a point order without target unit type at the unit's destination in the formation; for
+     *     {@code AttackDefault}, the attack order of the unit's subunit at the same target and destination; the commanded user action flag; and
+     *     in the command's state that a unit accepted the command;</li>
+     *     <li>for a rally point order of the explicit order command, instead of an order: for a rally producer, in the command's state that a
+     *     unit accepted the command and, for a rally on no unit, the first producer, then the producer's rally point at the group's target unit,
+     *     the first producer or the command position; then the commanded user action flag, also of a unit that is no rally producer.</li>
+     * </ul>
+     * A queueable order is appended after the unit's orders for a queued command, and each order of the explicit order command requests the
+     * command position. Any other group order gives the order on its own
+     * ({@link #issue(ActionRequest, org.fogofwarlabs.sc4j.engine.entity.Unit, OrderType, OrderTarget, boolean)}) with the group's request, target
+     * and queueing.
+     *
+     * @param group     the group order that runs
+     * @param unit      the unit of the group
+     * @param orderType the order type chosen for the unit
+     * @return {@link ActionVerdict#ALLOWED} if the unit took the order (or would take it, for a preview), {@link ActionVerdict#QUEUE_FULL} if no
+     *         queued order is left, else why not
+     * @throws IllegalArgumentException      if a unit is not an SC:R unit or the operand is not registered in the game content
+     * @throws IllegalStateException         if the system is not attached, the group order does not run or a target unit has no sprite
+     * @throws NullPointerException          if the world was built without game data
+     * @throws UnsupportedOperationException if the order is unrepresented, the order pool is not initialized or no frame runs
+     */
+    @Override
+    public @NotNull ActionVerdict issue(@NotNull GroupOrder group, org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit,
+                                       @NotNull OrderType orderType) {
+        UnitCommands.CommandState command = group.findState(UnitCommands.CommandState.class);
+
+        if (command == null) {
+            return OrderSystem.super.issue(group, unit, orderType);
+        }
+
+        return this.requireGame().getUnitCommands().giveCommandOrder(group, command, Unit.of(unit), this.toOrderId(orderType));
     }
 
     /**
