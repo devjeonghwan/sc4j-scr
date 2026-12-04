@@ -441,47 +441,6 @@ public final class UnitHangar {
     }
 
     /**
-     * Issues {@link ScrOrderIds#CARRIER_STOP} or {@link ScrOrderIds#REAVER_STOP} to every selected unit that can receive it.
-     *
-     * @param owner            the command player
-     * @param orderIdentifier  {@link ScrOrderIds#CARRIER_STOP} for Carriers or {@link ScrOrderIds#REAVER_STOP} for Reavers
-     * @param instructionLimit the order activation budget
-     * @return {@code true} if any selected unit accepted the order, {@code false} otherwise
-     * @throws UnsupportedOperationException if selection storage is missing
-     */
-    public boolean stop(int owner, int orderIdentifier, int instructionLimit) {
-        UnitSelection selection = this.game.getSelection();
-
-        if (selection == null) {
-            throw Exceptions.newUnsupportedOperationException("Hangar stop requires initialized selection storage.");
-        }
-
-        boolean accepted = false;
-
-        for (int position = 0; position < UnitSelection.MAXIMUM_SELECTED; position++) {
-            Unit unit = selection.getSelectedUnit(owner, position);
-
-            if (unit == null) {
-                break;
-            }
-
-            if (unit.isDestroyed()) {
-                continue;
-            }
-
-            if (!this.game.getUnitOrderEligibility().canReceiveOrder(unit, orderIdentifier, owner)) {
-                continue;
-            }
-
-            this.game.getOrders().issueUntargeted(unit, orderIdentifier, instructionLimit);
-
-            accepted = true;
-        }
-
-        return accepted;
-    }
-
-    /**
      * Builds the queued fighter and stores it hidden inside the parent, then lets a Carrier repair a damaged stored Interceptor per update.
      * <p>
      * Non-parent and empty-queue guards return before creation validation.

@@ -22,10 +22,11 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Gives the engine the placement rules of an SC:R game ({@link PlacementRules}): the native placement test of the game ({@link UnitPlacement},
- * through {@link PlacementEvaluator}) on the 32-pixel tile grid, with the {@code units.dat} placement box as the footprint. The construction
- * system returns them ({@link ScrConstructionSystem#getPlacementRules()}); a client creates them with the remembered images of its view, so its
- * placement footprint gets the verdicts of the native placement preview.
+ * Gives the engine the placement rules of an SC:R game ({@link PlacementRules}): the native placement test of the game ({@link UnitPlacement})
+ * on the 32-pixel tile grid, with the {@code units.dat} placement box as the footprint. The construction system returns them
+ * ({@link ScrConstructionSystem#getPlacementRules()}); a client creates them with the remembered images of its view, so its placement footprint
+ * gets the verdicts of the native placement preview, and its placement preview shows the native result of the same test with its tile codes
+ * ({@link #evaluateSite}).
  * <p>
  * A check for a viewer judges the site as the placement preview judges it for that player: fogged tiles from the remembered state and the
  * remembered images the rules were created with, fogged units and the units the builder's owner does not detect not counted. A check without
@@ -42,10 +43,10 @@ import org.jetbrains.annotations.Nullable;
  * {@link PlacementVerdict#BLOCKED}, a footprint off the map {@link PlacementVerdict#NOT_BUILDABLE}, and another native rule the refusal of that
  * rule, such as {@link #NO_CREEP} or {@link #NEAR_RESOURCES}.
  * <p>
- * The rules keep the result of their last check for a viewer: the site and cell checks of one footprint for one builder and viewer at one game
- * frame run the native test once, and the cells of an add-on's attached footprint read the builder's footprint of that test. A check without
- * viewer runs the test every time, since the game can change between two of its checks in one frame. Each test creates its result and runs the
- * game's unit finder, which advances the finder's query stamp.
+ * The rules keep the result of their last check for a viewer: the site and cell checks and the native result of one footprint for one builder and
+ * viewer at one game frame run the native test once, and the cells of an add-on's attached footprint read the builder's footprint of that test.
+ * A check without viewer runs the test every time, since the game can change between two of its checks in one frame. Each test creates its
+ * result and runs the game's unit finder, which advances the finder's query stamp.
  */
 public final class ScrPlacementRules implements PlacementRules {
     /**
@@ -349,12 +350,54 @@ public final class ScrPlacementRules implements PlacementRules {
         return toVerdict(evaluated.getTileCode(footprintColumn, footprintRow));
     }
 
+    /**
+     * Returns the native placement test of a footprint with a builder as a viewer knows the site: the result that the site and cell checks for the
+     * viewer read ({@link #checkSite}, {@link #checkCell}), with the native code of the footprint and of each tile and, for an add-on that a
+     * builder places, the builder's footprint ({@link PlacementResult#getParent()}). The kept result of the same footprint, builder, viewer and
+     * game frame is returned without a new test, and so is the builder's footprint of a kept add-on check.
+     *
+     * @param builder  the unit that places the building, or {@code null} for a site without builder
+     * @param unitType the building's {@code units.dat} type
+     * @param tileX    the tile column of the footprint's left edge
+     * @param tileY    the tile row of the footprint's top edge
+     * @param viewer   the player whose view counts
+     * @return the result of the native placement test
+     * @throws NullPointerException if the world was built without game data
+     */
+    public @NotNull PlacementResult evaluateSite(@Nullable Unit builder, int unitType, int tileX, int tileY, int viewer) {
+        int frame = this.game.getCurrentFrame();
+        PlacementResult kept = this.result;
+
+        if (kept != null && builder == this.resultBuilder && viewer == this.resultViewer && frame == this.resultFrame) {
+            if (unitType == this.resultUnitType && tileX == this.resultTileX && tileY == this.resultTileY) {
+                return kept;
+            }
+
+            PlacementResult parent = kept.getParent();
+
+            if (parent != null && builder != null && unitType == builder.getUnitId() && tileX == parent.getTileX() && tileY == parent.getTileY()) {
+                return parent;
+            }
+        }
+
+        PlacementResult evaluated = this.evaluateFootprint(builder, viewer, unitType, tileX, tileY, true, this.memory);
+
+        this.result         = evaluated;
+        this.resultBuilder  = builder;
+        this.resultUnitType = unitType;
+        this.resultTileX    = tileX;
+        this.resultTileY    = tileY;
+        this.resultViewer   = viewer;
+        this.resultFrame    = frame;
+
+        return evaluated;
+    }
+
 
     /**
-     * Runs the native placement test of the footprint around a site's center with the builder: as the placement preview runs it for a viewer, as
-     * the build command runs it for the builder's owner without viewer and as the game runs it for the neutral player without viewer and builder.
-     * The kept result of the same footprint, builder, viewer and game frame is returned without a new test, and so is the builder's footprint of
-     * a kept add-on check.
+     * Runs the native placement test of the footprint around a site's center with the builder: as the placement preview runs it for a viewer
+     * ({@link #evaluateSite}), as the build command runs it for the builder's owner without viewer and as the game runs it for the neutral player
+     * without viewer and builder.
      */
     private @NotNull PlacementResult evaluate(org.fogofwarlabs.sc4j.engine.entity.@Nullable Unit builder, @NotNull UnitType type, int x, int y,
                                               @Nullable Player viewer) {
@@ -370,33 +413,7 @@ public final class ScrPlacementRules implements PlacementRules {
             return this.evaluateFootprint(placing, owner, unitType, tileX, tileY, false, null);
         }
 
-        int owner = viewer.getIndex();
-        int frame = this.game.getCurrentFrame();
-        PlacementResult kept = this.result;
-
-        if (kept != null && placing == this.resultBuilder && owner == this.resultViewer && frame == this.resultFrame) {
-            if (unitType == this.resultUnitType && tileX == this.resultTileX && tileY == this.resultTileY) {
-                return kept;
-            }
-
-            PlacementResult parent = kept.getParent();
-
-            if (parent != null && placing != null && unitType == placing.getUnitId() && tileX == parent.getTileX() && tileY == parent.getTileY()) {
-                return parent;
-            }
-        }
-
-        PlacementResult evaluated = this.evaluateFootprint(placing, owner, unitType, tileX, tileY, true, this.memory);
-
-        this.result         = evaluated;
-        this.resultBuilder  = placing;
-        this.resultUnitType = unitType;
-        this.resultTileX    = tileX;
-        this.resultTileY    = tileY;
-        this.resultViewer   = owner;
-        this.resultFrame    = frame;
-
-        return evaluated;
+        return this.evaluateSite(placing, unitType, tileX, tileY, viewer.getIndex());
     }
 
     /**
@@ -405,7 +422,7 @@ public final class ScrPlacementRules implements PlacementRules {
      */
     private @NotNull PlacementResult evaluateFootprint(@Nullable Unit builder, int owner, int unitType, int tileX, int tileY,
                                                        boolean rememberedState, PlacementResult.@Nullable Memory remembered) {
-        PlacementEvaluator placement = this.game.getUnitPlacement();
+        UnitPlacement placement = this.game.getUnitPlacement();
 
         if (builder != null && (this.getUnitTypes().getFlags(unitType) & UnitTypeFlags.ADDON) != 0) {
             return placement.evaluateAddon(builder, owner, unitType, tileX, tileY, rememberedState, false, false, remembered);

@@ -18,7 +18,6 @@ import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
 import org.fogofwarlabs.sc4j.engine.movement.Direction;
 import org.fogofwarlabs.sc4j.engine.movement.DirectionResolution;
 import org.fogofwarlabs.sc4j.engine.player.Player;
-import org.fogofwarlabs.sc4j.engine.production.PlacementRules;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.Picture;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
 import org.fogofwarlabs.sc4j.engine.terrain.GameTerrain;
@@ -48,7 +47,6 @@ import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.presentation.ImageScriptPreview;
 import org.fogofwarlabs.sc4j.scr.game.presentation.ScrButtonStates;
 import org.fogofwarlabs.sc4j.scr.game.presentation.StatTextOverrides;
-import org.fogofwarlabs.sc4j.scr.game.production.PlacementEvaluator;
 import org.fogofwarlabs.sc4j.scr.game.production.ScrPlacementRules;
 import org.fogofwarlabs.sc4j.scr.game.production.ScrRequirementSystem;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
@@ -485,13 +483,6 @@ public final class ScrGameView implements GameView {
      */
     public boolean testUnitCost(int player, int unitType, boolean checkSupply, boolean showError) {
         return this.game.getCostTests().testUnit(this.game, player, unitType, checkSupply, showError);
-    }
-
-    /**
-     * @return the placement evaluation of the game, which places nothing
-     */
-    public @NotNull PlacementEvaluator getUnitPlacement() {
-        return this.game.getUnitPlacement();
     }
 
     /**
@@ -1156,14 +1147,14 @@ public final class ScrGameView implements GameView {
     }
 
     /**
-     * Finds the rules of where buildings may stand, which the placement footprint shows.
+     * Finds the rules of where buildings may stand, which the placement footprint and the placement preview show.
      *
      * @return the placement rules
      * @implSpec The native placement test of the game as the placement preview runs it, with the remembered resources of this view
      *         ({@link ScrPlacementRules}, {@link RememberedResources}).
      */
     @Override
-    public @NotNull PlacementRules findPlacementRules() {
+    public @NotNull ScrPlacementRules findPlacementRules() {
         return this.placementRules;
     }
 

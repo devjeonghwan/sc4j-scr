@@ -20,6 +20,7 @@ import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTypeFlags;
+import org.fogofwarlabs.sc4j.scr.game.ability.UnitBuildingFlight;
 import org.fogofwarlabs.sc4j.scr.game.ability.UnitTransport;
 import org.fogofwarlabs.sc4j.scr.game.movement.UnitGroupMovement;
 import org.fogofwarlabs.sc4j.scr.game.production.PlacementResult;
@@ -27,28 +28,32 @@ import org.fogofwarlabs.sc4j.scr.game.production.ScrConstructionSystem;
 import org.fogofwarlabs.sc4j.scr.game.production.ScrPlacementRules;
 import org.fogofwarlabs.sc4j.scr.game.production.ScrRequirementResult;
 import org.fogofwarlabs.sc4j.scr.game.production.ScrRequirementSystem;
+import org.fogofwarlabs.sc4j.scr.game.production.UnitProduction;
 import org.fogofwarlabs.sc4j.scr.game.production.UnitTypeIdentifierUtils;
 import org.fogofwarlabs.sc4j.scr.game.resource.CarryingFlags;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitQueries;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitStatusFlags;
+import org.fogofwarlabs.sc4j.scr.game.visibility.UnitBurrowing;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.AbstractList;
 
 /**
- * Applies the player commands that order the selected units: building placement, Stop, Hold Position, Nothing, Return Cargo, rally points, explicit
- * orders and the context-dependent right click with its default order.
+ * Applies the player commands that order the selected units: building placement, Stop, Hold Position, Nothing, Return Cargo, Siege Mode and Tank
+ * Mode, Burrow and Unburrow, Unload All, the Carrier and Reaver stops, lift-off, rally points, explicit orders and the context-dependent right
+ * click with its default order.
  * <p>
- * Stop, Hold Position, Nothing, Return Cargo and the explicit order command give the selected units of the request's player their orders through
- * the player actions ({@link PlayerActions#issueGroupOrder}) with the command's request and the command's state ({@link CommandState}), in
- * selection order: the command's resolver tests each unit by the command's rules and chooses the unit's order from the group order, and the
- * order system gives the order in the command's form ({@link #giveCommandOrder}). The right click changes the rally point and the subunit order
- * of a selected unit before its owner is tested, so it orders its units itself.
+ * Every command but the building placement and the right click gives the selected units of the request's player their orders through the player
+ * actions ({@link PlayerActions#issueGroupOrder}) with the command's request and the command's state ({@link CommandState}), in selection order:
+ * the command's resolver tests each unit by the command's rules and chooses the unit's order from the group order, and the order system gives the
+ * order in the command's form ({@link #giveCommandOrder}). The right click changes the rally point and the subunit order of a selected unit before
+ * its owner is tested, so it orders its units itself.
  * <p>
  * The rules of each command for one unit ({@link #checkStop}, {@link #checkHoldPosition}, {@link #checkNothing}, {@link #checkReturnCargo},
+ * {@link #checkSiege}, {@link #checkBurrow}, {@link #checkUnburrow}, {@link #checkUnloadAll}, {@link #checkStopHangar}, {@link #checkLiftOff},
  * {@link #checkExplicitOrder}) are the ones the order validator applies to a preview of the command ({@link ScrOrderValidator}); the commands
  * take no preview request.
  */
@@ -76,15 +81,36 @@ public final class UnitCommands {
     private static final int RALLY_INSTRUCTION_LIMIT = 1;
 
     /**
+     * The form in which a selection command gives a unit the order it chose for it ({@link #giveCommandOrder}).
+     */
+    enum CommandForm {
+        /**
+         * The untargeted order, appended after the unit's orders for a queued command.
+         */
+        UNTARGETED,
+        /**
+         * The order of the explicit order command at the command target, or the rally point of a rally producer.
+         */
+        EXPLICIT,
+        /**
+         * Unburrowing, which a Lurker takes uninterruptible and which completes the unit's order at once ({@link UnitBurrowing#unburrowUnit}).
+         */
+        UNBURROW,
+        /**
+         * The lift-off at the command position, followed by the return-to-idle order above it ({@link UnitBuildingFlight#liftOff}).
+         */
+        LIFT_OFF
+    }
+
+    /**
      * The state of one selection command, which the player actions hand to the command's resolver and to the order system with the group order
-     * ({@link GroupOrder#findState}). The command sets whether it is the explicit order command, the requested target unit type, whether the
-     * requested order can be obstructed and the order animation budget when it starts; while it runs, the state keeps the formation of the group, the
-     * rally target that the first rally producer of a rally on no unit sets, and whether a unit accepted the command. The requested order, the
-     * command position, the target unit and the player are the group order's. {@link UnitCommands} keeps one instance and starts it again for
-     * each command.
+     * ({@link GroupOrder#findState}). The command sets the form of its orders, the requested target unit type, whether the requested order can be
+     * obstructed and the order animation budget when it starts; while it runs, the state keeps the formation of the group, the rally target that the
+     * first rally producer of a rally on no unit sets, and whether a unit accepted the command. The requested order, the command position, the
+     * target unit and the player are the group order's. {@link UnitCommands} keeps one instance and starts it again for each command.
      */
     static final class CommandState {
-        private boolean explicit;
+        private @NotNull CommandForm form;
         private int targetUnitType;
         private boolean canBeObstructed;
         private int instructionLimit;
@@ -97,7 +123,7 @@ public final class UnitCommands {
          * Creates a {@link CommandState} instance of no command.
          */
         CommandState() {
-            this.explicit         = false;
+            this.form             = CommandForm.UNTARGETED;
             this.targetUnitType   = ScrUnitIds.NONE;
             this.canBeObstructed  = false;
             this.instructionLimit = 0;
@@ -108,10 +134,10 @@ public final class UnitCommands {
         }
 
         /**
-         * @return {@code true} if the command is the explicit order command, {@code false} otherwise
+         * @return the form in which the command gives its units their orders
          */
-        boolean isExplicit() {
-            return this.explicit;
+        @NotNull CommandForm getForm() {
+            return this.form;
         }
 
         /**
@@ -187,13 +213,13 @@ public final class UnitCommands {
         /**
          * Starts the state of a command: sets what the command requests and clears what the previous command kept.
          *
-         * @param explicit         whether the command is the explicit order command
+         * @param form             the form in which the command gives its units their orders
          * @param targetUnitType   the requested target unit type, {@link ScrUnitIds#NONE} for none
          * @param canBeObstructed  whether the requested order can be obstructed
          * @param instructionLimit the order animation budget
          */
-        void start(boolean explicit, int targetUnitType, boolean canBeObstructed, int instructionLimit) {
-            this.explicit         = explicit;
+        void start(@NotNull CommandForm form, int targetUnitType, boolean canBeObstructed, int instructionLimit) {
+            this.form             = form;
             this.targetUnitType   = targetUnitType;
             this.canBeObstructed  = canBeObstructed;
             this.instructionLimit = instructionLimit;
@@ -364,6 +390,16 @@ public final class UnitCommands {
         return target != null ? target : command.getRallyTarget();
     }
 
+    /**
+     * Returns the verdict of a requirement script's result ({@link ScrRequirementSystem}).
+     *
+     * @param requirement the result of the script, {@code 0} if the script accepts
+     * @return {@link ActionVerdict#ALLOWED} for {@code 0}, else the requirement result of the failed script
+     */
+    private static @NotNull ActionVerdict toVerdict(int requirement) {
+        return requirement == 0 ? ActionVerdict.ALLOWED : ActionVerdict.ofRequirement(ScrRequirementResult.of(requirement));
+    }
+
 
     private final @NotNull Game game;
 
@@ -376,6 +412,12 @@ public final class UnitCommands {
     private final @NotNull OrderResolver holdPositionResolver;
     private final @NotNull OrderResolver nothingResolver;
     private final @NotNull OrderResolver returnCargoResolver;
+    private final @NotNull OrderResolver siegeResolver;
+    private final @NotNull OrderResolver burrowResolver;
+    private final @NotNull OrderResolver unburrowResolver;
+    private final @NotNull OrderResolver unloadAllResolver;
+    private final @NotNull OrderResolver stopHangarResolver;
+    private final @NotNull OrderResolver liftOffResolver;
     private final @NotNull OrderResolver orderResolver;
 
     /**
@@ -395,6 +437,12 @@ public final class UnitCommands {
         this.holdPositionResolver = this::resolveHoldPosition;
         this.nothingResolver      = this::resolveNothing;
         this.returnCargoResolver  = this::resolveReturnCargo;
+        this.siegeResolver        = this::resolveSiege;
+        this.burrowResolver       = this::resolveBurrow;
+        this.unburrowResolver     = this::resolveUnburrow;
+        this.unloadAllResolver    = this::resolveUnloadAll;
+        this.stopHangarResolver   = this::resolveStopHangar;
+        this.liftOffResolver      = this::resolveLiftOff;
         this.orderResolver        = this::resolveOrder;
     }
 
@@ -493,7 +541,7 @@ public final class UnitCommands {
      * @throws UnsupportedOperationException if the selection storage is missing
      */
     public boolean stop(@NotNull ActionRequest request, boolean queue, int instructionLimit) {
-        return this.giveUntargetedOrder(request, ScrOrders.STOP, queue, instructionLimit, this.stopResolver);
+        return this.giveUntargetedOrder(request, ScrOrders.STOP, CommandForm.UNTARGETED, queue, instructionLimit, this.stopResolver);
     }
 
     /**
@@ -510,7 +558,7 @@ public final class UnitCommands {
      * @throws UnsupportedOperationException if the selection storage is missing
      */
     public boolean holdPosition(@NotNull ActionRequest request, boolean queue, int instructionLimit) {
-        return this.giveUntargetedOrder(request, ScrOrders.HOLD_POSITION, queue, instructionLimit, this.holdPositionResolver);
+        return this.giveUntargetedOrder(request, ScrOrders.HOLD_POSITION, CommandForm.UNTARGETED, queue, instructionLimit, this.holdPositionResolver);
     }
 
     /**
@@ -524,7 +572,7 @@ public final class UnitCommands {
      * @throws UnsupportedOperationException if the selection storage is missing
      */
     public boolean orderNothing(@NotNull ActionRequest request, int instructionLimit) {
-        return this.giveUntargetedOrder(request, ScrOrders.NOTHING, false, instructionLimit, this.nothingResolver);
+        return this.giveUntargetedOrder(request, ScrOrders.NOTHING, CommandForm.UNTARGETED, false, instructionLimit, this.nothingResolver);
     }
 
     /**
@@ -541,7 +589,125 @@ public final class UnitCommands {
      * @throws UnsupportedOperationException if the selection storage is missing
      */
     public boolean returnCargo(@NotNull ActionRequest request, boolean queue, int instructionLimit) {
-        return this.giveUntargetedOrder(request, ScrOrders.RETURN_MINERALS, queue, instructionLimit, this.returnCargoResolver);
+        return this.giveUntargetedOrder(request, ScrOrders.RETURN_MINERALS, CommandForm.UNTARGETED, queue, instructionLimit, this.returnCargoResolver);
+    }
+
+    /**
+     * Issues Sieging or Unsieging to every selected Siege Tank of the request's player in the other mode that can change it ({@link #checkSiege}),
+     * through the player actions ({@link PlayerActions#issueGroupOrder}).
+     *
+     * @param request          the request of the command
+     * @param siege            {@code true} for Siege Mode, {@code false} for Tank Mode
+     * @param queue            whether to append the order
+     * @param instructionLimit the order activation script budget
+     * @return {@code true} if any selected tank accepted the command, {@code false} otherwise
+     * @throws IllegalArgumentException      if the request is a preview
+     * @throws UnsupportedOperationException if the selection storage is missing
+     */
+    public boolean siege(@NotNull ActionRequest request, boolean siege, boolean queue, int instructionLimit) {
+        OrderType orderType = siege ? ScrOrders.SIEGING : ScrOrders.UNSIEGING;
+
+        return this.giveUntargetedOrder(request, orderType, CommandForm.UNTARGETED, queue, instructionLimit, this.siegeResolver);
+    }
+
+    /**
+     * Issues Burrowing to every selected unit of the request's player that can burrow ({@link #checkBurrow}), through the player actions
+     * ({@link PlayerActions#issueGroupOrder}).
+     *
+     * @param request          the request of the command
+     * @param queue            whether to append the order
+     * @param instructionLimit the order activation script budget
+     * @return {@code true} if any selected unit accepted the command, {@code false} otherwise
+     * @throws IllegalArgumentException      if the request is a preview
+     * @throws UnsupportedOperationException if the selection storage is missing
+     */
+    public boolean burrow(@NotNull ActionRequest request, boolean queue, int instructionLimit) {
+        return this.giveUntargetedOrder(request, ScrOrders.BURROWING, CommandForm.UNTARGETED, queue, instructionLimit, this.burrowResolver);
+    }
+
+    /**
+     * Unburrows every selected unit of the request's player that can ({@link #checkUnburrow}), through the player actions
+     * ({@link PlayerActions#issueGroupOrder}): the unit takes Unburrowing in place of its orders, a Lurker uninterruptible, and its order completes
+     * at once ({@link UnitBurrowing#unburrowUnit}).
+     *
+     * @param request          the request of the command
+     * @param instructionLimit the order activation script budget
+     * @return {@code true} if any selected unit accepted the command, {@code false} otherwise
+     * @throws IllegalArgumentException      if the request is a preview
+     * @throws UnsupportedOperationException if the selection storage is missing
+     * @throws NullPointerException          if the world was built without game data
+     */
+    public boolean unburrow(@NotNull ActionRequest request, int instructionLimit) {
+        return this.giveUntargetedOrder(request, ScrOrders.UNBURROWING, CommandForm.UNBURROW, false, instructionLimit, this.unburrowResolver);
+    }
+
+    /**
+     * Issues Unload to every selected transport of the request's player that holds units and can receive it ({@link #checkUnloadAll}), through the
+     * player actions ({@link PlayerActions#issueGroupOrder}).
+     *
+     * @param request          the request of the command
+     * @param queue            whether to append the order
+     * @param instructionLimit the order activation script budget
+     * @return {@code true} if any selected transport accepted the command, {@code false} otherwise
+     * @throws IllegalArgumentException      if the request is a preview
+     * @throws UnsupportedOperationException if the selection storage is missing
+     */
+    public boolean unloadAll(@NotNull ActionRequest request, boolean queue, int instructionLimit) {
+        return this.giveUntargetedOrder(request, ScrOrders.UNLOAD, CommandForm.UNTARGETED, queue, instructionLimit, this.unloadAllResolver);
+    }
+
+    /**
+     * Issues CarrierStop or ReaverStop to every selected unit of the request's player that can receive it ({@link #checkStopHangar}), through the
+     * player actions ({@link PlayerActions#issueGroupOrder}), in place of its orders.
+     *
+     * @param request          the request of the command
+     * @param orderId          {@link ScrOrderIds#CARRIER_STOP} or {@link ScrOrderIds#REAVER_STOP}
+     * @param instructionLimit the order activation script budget
+     * @return {@code true} if any selected unit accepted the command, {@code false} otherwise
+     * @throws IllegalArgumentException      if the order is not a hangar stop order or the request is a preview
+     * @throws UnsupportedOperationException if the selection storage is missing
+     */
+    public boolean stopHangar(@NotNull ActionRequest request, int orderId, int instructionLimit) {
+        if (orderId != ScrOrderIds.CARRIER_STOP && orderId != ScrOrderIds.REAVER_STOP) {
+            throw Exceptions.newIllegalArgumentException("A hangar stop requires order {0} or {1}.",
+                                                         ScrOrderIds.CARRIER_STOP, ScrOrderIds.REAVER_STOP);
+        }
+
+        return this.giveUntargetedOrder(request, ScrOrders.get(orderId), CommandForm.UNTARGETED, false, instructionLimit, this.stopHangarResolver);
+    }
+
+    /**
+     * Lifts off the single selected building of the request's player at a position inside the map, through the player actions
+     * ({@link PlayerActions#issueGroupOrder}): a building that can lift off ({@link #checkLiftOff}) takes BuildingLiftoff at the position in place of
+     * its orders, then its return-to-idle order above the position ({@link UnitBuildingFlight#liftOff}).
+     *
+     * @param request          the request of the command
+     * @param positionX        the unsigned horizontal command coordinate
+     * @param positionY        the unsigned vertical command coordinate
+     * @param instructionLimit the order activation script budget
+     * @return {@code true} if the building accepted the command, {@code false} otherwise
+     * @throws IllegalArgumentException      if the request is a preview
+     * @throws UnsupportedOperationException if the selection storage is missing
+     * @throws NullPointerException          if the world was built without game data
+     */
+    public boolean liftOff(@NotNull ActionRequest request, int positionX, int positionY, int instructionLimit) {
+        requireExecution(request);
+
+        if (this.isOutsideMap(positionX, positionY)) {
+            return false;
+        }
+
+        int owner = request.getPlayer().getIndex();
+        UnitSelection selection = this.game.requireSelection();
+
+        if (selection.getSelectedUnit(owner, 0) == null || selection.getSelectedUnit(owner, 1) != null) {
+            return false;
+        }
+
+        this.commandState.start(CommandForm.LIFT_OFF, ScrUnitIds.NONE, false, instructionLimit);
+        this.groupTarget.set(positionX, positionY, null).setOperand(null);
+
+        return this.giveGroupOrder(request, selection, ScrOrders.BUILDING_LIFTOFF, false, this.liftOffResolver);
     }
 
     /**
@@ -614,7 +780,7 @@ public final class UnitCommands {
         UnitType operand = target == null ? UnitTypeIdentifierUtils.findUnitType(unitTypes, targetUnitType) : null;
         boolean canBeObstructed = this.game.requireGameData().getOrderTypes().getCanBeObstructed(orderId) != 0;
 
-        this.commandState.start(true, targetUnitType, canBeObstructed, instructionLimit);
+        this.commandState.start(CommandForm.EXPLICIT, targetUnitType, canBeObstructed, instructionLimit);
         this.groupTarget.setOperand(operand);
 
         return this.giveGroupOrder(request, selection, orderType, queue, this.orderResolver);
@@ -847,11 +1013,13 @@ public final class UnitCommands {
 
 
     /**
-     * Gives a unit of a selection command's group order the order the command chose for it, in the command's form: Stop, Hold Position, Nothing
-     * and Return Cargo issue the untargeted order; the explicit order command sets a rally producer's rally point for a rally point order and
-     * otherwise issues the order at the command target, a point order without target type at the unit's destination in the group's formation,
-     * with the subunit's attack order for {@code AttackDefault}. A unit of the explicit order command is marked as commanded, also a unit that is
-     * no rally producer. The order system gives the units of a selection command their orders through it
+     * Gives a unit of a selection command's group order the order the command chose for it, in the command's form ({@link CommandForm}): Stop,
+     * Hold Position, Nothing, Return Cargo, Siege Mode, Tank Mode, Burrow, Unload All and the hangar stops issue the untargeted order; Unburrow
+     * issues Unburrowing in its own form ({@link UnitBurrowing#unburrowUnit}); the lift-off issues BuildingLiftoff at the command position and
+     * queues the return-to-idle order above it ({@link UnitBuildingFlight#liftOff}); the explicit order command sets a rally producer's rally point
+     * for a rally point order and otherwise issues the order at the command target, a point order without target type at the unit's destination
+     * in the group's formation, with the subunit's attack order for {@code AttackDefault}. A unit of the explicit order command is marked as
+     * commanded, also a unit that is no rally producer. The order system gives the units of a selection command their orders through it
      * ({@link ScrOrderSystem#issue(GroupOrder, org.fogofwarlabs.sc4j.engine.entity.Unit, OrderType)}).
      *
      * @param group   the group order of the command: the request, the requested order, the command target and whether the orders are queued
@@ -865,8 +1033,26 @@ public final class UnitCommands {
      * @throws UnsupportedOperationException if the order is unrepresented or the order pool is not initialized
      */
     @NotNull ActionVerdict giveCommandOrder(@NotNull GroupOrder group, @NotNull CommandState command, @NotNull Unit unit, int orderId) {
-        if (command.isExplicit() && (orderId == ScrOrderIds.RALLY_POINT_UNIT || orderId == ScrOrderIds.RALLY_POINT_TILE)) {
+        CommandForm form = command.getForm();
+
+        if (form == CommandForm.EXPLICIT && (orderId == ScrOrderIds.RALLY_POINT_UNIT || orderId == ScrOrderIds.RALLY_POINT_TILE)) {
             return this.giveCommandRally(group, command, unit, orderId);
+        }
+
+        if (form == CommandForm.UNBURROW) {
+            this.game.getUnitBurrowing().unburrowUnit(unit, command.getInstructionLimit());
+            command.markAccepted();
+
+            return ActionVerdict.ALLOWED;
+        }
+
+        if (form == CommandForm.LIFT_OFF) {
+            OrderTarget target = group.getTarget();
+
+            this.game.getUnitBuildingFlight().liftOff(unit, target.getX(), target.getY(), command.getInstructionLimit());
+            command.markAccepted();
+
+            return ActionVerdict.ALLOWED;
         }
 
         ScrOrderSystem orders = this.game.getOrders();
@@ -874,7 +1060,7 @@ public final class UnitCommands {
         boolean full = queued && orders.isQueueFull(unit, orderId);
         OrderPool.Order last = unit.getLastOrder();
 
-        if (command.isExplicit()) {
+        if (form == CommandForm.EXPLICIT) {
             this.issueCommandOrder(group, command, unit, orderId);
 
             unit.setUserActionFlags(unit.getUserActionFlags() | Unit.USER_ACTION_COMMANDED);
@@ -990,6 +1176,166 @@ public final class UnitCommands {
     }
 
     /**
+     * Checks a selected unit against the rules of Siege Mode or Tank Mode: a Siege Tank of the command player in the other mode whose order is not
+     * the requested one takes Sieging or Unsieging if it may use Tank Siege Mode.
+     *
+     * @param unit  the selected unit
+     * @param owner the command player
+     * @param siege {@code true} for Siege Mode, {@code false} for Tank Mode
+     * @return {@link ActionVerdict#ALLOWED} if the tank changes its mode, {@link ActionVerdict#UNSUPPORTED} for a destroyed unit or a unit that is
+     *         no tank in the other mode, {@link ActionVerdict#NOT_OWNED} for a unit of another player, {@link ActionVerdict#BUSY} for a tank whose
+     *         order is the requested one, else the requirement result of the failed technology-use script
+     */
+    @NotNull ActionVerdict checkSiege(@NotNull Unit unit, int owner, boolean siege) {
+        if (unit.isDestroyed()) {
+            return ActionVerdict.UNSUPPORTED;
+        }
+
+        if (unit.getOwnerIndex() != owner) {
+            return ActionVerdict.NOT_OWNED;
+        }
+
+        int type = unit.getUnitId();
+        boolean eligibleType = siege
+                               ? type == ScrUnitIds.TERRAN_SIEGE_TANK_TANK_MODE || type == ScrUnitIds.HERO_EDMUND_DUKE_TANK_MODE
+                               : type == ScrUnitIds.TERRAN_SIEGE_TANK_SIEGE_MODE || type == ScrUnitIds.HERO_EDMUND_DUKE_SIEGE_MODE;
+
+        if (!eligibleType) {
+            return ActionVerdict.UNSUPPORTED;
+        }
+
+        if (unit.getPrimaryOrder() == (siege ? ScrOrderIds.SIEGING : ScrOrderIds.UNSIEGING)) {
+            return ActionVerdict.BUSY;
+        }
+
+        return this.checkTechnologyUse(unit, ScrTechIds.TANK_SIEGE_MODE);
+    }
+
+    /**
+     * Checks a selected unit against the rules of Burrow: a unit of the command player that may use Burrowing takes Burrowing unless it is burrowed
+     * or burrowing.
+     *
+     * @param unit  the selected unit
+     * @param owner the command player
+     * @return {@link ActionVerdict#ALLOWED} if the unit burrows, {@link ActionVerdict#UNSUPPORTED} for a destroyed unit,
+     *         {@link ActionVerdict#NOT_OWNED} for a unit of another player, {@link ActionVerdict#BUSY} for a burrowed or burrowing unit, else the
+     *         requirement result of the failed technology-use script
+     */
+    @NotNull ActionVerdict checkBurrow(@NotNull Unit unit, int owner) {
+        if (unit.isDestroyed()) {
+            return ActionVerdict.UNSUPPORTED;
+        }
+
+        if (unit.getOwnerIndex() != owner) {
+            return ActionVerdict.NOT_OWNED;
+        }
+
+        ActionVerdict verdict = this.checkTechnologyUse(unit, ScrTechIds.BURROWING);
+
+        if (verdict != ActionVerdict.ALLOWED) {
+            return verdict;
+        }
+
+        return (unit.getStatus() & UnitStatusFlags.BURROWED) != 0 || unit.getPrimaryOrder() == ScrOrderIds.BURROWING
+               ? ActionVerdict.BUSY
+               : ActionVerdict.ALLOWED;
+    }
+
+    /**
+     * Checks a selected unit against the rules of Unburrow: a unit of the command player that may use Burrowing and whose type can burrow takes
+     * Unburrowing if it is burrowing or burrowed; a Lurker always takes it.
+     *
+     * @param unit  the selected unit
+     * @param owner the command player
+     * @return {@link ActionVerdict#ALLOWED} if the unit unburrows, {@link ActionVerdict#UNSUPPORTED} for a destroyed unit, a unit whose type cannot
+     *         burrow or a unit other than a Lurker that is neither burrowing nor burrowed, {@link ActionVerdict#NOT_OWNED} for a unit of another
+     *         player, else the requirement result of the failed technology-use script
+     * @throws NullPointerException if the world was built without game data
+     */
+    @NotNull ActionVerdict checkUnburrow(@NotNull Unit unit, int owner) {
+        if (unit.isDestroyed()) {
+            return ActionVerdict.UNSUPPORTED;
+        }
+
+        if (unit.getOwnerIndex() != owner) {
+            return ActionVerdict.NOT_OWNED;
+        }
+
+        ActionVerdict verdict = this.checkTechnologyUse(unit, ScrTechIds.BURROWING);
+
+        if (verdict != ActionVerdict.ALLOWED) {
+            return verdict;
+        }
+
+        if ((this.game.requireGameData().getUnitTypes().getFlags(unit.getUnitId()) & UnitTypeFlags.BURROWABLE) == 0) {
+            return ActionVerdict.UNSUPPORTED;
+        }
+
+        return this.game.getUnitBurrowing().canUnburrow(unit) ? ActionVerdict.ALLOWED : ActionVerdict.UNSUPPORTED;
+    }
+
+    /**
+     * Checks a selected unit against the rules of Unload All: a transport that holds units takes Unload if the order's requirement script accepts
+     * it.
+     *
+     * @param unit  the selected unit
+     * @param owner the command player
+     * @return {@link ActionVerdict#ALLOWED} if the transport unloads, {@link ActionVerdict#UNSUPPORTED} for a destroyed unit or a unit that holds
+     *         no unit, else the requirement result of the failed script
+     */
+    @NotNull ActionVerdict checkUnloadAll(@NotNull Unit unit, int owner) {
+        if (unit.isDestroyed()) {
+            return ActionVerdict.UNSUPPORTED;
+        }
+
+        ActionVerdict verdict = this.checkRequirement(unit, ScrOrderIds.UNLOAD, owner);
+
+        if (verdict != ActionVerdict.ALLOWED) {
+            return verdict;
+        }
+
+        return this.game.getUnitTransport().hasLoadedUnits(unit) ? ActionVerdict.ALLOWED : ActionVerdict.UNSUPPORTED;
+    }
+
+    /**
+     * Checks a selected unit against the rules of the Carrier and Reaver stops: a unit that is not destroyed takes the stop order if the order's
+     * requirement script accepts it.
+     *
+     * @param unit    the selected unit
+     * @param owner   the command player
+     * @param orderId {@link ScrOrderIds#CARRIER_STOP} or {@link ScrOrderIds#REAVER_STOP}
+     * @return {@link ActionVerdict#ALLOWED} if the unit stops, {@link ActionVerdict#UNSUPPORTED} for a destroyed unit, else the requirement result
+     *         of the failed script
+     */
+    @NotNull ActionVerdict checkStopHangar(@NotNull Unit unit, int owner, int orderId) {
+        return unit.isDestroyed() ? ActionVerdict.UNSUPPORTED : this.checkRequirement(unit, orderId, owner);
+    }
+
+    /**
+     * Checks a selected building against the rules of the lift-off: the command refuses a position outside the map before it tests the building,
+     * then a building that is not destroyed and neither produces, researches nor upgrades takes BuildingLiftoff if the order's requirement script
+     * accepts it. The command lifts off only a single selected building.
+     *
+     * @param unit   the selected building
+     * @param owner  the command player
+     * @param target the command position
+     * @return {@link ActionVerdict#ALLOWED} if the building lifts off, {@link ActionVerdict#INVALID_TARGET} for a position outside the map,
+     *         {@link ActionVerdict#UNSUPPORTED} for a destroyed unit, {@link ActionVerdict#BUSY} for a building that produces, researches or
+     *         upgrades, else the requirement result of the failed script
+     */
+    @NotNull ActionVerdict checkLiftOff(@NotNull Unit unit, int owner, @NotNull OrderTarget target) {
+        if (target.hasPoint() && this.isOutsideMap(target.getX(), target.getY())) {
+            return ActionVerdict.INVALID_TARGET;
+        }
+
+        if (unit.isDestroyed()) {
+            return ActionVerdict.UNSUPPORTED;
+        }
+
+        return UnitProduction.isBusy(unit) ? ActionVerdict.BUSY : this.checkRequirement(unit, ScrOrderIds.BUILDING_LIFTOFF, owner);
+    }
+
+    /**
      * Checks a selected unit against the explicit order command's rules for one unit and the requested order, in the order the command tests
      * them: a destroyed unit takes no order, then the order rules ({@link #checkOrderRules}), and {@code AttackDefault} needs an attack order of
      * the unit type for the target, unless the unit is a Medic. The command tests the requested order before it chooses the unit's order.
@@ -1033,10 +1379,10 @@ public final class UnitCommands {
      * @throws NullPointerException if the world was built without game data
      */
     @NotNull ActionVerdict checkOrderRules(@NotNull Unit unit, int orderId, int owner, org.fogofwarlabs.sc4j.engine.entity.@Nullable Unit target) {
-        int requirement = this.checkOrderRequirement(unit, orderId, owner);
+        ActionVerdict verdict = toVerdict(this.checkOrderRequirement(unit, orderId, owner));
 
-        if (requirement != 0) {
-            return ActionVerdict.ofRequirement(ScrRequirementResult.of(requirement));
+        if (verdict != ActionVerdict.ALLOWED) {
+            return verdict;
         }
 
         return this.checkOrderState(unit, orderId, target);
@@ -1141,8 +1487,8 @@ public final class UnitCommands {
     }
 
     /**
-     * Checks the requirement script of an order for a player ({@link ScrRequirementSystem#checkOrder}), as Hold Position, Nothing, Return Cargo
-     * and the right click test their units.
+     * Checks the requirement script of an order for a player ({@link ScrRequirementSystem#checkOrder}), as Hold Position, Nothing, Return Cargo,
+     * Unload All, the Carrier and Reaver stops, the lift-off and the right click test their units.
      *
      * @param unit    the selected unit
      * @param orderId the order
@@ -1150,9 +1496,19 @@ public final class UnitCommands {
      * @return {@link ActionVerdict#ALLOWED} if the script accepts the order, else the requirement result of the failed script
      */
     private @NotNull ActionVerdict checkRequirement(@NotNull Unit unit, int orderId, int owner) {
-        int requirement = this.game.getRequirements().checkOrder(unit, orderId, owner);
+        return toVerdict(this.game.getRequirements().checkOrder(unit, orderId, owner));
+    }
 
-        return requirement == 0 ? ActionVerdict.ALLOWED : ActionVerdict.ofRequirement(ScrRequirementResult.of(requirement));
+    /**
+     * Checks the technology-use script of a technology for the unit's owner ({@link ScrRequirementSystem#checkTechnologyUse}), as Siege Mode, Tank
+     * Mode, Burrow and Unburrow test their units.
+     *
+     * @param unit       the selected unit
+     * @param technology the {@code techdata.dat} identifier
+     * @return {@link ActionVerdict#ALLOWED} if the unit may use the technology, else the requirement result of the failed script
+     */
+    private @NotNull ActionVerdict checkTechnologyUse(@NotNull Unit unit, int technology) {
+        return toVerdict(this.game.getRequirements().checkTechnologyUse(unit, technology, unit.getOwnerIndex()));
     }
 
     /**
@@ -1366,6 +1722,7 @@ public final class UnitCommands {
      *
      * @param request          the request of the command
      * @param orderType        the requested order
+     * @param form             the form in which the command gives its units their orders
      * @param queue            whether to append a queueable order
      * @param instructionLimit the order activation script budget
      * @param resolver         the command's test of each unit and its order for the unit
@@ -1373,13 +1730,13 @@ public final class UnitCommands {
      * @throws IllegalArgumentException      if the request is a preview
      * @throws UnsupportedOperationException if the selection storage is missing
      */
-    private boolean giveUntargetedOrder(@NotNull ActionRequest request, @NotNull OrderType orderType, boolean queue, int instructionLimit,
-                                        @NotNull OrderResolver resolver) {
+    private boolean giveUntargetedOrder(@NotNull ActionRequest request, @NotNull OrderType orderType, @NotNull CommandForm form, boolean queue,
+                                        int instructionLimit, @NotNull OrderResolver resolver) {
         requireExecution(request);
 
         UnitSelection selection = this.game.requireSelection();
 
-        this.commandState.start(false, ScrUnitIds.NONE, false, instructionLimit);
+        this.commandState.start(form, ScrUnitIds.NONE, false, instructionLimit);
         this.groupTarget.setNone().setOperand(null);
 
         return this.giveGroupOrder(request, selection, orderType, queue, resolver);
@@ -1606,6 +1963,77 @@ public final class UnitCommands {
         Unit scrUnit = Unit.of(unit);
 
         return this.checkReturnCargo(scrUnit, getCommandPlayer(group)) == ActionVerdict.ALLOWED ? ScrOrders.get(getReturnCargoOrder(scrUnit)) : null;
+    }
+
+    /**
+     * Tests a unit of the Siege Mode or Tank Mode command by the rules of the requested mode ({@link #checkSiege}) for the command player.
+     *
+     * @param group the group order of the command, which requests Sieging or Unsieging
+     * @param unit  the selected unit
+     * @return the requested order, or {@code null} if the unit does not change its mode
+     */
+    private @Nullable OrderType resolveSiege(@NotNull GroupOrder group, org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit) {
+        boolean siege = this.getRequestedOrder(group) == ScrOrderIds.SIEGING;
+
+        return this.checkSiege(Unit.of(unit), getCommandPlayer(group), siege) == ActionVerdict.ALLOWED ? group.getOrderType() : null;
+    }
+
+    /**
+     * Tests a unit of the Burrow command by the rules of Burrow ({@link #checkBurrow}) for the command player.
+     *
+     * @param group the group order of the command, which requests Burrowing
+     * @param unit  the selected unit
+     * @return Burrowing, or {@code null} if the unit does not burrow
+     */
+    private @Nullable OrderType resolveBurrow(@NotNull GroupOrder group, org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit) {
+        return this.checkBurrow(Unit.of(unit), getCommandPlayer(group)) == ActionVerdict.ALLOWED ? group.getOrderType() : null;
+    }
+
+    /**
+     * Tests a unit of the Unburrow command by the rules of Unburrow ({@link #checkUnburrow}) for the command player.
+     *
+     * @param group the group order of the command, which requests Unburrowing
+     * @param unit  the selected unit
+     * @return Unburrowing, or {@code null} if the unit does not unburrow
+     */
+    private @Nullable OrderType resolveUnburrow(@NotNull GroupOrder group, org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit) {
+        return this.checkUnburrow(Unit.of(unit), getCommandPlayer(group)) == ActionVerdict.ALLOWED ? group.getOrderType() : null;
+    }
+
+    /**
+     * Tests a unit of the Unload All command by the rules of Unload All ({@link #checkUnloadAll}) for the command player.
+     *
+     * @param group the group order of the command, which requests Unload
+     * @param unit  the selected unit
+     * @return Unload, or {@code null} if the unit does not unload
+     */
+    private @Nullable OrderType resolveUnloadAll(@NotNull GroupOrder group, org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit) {
+        return this.checkUnloadAll(Unit.of(unit), getCommandPlayer(group)) == ActionVerdict.ALLOWED ? group.getOrderType() : null;
+    }
+
+    /**
+     * Tests a unit of a Carrier or Reaver stop command by the rules of the requested stop order ({@link #checkStopHangar}) for the command player.
+     *
+     * @param group the group order of the command, which requests CarrierStop or ReaverStop
+     * @param unit  the selected unit
+     * @return the requested order, or {@code null} if the unit does not stop
+     */
+    private @Nullable OrderType resolveStopHangar(@NotNull GroupOrder group, org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit) {
+        int orderId = this.getRequestedOrder(group);
+
+        return this.checkStopHangar(Unit.of(unit), getCommandPlayer(group), orderId) == ActionVerdict.ALLOWED ? group.getOrderType() : null;
+    }
+
+    /**
+     * Tests the building of the lift-off command by the rules of the lift-off ({@link #checkLiftOff}) for the command player and the command
+     * position.
+     *
+     * @param group the group order of the command, which requests BuildingLiftoff at the command position
+     * @param unit  the selected building
+     * @return BuildingLiftoff, or {@code null} if the building does not lift off
+     */
+    private @Nullable OrderType resolveLiftOff(@NotNull GroupOrder group, org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit) {
+        return this.checkLiftOff(Unit.of(unit), getCommandPlayer(group), group.getTarget()) == ActionVerdict.ALLOWED ? group.getOrderType() : null;
     }
 
     /**

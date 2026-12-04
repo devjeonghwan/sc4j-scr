@@ -236,12 +236,12 @@ final class NativeCommandTable {
                  dispatch,
                  (game, commandPlayer, command) -> game.getUnitAddons().cancelSelected(commandPlayer, this.instructionLimit),
                  ReplayCommandIds.CANCEL_ADDON);
-        register(registry,
-                 ReplayPositionCommand.CODEC,
-                 dispatch,
-                 (game, commandPlayer, command) -> game.getUnitBuildingFlight().liftOff(commandPlayer, command.getX(), command.getY(),
-                                                                                        this.instructionLimit),
-                 ReplayCommandIds.LIFT_OFF);
+        registerWithRequest(registry,
+                            ReplayPositionCommand.CODEC,
+                            dispatch,
+                            (game, request, command) -> game.getUnitCommands().liftOff(request, command.getX(), command.getY(),
+                                                                                       this.instructionLimit),
+                            ReplayCommandIds.LIFT_OFF);
         register(registry,
                  raw,
                  dispatch,
@@ -283,36 +283,36 @@ final class NativeCommandTable {
                  dispatch,
                  (game, commandPlayer, command) -> game.getUnitTechnology().cloak(commandPlayer, false),
                  ReplayCommandIds.DECLOAK);
-        register(registry,
-                 ReplayValueCommand.BYTE,
-                 dispatch,
-                 (game, commandPlayer, command) -> game.getUnitTechnology().siege(commandPlayer, true, command.isSet(), this.instructionLimit),
-                 ReplayCommandIds.SIEGE);
-        register(registry,
-                 ReplayValueCommand.BYTE,
-                 dispatch,
-                 (game, commandPlayer, command) -> game.getUnitTechnology().siege(commandPlayer, false, command.isSet(), this.instructionLimit),
-                 ReplayCommandIds.UNSIEGE);
-        register(registry,
-                 ReplayValueCommand.BYTE,
-                 dispatch,
-                 (game, commandPlayer, command) -> game.getUnitBurrowing().burrow(commandPlayer, command.isSet(), this.instructionLimit),
-                 ReplayCommandIds.BURROW);
-        register(registry,
-                 ReplayValueCommand.BYTE,
-                 dispatch,
-                 (game, commandPlayer, command) -> game.getUnitBurrowing().unburrow(commandPlayer, this.instructionLimit),
-                 ReplayCommandIds.UNBURROW);
+        registerWithRequest(registry,
+                            ReplayValueCommand.BYTE,
+                            dispatch,
+                            (game, request, command) -> game.getUnitCommands().siege(request, true, command.isSet(), this.instructionLimit),
+                            ReplayCommandIds.SIEGE);
+        registerWithRequest(registry,
+                            ReplayValueCommand.BYTE,
+                            dispatch,
+                            (game, request, command) -> game.getUnitCommands().siege(request, false, command.isSet(), this.instructionLimit),
+                            ReplayCommandIds.UNSIEGE);
+        registerWithRequest(registry,
+                            ReplayValueCommand.BYTE,
+                            dispatch,
+                            (game, request, command) -> game.getUnitCommands().burrow(request, command.isSet(), this.instructionLimit),
+                            ReplayCommandIds.BURROW);
+        registerWithRequest(registry,
+                            ReplayValueCommand.BYTE,
+                            dispatch,
+                            (game, request, command) -> game.getUnitCommands().unburrow(request, this.instructionLimit),
+                            ReplayCommandIds.UNBURROW);
         register(registry,
                  raw,
                  dispatch,
                  (game, commandPlayer, command) -> game.getUnitTechnology().stimPack(commandPlayer, this.instructionLimit),
                  ReplayCommandIds.STIM);
-        register(registry,
-                 ReplayValueCommand.BYTE,
-                 dispatch,
-                 (game, commandPlayer, command) -> game.getUnitTransport().unloadAll(commandPlayer, command.isSet(), this.instructionLimit),
-                 ReplayCommandIds.UNLOAD_ALL);
+        registerWithRequest(registry,
+                            ReplayValueCommand.BYTE,
+                            dispatch,
+                            (game, request, command) -> game.getUnitCommands().unloadAll(request, command.isSet(), this.instructionLimit),
+                            ReplayCommandIds.UNLOAD_ALL);
 
         ScrCommandType.Action<ReplayValueCommand> unload = (game, commandPlayer, command) ->
                 game.getUnitTransport().unload(commandPlayer,
@@ -321,16 +321,16 @@ final class NativeCommandTable {
 
         register(registry, ReplayValueCommand.WORD, dispatch, unload, ReplayCommandIds.UNLOAD);
         register(registry, ReplayValueCommand.DWORD, dispatch, unload, ReplayCommandIds.UNLOAD_121);
-        register(registry,
-                 raw,
-                 dispatch,
-                 (game, commandPlayer, command) -> game.getUnitHangar().stop(commandPlayer, ScrOrderIds.CARRIER_STOP, this.instructionLimit),
-                 ReplayCommandIds.CARRIER_STOP);
-        register(registry,
-                 raw,
-                 dispatch,
-                 (game, commandPlayer, command) -> game.getUnitHangar().stop(commandPlayer, ScrOrderIds.REAVER_STOP, this.instructionLimit),
-                 ReplayCommandIds.REAVER_STOP);
+        registerWithRequest(registry,
+                            raw,
+                            dispatch,
+                            (game, request, command) -> game.getUnitCommands().stopHangar(request, ScrOrderIds.CARRIER_STOP, this.instructionLimit),
+                            ReplayCommandIds.CARRIER_STOP);
+        registerWithRequest(registry,
+                            raw,
+                            dispatch,
+                            (game, request, command) -> game.getUnitCommands().stopHangar(request, ScrOrderIds.REAVER_STOP, this.instructionLimit),
+                            ReplayCommandIds.REAVER_STOP);
         registerWithRequest(registry,
                             ReplayValueCommand.BYTE,
                             dispatch,

@@ -1,13 +1,15 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger;
 
 import org.fogofwarlabs.sc4j.engine.map.WorldRegion;
+import org.fogofwarlabs.sc4j.scr.game.map.MapLocation;
 
 /**
- * One map location of the CHK {@code MRGN} section: a pixel rectangle and its elevation flags.
+ * One location of a game: the current pixel rectangle, name string and elevation flags of a map location ({@link MapLocation}), which Move
+ * Location and EUD writes change.
  * <p>
- * Bounds are the raw DWORDs of the record and may be inverted or out of the map; callers apply their masks. As an engine region
- * ({@link WorldRegion}) a location reads its current bounds on every query, so the trigger regions of its game ({@link TriggerLocations}) resolve
- * a location to the game's location of the same index.
+ * Bounds are the raw DWORDs of the record and may be inverted or out of the map; callers apply their masks. It is the region with its current
+ * bounds ({@link WorldRegion}) that the trigger regions of its game ({@link TriggerLocations#resolve}) resolve the map location of the same index
+ * to, and it reads them on every query.
  */
 public final class TriggerLocation implements WorldRegion {
     /**
@@ -139,8 +141,8 @@ public final class TriggerLocation implements WorldRegion {
 
 
     /**
-     * Checks whether a point lies in the location: its bounds taken as unsigned WORDs, as the location searches take them, with the edges
-     * inside. An inverted location contains no point.
+     * Checks whether a point lies in the location: its current bounds taken as unsigned WORDs, as the location searches take them, with the
+     * edges inside ({@link MapLocation#containsPoint}). An inverted location contains no point.
      *
      * @param x the x coordinate of the point
      * @param y the y coordinate of the point
@@ -148,7 +150,7 @@ public final class TriggerLocation implements WorldRegion {
      */
     @Override
     public boolean contains(int x, int y) {
-        return x >= (this.left & WORD_MASK) && x <= (this.right & WORD_MASK) && y >= (this.top & WORD_MASK) && y <= (this.bottom & WORD_MASK);
+        return MapLocation.containsPoint(this.left, this.top, this.right, this.bottom, x, y);
     }
 
     /**

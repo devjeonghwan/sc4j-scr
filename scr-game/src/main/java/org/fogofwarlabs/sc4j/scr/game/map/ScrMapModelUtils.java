@@ -23,8 +23,8 @@ import java.util.List;
  * Fills the engine map model ({@link MapModel}) from a parsed CHK map: the scenario name of the SPRP section, a snapshot of the game's terrain
  * ({@link ScrTerrainGrid#createTerrainGrid()}), the start locations and the preplaced units of the UNIT section, the neutral slot
  * ({@link PlayerTable#NEUTRAL_PLAYER_ID}), the owner of the resource containers, and the SC:R map data: the CHK file itself ({@link #CHK}:
- * triggers, locations, strings, the SC:R unit properties and the rest of its sections) and the tileset name of the ERA section
- * ({@link #TILESET_NAME}).
+ * triggers, strings, the SC:R unit properties and the rest of its sections), the locations of its MRGN sections as regions of the map
+ * ({@link #LOCATIONS}) and the tileset name of the ERA section ({@link #TILESET_NAME}).
  * <p>
  * A start location record of a playable slot ({@code 0} through {@code 7}) is a start location; every other record of a unit type of the content
  * is a preplaced unit, before the game's preplacement filters (map settings, melee restrictions) the SC:R loader applies. A record of a resource
@@ -36,6 +36,10 @@ public final class ScrMapModelUtils {
      * The map data key of the parsed CHK file of the map.
      */
     public static final @NotNull MapDataKey<ChkFile> CHK = MapDataKey.of("scr:chk", ChkFile.class);
+    /**
+     * The map data key of the locations of the map, the regions its triggers name.
+     */
+    public static final @NotNull MapDataKey<MapLocations> LOCATIONS = MapDataKey.of("scr:locations", MapLocations.class);
     /**
      * The map data key of the tileset name of the map.
      */
@@ -100,6 +104,7 @@ public final class ScrMapModelUtils {
         }
 
         return model.set(CHK, mapFile)
+                    .set(LOCATIONS, MapLocations.read(mapFile))
                     .set(TILESET_NAME, TerrainTileset.getTilesetName(mapFile.getTileset()))
                     .build();
     }

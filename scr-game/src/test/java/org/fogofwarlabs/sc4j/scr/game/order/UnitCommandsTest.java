@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.scr.game.order;
 import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
+import org.fogofwarlabs.sc4j.scr.content.ScrTechIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
@@ -12,6 +13,7 @@ import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.game.combat.CombatGameScenario;
 import org.fogofwarlabs.sc4j.scr.game.order.OrderPool.Order;
+import org.fogofwarlabs.sc4j.scr.game.player.PlayerTechnology;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.presentation.CommandErrorEvents;
 import org.fogofwarlabs.sc4j.scr.game.production.PlacementResult;
@@ -21,12 +23,14 @@ import org.fogofwarlabs.sc4j.scr.game.resource.CarryingFlags;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
+import org.fogofwarlabs.sc4j.scr.game.test.PlayerProgressTestUtils;
 import org.fogofwarlabs.sc4j.scr.game.test.RunningGameScenario;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPoolScenario;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitQueries;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitStatusFlags;
+import org.fogofwarlabs.sc4j.scr.game.visibility.SelectedUnitScenario;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.AfterAll;
@@ -37,8 +41,8 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 
 /**
- * Checks how the order, right-click, rally, stop, return cargo, hold position and building commands change the orders and rally targets of the
- * selected units, including a selected enemy turret of a Siege Tank.
+ * Checks how the order, right-click, rally, stop, return cargo, hold position, siege and building commands change the orders and rally targets
+ * of the selected units, including a selected enemy turret of a Siege Tank.
  */
 @RequiresInstallation
 final class UnitCommandsTest {
@@ -184,6 +188,14 @@ final class UnitCommandsTest {
      * The divisor of a placement box size that gives the distance from the box's center to its first edge.
      */
     private static final int CENTER_DIVISOR = 2;
+    /**
+     * The slot of the first player, who owns and selects the unit of the selected-unit game.
+     */
+    private static final int SELECTED_UNIT_PLAYER = SelectedUnitScenario.FIRST_PLAYER;
+    /**
+     * The pool index of the unit of the selected-unit game.
+     */
+    private static final int SELECTED_UNIT_INDEX = SelectedUnitScenario.UNIT_POOL_INDEX;
 
     private static @Nullable GameData gameData;
 
@@ -217,6 +229,19 @@ final class UnitCommandsTest {
         UnitPoolScenario.commitInitializedUnits(game.getUnitSystem().requireUnitPool(), CombatGameScenario.SECOND_UNIT_INDEX);
 
         return game;
+    }
+
+    /**
+     * Creates a {@link Game} instance on a small installed-tileset map with one completed unit of the given type, owned and selected by the first
+     * player ({@link SelectedUnitScenario#createGame}).
+     *
+     * @param unitType the unit type
+     * @return the created {@link Game} instance
+     */
+    private static @NotNull Game createSelectedUnitGame(int unitType) {
+        Assertions.assertNotNull(gameData);
+
+        return SelectedUnitScenario.createGame(gameData, unitType);
     }
 
     private static @NotNull ActionRequest requestOf(@NotNull Game game, int player) {
@@ -955,6 +980,48 @@ final class UnitCommandsTest {
         worker.setLockdownTimer(1);
 
         Assertions.assertFalse(commands.holdPosition(requestOf(game, 0), false, INSTRUCTION_LIMIT));
+    }
+
+    @Test
+    void siege_command_skips_units_that_are_not_tanks_in_the_opposite_mode() {
+        Game game = createSelectedUnitGame(ScrUnitIds.TERRAN_GHOST);
+        PlayerTechnology technology = PlayerProgressTestUtils.createPlayerTechnology(true);
+
+        technology.setResearched(SELECTED_UNIT_PLAYER, ScrTechIds.TANK_SIEGE_MODE, true);
+        game.getPlayerTable().setPlayerTechnology(technology);
+
+        UnitPool unitPool = game.getUnitSystem().getUnitPool();
+
+        Assertions.assertNotNull(unitPool);
+
+        int order = unitPool.getUnit(SELECTED_UNIT_INDEX).getPrimaryOrder();
+        ActionRequest request = requestOf(game, SELECTED_UNIT_PLAYER);
+
+        Assertions.assertFalse(game.getUnitCommands().siege(request, true, false, INSTRUCTION_LIMIT));
+        Assertions.assertFalse(game.getUnitCommands().siege(request, false, false, INSTRUCTION_LIMIT));
+
+        Assertions.assertEquals(order, unitPool.getUnit(SELECTED_UNIT_INDEX).getPrimaryOrder());
+    }
+
+    @Test
+    void siege_command_orders_a_tank_in_tank_mode_through_the_player_actions() {
+        Game game = createSelectedUnitGame(ScrUnitIds.TERRAN_SIEGE_TANK_TANK_MODE);
+        PlayerTechnology technology = PlayerProgressTestUtils.createPlayerTechnology(true);
+        UnitPool unitPool = game.getUnitSystem().requireUnitPool();
+        Unit tank = unitPool.getUnit(SELECTED_UNIT_INDEX);
+        ActionRequest request = requestOf(game, SELECTED_UNIT_PLAYER);
+
+        game.getPlayerTable().setPlayerTechnology(technology);
+        UnitPoolScenario.commitInitializedUnits(unitPool, SELECTED_UNIT_INDEX);
+
+        Assertions.assertFalse(game.getUnitCommands().siege(request, true, false, INSTRUCTION_LIMIT));
+
+        technology.setResearched(SELECTED_UNIT_PLAYER, ScrTechIds.TANK_SIEGE_MODE, true);
+
+        Assertions.assertFalse(game.getUnitCommands().siege(request, false, false, INSTRUCTION_LIMIT));
+        Assertions.assertTrue(game.getUnitCommands().siege(request, true, false, INSTRUCTION_LIMIT));
+        Assertions.assertEquals(ScrOrderIds.SIEGING, tank.getPrimaryOrder());
+        Assertions.assertFalse(game.getUnitCommands().siege(request, true, false, INSTRUCTION_LIMIT));
     }
 
     @Test

@@ -12,9 +12,9 @@ import org.fogofwarlabs.sc4j.scr.game.player.Player;
  */
 public final class TriggerPlayerResults {
     /**
-     * No result.
+     * No result; the victory state of a player whose game has not ended.
      */
-    public static final int NONE = 0;
+    public static final int NONE = Player.VICTORY_STATE_NONE;
 
     /**
      * Defeat: the Defeat action and the defeat of the players left when another wins; the defeated victory state.
@@ -24,7 +24,7 @@ public final class TriggerPlayerResults {
     /**
      * Victory; results from this one up count as a win when results propagate.
      */
-    public static final int VICTORY = 3;
+    public static final int VICTORY = Player.VICTORY_STATE_VICTORY;
 
     /**
      * The result a trigger with {@link TriggerFlags#EXECUTION_SETS_RESULT} secures when its actions start: Defeat and
@@ -35,7 +35,7 @@ public final class TriggerPlayerResults {
     /**
      * Draw, and every initially active player when all of them won.
      */
-    public static final int DRAW = 5;
+    public static final int DRAW = Player.VICTORY_STATE_DRAW;
 
     private TriggerPlayerResults() {
     }
