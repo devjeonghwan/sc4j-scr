@@ -2,7 +2,11 @@ package org.fogofwarlabs.sc4j.scr.game.player;
 
 import org.fogofwarlabs.sc4j.engine.game.GameOutcome;
 import org.fogofwarlabs.sc4j.engine.game.PlayerOutcome;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.jetbrains.annotations.NotNull;
+
+import java.io.IOException;
 
 /**
  * Retains player identity, game setup and resource balances for one player slot.
@@ -287,5 +291,52 @@ public final class Player {
         }
 
         return !this.isFinished();
+    }
+
+    /**
+     * Writes the player record, the victory state, the resources, the gathered resources and the color.
+     *
+     * @param writer the writer of the snapshot
+     */
+    public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        writer.writeInt(this.commandPlayerIndex);
+        writer.writeInt(this.id);
+        writer.writeInt(this.type);
+        writer.writeInt(this.race);
+        writer.writeInt(this.team);
+
+        writer.writeInt(this.victoryState);
+
+        writer.writeInt(this.minerals);
+        writer.writeInt(this.gas);
+
+        writer.writeInt(this.gatheredMinerals);
+        writer.writeInt(this.gatheredGas);
+
+        writer.writeInt(this.color);
+    }
+
+    /**
+     * Reads the values written by {@link #writeSnapshot} back, replacing the current values.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the snapshot ends early
+     */
+    public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        this.commandPlayerIndex = reader.readInt();
+        this.id                 = reader.readInt();
+        this.type               = reader.readInt();
+        this.race               = reader.readInt();
+        this.team               = reader.readInt();
+
+        this.victoryState = reader.readInt();
+
+        this.minerals = reader.readInt();
+        this.gas      = reader.readInt();
+
+        this.gatheredMinerals = reader.readInt();
+        this.gatheredGas      = reader.readInt();
+
+        this.color = reader.readInt();
     }
 }

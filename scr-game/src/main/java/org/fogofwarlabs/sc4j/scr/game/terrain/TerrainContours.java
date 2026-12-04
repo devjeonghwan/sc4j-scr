@@ -1,10 +1,13 @@
 package org.fogofwarlabs.sc4j.scr.game.terrain;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.jetbrains.annotations.NotNull;
 
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.Arrays;
 import java.util.Objects;
@@ -638,6 +641,39 @@ public final class TerrainContours {
         this.complementedRightExtent = source.complementedRightExtent;
         this.complementedLowerExtent = source.complementedLowerExtent;
         this.leftExtentPlusOne       = source.leftExtentPlusOne;
+    }
+
+    /**
+     * Writes the footprint control WORDs ({@link #getControl}) the last placement query left: the eight extents.
+     *
+     * @param writer the writer of the snapshot
+     */
+    public void writeFootprintControls(@NotNull StateSnapshotWriter writer) {
+        writer.writeInt(this.upperExtent);
+        writer.writeInt(this.negativeRightExtent);
+        writer.writeInt(this.negativeLowerExtent);
+        writer.writeInt(this.leftExtent);
+        writer.writeInt(this.upperExtentPlusOne);
+        writer.writeInt(this.complementedRightExtent);
+        writer.writeInt(this.complementedLowerExtent);
+        writer.writeInt(this.leftExtentPlusOne);
+    }
+
+    /**
+     * Reads the footprint control WORDs written by {@link #writeFootprintControls} back, replacing the current extents.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the snapshot ends early
+     */
+    public void readFootprintControls(@NotNull StateSnapshotReader reader) throws IOException {
+        this.upperExtent             = (short) reader.readInt();
+        this.negativeRightExtent     = (short) reader.readInt();
+        this.negativeLowerExtent     = (short) reader.readInt();
+        this.leftExtent              = (short) reader.readInt();
+        this.upperExtentPlusOne      = (short) reader.readInt();
+        this.complementedRightExtent = (short) reader.readInt();
+        this.complementedLowerExtent = (short) reader.readInt();
+        this.leftExtentPlusOne       = (short) reader.readInt();
     }
 
     /**

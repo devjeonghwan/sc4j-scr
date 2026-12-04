@@ -275,6 +275,22 @@ final class ComputerScripts {
     }
 
     /**
+     * @return the return address shared by opcodes {@code call} and {@code return} of every record
+     */
+    int getCallReturn() {
+        return this.callReturn;
+    }
+
+    /**
+     * Sets the return address shared by opcodes {@code call} and {@code return} of every record.
+     *
+     * @param callReturn the script offset
+     */
+    void setCallReturn(int callReturn) {
+        this.callReturn = callReturn;
+    }
+
+    /**
      * Issues patrol orders to movable owned units in the script location, targeting the general-command rectangle center.
      */
     private void issuePatrolOrders(@NotNull ComputerPlayerPhase phase, int scriptIndex, int instructionLimit) {
@@ -2843,27 +2859,30 @@ final class ComputerScripts {
     }
 
     /**
-     * Writes the script pool: clears the fields from the program counter on, the town and the flags of every free record,
+     * Writes the script pool: clears the fields from the program counter on, the town and the flags of every free record if asked,
      * then writes the {@code 100} saved records (next and previous one-based, program counter, wait, owner, rectangle,
      * center, one-based town, flags) and the one-based free head DWORD into the record section, and the one-based first
      * active record into the second DWORD of the head section. The shared return address is not saved.
      *
-     * @param records the record section, little-endian
-     * @param head    the list head section, little-endian
+     * @param records   the record section, little-endian
+     * @param head      the list head section, little-endian
+     * @param clearFree {@code true} to clear the free records first, as a saved game does, {@code false} to write them unchanged
      */
-    void writeSaveRecords(@NotNull ByteBuffer records, @NotNull ByteBuffer head) {
-        for (int index = this.firstFree; index != NONE; index = this.next[index]) {
-            this.addresses[index] = 0;
-            this.waits[index]     = 0;
-            this.owners[index]    = 0;
-            this.left[index]      = 0;
-            this.top[index]       = 0;
-            this.right[index]     = 0;
-            this.bottom[index]    = 0;
-            this.centerX[index]   = 0;
-            this.centerY[index]   = 0;
-            this.towns[index]     = null;
-            this.flags[index]     = 0;
+    void writeSaveRecords(@NotNull ByteBuffer records, @NotNull ByteBuffer head, boolean clearFree) {
+        if (clearFree) {
+            for (int index = this.firstFree; index != NONE; index = this.next[index]) {
+                this.addresses[index] = 0;
+                this.waits[index]     = 0;
+                this.owners[index]    = 0;
+                this.left[index]      = 0;
+                this.top[index]       = 0;
+                this.right[index]     = 0;
+                this.bottom[index]    = 0;
+                this.centerX[index]   = 0;
+                this.centerY[index]   = 0;
+                this.towns[index]     = null;
+                this.flags[index]     = 0;
+            }
         }
 
         for (int index = 0; index < RECORD_COUNT; index++) {

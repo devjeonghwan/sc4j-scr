@@ -1,6 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.game.movement;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrFlingyTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
@@ -9,6 +11,7 @@ import org.fogofwarlabs.sc4j.scr.game.path.PathPool;
 import org.fogofwarlabs.sc4j.scr.game.path.UnitPath;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.sprite.script.IscriptExecutor;
+import org.fogofwarlabs.sc4j.scr.game.sprite.script.IscriptMotionPrediction;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitInitializer;
@@ -16,6 +19,8 @@ import org.fogofwarlabs.sc4j.scr.game.unit.UnitStatusFlags;
 import org.fogofwarlabs.sc4j.scr.game.unit.finder.UnitPositioning;
 import org.fogofwarlabs.sc4j.scr.game.unit.finder.UnitSpatialIndex;
 import org.jetbrains.annotations.NotNull;
+
+import java.io.IOException;
 
 /**
  * Runs the unit movement state machine: dispatches the movement state of a unit ({@link MovementStates}) until a state ends the movement of this
@@ -487,6 +492,89 @@ public final class UnitMovement {
             } else {
                 this.setFixedPositionX(value);
             }
+        }
+
+        /**
+         * Writes the controls, then each prospective value after whether it is established, in declaration order, then the script state the
+         * avoidance prediction retains ({@link IscriptMotionPrediction#writeSnapshot}). The other avoidance and unstacking storage is scratch that
+         * each movement fills before it reads it.
+         *
+         * @param writer the writer of the snapshot
+         */
+        public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+            writer.writeInt(this.sourceByte);
+            writer.writeInt(this.result);
+
+            writer.writeBoolean(this.positionXInitialized);
+            writer.writeInt(this.positionX);
+            writer.writeBoolean(this.positionYInitialized);
+            writer.writeInt(this.positionY);
+
+            writer.writeBoolean(this.previousPositionXInitialized);
+            writer.writeInt(this.previousPositionX);
+            writer.writeBoolean(this.previousPositionYInitialized);
+            writer.writeInt(this.previousPositionY);
+
+            writer.writeBoolean(this.fixedPositionXInitialized);
+            writer.writeInt(this.fixedPositionX);
+            writer.writeBoolean(this.fixedPositionYInitialized);
+            writer.writeInt(this.fixedPositionY);
+
+            writer.writeBoolean(this.speedInitialized);
+            writer.writeInt(this.speed);
+
+            writer.writeBoolean(this.startingMovementInitialized);
+            writer.writeInt(this.startingMovement);
+            writer.writeBoolean(this.stoppingMovementInitialized);
+            writer.writeInt(this.stoppingMovement);
+
+            writer.writeBoolean(this.preMovementFlagsInitialized);
+            writer.writeInt(this.preMovementFlags);
+            writer.writeBoolean(this.postMovementFlagsInitialized);
+            writer.writeInt(this.postMovementFlags);
+
+            this.avoidance.prediction.writeSnapshot(writer);
+        }
+
+        /**
+         * Reads the values written by {@link #writeSnapshot} back, replacing the current values.
+         *
+         * @param reader the reader of the snapshot
+         * @throws IOException if the snapshot ends early
+         */
+        public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+            this.sourceByte = reader.readInt();
+            this.result     = reader.readInt();
+
+            this.positionXInitialized = reader.readBoolean();
+            this.positionX            = (short) reader.readInt();
+            this.positionYInitialized = reader.readBoolean();
+            this.positionY            = (short) reader.readInt();
+
+            this.previousPositionXInitialized = reader.readBoolean();
+            this.previousPositionX            = (short) reader.readInt();
+            this.previousPositionYInitialized = reader.readBoolean();
+            this.previousPositionY            = (short) reader.readInt();
+
+            this.fixedPositionXInitialized = reader.readBoolean();
+            this.fixedPositionX            = reader.readInt();
+            this.fixedPositionYInitialized = reader.readBoolean();
+            this.fixedPositionY            = reader.readInt();
+
+            this.speedInitialized = reader.readBoolean();
+            this.speed            = reader.readInt();
+
+            this.startingMovementInitialized = reader.readBoolean();
+            this.startingMovement            = (byte) reader.readInt();
+            this.stoppingMovementInitialized = reader.readBoolean();
+            this.stoppingMovement            = (byte) reader.readInt();
+
+            this.preMovementFlagsInitialized  = reader.readBoolean();
+            this.preMovementFlags             = (byte) reader.readInt();
+            this.postMovementFlagsInitialized = reader.readBoolean();
+            this.postMovementFlags            = (byte) reader.readInt();
+
+            this.avoidance.prediction.readSnapshot(reader);
         }
 
         /**

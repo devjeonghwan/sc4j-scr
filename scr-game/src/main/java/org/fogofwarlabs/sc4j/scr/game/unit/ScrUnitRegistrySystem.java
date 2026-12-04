@@ -1,21 +1,28 @@
 package org.fogofwarlabs.sc4j.scr.game.unit;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
+import org.fogofwarlabs.sc4j.scr.game.state.Game;
+import org.fogofwarlabs.sc4j.scr.game.state.GameData;
+import org.fogofwarlabs.sc4j.scr.game.state.ScrSnapshotUtils;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+
+import java.io.IOException;
 
 /**
  * Holds the unit registry of one SC:R game ({@link UnitRegistry}), which world initialization installs before the units are populated.
  * <p>
  * The SC:R game creates its unit registry system with itself, and the engine game registers that instance under {@link #KEY}, so the engine
- * state hash mixes the unit registry through this system.
+ * state hash and the state snapshot hold the unit registry through this system.
  */
-public final class ScrUnitRegistrySystem implements GameSystem, StateHashContributor {
+public final class ScrUnitRegistrySystem implements GameSystem, StateHashContributor, SnapshotContributor {
     /**
      * The key of the unit registry system of an SC:R game.
      */
@@ -24,10 +31,17 @@ public final class ScrUnitRegistrySystem implements GameSystem, StateHashContrib
     private @Nullable UnitRegistry registry;
 
     /**
+     * The SC:R game, bound on {@link #attach}, whose unit type table the registry binds again on a restore.
+     */
+    private @Nullable Game game;
+
+    /**
      * Creates a {@link ScrUnitRegistrySystem} instance without unit registry, before world initialization.
      */
     public ScrUnitRegistrySystem() {
         this.registry = null;
+
+        this.game = null;
     }
 
     /**
@@ -71,12 +85,13 @@ public final class ScrUnitRegistrySystem implements GameSystem, StateHashContrib
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
-     * The unit registry system uses nothing from the engine game: world initialization installs its registry.
+     * The unit registry system binds the SC:R game; world initialization installs its registry.
      *
      * @param game the game
      */
     @Override
-    public void attach(@NotNull Game game) {
+    public void attach(org.fogofwarlabs.sc4j.engine.game.@NotNull Game game) {
+        this.game = game.getSystem(Game.SYSTEM_KEY);
     }
 
     /**
@@ -94,6 +109,43 @@ public final class ScrUnitRegistrySystem implements GameSystem, StateHashContrib
 
         if (unitRegistry != null) {
             hash.mix(unitRegistry.computeStateHash(0));
+        }
+    }
+
+    /**
+     * Writes this part of the simulation state.
+     * <p>
+     * Writes whether the unit registry is installed, then its state ({@link UnitRegistry#writeSnapshot}).
+     *
+     * @param writer the writer of the snapshot
+     */
+    @Override
+    public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        UnitRegistry unitRegistry = this.registry;
+
+        writer.writeBoolean(unitRegistry != null);
+
+        if (unitRegistry != null) {
+            unitRegistry.writeSnapshot(writer);
+        }
+    }
+
+    /**
+     * Reads this part of the simulation state back, replacing the current values.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the snapshot ends early, the game and the snapshot differ in whether the unit registry is installed, or the values do
+     *                     not fit the registry
+     */
+    @Override
+    public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        UnitRegistry unitRegistry = this.registry;
+
+        if (ScrSnapshotUtils.readPresence(reader, unitRegistry, "unit registry")) {
+            Game attached = this.game;
+            GameData gameData = attached == null ? null : attached.getGameData();
+
+            unitRegistry.readSnapshot(reader, gameData == null ? null : gameData.getUnitTypes());
         }
     }
 }

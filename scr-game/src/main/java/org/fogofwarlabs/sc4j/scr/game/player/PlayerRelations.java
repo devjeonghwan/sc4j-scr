@@ -4,9 +4,13 @@ import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.PlayerRelation;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.game.visibility.SightCoverage;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+
+import java.io.IOException;
 
 /**
  * Retains player alliance bytes and shared-vision masks, initialized from player types, forces and teams.
@@ -355,6 +359,34 @@ public final class PlayerRelations {
 
             this.mirrorSharedVision(sourcePlayer);
         }
+    }
+
+    /**
+     * Writes the alliance BYTEs of every player and the shared vision masks.
+     *
+     * @param writer the writer of the snapshot
+     */
+    public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        for (byte[] playerAlliances : this.alliances) {
+            writer.writeBytes(playerAlliances);
+        }
+
+        writer.writeInts(this.sharedVision);
+    }
+
+    /**
+     * Reads the values written by {@link #writeSnapshot} back, replacing the current values. The engine game's relations are its own part of the
+     * snapshot, so nothing is mirrored.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the snapshot ends early or holds tables of another size
+     */
+    public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        for (byte[] playerAlliances : this.alliances) {
+            reader.readBytes(playerAlliances);
+        }
+
+        reader.readInts(this.sharedVision);
     }
 
     /**

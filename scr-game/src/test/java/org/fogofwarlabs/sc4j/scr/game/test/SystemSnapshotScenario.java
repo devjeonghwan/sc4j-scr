@@ -10,11 +10,14 @@ import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotSubject;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.jetbrains.annotations.NotNull;
 
+import java.io.ByteArrayOutputStream;
+import java.io.DataOutputStream;
 import java.io.IOException;
 
 /**
@@ -135,6 +138,23 @@ public final class SystemSnapshotScenario {
 
         buffer.capture(new SystemSubject(source));
         buffer.restore(new SystemSubject(target));
+    }
+
+    /**
+     * Captures the state snapshot of a system as bytes, which equal for two systems of equal state.
+     *
+     * @param system the system whose state is captured
+     * @return the bytes of the captured snapshot
+     * @throws IOException if the snapshot cannot be written
+     */
+    public static byte @NotNull [] captureSnapshot(@NotNull SnapshotContributor system) throws IOException {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+
+        try (DataOutputStream output = new DataOutputStream(bytes)) {
+            StateSnapshot.capture(new SystemSubject(system)).write(output);
+        }
+
+        return bytes.toByteArray();
     }
 
 

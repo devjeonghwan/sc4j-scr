@@ -1,6 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.game.frame;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMovementFlags;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
@@ -19,6 +21,7 @@ import org.fogofwarlabs.sc4j.scr.game.presentation.LocalSelection;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.sprite.script.IscriptExecutor;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
+import org.fogofwarlabs.sc4j.scr.game.state.ScrSnapshotUtils;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitQueries;
@@ -27,6 +30,7 @@ import org.fogofwarlabs.sc4j.scr.game.visibility.UnitCloaking;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.io.IOException;
 import java.util.Arrays;
 
 /**
@@ -207,6 +211,65 @@ public final class UnitPhase {
             this.lurkerHitSources[index] = source;
             this.lurkerHitTargets[index] = target;
             this.lurkerHitCount++;
+        }
+
+        /**
+         * Writes the redistribution timers, the interceptor status, whether the Lurker hit history exists, its pairs as unit slots, its window
+         * and its count.
+         *
+         * @param writer the writer of the snapshot
+         */
+        public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+            writer.writeInt(this.primaryRedistributionTimer);
+            writer.writeInt(this.secondaryRedistributionTimer);
+            writer.writeInt(this.interceptorStatusProcessed);
+
+            Unit[] sources = this.lurkerHitSources;
+            Unit[] targets = this.lurkerHitTargets;
+
+            writer.writeBoolean(sources != null && targets != null);
+
+            if (sources != null && targets != null) {
+                for (int index = 0; index < sources.length; index++) {
+                    ScrSnapshotUtils.writeUnit(writer, sources[index]);
+                    ScrSnapshotUtils.writeUnit(writer, targets[index]);
+                }
+            }
+
+            writer.writeInt(this.lurkerHitWindowIndex);
+            writer.writeInt(this.lurkerHitCount);
+        }
+
+        /**
+         * Reads the values written by {@link #writeSnapshot} back, replacing the current values.
+         *
+         * @param reader   the reader of the snapshot
+         * @param unitPool the unit pool of the game, or {@code null} if the game has none
+         * @throws IOException if the snapshot ends early or names a unit slot the pool does not have
+         */
+        public void readSnapshot(@NotNull StateSnapshotReader reader, @Nullable UnitPool unitPool) throws IOException {
+            this.primaryRedistributionTimer   = reader.readInt();
+            this.secondaryRedistributionTimer = reader.readInt();
+            this.interceptorStatusProcessed   = reader.readInt();
+
+            if (reader.readBoolean()) {
+                Unit[] sources = new Unit[LURKER_HIT_WINDOWS * LURKER_HIT_WINDOW_SIZE];
+                Unit[] targets = new Unit[LURKER_HIT_WINDOWS * LURKER_HIT_WINDOW_SIZE];
+
+                for (int index = 0; index < sources.length; index++) {
+                    sources[index] = ScrSnapshotUtils.readUnit(reader, unitPool);
+                    targets[index] = ScrSnapshotUtils.readUnit(reader, unitPool);
+                }
+
+                this.lurkerHitSources = sources;
+                this.lurkerHitTargets = targets;
+            } else {
+                this.lurkerHitSources = null;
+                this.lurkerHitTargets = null;
+            }
+
+            this.lurkerHitWindowIndex = reader.readInt();
+            this.lurkerHitCount       = reader.readInt();
         }
 
         /**

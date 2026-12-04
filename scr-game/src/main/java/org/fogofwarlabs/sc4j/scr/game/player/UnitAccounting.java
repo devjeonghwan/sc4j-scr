@@ -7,6 +7,8 @@ import org.fogofwarlabs.sc4j.engine.column.ColumnTable;
 import org.fogofwarlabs.sc4j.engine.column.IntColumn;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
@@ -22,6 +24,7 @@ import org.fogofwarlabs.sc4j.scr.game.unit.UnitStatusFlags;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.io.IOException;
 import java.util.Arrays;
 import java.util.List;
 
@@ -389,6 +392,71 @@ public final class UnitAccounting {
         }
 
         /**
+         * Writes the cached counters, the cache's own type counts, the touched type counters and their count.
+         *
+         * @param writer the writer of the snapshot
+         */
+        public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+            writer.writeInts(this.unitCounts);
+            writer.writeInts(this.completedUnitCounts);
+            writer.writeInts(this.producedUnitCounts);
+            writer.writeInts(this.unitProductionScores);
+
+            writer.writeInts(this.buildingCounts);
+            writer.writeInts(this.completedBuildingCounts);
+            writer.writeInts(this.producedBuildingCounts);
+            writer.writeInts(this.buildingProductionScores);
+
+            writer.writeInts(this.factoryCounts);
+            writer.writeInts(this.completedFactoryCounts);
+
+            writer.writeInts(this.supplyProvided);
+            writer.writeInts(this.supplyUsed);
+            writer.writeInts(this.supplyCaps);
+
+            for (int index = 0; index < PlayerUnitCounts.NATIVE_COUNT; index++) {
+                writer.writeInt(this.typeCounts.getByNativeIndex(index));
+                writer.writeInt(this.completedTypeCounts.getByNativeIndex(index));
+            }
+
+            writer.writeInts(this.touchedIndices);
+            writer.writeInt(this.touchedCount);
+        }
+
+        /**
+         * Reads the values written by {@link #writeSnapshot} back, replacing the current values.
+         *
+         * @param reader the reader of the snapshot
+         * @throws IOException if the snapshot ends early or holds tables of another size
+         */
+        public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+            reader.readInts(this.unitCounts);
+            reader.readInts(this.completedUnitCounts);
+            reader.readInts(this.producedUnitCounts);
+            reader.readInts(this.unitProductionScores);
+
+            reader.readInts(this.buildingCounts);
+            reader.readInts(this.completedBuildingCounts);
+            reader.readInts(this.producedBuildingCounts);
+            reader.readInts(this.buildingProductionScores);
+
+            reader.readInts(this.factoryCounts);
+            reader.readInts(this.completedFactoryCounts);
+
+            reader.readInts(this.supplyProvided);
+            reader.readInts(this.supplyUsed);
+            reader.readInts(this.supplyCaps);
+
+            for (int index = 0; index < PlayerUnitCounts.NATIVE_COUNT; index++) {
+                this.typeCounts.setByNativeIndex(index, reader.readInt());
+                this.completedTypeCounts.setByNativeIndex(index, reader.readInt());
+            }
+
+            reader.readInts(this.touchedIndices);
+            this.touchedCount = reader.readInt();
+        }
+
+        /**
          * Folds every cached counter into a diagnostic hash.
          *
          * @param hash the preceding hash
@@ -725,6 +793,63 @@ public final class UnitAccounting {
         return total <= this.supplyCaps[counterIndex] && (this.supplyProvidedIgnored || total <= this.supplyProvided[counterIndex]);
     }
 
+
+    /**
+     * Writes the per-player counters, the supply counters, the scores ({@link PlayerScores#writeSnapshot}) and whether provided supply is
+     * ignored. The type counts, the completed type counts and the death and kill tables are columns of the game's unit type player table, which
+     * the engine snapshot holds.
+     *
+     * @param writer the writer of the snapshot
+     */
+    public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        writer.writeInts(this.unitCounts);
+        writer.writeInts(this.completedUnitCounts);
+        writer.writeInts(this.producedUnitCounts);
+        writer.writeInts(this.unitProductionScores);
+
+        writer.writeInts(this.buildingCounts);
+        writer.writeInts(this.completedBuildingCounts);
+        writer.writeInts(this.producedBuildingCounts);
+        writer.writeInts(this.buildingProductionScores);
+
+        writer.writeInts(this.factoryCounts);
+        writer.writeInts(this.completedFactoryCounts);
+
+        writer.writeInts(this.supplyProvided);
+        writer.writeInts(this.supplyUsed);
+        writer.writeInts(this.supplyCaps);
+
+        this.scores.writeSnapshot(writer);
+        writer.writeBoolean(this.supplyProvidedIgnored);
+    }
+
+    /**
+     * Reads the values written by {@link #writeSnapshot} back, replacing the current values.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the snapshot ends early or holds tables of another size
+     */
+    public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        reader.readInts(this.unitCounts);
+        reader.readInts(this.completedUnitCounts);
+        reader.readInts(this.producedUnitCounts);
+        reader.readInts(this.unitProductionScores);
+
+        reader.readInts(this.buildingCounts);
+        reader.readInts(this.completedBuildingCounts);
+        reader.readInts(this.producedBuildingCounts);
+        reader.readInts(this.buildingProductionScores);
+
+        reader.readInts(this.factoryCounts);
+        reader.readInts(this.completedFactoryCounts);
+
+        reader.readInts(this.supplyProvided);
+        reader.readInts(this.supplyUsed);
+        reader.readInts(this.supplyCaps);
+
+        this.scores.readSnapshot(reader);
+        this.supplyProvidedIgnored = reader.readBoolean();
+    }
 
     /**
      * Mixes the represented counters into the hash, each as an unsigned {@code 32}-bit value.

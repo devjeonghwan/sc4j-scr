@@ -1,6 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.game.unit;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrTechIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUpgradeIds;
@@ -12,6 +14,7 @@ import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -47,6 +50,10 @@ public final class UnitRegistry {
      * The multiplier of the state hash.
      */
     private static final int HASH_MULTIPLIER = 31;
+    /**
+     * The number of values a production event is written as in the state snapshot.
+     */
+    private static final int EVENT_VALUES = 5;
 
     /**
      * Retains the exact numeric fields of {@code OnBuildingUnitUpdated}. Localized unit-name resolution and subscriber
@@ -410,6 +417,107 @@ public final class UnitRegistry {
         this.subscriberRecordType     = recordType & WORD_MASK;
         this.replaySubscriberBound    = true;
         this.pendingSubscriberEffects = !this.productionEvents.isEmpty();
+    }
+
+    /**
+     * Writes the registry state: whether the unit types are bound, the frame duration, the registry phase, the owner flags, the pending and the
+     * completed production events and the subscriber state.
+     *
+     * @param writer the writer of the snapshot
+     */
+    public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        writer.writeBoolean(this.units != null);
+        writer.writeInt(this.frameDuration);
+
+        writer.writeBoolean(this.initializationActive);
+        writer.writeBoolean(this.replayOwnersInitialized);
+        writer.writeBooleans(this.owners);
+
+        for (List<ProductionEvent> pending : this.pendingUnits) {
+            writer.writeInts(encodeEvents(pending));
+        }
+
+        writer.writeInts(encodeEvents(this.productionEvents));
+
+        writer.writeBoolean(this.pendingSubscriberEffects);
+        writer.writeBoolean(this.replaySubscriberBound);
+        writer.writeInt(this.subscriberRecordFlags);
+        writer.writeInt(this.subscriberRecordType);
+    }
+
+    /**
+     * Reads the registry state written by {@link #writeSnapshot} back, replacing the current values.
+     *
+     * @param reader the reader of the snapshot
+     * @param units  the unit type table of the game, bound again if the snapshot holds bound unit types, or {@code null} if the game has none
+     * @throws IOException if the snapshot ends, holds bound unit types without a unit type table or holds a malformed production event list
+     */
+    public void readSnapshot(@NotNull StateSnapshotReader reader, @Nullable ScrUnitTypeView units) throws IOException {
+        boolean unitsBound = reader.readBoolean();
+
+        if (unitsBound && units == null) {
+            throw Exceptions.newIOException("The state snapshot holds bound unit types, which the game does not have.");
+        }
+
+        this.units         = unitsBound ? units : null;
+        this.frameDuration = reader.readInt();
+
+        this.initializationActive    = reader.readBoolean();
+        this.replayOwnersInitialized = reader.readBoolean();
+        reader.readBooleans(this.owners);
+
+        for (List<ProductionEvent> pending : this.pendingUnits) {
+            decodeEvents(reader.readIntArray(), pending);
+        }
+
+        decodeEvents(reader.readIntArray(), this.productionEvents);
+
+        this.pendingSubscriberEffects = reader.readBoolean();
+        this.replaySubscriberBound    = reader.readBoolean();
+        this.subscriberRecordFlags    = reader.readInt();
+        this.subscriberRecordType     = reader.readInt();
+    }
+
+    /**
+     * Encodes production events as {@link #EVENT_VALUES} values each: handle, owner, unit type, total and remaining duration.
+     *
+     * @param events the events
+     * @return the encoded values
+     */
+    private static int @NotNull [] encodeEvents(@NotNull List<@NotNull ProductionEvent> events) {
+        int[] values = new int[events.size() * EVENT_VALUES];
+
+        for (int index = 0; index < events.size(); index++) {
+            ProductionEvent event = events.get(index);
+            int offset = index * EVENT_VALUES;
+
+            values[offset]     = event.handle;
+            values[offset + 1] = event.owner;
+            values[offset + 2] = event.unitType;
+            values[offset + 3] = event.totalMilliseconds;
+            values[offset + 4] = event.remainingMilliseconds;
+        }
+
+        return values;
+    }
+
+    /**
+     * Decodes production events encoded by {@link #encodeEvents}, replacing the events of a list.
+     *
+     * @param values the encoded values
+     * @param events receives the events
+     * @throws IOException if the values are no whole number of events
+     */
+    private static void decodeEvents(int @NotNull [] values, @NotNull List<@NotNull ProductionEvent> events) throws IOException {
+        if (values.length % EVENT_VALUES != 0) {
+            throw Exceptions.newIOException("The state snapshot holds a production event list of {0} values.", values.length);
+        }
+
+        events.clear();
+
+        for (int offset = 0; offset < values.length; offset += EVENT_VALUES) {
+            events.add(new ProductionEvent(values[offset], values[offset + 1], values[offset + 2], values[offset + 3], values[offset + 4]));
+        }
     }
 
     /**

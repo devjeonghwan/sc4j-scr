@@ -3,6 +3,8 @@ package org.fogofwarlabs.sc4j.scr.game.trigger;
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.collection.FrozenSlotTable;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.engine.trigger.RunningTriggerFactory;
 import org.fogofwarlabs.sc4j.engine.trigger.Trigger;
 import org.fogofwarlabs.sc4j.engine.trigger.TriggerContext;
@@ -18,11 +20,13 @@ import org.fogofwarlabs.sc4j.scr.game.map.MapStringSection;
 import org.fogofwarlabs.sc4j.scr.game.player.*;
 import org.fogofwarlabs.sc4j.scr.game.presentation.MessageLines;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
+import org.fogofwarlabs.sc4j.scr.game.state.ScrSnapshotUtils;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicAddressSpace;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicRegion;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
@@ -238,6 +242,10 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
      * The offset of the WORD record counts in the saved trigger header.
      */
     private static final int SAVED_RECORD_COUNTS = 0x08;
+    /**
+     * The most running records of one trigger player, the largest WORD record count a saved game holds.
+     */
+    private static final int MAXIMUM_RECORD_COUNT = 0xFFFF;
     /**
      * The DWORD of the first leaderboard pair after the all-units type counts of the count cache: the mode and location
      * BYTEs and the gap bytes come first.
@@ -2812,6 +2820,265 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
      */
     UnitAccounting.@NotNull TriggerSnapshot createAccountingSnapshot() {
         return new UnitAccounting.TriggerSnapshot(new CountCacheTail());
+    }
+
+    /**
+     * Writes the trigger state a later update reads: the waits and the countdowns, the evaluation state, the running records of every trigger
+     * player ({@link ScrRunningTrigger#writeSnapshot}), the evaluation controls, the switches, the mission objectives, the unit properties, the
+     * locations ({@link TriggerLocation#writeSnapshot}), the count cache ({@link UnitAccounting.TriggerSnapshot#writeSnapshot}), the EUD state
+     * and the leaderboard. The bound players and tables are the game's; the classic address space of the EUD emulation keeps its own storage;
+     * the decoded record and walk caches, the condition operands and the trigger events are rebuilt or filled by each update.
+     *
+     * @param writer the writer of the snapshot
+     */
+    public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        writer.writeBytes(this.waitingPlayers);
+        writer.writeInts(this.waitTimers);
+        writer.writeInt(this.waitFrameDuration);
+        writer.writeInt(this.cycleCountdown);
+        writer.writeInt(this.periodicCountdown);
+        writer.writeInt(this.clockCountdown);
+        writer.writeInt(this.elapsedClockTicks);
+        writer.writeInt(this.countdownTimer);
+        writer.writeInt(this.countdownPaused);
+        writer.writeInt(this.countdownDisplay);
+        writer.writeInt(this.victoryCountdown);
+
+        writer.writeLong(this.playerEvaluationFlags);
+        writer.writeBytes(this.fallbackRecord);
+        writer.writeInt(this.preparationFlag);
+        writer.writeBoolean(this.passRunning);
+        writer.writeBoolean(this.evaluationStateInitialized);
+        writer.writeBoolean(this.evaluationControlsInitialized);
+        writer.writeInt(this.evaluationStopFlags);
+        writer.writeInt(this.currentPlayer);
+        writer.writeBoolean(this.teamLeaders != null);
+
+        if (this.teamLeaders != null) {
+            writer.writeInts(this.teamLeaders);
+        }
+
+        writer.writeBoolean(this.currentPlayerInitialized);
+        this.writeRecordSnapshot(writer);
+        writer.writeInt(this.currentRecordPlayer);
+        writer.writeInt(this.currentRecordIndex);
+        writer.writeBoolean(this.currentRecordInitialized);
+        writer.writeInt(this.phaseGate);
+        writer.writeInt(this.triggersEnabledWhileGated);
+        writer.writeInt(this.pauseRequest);
+        writer.writeBoolean(this.replayObservation);
+        writer.writeInt(this.instructionLimit);
+
+        writer.writeInt(this.localPlayer);
+        writer.writeBytes(this.initiallyActive);
+        writer.writeInt(this.decodedSessionState);
+        writer.writeInt(this.multiplayerSession);
+        writer.writeInt(this.resultFlags);
+        writer.writeInt(this.outcomeDisplay);
+
+        writer.writeInts(this.switches);
+        writer.writeInts(this.missionObjectives);
+        writer.writeInts(this.upperMissionObjectives);
+        ScrSnapshotUtils.writeByteArray(writer, this.unitProperties);
+
+        for (TriggerLocation location : this.locations) {
+            location.writeSnapshot(writer);
+        }
+
+        writer.writeInt(this.preparedLocation);
+        writer.writeInts(this.countCacheGap);
+        writer.writeBoolean(this.accountingSnapshot != null);
+
+        if (this.accountingSnapshot != null) {
+            this.accountingSnapshot.writeSnapshot(writer);
+        }
+
+        writer.writeInt(this.extendedDeathsMode);
+        writer.writeBoolean(this.eudFailed);
+        writer.writeInt(this.eudFailureAddress);
+        writer.writeInt(this.nextScenarioString);
+
+        writer.writeInt(this.leaderboardType);
+        writer.writeInt(this.leaderboardLocation);
+        writer.writeInt(this.leaderboardUnitType);
+        writer.writeInt(this.leaderboardGoal);
+        writer.writeInt(this.leaderboardString);
+        writer.writeInts(this.leaderboardPlayerIndices);
+        writer.writeInts(this.leaderboardValues);
+        writer.writeInt(this.leaderboardComputers);
+
+        writer.writeBoolean(this.centerViewPending);
+    }
+
+    /**
+     * Reads the values written by {@link #writeSnapshot} back, replacing the current values. A running record list of the written length keeps
+     * its executions, which read their values in place; a list of another length is created again from the written records.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the snapshot ends early, holds tables of another size or an invalid record count
+     */
+    public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        reader.readBytes(this.waitingPlayers);
+        reader.readInts(this.waitTimers);
+        this.waitFrameDuration = reader.readInt();
+        this.cycleCountdown    = reader.readInt();
+        this.periodicCountdown = reader.readInt();
+        this.clockCountdown    = reader.readInt();
+        this.elapsedClockTicks = reader.readInt();
+        this.countdownTimer    = reader.readInt();
+        this.countdownPaused   = reader.readInt();
+        this.countdownDisplay  = reader.readInt();
+        this.victoryCountdown  = reader.readInt();
+
+        this.playerEvaluationFlags         = reader.readLong();
+        reader.readBytes(this.fallbackRecord);
+        this.preparationFlag               = reader.readInt();
+        this.passRunning                   = reader.readBoolean();
+        this.evaluationStateInitialized    = reader.readBoolean();
+        this.evaluationControlsInitialized = reader.readBoolean();
+        this.evaluationStopFlags           = reader.readInt();
+        this.currentPlayer                 = reader.readInt();
+        this.teamLeaders                   = reader.readBoolean() ? reader.readIntArray() : null;
+
+        this.currentPlayerInitialized  = reader.readBoolean();
+        this.readRecordSnapshot(reader);
+        this.currentRecordPlayer       = reader.readInt();
+        this.currentRecordIndex        = reader.readInt();
+        this.currentRecordInitialized  = reader.readBoolean();
+        this.phaseGate                 = reader.readInt();
+        this.triggersEnabledWhileGated = reader.readInt();
+        this.pauseRequest              = reader.readInt();
+        this.replayObservation         = reader.readBoolean();
+        this.instructionLimit          = reader.readInt();
+
+        this.localPlayer         = reader.readInt();
+        reader.readBytes(this.initiallyActive);
+        this.decodedSessionState = reader.readInt();
+        this.multiplayerSession  = reader.readInt();
+        this.resultFlags         = reader.readInt();
+        this.outcomeDisplay      = reader.readInt();
+
+        reader.readInts(this.switches);
+        reader.readInts(this.missionObjectives);
+        reader.readInts(this.upperMissionObjectives);
+        this.unitProperties = ScrSnapshotUtils.readByteArray(reader, UNIT_PROPERTIES_SIZE);
+
+        for (TriggerLocation location : this.locations) {
+            location.readSnapshot(reader);
+        }
+
+        this.preparedLocation = reader.readInt();
+        reader.readInts(this.countCacheGap);
+        this.readAccountingSnapshot(reader);
+
+        this.extendedDeathsMode = reader.readInt();
+        this.eudFailed          = reader.readBoolean();
+        this.eudFailureAddress  = reader.readInt();
+        this.nextScenarioString = reader.readInt();
+
+        this.leaderboardType      = reader.readInt();
+        this.leaderboardLocation  = reader.readInt();
+        this.leaderboardUnitType  = reader.readInt();
+        this.leaderboardGoal      = reader.readInt();
+        this.leaderboardString    = reader.readInt();
+        reader.readInts(this.leaderboardPlayerIndices);
+        reader.readInts(this.leaderboardValues);
+        this.leaderboardComputers = reader.readInt();
+
+        this.centerViewPending = reader.readBoolean();
+    }
+
+    /**
+     * Writes whether the trigger players have record lists, then the record count and the records of each list.
+     *
+     * @param writer the writer of the snapshot
+     */
+    private void writeRecordSnapshot(@NotNull StateSnapshotWriter writer) {
+        ScrRunningTrigger[][] records = this.playerRecords;
+
+        writer.writeBoolean(records != null);
+
+        if (records == null) {
+            return;
+        }
+
+        for (ScrRunningTrigger[] playerList : records) {
+            writer.writeInt(playerList.length);
+
+            for (ScrRunningTrigger record : playerList) {
+                record.writeSnapshot(writer);
+            }
+        }
+    }
+
+    /**
+     * Reads the record lists written by {@link #writeRecordSnapshot}, each execution bound to this context and the player whose list holds it.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the snapshot ends early or holds an invalid record count
+     */
+    private void readRecordSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        if (!reader.readBoolean()) {
+            this.playerRecords = null;
+
+            return;
+        }
+
+        if (this.playerRecords == null) {
+            this.playerRecords = createEmptyPlayerRecords();
+        }
+
+        for (int player = 0; player < PlayerTable.PLAYABLE_PLAYER_SLOTS; player++) {
+            int count = reader.readInt();
+
+            if (count < 0 || count > MAXIMUM_RECORD_COUNT) {
+                throw Exceptions.newIOException("Invalid trigger record count {0} in the state snapshot.", count);
+            }
+
+            ScrRunningTrigger[] playerList = this.playerRecords[player];
+
+            if (playerList.length != count) {
+                byte[] empty = new byte[TriggerRecordCodec.RECORD_SIZE];
+
+                playerList = new ScrRunningTrigger[count];
+
+                for (int index = 0; index < count; index++) {
+                    playerList[index] = TriggerRecordCodec.createExecution(TriggerRecordCodec.decodeDefinition(empty, 0), empty, 0);
+                    playerList[index].bind(this, player);
+                }
+
+                this.playerRecords[player] = playerList;
+            }
+
+            for (ScrRunningTrigger record : playerList) {
+                record.readSnapshot(reader);
+            }
+        }
+    }
+
+    /**
+     * Reads the count cache written by {@link #writeSnapshot}: into the cache, created if the context has none yet, or the cache is dropped to
+     * be created at its next use.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the snapshot ends early or holds tables of another size
+     */
+    private void readAccountingSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        if (!reader.readBoolean()) {
+            this.accountingSnapshot = null;
+
+            return;
+        }
+
+        UnitAccounting.TriggerSnapshot snapshot = this.accountingSnapshot;
+
+        if (snapshot == null) {
+            snapshot = this.createAccountingSnapshot();
+
+            this.accountingSnapshot = snapshot;
+        }
+
+        snapshot.readSnapshot(reader);
     }
 
     /**

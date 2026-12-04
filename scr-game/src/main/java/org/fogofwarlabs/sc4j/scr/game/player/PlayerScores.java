@@ -2,6 +2,8 @@ package org.fogofwarlabs.sc4j.scr.game.player;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.TriggerUnitGroups;
@@ -13,6 +15,8 @@ import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitStatusFlags;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+
+import java.io.IOException;
 
 /**
  * Retains the death, kill and score counters of the game context that the trigger conditions Deaths, Kill and Score and the actions Set Deaths and
@@ -399,5 +403,41 @@ public final class PlayerScores {
             case CUSTOM_SCORE_OFFSET -> this.customScore;
             default -> null;
         };
+    }
+
+    /**
+     * Writes the score counters of every player. The death and kill tables are columns of the game's unit type player table, which the engine
+     * snapshot holds.
+     *
+     * @param writer the writer of the snapshot
+     */
+    public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        writer.writeInts(this.unitsLost);
+        writer.writeInts(this.unitsKilled);
+        writer.writeInts(this.unitKillScore);
+        writer.writeInts(this.buildingsLost);
+        writer.writeInts(this.buildingsRazed);
+        writer.writeInts(this.razingScore);
+        writer.writeInts(this.factoriesLost);
+        writer.writeInts(this.factoriesRazed);
+        writer.writeInts(this.customScore);
+    }
+
+    /**
+     * Reads the values written by {@link #writeSnapshot} back, replacing the current values.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the snapshot ends early or holds tables of another size
+     */
+    public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        reader.readInts(this.unitsLost);
+        reader.readInts(this.unitsKilled);
+        reader.readInts(this.unitKillScore);
+        reader.readInts(this.buildingsLost);
+        reader.readInts(this.buildingsRazed);
+        reader.readInts(this.razingScore);
+        reader.readInts(this.factoriesLost);
+        reader.readInts(this.factoriesRazed);
+        reader.readInts(this.customScore);
     }
 }

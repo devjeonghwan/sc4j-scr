@@ -4,14 +4,19 @@ import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.engine.trigger.RunningTrigger;
 import org.fogofwarlabs.sc4j.engine.trigger.Trigger;
 import org.fogofwarlabs.sc4j.engine.trigger.TriggerAction;
 import org.fogofwarlabs.sc4j.engine.trigger.TriggerCondition;
 import org.fogofwarlabs.sc4j.engine.trigger.TriggerRecords;
 import org.fogofwarlabs.sc4j.engine.trigger.TriggerWait;
+import org.fogofwarlabs.sc4j.scr.game.state.ScrSnapshotUtils;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+
+import java.io.IOException;
 
 /**
  * Retains one player's mutable execution flags and action cursor independently of its definition.
@@ -507,6 +512,45 @@ public final class ScrRunningTrigger implements RunningTrigger {
                                                                                          TriggerRecordCodec.ACTIONS_OFFSET +
                                                                                          index * TriggerRecordCodec.ACTION_SIZE));
         }
+    }
+
+    /**
+     * Writes the execution: its record bytes with the execution flags, the cursor and the started bits ({@link TriggerRecordCodec#exportRecord}),
+     * the player it runs for, the record bytes it keeps and whether a write changed them.
+     *
+     * @param writer the writer of the snapshot
+     */
+    void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        writer.writeBytes(TriggerRecordCodec.exportRecord(this));
+        writer.writeInt(this.player);
+        ScrSnapshotUtils.writeByteArray(writer, this.recordBytes);
+        writer.writeBoolean(this.recordBytesWritten);
+    }
+
+    /**
+     * Reads the values written by {@link #writeSnapshot} back into this execution, which stays the execution its trigger list and the classic
+     * trigger lists hold.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the snapshot ends early or holds record bytes of another size
+     */
+    void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        byte[] record = new byte[TriggerRecordCodec.RECORD_SIZE];
+
+        reader.readBytes(record);
+
+        ScrRunningTrigger decoded = TriggerRecordCodec.createExecution(TriggerRecordCodec.decodeDefinition(record, 0), record, 0);
+        int restoredPlayer = reader.readInt();
+
+        this.reset(decoded.definition, decoded.executionFlags, decoded.currentActionIndex, decoded.startedActions);
+
+        if (this.player != restoredPlayer) {
+            this.player  = restoredPlayer;
+            this.trigger = null;
+        }
+
+        this.recordBytes        = ScrSnapshotUtils.readByteArray(reader, TriggerRecordCodec.RECORD_SIZE);
+        this.recordBytesWritten = reader.readBoolean();
     }
 
     /**

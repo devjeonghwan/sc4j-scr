@@ -2,6 +2,8 @@ package org.fogofwarlabs.sc4j.scr.game.ai;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrders;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
@@ -20,6 +22,7 @@ import org.fogofwarlabs.sc4j.scr.game.save.SaveReferences;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
+import org.fogofwarlabs.sc4j.scr.game.state.ScrSnapshotUtils;
 import org.fogofwarlabs.sc4j.scr.game.terrain.RegionPathSearch;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
@@ -32,8 +35,11 @@ import org.jetbrains.annotations.Nullable;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.util.Arrays;
 import java.util.Objects;
+import java.util.function.Consumer;
+import java.util.function.IntFunction;
 
 /**
  * Owns the computer-player records and executes their scheduler.
@@ -292,6 +298,58 @@ public final class ComputerPlayerPhase {
         for (int offset = wideSize; offset < size; offset++) {
             data.put(offset, (byte) 0);
         }
+    }
+
+    /**
+     * Creates a saved-game section.
+     *
+     * @param size the size of the section
+     * @return the created little-endian section
+     */
+    private static @NotNull ByteBuffer allocateSection(int size) {
+        return ByteBuffer.allocate(size).order(ByteOrder.LITTLE_ENDIAN);
+    }
+
+    /**
+     * Wraps the bytes of a saved-game section.
+     *
+     * @param section the bytes of the section
+     * @return the little-endian section over the bytes
+     */
+    private static @NotNull ByteBuffer wrapSection(byte @NotNull [] section) {
+        return ByteBuffer.wrap(section).order(ByteOrder.LITTLE_ENDIAN);
+    }
+
+    /**
+     * Checks a saved region count.
+     *
+     * @param regionCount the saved region count
+     * @throws UncheckedIOException if the region count is outside {@code 1..2500}
+     */
+    private static void checkSavedRegionCount(int regionCount) {
+        if (regionCount < 1 || regionCount > REGION_CAPACITY) {
+            throw SaveFileReader.createFailure("The saved computer records cover {0} regions.", regionCount);
+        }
+    }
+
+    /**
+     * Reads a saved-game section of a size from a state snapshot.
+     *
+     * @param reader the reader of the snapshot
+     * @param size   the size of the section
+     * @return the bytes of the section
+     * @throws UncheckedIOException if the snapshot ends early or holds a section of another size
+     */
+    private static byte @NotNull [] readSnapshotSection(@NotNull StateSnapshotReader reader, int size) {
+        byte[] section = new byte[size];
+
+        try {
+            reader.readBytes(section);
+        } catch (IOException exception) {
+            throw Exceptions.newUncheckedIOException(exception);
+        }
+
+        return section;
     }
 
     /**
@@ -962,6 +1020,123 @@ public final class ComputerPlayerPhase {
     }
 
     /**
+     * Writes the saved-game sections of the computer pools in their saved order: the region count DWORD, the military pool and one section of
+     * region records per owner, owner {@code 7} first ({@link #writeSaveRegions}), the guard pool and the owners' guard lists
+     * ({@link #writeSaveGuards}), the worker, building and town pools and the owners' town lists ({@link #writeSaveTowns}), then the eight player
+     * records ({@link #writeSavePlayers}).
+     *
+     * @param output     receives each little-endian section
+     * @param references the unit references of the game
+     * @param clearFree  {@code true} to clear the free records first, as a saved game does, {@code false} to write them unchanged
+     */
+    public void writeSaveSections(@NotNull Consumer<byte @NotNull []> output, @NotNull SaveReferences references, boolean clearFree) {
+        ByteBuffer count = allocateSection(SAVED_REGION_COUNT_SIZE);
+        ByteBuffer military = allocateSection(SAVED_MILITARY_SIZE);
+        ByteBuffer[] regionSections = new ByteBuffer[PlayerTable.PLAYABLE_PLAYER_SLOTS];
+
+        for (int owner = 0; owner < regionSections.length; owner++) {
+            regionSections[owner] = allocateSection(this.regionCount * SAVED_REGION_RECORD_SIZE);
+        }
+
+        count.putInt(0, this.regionCount);
+        this.writeRegionSections(military, regionSections, references, clearFree);
+        output.accept(count.array());
+        output.accept(military.array());
+
+        for (int owner = regionSections.length - 1; owner >= 0; owner--) {
+            output.accept(regionSections[owner].array());
+        }
+
+        ByteBuffer guards = allocateSection(SAVED_GUARDS_SIZE);
+        ByteBuffer guardHeads = allocateSection(SAVED_GUARD_HEADS_SIZE);
+
+        this.military.writeSaveGuardRecords(guards, guardHeads, this.saveMetadata, references, clearFree);
+        output.accept(guards.array());
+        output.accept(guardHeads.array());
+
+        ByteBuffer workers = allocateSection(SAVED_WORKERS_SIZE);
+        ByteBuffer buildings = allocateSection(SAVED_BUILDINGS_SIZE);
+        ByteBuffer townRecords = allocateSection(SAVED_TOWNS_SIZE);
+        ByteBuffer townHeads = allocateSection(SAVED_TOWN_HEADS_SIZE);
+
+        this.writeTownSections(workers, buildings, townRecords, townHeads, references, clearFree);
+        output.accept(workers.array());
+        output.accept(buildings.array());
+        output.accept(townRecords.array());
+        output.accept(townHeads.array());
+
+        ByteBuffer playerRecords = allocateSection(SAVED_PLAYERS_SIZE);
+
+        this.writeSavePlayers(playerRecords, references);
+        output.accept(playerRecords.array());
+    }
+
+    /**
+     * Reads the sections that {@link #writeSaveSections} wrote, in the same order. Region records are recreated for the saved region count
+     * ({@link #readSaveRegions}).
+     *
+     * @param input      gives the next little-endian section of a size
+     * @param references the unit references of the restored game
+     * @throws UncheckedIOException if the saved region count is outside {@code 1..2500}
+     */
+    public void readSaveSections(@NotNull IntFunction<byte @NotNull []> input, @NotNull SaveReferences references) {
+        int savedRegionCount = wrapSection(input.apply(SAVED_REGION_COUNT_SIZE)).getInt(0);
+
+        checkSavedRegionCount(savedRegionCount);
+
+        ByteBuffer military = wrapSection(input.apply(SAVED_MILITARY_SIZE));
+        ByteBuffer[] regionSections = new ByteBuffer[PlayerTable.PLAYABLE_PLAYER_SLOTS];
+
+        for (int owner = regionSections.length - 1; owner >= 0; owner--) {
+            regionSections[owner] = wrapSection(input.apply(savedRegionCount * SAVED_REGION_RECORD_SIZE));
+        }
+
+        this.readSaveRegions(savedRegionCount, military, regionSections, references);
+
+        ByteBuffer guards = wrapSection(input.apply(SAVED_GUARDS_SIZE));
+        ByteBuffer guardHeads = wrapSection(input.apply(SAVED_GUARD_HEADS_SIZE));
+
+        this.readSaveGuards(guards, guardHeads, references);
+
+        ByteBuffer workers = wrapSection(input.apply(SAVED_WORKERS_SIZE));
+        ByteBuffer buildings = wrapSection(input.apply(SAVED_BUILDINGS_SIZE));
+        ByteBuffer townRecords = wrapSection(input.apply(SAVED_TOWNS_SIZE));
+        ByteBuffer townHeads = wrapSection(input.apply(SAVED_TOWN_HEADS_SIZE));
+
+        this.readSaveTowns(workers, buildings, townRecords, townHeads, references);
+        this.readSavePlayers(wrapSection(input.apply(SAVED_PLAYERS_SIZE)), references);
+    }
+
+    /**
+     * Writes the saved-game sections of the script pool: its records and its active list head ({@link ComputerScripts#writeSaveRecords}).
+     *
+     * @param output    receives each little-endian section
+     * @param clearFree {@code true} to clear the free records first, as a saved game does, {@code false} to write them unchanged
+     * @throws IllegalStateException if the script pool is not initialized
+     */
+    public void writeSaveScriptSections(@NotNull Consumer<byte @NotNull []> output, boolean clearFree) {
+        ByteBuffer records = allocateSection(SAVED_SCRIPTS_SIZE);
+        ByteBuffer head = allocateSection(SAVED_SCRIPT_HEAD_SIZE);
+
+        this.getScripts().writeSaveRecords(records, head, clearFree);
+        output.accept(records.array());
+        output.accept(head.array());
+    }
+
+    /**
+     * Reads the sections that {@link #writeSaveScriptSections} wrote.
+     *
+     * @param input gives the next little-endian section of a size
+     * @throws IllegalStateException if the script pool is not initialized
+     */
+    public void readSaveScriptSections(@NotNull IntFunction<byte @NotNull []> input) {
+        ByteBuffer records = wrapSection(input.apply(SAVED_SCRIPTS_SIZE));
+        ByteBuffer head = wrapSection(input.apply(SAVED_SCRIPT_HEAD_SIZE));
+
+        this.readSaveScripts(records, head);
+    }
+
+    /**
      * Writes the region sections after the region count: the military pool ({@link ComputerMilitary#writeSaveMilitaryRecords},
      * which clears the free records first) and the region records of every owner ({@link ComputerRegions#writeSaveRecords}).
      *
@@ -970,7 +1145,22 @@ public final class ComputerPlayerPhase {
      * @param references the unit references of the saved game
      */
     public void writeSaveRegions(@NotNull ByteBuffer military, @NotNull ByteBuffer @NotNull [] regions, @NotNull SaveReferences references) {
-        this.military.writeSaveMilitaryRecords(military, this.regions, this.saveMetadata, references);
+        this.writeRegionSections(military, regions, references, true);
+    }
+
+    /**
+     * Writes the sections of {@link #writeSaveRegions}, clearing the free military records first if asked.
+     *
+     * @param military   the military section, little-endian
+     * @param regions    the region section of each owner, little-endian, indexed by owner
+     * @param references the unit references of the game
+     * @param clearFree  {@code true} to clear the free records first, as a saved game does, {@code false} to write them unchanged
+     */
+    private void writeRegionSections(@NotNull ByteBuffer military,
+                                     @NotNull ByteBuffer @NotNull [] regions,
+                                     @NotNull SaveReferences references,
+                                     boolean clearFree) {
+        this.military.writeSaveMilitaryRecords(military, this.regions, this.saveMetadata, references, clearFree);
 
         for (int owner = 0; owner < PlayerTable.PLAYABLE_PLAYER_SLOTS; owner++) {
             this.regions.writeSaveRecords(regions[owner], owner, references);
@@ -991,9 +1181,7 @@ public final class ComputerPlayerPhase {
                                 @NotNull ByteBuffer military,
                                 @NotNull ByteBuffer @NotNull [] regions,
                                 @NotNull SaveReferences references) {
-        if (regionCount < 1 || regionCount > REGION_CAPACITY) {
-            throw SaveFileReader.createFailure("The saved computer records cover {0} regions.", regionCount);
-        }
+        checkSavedRegionCount(regionCount);
 
         this.regionCount = regionCount;
         this.regions     = new ComputerRegions(this.game, regionCount);
@@ -1016,7 +1204,7 @@ public final class ComputerPlayerPhase {
      * @param references the unit references of the saved game
      */
     public void writeSaveGuards(@NotNull ByteBuffer records, @NotNull ByteBuffer heads, @NotNull SaveReferences references) {
-        this.military.writeSaveGuardRecords(records, heads, this.saveMetadata, references);
+        this.military.writeSaveGuardRecords(records, heads, this.saveMetadata, references, true);
     }
 
     /**
@@ -1048,10 +1236,31 @@ public final class ComputerPlayerPhase {
                                @NotNull ByteBuffer towns,
                                @NotNull ByteBuffer heads,
                                @NotNull SaveReferences references) {
+        this.writeTownSections(workers, buildings, towns, heads, references, true);
+    }
+
+    /**
+     * Writes the sections of {@link #writeSaveTowns}, clearing the free records of each pool first if asked.
+     *
+     * @param workers    the worker section, little-endian
+     * @param buildings  the building section, little-endian
+     * @param towns      the town section, little-endian
+     * @param heads      the town list head section, little-endian
+     * @param references the unit references of the game
+     * @param clearFree  {@code true} to clear the free records first, as a saved game does, {@code false} to write them unchanged
+     */
+    private void writeTownSections(@NotNull ByteBuffer workers,
+                                   @NotNull ByteBuffer buildings,
+                                   @NotNull ByteBuffer towns,
+                                   @NotNull ByteBuffer heads,
+                                   @NotNull SaveReferences references,
+                                   boolean clearFree) {
         boolean[] free = new boolean[UNIT_RECORD_CAPACITY];
 
         for (ComputerUnitRecord record = this.firstFreeWorkerRecord; record != null; record = record.next) {
-            record.clearFreeWorker();
+            if (clearFree) {
+                record.clearFreeWorker();
+            }
 
             free[record.getPoolIndex()] = true;
         }
@@ -1065,7 +1274,9 @@ public final class ComputerPlayerPhase {
         free = new boolean[UNIT_RECORD_CAPACITY];
 
         for (ComputerUnitRecord record = this.firstFreeBuildingRecord; record != null; record = record.next) {
-            record.clearFreeBuilding();
+            if (clearFree) {
+                record.clearFreeBuilding();
+            }
 
             free[record.getPoolIndex()] = true;
         }
@@ -1085,9 +1296,11 @@ public final class ComputerPlayerPhase {
 
         this.saveMetadata.writeBuildings(buildings);
 
-        for (ComputerTown town = this.firstFreeTown; town != null; town = town.next) {
-            town.clearFree();
-            this.saveMetadata.clearFreeTown(town.getPoolIndex());
+        if (clearFree) {
+            for (ComputerTown town = this.firstFreeTown; town != null; town = town.next) {
+                town.clearFree();
+                this.saveMetadata.clearFreeTown(town.getPoolIndex());
+            }
         }
 
         clearSaveRange(towns, SAVED_TOWNS_SIZE);
@@ -1189,13 +1402,15 @@ public final class ComputerPlayerPhase {
     }
 
     /**
-     * Writes the script sections: the script pool and its active list ({@link ComputerScripts#writeSaveRecords}).
+     * Writes the script sections: the script pool, whose free records are cleared first, and its active list
+     * ({@link ComputerScripts#writeSaveRecords}).
      *
      * @param records the record section, little-endian
      * @param head    the list head section, little-endian
+     * @throws IllegalStateException if the script pool is not initialized
      */
     public void writeSaveScripts(@NotNull ByteBuffer records, @NotNull ByteBuffer head) {
-        this.getScripts().writeSaveRecords(records, head);
+        this.getScripts().writeSaveRecords(records, head, true);
     }
 
     /**
@@ -2756,6 +2971,109 @@ public final class ComputerPlayerPhase {
      */
     public void registerPreplacedUnit(@NotNull Unit unit) {
         this.military.addGuard(unit);
+    }
+
+    /**
+     * Writes the computer phase: the saved-game sections of the computer pools ({@link #writeSaveSections}) without clearing their free records,
+     * whether the script pool exists, its saved-game sections ({@link #writeSaveScriptSections}) and the return address its records share, then the
+     * values a saved game does not keep: the countdowns, the cursors and the flags of the phase, the failure of the last production request, the
+     * request queue of every player ({@link ComputerPlayer#writeRequestSnapshot}), the route-safety cache of the military pools
+     * ({@link ComputerMilitary#writeSafetySnapshot}) and the choke regions of the computer terrain.
+     *
+     * @param writer     the writer of the snapshot
+     * @param references the unit references of the game
+     */
+    public void writeSnapshot(@NotNull StateSnapshotWriter writer, @NotNull SaveReferences references) {
+        ComputerScripts currentScripts = this.scripts;
+
+        this.writeSaveSections(writer::writeBytes, references, false);
+        writer.writeBoolean(currentScripts != null);
+
+        if (currentScripts != null) {
+            this.writeSaveScriptSections(writer::writeBytes, false);
+            writer.writeInt(currentScripts.getCallReturn());
+        }
+
+        writer.writeInt(this.playerUpdateCountdown);
+        writer.writeInt(this.unitStatusRefreshCountdown);
+        writer.writeInt(this.unitStatusRefreshCycle);
+        writer.writeInt(this.unitStatusRefreshRequested);
+        writer.writeInt(this.regionalStrengthPlayerCursor);
+        writer.writeInt(this.regionalStrengthRegionCursor);
+        writer.writeInt(this.playerUpdateCursor);
+        writer.writeInt(this.townUpdatePlayerCursor);
+        writer.writeBoolean(this.hasComputerPlayers);
+        writer.writeInt(this.instructionLimit);
+        writer.writeInt(this.updateElapsedClockTicks);
+        writer.writeBoolean(this.mergingTown);
+        writer.writeInt(this.interceptorAlertFrame);
+        writer.writeBoolean(this.spellSearchForced);
+        writer.writeInt(this.lastError);
+
+        writer.writeBoolean(this.failureGame != null);
+        ScrSnapshotUtils.writeUnit(writer, this.failureProducer);
+        writer.writeInt(this.failureType);
+
+        for (int owner = 0; owner < PlayerTable.PLAYABLE_PLAYER_SLOTS; owner++) {
+            this.getPlayer(owner).writeRequestSnapshot(writer);
+        }
+
+        this.military.writeSafetySnapshot(writer);
+        this.game.getComputerTerrain().writeSnapshot(writer);
+    }
+
+    /**
+     * Reads the values written by {@link #writeSnapshot} back, replacing the current values: the pools as a saved game reads them
+     * ({@link #readSaveSections}, which creates the region records again, and {@link #readSaveScriptSections}), then the values a saved game does
+     * not keep.
+     *
+     * @param reader     the reader of the snapshot
+     * @param references the unit references of the game
+     * @throws IOException if the snapshot ends early, holds sections of another size or values the saved-game readers reject (such as a region
+     *                     count outside {@code 1..2500}), names a unit slot the game does not have, or the game and the snapshot differ in whether
+     *                     the script pool exists
+     */
+    public void readSnapshot(@NotNull StateSnapshotReader reader, @NotNull SaveReferences references) throws IOException {
+        IntFunction<byte[]> sections = size -> readSnapshotSection(reader, size);
+        ComputerScripts currentScripts = this.scripts;
+
+        try {
+            this.readSaveSections(sections, references);
+
+            if (ScrSnapshotUtils.readPresence(reader, currentScripts, "computer script pool")) {
+                this.readSaveScriptSections(sections);
+                currentScripts.setCallReturn(reader.readInt());
+            }
+        } catch (UncheckedIOException exception) {
+            throw exception.getCause();
+        }
+
+        this.playerUpdateCountdown        = reader.readInt();
+        this.unitStatusRefreshCountdown   = reader.readInt();
+        this.unitStatusRefreshCycle       = reader.readInt();
+        this.unitStatusRefreshRequested   = reader.readInt();
+        this.regionalStrengthPlayerCursor = reader.readInt();
+        this.regionalStrengthRegionCursor = reader.readInt();
+        this.playerUpdateCursor           = reader.readInt();
+        this.townUpdatePlayerCursor       = reader.readInt();
+        this.hasComputerPlayers           = reader.readBoolean();
+        this.instructionLimit             = reader.readInt();
+        this.updateElapsedClockTicks      = reader.readInt();
+        this.mergingTown                  = reader.readBoolean();
+        this.interceptorAlertFrame        = reader.readInt();
+        this.spellSearchForced            = reader.readBoolean();
+        this.lastError                    = reader.readInt();
+
+        this.failureGame     = reader.readBoolean() ? this.game : null;
+        this.failureProducer = ScrSnapshotUtils.readUnit(reader, this.game.getUnitSystem().getUnitPool());
+        this.failureType     = reader.readInt();
+
+        for (int owner = 0; owner < PlayerTable.PLAYABLE_PLAYER_SLOTS; owner++) {
+            this.getPlayer(owner).readRequestSnapshot(reader, this.towns, this.military.getGuardRecords());
+        }
+
+        this.military.readSafetySnapshot(reader);
+        this.game.getComputerTerrain().readSnapshot(reader);
     }
 
     /**

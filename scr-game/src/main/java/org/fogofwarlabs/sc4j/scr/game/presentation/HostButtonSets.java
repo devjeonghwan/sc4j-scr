@@ -1,10 +1,16 @@
 package org.fogofwarlabs.sc4j.scr.game.presentation;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.data.type.button.ButtonDefinition;
 import org.fogofwarlabs.sc4j.scr.data.type.button.ButtonSetTable;
+import org.fogofwarlabs.sc4j.scr.game.state.ScrSnapshotUtils;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.IdentityHashMap;
 import java.util.Map;
@@ -29,6 +35,14 @@ public final class HostButtonSets {
      * The mask of a BYTE value.
      */
     private static final int BYTE_MASK = 0xFF;
+    /**
+     * The state snapshot value of a set without buttons, or of a set whose button array no earlier set shares.
+     */
+    private static final int NO_SET = -1;
+    /**
+     * The largest number of buttons and the longest button text a state snapshot may hold.
+     */
+    private static final int MAXIMUM_SNAPSHOT_LENGTH = 0x10000;
 
     /**
      * Converts the default button set table ({@link ButtonSetTable}) to the buttons of a game's table: the condition and action functions as
@@ -269,6 +283,147 @@ public final class HostButtonSets {
         Arrays.fill(this.counts, 0);
         Arrays.fill(this.buttons, null);
         Arrays.fill(this.connected, 0);
+    }
+
+    /**
+     * Writes the table: whether it is replaced, then the count WORD, the connected set WORD and the buttons of every set. A set whose button
+     * array an earlier set shares names that set instead of its buttons.
+     *
+     * @param writer the writer of the snapshot
+     */
+    public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        writer.writeBoolean(this.replaced);
+        writer.writeInts(this.counts);
+        writer.writeInts(this.connected);
+
+        for (int set = 0; set < SET_COUNT; set++) {
+            Button[] setButtons = this.buttons[set];
+
+            writer.writeBoolean(setButtons != null);
+
+            if (setButtons == null) {
+                continue;
+            }
+
+            int shared = this.findSharingSet(set);
+
+            writer.writeInt(shared);
+
+            if (shared == NO_SET) {
+                writeButtons(writer, setButtons);
+            }
+        }
+    }
+
+    /**
+     * Reads the table written by {@link #writeSnapshot} back, replacing the current entries; the restore counts as a new revision.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the snapshot ends, names a set that is not an earlier set with buttons or holds an invalid button array or text
+     */
+    public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        this.replaced = reader.readBoolean();
+        reader.readInts(this.counts);
+        reader.readInts(this.connected);
+
+        for (int set = 0; set < SET_COUNT; set++) {
+            if (!reader.readBoolean()) {
+                this.buttons[set] = null;
+
+                continue;
+            }
+
+            int shared = reader.readInt();
+
+            if (shared == NO_SET) {
+                this.buttons[set] = readButtons(reader);
+            } else if (shared >= 0 && shared < set && this.buttons[shared] != null) {
+                this.buttons[set] = this.buttons[shared];
+            } else {
+                throw Exceptions.newIOException("The state snapshot shares the buttons of set {0} with set {1}.", set, shared);
+            }
+        }
+
+        this.revision++;
+    }
+
+    /**
+     * Finds the first earlier set that holds the same button array as a set.
+     *
+     * @param set the set with buttons
+     * @return the earlier set, or {@link #NO_SET} for none
+     */
+    private int findSharingSet(int set) {
+        for (int earlier = 0; earlier < set; earlier++) {
+            if (this.buttons[earlier] == this.buttons[set]) {
+                return earlier;
+            }
+        }
+
+        return NO_SET;
+    }
+
+    /**
+     * Writes a button array: its length, then the values and the texts of each button.
+     *
+     * @param writer  the writer of the snapshot
+     * @param buttons the buttons
+     */
+    private static void writeButtons(@NotNull StateSnapshotWriter writer, @NotNull Button @NotNull [] buttons) {
+        writer.writeInt(buttons.length);
+
+        for (Button button : buttons) {
+            writer.writeInt(button.position);
+            writer.writeInt(button.icon);
+            writer.writeLong(button.condition);
+            writer.writeInt(button.conditionValue);
+            writer.writeLong(button.action);
+            writer.writeInt(button.actionValue);
+            writer.writeInt(button.enabledString);
+            writer.writeInt(button.disabledString);
+
+            ScrSnapshotUtils.writeByteArray(writer, button.enabledText == null ? null : button.enabledText.getBytes(StandardCharsets.UTF_8));
+            ScrSnapshotUtils.writeByteArray(writer, button.disabledText == null ? null : button.disabledText.getBytes(StandardCharsets.UTF_8));
+        }
+    }
+
+    /**
+     * Reads a button array written by {@link #writeButtons}.
+     *
+     * @param reader the reader of the snapshot
+     * @return the created buttons
+     * @throws IOException if the snapshot ends or holds an invalid button count or text length
+     */
+    private static @NotNull Button @NotNull [] readButtons(@NotNull StateSnapshotReader reader) throws IOException {
+        int count = reader.readInt();
+
+        if (count < 0 || count > MAXIMUM_SNAPSHOT_LENGTH) {
+            throw Exceptions.newIOException("Invalid button count {0} in the state snapshot.", count);
+        }
+
+        Button[] buttons = new Button[count];
+
+        for (int index = 0; index < count; index++) {
+            int position = reader.readInt();
+            int icon = reader.readInt();
+            long condition = reader.readLong();
+            int conditionValue = reader.readInt();
+            long action = reader.readLong();
+            int actionValue = reader.readInt();
+            int enabledString = reader.readInt();
+            int disabledString = reader.readInt();
+            byte[] enabledText = ScrSnapshotUtils.readByteArray(reader, MAXIMUM_SNAPSHOT_LENGTH);
+            byte[] disabledText = ScrSnapshotUtils.readByteArray(reader, MAXIMUM_SNAPSHOT_LENGTH);
+
+            buttons[index] = new Button(position, icon,
+                                        condition, conditionValue,
+                                        action, actionValue,
+                                        enabledString, disabledString,
+                                        enabledText == null ? null : new String(enabledText, StandardCharsets.UTF_8),
+                                        disabledText == null ? null : new String(disabledText, StandardCharsets.UTF_8));
+        }
+
+        return buttons;
     }
 
     /**

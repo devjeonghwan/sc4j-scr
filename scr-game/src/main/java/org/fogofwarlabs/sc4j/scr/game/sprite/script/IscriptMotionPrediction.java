@@ -1,6 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.game.sprite.script;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.data.format.iscript.IscriptFile;
 import org.fogofwarlabs.sc4j.scr.data.format.iscript.IscriptHeader;
 import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMotionUtils;
@@ -148,6 +150,30 @@ public final class IscriptMotionPrediction {
         } catch (IOException exception) {
             throw Exceptions.newIllegalStateException(exception, "Native prediction could not read iscript memory.");
         }
+    }
+
+    /**
+     * Writes the retained scratch state: the script identifier, the animation, then the interpreter's program counter, return address and wait
+     * byte.
+     *
+     * @param writer the writer of the snapshot
+     */
+    public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        writer.writeInt(this.scriptIdentifier);
+        writer.writeInt(this.animation);
+        this.interpreter.writeSnapshot(writer);
+    }
+
+    /**
+     * Reads the scratch state written by {@link #writeSnapshot} back, replacing the current values.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the snapshot ends early
+     */
+    public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        this.scriptIdentifier = reader.readInt();
+        this.animation        = reader.readInt();
+        this.interpreter.readSnapshot(reader);
     }
 
     /**
