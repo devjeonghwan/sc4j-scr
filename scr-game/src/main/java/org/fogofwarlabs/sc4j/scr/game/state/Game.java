@@ -2793,9 +2793,11 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
      * ({@link Foliage#writeSnapshot}) exists and its state, then the map's tiles and flags ({@link GameMap#writeSnapshot}) without the temporary
      * creep flag, then the live tables that EUD writes change: whether the unit strength table exists and its strengths
      * ({@link UnitStrengthTable#getLiveStrengths}), the flee distances and damage multipliers ({@link UnitDamage}) and the costs the cost tests
-     * last stored ({@link CostTests}), then the psi providers ({@link UnitPsi#writeSnapshot}) and whether the selection exists and its state
-     * ({@link UnitSelection#writeSnapshot}). The random generator and the tick clock are the engine snapshot's own part; the order pool and the
-     * projectiles are their owners' part. Writing changes no state: no psi provider leaves its list and no selection image is unlinked.
+     * last stored ({@link CostTests}), then the psi providers ({@link UnitPsi#writeSnapshot}), whether the selection exists and its state
+     * ({@link UnitSelection#writeSnapshot}), and whether each of the game's data copy ({@link GameData#writeSnapshot}) and the frame runner
+     * ({@link ReplayFrameRunner#writeSnapshot}) exists and its state. The random generator and the tick clock are the engine snapshot's own part; the
+     * order pool and the projectiles are their owners' part. Writing changes no state: no psi provider leaves its list and no selection image is
+     * unlinked.
      *
      * @param writer the writer of the snapshot
      */
@@ -2863,6 +2865,18 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
         if (writer.writePresence(unitSelection)) {
             unitSelection.writeSnapshot(writer);
         }
+
+        GameData data = this.gameData;
+
+        if (writer.writePresence(data)) {
+            data.writeSnapshot(writer);
+        }
+
+        ReplayFrameRunner frameRunner = this.replayFrameRunner;
+
+        if (writer.writePresence(frameRunner)) {
+            frameRunner.writeSnapshot(writer);
+        }
     }
 
     /**
@@ -2929,6 +2943,18 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
 
         if (reader.readPresence(unitSelection, "selection")) {
             unitSelection.readSnapshot(reader);
+        }
+
+        GameData data = this.gameData;
+
+        if (reader.readPresence(data, "game data")) {
+            data.readSnapshot(reader);
+        }
+
+        ReplayFrameRunner frameRunner = this.replayFrameRunner;
+
+        if (reader.readPresence(frameRunner, "frame runner")) {
+            frameRunner.readSnapshot(reader);
         }
     }
 

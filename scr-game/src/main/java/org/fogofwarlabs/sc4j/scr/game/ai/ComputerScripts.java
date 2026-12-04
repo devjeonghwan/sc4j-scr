@@ -252,6 +252,13 @@ final class ComputerScripts {
     }
 
     /**
+     * @return the script programs, whose buffers the state snapshot holds ({@link ComputerScriptProgram#writeSnapshot})
+     */
+    @NotNull ComputerScriptProgram getProgram() {
+        return this.program;
+    }
+
+    /**
      * @param expansion whether the expansion program is requested
      * @return the live script buffer
      */

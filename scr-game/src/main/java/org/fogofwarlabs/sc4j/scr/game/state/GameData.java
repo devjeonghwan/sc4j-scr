@@ -7,6 +7,9 @@ import org.fogofwarlabs.sc4j.engine.animation.AnimationProgram;
 import org.fogofwarlabs.sc4j.engine.content.table.GameContent;
 import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
 import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.content.*;
 import org.fogofwarlabs.sc4j.scr.content.load.ScrContentImporter;
 import org.fogofwarlabs.sc4j.scr.content.table.ScrDatBindingUtils;
@@ -57,8 +60,11 @@ import java.util.Map;
  * fields and native memory layout over the game's engine content, which is the only store of the game's DAT values and starts with the
  * definition's values, so EUD, map settings, saved games and the typed tables all read and write the content. The copy shares the storage,
  * scripts, images and resource caches with the installed data.
+ * <p>
+ * The state snapshot holds the DAT values of a game copy through its engine content, and the values the copy keeps outside it through
+ * {@link #writeSnapshot}.
  */
-public final class GameData implements AutoCloseable {
+public final class GameData implements AutoCloseable, SnapshotContributor {
     /**
      * The installation directory of the game executable, relative to the install root.
      */
@@ -1630,6 +1636,68 @@ public final class GameData implements AutoCloseable {
         }
 
         return initialText;
+    }
+
+    /**
+     * Writes this part of the simulation state.
+     * <p>
+     * Writes the values of this game copy that its engine content does not hold: whether its damage-overlay table holds a value of its own (an
+     * EUD write, or the count of a file this game was given), then the table if it does. The DAT tables are columns of the engine content,
+     * which the engine part of the snapshot holds. The files this game was given ({@link #putGameFile}) belong to its setup and are not written.
+     *
+     * @param writer the writer of the snapshot
+     * @throws IllegalStateException if this is the installed data
+     */
+    @Override
+    public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        if (this.installed == null) {
+            throw Exceptions.newIllegalStateException("The installed data holds no state of a game.");
+        }
+
+        boolean ownCounts = false;
+
+        for (int count : this.imageDamageOverlayCounts) {
+            if (count >= 0) {
+                ownCounts = true;
+
+                break;
+            }
+        }
+
+        writer.writeBoolean(ownCounts);
+
+        if (ownCounts) {
+            writer.writeInts(this.imageDamageOverlayCounts);
+        }
+    }
+
+    /**
+     * Reads this part of the simulation state back, replacing the current values. A table without values of its own reads through to the
+     * installed data again.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException           if the snapshot ends early, holds a table of another size or a damage-overlay value outside a BYTE
+     * @throws IllegalStateException if this is the installed data
+     */
+    @Override
+    public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        if (this.installed == null) {
+            throw Exceptions.newIllegalStateException("The installed data holds no state of a game.");
+        }
+
+        if (!reader.readBoolean()) {
+            Arrays.fill(this.imageDamageOverlayCounts, -1);
+
+            return;
+        }
+
+        reader.readInts(this.imageDamageOverlayCounts);
+
+        for (int count : this.imageDamageOverlayCounts) {
+            if (count < -1 || count > BYTE_MASK) {
+                throw Exceptions.newIOException("Invalid damage-overlay value {0} in the state snapshot.", count);
+            }
+        }
     }
 
     /**

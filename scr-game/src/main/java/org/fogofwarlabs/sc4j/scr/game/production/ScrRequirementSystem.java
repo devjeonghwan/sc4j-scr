@@ -6,6 +6,9 @@ import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementAction;
 import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementResult;
 import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementSystem;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.content.*;
 import org.fogofwarlabs.sc4j.scr.data.type.RequirementIndexColumn;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
@@ -27,6 +30,9 @@ import org.fogofwarlabs.sc4j.scr.game.unit.UnitTypeTraitsUtils;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.io.IOException;
+import java.util.Arrays;
+
 /**
  * Interprets order, technology-use, research, upgrade and unit production requirements.
  * <p>
@@ -39,8 +45,10 @@ import org.jetbrains.annotations.Nullable;
  * <p>
  * This is the SC:R {@link RequirementSystem} of a game ({@link RequirementSystem#KEY}): the engine creates it with the game and it attaches to
  * the SC:R game system. {@link #check} runs the same native tests and returns their result as a shared {@link ScrRequirementResult}.
+ * <p>
+ * The state snapshot holds the game's requirement scripts ({@link #writeSnapshot}), with a mark in place of a script that no write changed.
  */
-public final class ScrRequirementSystem implements RequirementSystem {
+public final class ScrRequirementSystem implements RequirementSystem, SnapshotContributor {
     /**
      * The production result of a failure without a failure code: the add-on words {@code 0xFF04} and {@code 0xFF0C} after an {@code 0xFF02} type that
      * is not the producer's.
@@ -88,6 +96,10 @@ public final class ScrRequirementSystem implements RequirementSystem {
      * The value of a DAT index column entry the index builder has not written yet.
      */
     private static final int UNINDEXED = 0xFFFF;
+    /**
+     * The mask of a script word.
+     */
+    private static final int WORD_MASK = 0xFFFF;
     /**
      * The production queue slot after the current one that a full queue occupies, counted from the current slot.
      */
@@ -328,6 +340,10 @@ public final class ScrRequirementSystem implements RequirementSystem {
             0xAA, 0xFF02, 0x40, 0xA7, 0xA5, 0xFFFF, 0xAB, 0xFF02, 0x40, 0x9B, 0xFFFF, 0xAC, 0xFF02, 0x40, 0xA0, 0xFFFF,
             0xFFFF
     };
+    /**
+     * The installed scripts, indexed as {@link #ORDERS} .. {@link #BUILD}: the words a game's script holds until a write changes it.
+     */
+    private static final int @NotNull [] @NotNull [] INSTALLED_SCRIPTS = {ORDER_SCRIPT, TECHNOLOGY_SCRIPT, RESEARCH_SCRIPT, UPGRADE_SCRIPT, BUILD_SCRIPT};
 
     /**
      * The first requirement word of each technology, upgrade and unit type in the installed scripts.
@@ -343,7 +359,13 @@ public final class ScrRequirementSystem implements RequirementSystem {
      * @return the order, technology-use, research, upgrade and production scripts, a WORD per element
      */
     public static int @NotNull [] @NotNull [] copyScripts() {
-        return new int[][]{ORDER_SCRIPT.clone(), TECHNOLOGY_SCRIPT.clone(), RESEARCH_SCRIPT.clone(), UPGRADE_SCRIPT.clone(), BUILD_SCRIPT.clone()};
+        int[][] scripts = new int[INSTALLED_SCRIPTS.length][];
+
+        for (int index = 0; index < scripts.length; index++) {
+            scripts[index] = INSTALLED_SCRIPTS[index].clone();
+        }
+
+        return scripts;
     }
 
     /**
@@ -597,6 +619,57 @@ public final class ScrRequirementSystem implements RequirementSystem {
      */
     public int @NotNull [] @NotNull [] getScripts() {
         return this.scripts;
+    }
+
+
+    /**
+     * Writes this part of the simulation state.
+     * <p>
+     * Writes for each requirement script of the game ({@link #getScripts()}) whether a write changed it from the installed script, then the words
+     * of a changed script. The installed scripts are tables of this class, the same in every game, so the reader restores an unchanged script
+     * from its own tables without the words. The scripts of the added unit types are copies of their definitions that no write reaches, and
+     * are not written.
+     *
+     * @param writer the writer of the snapshot
+     */
+    @Override
+    public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        for (int index = 0; index < this.scripts.length; index++) {
+            int[] script = this.scripts[index];
+            boolean changed = !Arrays.equals(script, INSTALLED_SCRIPTS[index]);
+
+            writer.writeBoolean(changed);
+
+            if (changed) {
+                writer.writeInts(script);
+            }
+        }
+    }
+
+    /**
+     * Reads this part of the simulation state back, replacing the current values. The scripts are read in place, since the EUD regions of the
+     * game hold them.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the snapshot ends early, holds a script of another length or a value outside a WORD
+     */
+    @Override
+    public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        for (int index = 0; index < this.scripts.length; index++) {
+            int[] script = this.scripts[index];
+
+            if (reader.readBoolean()) {
+                reader.readInts(script);
+
+                for (int word : script) {
+                    if ((word & ~WORD_MASK) != 0) {
+                        throw Exceptions.newIOException("Invalid requirement script word {0} in the state snapshot.", word);
+                    }
+                }
+            } else {
+                System.arraycopy(INSTALLED_SCRIPTS[index], 0, script, 0, script.length);
+            }
+        }
     }
 
 
