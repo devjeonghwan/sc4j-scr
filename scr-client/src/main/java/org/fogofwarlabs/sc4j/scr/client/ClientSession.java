@@ -41,7 +41,6 @@ import org.fogofwarlabs.sc4j.scr.client.world.ScrPresentation;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.FileNameUtils;
 import org.fogofwarlabs.sc4j.scr.core.TerminatedStringUtils;
-import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.GameLocaleUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.SoundPathResolver;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
@@ -141,11 +140,6 @@ public final class ClientSession implements AutoCloseable {
      * The separator between the campaign directory and a map file name.
      */
     private static final @NotNull String CAMPAIGN_PATH_SEPARATOR = "\\";
-
-    /**
-     * The line format of a campaign mission listing: index, launch name and directory.
-     */
-    private static final @NotNull String MISSION_LINE_FORMAT = "%2d  %-16s %s";
 
     /**
      * The runtime phase reported before the runtime exists.
@@ -414,7 +408,7 @@ public final class ClientSession implements AutoCloseable {
         public @NotNull ReplayRuntime createRuntime() throws IOException {
             HostTiming restartTiming = HostTiming.create(ClientSession.this.hostTickClock);
             ReplayRuntime restarted = ClientSession.this.createRuntime();
-            ScrGameView restartView = new ScrGameView(restarted.getGame());
+            ScrGameView restartView = new ScrGameView(restarted.getGame(), ClientSession.this.getResources());
             ScrPresentation restartPresentation = new ScrPresentation(restarted.getGame());
 
             ClientSession.this.prepareRuntime(restarted, restartTiming, ClientSession.this.state.getLocalVision());
@@ -459,28 +453,6 @@ public final class ClientSession implements AutoCloseable {
             this.restartSoundEffectListener = null;
 
             ClientSession.this.moveToRestart(restarted, restartTiming, restartView, restartPresentation, restartSoundEffectListener, player);
-        }
-    }
-
-    /**
-     * Lists the built-in campaign missions for {@code --campaign list}.
-     *
-     * @param gameDirectory the game installation directory
-     * @return one line per mission: index, launch name and directory
-     * @throws IOException if the mission tables cannot be read
-     */
-    public static @NotNull List<String> listCampaignMissions(@NotNull Path gameDirectory) throws IOException {
-        try (CascStorage storage = CascStorage.open(gameDirectory)) {
-            CampaignMissions missions = CampaignMissions.load(ScrResourceProvider.borrow(storage));
-            List<String> lines = new ArrayList<>();
-
-            for (int mission = 1; mission < CampaignMissions.MISSION_COUNT; mission++) {
-                if (!missions.getDirectory(mission).isEmpty()) {
-                    lines.add(String.format(Locale.ROOT, MISSION_LINE_FORMAT, mission, missions.getName(mission), missions.getDirectory(mission)));
-                }
-            }
-
-            return lines;
         }
     }
 
@@ -724,7 +696,7 @@ public final class ClientSession implements AutoCloseable {
         int index = missions.resolve(mission);
 
         if (index < 0) {
-            throw Exceptions.newIOException("Unknown campaign mission \"{0}\"; --campaign list shows the missions.", mission);
+            throw Exceptions.newIOException("Unknown campaign mission \"{0}\".", mission);
         }
 
         byte[] scenario = missions.readScenario(resources, index, resources.selectLocale(locale, gameDirectory));
@@ -1179,7 +1151,7 @@ public final class ClientSession implements AutoCloseable {
         this.initializationRequests = GameLoader.createInitializationLedger(replay.getHeader().getSettings(), this.mapFile);
 
         this.state             = ReplayLoaderUtils.createReplayInspectionState(replay, this.mapFile, gameData);
-        this.view              = new ScrGameView(this.state);
+        this.view              = new ScrGameView(this.state, installation.getResources());
         this.presentation      = new ScrPresentation(this.state);
         this.camera            = new ClientCamera(this.state.getMap().getWidth() * TerrainTileset.TILE_SIZE,
                                                   this.state.getMap().getHeight() * TerrainTileset.TILE_SIZE);
@@ -3391,7 +3363,7 @@ public final class ClientSession implements AutoCloseable {
      * @param game the game
      */
     private void useGame(@NotNull Game game) {
-        this.useGame(game, new ScrGameView(game), new ScrPresentation(game));
+        this.useGame(game, new ScrGameView(game, this.getResources()), new ScrPresentation(game));
     }
 
     /**

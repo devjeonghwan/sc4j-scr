@@ -235,7 +235,7 @@ public final class HdRenderAssets {
                                                                                   tileSize - creepEdges.getFrameHeight(frame)));
         }
 
-        byte[] palette = RenderAssets.copyPaletteEntries(resources.load(ResourceTypes.PALETTE, ScrResourceKeys.ofPalette("tileset/" + name + ".wpe")));
+        byte[] palette = RenderAssets.copyPaletteEntries(resources.load(ResourceTypes.PALETTE, ScrResourceKeys.ofTilesetPalette(tileset)));
         SpriteSheet minimapPicture = resources.load(ResourceTypes.SPRITE_SHEET, ScrResourceKeys.ofPcx("game/tminimap.pcx"));
         byte[] minimapColors = RenderAssets.copyIndices(minimapPicture, TEAM_COLOR_COUNT, 1);
         float[] teamColors = new float[TEAM_COLOR_COUNT * COLOR_COMPONENTS];

@@ -6,6 +6,8 @@ import org.fogofwarlabs.sc4j.scr.client.ui.input.HotkeyProfile;
 import org.fogofwarlabs.sc4j.scr.client.world.ScrGameView;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
+import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameContext;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
@@ -147,8 +149,9 @@ final class StatTextTest {
         String changed = "s\u0001\u0003생산 \u0004[S]";
         byte[] changedBytes = changed.getBytes(Charset.forName("x-windows-949"));
 
-        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
-            byte[] table = data.readInstalledFile(ClassicStatTextRegion.FILE);
+        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath()); GameData data = GameData.load(storage)) {
+            ScrResourceProvider resources = ScrResourceProvider.borrow(storage);
+            byte[] table = resources.readFile(ClassicStatTextRegion.FILE);
             byte[] installed = GameContext.readStatTextBytes(table, BUILD_SCV, 0);
             int start = LittleEndianUtils.readUnsigned16(table, BUILD_SCV * Short.BYTES);
 
@@ -159,7 +162,7 @@ final class StatTextTest {
             table[start + changedBytes.length] = 0;
 
             Game game = Game.create(data.createGameCopy(), new GameMap(1, 1, 0, new int[1]), 0);
-            ScrGameView view = new ScrGameView(game);
+            ScrGameView view = new ScrGameView(game, resources);
             RecordingTextPresenter presenter = new RecordingTextPresenter();
 
             game.getGameContext().setStatTextTable(table);

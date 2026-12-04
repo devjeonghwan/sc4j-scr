@@ -154,7 +154,7 @@ public final class InterfaceAssets {
         }
 
         String prefix = "tileset/" + TILESET_NAMES[tileset];
-        byte[] palette = RenderAssets.copyPaletteEntries(resources.load(ResourceTypes.PALETTE, ScrResourceKeys.ofPalette(prefix + ".wpe")));
+        byte[] palette = RenderAssets.copyPaletteEntries(resources.load(ResourceTypes.PALETTE, ScrResourceKeys.ofTilesetPalette(tileset)));
 
         return new InterfaceAssets(resources,
                                    tileset,

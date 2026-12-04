@@ -62,10 +62,10 @@ public final class ScrCommandDisplay implements CommandDisplay {
     private int rows;
 
     /**
-     * Creates a {@link ScrCommandDisplay} instance with an empty area, no buttons and the grid of the native card.
+     * Creates a {@link ScrCommandDisplay} instance with an empty area that takes no point, no buttons and the grid of the native card.
      */
     public ScrCommandDisplay() {
-        this.area = new HudArea();
+        this.area = new HudArea(ScrConsolePlate.PANEL_HIT_SHAPE);
 
         this.buttons = List.of();
         this.columns = CommandCard.COLUMNS;

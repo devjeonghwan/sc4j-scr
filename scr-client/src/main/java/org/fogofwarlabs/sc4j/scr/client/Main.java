@@ -28,6 +28,7 @@ import org.fogofwarlabs.sc4j.engine.client.host.*;
 import org.fogofwarlabs.sc4j.engine.client.host.DisplayMode;
 import org.fogofwarlabs.sc4j.engine.client.hud.CommandDisplay;
 import org.fogofwarlabs.sc4j.engine.client.hud.HudLayer;
+import org.fogofwarlabs.sc4j.engine.client.hud.HudPart;
 import org.fogofwarlabs.sc4j.engine.client.hud.HudStyles;
 import org.fogofwarlabs.sc4j.engine.client.hud.MinimapPingKind;
 import org.fogofwarlabs.sc4j.engine.client.input.*;
@@ -1848,7 +1849,11 @@ public final class Main {
     }
 
     /**
-     * @return {@code true} if the pointer is on the map view and not on the console, {@code false} otherwise
+     * Tells whether the pointer is on the map view: inside the game view's columns and not on the console art, which the game screen's HUD
+     * takes through its console plate ({@link ScrConsolePlate}). Without a game screen there is no HUD and no map view, so nothing acts through
+     * the drawn console on the map.
+     *
+     * @return {@code true} if the game screen is built and the pointer is on the map view and not on the console, {@code false} otherwise
      */
     boolean isOnMapView() {
         if (!this.isConsoleShown() || this.pointerHorizontal >= this.viewWidth || this.pointerVertical >= this.viewHeight) {
@@ -1859,9 +1864,15 @@ public final class Main {
             return false;
         }
 
-        ConsoleLayout layout = this.requireConsoleView().getLayout();
+        GameScreen screen = this.getGameScreen();
 
-        return layout == null || !this.consoleView.isConsoleHit(this.pointerHorizontal, this.pointerVertical);
+        if (screen == null) {
+            return false;
+        }
+
+        HudPart plate = screen.getHud().getConsolePlate();
+
+        return plate == null || !plate.getWidget().isAt(this.pointerHorizontal, this.pointerVertical);
     }
 
     private boolean isLiveSession() {
@@ -5421,7 +5432,8 @@ public final class Main {
     /**
      * Creates the HUD of the game screen: the console plate, the resource display, the minimap, the selection display, the command display, the
      * replay controls of a replay and the message display over the areas where the console draws them, placed at the console's dialogs by
-     * {@link ScrHudLayout}. The queue region that hosts the replay controls draws no box: the console draws the replay pane.
+     * {@link ScrHudLayout}, and over them the replay side bar and the cover of a game popup ({@link ScrHudLayer}). The queue region that hosts the
+     * replay controls draws no box: the console draws the replay pane.
      *
      * @param context the context of the screen being built
      * @param session the shown session
@@ -5432,9 +5444,10 @@ public final class Main {
     private @NotNull HudLayer createHud(GameScreen.@NotNull PartContext context, @NotNull ClientSession session,
                                         @NotNull ConsoleView console, @NotNull ScrGameView view) {
         Theme theme = Theme.builder().set(Widget.FONT, context.getFont()).set(HudStyles.QUEUE_PANEL, ColorBoxStyle.NONE).build();
-        HudLayer created = new HudLayer(theme, context.getTexts());
+        ScrSideBarArea sideBar = new ScrSideBarArea(console, this::isGamePopupOpen, this.gameClientState::performSideBarAction);
+        HudLayer created = new ScrHudLayer(theme, context.getTexts(), sideBar, new ScrGamePopupCover(this::isGamePopupOpen));
 
-        created.setHudLayout(new ScrHudLayout(this.gameViewport, console, this::isConsoleDrawn));
+        created.setHudLayout(new ScrHudLayout(this.gameViewport, console, this::isConsoleShown, this::isConsoleDrawn));
         created.setConsolePlate(new ScrConsolePlate(console::isConsoleHit));
         created.setResourceDisplay(new ScrResourceDisplay());
         created.setMinimapDisplay(new ScrMinimapDisplay(console, view.getMapWidth(), view.getMapHeight()));

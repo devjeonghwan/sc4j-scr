@@ -18,10 +18,10 @@ public final class ScrResourceDisplay implements ResourceDisplay {
     private @Nullable Player viewedPlayer;
 
     /**
-     * Creates a {@link ScrResourceDisplay} instance with an empty area and no viewed player.
+     * Creates a {@link ScrResourceDisplay} instance with an empty area that takes no point and no viewed player.
      */
     public ScrResourceDisplay() {
-        this.area = new HudArea();
+        this.area = new HudArea(ScrConsolePlate.PANEL_HIT_SHAPE);
 
         this.viewedPlayer = null;
     }
