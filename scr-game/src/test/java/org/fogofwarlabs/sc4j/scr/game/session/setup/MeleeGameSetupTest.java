@@ -10,6 +10,7 @@ import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayHeader;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayHeaderBuilder;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
+import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.session.LiveGame;
 import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
@@ -20,9 +21,11 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 
 /**
- * Checks resolved lobby records and header bytes against recorded replays, and the lobby race resolution with its global-generator gate.
+ * Checks resolved lobby records and header bytes against recorded replays, the command slots of a saved team game, and the lobby race
+ * resolution with its global-generator gate.
  */
 final class MeleeGameSetupTest {
     private static final int TEMPLATE_OPTIONS_START = 0x40;
@@ -43,6 +46,12 @@ final class MeleeGameSetupTest {
     private static final int ZERG_RACE = 0;
     private static final int TERRAN_RACE = 1;
     private static final int PROTOSS_RACE = 2;
+
+    /**
+     * The slots of the first team of {@link GameTestResources#REPLAY_TEAM_MELEE}: its leader and the leader's teammate.
+     */
+    private static final int TEAM_LEADER_SLOT = 3;
+    private static final int TEAMMATE_SLOT = 0;
 
     /**
      * Resolves the recorded lobby case and compares every relevant header byte.
@@ -129,6 +138,31 @@ final class MeleeGameSetupTest {
                     Assertions.assertEquals(template[offset], header[HEADER_TEMPLATE_OFFSET + offset],
                                             templates[index] + " byte 0x" + Integer.toHexString(offset));
                 }
+            }
+        }
+    }
+
+    @Test
+    void resolve_should_make_the_humans_of_a_saved_team_game_command_their_force_leader() throws IOException {
+        for (String resource : List.of(GameTestResources.REPLAY_TEAM_MELEE, GameTestResources.REPLAY_TEAM_MELEE_NATIVE_CLIENT)) {
+            byte[] file = Files.readAllBytes(GameTestResources.getPath(resource));
+            ReplayFile replay = ReplayFile.parse(file);
+            byte[] mapData = replay.getMapData();
+
+            Assertions.assertNotNull(mapData);
+
+            MeleeGameSetup setup = MeleeGameSetup.createSaved(mapData, ReplayFile.readHeaderSection(file),
+                                                              true,
+                                                              new byte[PlayerTable.PLAYER_SLOTS], new byte[PlayerTable.PLAYER_SLOTS],
+                                                              false,
+                                                              null);
+            LiveGame game = new LiveGame(setup, SEED, replay.getHeader().getPlayers().get(TEAMMATE_SLOT).getId());
+            int[] commandSlots = setup.getResolvedCommandSlots();
+
+            Assertions.assertEquals(TEAM_LEADER_SLOT, game.getLocalPlayer(), resource + ": the teammate commands the leader's units");
+
+            for (int slot = 0; slot < PlayerTable.PLAYABLE_PLAYER_SLOTS; slot++) {
+                Assertions.assertEquals(slot == TEAMMATE_SLOT ? TEAM_LEADER_SLOT : slot, commandSlots[slot], resource + " slot " + slot);
             }
         }
     }
