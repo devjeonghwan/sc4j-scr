@@ -248,20 +248,36 @@ public abstract class FileBrowserScreen extends GlueScreen {
     }
 
     /**
-     * Selects a file: in the open folder's list, or else in its own folder below the root, which opens.
+     * Selects a file: in the open folder's list, else in its own folder below the root, which opens, else among the root's other files
+     * ({@link #getRootFiles}), where the root opens. A file the name query hides, a file the list does not take and a file outside these folders
+     * are not selected, and the list stays as it is.
      *
-     * @param file the file
+     * @param file the file, as the list names it
+     * @return {@code true} if the file is selected, {@code false} otherwise
      */
-    protected final void showFile(@NotNull Path file) {
+    protected final boolean showFile(@NotNull Path file) {
+        Path rootFolder = this.root;
         Path parent = file.getParent();
 
-        if (this.selectFile(file) || parent == null || this.root == null || !parent.startsWith(this.root)) {
-            return;
+        if (this.selectFile(file)) {
+            return true;
         }
 
-        this.folder = parent;
+        if (rootFolder == null || !this.matchesQuery(file)) {
+            return false;
+        }
+
+        if (parent != null && parent.startsWith(rootFolder) && this.isListed(file) && Files.isRegularFile(file)) {
+            this.folder = parent;
+        } else if (this.getRootFiles(this.getContext()).contains(file)) {
+            this.folder = rootFolder;
+        } else {
+            return false;
+        }
+
         this.fillEntries();
-        this.selectFile(file);
+
+        return this.selectFile(file);
     }
 
     /**
