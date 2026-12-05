@@ -165,7 +165,7 @@ public final class ScrResourceKeys {
      * @throws IllegalArgumentException if the tileset index is unsupported
      */
     public static @NotNull ResourceKey ofTilesetPalette(int tileset) {
-        return ofPalette(TILESET_FOLDER + TerrainTileset.getTilesetName(tileset) + PALETTE_EXTENSION);
+        return ofPalette(getTilesetPalettePath(tileset));
     }
 
     /**
@@ -275,6 +275,17 @@ public final class ScrResourceKeys {
      */
     public static @NotNull ResourceKey ofSkin(AssetResolver.@NotNull AssetSet quality, @Nullable String skin) {
         return ResourceKey.of(SKIN_PREFIX + quality.name() + ResourceKey.SEGMENT_SEPARATOR + (skin == null ? STANDARD_SKIN : skin));
+    }
+
+    /**
+     * Returns the CASC path of the {@code .wpe} palette of a tileset, {@code tileset/<name>.wpe}.
+     *
+     * @param tileset the tileset index from {@code 0} through {@code 7}
+     * @return the CASC path, such as {@code tileset/jungle.wpe}
+     * @throws IllegalArgumentException if the tileset index is unsupported
+     */
+    public static @NotNull String getTilesetPalettePath(int tileset) {
+        return TILESET_FOLDER + TerrainTileset.getTilesetName(tileset) + PALETTE_EXTENSION;
     }
 
     /**

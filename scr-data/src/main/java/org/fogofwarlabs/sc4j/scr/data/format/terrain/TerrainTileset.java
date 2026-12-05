@@ -68,6 +68,10 @@ public final class TerrainTileset {
      * The first tile WORD of the creep CV5 group: group {@code 1}, tile {@code 0}.
      */
     public static final int CREEP_TILE = 0x10;
+    /**
+     * The number of tilesets: the tileset indices run from {@code 0} through {@code 7}.
+     */
+    public static final int TILESET_COUNT = 8;
 
     /**
      * The number of tiles (megatile WORDs) of one CV5 record.
@@ -129,7 +133,7 @@ public final class TerrainTileset {
      * @throws IllegalArgumentException if the tileset index is unsupported
      */
     public static @NotNull String getTilesetName(int tileset) {
-        if (tileset < 0 || tileset >= TILESET_NAMES.length) {
+        if (tileset < 0 || tileset >= TILESET_COUNT) {
             throw Exceptions.newIllegalArgumentException("Unsupported terrain tileset index: {0}", tileset);
         }
 
@@ -145,7 +149,7 @@ public final class TerrainTileset {
      * @throws IOException if the tileset is unsupported or its data cannot be read
      */
     public static @NotNull TerrainTileset load(@NotNull CascStorage storage, int tileset) throws IOException {
-        if (tileset < 0 || tileset >= TILESET_NAMES.length) {
+        if (tileset < 0 || tileset >= TILESET_COUNT) {
             throw Exceptions.newIOException("Unsupported terrain tileset index: {0}", tileset);
         }
 

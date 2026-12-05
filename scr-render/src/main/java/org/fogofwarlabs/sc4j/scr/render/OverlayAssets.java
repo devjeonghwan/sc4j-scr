@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceTypes;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.Palette;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
+import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceKeys;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.ImageIds;
@@ -58,10 +59,6 @@ public final class OverlayAssets {
      * The red, green and blue bytes of a packed {@code 0xAARRGGBB} palette color.
      */
     private static final int RGB_MASK = 0xFFFFFF;
-    /**
-     * The number of map tilesets, whose indices run from {@code 0} through {@code 7}.
-     */
-    private static final int TILESET_COUNT = 8;
 
     /**
      * Creates an {@link OverlayAssets} instance with the color tables of a tileset palette.
@@ -72,7 +69,7 @@ public final class OverlayAssets {
      * @throws IOException if the tileset index is unsupported or a table is missing or malformed
      */
     public static @NotNull OverlayAssets load(@NotNull ScrResourceProvider resources, int tileset) throws IOException {
-        if (tileset < 0 || tileset >= TILESET_COUNT) {
+        if (tileset < 0 || tileset >= TerrainTileset.TILESET_COUNT) {
             throw Exceptions.newIOException("Unsupported tileset index: {0}", tileset);
         }
 
