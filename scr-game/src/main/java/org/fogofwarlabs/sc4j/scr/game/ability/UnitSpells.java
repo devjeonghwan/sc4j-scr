@@ -173,7 +173,7 @@ public final class UnitSpells {
     private static final int SPELL_COOLDOWN_RANDOM_SOURCE = 49;
     private static final int RECALL_CAST_SOUND_RANDOM_SOURCE = 17;
     private static final int RECALL_ARRIVAL_SOUND_RANDOM_SOURCE = 18;
-    private static final int HALLUCINATION_DIRECTION_RANDOM_SOURCE = 32;
+    private static final int HALLUCINATION_DIRECTION_RANDOM_SOURCE = 30;
     /**
      * The random part of the spell cooldown: these low bits of the draw, minus {@code 1}.
      */
@@ -1329,7 +1329,7 @@ public final class UnitSpells {
      *
      * @param unit             the High Templar
      * @param instructionLimit the order, creation and image budget
-     * @throws UnsupportedOperationException if the unit creation context is missing
+     * @throws UnsupportedOperationException if the unit creation context or the strength tables are missing
      * @throws IllegalStateException         if the hallucination or the target (its subunit when it has one) has no sprite
      */
     public void updateHallucination(@NotNull Unit unit, int instructionLimit) {
@@ -1398,7 +1398,7 @@ public final class UnitSpells {
      * @param owner            the owner of the new hallucination
      * @param instructionLimit the creation and order budget
      * @return the hallucination, or {@code null} if construction failed
-     * @throws UnsupportedOperationException if the unit creation context is missing or a source hangar count exceeds its list, or the unit pool or the unit accounting is not initialized
+     * @throws UnsupportedOperationException if the unit creation context is missing or a source hangar count exceeds its list, or the unit pool, the unit accounting or the strength tables are not initialized
      * @throws IllegalStateException         if the source has no sprite
      */
     private @Nullable Unit createHallucination(@NotNull Unit source, int owner, int instructionLimit) {
