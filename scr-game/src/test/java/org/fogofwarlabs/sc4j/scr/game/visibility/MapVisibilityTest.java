@@ -277,7 +277,7 @@ final class MapVisibilityTest {
      */
     private static int calculateTileId(int caseIndex, int tileIndex) {
         int tileId = ((caseIndex * TILE_GROUP_CASE_STEP + tileIndex * TILE_GROUP_TILE_STEP) % GROUP_COUNT) * GROUP_TILE_COUNT +
-                             ((tileIndex + caseIndex) & TILE_VARIANT_MASK);
+                     ((tileIndex + caseIndex) & TILE_VARIANT_MASK);
 
         if ((caseIndex + tileIndex) % HIGH_BIT_PERIOD == 0) {
             tileId |= TILE_HIGH_BIT;

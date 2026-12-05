@@ -24,7 +24,7 @@ final class GameAcceleratorHandler {
     /**
      * Resolves the play accelerator that depends on the session: the speed increase opens the chat history in a network game.
      *
-     * @param id  the accelerator ID
+     * @param id          the accelerator ID
      * @param multiplayer whether the session is a network game
      * @return the ID of the action the accelerator runs
      */
@@ -201,7 +201,7 @@ final class GameAcceleratorHandler {
      * Runs the third switch of the play handler unless the game is paused.
      *
      * @param session     the running session
-     * @param id  the accelerator ID
+     * @param id          the accelerator ID
      * @param multiplayer whether the session is a network game
      */
     private void runInGame(@NotNull ClientSession session, int id, boolean multiplayer) {

@@ -31,7 +31,7 @@ final class ContextTableAccess {
      * @param expansionOffset the game-context offset of the expansion table (the first expansion entry of player {@code 0})
      * @param expansionCount  the expansion entries of one player row
      * @param playerIndex     the player DWORD, unsigned
-     * @param id      the entry ID, nonnegative
+     * @param id              the entry ID, nonnegative
      * @return the unsigned game-context offset
      */
     static long getEntryOffset(int classicOffset, int classicCount, int expansionOffset, int expansionCount, int playerIndex, int id) {
@@ -49,7 +49,7 @@ final class ContextTableAccess {
      * @param bitsOffset     the game-context offset of the bit table
      * @param bytesPerPlayer the bit bytes of one player row
      * @param playerIndex    the player DWORD, unsigned
-     * @param id     the entry ID, nonnegative
+     * @param id             the entry ID, nonnegative
      * @return the unsigned game-context offset
      */
     static long getBitByteOffset(int bitsOffset, int bytesPerPlayer, int playerIndex, int id) {
@@ -127,7 +127,7 @@ final class ContextTableAccess {
      * Tests an entry bit in the byte at an addressed game-context offset.
      *
      * @param contextOffset the unsigned game-context offset of the bit byte
-     * @param id    the entry ID, whose low bits select the bit
+     * @param id            the entry ID, whose low bits select the bit
      * @return {@code true} if the bit is set, {@code false} otherwise
      * @throws UnsupportedOperationException if the byte lies past the game context, or outside the owning storage's tables without a game context
      */
@@ -139,7 +139,7 @@ final class ContextTableAccess {
      * Sets or clears an entry bit in the byte at an addressed game-context offset, keeping the other bits of the byte.
      *
      * @param contextOffset the unsigned game-context offset of the bit byte
-     * @param id    the entry ID, whose low bits select the bit
+     * @param id            the entry ID, whose low bits select the bit
      * @param set           whether the bit is set rather than cleared
      * @throws UnsupportedOperationException if the byte lies past the game context, or outside the owning storage's tables without a game context
      */

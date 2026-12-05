@@ -778,9 +778,9 @@ public final class HdSceneRenderer implements SceneRenderer {
 
             this.vertexBuffer = this.device.createVertexBuffer(VertexLayout.of(ATTRIBUTE_SIZES), VertexBufferUsage.STREAM);
             this.vertexBuffer.allocate(MAXIMUM_VERTICES * VERTEX_RING_BATCHES);
-            this.vertices     = ByteBuffer.allocateDirect(MAXIMUM_VERTICES * VERTEX_FLOATS * Float.BYTES)
-                                          .order(ByteOrder.nativeOrder())
-                                          .asFloatBuffer();
+            this.vertices = ByteBuffer.allocateDirect(MAXIMUM_VERTICES * VERTEX_FLOATS * Float.BYTES)
+                                      .order(ByteOrder.nativeOrder())
+                                      .asFloatBuffer();
 
             this.blackTexture            = createColorTexture(this.device, 0);
             this.defaultLightingTextures = new Texture[DEFAULT_LIGHTING_COLORS.length];
@@ -796,7 +796,7 @@ public final class HdSceneRenderer implements SceneRenderer {
                 this.lighting.setDebugView(this.lightingDebugView);
             }
 
-            this.megatileSlots      = new int[assets.getMegatiles().getFrameCount()];
+            this.megatileSlots = new int[assets.getMegatiles().getFrameCount()];
             Arrays.fill(this.megatileSlots, -1);
             this.megatileArrays     = new TextureArray[Math.ceilDiv(this.megatileSlots.length, ARRAY_LAYERS)];
             this.megatileArrayCount = 0;
@@ -1125,8 +1125,8 @@ public final class HdSceneRenderer implements SceneRenderer {
      * Draws the visible terrain from the current game tile IDs, including creep edges, with megatile pictures that replace installed ones:
      * a replaced tile draws its classic picture in the classic palette at world size, opaque, with nearest filtering, over the HD tile.
      *
-     * @param tileIds the current row-major tile ID for each tile index of the loaded map extent
-     * @param megatiles       the picture of a megatile index, the same array while it is unchanged, or {@code null} for the installed picture
+     * @param tileIds   the current row-major tile ID for each tile index of the loaded map extent
+     * @param megatiles the picture of a megatile index, the same array while it is unchanged, or {@code null} for the installed picture
      * @throws IOException if a tile ID is outside the installed assets
      */
     @Override
@@ -1139,7 +1139,7 @@ public final class HdSceneRenderer implements SceneRenderer {
      * a megatile with a picture draws the picture stretched over the tile with linear filtering and its alpha, over the HD tile; another replaced
      * megatile draws its classic picture in the classic palette at world size, opaque, with nearest filtering, over the HD tile.
      *
-     * @param tileIds  the current row-major tile ID for each tile index of the loaded map extent
+     * @param tileIds          the current row-major tile ID for each tile index of the loaded map extent
      * @param megatiles        the classic picture of a megatile index, the same array while it is unchanged, or {@code null} for the installed one
      * @param megatilePictures the picture of a megatile index, the same instance while it is unchanged, or {@code null} for none
      * @throws IOException if a tile ID is outside the installed assets
@@ -1310,11 +1310,11 @@ public final class HdSceneRenderer implements SceneRenderer {
     /**
      * Draws the replacing pictures of the visible tiles whose megatile has one ({@link #terrainPictures}, else {@link #terrainMegatiles}).
      *
-     * @param tileIds the current row-major tile ID for each tile index of the loaded map extent
-     * @param firstColumn     the first visible tile column
-     * @param firstRow        the first visible tile row
-     * @param lastColumn      the column after the last visible one
-     * @param lastRow         the row after the last visible one
+     * @param tileIds     the current row-major tile ID for each tile index of the loaded map extent
+     * @param firstColumn the first visible tile column
+     * @param firstRow    the first visible tile row
+     * @param lastColumn  the column after the last visible one
+     * @param lastRow     the row after the last visible one
      * @throws IOException if no map is loaded or a classic picture is not {@code 32x32} palette indices
      */
     private void drawMegatilePictures(@NotNull IntUnaryOperator tileIds, int firstColumn, int firstRow, int lastColumn, int lastRow) throws IOException {
@@ -1532,12 +1532,12 @@ public final class HdSceneRenderer implements SceneRenderer {
      * ({@code canvas - x}, doubled with the frame coordinates in HD2). The divisor {@code 8} is the quad builder's rectangle divisor, the same at
      * render scales {@code 1}, {@code 2} and {@code 4}.
      *
-     * @param map             the loaded map; another object places the foliage again
-     * @param gameSeed        the game seed
-     * @param gameFrame       the current game frame
-     * @param tileIds the current row-major tile ID for each tile index of the loaded map extent
-     * @param resources       the tile footprints of the resource units, four values each (column, row, columns, rows)
-     * @param resourceCount   the number of resources in {@code resources}
+     * @param map           the loaded map; another object places the foliage again
+     * @param gameSeed      the game seed
+     * @param gameFrame     the current game frame
+     * @param tileIds       the current row-major tile ID for each tile index of the loaded map extent
+     * @param resources     the tile footprints of the resource units, four values each (column, row, columns, rows)
+     * @param resourceCount the number of resources in {@code resources}
      * @throws IOException if the foliage assets are malformed
      */
     @Override
@@ -2642,8 +2642,8 @@ public final class HdSceneRenderer implements SceneRenderer {
         } finally {
             this.lightingEnabled = lit;
             this.postFogImages.clear();
-            this.postFog         = false;
-            this.drawTarget      = this.sceneTarget;
+            this.postFog    = false;
+            this.drawTarget = this.sceneTarget;
         }
     }
 
@@ -2657,7 +2657,7 @@ public final class HdSceneRenderer implements SceneRenderer {
         }
 
         this.world.beginExternalWorldPass();
-        this.sceneActive  = true;
+        this.sceneActive = true;
         this.frameCounter++;
         this.imageSet.beginFrame();
         this.fogRequested = false;
@@ -2796,7 +2796,7 @@ public final class HdSceneRenderer implements SceneRenderer {
         slot                         = arrayIndex << SLOT_ARRAY_SHIFT | layer;
         this.megatileSlots[megatile] = slot;
         this.megatileCount++;
-        this.batchTexture            = null;
+        this.batchTexture = null;
 
         return slot;
     }

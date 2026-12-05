@@ -7,7 +7,6 @@ import org.fogofwarlabs.sc4j.engine.client.host.PointerClip;
 import org.fogofwarlabs.sc4j.engine.client.input.*;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
 import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
-import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
 import org.fogofwarlabs.sc4j.engine.client.ui.model.TextEditKey;
 import org.fogofwarlabs.sc4j.engine.client.ui.model.TextEditOperation;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.CommandCard;

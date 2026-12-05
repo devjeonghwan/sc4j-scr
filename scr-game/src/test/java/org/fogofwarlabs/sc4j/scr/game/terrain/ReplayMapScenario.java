@@ -47,14 +47,14 @@ final class ReplayMapScenario {
     /**
      * Creates a {@link ReplayMapScenario} instance.
      *
-     * @param terrain         the installed tileset of the map
+     * @param terrain the installed tileset of the map
      * @param tileIds the tile IDs of the map in row-major order
-     * @param map             the map with the expanded tile flags and the terrain borders
+     * @param map     the map with the expanded tile flags and the terrain borders
      */
     private ReplayMapScenario(@NotNull TerrainTileset terrain, int @NotNull [] tileIds, @NotNull GameMap map) {
-        this.terrain         = terrain;
+        this.terrain = terrain;
         this.tileIds = tileIds;
-        this.map             = map;
+        this.map     = map;
     }
 
     /**

@@ -191,10 +191,10 @@ public final class UnitSpeech {
 
         this.lastTickMilliseconds = Long.MIN_VALUE;
 
-        this.guardUnit           = null;
-        this.guardCounter        = 0;
-        this.clickCount          = 0;
-        this.lastSoundId = 0;
+        this.guardUnit    = null;
+        this.guardCounter = 0;
+        this.clickCount   = 0;
+        this.lastSoundId  = 0;
 
         this.alertCooldown = 0;
         this.markCounter   = 0;
@@ -468,15 +468,15 @@ public final class UnitSpeech {
     /**
      * Chooses an annoyed response or random selection response and updates repeated-click state.
      *
-     * @param runtimeRandom      the game's C runtime generator
-     * @param units              the unit type table
-     * @param unitTypeId the selected unit type
-     * @param clicks             the repeated clicks beyond the normal selection clicks
+     * @param runtimeRandom the game's C runtime generator
+     * @param units         the unit type table
+     * @param unitTypeId    the selected unit type
+     * @param clicks        the repeated clicks beyond the normal selection clicks
      * @return the sound index, or {@code 0} for none
      */
     private int chooseSelectionResponseSoundId(@NotNull RuntimeRandom runtimeRandom,
-                                                       @NotNull ScrUnitTypeView units, int unitTypeId,
-                                                       int clicks) {
+                                               @NotNull ScrUnitTypeView units, int unitTypeId,
+                                               int clicks) {
         if (unitTypeId <= MAXIMUM_SOUND_TYPE_ID) {
             int annoyedResponseStart = units.getAnnoyedSoundStart(unitTypeId);
 
@@ -496,7 +496,7 @@ public final class UnitSpeech {
         }
 
         return this.chooseResponseSoundId(runtimeRandom,
-                                                  units.getWhatSoundStart(unitTypeId), units.getWhatSoundEnd(unitTypeId));
+                                          units.getWhatSoundStart(unitTypeId), units.getWhatSoundEnd(unitTypeId));
     }
 
     /**

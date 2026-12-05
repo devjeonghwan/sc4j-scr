@@ -1367,9 +1367,9 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      * Tests the pressed state of a console dialog control: the push button sets it when the left button goes down on the control and keeps
      * it only while the pointer stays on the control; the press itself is the dialog's pressed control, set by the dialog list's routing.
      *
-     * @param console    the console layout
-     * @param layout     one of the console dialogs
-     * @param id the control id
+     * @param console the console layout
+     * @param layout  one of the console dialogs
+     * @param id      the control id
      * @return {@code true} if the control shows its pressed state, {@code false} otherwise
      */
     private boolean isControlPressed(@NotNull ConsoleLayout console, @NotNull DialogLayout layout, int id) {

@@ -122,8 +122,8 @@ public final class ReplayWriter {
      * <p>
      * Ten command types are excluded; commands of {@code 256} bytes or more are not recorded.
      *
-     * @param typeId the command type byte
-     * @param payloadLength  the payload length after the type byte
+     * @param typeId        the command type byte
+     * @param payloadLength the payload length after the type byte
      * @return {@code true} if the command is recorded, {@code false} otherwise
      */
     public static boolean isRecorded(int typeId, int payloadLength) {

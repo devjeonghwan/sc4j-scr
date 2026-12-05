@@ -118,10 +118,10 @@ public final class PathPool {
      * before a release.
      */
     public PathPool() {
-        this.sourcePositionOrFreeLink     = new int[RECORD_COUNT];
-        this.waypointPositionOrId = new int[RECORD_COUNT];
-        this.destinations                 = new int[RECORD_COUNT];
-        this.creationFrames               = new int[RECORD_COUNT];
+        this.sourcePositionOrFreeLink = new int[RECORD_COUNT];
+        this.waypointPositionOrId     = new int[RECORD_COUNT];
+        this.destinations             = new int[RECORD_COUNT];
+        this.creationFrames           = new int[RECORD_COUNT];
 
         this.savedSpeeds          = new int[RECORD_COUNT];
         this.lastCollisionHandles = new int[RECORD_COUNT];
@@ -142,8 +142,8 @@ public final class PathPool {
             int nextRecordIndex = recordIndex + 1;
 
             // Links and IDs are one-based; the last record ends the free list with 0.
-            this.sourcePositionOrFreeLink[recordIndex]     = recordIndex == RECORD_COUNT - 1 ? 0 : nextRecordIndex + 1;
-            this.waypointPositionOrId[recordIndex] = recordIndex + 1;
+            this.sourcePositionOrFreeLink[recordIndex] = recordIndex == RECORD_COUNT - 1 ? 0 : nextRecordIndex + 1;
+            this.waypointPositionOrId[recordIndex]     = recordIndex + 1;
         }
     }
 
@@ -535,9 +535,9 @@ public final class PathPool {
     public void release(int recordIndex) {
         Objects.checkIndex(recordIndex, RECORD_COUNT);
 
-        this.waypointPositionOrId[recordIndex] = recordIndex + 1;
-        this.sourcePositionOrFreeLink[recordIndex]     = this.firstFreeIndex + 1;
-        this.firstFreeIndex                            = recordIndex;
+        this.waypointPositionOrId[recordIndex]     = recordIndex + 1;
+        this.sourcePositionOrFreeLink[recordIndex] = this.firstFreeIndex + 1;
+        this.firstFreeIndex                        = recordIndex;
     }
 
     /**
@@ -640,12 +640,12 @@ public final class PathPool {
         for (int recordIndex = 0; recordIndex < RECORD_COUNT; recordIndex++) {
             int record = recordIndex * SAVED_RECORD_SIZE;
 
-            this.sourcePositionOrFreeLink[recordIndex]     = data.getInt(record + SAVED_SOURCE);
-            this.waypointPositionOrId[recordIndex] = data.getInt(record + SAVED_WAYPOINT);
-            this.destinations[recordIndex]                 = data.getInt(record + SAVED_DESTINATION);
-            this.creationFrames[recordIndex]               = data.getInt(record + SAVED_CREATION_FRAME);
-            this.lastCollisionHandles[recordIndex]         = data.getInt(record + SAVED_LAST_COLLISION);
-            this.savedSpeeds[recordIndex]                  = data.getInt(record + SAVED_SPEED);
+            this.sourcePositionOrFreeLink[recordIndex] = data.getInt(record + SAVED_SOURCE);
+            this.waypointPositionOrId[recordIndex]     = data.getInt(record + SAVED_WAYPOINT);
+            this.destinations[recordIndex]             = data.getInt(record + SAVED_DESTINATION);
+            this.creationFrames[recordIndex]           = data.getInt(record + SAVED_CREATION_FRAME);
+            this.lastCollisionHandles[recordIndex]     = data.getInt(record + SAVED_LAST_COLLISION);
+            this.savedSpeeds[recordIndex]              = data.getInt(record + SAVED_SPEED);
 
             this.flags[recordIndex]            = data.get(record + SAVED_FLAGS);
             this.timers[recordIndex]           = data.get(record + SAVED_TIMER);

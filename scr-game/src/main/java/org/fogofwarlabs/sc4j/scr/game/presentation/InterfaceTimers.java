@@ -38,9 +38,9 @@ public final class InterfaceTimers {
         private @Nullable Timer next;
 
         private Timer(@NotNull Object owner, int id, @NotNull Callback callback) {
-            this.owner      = owner;
-            this.id = id;
-            this.callback   = callback;
+            this.owner    = owner;
+            this.id       = id;
+            this.callback = callback;
 
             this.start    = 0;
             this.interval = 0;
@@ -80,8 +80,8 @@ public final class InterfaceTimers {
     }
 
     /**
-     * @param owner      the owning dialog or control
-     * @param id the timer ID
+     * @param owner the owning dialog or control
+     * @param id    the timer ID
      * @return {@code true} if the timer is armed, {@code false} otherwise
      */
     public boolean isArmed(@NotNull Object owner, int id) {
@@ -89,8 +89,8 @@ public final class InterfaceTimers {
     }
 
     /**
-     * @param owner      the owning dialog or control
-     * @param id the timer ID
+     * @param owner the owning dialog or control
+     * @param id    the timer ID
      * @return the start of the armed timer (the clock of its arming or last firing)
      * @throws IllegalStateException if the timer is not armed
      */
@@ -113,7 +113,7 @@ public final class InterfaceTimers {
      * Arms or re-arms a repeating timer.
      *
      * @param owner                the owning dialog or control
-     * @param id           the timer ID
+     * @param id                   the timer ID
      * @param interval             the interval in milliseconds
      * @param hostTimeMilliseconds the host millisecond clock
      * @param callback             the callback the timer runs
@@ -139,8 +139,8 @@ public final class InterfaceTimers {
     /**
      * Kills a timer; ignores a timer that is not armed.
      *
-     * @param owner      the owning dialog or control
-     * @param id the timer ID
+     * @param owner the owning dialog or control
+     * @param id    the timer ID
      */
     public void kill(@NotNull Object owner, int id) {
         if (this.unlinkPending(owner, id) == null) {

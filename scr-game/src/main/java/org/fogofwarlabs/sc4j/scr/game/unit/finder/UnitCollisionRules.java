@@ -1,7 +1,9 @@
 package org.fogofwarlabs.sc4j.scr.game.unit.finder;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.collision.*;
+import org.fogofwarlabs.sc4j.engine.collision.BlockingHook;
+import org.fogofwarlabs.sc4j.engine.collision.CollisionAnswer;
+import org.fogofwarlabs.sc4j.engine.collision.CollisionSystem;
 import org.fogofwarlabs.sc4j.engine.hook.HookList;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTypeFlags;

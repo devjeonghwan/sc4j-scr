@@ -198,9 +198,9 @@ final class LanSyncCaptureTest {
      * Syncs with the recorded ones.
      *
      * @param localPlayerId the local player's network id
-     * @param cameraRow             the local camera's tile row
-     * @param expected              the local player's recorded Syncs
-     * @param other                 the other player's recorded Syncs
+     * @param cameraRow     the local camera's tile row
+     * @param expected      the local player's recorded Syncs
+     * @param other         the other player's recorded Syncs
      * @return the received Syncs that did not match the local records
      * @throws Exception if the map or the game data cannot be read
      */

@@ -49,11 +49,11 @@ public final class BattleNetServiceHeader {
      * <p>
      * The caller supplies every encoded value; this method selects no routing IDs or token.
      *
-     * @param serviceId the unsigned service ID
-     * @param methodId  the unsigned method ID
-     * @param token             the unsigned request correlation token
-     * @param payloadSize       the unsigned message body size
-     * @param serviceHash       the unsigned fixed-width service hash
+     * @param serviceId   the unsigned service ID
+     * @param methodId    the unsigned method ID
+     * @param token       the unsigned request correlation token
+     * @param payloadSize the unsigned message body size
+     * @param serviceHash the unsigned fixed-width service hash
      * @return the created {@link BattleNetServiceHeader} instance
      * @throws IllegalArgumentException if any value is outside the unsigned 32-bit range
      */
@@ -63,11 +63,11 @@ public final class BattleNetServiceHeader {
                                                                 long serviceHash) {
         long[] values = new long[FIELD_SLOTS];
 
-        values[SERVICE_ID_FIELD] = serviceId;
-        values[METHOD_ID_FIELD]  = methodId;
-        values[TOKEN_FIELD]              = token;
-        values[PAYLOAD_SIZE_FIELD]       = payloadSize;
-        values[SERVICE_HASH_FIELD]       = serviceHash;
+        values[SERVICE_ID_FIELD]   = serviceId;
+        values[METHOD_ID_FIELD]    = methodId;
+        values[TOKEN_FIELD]        = token;
+        values[PAYLOAD_SIZE_FIELD] = payloadSize;
+        values[SERVICE_HASH_FIELD] = serviceHash;
 
         int presentFields = REQUEST_FIELDS;
         ByteArrayOutputStream output = new ByteArrayOutputStream(REQUEST_CAPACITY);

@@ -987,9 +987,9 @@ public final class ComputerPlayerPhase implements ComputerUnitRecordPools {
             }
 
             int id = raceId | MELEE_SCRIPT_KIND_FIRST << Byte.SIZE | MELEE_SCRIPT_KIND_SECOND << Short.SIZE |
-                             (this.game.getPlayerTable().getPlayerUpgrades().isExpansionEnabled()
-                              ? MELEE_SCRIPT_EXPANSION
-                              : MELEE_SCRIPT_ORIGINAL) << SCRIPT_LAST_LETTER_SHIFT;
+                     (this.game.getPlayerTable().getPlayerUpgrades().isExpansionEnabled()
+                      ? MELEE_SCRIPT_EXPANSION
+                      : MELEE_SCRIPT_ORIGINAL) << SCRIPT_LAST_LETTER_SHIFT;
             StartLocation start = this.game.getPlayerTable().getStartLocations().get(owner);
 
             if (start.getOwner() != owner) {
@@ -1006,9 +1006,9 @@ public final class ComputerPlayerPhase implements ComputerUnitRecordPools {
      * Starts a script for a trigger action, after the caller applied the owner check. An absent ID or an
      * exhausted pool starts nothing, as in the original.
      *
-     * @param id the four-character script ID
-     * @param owner      the trigger owner
-     * @param location   the location rectangle {@code left, top, right, bottom}, or {@code null} for Run AI Script
+     * @param id       the four-character script ID
+     * @param owner    the trigger owner
+     * @param location the location rectangle {@code left, top, right, bottom}, or {@code null} for Run AI Script
      * @throws IllegalStateException if the script pool was not initialized
      */
     public void runScript(int id, int owner, int @Nullable [] location) {

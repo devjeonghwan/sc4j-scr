@@ -18,8 +18,8 @@ public final class AiRegionState {
     /**
      * Creates a {@link AiRegionState} instance.
      *
-     * @param id the zero-based region index
-     * @param memory     the exact region memory bytes, copied on construction
+     * @param id     the zero-based region index
+     * @param memory the exact region memory bytes, copied on construction
      * @throws IllegalArgumentException if {@code memory} is not {@link #MEMORY_BYTES} bytes long
      */
     public AiRegionState(int id, byte @NotNull [] memory) {
@@ -27,8 +27,8 @@ public final class AiRegionState {
             throw Exceptions.newIllegalArgumentException("Invalid AI region memory size: {0}", memory.length);
         }
 
-        this.id = id;
-        this.memory     = memory.clone();
+        this.id     = id;
+        this.memory = memory.clone();
     }
 
 

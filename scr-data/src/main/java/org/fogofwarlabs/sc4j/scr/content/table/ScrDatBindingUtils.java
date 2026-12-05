@@ -377,8 +377,9 @@ public final class ScrDatBindingUtils {
             case WeaponsDat.COOLDOWN -> new ScrPropertyColumn(weapons.getColumn(WeaponProperties.COOLDOWN), 0, length);
             case WeaponsDat.DAMAGE_FACTOR -> new ScrPropertyColumn(weapons.getColumn(WeaponProperties.DAMAGE_FACTOR), 0, length);
             case WeaponsDat.TARGET_FLAGS -> createTargetColumn(content, field, length);
-            case WeaponsDat.INNER_SPLASH_RADIUS, WeaponsDat.MEDIUM_SPLASH_RADIUS, WeaponsDat.OUTER_SPLASH_RADIUS ->
-                    createSplashColumn(content, field, length);
+            case WeaponsDat.INNER_SPLASH_RADIUS,
+                 WeaponsDat.MEDIUM_SPLASH_RADIUS,
+                 WeaponsDat.OUTER_SPLASH_RADIUS -> createSplashColumn(content, field, length);
             default -> createPropertyColumn(ScrDatKind.WEAPONS, content, field, length);
         };
     }
@@ -449,8 +450,10 @@ public final class ScrDatBindingUtils {
         return switch (field) {
             case UpgradesDat.MAXIMUM_LEVEL -> new ScrPropertyColumn(upgrades.getColumn(UpgradeProperties.MAXIMUM_LEVEL), 0, length);
             case UpgradesDat.RACE -> createRaceColumn(ScrDatKind.UPGRADES, content, field, length, upgrades.getColumn(UpgradeProperties.FACTION));
-            case UpgradesDat.MINERAL_COST, UpgradesDat.MINERAL_COST_FACTOR, UpgradesDat.GAS_COST, UpgradesDat.GAS_COST_FACTOR ->
-                    createUpgradeCostColumn(content, field, length);
+            case UpgradesDat.MINERAL_COST,
+                 UpgradesDat.MINERAL_COST_FACTOR,
+                 UpgradesDat.GAS_COST,
+                 UpgradesDat.GAS_COST_FACTOR -> createUpgradeCostColumn(content, field, length);
             case UpgradesDat.RESEARCH_TIME, UpgradesDat.RESEARCH_TIME_FACTOR -> createUpgradeTimeColumn(content, field, length);
             default -> createPropertyColumn(ScrDatKind.UPGRADES, content, field, length);
         };

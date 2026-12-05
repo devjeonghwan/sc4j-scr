@@ -1431,7 +1431,7 @@ public final class IscriptExecutor {
      *
      * @param image            the inspected image
      * @param sprite           the image's sprite
-     * @param scriptId the iscript ID
+     * @param scriptId         the iscript ID
      * @param animationType    the requested animation, truncated to an unsigned byte
      * @param instructionLimit the maximum instructions in this invocation
      * @return {@code true} if ignored or still alive, {@code false} otherwise
@@ -1461,11 +1461,11 @@ public final class IscriptExecutor {
      * The animation argument is truncated to an unsigned byte. Repeated Death, Walking and IsWorking requests are ignored; requests above Death
      * require the full-iscript image flag. Attack-repeat requests select their initial animation when the current category differs.
      *
-     * @param image            the image
-     * @param sprite           the sprite the image belongs to
-     * @param unit             the unit context, or {@code null} for unit-free animations
-     * @param scriptId the iscript ID
-     * @param animationType    the animation type
+     * @param image         the image
+     * @param sprite        the sprite the image belongs to
+     * @param unit          the unit context, or {@code null} for unit-free animations
+     * @param scriptId      the iscript ID
+     * @param animationType the animation type
      * @return {@code true} if ignored or still alive, {@code false} otherwise
      */
     public boolean runAnimation(@NotNull SpriteImage image, @NotNull Sprite sprite, @Nullable Unit unit, int scriptId, int animationType) {
@@ -1475,12 +1475,12 @@ public final class IscriptExecutor {
     /**
      * Switches the image to the given animation and invokes its interpreter within an optional bounded invocation.
      *
-     * @param preview          the bounded invocation, or {@code null} for an unbounded frame invocation
-     * @param image            the image
-     * @param sprite           the sprite the image belongs to
-     * @param unit             the unit context, or {@code null}
-     * @param scriptId the iscript ID
-     * @param animationType    the animation type
+     * @param preview       the bounded invocation, or {@code null} for an unbounded frame invocation
+     * @param image         the image
+     * @param sprite        the sprite the image belongs to
+     * @param unit          the unit context, or {@code null}
+     * @param scriptId      the iscript ID
+     * @param animationType the animation type
      * @return {@code true} if ignored or still alive, {@code false} otherwise
      * @throws NullPointerException  if the world was built without game data
      * @throws IllegalStateException if the iscript offset of a request that is not ignored cannot be read

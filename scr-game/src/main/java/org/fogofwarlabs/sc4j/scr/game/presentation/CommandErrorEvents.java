@@ -146,11 +146,11 @@ public final class CommandErrorEvents {
         /**
          * Creates an {@link Event} instance for a command error with an id text.
          *
-         * @param player         the player compared with the local player
-         * @param textId the status-line string id
-         * @param sound          the error sound
-         * @param race           the sound race
-         * @param poolIndex      the source unit pool index, or {@code 0} for none
+         * @param player    the player compared with the local player
+         * @param textId    the status-line string id
+         * @param sound     the error sound
+         * @param race      the sound race
+         * @param poolIndex the source unit pool index, or {@code 0} for none
          */
         Event(int player, int textId, @NotNull Sound sound, int race, int poolIndex) {
             this(player, textId, null, sound, race, poolIndex);
@@ -159,20 +159,20 @@ public final class CommandErrorEvents {
         /**
          * Creates an {@link Event} instance for a command error.
          *
-         * @param player         the player compared with the local player
-         * @param textId the status-line string id
-         * @param textKey        the localized string key, or {@code null} for an id text
-         * @param sound          the error sound
-         * @param race           the sound race
-         * @param poolIndex      the source unit pool index, or {@code 0} for none
+         * @param player    the player compared with the local player
+         * @param textId    the status-line string id
+         * @param textKey   the localized string key, or {@code null} for an id text
+         * @param sound     the error sound
+         * @param race      the sound race
+         * @param poolIndex the source unit pool index, or {@code 0} for none
          */
         Event(int player, int textId, @Nullable String textKey, @NotNull Sound sound, int race, int poolIndex) {
-            this.player         = player;
-            this.textId = textId;
-            this.textKey        = textKey;
-            this.sound          = sound;
-            this.race           = race;
-            this.poolIndex      = poolIndex;
+            this.player    = player;
+            this.textId    = textId;
+            this.textKey   = textKey;
+            this.sound     = sound;
+            this.race      = race;
+            this.poolIndex = poolIndex;
         }
 
         /**
@@ -315,10 +315,10 @@ public final class CommandErrorEvents {
     /**
      * Records a unit error using the unit's display race or the console race without a unit.
      *
-     * @param game           the game state
-     * @param unit           the unit, or {@code null}
+     * @param game   the game state
+     * @param unit   the unit, or {@code null}
      * @param textId the 1-based {@code stat_txt} id
-     * @param player         the player compared with the local one
+     * @param player the player compared with the local one
      * @throws NullPointerException if the world was built without game data
      */
     public void raiseUnitError(@NotNull Game game, @Nullable Unit unit, int textId, int player) {
@@ -346,7 +346,7 @@ public final class CommandErrorEvents {
     /**
      * Records status-line text without a sound.
      *
-     * @param player         the player compared with the local one
+     * @param player the player compared with the local one
      * @param textId the 1-based {@code stat_txt} id
      */
     public void raiseStatusText(int player, int textId) {

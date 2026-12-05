@@ -183,8 +183,8 @@ public final class HotkeyProfile {
      * Once the game's EUD emulation has committed a {@code stat_txt} table, the game uses the profile {@link #NO_HOTKEYS}: every id
      * is the plain string as the game reads it ({@link StatText#getString(ScrGameView, int)}).
      *
-     * @param view       the game view, or {@code null} outside a game
-     * @param id the one-based {@code stat_txt} id
+     * @param view the game view, or {@code null} outside a game
+     * @param id   the one-based {@code stat_txt} id
      * @return the plain string, or the profile entry's transformed string
      */
     public @NotNull String getString(@Nullable ScrGameView view, int id) {

@@ -26,7 +26,7 @@ public final class PlayerState {
     /**
      * Creates a {@link PlayerState} instance.
      *
-     * @param id            the zero-based player ID
+     * @param id                    the zero-based player ID
      * @param minerals              the current minerals
      * @param gas                   the current gas
      * @param gatheredMinerals      the gathered minerals

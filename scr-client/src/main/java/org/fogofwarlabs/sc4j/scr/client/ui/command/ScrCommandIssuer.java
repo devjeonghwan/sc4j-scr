@@ -2,11 +2,7 @@ package org.fogofwarlabs.sc4j.scr.client.ui.command;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
-import org.fogofwarlabs.sc4j.engine.client.command.CommandAction;
-import org.fogofwarlabs.sc4j.engine.client.command.CommandIssuer;
-import org.fogofwarlabs.sc4j.engine.client.command.Selection;
-import org.fogofwarlabs.sc4j.engine.client.command.StandardCommandIssuer;
-import org.fogofwarlabs.sc4j.engine.client.command.TargetPicker;
+import org.fogofwarlabs.sc4j.engine.client.command.*;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.KeyBindingTable;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;

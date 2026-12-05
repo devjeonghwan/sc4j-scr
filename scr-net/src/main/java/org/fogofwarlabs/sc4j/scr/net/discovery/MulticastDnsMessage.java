@@ -679,7 +679,7 @@ public final class MulticastDnsMessage {
                                 @NotNull List<Record> answers,
                                 @NotNull List<Record> authorities,
                                 @NotNull List<Record> additionals) {
-        this.id  = id;
+        this.id          = id;
         this.flags       = flags;
         this.questions   = questions;
         this.answers     = answers;

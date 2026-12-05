@@ -102,8 +102,8 @@ public final class ScrOrderValidator implements OrderValidator {
             case ReplayCommandIds.CARRIER_STOP -> commands.checkStopHangar(scrUnit, owner, ScrOrderIds.CARRIER_STOP);
             case ReplayCommandIds.REAVER_STOP -> commands.checkStopHangar(scrUnit, owner, ScrOrderIds.REAVER_STOP);
             case ReplayCommandIds.LIFT_OFF -> commands.checkLiftOff(scrUnit, owner, target);
-            case ReplayCommandIds.RIGHT_CLICK, ReplayCommandIds.RIGHT_CLICK_121 ->
-                    commands.checkRightClickOrder(scrUnit, orderId, owner, target.getUnit());
+            case ReplayCommandIds.RIGHT_CLICK,
+                 ReplayCommandIds.RIGHT_CLICK_121 -> commands.checkRightClickOrder(scrUnit, orderId, owner, target.getUnit());
             default -> this.checkNative(unit, orderType, target, queued);
         };
     }

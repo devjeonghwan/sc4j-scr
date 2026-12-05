@@ -382,7 +382,7 @@ public final class SyncRing implements SnapshotContributor {
         int expectedCount = sync[MINIMAP_COUNT_BYTE] & ~1 | this.parities[index] >>> senderSlot & 1;
         byte[] expected = sync.clone();
 
-        expected[KIND_INDEX_BYTE]      = (byte) (this.kinds[index] | index << RECORD_INDEX_SHIFT);
+        expected[KIND_INDEX_BYTE] = (byte) (this.kinds[index] | index << RECORD_INDEX_SHIFT);
         LittleEndianUtils.writeInt16(expected, HASH_BYTE, this.words[index]);
         expected[VISIBILITY_FOLD_BYTE] = (byte) expectedFold;
         expected[MINIMAP_COUNT_BYTE]   = (byte) expectedCount;

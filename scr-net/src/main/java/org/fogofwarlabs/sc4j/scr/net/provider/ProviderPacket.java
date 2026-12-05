@@ -88,10 +88,10 @@ public final class ProviderPacket {
      * The caller supplies the sequence and raw acknowledgement field. This method does not advance participant state.
      * Payloads must be nonempty and fit the 16-bit encoded length.
      *
-     * @param sequence         the unsigned 16-bit sequence
-     * @param acknowledgement  the unsigned 16-bit acknowledgement field
-     * @param senderId the unsigned 8-bit sender ID
-     * @param payload          the complete turn payload
+     * @param sequence        the unsigned 16-bit sequence
+     * @param acknowledgement the unsigned 16-bit acknowledgement field
+     * @param senderId        the unsigned 8-bit sender ID
+     * @param payload         the complete turn payload
      * @return the created {@link ProviderPacket} instance
      * @throws IllegalArgumentException if a field or payload length is outside the supported range
      */
@@ -106,13 +106,13 @@ public final class ProviderPacket {
     /**
      * Creates a {@link ProviderPacket} instance from caller-supplied header fields and payload bytes.
      *
-     * @param sequence         the unsigned 16-bit sequence
-     * @param acknowledgement  the unsigned 16-bit acknowledgement field
-     * @param packetClass      the class: {@link #CONTROL}, {@link #MESSAGE}, {@link #TURN} or {@link #UNRELIABLE}
-     * @param subtype          the unsigned 8-bit subtype
-     * @param senderId the unsigned 8-bit sender ID
-     * @param flags            the unsigned 8-bit flags: {@link #FLAG_ACKNOWLEDGEMENT}, {@link #FLAG_RESEND_REQUEST}, {@link #FLAG_RELAYED}
-     * @param payload          the payload, possibly empty
+     * @param sequence        the unsigned 16-bit sequence
+     * @param acknowledgement the unsigned 16-bit acknowledgement field
+     * @param packetClass     the class: {@link #CONTROL}, {@link #MESSAGE}, {@link #TURN} or {@link #UNRELIABLE}
+     * @param subtype         the unsigned 8-bit subtype
+     * @param senderId        the unsigned 8-bit sender ID
+     * @param flags           the unsigned 8-bit flags: {@link #FLAG_ACKNOWLEDGEMENT}, {@link #FLAG_RESEND_REQUEST}, {@link #FLAG_RELAYED}
+     * @param payload         the payload, possibly empty
      * @return the created {@link ProviderPacket} instance
      * @throws IllegalArgumentException if a field or the payload length is outside the supported range
      */

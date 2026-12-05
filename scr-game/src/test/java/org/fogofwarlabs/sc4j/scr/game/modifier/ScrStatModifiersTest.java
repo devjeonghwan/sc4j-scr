@@ -125,7 +125,7 @@ final class ScrStatModifiersTest {
         try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
             UnitType ghostCopy = new UnitType(ScrContentIds.of("Ghost copy"));
             int ghostCopyId = data.getAddedUnitTypes().add(new ScrAddedUnitType.Builder(ghostCopy, "Ghost copy", ScrUnits.TERRAN_GHOST,
-                                                                                         data.getUnits()).build());
+                                                                                        data.getUnits()).build());
             Game game = createGame(data);
             ContentRules rules = game.getEngineGame().getContentDefinition().getRules();
             Player player = game.getEngineGame().getPlayer(PLAYER);

@@ -282,7 +282,7 @@ public final class ScrPlacementRules implements PlacementRules {
 
         int parentType = Unit.of(builder).getUnitId();
         UnitType parent = UnitTypeIdUtils.findUnitType(this.game.getEngineGame().getContent().getDefinition().getTypes(UnitType.KIND),
-                                                               parentType);
+                                                       parentType);
 
         if (parent == null) {
             return null;

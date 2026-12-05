@@ -76,21 +76,21 @@ public final class ProviderPeer {
             this.channels[packetClass] = new ProviderChannel(0, 0);
         }
 
-        this.id       = UNKNOWN_ID;
-        this.formerId = UNKNOWN_ID;
-        this.flags            = 0;
-        this.name             = "";
-        this.statistics       = "";
+        this.id         = UNKNOWN_ID;
+        this.formerId   = UNKNOWN_ID;
+        this.flags      = 0;
+        this.name       = "";
+        this.statistics = "";
 
         this.host            = false;
         this.joining         = false;
         this.joinTime        = 0;
         this.lastReceiveTime = creationTime;
 
-        this.pingTime       = 0;
-        this.pingId = 0;
-        this.pongId = 0;
-        this.roundTripTime  = 0;
+        this.pingTime      = 0;
+        this.pingId        = 0;
+        this.pongId        = 0;
+        this.roundTripTime = 0;
 
         this.turnAcknowledgement = 0;
         this.firstTurn           = 0;
@@ -362,7 +362,7 @@ public final class ProviderPeer {
      *
      * @param id        the ping ID of the answer, ignored when absent
      * @param idPresent {@code true} if the answer carries a ping ID
-     * @param now               the current tick
+     * @param now       the current tick
      */
     void receivePong(int id, boolean idPresent, int now) {
         if (idPresent) {
@@ -383,7 +383,7 @@ public final class ProviderPeer {
      * as the former ID, ID unknown.
      */
     void clearId() {
-        this.flags            = 0;
+        this.flags    = 0;
         this.formerId = this.id;
         this.id       = UNKNOWN_ID;
     }

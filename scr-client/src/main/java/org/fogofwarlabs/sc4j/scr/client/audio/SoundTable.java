@@ -81,7 +81,7 @@ public final class SoundTable {
      * Creates a {@link SoundTable} instance.
      */
     private SoundTable() {
-        this.soundIds  = new HashMap<>();
+        this.soundIds          = new HashMap<>();
         this.lengthAdjustments = new short[SOUND_COUNT];
     }
 

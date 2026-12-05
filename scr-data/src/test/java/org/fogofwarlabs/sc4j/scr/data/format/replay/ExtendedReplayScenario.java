@@ -108,8 +108,8 @@ final class ExtendedReplayScenario {
     /**
      * Encodes a tagged extension section: the tag, the payload size DWORD and the payload.
      *
-     * @param id the four-character tag
-     * @param payload    the payload, usually an encoded section
+     * @param id      the four-character tag
+     * @param payload the payload, usually an encoded section
      * @return the encoded extension section
      * @throws IOException if the payload cannot be written
      */

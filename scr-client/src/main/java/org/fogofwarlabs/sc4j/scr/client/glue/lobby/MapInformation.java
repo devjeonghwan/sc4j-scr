@@ -102,8 +102,8 @@ public final class MapInformation {
     /**
      * Finds a map string by its one-based id.
      *
-     * @param strings    the map strings
-     * @param id the one-based string id
+     * @param strings the map strings
+     * @param id      the one-based string id
      * @return the string, or an empty string for an id outside the strings
      */
     private static @NotNull String findString(@NotNull List<String> strings, int id) {

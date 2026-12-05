@@ -2,11 +2,7 @@ package org.fogofwarlabs.sc4j.scr.data.resource.dialog;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.json.JsonReader;
-import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
-import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlKind;
-import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlKindRegistry;
-import org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogDefinition;
-import org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogFormat;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.*;
 import org.fogofwarlabs.sc4j.engine.resource.RawFile;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -14,11 +10,7 @@ import org.jetbrains.annotations.Nullable;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
-import java.util.ArrayList;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 
 /**
  * Reads the SC:R interface files ({@code SD/rez/<name>.ui.json}) as {@link DialogDefinition}s, with the running mod's overlay of each: the

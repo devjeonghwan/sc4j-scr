@@ -82,7 +82,7 @@ public final class WindowsProcess implements RecordingTarget, Closeable {
 
         private ListedThread(long creationTime, long id, long environmentAddress) {
             this.creationTime       = creationTime;
-            this.id         = id;
+            this.id                 = id;
             this.environmentAddress = environmentAddress;
         }
     }

@@ -63,12 +63,12 @@ public final class RenderInstallationTestUtils {
     /**
      * Loads a map into a world renderer from a storage.
      *
-     * @param renderer        the world renderer
-     * @param storage         the open storage of the installation, which stays open
-     * @param tileset         the tileset index
-     * @param width           the map width in tiles
-     * @param height          the map height in tiles
-     * @param tileIds the tile IDs, row by row
+     * @param renderer the world renderer
+     * @param storage  the open storage of the installation, which stays open
+     * @param tileset  the tileset index
+     * @param width    the map width in tiles
+     * @param height   the map height in tiles
+     * @param tileIds  the tile IDs, row by row
      * @throws IOException if a file cannot be read
      */
     public static void loadMap(@NotNull WorldRenderer renderer, @NotNull CascStorage storage,

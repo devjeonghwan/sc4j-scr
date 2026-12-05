@@ -43,8 +43,8 @@ public final class ClientReplayScenario {
     /**
      * Lists the completed units of an owner and a type that have a sprite, in pool order.
      *
-     * @param game               the game
-     * @param owner              the owning player
+     * @param game       the game
+     * @param owner      the owning player
      * @param unitTypeId the unit type
      * @return the units
      */

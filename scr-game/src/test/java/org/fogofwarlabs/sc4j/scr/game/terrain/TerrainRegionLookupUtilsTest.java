@@ -248,8 +248,8 @@ final class TerrainRegionLookupUtilsTest {
                 int column = tileIndex % REMAP_MAP_DIMENSION;
                 int id = (tileIndex * 5 + caseIndex) & TILESET_ID_MASK;
 
-                tileIds[tileIndex] = id;
-                tileFlags[tileIndex]       = (tileIndex + caseIndex) % 3 != 0 ? MapTileFlags.PARTIALLY_WALKABLE : 0;
+                tileIds[tileIndex]   = id;
+                tileFlags[tileIndex] = (tileIndex + caseIndex) % 3 != 0 ? MapTileFlags.PARTIALLY_WALKABLE : 0;
 
                 if (tileFlags[tileIndex] != 0) {
                     expectedCount++;

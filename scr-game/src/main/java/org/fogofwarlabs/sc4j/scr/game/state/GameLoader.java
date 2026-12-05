@@ -83,11 +83,11 @@ public final class GameLoader {
             this.sectionHeaderOffset = sectionHeaderOffset;
             this.recordOffset        = recordOffset;
 
-            this.typeId = typeId;
-            this.owner          = owner;
-            this.horizontal     = horizontal;
-            this.vertical       = vertical;
-            this.flags          = flags;
+            this.typeId     = typeId;
+            this.owner      = owner;
+            this.horizontal = horizontal;
+            this.vertical   = vertical;
+            this.flags      = flags;
         }
 
         /**

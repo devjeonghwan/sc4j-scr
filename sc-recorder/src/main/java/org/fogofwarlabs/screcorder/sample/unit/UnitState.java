@@ -68,33 +68,33 @@ public final class UnitState {
     /**
      * Creates a {@link UnitState} instance.
      *
-     * @param id            the ID value
-     * @param generation            the generation value
-     * @param type                  the type value
-     * @param owner                 the owner value
-     * @param positionX             the position x value
-     * @param positionY             the position y value
-     * @param exactPositionX        the exact position x value
-     * @param exactPositionY        the exact position y value
-     * @param hitPoints             the hit points value
-     * @param shields               the shields value
-     * @param energy                the energy value
-     * @param order                 the order value
-     * @param orderState            the order state value
-     * @param orderTimer            the order timer value
-     * @param orderTargetId the order target ID value
-     * @param orderTargetX          the order target x value
-     * @param orderTargetY          the order target y value
-     * @param secondaryOrder        the secondary order value
-     * @param movementState         the movement state value
-     * @param movementFlags         the movement flags value
-     * @param heading               the heading value
-     * @param currentSpeed          the current speed value
-     * @param status                the status value
-     * @param unionKind             the union decoding: {@link #UNION_WORDS}, {@link #UNION_UNIT} or {@link #UNION_SPRITE}
-     * @param unionValue            the decoded union value
-     * @param carryingFlags         the carrying flags value
-     * @param remainingBuildTime    the remaining build time value
+     * @param id                 the ID value
+     * @param generation         the generation value
+     * @param type               the type value
+     * @param owner              the owner value
+     * @param positionX          the position x value
+     * @param positionY          the position y value
+     * @param exactPositionX     the exact position x value
+     * @param exactPositionY     the exact position y value
+     * @param hitPoints          the hit points value
+     * @param shields            the shields value
+     * @param energy             the energy value
+     * @param order              the order value
+     * @param orderState         the order state value
+     * @param orderTimer         the order timer value
+     * @param orderTargetId      the order target ID value
+     * @param orderTargetX       the order target x value
+     * @param orderTargetY       the order target y value
+     * @param secondaryOrder     the secondary order value
+     * @param movementState      the movement state value
+     * @param movementFlags      the movement flags value
+     * @param heading            the heading value
+     * @param currentSpeed       the current speed value
+     * @param status             the status value
+     * @param unionKind          the union decoding: {@link #UNION_WORDS}, {@link #UNION_UNIT} or {@link #UNION_SPRITE}
+     * @param unionValue         the decoded union value
+     * @param carryingFlags      the carrying flags value
+     * @param remainingBuildTime the remaining build time value
      */
     public UnitState(int id, int generation, int type, int owner,
                      int positionX, int positionY, int exactPositionX, int exactPositionY,
@@ -105,7 +105,7 @@ public final class UnitState {
                      int movementState, int movementFlags, int heading,
                      int currentSpeed, long status,
                      int unionKind, long unionValue, int carryingFlags, int remainingBuildTime) {
-        this.id = id;
+        this.id         = id;
         this.generation = generation;
         this.type       = type;
         this.owner      = owner;
@@ -124,8 +124,8 @@ public final class UnitState {
         this.orderTimer = orderTimer;
 
         this.orderTargetId = orderTargetId;
-        this.orderTargetX          = orderTargetX;
-        this.orderTargetY          = orderTargetY;
+        this.orderTargetX  = orderTargetX;
+        this.orderTargetY  = orderTargetY;
 
         this.secondaryOrder = secondaryOrder;
 

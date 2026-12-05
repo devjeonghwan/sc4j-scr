@@ -319,7 +319,7 @@ public final class UnitsSampleDefinition extends SampleDefinition<UnitsSample> {
 
                 if (memory.getLong(rowOffset + StarCraftLayout.UNIT_ACTIVE_OFFSET) != 0) {
                     int targetId = resolveUnitId(memory.getLong(rowOffset + StarCraftLayout.UNIT_ORDER_TARGET_ID_OFFSET),
-                                                                 poolAddress, poolSlots);
+                                                 poolAddress, poolSlots);
                     int type = Short.toUnsignedInt(memory.getShort(rowOffset + StarCraftLayout.UNIT_TYPE_OFFSET));
 
                     units.add(new UnitState(rowIndex + 1, Byte.toUnsignedInt(memory.get(rowOffset + StarCraftLayout.UNIT_GENERATION_OFFSET)),

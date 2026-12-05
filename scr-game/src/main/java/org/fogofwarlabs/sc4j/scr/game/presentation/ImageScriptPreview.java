@@ -73,8 +73,8 @@ public final class ImageScriptPreview {
         this.game.getSpriteSystem().initializeSpritePool(SPRITE_CAPACITY);
         this.game.getSpriteSystem().initializeImagePool(IMAGE_CAPACITY);
 
-        this.sprite           = this.game.getSpriteSystem().requireSpritePool().getSprite(0);
-        this.image            = this.game.getSpriteSystem().requireImagePool().getImage(0);
+        this.sprite   = this.game.getSpriteSystem().requireSpritePool().getSprite(0);
+        this.image    = this.game.getSpriteSystem().requireImagePool().getImage(0);
         this.scriptId = gameData.getImageTypes().getIscript(imageIndex);
 
         this.invocationCount = 1;

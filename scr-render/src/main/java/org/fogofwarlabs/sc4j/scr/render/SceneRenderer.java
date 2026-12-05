@@ -269,8 +269,8 @@ public interface SceneRenderer {
      * Draws the visible terrain from the current game tile IDs, including creep edges, with megatile pictures that replace installed ones:
      * {@code 32x32} palette indices, rows from the top, drawn in the classic palette at world size. The default ignores the replacements.
      *
-     * @param tileIds the current row-major tile ID for each tile index of the loaded map extent
-     * @param megatiles       the picture of a megatile index, the same array while it is unchanged, or {@code null} for the installed picture
+     * @param tileIds   the current row-major tile ID for each tile index of the loaded map extent
+     * @param megatiles the picture of a megatile index, the same array while it is unchanged, or {@code null} for the installed picture
      * @throws IOException if a tile ID is outside the installed assets
      */
     default void drawTerrain(@NotNull IntUnaryOperator tileIds, @NotNull IntFunction<byte @Nullable []> megatiles) throws IOException {
@@ -282,7 +282,7 @@ public interface SceneRenderer {
      * the classic pictures of {@link #drawTerrain(IntUnaryOperator, IntFunction)}, and pictures of any size that the HD backend draws instead,
      * stretched over the tile with their alpha over the HD tile. The default draws the classic pictures only.
      *
-     * @param tileIds  the current row-major tile ID for each tile index of the loaded map extent
+     * @param tileIds          the current row-major tile ID for each tile index of the loaded map extent
      * @param megatiles        the classic picture of a megatile index, the same array while it is unchanged, or {@code null} for the installed one
      * @param megatilePictures the picture of a megatile index, the same instance while it is unchanged, or {@code null} for none
      * @throws IOException if a tile ID is outside the installed assets
@@ -296,12 +296,12 @@ public interface SceneRenderer {
      * Draws HD foliage, placed once per map from the game seed with its own generator and animated by the game frame; presentation only. The default
      * draws nothing: the classic graphics have no foliage.
      *
-     * @param map             the loaded map; another object places the foliage again
-     * @param gameSeed        the game seed
-     * @param gameFrame       the current game frame
-     * @param tileIds the current row-major tile ID for each tile index of the loaded map extent
-     * @param resources       the tile footprints of the resource units, four values each (column, row, columns, rows)
-     * @param resourceCount   the number of resources in {@code resources}
+     * @param map           the loaded map; another object places the foliage again
+     * @param gameSeed      the game seed
+     * @param gameFrame     the current game frame
+     * @param tileIds       the current row-major tile ID for each tile index of the loaded map extent
+     * @param resources     the tile footprints of the resource units, four values each (column, row, columns, rows)
+     * @param resourceCount the number of resources in {@code resources}
      * @throws IOException if the foliage assets are malformed
      */
     default void drawFoliage(@NotNull Object map,

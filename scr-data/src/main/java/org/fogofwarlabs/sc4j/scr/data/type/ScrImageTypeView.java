@@ -323,7 +323,7 @@ public final class ScrImageTypeView {
      * Returns the images.tbl string of an overlay offset table selected by its LO table index.
      *
      * @param imageTypeId the images.dat entry
-     * @param overlayType         the overlay table, {@link #OVERLAY_ATTACK} through {@link #OVERLAY_SHIELD}
+     * @param overlayType the overlay table, {@link #OVERLAY_ATTACK} through {@link #OVERLAY_SHIELD}
      * @return the images.tbl string of the overlay offsets
      * @throws IllegalArgumentException if the overlay table is unknown
      */

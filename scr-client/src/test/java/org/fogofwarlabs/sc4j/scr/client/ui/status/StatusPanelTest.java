@@ -179,8 +179,8 @@ final class StatusPanelTest {
     /**
      * Checks that the updated fixture panel exposes the required control.
      *
-     * @param panel      the updated selection panel
-     * @param id the required control ID
+     * @param panel the updated selection panel
+     * @param id    the required control ID
      * @return the visible control
      */
     private static @NotNull StatusPanel.Control requireControl(@NotNull StatusPanel panel, int id) {

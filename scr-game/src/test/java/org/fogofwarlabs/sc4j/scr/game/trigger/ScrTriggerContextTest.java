@@ -2,13 +2,7 @@ package org.fogofwarlabs.sc4j.scr.game.trigger;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.game.Game;
-import org.fogofwarlabs.sc4j.engine.trigger.Comparison;
-import org.fogofwarlabs.sc4j.engine.trigger.RunningTrigger;
-import org.fogofwarlabs.sc4j.engine.trigger.StandardRunningTrigger;
-import org.fogofwarlabs.sc4j.engine.trigger.Trigger;
-import org.fogofwarlabs.sc4j.engine.trigger.TriggerCondition;
-import org.fogofwarlabs.sc4j.engine.trigger.TriggerContext;
-import org.fogofwarlabs.sc4j.engine.trigger.TriggerTimers;
+import org.fogofwarlabs.sc4j.engine.trigger.*;
 import org.fogofwarlabs.sc4j.engine.trigger.action.SetTimerAction;
 import org.fogofwarlabs.sc4j.engine.trigger.condition.TimerCondition;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;

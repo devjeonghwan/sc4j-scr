@@ -1014,11 +1014,11 @@ public final class WorldRenderer implements AutoCloseable {
         this.releasedSheetPlaces = new HashMap<>();
         this.imageSheet          = null;
 
-        this.assets                = null;
+        this.assets        = null;
         this.loadedTileIds = tileIndex -> this.mapTiles[tileIndex];
-        this.mapTiles              = null;
-        this.mapWidth              = 0;
-        this.mapHeight             = 0;
+        this.mapTiles      = null;
+        this.mapWidth      = 0;
+        this.mapHeight     = 0;
 
         this.batchTexture = 0;
         this.batchIndexed = 0;
@@ -1443,12 +1443,12 @@ public final class WorldRenderer implements AutoCloseable {
      * <p>
      * A failed asset decode leaves no partially rendered map. The caller retains ownership of the provider.
      *
-     * @param resources       the resource provider of the installation, kept open while this map is displayed
-     * @param content         the content definition of the map's game, whose image and unit types the renderer draws
-     * @param tileset         the tileset index
-     * @param width           the map width in terrain tiles
-     * @param height          the map height in terrain tiles
-     * @param tileIds the row-major {@code MTXM} values
+     * @param resources the resource provider of the installation, kept open while this map is displayed
+     * @param content   the content definition of the map's game, whose image and unit types the renderer draws
+     * @param tileset   the tileset index
+     * @param width     the map width in terrain tiles
+     * @param height    the map height in terrain tiles
+     * @param tileIds   the row-major {@code MTXM} values
      * @throws IOException if a required asset or tile reference is invalid
      */
     public void loadMap(@NotNull ScrResourceProvider resources, @NotNull ContentDefinition content,
@@ -1475,8 +1475,8 @@ public final class WorldRenderer implements AutoCloseable {
 
                 if (this.terrainEntries[tileId] == null) {
                     this.terrainEntries[tileId] = this.uploadFrame(loadedAssets.decodeTile(tileId),
-                                                                           TerrainTileset.TILE_SIZE,
-                                                                           TerrainTileset.TILE_SIZE);
+                                                                   TerrainTileset.TILE_SIZE,
+                                                                   TerrainTileset.TILE_SIZE);
                 }
             }
 
@@ -1514,7 +1514,7 @@ public final class WorldRenderer implements AutoCloseable {
                          paletteColors, colorRows.length,
                          SceneRenderer.PLAYER_COLOR_ROWS * RenderAssets.PALETTE_BYTES);
 
-        this.basePaletteRow   = Arrays.copyOf(colorRows, RenderAssets.PALETTE_BYTES);
+        this.basePaletteRow = Arrays.copyOf(colorRows, RenderAssets.PALETTE_BYTES);
         // A new map's palette starts as loaded (a pause of the previous game does not carry over).
         this.paletteGrayscale = false;
 
@@ -1806,8 +1806,8 @@ public final class WorldRenderer implements AutoCloseable {
      * ones. A replaced megatile keeps one atlas entry, whose texels are replaced when the picture array changes. Newly encountered tile IDs
      * are decoded on demand.
      *
-     * @param tileIds the current row-major tile ID for each tile index of the loaded map extent
-     * @param megatiles       the picture of a megatile index ({@code 32x32} palette indices, the same array while it is unchanged), or {@code null} for the installed picture; {@code null} for no replacements
+     * @param tileIds   the current row-major tile ID for each tile index of the loaded map extent
+     * @param megatiles the picture of a megatile index ({@code 32x32} palette indices, the same array while it is unchanged), or {@code null} for the installed picture; {@code null} for no replacements
      * @throws IOException if a newly encountered tile ID is outside the installed assets
      */
     public void drawTerrain(@NotNull IntUnaryOperator tileIds, @Nullable IntFunction<byte @Nullable []> megatiles) throws IOException {
@@ -1834,7 +1834,7 @@ public final class WorldRenderer implements AutoCloseable {
 
                 if (entry == null) {
                     this.flush();
-                    entry                               = this.uploadFrame(this.assets.decodeTile(tileId), TerrainTileset.TILE_SIZE, TerrainTileset.TILE_SIZE);
+                    entry                       = this.uploadFrame(this.assets.decodeTile(tileId), TerrainTileset.TILE_SIZE, TerrainTileset.TILE_SIZE);
                     this.terrainEntries[tileId] = entry;
                 }
 

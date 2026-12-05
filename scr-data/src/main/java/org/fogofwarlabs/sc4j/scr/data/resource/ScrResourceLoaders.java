@@ -11,11 +11,7 @@ import org.fogofwarlabs.sc4j.scr.data.format.image.AnimFile;
 import org.fogofwarlabs.sc4j.scr.data.format.image.DdsFile;
 import org.fogofwarlabs.sc4j.scr.data.format.image.GrpFile;
 import org.fogofwarlabs.sc4j.scr.data.format.text.TblFile;
-import org.fogofwarlabs.sc4j.scr.data.resource.importer.AnimTextureUtils;
-import org.fogofwarlabs.sc4j.scr.data.resource.importer.FontFaceUtils;
-import org.fogofwarlabs.sc4j.scr.data.resource.importer.GrpSheetUtils;
-import org.fogofwarlabs.sc4j.scr.data.resource.importer.PcxSheetUtils;
-import org.fogofwarlabs.sc4j.scr.data.resource.importer.TilesetGraphicsUtils;
+import org.fogofwarlabs.sc4j.scr.data.resource.importer.*;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;

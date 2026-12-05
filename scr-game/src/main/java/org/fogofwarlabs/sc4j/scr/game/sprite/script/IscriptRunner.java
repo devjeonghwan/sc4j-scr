@@ -366,7 +366,7 @@ public final class IscriptRunner implements AnimationInterpreter {
      * @param program          the iscript program of the game
      * @param offsets          the offset map of the program
      * @param library          the iscript library of the game, whose set indices are the iscript header IDs and whose kinds are the animation types
-     * @param target          the image, sprite and unit of the current update, the animated entity of every context
+     * @param target           the image, sprite and unit of the current update, the animated entity of every context
      * @param services         the effect services of the game
      * @param random           the random generator of the game
      * @param instructionLimit the number of instructions one update may run, at least {@code 1}
@@ -461,7 +461,7 @@ public final class IscriptRunner implements AnimationInterpreter {
      * @param budget the budget of this update and of the nested runs its instructions start
      * @return {@code false} if an instruction of this update ended the program, {@code true} otherwise
      * @throws InstructionBudgetExhaustedException if the budget is used up before an instruction
-     * @throws IllegalStateException                if the update reaches the instruction limit or the end of the program, an instruction fails or the update runs instructions on an image the target has not entered
+     * @throws IllegalStateException               if the update reaches the instruction limit or the end of the program, an instruction fails or the update runs instructions on an image the target has not entered
      */
     public boolean update(@NotNull VisualState state, @NotNull Entity image, @NotNull InstructionBudget budget) {
         return this.run(state, image, budget);

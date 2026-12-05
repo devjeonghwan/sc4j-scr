@@ -164,7 +164,7 @@ public final class PortraitTypeTable {
      * Returns the weight of an idle clip.
      *
      * @param portraitId the portdata.dat entry
-     * @param clip               the idle clip, from {@code 0} below {@link #IDLE_CLIP_COUNT}
+     * @param clip       the idle clip, from {@code 0} below {@link #IDLE_CLIP_COUNT}
      * @return the weight of the clip
      * @throws IllegalArgumentException if the clip is out of range
      */

@@ -406,8 +406,8 @@ public final class ReplayCommandExecutor implements ReplayCommandHandler {
         }
 
         org.fogofwarlabs.sc4j.scr.game.player.@Nullable Player record = senderSlot >= 0 && senderSlot < PlayerTable.PLAYABLE_PLAYER_SLOTS
-                                                                         ? game.getPlayerTable().getPlayer(senderSlot)
-                                                                         : null;
+                                                                        ? game.getPlayerTable().getPlayer(senderSlot)
+                                                                        : null;
         Player player = game.getEngineGame().getPlayer(record == null ? PlayerTable.NEUTRAL_PLAYER_ID : senderSlot);
         int commandPlayer = record == null ? senderSlot : record.getCommandPlayerIndex();
 

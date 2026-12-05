@@ -395,10 +395,10 @@ final class HotkeyPanelModel {
         private final int icon;
 
         private Action(int id, int column, int row, int icon) {
-            this.id = id;
-            this.column     = column;
-            this.row        = row;
-            this.icon       = icon;
+            this.id     = id;
+            this.column = column;
+            this.row    = row;
+            this.icon   = icon;
         }
 
         /**

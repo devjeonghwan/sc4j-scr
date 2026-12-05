@@ -256,8 +256,8 @@ public final class StatText {
      * override that differs from the installed string, or a committed string that differs from the installed table
      * ({@link ScrGameView#isStatTextChanged}). The hotkey and the type byte of a button string stay as they are.
      *
-     * @param view       the game view whose overrides and committed table apply, or {@code null} outside a game
-     * @param id the one-based string ID
+     * @param view the game view whose overrides and committed table apply, or {@code null} outside a game
+     * @param id   the one-based string ID
      * @return the string
      */
     public @NotNull String getString(@Nullable ScrGameView view, int id) {

@@ -46,8 +46,8 @@ public final class IscriptMotionPrediction {
     public IscriptMotionPrediction() {
         this.interpreter = new IscriptModeOneInterpreter();
 
-        this.scriptId = 0;
-        this.animation        = 0;
+        this.scriptId  = 0;
+        this.animation = 0;
     }
 
     /**
@@ -76,8 +76,8 @@ public final class IscriptMotionPrediction {
 
         IscriptModeOneInterpreter interpreter = this.interpreter;
 
-        this.scriptId = image.getScriptId();
-        this.animation        = image.getAnimationType();
+        this.scriptId  = image.getScriptId();
+        this.animation = image.getAnimationType();
         interpreter.start(image.getProgramCounter(), image.getReturnAddress(), image.getWait(), instructionLimit);
 
         IscriptFile script = game.requireGameData().getIscript();
@@ -170,8 +170,8 @@ public final class IscriptMotionPrediction {
      * @throws IOException if the snapshot ends early
      */
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
-        this.scriptId = reader.readInt();
-        this.animation        = reader.readInt();
+        this.scriptId  = reader.readInt();
+        this.animation = reader.readInt();
         this.interpreter.readSnapshot(reader);
     }
 

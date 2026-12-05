@@ -1,11 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.trigger.RunningTrigger;
-import org.fogofwarlabs.sc4j.engine.trigger.TriggerAction;
-import org.fogofwarlabs.sc4j.engine.trigger.TriggerCondition;
-import org.fogofwarlabs.sc4j.engine.trigger.TriggerContext;
-import org.fogofwarlabs.sc4j.engine.trigger.TriggerRecords;
+import org.fogofwarlabs.sc4j.engine.trigger.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 

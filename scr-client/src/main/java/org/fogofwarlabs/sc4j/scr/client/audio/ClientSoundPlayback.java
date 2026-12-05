@@ -116,12 +116,12 @@ public final class ClientSoundPlayback implements AutoCloseable {
         /**
          * Called for one played event.
          *
-         * @param soundId the sfxdata sound
-         * @param sourceUnitType  the unit type that speaks the sound, or {@link ScrUnitIds#NONE} for a sound without voice
-         * @param positionX       the horizontal map position of the sound
-         * @param positionY       the vertical map position of the sound
-         * @param volume          the volume after the screen-distance rule, from {@code 0} to {@code 100}
-         * @param available       {@code true} if the sound file resolved and could be read, {@code false} otherwise
+         * @param soundId        the sfxdata sound
+         * @param sourceUnitType the unit type that speaks the sound, or {@link ScrUnitIds#NONE} for a sound without voice
+         * @param positionX      the horizontal map position of the sound
+         * @param positionY      the vertical map position of the sound
+         * @param volume         the volume after the screen-distance rule, from {@code 0} to {@code 100}
+         * @param available      {@code true} if the sound file resolved and could be read, {@code false} otherwise
          */
         void onSound(int soundId, int sourceUnitType, int positionX, int positionY, int volume, boolean available);
     }
@@ -138,16 +138,16 @@ public final class ClientSoundPlayback implements AutoCloseable {
         /**
          * Creates a {@link ScrSoundCue} instance.
          *
-         * @param soundId the sound definition index
-         * @param unitType        the source unit type, or {@code -1}
-         * @param properties      the installed sound property bits
-         * @param priority        the installed channel priority
+         * @param soundId    the sound definition index
+         * @param unitType   the source unit type, or {@code -1}
+         * @param properties the installed sound property bits
+         * @param priority   the installed channel priority
          */
         private ScrSoundCue(int soundId, int unitType, int properties, int priority) {
-            this.soundId = soundId;
-            this.unitType        = unitType;
-            this.properties      = properties;
-            this.priority        = priority;
+            this.soundId    = soundId;
+            this.unitType   = unitType;
+            this.properties = properties;
+            this.priority   = priority;
         }
 
         /**
@@ -201,11 +201,11 @@ public final class ClientSoundPlayback implements AutoCloseable {
     /**
      * Resolves the sound definition's minimum volume against distance outside the viewport ({@link SoundPositioning#getVolume}).
      *
-     * @param sounds          the sound definitions
-     * @param soundId the sfxdata sound
-     * @param horizontal      the horizontal map position of the sound; the position {@code (0, 0)} is a sound without position
-     * @param vertical        the vertical map position of the sound
-     * @param camera          the camera whose game view is the screen
+     * @param sounds     the sound definitions
+     * @param soundId    the sfxdata sound
+     * @param horizontal the horizontal map position of the sound; the position {@code (0, 0)} is a sound without position
+     * @param vertical   the vertical map position of the sound
+     * @param camera     the camera whose game view is the screen
      * @return the volume from {@code 0} to {@code 100}
      */
     private static int getVolume(@NotNull ScrSoundTypeView sounds, int soundId, int horizontal, int vertical, @NotNull ClientCamera camera) {
@@ -355,7 +355,7 @@ public final class ClientSoundPlayback implements AutoCloseable {
     /**
      * Returns the length of a sound from its decoded WAVE or Ogg Vorbis data ({@link #readFileLength}). Never throws.
      *
-     * @param sounds          the sound types
+     * @param sounds  the sound types
      * @param soundId the sfxdata index
      * @return the length in milliseconds, or {@code 0} if unavailable
      */
@@ -444,13 +444,13 @@ public final class ClientSoundPlayback implements AutoCloseable {
      * the silence threshold; while unit speech is muted every game sound plays at a fifth of its volume. Nothing plays while the playback is
      * disabled ({@link #setEnabled}) or after repeated device failures closed the output.
      *
-     * @param gameView        the game view, whose plugins give sound files
-     * @param presentation    the presentation state of the game, whose local interface mutes unit speech
-     * @param camera          the camera used to resolve the position
-     * @param soundId the sound id of the event ({@link ScrSoundValues#getSoundId})
-     * @param sourceUnitType  the unit type that speaks the sound, or {@link ScrUnitIds#NONE} for a sound without voice
-     * @param positionX       the horizontal map position of the sound; the position {@code (0, 0)} is a sound without position
-     * @param positionY       the vertical map position of the sound
+     * @param gameView       the game view, whose plugins give sound files
+     * @param presentation   the presentation state of the game, whose local interface mutes unit speech
+     * @param camera         the camera used to resolve the position
+     * @param soundId        the sound id of the event ({@link ScrSoundValues#getSoundId})
+     * @param sourceUnitType the unit type that speaks the sound, or {@link ScrUnitIds#NONE} for a sound without voice
+     * @param positionX      the horizontal map position of the sound; the position {@code (0, 0)} is a sound without position
+     * @param positionY      the vertical map position of the sound
      * @throws NullPointerException if the game was built without game data
      */
     public void playEvent(@NotNull ScrGameView gameView, @NotNull ScrPresentation presentation, @NotNull ClientCamera camera,
@@ -516,7 +516,7 @@ public final class ClientSoundPlayback implements AutoCloseable {
      * @param output          the open sound effect channels
      * @param sounds          the sound types
      * @param camera          the camera used to resolve the position
-     * @param soundId the sound id of the event
+     * @param soundId         the sound id of the event
      * @param sourceUnitType  the unit type that speaks the sound, or {@link ScrUnitIds#NONE} for a sound without voice
      * @param positionX       the horizontal map position of the sound
      * @param positionY       the vertical map position of the sound
@@ -577,7 +577,7 @@ public final class ClientSoundPlayback implements AutoCloseable {
      *
      * @param file            the WAVE or Ogg Vorbis file
      * @param sounds          the sound definitions
-     * @param soundId the sound id of the event
+     * @param soundId         the sound id of the event
      * @param horizontal      the horizontal map position of the sound
      * @param vertical        the vertical map position of the sound
      * @param camera          the camera used to resolve the position
@@ -606,10 +606,10 @@ public final class ClientSoundPlayback implements AutoCloseable {
     /**
      * Plays an interface sound outside the simulation event queue and reports file or device failures.
      *
-     * @param sounds          the sound types
-     * @param soundId the sound definition index
-     * @param sourceUnitType  the unit type for channel rules, or {@code -1}
-     * @param volume          the volume from {@code 0} to {@code 100}
+     * @param sounds         the sound types
+     * @param soundId        the sound definition index
+     * @param sourceUnitType the unit type for channel rules, or {@code -1}
+     * @param volume         the volume from {@code 0} to {@code 100}
      * @return {@code true} if a channel started, {@code false} otherwise
      */
     public boolean playInterface(@NotNull ScrSoundTypeView sounds, int soundId, int sourceUnitType, int volume) {
@@ -645,7 +645,7 @@ public final class ClientSoundPlayback implements AutoCloseable {
     /**
      * Uploads one installed sound once; it is kept until {@link #invalidate} or {@link #close()}.
      *
-     * @param sounds          the sound types
+     * @param sounds  the sound types
      * @param soundId the sound definition index
      * @throws IOException           if the sound cannot be read or decoded
      * @throws IllegalStateException if the output is closed or the upload fails
@@ -663,12 +663,12 @@ public final class ClientSoundPlayback implements AutoCloseable {
     /**
      * Applies the repeat-interval and volume rules, then plays an uploaded sound under its channel rules ({@link ScrSoundCue}).
      *
-     * @param output          the sound effect channels
-     * @param soundId the uploaded sound definition index
-     * @param unitType        the source unit type, or {@code -1}
-     * @param properties      the installed sound property bits
-     * @param priority        the installed channel priority
-     * @param volume          the screen-distance volume from {@code 0} to {@code 100}
+     * @param output     the sound effect channels
+     * @param soundId    the uploaded sound definition index
+     * @param unitType   the source unit type, or {@code -1}
+     * @param properties the installed sound property bits
+     * @param priority   the installed channel priority
+     * @param volume     the screen-distance volume from {@code 0} to {@code 100}
      * @return {@code true} if a channel started, {@code false} otherwise
      * @throws IllegalStateException if the output is closed, the sound samples are not uploaded or a device operation fails
      */

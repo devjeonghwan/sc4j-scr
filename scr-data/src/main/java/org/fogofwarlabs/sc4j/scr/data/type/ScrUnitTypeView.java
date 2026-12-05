@@ -1533,7 +1533,7 @@ public final class ScrUnitTypeView {
      * saved game does not hold it.
      *
      * @param unitTypeId the units.dat entry, a native or an added unit type
-     * @param sightless          {@code true} to mark the type sightless, {@code false} to clear the mark
+     * @param sightless  {@code true} to mark the type sightless, {@code false} to clear the mark
      * @throws IndexOutOfBoundsException if the id is neither a native nor an added unit type
      */
     public void setSightless(int unitTypeId, boolean sightless) {
@@ -1668,9 +1668,9 @@ public final class ScrUnitTypeView {
     /**
      * Reads a column value of an id outside the column: the added column for an added unit type, the overrun reader for every other id.
      *
-     * @param column             the column
+     * @param column     the column
      * @param unitTypeId the unit type id
-     * @param element            the element of the id in the column, outside it
+     * @param element    the element of the id in the column, outside it
      * @return the value
      */
     private int readOutside(@NotNull Column column, int unitTypeId, int element) {
@@ -1682,9 +1682,9 @@ public final class ScrUnitTypeView {
     /**
      * Reads a trait column value of an id outside the trait column: the added trait column for an added unit type, the default for every other id.
      *
-     * @param column             the trait column
-     * @param unitTypeId the unit type id
-     * @param defaultValue       the value of an id that is not an added type
+     * @param column       the trait column
+     * @param unitTypeId   the unit type id
+     * @param defaultValue the value of an id that is not an added type
      * @return the value
      */
     private int readAddedTrait(@NotNull TraitColumn column, int unitTypeId, int defaultValue) {

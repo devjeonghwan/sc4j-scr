@@ -7,8 +7,8 @@ import org.fogofwarlabs.sc4j.engine.math.MutablePoint;
 import org.fogofwarlabs.sc4j.engine.order.MutableOrderTarget;
 import org.fogofwarlabs.sc4j.engine.order.OrderTarget;
 import org.fogofwarlabs.sc4j.engine.production.RallyPoints;
-import org.fogofwarlabs.sc4j.scr.content.ScrOrders;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
+import org.fogofwarlabs.sc4j.scr.content.ScrOrders;
 import org.fogofwarlabs.sc4j.scr.game.order.ScrOrderSystem;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
@@ -217,7 +217,7 @@ public final class ScrRallyPoints implements RallyPoints {
         }
 
         return attached.requireGameData().getUnitTypes().isRallyProducer(Unit.of(producer).getUnitId()) ? ActionVerdict.ALLOWED
-                                                                                                         : ActionVerdict.UNSUPPORTED;
+                                                                                                        : ActionVerdict.UNSUPPORTED;
     }
 
     private @NotNull Game requireGame() {

@@ -92,13 +92,13 @@ public final class LanGameOptions {
     /**
      * Creates a {@link LanGameOptions} instance.
      *
-     * @param typeId    the type id
-     * @param leagueId  the league id
-     * @param subtypeId the sub type id (Top vs Bottom: the number of top slots)
-     * @param subtypeValue      the sub type value
-     * @param options           the eleven option bytes
-     * @param victoryValue      the victory value
-     * @param resourcesValue    the resources value
+     * @param typeId         the type id
+     * @param leagueId       the league id
+     * @param subtypeId      the sub type id (Top vs Bottom: the number of top slots)
+     * @param subtypeValue   the sub type value
+     * @param options        the eleven option bytes
+     * @param victoryValue   the victory value
+     * @param resourcesValue the resources value
      * @throws IllegalArgumentException if there are not eleven option bytes
      */
     public LanGameOptions(int typeId, int leagueId,
@@ -113,8 +113,8 @@ public final class LanGameOptions {
         this.typeId   = typeId;
         this.leagueId = leagueId;
 
-        this.subtypeId = subtypeId;
-        this.subtypeValue      = subtypeValue;
+        this.subtypeId    = subtypeId;
+        this.subtypeValue = subtypeValue;
 
         this.options = options.clone();
 

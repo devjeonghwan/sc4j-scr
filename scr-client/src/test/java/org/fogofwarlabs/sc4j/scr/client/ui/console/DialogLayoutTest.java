@@ -86,7 +86,7 @@ final class DialogLayoutTest {
     void a_placed_control_lies_at_its_place_and_the_others_move_with_the_dialog() {
         DialogLayout placed = createLayout().createPlacedLayout(MOVED_LEFT, MOVED_TOP,
                                                                 id -> id == FIRST ? new int[]{PLACED_FIRST_LEFT, PLACED_FIRST_TOP}
-                                                                                                  : null);
+                                                                                  : null);
 
         Assertions.assertEquals(MOVED_LEFT, placed.getX());
         Assertions.assertEquals(MOVED_TOP, placed.getY());
@@ -102,7 +102,7 @@ final class DialogLayoutTest {
     void the_runtime_state_of_a_placed_dialog_hits_the_controls_at_their_places() {
         DialogLayout placed = createLayout().createPlacedLayout(MOVED_LEFT, MOVED_TOP,
                                                                 id -> id == FIRST ? new int[]{PLACED_FIRST_LEFT, PLACED_FIRST_TOP}
-                                                                                                  : null);
+                                                                                  : null);
         ScrDialog dialog = new ScrDialog(placed.getDefinition());
         ScrControl first = dialog.findControlAt(PLACED_FIRST_LEFT + 1 - placed.getX(), PLACED_FIRST_TOP + 1 - placed.getY());
         ScrControl second = dialog.findControlAt(MOVED_LEFT + SECOND_LEFT + 1 - placed.getX(), MOVED_TOP + CONTROL_TOP + 1 - placed.getY());

@@ -1143,15 +1143,15 @@ public final class LanLobby {
      * A pending flag that the choice set stays set, for a refused player too, until a slot change {@code 0x3e} of the slot
      * executes; the host's own placement leaves the lobby with every flag clear.
      *
-     * @param options          the game options
-     * @param records          the twelve lobby records, updated in place
-     * @param pendingSlots     the twelve pending slot flags, updated in place
-     * @param savedSlots       the twelve per-slot saved slots of a saved game, updated in place, or {@code null} for a new game
-     * @param savedRaces       the saved game's lobby races by saved lobby slot, or {@code null} for a new game
-     * @param playerId the player's provider ID
-     * @param name             the player's name
-     * @param lobbySlot        the player's saved lobby slot {@code 0..7} (joined-game command byte {@code 1}), unused in a new game
-     * @param recordSlot       the player's saved record slot {@code 0..7} (joined-game command byte {@code 2}), unused in a new game
+     * @param options      the game options
+     * @param records      the twelve lobby records, updated in place
+     * @param pendingSlots the twelve pending slot flags, updated in place
+     * @param savedSlots   the twelve per-slot saved slots of a saved game, updated in place, or {@code null} for a new game
+     * @param savedRaces   the saved game's lobby races by saved lobby slot, or {@code null} for a new game
+     * @param playerId     the player's provider ID
+     * @param name         the player's name
+     * @param lobbySlot    the player's saved lobby slot {@code 0..7} (joined-game command byte {@code 1}), unused in a new game
+     * @param recordSlot   the player's saved record slot {@code 0..7} (joined-game command byte {@code 2}), unused in a new game
      * @return the record index the player took, or {@code -1} when no slot is free (refusal {@code 2})
      */
     static int placePlayer(@NotNull LanGameOptions options,
@@ -2507,7 +2507,7 @@ public final class LanLobby {
             throw Exceptions.newIllegalStateException("The ready room follows the game start.");
         }
 
-        this.briefing    = BRIEFING_RUNNING;
+        this.briefing = BRIEFING_RUNNING;
         Arrays.fill(this.briefingReady, false);
         this.readyQueued = false;
 

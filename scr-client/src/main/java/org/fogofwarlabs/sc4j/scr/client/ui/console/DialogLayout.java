@@ -47,14 +47,14 @@ public final class DialogLayout {
                         int width, int height,
                         @NotNull Set<String> flags,
                         @NotNull String content) {
-            this.type       = type;
-            this.id = id;
-            this.x          = x;
-            this.y          = y;
-            this.width      = width;
-            this.height     = height;
-            this.flags      = flags;
-            this.content    = content;
+            this.type    = type;
+            this.id      = id;
+            this.x       = x;
+            this.y       = y;
+            this.width   = width;
+            this.height  = height;
+            this.flags   = flags;
+            this.content = content;
         }
 
         /**

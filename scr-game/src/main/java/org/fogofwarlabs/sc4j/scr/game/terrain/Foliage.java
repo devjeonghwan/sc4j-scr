@@ -195,7 +195,7 @@ public final class Foliage {
         this.frameWidths      = null;
         this.frameHeights     = null;
 
-        this.ids      = new short[CELL_COUNT];
+        this.ids              = new short[CELL_COUNT];
         this.anchors          = new short[CELL_COUNT];
         this.flags            = new short[CELL_COUNT];
         this.gridWidth        = 0;
@@ -433,8 +433,8 @@ public final class Foliage {
             int definitionIndex = candidates[this.nextBounded(candidateCount)];
             FoliageDefinition definition = this.definitions[definitionIndex];
 
-            this.ids[tileIndex] = (short) definitionIndex;
-            this.anchors[tileIndex]     = (short) tileIndex;
+            this.ids[tileIndex]     = (short) definitionIndex;
+            this.anchors[tileIndex] = (short) tileIndex;
 
             float scale = (definition.getMaximumScale() - definition.getMinimumScale()) * this.nextUniform() + definition.getMinimumScale();
 
@@ -628,9 +628,9 @@ public final class Foliage {
             this.savedRenderState = new byte[CELL_COUNT * SAVED_RENDER_STATE_SIZE];
         }
 
-        this.ids[cell] = record.getShort(SAVED_ID);
-        this.anchors[cell]     = record.getShort(SAVED_ANCHOR);
-        this.flags[cell]       = record.getShort(SAVED_FLAGS);
+        this.ids[cell]     = record.getShort(SAVED_ID);
+        this.anchors[cell] = record.getShort(SAVED_ANCHOR);
+        this.flags[cell]   = record.getShort(SAVED_FLAGS);
 
         record.get(SAVED_RENDER_STATE, this.savedRenderState, cell * SAVED_RENDER_STATE_SIZE, SAVED_RENDER_STATE_SIZE);
     }

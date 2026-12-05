@@ -240,7 +240,7 @@ public final class GameAccelerators {
         private Entry(int virtualKey, int modifiers, int id, boolean repeatable) {
             this.virtualKey = virtualKey;
             this.modifiers  = modifiers;
-            this.id = id;
+            this.id         = id;
             this.repeatable = repeatable;
         }
 
@@ -421,8 +421,8 @@ public final class GameAccelerators {
     /**
      * Returns the control group digit of a group accelerator id: the ids of a group range run over the digits {@code 1..9} and then {@code 0}.
      *
-     * @param id the accelerator id
-     * @param base       the first id of its range ({@link #GROUP_ADD}, {@link #GROUP_ASSIGN}, {@link #GROUP_RECALL} or {@link #GROUP_CENTER})
+     * @param id   the accelerator id
+     * @param base the first id of its range ({@link #GROUP_ADD}, {@link #GROUP_ASSIGN}, {@link #GROUP_RECALL} or {@link #GROUP_CENTER})
      * @return the digit {@code 0..9}
      */
     public static int getGroupDigit(int id, int base) {
@@ -430,8 +430,8 @@ public final class GameAccelerators {
     }
 
     /**
-     * @param id the accelerator id
-     * @param base       the first id of a group range
+     * @param id   the accelerator id
+     * @param base the first id of a group range
      * @return {@code true} if the id lies in the group range starting at {@code base}, {@code false} otherwise
      */
     public static boolean isInGroupRange(int id, int base) {

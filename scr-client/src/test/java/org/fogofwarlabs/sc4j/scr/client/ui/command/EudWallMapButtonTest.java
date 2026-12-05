@@ -93,7 +93,7 @@ final class EudWallMapButtonTest {
             this.player   = this.live.getLocalPlayer();
             this.console  = new ConsoleModel(new ScrGameView(this.game), new ScrPresentation(this.game));
             this.world    = new WorldInterface(this.console, new EncodedCommandSink((owner, opcode, payload) -> this.live.submit(opcode, payload)),
-                                              new ReplayCommandExecutor().getCommandTypes(), true, () -> 0L);
+                                               new ReplayCommandExecutor().getCommandTypes(), true, () -> 0L);
 
             this.game.getInterfaceLink().setLocalSelection(this.world);
             this.console.setOwnLocalSelection(this.player);

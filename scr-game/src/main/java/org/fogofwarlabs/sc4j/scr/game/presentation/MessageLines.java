@@ -1165,7 +1165,7 @@ public final class MessageLines implements SnapshotContributor {
     /**
      * Writes a localized status text to the system line, marking missing local inputs unknown.
      *
-     * @param key            the string key, or {@code null} for a numbered text
+     * @param key    the string key, or {@code null} for a numbered text
      * @param textId the 1-based {@code stat_txt} id when {@code key} is {@code null}
      */
     public void writeStatus(@Nullable String key, int textId) {

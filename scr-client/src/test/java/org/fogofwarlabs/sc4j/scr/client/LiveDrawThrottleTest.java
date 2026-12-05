@@ -192,7 +192,7 @@ final class LiveDrawThrottleTest {
 
             this.lastDrawn = now;
             this.drawnFrames++;
-            this.nextPass  = now + this.drawMilliseconds;
+            this.nextPass = now + this.drawMilliseconds;
         }
 
         /**

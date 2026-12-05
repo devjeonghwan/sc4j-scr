@@ -16,12 +16,7 @@ import org.fogofwarlabs.sc4j.scr.data.type.ScrWeaponTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTypeFlags;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.WeaponBehaviors;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrSimulationPlugins;
-import org.fogofwarlabs.sc4j.scr.game.movement.FlingyEntity;
-import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMotion;
-import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMotionProperties;
-import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMotionUtils;
-import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMovementFlags;
-import org.fogofwarlabs.sc4j.scr.game.movement.StandardFlingyMotionStep;
+import org.fogofwarlabs.sc4j.scr.game.movement.*;
 import org.fogofwarlabs.sc4j.scr.game.save.SaveReferences;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpritePool;
@@ -556,7 +551,7 @@ public final class ProjectilePhase {
         public void readSaveRecord(int index, @NotNull ByteBuffer record, @NotNull ScrWeaponTypeView weapons, @NotNull SaveReferences references) {
             Bullet bullet = this.getBullet(index);
 
-            bullet.sprite     = references.decodeSprite(record.getInt(BULLET_SPRITE));
+            bullet.sprite = references.decodeSprite(record.getInt(BULLET_SPRITE));
             bullet.setMovementDestinationX(record.getShort(BULLET_MOVE_TARGET_X));
             bullet.setMovementDestinationY(record.getShort(BULLET_MOVE_TARGET_Y));
             bullet.setMovementWaypointX(record.getShort(BULLET_WAYPOINT_X));

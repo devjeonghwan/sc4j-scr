@@ -1,18 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client.configuration;
 
 import org.fogofwarlabs.sc4j.base.log.LogLevel;
-import org.fogofwarlabs.sc4j.manifest.settings.BooleanSetting;
-import org.fogofwarlabs.sc4j.manifest.settings.ChoiceSetting;
-import org.fogofwarlabs.sc4j.manifest.settings.DecimalPair;
-import org.fogofwarlabs.sc4j.manifest.settings.DecimalPairSetting;
-import org.fogofwarlabs.sc4j.manifest.settings.DecimalSetting;
-import org.fogofwarlabs.sc4j.manifest.settings.EnumSetting;
-import org.fogofwarlabs.sc4j.manifest.settings.IntegerPair;
-import org.fogofwarlabs.sc4j.manifest.settings.IntegerSetting;
-import org.fogofwarlabs.sc4j.manifest.settings.ListSetting;
-import org.fogofwarlabs.sc4j.manifest.settings.PairSetting;
-import org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema;
-import org.fogofwarlabs.sc4j.manifest.settings.StringSetting;
+import org.fogofwarlabs.sc4j.manifest.settings.*;
 import org.fogofwarlabs.sc4j.manifest.text.LocalizedText;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.SoundPathResolver;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
@@ -80,7 +69,7 @@ public final class ScrLaunchOptions {
     public static final @NotNull StringSetting LOCALE = text("locale", "Language", LOCALE_PATTERN);
     static final @NotNull StringSetting SCREENSHOT = text("screenshot", "Screenshot file", PATH_PATTERN);
     static final @NotNull EnumSetting<LogLevel> LOG_LEVEL = new EnumSetting<>("log-level", label("Log level"), null, false, null, null,
-                                                                             LogLevel.class);
+                                                                              LogLevel.class);
 
     static final @NotNull IntegerSetting PREVIEW_STEPS = number("preview-steps", "Preview steps", 0, MAXIMUM_PREVIEW_STEPS);
     static final @NotNull IntegerSetting FOCUS_UNIT = number("focus-unit", "Focused CHK unit", 0, null);

@@ -1,7 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.cursor;
 
 import org.fogofwarlabs.sc4j.engine.client.host.SystemPointerSpeed;
-import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**

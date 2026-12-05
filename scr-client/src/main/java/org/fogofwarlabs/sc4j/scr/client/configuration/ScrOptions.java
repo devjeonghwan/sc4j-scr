@@ -1,15 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client.configuration;
 
 import org.fogofwarlabs.sc4j.base.log.LogLevel;
-import org.fogofwarlabs.sc4j.manifest.settings.BooleanSetting;
-import org.fogofwarlabs.sc4j.manifest.settings.ChoiceSetting;
-import org.fogofwarlabs.sc4j.manifest.settings.EnumSetting;
-import org.fogofwarlabs.sc4j.manifest.settings.IntegerSetting;
-import org.fogofwarlabs.sc4j.manifest.settings.KeyBindingSetting;
-import org.fogofwarlabs.sc4j.manifest.settings.KeyBindings;
-import org.fogofwarlabs.sc4j.manifest.settings.SettingKey;
-import org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema;
-import org.fogofwarlabs.sc4j.manifest.settings.StringSetting;
+import org.fogofwarlabs.sc4j.manifest.settings.*;
 import org.fogofwarlabs.sc4j.manifest.text.LocalizedText;
 import org.fogofwarlabs.sc4j.scr.ScrMod;
 import org.fogofwarlabs.sc4j.scr.client.ReplayPlayback;

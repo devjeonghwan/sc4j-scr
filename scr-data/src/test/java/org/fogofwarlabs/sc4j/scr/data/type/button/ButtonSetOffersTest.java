@@ -1,11 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.data.type.button;
 
-import org.fogofwarlabs.sc4j.scr.content.ScrTechIds;
-import org.fogofwarlabs.sc4j.scr.content.ScrTechs;
-import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
-import org.fogofwarlabs.sc4j.scr.content.ScrUnits;
-import org.fogofwarlabs.sc4j.scr.content.ScrUpgradeIds;
-import org.fogofwarlabs.sc4j.scr.content.ScrUpgrades;
+import org.fogofwarlabs.sc4j.scr.content.*;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 

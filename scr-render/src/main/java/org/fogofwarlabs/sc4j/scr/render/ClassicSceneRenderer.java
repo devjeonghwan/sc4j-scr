@@ -181,8 +181,8 @@ public final class ClassicSceneRenderer implements SceneRenderer, AutoCloseable 
      * Draws the visible terrain from the current game tile IDs, including creep edges, with megatile pictures that replace installed ones
      * ({@link WorldRenderer#drawTerrain(IntUnaryOperator, IntFunction)}).
      *
-     * @param tileIds the current row-major tile ID for each tile index of the loaded map extent
-     * @param megatiles       the picture of a megatile index, the same array while it is unchanged, or {@code null} for the installed picture
+     * @param tileIds   the current row-major tile ID for each tile index of the loaded map extent
+     * @param megatiles the picture of a megatile index, the same array while it is unchanged, or {@code null} for the installed picture
      * @throws IOException if a tile ID is outside the installed assets
      */
     @Override

@@ -188,11 +188,11 @@ public final class LanMapTransfer {
         private final @NotNull List<PlayerState> players;
 
         private SharedFile(int id, int size, int checksum, @NotNull Path path) {
-            this.id = id;
-            this.size       = size;
-            this.checksum   = checksum;
-            this.path       = path;
-            this.players    = new ArrayList<>();
+            this.id       = id;
+            this.size     = size;
+            this.checksum = checksum;
+            this.path     = path;
+            this.players  = new ArrayList<>();
         }
 
         /**
@@ -260,11 +260,11 @@ public final class LanMapTransfer {
         private boolean downloading;
 
         private Transfer(int id, int owner, int size, int checksum) {
-            this.id = id;
-            this.owner      = owner;
-            this.size       = size;
-            this.checksum   = checksum;
-            this.name       = "";
+            this.id       = id;
+            this.owner    = owner;
+            this.size     = size;
+            this.checksum = checksum;
+            this.name     = "";
 
             this.flags      = FLAG_READY;
             this.sendOffset = 0;
@@ -425,9 +425,9 @@ public final class LanMapTransfer {
         this.sender      = sender;
         this.chunkSize   = messageSize - CHUNK_HEADER;
 
-        this.sharedFiles    = new ArrayList<>();
-        this.transfers      = new ArrayList<>();
-        this.nextId = 0;
+        this.sharedFiles = new ArrayList<>();
+        this.transfers   = new ArrayList<>();
+        this.nextId      = 0;
 
         this.folders    = new MapFolders(List.of(), null);
         this.downloader = null;

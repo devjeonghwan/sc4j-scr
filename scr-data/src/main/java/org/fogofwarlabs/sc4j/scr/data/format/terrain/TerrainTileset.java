@@ -317,7 +317,7 @@ public final class TerrainTileset {
     /**
      * Reads a VF4 WORD after the CV5 megatile lookup.
      *
-     * @param tileId the normalized map tile WORD
+     * @param tileId         the normalized map tile WORD
      * @param miniatureIndex the miniature index in row-major order from {@code 0..15}
      * @return the unsigned VF4 flag WORD
      * @throws IllegalArgumentException if the lookup references unrepresented terrain memory
@@ -344,9 +344,9 @@ public final class TerrainTileset {
      * <p>
      * The raw megatile WORD is used without masking its high bit.
      *
-     * @param tileId the selected tile WORD
-     * @param positionX      the horizontal pixel DWORD
-     * @param positionY      the vertical pixel DWORD
+     * @param tileId    the selected tile WORD
+     * @param positionX the horizontal pixel DWORD
+     * @param positionY the vertical pixel DWORD
      * @return the VF4 height from {@code 0} through {@code 2}
      * @throws IllegalArgumentException if the lookup references unrepresented terrain memory
      */

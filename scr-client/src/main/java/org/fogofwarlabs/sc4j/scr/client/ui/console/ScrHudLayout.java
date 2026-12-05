@@ -1,10 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.console;
 
-import org.fogofwarlabs.sc4j.engine.client.hud.HudLayer;
-import org.fogofwarlabs.sc4j.engine.client.hud.HudLayout;
-import org.fogofwarlabs.sc4j.engine.client.hud.HudPart;
-import org.fogofwarlabs.sc4j.engine.client.hud.MessageDisplay;
-import org.fogofwarlabs.sc4j.engine.client.hud.ReplayControls;
+import org.fogofwarlabs.sc4j.engine.client.hud.*;
 import org.fogofwarlabs.sc4j.engine.client.ui.Panel;
 import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.CommandCard;
@@ -330,7 +326,7 @@ public final class ScrHudLayout implements HudLayout {
         for (int index = 0; index < dialogs.length; index++) {
             DialogLayout dialog = placeDialog(dialogs[index], PLACED_DIALOGS[index], placement, base.getInterfaceWidth());
 
-            moved |= dialog != dialogs[index];
+                             moved |= dialog != dialogs[index];
             dialogs[index] = dialog;
         }
 

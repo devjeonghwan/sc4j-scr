@@ -313,7 +313,7 @@ final class HdTerrainEffect implements AutoCloseable {
         try {
             ShaderSource source = new ShaderSource(ShaderLanguage.GLSL_330, VERTEX_SHADER, this.heat ? HEAT_SHADER : WATER_SHADER);
 
-            this.program                  = device.createShaderProgram(SHADER_PROGRAM_NAME, source);
+            this.program = device.createShaderProgram(SHADER_PROGRAM_NAME, source);
             this.program.getIntUniform("spriteTex").set(SOURCE_UNIT);
             this.program.getIntUniform("normalTex").set(NORMAL_UNIT);
             this.program.getIntUniform("detailTex").set(DETAIL_UNIT);

@@ -257,7 +257,7 @@ public final class GameSetup {
          * Sets the player of a slot.
          *
          * @param slotId the slot ID
-         * @param player         the player
+         * @param player the player
          * @return this instance for chaining
          */
         public @NotNull Builder setPlayer(int slotId, @NotNull Player player) {

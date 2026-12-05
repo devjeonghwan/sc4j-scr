@@ -8,11 +8,7 @@ import org.fogofwarlabs.sc4j.scr.content.ScrAddedGraphics;
 import org.fogofwarlabs.sc4j.scr.content.ScrAddedImage;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.ImagesDat;
 import org.fogofwarlabs.sc4j.scr.data.format.image.ImageRelations;
-import org.fogofwarlabs.sc4j.scr.data.resource.ScrModGraphics;
-import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceKeys;
-import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
-import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceTypes;
-import org.fogofwarlabs.sc4j.scr.data.resource.ScrSkin;
+import org.fogofwarlabs.sc4j.scr.data.resource.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 

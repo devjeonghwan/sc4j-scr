@@ -322,7 +322,7 @@ public final class ReplayCommandCodecs {
      * Encodes the payload of a command type whose payload is one value ({@link ReplayValueCommand}), in the width of the type's codec.
      *
      * @param typeId the command type byte
-     * @param value          the value; the bytes above the width are dropped
+     * @param value  the value; the bytes above the width are dropped
      * @return the created payload bytes, without the type byte
      * @throws IllegalArgumentException if the payload of the type is not one value
      */
@@ -335,8 +335,8 @@ public final class ReplayCommandCodecs {
     /**
      * Creates the bytes of a whole command: its type byte, then its payload.
      *
-     * @param typeId the command type byte
-     * @param payload        the payload
+     * @param typeId  the command type byte
+     * @param payload the payload
      * @return the created command bytes
      */
     public static byte @NotNull [] prefixType(int typeId, byte @NotNull [] payload) {

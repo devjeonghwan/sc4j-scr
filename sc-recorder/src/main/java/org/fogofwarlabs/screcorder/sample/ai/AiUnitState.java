@@ -26,48 +26,48 @@ public final class AiUnitState {
     /**
      * Creates a {@link AiUnitState} instance.
      *
-     * @param id            the one-based unit pool slot
-     * @param type                  the unsigned unit type
-     * @param owner                 the unsigned unit owner
-     * @param status                the unsigned unit status bits
-     * @param autoTargetId  the logical auto-target slot, or {@code 0}
-     * @param recordAddress         the AI record address as an offset from the executable image base, or {@code 0}
-     * @param kind                  the unsigned AI record kind, or {@code -1} without a record
-     * @param kindWord              the unsigned word read for AI record kind {@code 4}, or {@code -1} when absent
-     * @param airStrength           the unsigned air strength of the unit
-     * @param groundStrength        the unsigned ground strength of the unit
-     * @param order                 the unsigned primary order
-     * @param orderState            the unsigned primary order state
-     * @param orderTargetId the logical order-target slot, or {@code 0}
-     * @param targetX               the signed order target horizontal position
-     * @param targetY               the signed order target vertical position
-     * @param positionX             the unsigned unit horizontal position
-     * @param positionY             the unsigned unit vertical position
-     * @param secondaryOrder        the unsigned secondary order
+     * @param id             the one-based unit pool slot
+     * @param type           the unsigned unit type
+     * @param owner          the unsigned unit owner
+     * @param status         the unsigned unit status bits
+     * @param autoTargetId   the logical auto-target slot, or {@code 0}
+     * @param recordAddress  the AI record address as an offset from the executable image base, or {@code 0}
+     * @param kind           the unsigned AI record kind, or {@code -1} without a record
+     * @param kindWord       the unsigned word read for AI record kind {@code 4}, or {@code -1} when absent
+     * @param airStrength    the unsigned air strength of the unit
+     * @param groundStrength the unsigned ground strength of the unit
+     * @param order          the unsigned primary order
+     * @param orderState     the unsigned primary order state
+     * @param orderTargetId  the logical order-target slot, or {@code 0}
+     * @param targetX        the signed order target horizontal position
+     * @param targetY        the signed order target vertical position
+     * @param positionX      the unsigned unit horizontal position
+     * @param positionY      the unsigned unit vertical position
+     * @param secondaryOrder the unsigned secondary order
      */
     public AiUnitState(int id, int type, int owner, long status,
                        int autoTargetId, long recordAddress, int kind, int kindWord,
                        int airStrength, int groundStrength,
                        int order, int orderState, int orderTargetId, int targetX, int targetY,
                        int positionX, int positionY, int secondaryOrder) {
-        this.id            = id;
-        this.type                  = type;
-        this.owner                 = owner;
-        this.status                = status;
-        this.autoTargetId  = autoTargetId;
-        this.recordAddress         = recordAddress;
-        this.kind                  = kind;
-        this.kindWord              = kindWord;
-        this.airStrength           = airStrength;
-        this.groundStrength        = groundStrength;
-        this.order                 = order;
-        this.orderState            = orderState;
-        this.orderTargetId = orderTargetId;
-        this.targetX               = targetX;
-        this.targetY               = targetY;
-        this.positionX             = positionX;
-        this.positionY             = positionY;
-        this.secondaryOrder        = secondaryOrder;
+        this.id             = id;
+        this.type           = type;
+        this.owner          = owner;
+        this.status         = status;
+        this.autoTargetId   = autoTargetId;
+        this.recordAddress  = recordAddress;
+        this.kind           = kind;
+        this.kindWord       = kindWord;
+        this.airStrength    = airStrength;
+        this.groundStrength = groundStrength;
+        this.order          = order;
+        this.orderState     = orderState;
+        this.orderTargetId  = orderTargetId;
+        this.targetX        = targetX;
+        this.targetY        = targetY;
+        this.positionX      = positionX;
+        this.positionY      = positionY;
+        this.secondaryOrder = secondaryOrder;
     }
 
 

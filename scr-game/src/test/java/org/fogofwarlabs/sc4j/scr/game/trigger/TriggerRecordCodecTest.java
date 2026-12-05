@@ -151,8 +151,8 @@ final class TriggerRecordCodecTest {
 
         bytes.putInt(TriggerRecordCodec.CONDITION_PLAYER_FIELD, TriggerPlayerSelectors.CURRENT_PLAYER);
         bytes.putShort(TriggerRecordCodec.CONDITION_UNIT_FIELD, (short) TriggerUnitGroups.BUILDINGS);
-        source[TriggerRecordCodec.CONDITION_COMPARISON_FIELD]                         = TriggerModifiers.AT_MOST;
-        source[TriggerRecordCodec.CONDITION_TYPE_FIELD]                               = TriggerConditionIds.COMMAND;
+        source[TriggerRecordCodec.CONDITION_COMPARISON_FIELD] = TriggerModifiers.AT_MOST;
+        source[TriggerRecordCodec.CONDITION_TYPE_FIELD]       = TriggerConditionIds.COMMAND;
         bytes.putInt(TriggerRecordCodec.FLAGS_OFFSET, 0x12345600);
         source[TriggerRecordCodec.OWNERS_OFFSET + TriggerPlayerSelectors.ALL_PLAYERS] = 1;
         source[TriggerRecordCodec.ACTION_INDEX_OFFSET]                                = (byte) 171;
@@ -165,7 +165,7 @@ final class TriggerRecordCodecTest {
 
         byte[] expected = source.clone();
 
-        expected[TriggerRecordCodec.FLAGS_OFFSET] |= DISABLED_RUNNING_FLAGS;
+        expected[TriggerRecordCodec.FLAGS_OFFSET] |=       DISABLED_RUNNING_FLAGS;
         expected[TriggerRecordCodec.ACTION_INDEX_OFFSET] = FINISHED_ACTION_INDEX;
 
         Assertions.assertArrayEquals(expected, context.getPlayerRecord(0, 0));

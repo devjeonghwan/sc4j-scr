@@ -12,12 +12,7 @@ import org.fogofwarlabs.sc4j.scr.content.ScrTechIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
-import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandCodec;
-import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandCodecs;
-import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandIds;
-import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayPositionCommand;
-import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayTargetCommand;
-import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayValueCommand;
+import org.fogofwarlabs.sc4j.scr.data.format.replay.*;
 import org.fogofwarlabs.sc4j.scr.game.ability.TwoUnitGameScenario;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTechnology;
 import org.fogofwarlabs.sc4j.scr.game.replay.ScrCommandType;
@@ -151,9 +146,9 @@ final class ScrOrderValidatorTest {
                                                                                      ReplayCommandCodecs.TARGETED_ORDER);
             ScrCommandType<ReplayValueCommand> stopCommandType = createCommandType(ReplayCommandIds.STOP, ReplayCommandCodecs.STOP);
             ScrCommandType<ReplayValueCommand> holdPositionCommandType = createCommandType(ReplayCommandIds.HOLD_POSITION,
-                                                                                            ReplayCommandCodecs.HOLD_POSITION);
+                                                                                           ReplayCommandCodecs.HOLD_POSITION);
             ScrCommandType<ReplayValueCommand> returnCargoCommandType = createCommandType(ReplayCommandIds.RETURN_CARGO,
-                                                                                           ReplayCommandCodecs.RETURN_CARGO);
+                                                                                          ReplayCommandCodecs.RETURN_CARGO);
 
             ActionRequest preview = ActionRequest.of(player).getPreview();
             ActionRequest orderPreview = ActionRequest.ofCommand(player, orderCommandType).getPreview();

@@ -198,7 +198,7 @@ public final class OptionsPopup extends GluePopup {
      * The options Restore to Default keeps as they are.
      */
     private static final @NotNull Set<SettingKey<?>> KEPT_ON_RESTORE = Set.of(ScrOptions.FRAME_RATE_LIMIT_ENABLED, ScrOptions.RENDERER,
-                                                                             ScrOptions.HD_LIGHTING, ScrOptions.AUDIO_SET, ScrMod.LOCALE_KEY);
+                                                                              ScrOptions.HD_LIGHTING, ScrOptions.AUDIO_SET, ScrMod.LOCALE_KEY);
 
     /**
      * The installed text locales offered by Language ({@code bnet119_optionsPanel_language_<code>}).
@@ -639,9 +639,9 @@ public final class OptionsPopup extends GluePopup {
         this.comboBoxes    = new HashMap<>();
         this.boundControls = new HashMap<>();
 
-        this.shownTabs      = EnumSet.noneOf(Tab.class);
-        this.nextId = FIRST_OPTION;
-        this.tab            = Tab.SPEED;
+        this.shownTabs = EnumSet.noneOf(Tab.class);
+        this.nextId    = FIRST_OPTION;
+        this.tab       = Tab.SPEED;
     }
 
     /**

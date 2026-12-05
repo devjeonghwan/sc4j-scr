@@ -110,9 +110,9 @@ final class GameMapTest {
         GameMapScenario.setOverlays(first, overlays);
         GameMapScenario.setOverlays(second, overlays);
 
-        ids[0] = 4;
-        flags[0]       = 5;
-        overlays[0]    = 6;
+        ids[0]      = 4;
+        flags[0]    = 5;
+        overlays[0] = 6;
 
         first.setCreepVariant(0, 1);
         first.occupyTile(0);

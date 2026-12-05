@@ -26,12 +26,7 @@ import org.fogofwarlabs.sc4j.engine.client.game.GameScreen;
 import org.fogofwarlabs.sc4j.engine.client.game.ScreenPointer;
 import org.fogofwarlabs.sc4j.engine.client.host.*;
 import org.fogofwarlabs.sc4j.engine.client.host.DisplayMode;
-import org.fogofwarlabs.sc4j.engine.client.hud.CommandDisplay;
-import org.fogofwarlabs.sc4j.engine.client.hud.HudLayer;
-import org.fogofwarlabs.sc4j.engine.client.hud.HudPart;
-import org.fogofwarlabs.sc4j.engine.client.hud.HudStyles;
-import org.fogofwarlabs.sc4j.engine.client.hud.MinimapDisplay;
-import org.fogofwarlabs.sc4j.engine.client.hud.MinimapPingKind;
+import org.fogofwarlabs.sc4j.engine.client.hud.*;
 import org.fogofwarlabs.sc4j.engine.client.input.*;
 import org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform;
 import org.fogofwarlabs.sc4j.engine.client.platform.GammaControl;
@@ -82,12 +77,8 @@ import org.fogofwarlabs.sc4j.scr.client.loading.ClientDataLoadTask;
 import org.fogofwarlabs.sc4j.scr.client.loading.HdImageSetLoadTask;
 import org.fogofwarlabs.sc4j.scr.client.loading.HdTerrainLoadTask;
 import org.fogofwarlabs.sc4j.scr.client.loading.TextTablesLoadTask;
+import org.fogofwarlabs.sc4j.scr.client.ui.command.*;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.CommandCard;
-import org.fogofwarlabs.sc4j.scr.client.ui.command.CommandCardButtons;
-import org.fogofwarlabs.sc4j.scr.client.ui.command.CommandInput;
-import org.fogofwarlabs.sc4j.scr.client.ui.command.EncodedCommandSink;
-import org.fogofwarlabs.sc4j.scr.client.ui.command.HotkeyPress;
-import org.fogofwarlabs.sc4j.scr.client.ui.command.InterfaceSelection;
 import org.fogofwarlabs.sc4j.scr.client.ui.console.*;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.*;
 import org.fogofwarlabs.sc4j.scr.client.ui.input.*;
@@ -136,8 +127,8 @@ import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteImage;
 import org.fogofwarlabs.sc4j.scr.game.state.GameEnd;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
-import org.fogofwarlabs.sc4j.scr.game.trigger.TransmissionPortraitTimer;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
+import org.fogofwarlabs.sc4j.scr.game.trigger.TransmissionPortraitTimer;
 import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerEvents;
 import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerPlayerResults;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalInterfaceState;
@@ -4788,8 +4779,8 @@ public final class Main {
             for (int index = 0; index < GammaControl.RAMP_SIZE; index++) {
                 short value = (short) GraphicsSettings.getGammaRampValue(gamma, index);
 
-                ramp[index]                                                           = value;
-                ramp[GammaControl.RAMP_SIZE + index]                                  = value;
+                ramp[index]                                                          = value;
+                ramp[GammaControl.RAMP_SIZE + index]                                 = value;
                 ramp[GammaControl.RAMP_SIZE * GAMMA_RAMP_BLUE_CHANNEL_INDEX + index] = value;
             }
 
@@ -6200,7 +6191,7 @@ public final class Main {
             @Override
             public boolean isOverMinimap() {
                 return ConsoleView.isInsideMinimap(Main.this.requireConsoleView().getMinimapGeometry(Main.this.pointerHorizontal,
-                                                                                                    Main.this.pointerVertical));
+                                                                                                     Main.this.pointerVertical));
             }
         });
     }

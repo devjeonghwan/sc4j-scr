@@ -453,7 +453,7 @@ public final class CreepField {
     /**
      * Sets the visible terrain graphics ID of a graphics-cache entry.
      *
-     * @param tileIndex          the row-major cache position
+     * @param tileIndex  the row-major cache position
      * @param megatileId the visible terrain graphics ID
      */
     public void updateGraphicsCache(int tileIndex, int megatileId) {
@@ -1074,9 +1074,9 @@ public final class CreepField {
                 }
             }
 
-            this.edges[neighborIndex]        = EDGE_IDS[neighborMask & BYTE_MASK];
+            this.edges[neighborIndex]                                             = EDGE_IDS[neighborMask & BYTE_MASK];
             this.graphicsCache[neighborIndex] |= GRAPHICS_REFRESH_FLAG;
-            this.graphicsInvalidationPending = true;
+                                                 this.graphicsInvalidationPending = true;
         }
     }
 

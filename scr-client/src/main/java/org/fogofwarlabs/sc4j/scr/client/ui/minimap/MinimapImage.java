@@ -312,12 +312,12 @@ public final class MinimapImage {
      * <p>
      * A preview needs a longer map side of {@code 64}, {@code 96}, {@code 128}, {@code 192} or {@code 256} tiles.
      *
-     * @param mapWidth        the map width in tiles
-     * @param mapHeight       the map height in tiles
-     * @param tileIds the raw MTXM words, row-major, {@code mapWidth * mapHeight} of them
-     * @param units           the preview units of the map-list reader
-     * @param unitTypes       {@code units.dat}, for the placement boxes
-     * @param assets          the interface assets of the map's tileset
+     * @param mapWidth  the map width in tiles
+     * @param mapHeight the map height in tiles
+     * @param tileIds   the raw MTXM words, row-major, {@code mapWidth * mapHeight} of them
+     * @param units     the preview units of the map-list reader
+     * @param unitTypes {@code units.dat}, for the placement boxes
+     * @param assets    the interface assets of the map's tileset
      * @return the created {@link MinimapImage} instance, or {@code null} for an unsupported map size
      */
     public static @Nullable MinimapImage buildPreview(int mapWidth, int mapHeight,

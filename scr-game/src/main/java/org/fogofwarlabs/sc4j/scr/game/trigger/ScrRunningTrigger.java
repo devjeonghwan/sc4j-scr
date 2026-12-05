@@ -6,12 +6,7 @@ import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
-import org.fogofwarlabs.sc4j.engine.trigger.RunningTrigger;
-import org.fogofwarlabs.sc4j.engine.trigger.Trigger;
-import org.fogofwarlabs.sc4j.engine.trigger.TriggerAction;
-import org.fogofwarlabs.sc4j.engine.trigger.TriggerCondition;
-import org.fogofwarlabs.sc4j.engine.trigger.TriggerRecords;
-import org.fogofwarlabs.sc4j.engine.trigger.TriggerWait;
+import org.fogofwarlabs.sc4j.engine.trigger.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 

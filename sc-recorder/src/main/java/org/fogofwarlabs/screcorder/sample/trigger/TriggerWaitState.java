@@ -12,13 +12,13 @@ public final class TriggerWaitState {
      * Creates a {@link TriggerWaitState} instance.
      *
      * @param playerId the player slot
-     * @param waiting          the unsigned waiting byte
-     * @param timer            the unsigned wait timer
+     * @param waiting  the unsigned waiting byte
+     * @param timer    the unsigned wait timer
      */
     public TriggerWaitState(int playerId, int waiting, long timer) {
         this.playerId = playerId;
-        this.waiting          = waiting;
-        this.timer            = timer;
+        this.waiting  = waiting;
+        this.timer    = timer;
     }
 
 

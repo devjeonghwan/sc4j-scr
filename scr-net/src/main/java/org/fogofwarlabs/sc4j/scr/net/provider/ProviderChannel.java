@@ -336,9 +336,9 @@ public final class ProviderChannel {
      * An empty command buffer becomes opcode {@code 05}, before packet encoding. No issuer byte is prepended. The caller remains responsible
      * for provider submission and local turn insertion.
      *
-     * @param acknowledgement  the already-established shared unsigned 16-bit acknowledgement
-     * @param senderId the local unsigned 8-bit provider sender ID
-     * @param commands         the complete command buffer without a replay issuer prefix
+     * @param acknowledgement the already-established shared unsigned 16-bit acknowledgement
+     * @param senderId        the local unsigned 8-bit provider sender ID
+     * @param commands        the complete command buffer without a replay issuer prefix
      * @return the created {@link ProviderPacket} instance
      * @throws IllegalArgumentException if the fields or command length exceed the codec's bounds
      */

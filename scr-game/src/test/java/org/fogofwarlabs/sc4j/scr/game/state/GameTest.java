@@ -40,13 +40,7 @@ import org.fogofwarlabs.sc4j.scr.game.production.ScrRallyPoints;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
 import org.fogofwarlabs.sc4j.scr.game.resource.ScrHarvestSystem;
 import org.fogofwarlabs.sc4j.scr.game.resource.ScrResourceAreaSystem;
-import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
-import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteEffect;
-import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteEffectPool;
-import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteImage;
-import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteImagePool;
-import org.fogofwarlabs.sc4j.scr.game.sprite.SpritePool;
-import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteSystem;
+import org.fogofwarlabs.sc4j.scr.game.sprite.*;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
 import org.fogofwarlabs.sc4j.scr.game.test.RecordingSimulationPluginSource;
@@ -66,11 +60,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
 /**
  * Tests the SC:R game as the game system of an engine game: the random generator of the setup seed, the frame counter, the tick rate, the frame

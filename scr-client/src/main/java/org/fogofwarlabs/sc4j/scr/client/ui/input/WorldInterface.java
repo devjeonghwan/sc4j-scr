@@ -2,12 +2,7 @@ package org.fogofwarlabs.sc4j.scr.client.ui.input;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.client.camera.ViewJumps;
-import org.fogofwarlabs.sc4j.engine.client.command.CommandAction;
-import org.fogofwarlabs.sc4j.engine.client.command.CommandIssuer;
-import org.fogofwarlabs.sc4j.engine.client.command.CommandTarget;
-import org.fogofwarlabs.sc4j.engine.client.command.ControlGroups;
-import org.fogofwarlabs.sc4j.engine.client.command.OrderedSelection;
-import org.fogofwarlabs.sc4j.engine.client.command.SelectionFilter;
+import org.fogofwarlabs.sc4j.engine.client.command.*;
 import org.fogofwarlabs.sc4j.engine.client.cursor.CursorContext;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.KeyModifier;
@@ -423,8 +418,8 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
         this.viewWidth  = DEFAULT_VIEW_WIDTH;
         this.viewHeight = DEFAULT_VIEW_HEIGHT;
 
-        this.messageId = 0;
-        this.messageTime       = 0;
+        this.messageId   = 0;
+        this.messageTime = 0;
 
         this.input.setInterfaceActions(this::selectLarva);
 
@@ -887,11 +882,11 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
      * Shows an interface message.
      *
      * @param statTextId the one-based {@code stat_txt} id
-     * @param now                the current time in milliseconds
+     * @param now        the current time in milliseconds
      */
     public void showMessage(int statTextId, long now) {
-        this.messageId = statTextId;
-        this.messageTime       = now;
+        this.messageId   = statTextId;
+        this.messageTime = now;
 
         // The status line is written at once, every time.
         this.console.getPresentation().getInterfaceLink().getMessageLines().writeStatus(null, statTextId);

@@ -181,7 +181,7 @@ public final class RenderAssets {
     /**
      * Finds the megatile a terrain tile shows in the CV5 records, excluding bit {@code 15} from the group reference.
      *
-     * @param groups         the CV5 records
+     * @param groups the CV5 records
      * @param tileId the value from the {@code MTXM} section
      * @return the megatile index
      * @throws IOException if the tile group is outside the given records
@@ -200,8 +200,8 @@ public final class RenderAssets {
      * Decodes a terrain tile from the CV5 records and the megatile graphics into {@code 32x32} palette indices, excluding bit {@code 15} from the
      * group reference.
      *
-     * @param groups         the CV5 records
-     * @param tiles          the megatile graphics
+     * @param groups the CV5 records
+     * @param tiles  the megatile graphics
      * @param tileId the value from the {@code MTXM} section
      * @return the row-major pixels
      * @throws IOException if the tile group or the megatile is outside the given records

@@ -45,8 +45,8 @@ public final class StatTextOverrides {
     /**
      * Sets or removes the overridden text of a string.
      *
-     * @param id the one-based string ID
-     * @param text       the text, or {@code null} to show the game's string again
+     * @param id   the one-based string ID
+     * @param text the text, or {@code null} to show the game's string again
      */
     public void set(int id, @Nullable String text) {
         String previous = text == null ? this.texts.remove(id) : this.texts.put(id, text);

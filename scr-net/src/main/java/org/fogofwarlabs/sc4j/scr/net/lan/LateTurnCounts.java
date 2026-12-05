@@ -38,8 +38,8 @@ final class LateTurnCounts {
     /**
      * Records a receive that missed a participant's turn, counting the turn late unless an earlier receive already missed it.
      *
-     * @param id the participant ID
-     * @param turn       the missed turn
+     * @param id   the participant ID
+     * @param turn the missed turn
      */
     void recordMissing(int id, int turn) {
         if (this.lastTurns[id] == turn) {

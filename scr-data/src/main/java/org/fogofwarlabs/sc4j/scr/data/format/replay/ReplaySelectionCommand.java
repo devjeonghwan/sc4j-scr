@@ -71,7 +71,7 @@ public final class ReplaySelectionCommand extends SelectionRequest {
      * Creates a {@link ReplaySelectionCommand} instance from the payload of a selection command, as {@link #parse} does.
      *
      * @param typeId the command type byte
-     * @param input          the payload, of which every byte left belongs to the command
+     * @param input  the payload, of which every byte left belongs to the command
      * @return the created {@link ReplaySelectionCommand} instance
      * @throws IOException if the type is unsupported or the payload length does not match its handle count
      */
@@ -84,7 +84,7 @@ public final class ReplaySelectionCommand extends SelectionRequest {
         };
 
         int handleWidthBytes = typeId < ReplayCommandIds.SELECT_121 ? ReplayCommandUtils.LEGACY_HANDLE_WIDTH
-                                                                            : ReplayCommandUtils.HANDLE_WIDTH_121;
+                                                                    : ReplayCommandUtils.HANDLE_WIDTH_121;
         int payloadLength = input.getRemaining();
 
         if (payloadLength == 0) {

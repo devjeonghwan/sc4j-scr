@@ -53,7 +53,7 @@ public final class GameMapScenario {
     /**
      * Sets every overlay ID after validating their extent and range; the overlays are initialized first when the map has none.
      *
-     * @param map             the map receiving the IDs
+     * @param map     the map receiving the IDs
      * @param tileIds the overlay IDs
      * @throws IllegalArgumentException if the requested overlay extent differs from the map or an ID does not fit a WORD
      */

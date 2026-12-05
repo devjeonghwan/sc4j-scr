@@ -85,12 +85,12 @@ public final class ReplayTargetCommand {
     /**
      * Creates a right-click command.
      *
-     * @param x                  the target x coordinate
-     * @param y                  the target y coordinate
-     * @param targetHandle       the target unit handle, {@code 0} for none
-     * @param handleWidthBytes   the handle width of the command type in bytes
-     * @param unitTypeId the unit type of the remembered building under the click
-     * @param queueFlags         the queue flags BYTE
+     * @param x                the target x coordinate
+     * @param y                the target y coordinate
+     * @param targetHandle     the target unit handle, {@code 0} for none
+     * @param handleWidthBytes the handle width of the command type in bytes
+     * @param unitTypeId       the unit type of the remembered building under the click
+     * @param queueFlags       the queue flags BYTE
      * @return the created {@link ReplayTargetCommand} instance
      */
     public static @NotNull ReplayTargetCommand createRightClick(int x, int y,
@@ -102,13 +102,13 @@ public final class ReplayTargetCommand {
     /**
      * Creates a targeted order command.
      *
-     * @param x                  the target x coordinate
-     * @param y                  the target y coordinate
-     * @param targetHandle       the target unit handle, {@code 0} for none
-     * @param handleWidthBytes   the handle width of the command type in bytes
-     * @param unitTypeId the unit type of the remembered building under the click
-     * @param orderId    the order BYTE
-     * @param queueFlags         the queue flags BYTE
+     * @param x                the target x coordinate
+     * @param y                the target y coordinate
+     * @param targetHandle     the target unit handle, {@code 0} for none
+     * @param handleWidthBytes the handle width of the command type in bytes
+     * @param unitTypeId       the unit type of the remembered building under the click
+     * @param orderId          the order BYTE
+     * @param queueFlags       the queue flags BYTE
      * @return the created {@link ReplayTargetCommand} instance
      */
     public static @NotNull ReplayTargetCommand createTargetedOrder(int x, int y,
@@ -122,7 +122,7 @@ public final class ReplayTargetCommand {
      * Creates a {@link ReplayTargetCommand} instance from the payload of a target command, as {@link #parse} does.
      *
      * @param typeId the command type byte
-     * @param input          the payload, of which every byte left belongs to the command
+     * @param input  the payload, of which every byte left belongs to the command
      * @return the created {@link ReplayTargetCommand} instance
      * @throws IOException if the type is unsupported or the payload has an incorrect length
      */
@@ -134,7 +134,7 @@ public final class ReplayTargetCommand {
         };
 
         int handleWidthBytes = typeId < ReplayCommandIds.RIGHT_CLICK_121 ? ReplayCommandUtils.LEGACY_HANDLE_WIDTH
-                                                                                 : ReplayCommandUtils.HANDLE_WIDTH_121;
+                                                                         : ReplayCommandUtils.HANDLE_WIDTH_121;
         boolean targetedOrder = operation == Operation.TARGETED_ORDER;
         int expectedLength = handleWidthBytes + (targetedOrder ? TARGETED_ORDER_FIELDS_SIZE : RIGHT_CLICK_FIELDS_SIZE);
         if (input.getRemaining() != expectedLength) {
@@ -179,7 +179,7 @@ public final class ReplayTargetCommand {
 
         this.unitTypeId = unitTypeId;
         this.orderId    = orderId;
-        this.queueFlags         = queueFlags;
+        this.queueFlags = queueFlags;
     }
 
     /**

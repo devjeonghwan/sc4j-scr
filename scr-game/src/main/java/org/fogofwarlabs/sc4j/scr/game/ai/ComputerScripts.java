@@ -460,10 +460,10 @@ final class ComputerScripts {
     /**
      * Starts a script at a position: the rectangle reaches one pixel around it.
      *
-     * @param id the four-character script ID
-     * @param owner      the script owner
-     * @param positionX  the position x coordinate
-     * @param positionY  the position y coordinate
+     * @param id        the four-character script ID
+     * @param owner     the script owner
+     * @param positionX the position x coordinate
+     * @param positionY the position y coordinate
      * @return {@code true} if a record was started, {@code false} otherwise
      */
     boolean start(int id, int owner, int positionX, int positionY) {
@@ -475,9 +475,9 @@ final class ComputerScripts {
      * and {@code bwscript.bin} directories and takes the free-list head. A {@code null} location of the trigger action gives a
      * zero rectangle and center.
      *
-     * @param id the four-character script ID
-     * @param owner      the script owner
-     * @param location   the location rectangle {@code left, top, right, bottom}, or {@code null}
+     * @param id       the four-character script ID
+     * @param owner    the script owner
+     * @param location the location rectangle {@code left, top, right, bottom}, or {@code null}
      * @return {@code true} if a record was started, {@code false} otherwise
      */
     boolean start(int id, int owner, int @Nullable [] location) {

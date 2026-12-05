@@ -2,12 +2,7 @@ package org.fogofwarlabs.sc4j.scr.client;
 
 import org.fogofwarlabs.sc4j.manifest.settings.EngineSettings;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
-import org.fogofwarlabs.sc4j.scr.client.configuration.ClientLaunchScenario;
-import org.fogofwarlabs.sc4j.scr.client.configuration.ClientOptions;
-import org.fogofwarlabs.sc4j.scr.client.configuration.GraphicsSettings;
-import org.fogofwarlabs.sc4j.scr.client.configuration.InstallLayout;
-import org.fogofwarlabs.sc4j.scr.client.configuration.OptionStore;
-import org.fogofwarlabs.sc4j.scr.client.configuration.ScrOptions;
+import org.fogofwarlabs.sc4j.scr.client.configuration.*;
 import org.fogofwarlabs.sc4j.scr.render.hd.HdRenderAssets;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;

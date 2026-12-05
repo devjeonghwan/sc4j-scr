@@ -329,7 +329,7 @@ public final class HdRenderAssets {
     /**
      * Resolves a tile ID to its VX4 megatile through the tileset CV5 group.
      *
-     * @param groups         the tileset CV5 records
+     * @param groups the tileset CV5 records
      * @param tileId the map tile value
      * @return the megatile index, or {@code -1} when the CV5 group is outside the tileset
      */

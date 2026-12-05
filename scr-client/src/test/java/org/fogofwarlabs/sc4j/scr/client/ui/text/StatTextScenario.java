@@ -15,7 +15,7 @@ public final class StatTextScenario {
      * Encodes the strings {@code 1} through {@code lastId} as a {@code stat_txt} JSON table and parses it.
      *
      * @param lastId the last one-based string id of the table
-     * @param values         the JSON string content of each id, for example {@code ""} for an empty string
+     * @param values the JSON string content of each id, for example {@code ""} for an empty string
      * @return the parsed text table
      * @throws IOException if the encoded table cannot be parsed
      */

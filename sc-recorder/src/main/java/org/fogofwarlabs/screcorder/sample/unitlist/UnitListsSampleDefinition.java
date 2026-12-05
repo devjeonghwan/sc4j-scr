@@ -159,7 +159,7 @@ public final class UnitListsSampleDefinition extends SampleDefinition<UnitListsS
             }
 
             ids[count++] = slotIndex + 1;
-            pointer              = pool.getLong(slotIndex * StarCraftLayout.UNIT_STRIDE + NEXT_OFFSET);
+            pointer      = pool.getLong(slotIndex * StarCraftLayout.UNIT_STRIDE + NEXT_OFFSET);
         }
 
         return Arrays.copyOf(ids, count);

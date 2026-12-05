@@ -103,8 +103,8 @@ public final class CommandInput {
          * Shows an error: the status line text and the race sound (no unit, so no talking portrait and no alert).
          *
          * @param statTextId the one-based {@code stat_txt} id
-         * @param soundName          the sfx name of the Zerg sound
-         * @param race               the race added to the sfx id, {@code 0} Zerg through {@code 2} Protoss
+         * @param soundName  the sfx name of the Zerg sound
+         * @param race       the race added to the sfx id, {@code 0} Zerg through {@code 2} Protoss
          */
         void showError(int statTextId, @NotNull String soundName, int race);
     }
@@ -326,7 +326,7 @@ public final class CommandInput {
      * Activates production-queue, research/upgrade and egg/add-on status controls through command-card actions.
      * Replay input is ignored; queue slots choose their cancellation index and disabled eggs cannot cancel construction.
      *
-     * @param id the status panel control id
+     * @param id         the status panel control id
      * @param statusMode the status view mode
      * @return the effect
      */
@@ -737,7 +737,7 @@ public final class CommandInput {
      * Reports a local placement error with the active unit race and the landing or build error sound.
      *
      * @param statTextId the one-based {@code stat_txt} id
-     * @param land               whether the placement is a landing
+     * @param land       whether the placement is a landing
      * @return {@code true} if a local-player error was reported, {@code false} otherwise
      * @throws NullPointerException if the world was built without game data
      */

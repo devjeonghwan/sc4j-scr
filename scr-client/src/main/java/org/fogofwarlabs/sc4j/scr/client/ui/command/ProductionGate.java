@@ -41,7 +41,7 @@ public final class ProductionGate {
         private final @NotNull String soundName;
 
         Failure(int textId, boolean raceSpecificText, @NotNull String soundName) {
-            this.textId   = textId;
+            this.textId           = textId;
             this.raceSpecificText = raceSpecificText;
             this.soundName        = soundName;
         }

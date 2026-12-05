@@ -400,9 +400,9 @@ public final class UnitRegistry {
      * Callers must supply decoded resource metadata; this method does not load the resource or resolve localized
      * production-event names.
      *
-     * @param recordId the decoded record ID WORD
-     * @param recordType       the decoded record type WORD
-     * @param recordFlags      the decoded record flags DWORD
+     * @param recordId    the decoded record ID WORD
+     * @param recordType  the decoded record type WORD
+     * @param recordFlags the decoded record flags DWORD
      * @throws IllegalStateException    if the owners are not populated or the bus node is already bound
      * @throws IllegalArgumentException if the record does not match bus node {@code 1}
      */

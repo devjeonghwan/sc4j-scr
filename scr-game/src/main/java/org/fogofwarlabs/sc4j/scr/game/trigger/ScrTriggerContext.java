@@ -5,24 +5,13 @@ import org.fogofwarlabs.sc4j.base.collection.FrozenSlotTable;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
-import org.fogofwarlabs.sc4j.engine.trigger.RunningTriggerFactory;
-import org.fogofwarlabs.sc4j.engine.trigger.Trigger;
-import org.fogofwarlabs.sc4j.engine.trigger.TriggerContext;
-import org.fogofwarlabs.sc4j.engine.trigger.TriggerMessages;
-import org.fogofwarlabs.sc4j.engine.trigger.TriggerRegions;
-import org.fogofwarlabs.sc4j.engine.trigger.TriggerTimers;
-import org.fogofwarlabs.sc4j.engine.trigger.TriggerWait;
+import org.fogofwarlabs.sc4j.engine.trigger.*;
 import org.fogofwarlabs.sc4j.scr.game.ai.ComputerPlayerPhase;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.map.MapLocation;
 import org.fogofwarlabs.sc4j.scr.game.map.MapLocations;
 import org.fogofwarlabs.sc4j.scr.game.map.MapStringSection;
-import org.fogofwarlabs.sc4j.scr.game.player.ContextDwordTable;
-import org.fogofwarlabs.sc4j.scr.game.player.Player;
-import org.fogofwarlabs.sc4j.scr.game.player.PlayerRelations;
-import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
-import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
-import org.fogofwarlabs.sc4j.scr.game.player.UnitAccounting;
+import org.fogofwarlabs.sc4j.scr.game.player.*;
 import org.fogofwarlabs.sc4j.scr.game.presentation.MessageLines;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicAddressSpace;
@@ -846,16 +835,16 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         this.walkCaches               = ClassicTriggerWalkUtils.createWalkCaches();
         this.nextScenarioString       = 0;
 
-        this.leaderboardType          = 0;
-        this.leaderboardLocation      = 0;
-        this.leaderboardUnitType      = 0;
-        this.leaderboardGoal          = 0;
-        this.leaderboardString        = 0;
+        this.leaderboardType     = 0;
+        this.leaderboardLocation = 0;
+        this.leaderboardUnitType = 0;
+        this.leaderboardGoal     = 0;
+        this.leaderboardString   = 0;
         // The cached pairs stay zero until the first leaderboard calculation.
         this.leaderboardPlayerIndices = new int[PlayerTable.PLAYABLE_PLAYER_SLOTS];
         this.leaderboardValues        = new int[PlayerTable.PLAYABLE_PLAYER_SLOTS];
         // The leaderboards include computer players.
-        this.leaderboardComputers     = 1;
+        this.leaderboardComputers = 1;
 
         this.centerViewPending = false;
         this.events            = new TriggerEvents();
@@ -2785,7 +2774,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
                 execution.bind(this, player);
 
                 this.playerRecords[player][index] = execution;
-                offset += TriggerRecordCodec.RECORD_SIZE;
+                                                    offset += TriggerRecordCodec.RECORD_SIZE;
             }
         }
     }
@@ -2944,7 +2933,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         this.countdownDisplay  = reader.readInt();
         this.victoryCountdown  = reader.readInt();
 
-        this.playerEvaluationFlags         = reader.readLong();
+        this.playerEvaluationFlags = reader.readLong();
         reader.readBytes(this.fallbackRecord);
         this.preparationFlag               = reader.readInt();
         this.passRunning                   = reader.readBoolean();
@@ -2954,7 +2943,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         this.currentPlayer                 = reader.readInt();
         this.teamLeaders                   = reader.readBoolean() ? reader.readIntArray() : null;
 
-        this.currentPlayerInitialized  = reader.readBoolean();
+        this.currentPlayerInitialized = reader.readBoolean();
         this.readRecordSnapshot(reader);
         this.currentRecordPlayer       = reader.readInt();
         this.currentRecordIndex        = reader.readInt();
@@ -2965,7 +2954,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         this.replayObservation         = reader.readBoolean();
         this.instructionLimit          = reader.readInt();
 
-        this.localPlayer         = reader.readInt();
+        this.localPlayer = reader.readInt();
         reader.readBytes(this.initiallyActive);
         this.decodedSessionState = reader.readInt();
         this.multiplayerSession  = reader.readInt();
@@ -2997,11 +2986,11 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         this.eudFailureAddress  = reader.readInt();
         this.nextScenarioString = reader.readInt();
 
-        this.leaderboardType      = reader.readInt();
-        this.leaderboardLocation  = reader.readInt();
-        this.leaderboardUnitType  = reader.readInt();
-        this.leaderboardGoal      = reader.readInt();
-        this.leaderboardString    = reader.readInt();
+        this.leaderboardType     = reader.readInt();
+        this.leaderboardLocation = reader.readInt();
+        this.leaderboardUnitType = reader.readInt();
+        this.leaderboardGoal     = reader.readInt();
+        this.leaderboardString   = reader.readInt();
         reader.readInts(this.leaderboardPlayerIndices);
         reader.readInts(this.leaderboardValues);
         this.leaderboardComputers = reader.readInt();

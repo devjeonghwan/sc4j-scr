@@ -82,9 +82,9 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
      * offsets and the strings) from the string's start plus a skip up to the next {@code 0} byte, as {@link #getStatTextBytes} reads the
      * committed table.
      *
-     * @param table      the table bytes
-     * @param id the 1-based string ID
-     * @param skip       the bytes to skip from the string's start
+     * @param table the table bytes
+     * @param id    the 1-based string ID
+     * @param skip  the bytes to skip from the string's start
      * @return the bytes, or {@code null} for an ID outside the count
      */
     public static byte @Nullable [] readStatTextBytes(byte @NotNull [] table, int id, int skip) {
@@ -454,8 +454,8 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
      * byte: a button string is read as its hotkey byte, its type byte and the text from the pointer plus two, whatever the
      * type byte is.
      *
-     * @param id the 1-based string ID
-     * @param skip       the bytes to skip from the string's start
+     * @param id   the 1-based string ID
+     * @param skip the bytes to skip from the string's start
      * @return the bytes, or {@code null} while the installed table is in effect or for an ID outside the count
      */
     public byte @Nullable [] getStatTextBytes(int id, int skip) {

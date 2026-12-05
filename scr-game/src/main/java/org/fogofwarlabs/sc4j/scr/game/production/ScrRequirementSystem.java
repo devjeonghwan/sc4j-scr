@@ -516,10 +516,10 @@ public final class ScrRequirementSystem implements RequirementSystem, SnapshotCo
      * at the start of the tests, each ID of the live script gets the position after it, then every entry still {@code 0xFFFF} below the limit
      * becomes {@code 0}. A map that rewrites a script before the first test is therefore indexed by its own layout.
      *
-     * @param column     the game's DAT index column
-     * @param script     the live script
-     * @param id the tested ID
-     * @param limit      the test's ID limit
+     * @param column the game's DAT index column
+     * @param script the live script
+     * @param id     the tested ID
+     * @param limit  the test's ID limit
      * @return the first requirement word of the ID, {@code 0} without an entry
      * @throws UnsupportedOperationException if the script holds an ID past the column
      */
@@ -1236,11 +1236,11 @@ public final class ScrRequirementSystem implements RequirementSystem, SnapshotCo
      * {@code beforeAlternative} are the flags that decide code {@code 8} for a group without a satisfied alternative: an {@code 0xFF02} type the
      * owner has completed clears it, a plain unit type word, {@code 0xFF1E} and {@code 0xFF24} restore the value saved at the last {@code 0xFF01}.
      *
-     * @param id the tested order, technology or upgrade
-     * @param owner      the commanding player
-     * @param unit       the tested unit
-     * @param script     the live script
-     * @param position   the first requirement word
+     * @param id       the tested order, technology or upgrade
+     * @param owner    the commanding player
+     * @param unit     the tested unit
+     * @param script   the live script
+     * @param position the first requirement word
      * @return {@code 0} when the requirement holds, otherwise the failure code
      * @throws UnsupportedOperationException if unit accounting or the player technology or upgrade state is missing, or a script word is unsupported
      * @throws NullPointerException          if the world was built without game data

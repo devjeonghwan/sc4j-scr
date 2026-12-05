@@ -25,7 +25,7 @@ public abstract class SampleDefinition<SampleValue extends Sample> {
     /**
      * Creates a {@link SampleDefinition} instance with immutable identity and payload bounds.
      *
-     * @param id          the positive wire ID
+     * @param id                  the positive wire ID
      * @param name                the command-line sample name
      * @param sampleClass         the concrete sample model class
      * @param maximumPayloadBytes the maximum encoded payload size
@@ -36,7 +36,7 @@ public abstract class SampleDefinition<SampleValue extends Sample> {
             throw Exceptions.newIllegalArgumentException("Invalid sample definition: {0}", name);
         }
 
-        this.id          = id;
+        this.id                  = id;
         this.name                = name;
         this.sampleClass         = sampleClass;
         this.maximumPayloadBytes = maximumPayloadBytes;

@@ -121,7 +121,7 @@ public final class GameMap implements SightGrid {
         /**
          * Called after a write of the game changed a tile's ID.
          *
-         * @param tileIndex          the row-major tile index
+         * @param tileIndex  the row-major tile index
          * @param previousId the tile ID before the write
          * @param id         the tile ID after the write
          */
@@ -154,9 +154,9 @@ public final class GameMap implements SightGrid {
     /**
      * Creates a {@link GameMap} instance without expanded terrain flags.
      *
-     * @param width           the width in tiles
-     * @param height          the height in tiles
-     * @param tileset         the tileset index
+     * @param width   the width in tiles
+     * @param height  the height in tiles
+     * @param tileset the tileset index
      * @param tileIds the tile IDs in row-major order
      */
     public GameMap(int width, int height, int tileset, int @NotNull [] tileIds) {
@@ -168,11 +168,11 @@ public final class GameMap implements SightGrid {
      * <p>
      * Input arrays are copied once. Subsequent occupancy, creep and visibility changes belong to this map.
      *
-     * @param width           the width in tiles
-     * @param height          the height in tiles
-     * @param tileset         the tileset index
-     * @param tileIds the tile IDs in row-major order
-     * @param tileFlags       the expanded terrain flags, or {@code null} when unavailable
+     * @param width     the width in tiles
+     * @param height    the height in tiles
+     * @param tileset   the tileset index
+     * @param tileIds   the tile IDs in row-major order
+     * @param tileFlags the expanded terrain flags, or {@code null} when unavailable
      * @throws IllegalArgumentException if supplied terrain flags do not match the map extent
      */
     public GameMap(int width, int height, int tileset, int @NotNull [] tileIds, int @Nullable [] tileFlags) {
@@ -184,12 +184,12 @@ public final class GameMap implements SightGrid {
         this.height  = height;
         this.tileset = tileset;
 
-        this.tileIds = tileIds.clone();
-        this.tileFlags       = tileFlags == null ? null : tileFlags.clone();
+        this.tileIds   = tileIds.clone();
+        this.tileFlags = tileFlags == null ? null : tileFlags.clone();
 
         this.overlayTileIds = null;
-        this.savedArrays            = null;
-        this.savedDecals            = null;
+        this.savedArrays    = null;
+        this.savedDecals    = null;
 
         this.terrainFlagsListener = null;
         this.tileListener         = null;
@@ -259,8 +259,8 @@ public final class GameMap implements SightGrid {
      * Writes the ID of a tile as the storage of an engine terrain layer writes it: the terrain hears its own writes, so the listener
      * does not ({@link #setTileListener}).
      *
-     * @param tileIndex      the row-major tile index
-     * @param tileId the tile WORD
+     * @param tileIndex the row-major tile index
+     * @param tileId    the tile WORD
      */
     public void setTileId(int tileIndex, int tileId) {
         this.tileIds[tileIndex] = tileId & WORD_MASK;
@@ -811,8 +811,8 @@ public final class GameMap implements SightGrid {
     /**
      * Stores a tile ID read from a saved game's MTXM array.
      *
-     * @param tileIndex      the row-major tile index
-     * @param tileId the tile WORD
+     * @param tileIndex the row-major tile index
+     * @param tileId    the tile WORD
      */
     public void restoreTileId(int tileIndex, int tileId) {
         this.writeTileId(tileIndex, tileId & WORD_MASK);
@@ -852,8 +852,8 @@ public final class GameMap implements SightGrid {
     /**
      * Stores the terrain retained below an overlay, read from a saved game's overlay array.
      *
-     * @param tileIndex      the row-major tile index
-     * @param tileId the retained tile WORD, or {@code 0}
+     * @param tileIndex the row-major tile index
+     * @param tileId    the retained tile WORD, or {@code 0}
      * @throws IllegalStateException if overlays have not been initialized
      */
     public void restoreOverlayTileId(int tileIndex, int tileId) {
@@ -982,7 +982,7 @@ public final class GameMap implements SightGrid {
      * new tile below the creep, which the creep's recession restores.
      *
      * @param tileIndex            the row-major tile index
-     * @param tileId       the new tile WORD
+     * @param tileId               the new tile WORD
      * @param previousTerrainFlags the loaded terrain flags of the previous terrain ({@link #getTerrainTileId})
      * @param terrainFlags         the loaded terrain flags of the new tile ({@link #applyTerrainBorder})
      * @throws IllegalStateException if expanded terrain flags or overlays are unavailable

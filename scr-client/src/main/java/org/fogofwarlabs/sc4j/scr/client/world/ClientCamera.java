@@ -127,7 +127,7 @@ public final class ClientCamera {
         this.mapWidth  = mapWidth;
         this.mapHeight = mapHeight;
         // The engine camera needs a map of at least one pixel.
-        this.camera    = new Camera(new SquareProjection(), Math.max(1, mapWidth), Math.max(1, mapHeight));
+        this.camera = new Camera(new SquareProjection(), Math.max(1, mapWidth), Math.max(1, mapHeight));
 
         this.placed             = false;
         this.horizontalPosition = 0;

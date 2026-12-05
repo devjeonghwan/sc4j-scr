@@ -320,10 +320,10 @@ public final class ProviderSession {
         }
 
         private Event(int type, int playerId, byte @NotNull [] data, @Nullable InetSocketAddress address) {
-            this.type             = type;
+            this.type     = type;
             this.playerId = playerId;
-            this.data             = data;
-            this.address          = address;
+            this.data     = data;
+            this.address  = address;
         }
 
         /**
@@ -645,7 +645,7 @@ public final class ProviderSession {
         this.peers            = new ArrayList<>();
         this.receivedSubtypes = new boolean[SUBTYPE_COUNT];
         this.events           = new ArrayDeque<>();
-        this.localId  = ProviderPeer.UNKNOWN_ID;
+        this.localId          = ProviderPeer.UNKNOWN_ID;
         this.joiningAnyPeer   = false;
 
         this.setLatency(DEFAULT_LATENCY);
@@ -894,9 +894,9 @@ public final class ProviderSession {
             this.gameState |= STATE_FULL;
         }
 
-        this.gameValue       = value;
-        this.gameData        = data.clone();
-        this.localId = 0;
+        this.gameValue = value;
+        this.gameData  = data.clone();
+        this.localId   = 0;
 
         this.self.setId(0);
         this.self.setFlags(0);
@@ -1362,8 +1362,8 @@ public final class ProviderSession {
             }
         }
 
-        this.localId = ProviderPeer.UNKNOWN_ID;
-        this.gameState       = 0;
+        this.localId   = ProviderPeer.UNKNOWN_ID;
+        this.gameState = 0;
     }
 
     /**
@@ -1529,8 +1529,8 @@ public final class ProviderSession {
      * Removes a peer that a join or another player's information at its address replaces. A player of another ID that has not
      * left yet leaves now: event {@link #EVENT_PLAYER_LEFT} with its departure reason, and a host clears the full bit.
      *
-     * @param existing   the replaced peer
-     * @param id the ID of the player that takes the address, {@link ProviderPeer#UNKNOWN_ID} for a joiner
+     * @param existing the replaced peer
+     * @param id       the ID of the player that takes the address, {@link ProviderPeer#UNKNOWN_ID} for a joiner
      */
     private void removeReplacedPeer(@NotNull ProviderPeer existing, int id) {
         this.peers.remove(existing);
@@ -2043,8 +2043,8 @@ public final class ProviderSession {
      * @param payload the game data
      */
     private void receiveGameData(byte @NotNull [] payload) {
-        this.localId = this.self.getId();
-        this.gameData        = payload.clone();
+        this.localId  = this.self.getId();
+        this.gameData = payload.clone();
 
         if (payload.length > 0) {
             this.events.addLast(new Event(EVENT_GAME_DATA, this.localId, payload.clone()));

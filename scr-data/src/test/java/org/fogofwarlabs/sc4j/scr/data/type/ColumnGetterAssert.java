@@ -235,9 +235,9 @@ final class ColumnGetterAssert {
      * ({@link DatTable#readNativeElement(String, int)}) outside it, which the typed tables reach through their {@link ColumnOverrunReader}, and for
      * the unit build-time lookup from type {@code 228} on the requirement index column.
      *
-     * @param table      the parsed table
-     * @param binding    the getter and its column
-     * @param id the id the getter reads
+     * @param table   the parsed table
+     * @param binding the getter and its column
+     * @param id      the id the getter reads
      * @return the value, or the class name of the exception
      */
     private static @NotNull Object readExpectedValue(@NotNull DatTable table, @NotNull Binding binding, int id) {

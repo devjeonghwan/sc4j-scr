@@ -426,7 +426,7 @@ public final class ScrOrderSystem implements OrderSystem, SnapshotContributor {
      */
     @Override
     public @NotNull ActionVerdict issue(@NotNull ActionRequest request, org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit,
-                                       @NotNull OrderType orderType, @NotNull OrderTarget target, boolean queued) {
+                                        @NotNull OrderType orderType, @NotNull OrderTarget target, boolean queued) {
         ActionVerdict verdict = this.checkOrder(request, unit, orderType, target, queued);
 
         if (verdict != ActionVerdict.ALLOWED) {
@@ -483,7 +483,7 @@ public final class ScrOrderSystem implements OrderSystem, SnapshotContributor {
      */
     @Override
     public @NotNull ActionVerdict issue(@NotNull GroupOrder group, org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit,
-                                       @NotNull OrderType orderType) {
+                                        @NotNull OrderType orderType) {
         UnitCommands.CommandState command = group.findState(UnitCommands.CommandState.class);
 
         if (command == null) {

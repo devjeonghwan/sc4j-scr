@@ -138,8 +138,8 @@ final class AddedBuildingMorphTest {
                                                         RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
                                                         RunningGameScenario.INSTRUCTION_LIMIT);
             this.runtime.start(0);
-            this.game    = this.runtime.getGame();
-            this.player  = this.live.getLocalPlayer();
+            this.game   = this.runtime.getGame();
+            this.player = this.live.getLocalPlayer();
 
             Assertions.assertNull(this.runtime.getFailure());
         }

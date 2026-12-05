@@ -287,23 +287,23 @@ public final class LanGameStatistics {
      * Creates a {@link LanGameStatistics} instance. The host name keeps at most {@code 24} and the map name at most
      * {@code 31} UTF-8 bytes, and a carriage return inside a name becomes a line feed.
      *
-     * @param saveGameId the saved game ID, {@code 0} for a new game
-     * @param mapWidth           the map width in tiles
-     * @param mapHeight          the map height in tiles
-     * @param humanPlayers       the human players in the lobby
-     * @param maximumPlayers     the maximum players
-     * @param speed              the game speed, {@code 0}..{@code 6}
-     * @param mapStatus          the map status
-     * @param gameType           the game type ID
-     * @param subtype            the game type's subtype
-     * @param turnRate           the network turns per second
-     * @param tileset            the map's tileset
-     * @param replay             whether the game is a replay
-     * @param hostName           the host's name
-     * @param mapName            the map's scenario name
-     * @param observers          the observers present
-     * @param observerLimit      the observer limit
-     * @param closedSlots        the closed slots
+     * @param saveGameId     the saved game ID, {@code 0} for a new game
+     * @param mapWidth       the map width in tiles
+     * @param mapHeight      the map height in tiles
+     * @param humanPlayers   the human players in the lobby
+     * @param maximumPlayers the maximum players
+     * @param speed          the game speed, {@code 0}..{@code 6}
+     * @param mapStatus      the map status
+     * @param gameType       the game type ID
+     * @param subtype        the game type's subtype
+     * @param turnRate       the network turns per second
+     * @param tileset        the map's tileset
+     * @param replay         whether the game is a replay
+     * @param hostName       the host's name
+     * @param mapName        the map's scenario name
+     * @param observers      the observers present
+     * @param observerLimit  the observer limit
+     * @param closedSlots    the closed slots
      */
     public LanGameStatistics(int saveGameId,
                              int mapWidth, int mapHeight,

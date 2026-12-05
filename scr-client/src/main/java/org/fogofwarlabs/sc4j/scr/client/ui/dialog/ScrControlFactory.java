@@ -1,11 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client.ui.dialog;
 
 import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
-import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
-import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlProperties;
-import org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogBuilder;
-import org.fogofwarlabs.sc4j.engine.client.ui.definition.WidgetFactory;
-import org.fogofwarlabs.sc4j.engine.client.ui.definition.WidgetFactoryRegistry;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.*;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlKinds;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlType;
 import org.jetbrains.annotations.NotNull;

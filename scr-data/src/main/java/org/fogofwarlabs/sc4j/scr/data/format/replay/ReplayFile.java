@@ -682,7 +682,7 @@ public final class ReplayFile {
             if (sectionId == VERSION_BLOCK_TAG || sectionId == FIX_FLAGS_TAG) {
                 Reader sectionReader = new Reader(reader.data, reader.getPosition(), reader.getPosition() + sectionSize);
                 byte[] payload = readFixedSection(sectionReader, sectionId == VERSION_BLOCK_TAG ? ReplayGameVersion.VERSION_BLOCK_SIZE
-                                                                                                        : ReplayGameVersion.FLAGS_SIZE);
+                                                                                                : ReplayGameVersion.FLAGS_SIZE);
 
                 if (sectionId == VERSION_BLOCK_TAG) {
                     block = payload;

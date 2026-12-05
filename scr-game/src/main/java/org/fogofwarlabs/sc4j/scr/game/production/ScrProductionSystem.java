@@ -9,13 +9,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.CapacityKind;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.production.ConstructionSystem;
 import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
-import org.fogofwarlabs.sc4j.scr.content.ScrAddedUnitTypes;
-import org.fogofwarlabs.sc4j.scr.content.ScrCapacityKinds;
-import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
-import org.fogofwarlabs.sc4j.scr.content.ScrResources;
-import org.fogofwarlabs.sc4j.scr.content.ScrTechIds;
-import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
-import org.fogofwarlabs.sc4j.scr.content.ScrUnits;
+import org.fogofwarlabs.sc4j.scr.content.*;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandIds;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.game.order.ScrOrderSystem;
@@ -147,7 +141,7 @@ public final class ScrProductionSystem implements ProductionSystem {
 
         Unit unit = Unit.of(producer);
         int unitType = unit.getBuildQueueUnitType((unit.getBuildQueueIndex() + slot) % Unit.BUILD_QUEUE_SLOTS);
-        int index =unitType >= ScrAddedUnitTypes.FIRST_ID ? ScrAddedUnitTypes.toContentIndex(unitType) : unitType;
+        int index = unitType >= ScrAddedUnitTypes.FIRST_ID ? ScrAddedUnitTypes.toContentIndex(unitType) : unitType;
 
         return this.requireGame().getEngineGame().getContent().getDefinition().getTypes(UnitType.KIND).get(index);
     }
@@ -402,8 +396,8 @@ public final class ScrProductionSystem implements ProductionSystem {
     public @NotNull ActionVerdict cancel(@NotNull ActionRequest request, org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit producer, int slot) {
         return switch (ScrCommandType.findId(request)) {
             case ReplayCommandIds.CANCEL_TRAIN -> this.cancelEntry(request, Unit.of(producer), slot);
-            case ReplayCommandIds.CANCEL_BUILD, ReplayCommandIds.CANCEL_MORPH ->
-                    this.requireGame().getEngineGame().getSystem(ConstructionSystem.KEY).cancelConstruction(request, producer);
+            case ReplayCommandIds.CANCEL_BUILD,
+                 ReplayCommandIds.CANCEL_MORPH -> this.requireGame().getEngineGame().getSystem(ConstructionSystem.KEY).cancelConstruction(request, producer);
             default -> ProductionSystem.super.cancel(request, producer, slot);
         };
     }

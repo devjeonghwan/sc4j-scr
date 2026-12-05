@@ -397,8 +397,8 @@ final class HdLighting implements AutoCloseable {
         this.gbufferTextures = new Texture[GBUFFER_TARGETS];
 
         try {
-            this.blitProgram  = compileProgram(device, BLIT_VERTEX_SHADER, BLIT_SHADER,
-                                               "spriteTex", "effectTex", "emissiveTex", "specularTex", "normalTex", "ao_d_lTex");
+            this.blitProgram = compileProgram(device, BLIT_VERTEX_SHADER, BLIT_SHADER,
+                                              "spriteTex", "effectTex", "emissiveTex", "specularTex", "normalTex", "ao_d_lTex");
             this.blitProgram.getIntUniform("lightBuffer").set(LIGHT_BUFFER_UNIT);
             this.blurProgram  = compileProgram(device, VERTEX_SHADER, BLUR_SHADER, "spriteTex");
             this.bloomProgram = compileProgram(device, VERTEX_SHADER, BLOOM_SHADER, "spriteTex", "sampleTex");
@@ -409,7 +409,7 @@ final class HdLighting implements AutoCloseable {
             this.blitDebugView         = this.blitProgram.getIntUniform("debugView");
             this.blurInverseResolution = this.blurProgram.getVector2Uniform("invResolution");
 
-            this.quadBuffer       = device.createVertexBuffer(VertexLayout.of(VECTOR_COMPONENTS, VECTOR_COMPONENTS), VertexBufferUsage.STATIC);
+            this.quadBuffer = device.createVertexBuffer(VertexLayout.of(VECTOR_COMPONENTS, VECTOR_COMPONENTS), VertexBufferUsage.STATIC);
             this.quadBuffer.replace(FloatBuffer.wrap(QUAD));
             this.tileVertexBuffer = device.createVertexBuffer(VertexLayout.of(VECTOR_COMPONENTS, VECTOR_COMPONENTS, VECTOR_COMPONENTS),
                                                               VertexBufferUsage.STREAM);

@@ -36,20 +36,20 @@ public final class ChkThingy {
     /**
      * Creates a {@link ChkThingy} instance.
      *
-     * @param sourceOffset   the record offset in the supplied CHK buffer
-     * @param typeId the unsigned unit or sprite type WORD
-     * @param horizontal     the unsigned horizontal position WORD
-     * @param vertical       the unsigned vertical position WORD
-     * @param owner          the unmodified owner byte
-     * @param flags          the unmodified flags WORD
+     * @param sourceOffset the record offset in the supplied CHK buffer
+     * @param typeId       the unsigned unit or sprite type WORD
+     * @param horizontal   the unsigned horizontal position WORD
+     * @param vertical     the unsigned vertical position WORD
+     * @param owner        the unmodified owner byte
+     * @param flags        the unmodified flags WORD
      */
     ChkThingy(int sourceOffset, int typeId, int horizontal, int vertical, int owner, int flags) {
-        this.sourceOffset   = sourceOffset;
-        this.typeId = typeId;
-        this.horizontal     = horizontal;
-        this.vertical       = vertical;
-        this.owner          = owner;
-        this.flags          = flags;
+        this.sourceOffset = sourceOffset;
+        this.typeId       = typeId;
+        this.horizontal   = horizontal;
+        this.vertical     = vertical;
+        this.owner        = owner;
+        this.flags        = flags;
     }
 
     /**

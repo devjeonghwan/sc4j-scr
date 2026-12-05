@@ -18,12 +18,12 @@ public final class LocationState {
      * Creates a {@link LocationState} instance.
      *
      * @param id       the one-based location ID
-     * @param left             the unsigned left edge
-     * @param top              the unsigned top edge
-     * @param right            the unsigned right edge
-     * @param bottom           the unsigned bottom edge
+     * @param left     the unsigned left edge
+     * @param top      the unsigned top edge
+     * @param right    the unsigned right edge
+     * @param bottom   the unsigned bottom edge
      * @param stringId the unsigned string ID
-     * @param flags            the unsigned location flags
+     * @param flags    the unsigned location flags
      */
     public LocationState(int id, long left, long top, long right, long bottom, int stringId, int flags) {
         this.id = id;
@@ -34,7 +34,7 @@ public final class LocationState {
         this.bottom = bottom;
 
         this.stringId = stringId;
-        this.flags            = flags;
+        this.flags    = flags;
     }
 
 
