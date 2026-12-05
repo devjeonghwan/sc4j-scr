@@ -396,7 +396,6 @@ public final class MeleeGameSetup {
 
         if (network) {
             LobbyResolution.Table table = new LobbyResolution.Table();
-            int[] slotRaces = new int[PlayerTable.PLAYER_SLOTS];
 
             for (int slot = 0; slot < PlayerTable.PLAYER_SLOTS; slot++) {
                 PlayerRecord record = readSavedRecord(header, slot);
@@ -409,12 +408,11 @@ public final class MeleeGameSetup {
                 table.templateType[slot] = Byte.toUnsignedInt(lobbyTypes[slot]);
                 table.templateRace[slot] = Byte.toUnsignedInt(lobbyRaces[slot]);
                 table.savedType[slot]    = Byte.toUnsignedInt(lobbyTypes[slot]);
-                slotRaces[slot]          = Byte.toUnsignedInt(lobbyRaces[slot]);
             }
 
             table.tileset = setup.map.getTileset();
 
-            setup.resolvedSlotRaces = slotRaces;
+            setup.resolvedSlotRaces = Arrays.copyOf(table.race, PlayerTable.PLAYABLE_PLAYER_SLOTS);
 
             setup.networkTable   = table;
             setup.networkOptions = new LobbyResolution.Options(true, setup.useMapSettings, 0, false, false);
@@ -792,7 +790,7 @@ public final class MeleeGameSetup {
     }
 
     /**
-     * @return a copy of the lobby slots' races of the last network resolution, or {@code null} before one
+     * @return a copy of the eight lobby slot races of the last network resolution or of a saved network game, or {@code null} for none
      */
     public int @Nullable [] getResolvedSlotRaces() {
         return this.resolvedSlotRaces == null ? null : this.resolvedSlotRaces.clone();
@@ -1171,9 +1169,10 @@ public final class MeleeGameSetup {
     }
 
     /**
-     * Resolves the final player records and colors of a seed: a saved game returns its header's records, command slots and
-     * colors as they are; a network game resolves its lobby table; a single-player game builds the lobby table from the
-     * map's {@code OWNR}, {@code SIDE} and {@code FORC} sections and resolves it.
+     * Resolves the final player records and colors of a seed: a saved game returns its header's records and colors as they
+     * are, with the command slots of its records ({@link LobbyResolution#findCommandSlots}); a network game resolves its lobby
+     * table; a single-player game builds the lobby table from the map's {@code OWNR}, {@code SIDE} and {@code FORC} sections
+     * and resolves it.
      *
      * @param seed   the game seed
      * @param colors receives the eight color indices in final slot order
@@ -1191,14 +1190,21 @@ public final class MeleeGameSetup {
         if (this.savedHeader != null) {
             ByteBuffer fields = ByteBuffer.wrap(this.savedHeader).order(ByteOrder.LITTLE_ENDIAN);
             PlayerRecord[] records = new PlayerRecord[PlayerTable.PLAYER_SLOTS];
-
-            this.resolvedCommandSlots = new int[PlayerTable.PLAYER_SLOTS];
+            int[] ownSlot = new int[PlayerTable.PLAYER_SLOTS];
+            int[] playerId = new int[PlayerTable.PLAYER_SLOTS];
+            int[] type = new int[PlayerTable.PLAYER_SLOTS];
+            int[] team = new int[PlayerTable.PLAYER_SLOTS];
 
             for (int slot = 0; slot < PlayerTable.PLAYER_SLOTS; slot++) {
-                records[slot]                   = readSavedRecord(this.savedHeader, slot);
-                this.resolvedCommandSlots[slot] = fields.getInt(ReplayHeaderBuilder.PLAYERS_OFFSET + slot * ReplayHeaderBuilder.PLAYER_RECORD_SIZE +
-                                                                SAVED_PLAYER_SLOT);
+                records[slot]  = readSavedRecord(this.savedHeader, slot);
+                ownSlot[slot]  = fields.getInt(ReplayHeaderBuilder.PLAYERS_OFFSET + slot * ReplayHeaderBuilder.PLAYER_RECORD_SIZE +
+                                               SAVED_PLAYER_SLOT);
+                playerId[slot] = records[slot].getPlayerId();
+                type[slot]     = records[slot].getType();
+                team[slot]     = records[slot].getTeam();
             }
+
+            this.resolvedCommandSlots = LobbyResolution.findCommandSlots(ownSlot, playerId, type, team, this.template.hasTeams());
 
             for (int slot = 0; slot < colors.length; slot++) {
                 colors[slot] = fields.getInt(ReplayHeaderBuilder.COLORS_OFFSET + slot * Integer.BYTES);

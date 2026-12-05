@@ -329,7 +329,7 @@ public final class ReplayInitialization {
     }
 
     /**
-     * @return a copy of the live team game's slot races, or {@code null} for replay player records
+     * @return a copy of the live team game's slot races, or {@code null} outside a live team game (the replay's own or rebuilt races are used)
      */
     public int @Nullable [] getTeamSlotRaces() {
         return this.teamSlotRaces == null ? null : this.teamSlotRaces.clone();

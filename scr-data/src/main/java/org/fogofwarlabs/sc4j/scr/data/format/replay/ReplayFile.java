@@ -90,9 +90,14 @@ public final class ReplayFile {
      */
     static final int SPEED_OVERRIDE_TAG = 0x44505358;
     /**
+     * The {@code XTSR} tag of the team slot race extension section, which this client writes for a team game.
+     */
+    static final int TEAM_SLOT_RACES_TAG = 0x52535458;
+    /**
      * The tags of SC:R's own tagged sections, which no mod section takes.
      */
-    private static final int @NotNull [] NATIVE_TAGS = {SKIN_TAG, LIMITS_TAG, FIX_FLAGS_TAG, CUSTOM_COLORS_TAG, VERSION_BLOCK_TAG, SPEED_OVERRIDE_TAG};
+    private static final int @NotNull [] NATIVE_TAGS = {SKIN_TAG, LIMITS_TAG, FIX_FLAGS_TAG, CUSTOM_COLORS_TAG, VERSION_BLOCK_TAG, SPEED_OVERRIDE_TAG,
+                                                         TEAM_SLOT_RACES_TAG};
     /**
      * The number of characters of a section tag.
      */
@@ -251,8 +256,8 @@ public final class ReplayFile {
 
     /**
      * Checks whether a text is a mod section tag: four printable ASCII characters (code points {@code 0x20} through {@code 0x7E}) other than the
-     * tags of SC:R's own tagged sections ({@code SKIN}, {@code LMTS}, {@code BFIX}, {@code CCLR}, {@code GCFG}, {@code XSPD}). Mods choose
-     * their own tags; the file stores a tag's characters in order.
+     * tags of SC:R's own tagged sections ({@code SKIN}, {@code LMTS}, {@code BFIX}, {@code CCLR}, {@code GCFG}, {@code XSPD}, {@code XTSR}).
+     * Mods choose their own tags; the file stores a tag's characters in order.
      *
      * @param tag the text
      * @return {@code true} if the text is a mod section tag, {@code false} otherwise
@@ -431,6 +436,7 @@ public final class ReplayFile {
         ReplayGameVersion gameVersion = ReplayGameVersion.absent();
         int speedOverrideIndex = 0;
         byte[] customColors = null;
+        byte[] teamSlotRaces = null;
         Map<Integer, ModSectionRange> modSections = Map.of();
 
         // The seRS DWORD is an absolute extension offset, outside the encoded sections.
@@ -446,6 +452,7 @@ public final class ReplayFile {
                 gameVersion        = readGameVersion(new Reader(data, (int) extensionOffset, data.length));
                 speedOverrideIndex = readSpeedOverrideIndex(new Reader(data, (int) extensionOffset, data.length));
                 customColors       = readCustomColors(new Reader(data, (int) extensionOffset, data.length));
+                teamSlotRaces      = readTeamSlotRaces(new Reader(data, (int) extensionOffset, data.length));
                 modSections        = findModSections(new Reader(data, (int) extensionOffset, data.length));
                 reader             = new Reader(data, reader.getPosition(), (int) extensionOffset);
             }
@@ -483,6 +490,7 @@ public final class ReplayFile {
 
         file.speedOverrideIndex = speedOverrideIndex;
         file.customColors       = customColors;
+        file.teamSlotRaces      = teamSlotRaces;
 
         if (!modSections.isEmpty()) {
             file.modSections    = modSections;
@@ -758,6 +766,35 @@ public final class ReplayFile {
         }
 
         return customColors;
+    }
+
+    /**
+     * Reads the team slot races of the tagged {@code XTSR} extension section.
+     *
+     * @param reader the reader at the extension sections
+     * @return the {@link ReplayWriter#TEAM_SLOT_RACES_SIZE} race bytes, or {@code null} when the section is absent
+     * @throws IOException if the section is malformed
+     */
+    private static byte @Nullable [] readTeamSlotRaces(@NotNull Reader reader) throws IOException {
+        byte[] teamSlotRaces = null;
+
+        while (reader.getRemaining() >= EXTENSION_HEADER_SIZE) {
+            int sectionId = reader.readInt32();
+            int sectionSize = reader.readInt32();
+
+            if (sectionSize < 0 || sectionSize > reader.getRemaining()) {
+                break;
+            }
+
+            if (sectionId == TEAM_SLOT_RACES_TAG) {
+                teamSlotRaces = readFixedSection(new Reader(reader.data, reader.getPosition(), reader.getPosition() + sectionSize),
+                                                 ReplayWriter.TEAM_SLOT_RACES_SIZE);
+            }
+
+            reader.skip(sectionSize);
+        }
+
+        return teamSlotRaces;
     }
 
     /**
@@ -1109,6 +1146,10 @@ public final class ReplayFile {
      * The game's custom color table: the {@code CCLR} section's or a live game's, {@code null} for none.
      */
     private byte @Nullable [] customColors;
+    /**
+     * A team game's lobby slot races: the {@code XTSR} section's or a live game's, {@code null} for none.
+     */
+    private byte @Nullable [] teamSlotRaces;
 
     /**
      * The archive of the map file a live game starts from, or {@code null} for a parsed file or a game started otherwise.
@@ -1161,6 +1202,7 @@ public final class ReplayFile {
         this.savedGameStart     = false;
         this.speedOverrideIndex = 0;
         this.customColors       = null;
+        this.teamSlotRaces      = null;
 
         this.mapArchive = null;
 
@@ -1342,6 +1384,35 @@ public final class ReplayFile {
         }
 
         this.customColors = customColors.clone();
+    }
+
+    /**
+     * @return a team game's lobby slot races, unsigned: the {@code XTSR} section's, or the ones a live game set ({@link #setTeamSlotRaces}), {@code null} for none
+     */
+    public int @Nullable [] getTeamSlotRaces() {
+        byte[] races = this.teamSlotRaces;
+
+        if (races == null) {
+            return null;
+        }
+
+        int[] values = new int[races.length];
+
+        for (int slot = 0; slot < races.length; slot++) {
+            values[slot] = races[slot] & BYTE_MASK;
+        }
+
+        return values;
+    }
+
+    /**
+     * Sets the lobby slot races of a live team game, which its written replay keeps ({@link ReplayWriter#setTeamSlotRaces}).
+     *
+     * @param teamSlotRaces the {@link ReplayWriter#TEAM_SLOT_RACES_SIZE} race bytes in lobby slot order
+     * @throws IllegalArgumentException if there is another number of races or a race is outside {@code 0..255}
+     */
+    public void setTeamSlotRaces(int @NotNull [] teamSlotRaces) {
+        this.teamSlotRaces = ReplayWriter.encodeTeamSlotRaces(teamSlotRaces);
     }
 
     /**
