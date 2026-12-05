@@ -315,6 +315,29 @@ final class GameViewportTest {
     }
 
     @Test
+    void full_height_view_keeps_the_game_columns_and_gives_the_play_view_every_row() {
+        // The 4:3 frame in a 1920x1080 window: the native scale shows 480 rows, 383 of them above the console.
+        GameViewport viewport = createViewport(WIDE_WINDOW_WIDTH, WIDE_WINDOW_HEIGHT, false, true);
+        float zoom = viewport.getNativeZoom();
+
+        Assertions.assertFalse(viewport.isFullHeightView());
+        Assertions.assertEquals(PLAY_VIEW_ROWS, viewport.getPlayMapRows(zoom));
+        Assertions.assertTrue(viewport.getViewInsetBottom(WIDE_WINDOW_HEIGHT) > 0, "the console covers the rows below the play view");
+
+        viewport.setInterface(false, true, true);
+
+        Assertions.assertTrue(viewport.isFullHeightView());
+        Assertions.assertEquals(viewport.getViewTileHeight(zoom), viewport.getPlayMapRows(zoom));
+        Assertions.assertEquals(0, viewport.getViewInsetBottom(WIDE_WINDOW_HEIGHT));
+        Assertions.assertEquals(240, viewport.getGameLeft(), PIXEL_TOLERANCE);
+        Assertions.assertEquals(1680, viewport.getGameRight(), PIXEL_TOLERANCE);
+
+        viewport.setInterface(false, false, false);
+
+        Assertions.assertTrue(viewport.isFullHeightView(), "without a console the play view is the whole window");
+    }
+
+    @Test
     void game_view_fills_window_without_console() {
         GameViewport viewport = createViewport(1280, 800, true, false);
 

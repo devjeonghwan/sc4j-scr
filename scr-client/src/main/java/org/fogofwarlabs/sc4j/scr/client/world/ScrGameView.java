@@ -818,6 +818,19 @@ public final class ScrGameView implements GameView {
     }
 
     /**
+     * @return {@code true} if a plugin of the game makes the play view the whole game screen height ({@link ScrGamePlugin#isPlayViewFullHeight}), {@code false} otherwise
+     */
+    public boolean isPlayViewFullHeight() {
+        for (ScrGamePlugin plugin : this.game.getPlugins()) {
+            if (plugin.isPlayViewFullHeight()) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * Finds the resource icons the console draws: the first sheet a plugin of the game gives ({@link ScrGamePlugin#findResourceIcons}).
      *
      * @return the indexed sheet, or {@code null} for the installed icons
@@ -849,6 +862,37 @@ public final class ScrGameView implements GameView {
         }
 
         return null;
+    }
+
+    /**
+     * Tells whether the game's plugins hide a readout of the console: a plugin hides the console ({@link #isConsoleHidden}), or the console
+     * placement hides the readout ({@link ScrConsolePlacement#isReadoutHidden}).
+     *
+     * @param readout the readout
+     * @return {@code true} if the readout is hidden, {@code false} otherwise
+     */
+    public boolean isReadoutHidden(ScrConsolePlacement.@NotNull Readout readout) {
+        if (this.isConsoleHidden()) {
+            return true;
+        }
+
+        ScrConsolePlacement placement = this.findConsolePlacement();
+
+        return placement != null && placement.isReadoutHidden(readout);
+    }
+
+    /**
+     * @param input a kind of the local player's camera input
+     * @return {@code true} if a plugin of the game blocks the input ({@link ScrGamePlugin#isCameraInputBlocked}), {@code false} otherwise
+     */
+    public boolean isCameraInputBlocked(@NotNull ScrCameraInput input) {
+        for (ScrGamePlugin plugin : this.game.getPlugins()) {
+            if (plugin.isCameraInputBlocked(input)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

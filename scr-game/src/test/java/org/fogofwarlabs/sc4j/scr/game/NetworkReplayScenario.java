@@ -156,6 +156,7 @@ public final class NetworkReplayScenario {
                      RunningGameScenario.VIEWPORT_WIDTH / VIEWPORT_CENTER_DIVISOR, RunningGameScenario.VIEWPORT_HEIGHT / VIEWPORT_CENTER_DIVISOR);
         view.setAlertScreen(0, 0);
         view.setScreenGeometry(RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
+                               LocalView.calculatePlayViewRows(RunningGameScenario.VIEWPORT_HEIGHT),
                                game.getMap().getWidth() * TerrainTileset.TILE_SIZE - RunningGameScenario.VIEWPORT_WIDTH,
                                game.getMap().getHeight() * TerrainTileset.TILE_SIZE - RunningGameScenario.VIEWPORT_HEIGHT);
 

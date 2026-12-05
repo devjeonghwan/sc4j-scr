@@ -132,12 +132,13 @@ public final class LocalView {
     private int drawnTileY;
 
     /**
-     * The game screen width and height and the largest screen position, which the camera move clamps to; local display
-     * state the interface supplies ({@link #setScreenGeometry}).
+     * The game screen width and height, the play view rows the centering centers in and the largest screen position, which the
+     * camera move clamps to; local display state the interface supplies ({@link #setScreenGeometry}).
      */
     private boolean geometryKnown;
     private int screenWidth;
     private int screenHeight;
+    private int playViewRows;
     private int maximumScreenX;
     private int maximumScreenY;
 
@@ -174,6 +175,7 @@ public final class LocalView {
         this.geometryKnown  = false;
         this.screenWidth    = 0;
         this.screenHeight   = 0;
+        this.playViewRows   = 0;
         this.maximumScreenX = 0;
         this.maximumScreenY = 0;
 
@@ -302,17 +304,21 @@ public final class LocalView {
     }
 
     /**
-     * Sets the local display geometry the camera move, the centering and the Center View scroll target read.
+     * Sets the local display geometry the camera move, the centering and the Center View scroll target read. The play view rows are
+     * {@link #calculatePlayViewRows} of the screen height while the console covers the rows below the play view, and the screen height
+     * while it covers none.
      *
      * @param screenWidth    the game screen width in pixels
      * @param screenHeight   the game screen height in pixels
+     * @param playViewRows   the rows of the play view, from the screen top, that the centering centers a point in
      * @param maximumScreenX the largest screen X (the map width less the screen width)
      * @param maximumScreenY the largest screen Y
      */
-    public void setScreenGeometry(int screenWidth, int screenHeight, int maximumScreenX, int maximumScreenY) {
+    public void setScreenGeometry(int screenWidth, int screenHeight, int playViewRows, int maximumScreenX, int maximumScreenY) {
         this.geometryKnown  = true;
         this.screenWidth    = screenWidth;
         this.screenHeight   = screenHeight;
+        this.playViewRows   = playViewRows;
         this.maximumScreenX = maximumScreenX;
         this.maximumScreenY = maximumScreenY;
     }
@@ -328,14 +334,14 @@ public final class LocalView {
     }
 
     /**
-     * Computes the screen Y that centers a point: the point less half the play view rows ({@link #calculatePlayViewRows}),
-     * not half the screen height.
+     * Computes the screen Y that centers a point: the point less half the supplied play view rows ({@link #setScreenGeometry}), not
+     * half the screen height.
      *
      * @param centerY the point Y in pixels
      * @return the screen Y before the clamp of the camera move
      */
     public int calculateCenteredScreenY(int centerY) {
-        return centerY - calculatePlayViewRows(this.screenHeight) / SCREEN_CENTER_DIVISOR;
+        return centerY - this.playViewRows / SCREEN_CENTER_DIVISOR;
     }
 
     /**

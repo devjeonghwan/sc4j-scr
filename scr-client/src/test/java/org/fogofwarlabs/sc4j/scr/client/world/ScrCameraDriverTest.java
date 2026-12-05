@@ -9,19 +9,22 @@ import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.scr.client.debug.CameraCommands;
 import org.fogofwarlabs.sc4j.scr.client.debug.DebugCommands;
+import org.fogofwarlabs.sc4j.scr.game.extension.ScrCameraInput;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Tests SC:R's camera driver: one native scroll step per interface tick by the held keys and none at a frame update, the edge zones in interface
  * pixels at the screen's pointer, no edge scroll without a pointer in the window, a paused scroll clearing the edge, no key events, the engine
- * camera of the shown game, the Center View scroll: its steps toward the target in place of the native scroll, its pause, its finish and its
- * reset, and the camera commands: the engine's with SC:R's own zoom and drag panning, each listed once.
+ * camera of the shown game, the blocked edge and key scroll, the Center View scroll: its steps toward the target in place of the native scroll,
+ * its pause, its finish and its reset, and the camera commands: the engine's with SC:R's own zoom and drag panning, each listed once.
  */
 final class ScrCameraDriverTest {
     private static final int MAP_SIZE = 128 * 32;
@@ -70,13 +73,15 @@ final class ScrCameraDriverTest {
 
     private static final class TestHost implements ScrCameraDriver.Host {
         private final @NotNull ClientCamera camera;
+        private final @NotNull Set<ScrCameraInput> blockedInputs;
 
         private boolean paused;
         private boolean centerViewPaused;
         private @Nullable Key heldKey;
 
         private TestHost(@NotNull ClientCamera camera) {
-            this.camera = camera;
+            this.camera        = camera;
+            this.blockedInputs = EnumSet.noneOf(ScrCameraInput.class);
 
             this.paused           = false;
             this.centerViewPaused = false;
@@ -101,6 +106,11 @@ final class ScrCameraDriverTest {
         @Override
         public boolean isScrollKeyDown(@NotNull Key key) {
             return key == this.heldKey;
+        }
+
+        @Override
+        public boolean isCameraInputBlocked(@NotNull ScrCameraInput input) {
+            return this.blockedInputs.contains(input);
         }
 
         @Override
@@ -146,6 +156,11 @@ final class ScrCameraDriverTest {
         @Override
         public boolean hasGameView() {
             return true;
+        }
+
+        @Override
+        public boolean isZoomLocked() {
+            return false;
         }
 
         @Override
@@ -251,6 +266,74 @@ final class ScrCameraDriverTest {
 
         Assertions.assertEquals(0, driver.getScrollEdgeX());
         Assertions.assertEquals(x, view.getX());
+    }
+
+    @Test
+    void update_tick_should_clear_the_edge_and_keep_the_camera_while_the_edge_scroll_is_blocked() {
+        GameViewport viewport = createViewport();
+        ClientCamera camera = createCamera(viewport);
+        TestHost host = new TestHost(camera);
+        ScrCameraDriver driver = createDriver(viewport, host);
+        GameScreenCamera view = GameScreenCamera.ofPlayView(camera, viewport);
+
+        driver.updateTick(0, MIDDLE_ROW, false);
+
+        float x = view.getX();
+
+        host.blockedInputs.add(ScrCameraInput.EDGE_SCROLL);
+        driver.updateTick(0, MIDDLE_ROW, false);
+
+        Assertions.assertEquals(0, driver.getScrollEdgeX(), "the edge clears");
+        Assertions.assertEquals(x, view.getX());
+
+        host.heldKey = Key.RIGHT;
+        driver.updateTick(0, MIDDLE_ROW, false);
+
+        Assertions.assertEquals(x + STEP_UNIT, view.getX(), "the key scroll still moves: step 1");
+
+        host.heldKey = null;
+        host.blockedInputs.remove(ScrCameraInput.EDGE_SCROLL);
+        driver.updateTick(0, MIDDLE_ROW / 2, false);
+
+        Assertions.assertEquals(-1, driver.getScrollEdgeX(), "the edge scroll of a moved pointer runs again");
+    }
+
+    @Test
+    void update_tick_should_take_no_held_key_while_the_key_scroll_is_blocked() {
+        GameViewport viewport = createViewport();
+        ClientCamera camera = createCamera(viewport);
+        TestHost host = new TestHost(camera);
+        ScrCameraDriver driver = createDriver(viewport, host);
+        GameScreenCamera view = GameScreenCamera.ofPlayView(camera, viewport);
+
+        host.blockedInputs.add(ScrCameraInput.KEY_SCROLL);
+        host.heldKey = Key.RIGHT;
+        driver.updateTick(ScrCameraDriver.NO_POINTER, ScrCameraDriver.NO_POINTER, false);
+
+        Assertions.assertEquals(TARGET_X, view.getX());
+        Assertions.assertEquals(TARGET_Y, view.getY());
+
+        driver.updateTick(0, MIDDLE_ROW, false);
+
+        Assertions.assertEquals(-1, driver.getScrollEdgeX(), "the edge scroll still runs");
+        Assertions.assertEquals(TARGET_X - STEP_UNIT, view.getX(), "step 1");
+    }
+
+    @Test
+    void update_tick_should_leave_the_scroll_settings_as_they_are_while_the_scroll_is_blocked() {
+        GameViewport viewport = createViewport();
+        ClientCamera camera = createCamera(viewport);
+        TestHost host = new TestHost(camera);
+        ScrCameraDriver driver = createDriver(viewport, host);
+        ConsoleCommandRegistry registry = DebugCommands.createRegistry();
+
+        driver.registerCommands(registry);
+        host.blockedInputs.add(ScrCameraInput.EDGE_SCROLL);
+        host.blockedInputs.add(ScrCameraInput.KEY_SCROLL);
+        driver.updateTick(0, MIDDLE_ROW, false);
+
+        Assertions.assertTrue(registry.run("/edgescroll").startsWith("Edge scrolling on"), "the player's edge scroll setting stays on");
+        Assertions.assertTrue(registry.run("/keyscroll").startsWith("Key scrolling on"), "the player's key scroll setting stays on");
     }
 
     @Test
