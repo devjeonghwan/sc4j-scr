@@ -512,10 +512,10 @@ public final class UnitConstruction {
         int positionY = (short) builder.getOrderTargetY();
 
         if (phase == PROBE_STATE_START) {
-            this.game.getEngineGame().getSystem(MovementSystem.KEY).setDestination(builder, positionX, positionY);
-            builder.setDirectionTargetX(positionX);
-            builder.setDirectionTargetY(positionY);
-            builder.setPrimaryOrderState(PROBE_STATE_APPROACHING);
+            // A move that starts a computer transport pickup keeps the start state.
+            if (this.game.getUnitPointMovement().moveToPoint(builder, positionX, positionY)) {
+                builder.setPrimaryOrderState(PROBE_STATE_APPROACHING);
+            }
 
             return;
         }
@@ -551,9 +551,7 @@ public final class UnitConstruction {
 
         if (distance > (unitType == ScrUnitIds.PROTOSS_ASSIMILATOR ? ASSIMILATOR_PLACEMENT_REACH : PLACEMENT_REACH)) {
             if (this.game.getEngineGame().getSystem(MovementSystem.KEY).isAtDestination(builder)) {
-                this.game.getEngineGame().getSystem(MovementSystem.KEY).setDestination(builder, positionX, positionY);
-                builder.setDirectionTargetX(positionX);
-                builder.setDirectionTargetY(positionY);
+                this.game.getUnitPointMovement().moveToPoint(builder, positionX, positionY);
             }
 
             return;
@@ -672,10 +670,9 @@ public final class UnitConstruction {
         int phase = drone.getPrimaryOrderState();
 
         if (phase == LAND_STATE_START) {
-            this.game.getEngineGame().getSystem(MovementSystem.KEY).setDestination(drone, positionX, positionY - LANDING_APPROACH_OFFSET);
-            drone.setDirectionTargetX(positionX);
-            drone.setDirectionTargetY(positionY - LANDING_APPROACH_OFFSET);
-            drone.setPrimaryOrderState(LAND_STATE_APPROACHING);
+            if (this.game.getUnitPointMovement().moveToPoint(drone, positionX, positionY - LANDING_APPROACH_OFFSET)) {
+                drone.setPrimaryOrderState(LAND_STATE_APPROACHING);
+            }
         } else if (phase == LAND_STATE_APPROACHING) {
             if (!this.game.getEngineGame().getSystem(MovementSystem.KEY).isAtDestination(drone)) {
                 return;
@@ -698,11 +695,11 @@ public final class UnitConstruction {
                                                                        null,
                                                                        0, 0,
                                                                        ScrUnitIds.NONE);
-                        this.game.getEngineGame().getSystem(MovementSystem.KEY).setDestination(drone, positionX, positionY);
-                        drone.setDirectionTargetX(positionX);
-                        drone.setDirectionTargetY(positionY);
-                        drone.setStatus(drone.getStatus() | UnitStatusFlags.ORDER_NOT_INTERRUPTIBLE);
-                        drone.setPrimaryOrderState(LAND_STATE_LANDING);
+
+                        if (this.game.getUnitPointMovement().moveToPoint(drone, positionX, positionY)) {
+                            drone.setStatus(drone.getStatus() | UnitStatusFlags.ORDER_NOT_INTERRUPTIBLE);
+                            drone.setPrimaryOrderState(LAND_STATE_LANDING);
+                        }
 
                         return;
                     }
@@ -715,15 +712,18 @@ public final class UnitConstruction {
                                FIXED_POINT_FRACTION_BITS;
 
                 if (distance <= LANDING_REACH) {
+                    // A move that starts a computer transport pickup lands only an uninterruptible Drone.
+                    if (!this.game.getUnitPointMovement().moveToPoint(drone, positionX, positionY) &&
+                        (drone.getStatus() & (UnitStatusFlags.ORDER_NOT_INTERRUPTIBLE | UnitStatusFlags.ISCRIPT_NO_BREAK)) == 0) {
+                        return;
+                    }
+
                     SpriteImage shadow = sprite.getImages().getLast();
 
                     if (shadow.getModifier() == SpriteImage.MODIFIER_SHADOW) {
                         shadow.freezeMapY();
                     }
 
-                    this.game.getEngineGame().getSystem(MovementSystem.KEY).setDestination(drone, positionX, positionY);
-                    drone.setDirectionTargetX(positionX);
-                    drone.setDirectionTargetY(positionY);
                     drone.setStatus(drone.getStatus() | UnitStatusFlags.ORDER_NOT_INTERRUPTIBLE);
                     drone.setPrimaryOrderState(LAND_STATE_LANDING);
                 } else {

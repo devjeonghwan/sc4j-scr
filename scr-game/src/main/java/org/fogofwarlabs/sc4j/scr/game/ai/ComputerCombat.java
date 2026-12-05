@@ -23,6 +23,7 @@ import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitQueries;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitStatusFlags;
 import org.fogofwarlabs.sc4j.scr.game.unit.finder.UnitSpatialIndex;
+import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -99,17 +100,6 @@ public final class ComputerCombat {
      * The fraction bits removed from a transport's stored shield points.
      */
     private static final int SHIELD_POINT_FRACTION_BITS = 8;
-
-    /**
-     * Returns the Carrier of an Interceptor target, which stands for its Carrier, or the target itself.
-     */
-    private static @Nullable Unit resolveCarrier(@NotNull Game game, @Nullable Unit target) {
-        if (target != null && game.requireGameData().getBaseType(target) == ScrUnitIds.PROTOSS_INTERCEPTOR) {
-            return target.getHangarParent();
-        }
-
-        return target;
-    }
 
     private static int getCenterDistance(@NotNull Unit unit, @NotNull Unit target) {
         Sprite sprite = unit.requireSprite();
@@ -414,7 +404,7 @@ public final class ComputerCombat {
             Sprite sprite = unit.requireSprite();
 
             if (targetX != (short) sprite.getX() || targetY != (short) sprite.getY()) {
-                if (!this.moveTo(unit, targetX, targetY)) {
+                if (!this.game.getUnitPointMovement().moveToPoint(unit, targetX, targetY)) {
                     if (this.game.getComputerMilitary().canReachSafely(unit, targetX, targetY)) {
                         return;
                     }
@@ -522,7 +512,7 @@ public final class ComputerCombat {
 
         if (done) {
             this.game.getOrders().finishOrder(unit, instructionLimit);
-        } else if (!this.moveTo(unit, targetX, targetY)) {
+        } else if (!this.game.getUnitPointMovement().moveToPoint(unit, targetX, targetY)) {
             return;
         }
 
@@ -552,7 +542,7 @@ public final class ComputerCombat {
         }
 
         if (unit.getPrimaryOrderState() == 0) {
-            if (!this.moveTo(unit, (short) unit.getOrderTargetX(), (short) unit.getOrderTargetY())) {
+            if (!this.game.getUnitPointMovement().moveToPoint(unit, (short) unit.getOrderTargetX(), (short) unit.getOrderTargetY())) {
                 return;
             }
 
@@ -642,7 +632,7 @@ public final class ComputerCombat {
      */
     private boolean moveAndAcquire(@NotNull Unit unit, int instructionLimit) {
         if (unit.getPrimaryOrderState() == 0) {
-            if (!this.moveTo(unit, (short) unit.getOrderTargetX(), (short) unit.getOrderTargetY())) {
+            if (!this.game.getUnitPointMovement().moveToPoint(unit, (short) unit.getOrderTargetX(), (short) unit.getOrderTargetY())) {
                 return false;
             }
 
@@ -851,11 +841,37 @@ public final class ComputerCombat {
     }
 
     /**
+     * Returns the Carrier of an Interceptor target when the Carrier is in weapon movement range of the unit or the unit can move, or the target
+     * itself.
+     *
+     * @param unit   the unit facing the target
+     * @param target the target, or {@code null}
+     * @return the Carrier standing for the target, the target itself, or {@code null} without a target
+     * @throws IllegalStateException if the unit or the Carrier has no sprite
+     * @throws NullPointerException  if the world was built without game data
+     */
+    @Contract("_, null -> null; _, !null -> !null")
+    @Nullable Unit resolveCarrier(@NotNull Unit unit, @Nullable Unit target) {
+        if (target == null || this.game.requireGameData().getBaseType(target) != ScrUnitIds.PROTOSS_INTERCEPTOR) {
+            return target;
+        }
+
+        Unit carrier = target.getHangarParent();
+
+        if (carrier != null &&
+            (this.game.getUnitTargeting().isInWeaponMovementRange(unit, carrier) || (unit.getStatus() & UnitStatusFlags.CAN_MOVE) != 0)) {
+            return carrier;
+        }
+
+        return target;
+    }
+
+    /**
      * Chooses between two targets: an attacking-capable, then an engaging, then an in-range and then the nearer target.
      */
     private @Nullable Unit choose(@NotNull Unit unit, @Nullable Unit first, @Nullable Unit second) {
-        Unit firstCandidate = resolveCarrier(this.game, first);
-        Unit secondCandidate = resolveCarrier(this.game, second);
+        Unit firstCandidate = this.resolveCarrier(unit, first);
+        Unit secondCandidate = this.resolveCarrier(unit, second);
 
         if (firstCandidate == null || this.isClaimedElsewhere(unit, firstCandidate) ||
             !this.game.getUnitTargeting().canAttackTarget(unit, firstCandidate)) {
@@ -1540,20 +1556,5 @@ public final class ComputerCombat {
         }
 
         this.game.getUnitAttack().tryFollowTarget(unit, transport, instructionLimit);
-    }
-
-    /**
-     * Sets the movement destination and the direction target; the direction target is set even when the transport test
-     * starts a pickup.
-     */
-    private boolean moveTo(@NotNull Unit unit, int positionX, int positionY) {
-        boolean moved = this.game.getUnitPositioning().setMovementDestination(unit, positionX, positionY);
-
-        if ((short) unit.getDirectionTargetX() != positionX || (short) unit.getDirectionTargetY() != positionY) {
-            unit.setDirectionTargetX(positionX);
-            unit.setDirectionTargetY(positionY);
-        }
-
-        return moved;
     }
 }

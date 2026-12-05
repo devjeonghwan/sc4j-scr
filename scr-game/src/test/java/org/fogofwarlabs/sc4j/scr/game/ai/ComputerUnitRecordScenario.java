@@ -53,6 +53,18 @@ public final class ComputerUnitRecordScenario {
     }
 
     /**
+     * Sets a free guard record of the record pools of a game ({@link #takeFreeRecord}) on a unit that has no computer record.
+     *
+     * @param game the game of the unit
+     * @param unit the unit
+     */
+    static void ensureGuardRecord(@NotNull Game game, @NotNull Unit unit) {
+        if (unit.getComputerRecord() == null) {
+            unit.setComputerRecord(takeFreeRecord(game.requireComputerPlayerPhase(), ComputerUnitRecord.KIND_GUARD));
+        }
+    }
+
+    /**
      * Creates record pools outside a game that hold test records, each named by its kind and pool index.
      *
      * @param records the records

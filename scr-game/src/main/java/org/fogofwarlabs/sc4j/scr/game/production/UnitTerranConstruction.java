@@ -260,10 +260,10 @@ public final class UnitTerranConstruction {
             int positionX = (short) builder.getOrderTargetX();
             int positionY = (short) builder.getOrderTargetY();
 
-            this.game.getEngineGame().getSystem(MovementSystem.KEY).setDestination(builder, positionX, positionY);
-            builder.setDirectionTargetX(positionX);
-            builder.setDirectionTargetY(positionY);
-            builder.setPrimaryOrderState(PLACE_STATE_MOVING);
+            // A move that starts a computer transport pickup keeps the start state.
+            if (this.game.getUnitPointMovement().moveToPoint(builder, positionX, positionY)) {
+                builder.setPrimaryOrderState(PLACE_STATE_MOVING);
+            }
 
             return;
         }

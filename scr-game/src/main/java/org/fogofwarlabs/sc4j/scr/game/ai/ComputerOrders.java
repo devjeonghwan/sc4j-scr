@@ -533,22 +533,6 @@ public final class ComputerOrders {
 
 
     /**
-     * Sets the movement destination and the direction target.
-     *
-     * @param unit      the moving unit
-     * @param positionX the destination horizontal coordinate
-     * @param positionY the destination vertical coordinate
-     */
-    void moveTo(@NotNull Unit unit, int positionX, int positionY) {
-        this.game.getUnitPositioning().setMovementDestination(unit, positionX, positionY);
-
-        if ((short) unit.getDirectionTargetX() != positionX || (short) unit.getDirectionTargetY() != positionY) {
-            unit.setDirectionTargetX(positionX);
-            unit.setDirectionTargetY(positionY);
-        }
-    }
-
-    /**
      * Unburrows a burrowed unit to attack: a burrowed Lurker with an order target stays; otherwise the unit unburrows
      * and, with an empty queue, queues the Computer AI order through the order system's trusted queued path
      * ({@link ScrOrderSystem#assignOrder(Unit, OrderType, OrderTarget, boolean, int)}).
@@ -609,7 +593,7 @@ public final class ComputerOrders {
 
                     unit.setOrderTargetX(sprite.getX());
                     unit.setOrderTargetY(sprite.getY());
-                    this.moveTo(unit, (short) sprite.getX(), (short) sprite.getY());
+                    this.game.getUnitPointMovement().moveToPoint(unit, (short) sprite.getX(), (short) sprite.getY());
 
                     return;
                 }
@@ -636,7 +620,7 @@ public final class ComputerOrders {
                     int region = phase.getRegions().selectScoutRegion(unit);
                     TerrainRegions terrain = this.game.getComputerTerrain().getRegions();
 
-                    this.moveTo(unit, terrain.getCenterX(region), terrain.getCenterY(region));
+                    this.game.getUnitPointMovement().moveToPoint(unit, terrain.getCenterX(region), terrain.getCenterY(region));
                 }
             }
             default -> {
@@ -1577,7 +1561,7 @@ public final class ComputerOrders {
                 int region = phase.getRegions().selectScoutRegion(unit);
                 TerrainRegions terrain = this.game.getComputerTerrain().getRegions();
 
-                this.moveTo(unit, terrain.getCenterX(region), terrain.getCenterY(region));
+                this.game.getUnitPointMovement().moveToPoint(unit, terrain.getCenterX(region), terrain.getCenterY(region));
             }
         } else if (type == ScrUnitIds.TERRAN_COMSAT_STATION) {
             // The spell routine has no Comsat case, so it only reads the countdown.

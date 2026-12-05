@@ -5,6 +5,8 @@ import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.game.ai.ComputerPickupScenario;
+import org.fogofwarlabs.sc4j.scr.game.order.OrderPool;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.player.UnitAccounting;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
@@ -78,6 +80,11 @@ final class UnitHangarTest {
      * The largest WORD creation tag.
      */
     private static final int MAXIMUM_WORD_TAG = 0xFFFF;
+
+    /**
+     * A main order timer left from a Scarab launch.
+     */
+    private static final int LAUNCH_DELAY_LEFT = 30;
 
     private static @Nullable GameData gameData;
     private static @Nullable ReplayRuntime runtime;
@@ -275,6 +282,40 @@ final class UnitHangarTest {
             game.getUnitHangar().updateParentStop(marine, RunningGameScenario.INSTRUCTION_LIMIT);
 
             Assertions.assertEquals(carrierStop ? ScrOrderIds.CARRIER : ScrOrderIds.REAVER, marine.getPrimaryOrder());
+        });
+    }
+
+    @Test
+    void update_reaver_should_follow_the_automatic_attack_target_of_a_computer_reaver_into_a_pickup() throws IOException {
+        Assertions.assertNotNull(gameData);
+
+        ReplayRuntime pickupRuntime = RunningGameScenario.start(gameData);
+
+        RunningGameScenario.runInCommandDispatch(pickupRuntime, () -> {
+            Game game = pickupRuntime.getGame();
+            Unit reaver = RunningGameScenario.createUnit(game,
+                                                         ScrUnitIds.PROTOSS_REAVER,
+                                                         ComputerPickupScenario.UNIT_X, ComputerPickupScenario.UNIT_Y,
+                                                         RunningGameScenario.COMPUTER);
+            Unit target = RunningGameScenario.createUnit(game,
+                                                         ScrUnitIds.TERRAN_MARINE,
+                                                         ComputerPickupScenario.DISTANT_X, ComputerPickupScenario.UNIT_Y,
+                                                         RunningGameScenario.HUMAN);
+
+            ComputerPickupScenario.prepareUnsafeRoute(game, reaver, ScrUnitIds.PROTOSS_SHUTTLE);
+            reaver.setPrimaryOrder(ScrOrderIds.REAVER_FIGHT);
+            reaver.setOrderTargetUnit(target);
+            reaver.setStatus(reaver.getStatus() | UnitStatusFlags.READY_TO_ATTACK | UnitStatusFlags.AUTOMATIC_ATTACK_STARTED);
+            reaver.setOrderTimer(LAUNCH_DELAY_LEFT);
+
+            game.getUnitHangar().updateReaver(reaver, RunningGameScenario.INSTRUCTION_LIMIT);
+
+            OrderPool.Order fight = reaver.getFirstOrder();
+
+            Assertions.assertEquals(ScrOrderIds.PICKUP4, reaver.getPrimaryOrder(), "Following the target out of range starts a pickup.");
+            Assertions.assertNotNull(fight);
+            Assertions.assertEquals(ScrOrderIds.REAVER_FIGHT, fight.getOrderId());
+            Assertions.assertSame(target, fight.getTargetUnit(), "The fight order keeps its target behind the pickup wait.");
         });
     }
 

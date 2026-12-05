@@ -56,9 +56,7 @@ public final class UnitPointMovement {
                 int positionX = (short) unit.getOrderTargetX();
                 int positionY = (short) unit.getOrderTargetY();
 
-                moved = this.game.getUnitPositioning().setMovementDestination(unit, positionX, positionY);
-                unit.setDirectionTargetX(positionX);
-                unit.setDirectionTargetY(positionY);
+                moved = this.moveToPoint(unit, positionX, positionY);
             }
 
             if (!moved) {
@@ -74,6 +72,28 @@ public final class UnitPointMovement {
                 unit.setAutomaticTargetUnit(null);
             }
         }
+    }
+
+    /**
+     * Sets the movement destination ({@link UnitPositioning#setMovementDestination}) and points the direction target at the position, also when
+     * the computer transport test starts a pickup instead.
+     *
+     * @param unit      the moving unit
+     * @param positionX the signed destination coordinate
+     * @param positionY the signed destination coordinate
+     * @return {@code true} if the destination was processed, {@code false} if a computer transport pickup started instead
+     * @throws UnsupportedOperationException if required path storage is unavailable
+     * @throws NullPointerException          if the world was built without game data
+     */
+    public boolean moveToPoint(@NotNull Unit unit, int positionX, int positionY) {
+        boolean moved = this.game.getUnitPositioning().setMovementDestination(unit, positionX, positionY);
+
+        if ((short) unit.getDirectionTargetX() != positionX || (short) unit.getDirectionTargetY() != positionY) {
+            unit.setDirectionTargetX(positionX);
+            unit.setDirectionTargetY(positionY);
+        }
+
+        return moved;
     }
 
     /**
