@@ -715,7 +715,7 @@ public final class HdImageSet implements AutoCloseable {
                 this.sheetTextureBytes -= evicted.byteSize;
             }
 
-            textures = this.createTextures(this.device, sheet, prepared, true);
+            textures = this.createTextures(this.device, sheet, prepared);
             this.sheetTextureBytes += textures.byteSize;
 
             this.uploadNanoseconds += System.nanoTime() - started;
@@ -750,7 +750,7 @@ public final class HdImageSet implements AutoCloseable {
             throw Exceptions.newIOException("Image {0} has no HD anim.", image);
         }
 
-        HdImageTextures textures = this.createTextures(uploadDevice, sheet, prepared, image >= ImagesDat.IMAGE_COUNT);
+        HdImageTextures textures = this.createTextures(uploadDevice, sheet, prepared);
 
         this.textureBytes += textures.byteSize;
 
@@ -760,15 +760,13 @@ public final class HdImageSet implements AutoCloseable {
     /**
      * Uploads the layers of a prepared sheet and frees its buffers.
      *
-     * @param uploadDevice   the device of the uploading thread
-     * @param sheet          the prepared texture sheet
-     * @param prepared       the prepared layers
-     * @param keepsTeamColor whether a frame drawn from the diffuse layer in the lit path keeps the team color mask
+     * @param uploadDevice the device of the uploading thread
+     * @param sheet        the prepared texture sheet
+     * @param prepared     the prepared layers
      * @return the textures
      */
     private @NotNull HdImageTextures createTextures(@NotNull GraphicsDevice uploadDevice,
-                                                    @NotNull TextureSheet sheet, HdImageLoader.@NotNull Prepared prepared,
-                                                    boolean keepsTeamColor) {
+                                                    @NotNull TextureSheet sheet, HdImageLoader.@NotNull Prepared prepared) {
         Texture[] layers = new Texture[HdImageLoader.UNLIT_LAYER + 1];
 
         try {
@@ -793,7 +791,6 @@ public final class HdImageSet implements AutoCloseable {
         return new HdImageTextures(HdFrameGeometry.of(sheet),
                                    diffuseTexture, layers[HdImageLoader.TEAM_COLOR_LAYER],
                                    lightingTextures, unlitTexture, lightingData,
-                                   keepsTeamColor,
                                    prepared.getTextureWidth(), prepared.getTextureHeight(),
                                    prepared.getByteSize());
     }
