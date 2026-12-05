@@ -24,7 +24,7 @@ import java.util.List;
  */
 public final class ButtonSetOffers {
     /**
-     * Reads the offers of a set of the default table and of the sets its buttons open.
+     * Creates a {@link ButtonSetOffers} instance of the offers of a set of the default table and of the sets its buttons open.
      *
      * @param set the button set from {@code 0} through {@link ButtonSetTable#SET_COUNT} minus one
      * @return the created {@link ButtonSetOffers} instance

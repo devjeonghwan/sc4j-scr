@@ -558,7 +558,7 @@ public final class SpriteSystem implements GameSystem, StateHashContributor, Sna
             hash.mixBoolean(images.isAllocated(poolIndex));
             hash.mix(image.getImageTypeId());
             hash.mixBoolean(image.hasGraphics());
-            hash.mix(image.getScriptIdentifier());
+            hash.mix(image.getScriptId());
             hash.mix(image.getColorRemappingIndex());
             hash.mix(image.getFrameIndex());
             hash.mix(image.getFrameIndexOffset());

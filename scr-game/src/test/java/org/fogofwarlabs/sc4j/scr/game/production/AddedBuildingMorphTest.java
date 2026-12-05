@@ -2,7 +2,6 @@ package org.fogofwarlabs.sc4j.scr.game.production;
 
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.scr.content.*;
-import org.fogofwarlabs.sc4j.scr.content.ScrContentIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
@@ -139,8 +138,8 @@ final class AddedBuildingMorphTest {
                                                         RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
                                                         RunningGameScenario.INSTRUCTION_LIMIT);
             this.runtime.start(0);
-            this.game   = this.runtime.getGame();
-            this.player = this.live.getLocalPlayer();
+            this.game    = this.runtime.getGame();
+            this.player  = this.live.getLocalPlayer();
 
             Assertions.assertNull(this.runtime.getFailure());
         }

@@ -95,8 +95,7 @@ final class ScrPlacementRulesTest {
      * @param builderType the unit type of the builder
      * @param builderX    the x coordinate of the builder
      * @param builderY    the y coordinate of the builder
-     * @return the created game, the builder at {@link TwoUnitGameScenario#CASTER_INDEX} and the Zergling at
-     *         {@link TwoUnitGameScenario#TARGET_INDEX}
+     * @return the created game, the builder at {@link TwoUnitGameScenario#CASTER_INDEX} and the Zergling at {@link TwoUnitGameScenario#TARGET_INDEX}
      */
     private static @NotNull Game createBuilderGame(@NotNull GameData data, int builderType, int builderX, int builderY) {
         Game game = TwoUnitGameScenario.createGame(data);

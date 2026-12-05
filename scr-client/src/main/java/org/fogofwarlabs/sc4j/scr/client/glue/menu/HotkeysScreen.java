@@ -427,16 +427,16 @@ public final class HotkeysScreen extends GlueScreen {
         Map<Integer, Integer> pageDefaults = new HashMap<>();
 
         for (int index = 0; index < HotkeyBindingsUtils.COUNT; index++) {
-            int identifier = HotkeyBindingsUtils.getIdentifier(index);
+            int id = HotkeyBindingsUtils.getId(index);
 
-            this.deviceKeys.put(identifier, device.getKey(identifier));
+            this.deviceKeys.put(id, device.getKey(id));
         }
 
-        for (int identifier : HotkeyPanelModel.getActions().keySet()) {
-            pageDevice.put(identifier, device.getKey(identifier));
-            pageDefaults.put(identifier, defaults.getKey(identifier));
+        for (int id : HotkeyPanelModel.getActions().keySet()) {
+            pageDevice.put(id, device.getKey(id));
+            pageDefaults.put(id, defaults.getKey(id));
             // The page shows the name in a block, where its line breaks and tabs collapse to spaces.
-            this.actionNames.put(identifier, defaults.getNameText(identifier).replaceAll(WHITESPACE_RUN, SPACE));
+            this.actionNames.put(id, defaults.getNameText(id).replaceAll(WHITESPACE_RUN, SPACE));
         }
 
         this.statText = strings;
@@ -1110,7 +1110,7 @@ public final class HotkeysScreen extends GlueScreen {
                             boolean selected, boolean hovered,
                             boolean keyLabelShown) throws IOException {
         HotkeyEditor bindings = this.requireEditor();
-        boolean unbound = bindings.isUnbound(shown.getIdentifier());
+        boolean unbound = bindings.isUnbound(shown.getId());
 
         canvas.fillRectangle(x, y, CELL_SIZE, CELL_SIZE, GlueCanvas.OPAQUE_BLACK);
         this.drawIcon(canvas, canvas.getWebImage(shown.getIcon(owner), ACTION_TINT), x, y);
@@ -1139,7 +1139,7 @@ public final class HotkeysScreen extends GlueScreen {
             return;
         }
 
-        String label = formatKeyText(bindings.getKey(shown.getIdentifier()));
+        String label = formatKeyText(bindings.getKey(shown.getId()));
         float labelWidth = Math.max(KEY_LABEL_SIZE, canvas.measure(KEY_LABEL_FONT, label));
         float labelHeight = Math.max(KEY_LABEL_SIZE, canvas.getLineHeight(KEY_LABEL_FONT));
 
@@ -1217,7 +1217,7 @@ public final class HotkeysScreen extends GlueScreen {
 
         WebPanelStyleUtils.drawText(canvas,
                                     ACTION_TITLE_FONT,
-                                    this.actionNames.getOrDefault(chosen.getIdentifier(), ""),
+                                    this.actionNames.getOrDefault(chosen.getId(), ""),
                                     textLeft, lineTop,
                                     textWidth, titleLine,
                                     InterfaceText.LEFT | InterfaceText.TOP,
@@ -1253,7 +1253,7 @@ public final class HotkeysScreen extends GlueScreen {
 
         WebPanelStyleUtils.drawText(canvas,
                                     ACTION_TITLE_FONT,
-                                    formatKeyText(bindings.getDefaultKey(chosen.getIdentifier())),
+                                    formatKeyText(bindings.getDefaultKey(chosen.getId())),
                                     keyLeft, lineTop,
                                     textLeft + textWidth - keyLeft, titleLine,
                                     InterfaceText.LEFT | InterfaceText.TOP,
@@ -1268,7 +1268,7 @@ public final class HotkeysScreen extends GlueScreen {
                                    true, true);
         WebPanelStyleUtils.drawText(canvas,
                                     KEY_FIELD_FONT,
-                                    formatKeyText(bindings.getKey(chosen.getIdentifier())),
+                                    formatKeyText(bindings.getKey(chosen.getId())),
                                     fieldLeft, contentTop + BORDER_THICKNESS + KEY_FIELD_PADDING,
                                     KEY_FIELD_WIDTH, fieldLine,
                                     InterfaceText.CENTER | InterfaceText.TOP,

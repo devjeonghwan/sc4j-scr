@@ -145,7 +145,7 @@ public final class MapSettingsLoaderUtils {
         applyTechnologies(getExpansionSections(mapFile, ChkFile.EXPANSION_TECHNOLOGY_SETTINGS_SECTION, classic), true, technologyColumns);
 
         for (ChkThingy thingy : mapFile.getThingies()) {
-            int unitType = thingy.getTypeIdentifier() & WORD_MASK;
+            int unitType = thingy.getTypeId() & WORD_MASK;
 
             if (!thingy.requestsUnitCreation(true) || unitType >= UnitsDat.UNIT_COUNT) {
                 continue;

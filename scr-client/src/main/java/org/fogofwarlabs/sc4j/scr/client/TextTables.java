@@ -155,12 +155,12 @@ public final class TextTables {
             /**
              * Resolves a localized numbered text.
              *
-             * @param textIdentifier the 1-based {@code stat_txt} id
+             * @param textId the 1-based {@code stat_txt} id
              * @return the localized text bytes, or {@code null} when the id is unknown
              */
             @Override
-            public byte @Nullable [] resolveNumberedText(int textIdentifier) {
-                return encodeText(TextTables.this.statText.getString(textIdentifier));
+            public byte @Nullable [] resolveNumberedText(int textId) {
+                return encodeText(TextTables.this.statText.getString(textId));
             }
         });
     }

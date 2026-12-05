@@ -35,6 +35,8 @@ public final class DirectGlueScreenSwitch implements GlueScreenSwitch {
 
         /**
          * Opens the scene: loads what it shows. Called once, before the first {@link #update}.
+         * <p>
+         * Enters the screen into the glue.
          *
          * @param context the glue the screen enters
          * @throws IOException if the screen's dialog, palette or assets cannot be read
@@ -69,7 +71,7 @@ public final class DirectGlueScreenSwitch implements GlueScreenSwitch {
         }
 
         /**
-         * Closes the scene: releases what it holds.
+         * Closes the scene: releases what it holds. A scene that was never opened is closed only if the switcher opened it.
          * <p>
          * Leaves the screen.
          */
@@ -123,7 +125,7 @@ public final class DirectGlueScreenSwitch implements GlueScreenSwitch {
         }
 
         /**
-         * Closes the scene: releases what it holds.
+         * Closes the scene: releases what it holds. A scene that was never opened is closed only if the switcher opened it.
          * <p>
          * Does nothing.
          */
@@ -137,7 +139,11 @@ public final class DirectGlueScreenSwitch implements GlueScreenSwitch {
      */
     private static final class SwitchLog implements SceneSwitcher.Listener<Scene<GlueInterface, UiSurface>> {
         /**
-         * Called after a scene became current: the stack opened it and closed the left scene.
+         * Called after a scene became current: the switcher opened it and closed the left scene unless it stays open. A scene that covers the
+         * current scene ({@link SceneSwitcher#cover}) becomes current with the covered scene as the left scene, which stays open; when it is
+         * taken off ({@link SceneSwitcher#uncover}), the covered scene, which is open, becomes current again.
+         * <p>
+         * Does nothing.
          *
          * @param previous the left scene, or {@code null} for the first scene
          * @param next     the new current scene
@@ -147,7 +153,9 @@ public final class DirectGlueScreenSwitch implements GlueScreenSwitch {
         }
 
         /**
-         * Called when a scene the stack switches to fails to open; the current scene stays.
+         * Called when a scene the switcher switches to fails to open; the current scene stays.
+         * <p>
+         * Logs the failure.
          *
          * @param scene     the scene that failed
          * @param exception what its open threw

@@ -108,13 +108,13 @@ final class UnitSpeechTest {
         }
     }
 
-    private static @NotNull Unit requireUnit(@NotNull Game game, int unitTypeIdentifier) {
+    private static @NotNull Unit requireUnit(@NotNull Game game, int unitTypeId) {
         UnitPool pool = game.getUnitSystem().getUnitPool();
 
         Assertions.assertNotNull(pool);
 
         for (int index = 1; index <= pool.getCapacity(); index++) {
-            if (pool.isAllocated(index) && pool.getUnit(index).getOwnerIndex() == LOCAL_PLAYER && pool.getUnit(index).getUnitId() == unitTypeIdentifier) {
+            if (pool.isAllocated(index) && pool.getUnit(index).getOwnerIndex() == LOCAL_PLAYER && pool.getUnit(index).getUnitId() == unitTypeId) {
                 return pool.getUnit(index);
             }
         }
@@ -330,7 +330,7 @@ final class UnitSpeechTest {
             Game game = session.getGame();
             Unit commandCenter = requireUnit(game, ScrUnitIds.TERRAN_COMMAND_CENTER);
             UnitSpeech speech = new UnitSpeech(SoundTable.load(session.getResources()));
-            int burning = speech.getSoundIdentifier("SND_BIG_ON_FIRE");
+            int burning = speech.getSoundId("SND_BIG_ON_FIRE");
             Recorder output = new Recorder();
             long now = 0;
 

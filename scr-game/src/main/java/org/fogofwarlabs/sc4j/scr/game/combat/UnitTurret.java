@@ -1,7 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.combat;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMovementFlags;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrTechIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
@@ -9,6 +8,7 @@ import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.game.ai.ComputerPlayerPhase;
 import org.fogofwarlabs.sc4j.scr.game.frame.UnitPhase;
 import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMotionUtils;
+import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMovementFlags;
 import org.fogofwarlabs.sc4j.scr.game.order.OrderPool;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteImage;
@@ -330,7 +330,8 @@ public final class UnitTurret {
         Unit turret = this.requireTurret(unit);
 
         if (unit.getPrimaryOrderState() == TRANSITION_STATE_STOPPING) {
-            if ((unit.getMovementFlags() & FlingyMovementFlags.ACCELERATING) == 0 && (turret.getMovementFlags() & FlingyMovementFlags.ACCELERATING) == 0 &&
+            if ((unit.getMovementFlags() & FlingyMovementFlags.ACCELERATING) == 0 &&
+                (turret.getMovementFlags() & FlingyMovementFlags.ACCELERATING) == 0 &&
                 (turret.getStatus() & UnitStatusFlags.ISCRIPT_NO_BREAK) == 0) {
                 this.faceUnitDirection(unit);
                 this.faceUnitDirection(turret);

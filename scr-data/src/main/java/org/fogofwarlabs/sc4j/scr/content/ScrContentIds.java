@@ -41,8 +41,9 @@ public final class ScrContentIds {
     }
 
     private static boolean isAllowed(char character) {
-        return character >= 'a' && character <= 'z' || character >= '0' && character <= '9' || character == '_' || character == '-' ||
-               character == '.';
+        return character >= 'a' && character <= 'z' ||
+               character >= '0' && character <= '9' ||
+               character == '_' || character == '-' || character == '.';
     }
 
 

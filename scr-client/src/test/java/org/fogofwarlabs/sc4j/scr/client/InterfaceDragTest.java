@@ -99,6 +99,7 @@ final class InterfaceDragTest {
 
         pointer.moveTo(MOVED_X, MOVED_Y);
         capture.handleInput(InputEvent.createPointerMoved(LOGICAL_X, LOGICAL_Y));
+
         Assertions.assertEquals(1, pans.size(), "the drag follows the client's pointer, not the units of the capture's moves");
         Assertions.assertEquals(START_X - MOVED_X, pans.getFirst()[0]);
         Assertions.assertEquals(START_Y - MOVED_Y, pans.getFirst()[1]);
@@ -112,8 +113,11 @@ final class InterfaceDragTest {
         drag.start(PointerButton.RIGHT);
         capture.begin(drag);
         capture.handleInput(release(PointerButton.MIDDLE));
+
         Assertions.assertSame(drag, capture.getDrag(), "a right-button camera drag goes on after a middle release");
+
         capture.handleInput(release(PointerButton.RIGHT));
+
         Assertions.assertFalse(capture.isCaptured());
     }
 

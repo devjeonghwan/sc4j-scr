@@ -39,6 +39,7 @@ import java.util.function.Function;
 public class ScrControl extends Widget {
     private static final @NotNull String VISIBLE_FLAG = "WS_VISIBLE";
     private static final @NotNull String HOTKEY_FLAG = "WS_HOTKEY";
+
     /**
      * The first dialog sheet frame of each push button style: the style's disabled bar; normal is {@code 3} frames on, pressed {@code 6}.
      */
@@ -408,8 +409,8 @@ public class ScrControl extends Widget {
     }
 
     /**
-     * Called when this widget has taken the place of another widget of its layer ({@link UiLayer#replaceWidget}), after the shared live
-     * state moved over; a subclass takes over its own state from the replaced widget here.
+     * Called when this widget has taken the place of another widget of its layer ({@link UiLayer#replaceWidget}), after the shared state moved
+     * over; a subclass takes over its own state from the replaced widget here.
      * <p>
      * An SC:R control takes over the native state of a replaced SC:R control: the highlight, the checked state, the replacement
      * string, text format and font slot, the shifts, the button style and the hit-test flag.
@@ -449,8 +450,7 @@ public class ScrControl extends Widget {
     @Override
     protected final void drawWidget(@NotNull Canvas canvas, @NotNull Theme theme, float x, float y) {
         if (!(canvas instanceof DialogPainter painter)) {
-            throw Exceptions.newIllegalArgumentException("SC:R control {0} draws on an SC:R dialog painter, not on {1}.",
-                                                         this.getId(), canvas);
+            throw Exceptions.newIllegalArgumentException("SC:R control {0} draws on an SC:R dialog painter, not on {1}.", this.getId(), canvas);
         }
 
         try {

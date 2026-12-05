@@ -808,8 +808,8 @@ public final class ScrOrders {
         return TYPE_LIST;
     }
 
-    private static @NotNull OrderType create(int nativeId, @NotNull String debugName) {
-        OrderType type = new OrderType(ScrContentIds.of(debugName));
+    private static @NotNull OrderType create(int nativeId, @NotNull String displayName) {
+        OrderType type = new OrderType(ScrContentIds.of(displayName));
 
         TYPES[nativeId] = type;
 

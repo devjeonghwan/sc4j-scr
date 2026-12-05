@@ -68,11 +68,11 @@ final class StatTextTest {
 
         body.writeBytes(new byte[]{'z', 1, 4, 'M', 'o', 'v', 'e', ' ', 2, '(', 'Z', ')', 0});
 
-        for (int identifier = 1; identifier <= MOVE; identifier++) {
-            int offset = identifier == CUSTOM ? customTextOffset : identifier == MOVE ? moveTextOffset : emptyTextOffset;
+        for (int id = 1; id <= MOVE; id++) {
+            int offset = id == CUSTOM ? customTextOffset : id == MOVE ? moveTextOffset : emptyTextOffset;
 
-            table[identifier * Short.BYTES]     = (byte) offset;
-            table[identifier * Short.BYTES + 1] = (byte) (offset >> Byte.SIZE);
+            table[id * Short.BYTES]     = (byte) offset;
+            table[id * Short.BYTES + 1] = (byte) (offset >> Byte.SIZE);
         }
 
         ByteArrayOutputStream all = new ByteArrayOutputStream();
@@ -96,7 +96,7 @@ final class StatTextTest {
     @RequiresInstallation
     @Test
     void committed_stat_text_table_supplies_button_names_and_hotkeys_for_its_game_only() throws IOException {
-        StatText text = StatTextScenario.createStatText(MOVE, identifier -> switch (identifier) {
+        StatText text = StatTextScenario.createStatText(MOVE, id -> switch (id) {
             case MOVE -> "m\\u0000\\u0003M\\u0001ove";
             case CUSTOM -> "Young Chrysalis\\u0000*\\u0000Powerups";
             default -> "";
@@ -109,14 +109,17 @@ final class StatTextTest {
             game.getGameContext().setStatTextTable(createCommittedTextTable());
 
             Assertions.assertEquals("q\0[Q] 스킬", text.getString(new ScrGameView(game), CUSTOM), "Type 0: the text from the pointer plus two.");
-            Assertions.assertEquals("q\0[Q] 스킬", profile.getString(new ScrGameView(game), CUSTOM), "An id outside the profile table is the plain string.");
+            Assertions.assertEquals("q\0[Q] 스킬", profile.getString(new ScrGameView(game), CUSTOM),
+                                    "An id outside the profile table is the plain string.");
             Assertions.assertEquals('q', profile.getString(new ScrGameView(game), CUSTOM).charAt(0), "The map's key.");
-            Assertions.assertEquals("z\u0001\u0004Move \u0002(Z)", profile.getString(new ScrGameView(game), MOVE), "A profile id is the plain string.");
+            Assertions.assertEquals("z\u0001\u0004Move \u0002(Z)", profile.getString(new ScrGameView(game), MOVE),
+                                    "A profile id is the plain string.");
             Assertions.assertEquals('z', profile.getString(new ScrGameView(game), MOVE).charAt(0), "A profile id takes the map's key.");
 
             Game next = Game.create(data.createGameCopy(), new GameMap(1, 1, 0, new int[1]), 0);
 
-            Assertions.assertEquals("Young Chrysalis\0*\0Powerups", text.getString(new ScrGameView(next), CUSTOM), "A new game reads the installed strings.");
+            Assertions.assertEquals("Young Chrysalis\0*\0Powerups", text.getString(new ScrGameView(next), CUSTOM),
+                                    "A new game reads the installed strings.");
             Assertions.assertEquals('Y', profile.getString(new ScrGameView(next), CUSTOM).charAt(0));
             Assertions.assertEquals("m\0Move [\u0003M\u0001]", profile.getString(new ScrGameView(next), MOVE), "A new game applies the profile.");
             Assertions.assertEquals('m', profile.getString(new ScrGameView(next), MOVE).charAt(0));
@@ -125,7 +128,7 @@ final class StatTextTest {
 
     @Test
     void plugin_overrides_win_over_the_committed_table() throws IOException {
-        StatText text = StatTextScenario.createStatText(MOVE, identifier -> identifier == CUSTOM ? "Installed" : "");
+        StatText text = StatTextScenario.createStatText(MOVE, id -> id == CUSTOM ? "Installed" : "");
         Game game = Game.create(null, new GameMap(1, 1, 0, new int[1]), 0);
         ScrGameView view = new ScrGameView(game);
 
@@ -144,7 +147,7 @@ final class StatTextTest {
     @RequiresInstallation
     @Test
     void strings_a_map_changed_are_map_texts_with_the_button_prefix_kept() throws IOException {
-        StatText text = StatTextScenario.createStatText(MOVE, identifier -> "");
+        StatText text = StatTextScenario.createStatText(MOVE, id -> "");
         HotkeyProfile profile = new HotkeyProfile(text, HotkeyProfile.DEVICE, Map.of());
         String changed = "s\u0001\u0003생산 \u0004[S]";
         byte[] changedBytes = changed.getBytes(Charset.forName("x-windows-949"));
@@ -173,7 +176,8 @@ final class StatTextTest {
 
             Assertions.assertEquals(changed, text.getString(view, BUILD_SCV), "The map's string until the presenter shows another text.");
             Assertions.assertEquals(move, text.getString(view, MOVE), "An unchanged string stays as it is.");
-            Assertions.assertEquals(List.of("\u0003생산 \u0004[S]"), presenter.getMapTexts(), "The text after the hotkey and the type byte is a map text.");
+            Assertions.assertEquals(List.of("\u0003생산 \u0004[S]"), presenter.getMapTexts(),
+                                    "The text after the hotkey and the type byte is a map text.");
 
             presenter.showMapText("\u0003생산 \u0004[S]", "\u0003Train \u0004[S]");
 
@@ -186,7 +190,7 @@ final class StatTextTest {
 
     @Test
     void plugin_overrides_that_differ_from_the_installed_string_are_map_texts() throws IOException {
-        StatText text = StatTextScenario.createStatText(MOVE, identifier -> identifier == CUSTOM ? "Installed" : "");
+        StatText text = StatTextScenario.createStatText(MOVE, id -> id == CUSTOM ? "Installed" : "");
         Game game = Game.create(null, new GameMap(1, 1, 0, new int[1]), 0);
         ScrGameView view = new ScrGameView(game);
         RecordingTextPresenter presenter = new RecordingTextPresenter();
@@ -209,7 +213,7 @@ final class StatTextTest {
     @RequiresInstallation
     @Test
     void an_overridden_unit_name_wins_over_the_installed_name() throws IOException {
-        StatText text = StatTextScenario.createStatText(MOVE, identifier -> identifier == 1 ? "Terran Marine" : "");
+        StatText text = StatTextScenario.createStatText(MOVE, id -> id == 1 ? "Terran Marine" : "");
 
         try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
             Game game = Game.create(data.createGameCopy(), new GameMap(1, 1, 0, new int[1]), 0);

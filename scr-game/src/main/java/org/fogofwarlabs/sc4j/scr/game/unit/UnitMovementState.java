@@ -34,11 +34,13 @@ public final class UnitMovementState {
     /**
      * The frames until the movement destination is refreshed, a BYTE ({@link Unit#getMovementDestinationCountdown()}).
      */
-    public static final @NotNull ColumnKey<IntColumn> MOVEMENT_DESTINATION_COUNTDOWN_COLUMN = ColumnKey.ofInt("movementDestinationCountdown", 0, ColumnReset.KEEP);
+    public static final @NotNull ColumnKey<IntColumn> MOVEMENT_DESTINATION_COUNTDOWN_COLUMN = ColumnKey.ofInt("movementDestinationCountdown", 0,
+                                                                                                              ColumnReset.KEEP);
     /**
      * The frames until the path is recalculated, a BYTE ({@link Unit#getPathRecalculationCountdown()}).
      */
-    public static final @NotNull ColumnKey<IntColumn> PATH_RECALCULATION_COUNTDOWN_COLUMN = ColumnKey.ofInt("pathRecalculationCountdown", 0, ColumnReset.KEEP);
+    public static final @NotNull ColumnKey<IntColumn> PATH_RECALCULATION_COUNTDOWN_COLUMN = ColumnKey.ofInt("pathRecalculationCountdown", 0,
+                                                                                                            ColumnReset.KEEP);
     /**
      * The left edge WORD of the terrain collision box ({@link Unit#getTerrainCollisionLeft()}).
      */
@@ -54,7 +56,8 @@ public final class UnitMovementState {
     /**
      * The bottom edge WORD of the terrain collision box ({@link Unit#getTerrainCollisionBottom()}).
      */
-    public static final @NotNull ColumnKey<IntColumn> TERRAIN_COLLISION_BOTTOM_COLUMN = ColumnKey.ofInt("terrainCollisionBottom", 0, ColumnReset.KEEP);
+    public static final @NotNull ColumnKey<IntColumn> TERRAIN_COLLISION_BOTTOM_COLUMN = ColumnKey.ofInt("terrainCollisionBottom", 0,
+                                                                                                        ColumnReset.KEEP);
     /**
      * The flyer repulsion flags BYTE ({@link Unit#getRepulsionFlags()}).
      */

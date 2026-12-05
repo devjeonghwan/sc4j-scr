@@ -237,7 +237,8 @@ final class CommandInputTest {
             CommandInput input = new CommandInput(console, issuer);
 
             Assertions.assertNotNull(pool);
-            Assertions.assertEquals(CommandInput.Result.INTERFACE, input.pressSlot(findSlot(console.getCommandCard(), ButtonAction.UNLOAD_ALL), false));
+            Assertions.assertEquals(CommandInput.Result.INTERFACE,
+                                    input.pressSlot(findSlot(console.getCommandCard(), ButtonAction.UNLOAD_ALL), false));
             Assertions.assertTrue(submitted.isEmpty(), "the press sends no command");
 
             InterfaceMode mode = console.getMode();
@@ -481,6 +482,7 @@ final class CommandInputTest {
 
             world.selectFromPanel(transport, List.of(transport), false, false, false);
             console.getSelection().set(transport.getOwnerIndex(), transport);
+
             Assertions.assertEquals(CommandInput.Result.COMMAND, world.getCommandInput().unload(loaded));
 
             RecordingCommandSink.Command unload = sink.getCommands().getLast();
@@ -615,9 +617,9 @@ final class CommandInputTest {
             buttons.update(profile, null);
 
             Assertions.assertEquals(PLUGIN_SLOT, buttons.findSlot(Hotkey.of(Key.ofLetter(PLUGIN_HOTKEY))));
-            Assertions.assertEquals(PLUGIN_TEXT, ButtonTooltip.build(new ScrGameView(game), text, profile, card.getButton(PLUGIN_SLOT), false, 0,
-                                                                     model.getSelection().getActiveUnit(), FIRST_PLAYER,
-                                                                     ScrRaceIds.TERRAN).getText());
+            Assertions.assertEquals(PLUGIN_TEXT,
+                                    ButtonTooltip.build(new ScrGameView(game), text, profile, card.getButton(PLUGIN_SLOT), false, 0,
+                                                        model.getSelection().getActiveUnit(), FIRST_PLAYER, ScrRaceIds.TERRAN).getText());
             Assertions.assertEquals(CommandInput.Result.INTERFACE, input.pressSlot(PLUGIN_SLOT, false, true));
             Assertions.assertEquals(List.of(), sink.getCommands(), "a plugin button sends no command");
             Assertions.assertFalse(model.getMode().isTargeting());

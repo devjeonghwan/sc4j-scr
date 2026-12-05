@@ -38,7 +38,7 @@ public final class ScrSideBarArea implements HudPart, HudPressHandler {
         boolean isSideBarHit(float screenX, float screenY);
 
         /**
-         * Returns the side bar icon under a screen point of the replay console.
+         * Finds the side bar icon under a screen point of the replay console.
          *
          * @param screenX the screen x
          * @param screenY the screen y
@@ -118,7 +118,8 @@ public final class ScrSideBarArea implements HudPart, HudPressHandler {
 
     /**
      * Called when the layer drops the press of the area without a release: a new press of the HUD, the area hidden or leaving the HUD, the HUD
-     * closing, a modal layer opening over the game screen. Ends the bar's press without its action.
+     * closing, a modal layer opening over the game screen. The area no longer holds the press, and nothing activates: the bar's press ends
+     * without its action.
      *
      * @param area the area whose press ended
      */

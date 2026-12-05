@@ -202,7 +202,7 @@ public final class ScrImages {
     }
 
     /**
-     * Returns the identity of a images.dat entry.
+     * Returns the identity of an images.dat entry.
      *
      * @param nativeId the images.dat entry, from {@code 0} to {@code COUNT - 1}
      * @return the identity
@@ -223,8 +223,8 @@ public final class ScrImages {
         return TYPE_LIST;
     }
 
-    private static @NotNull VisualType create(int nativeId, @NotNull String debugName) {
-        VisualType type = new VisualType(ScrContentIds.of(debugName));
+    private static @NotNull VisualType create(int nativeId, @NotNull String displayName) {
+        VisualType type = new VisualType(ScrContentIds.of(displayName));
 
         TYPES[nativeId] = type;
 

@@ -54,6 +54,10 @@ final class GlueStateGraphicsTest {
         }
     }
 
+    private static @NotNull OptionStore createStore() throws SettingValuesException {
+        return new OptionStore(SettingValues.ofDefaults(ScrOptions.SCHEMA), SettingValues.ofDefaults(EngineSettings.SCHEMA));
+    }
+
     @TempDir
     @Nullable Path root;
 
@@ -63,10 +67,6 @@ final class GlueStateGraphicsTest {
         Assertions.assertNotNull(directory);
 
         return ClientLaunchScenario.createLayout(directory);
-    }
-
-    private static @NotNull OptionStore createStore() throws SettingValuesException {
-        return new OptionStore(SettingValues.ofDefaults(ScrOptions.SCHEMA), SettingValues.ofDefaults(EngineSettings.SCHEMA));
     }
 
     @Test
@@ -95,7 +95,8 @@ final class GlueStateGraphicsTest {
             Assertions.assertEquals(expected, store.getOptions().get(RENDERER));
             Assertions.assertTrue(store.getOptions().getChangeCount() > changes);
 
-            OptionStore saved = new OptionStore(SettingValues.resolve(ScrOptions.SCHEMA, store.getOptions().toSavedValues()), store.getEngineSettings());
+            OptionStore saved = new OptionStore(SettingValues.resolve(ScrOptions.SCHEMA, store.getOptions().toSavedValues()),
+                                                store.getEngineSettings());
 
             Assertions.assertEquals(expected.getQuality(), ClientLaunchScenario.createOptions(layout, saved).getSceneQuality());
         }

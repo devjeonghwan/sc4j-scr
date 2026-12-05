@@ -750,6 +750,7 @@ final class MessageLinesTest {
         source.setHostClock(() -> ROTATION_HOST_CLOCK);
         source.writeGameMessage("game".getBytes(StandardCharsets.US_ASCII), DEFAULT_DURATION);
         source.writeTriggerText("trigger".getBytes(StandardCharsets.US_ASCII), TRIGGER_TEXT_DURATION);
+
         target.setTextListener(new MessageLines.TextListener() {
             @Override
             public void onTextWritten(MessageLines.@NotNull TextSource textSource, int sender, byte @NotNull [] line, int textStart, int firstLine,

@@ -105,7 +105,7 @@ final class SaveGameTest {
     private static final int SETTINGS_COUNT = 19;
 
     /**
-     * The mask of the unit type WORD of a secondary thingy's life.
+     * The mask of the unit type word of a secondary thingy's life.
      */
     private static final int WORD_MASK = 0xFFFF;
 
@@ -294,7 +294,7 @@ final class SaveGameTest {
      * Collects the fog sprites of the active secondary thingies.
      *
      * @param thingies the secondary thingies
-     * @return the unit type WORD of each thingy's life by the pool index of its sprite
+     * @return the unit type word of each thingy's life by the pool index of its sprite
      */
     private static @NotNull Map<Integer, Integer> collectFogSprites(@NotNull SpriteEffectPool thingies) {
         Map<Integer, Integer> fogSprites = new TreeMap<>();

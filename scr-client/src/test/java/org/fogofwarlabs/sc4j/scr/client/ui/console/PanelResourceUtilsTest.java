@@ -17,7 +17,7 @@ import java.util.List;
 @RequiresInstallation
 final class PanelResourceUtilsTest {
     private static final @NotNull String CONSOLE_FOLDER = "SD/game/consoles/";
-    private static final @NotNull List<String> CONSOLE_RACES = List.of("zerg", "terran", "protoss");
+    private static final @NotNull List<@NotNull String> CONSOLE_RACES = List.of("zerg", "terran", "protoss");
     private static final @NotNull String FULL_TEXTURE_FILE = "/pbrfull.DDS";
     private static final @NotNull String EMPTY_TEXTURE_FILE = "/pbrempt.DDS";
 

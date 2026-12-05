@@ -65,7 +65,7 @@ public final class Leaderboard {
     private static final int NO_LEADERBOARD = 0;
     private static final int GREED_TYPE = 40;
     /**
-     * Normal and goal leaderboard labels use their respective {@code stat_txt} identifier bases.
+     * Normal and goal leaderboard labels use their respective {@code stat_txt} ID bases.
      */
     private static final int FIRST_LEADERBOARD = 0x11;
     private static final int LAST_LEADERBOARD = 0x15;
@@ -268,7 +268,8 @@ public final class Leaderboard {
     /**
      * Updates each shown value row, then resolves its label.
      */
-    private void showValues(@NotNull ScrGameView view, @NotNull ScrPresentation presentation, @NotNull ScrTriggerContext context, int type,
+    private void showValues(@NotNull ScrGameView view, @NotNull ScrPresentation presentation,
+                            @NotNull ScrTriggerContext context, int type,
                             @NotNull StatText text) {
         this.mode = Mode.VALUES;
 

@@ -80,7 +80,7 @@ import java.util.function.LongSupplier;
 /**
  * Draws console and replay panes from the console model, game state and installed interface assets.
  * The view owns its cached textures and interface timers; fonts, renderer, cursor and resources are supplied by the client.
- * Loaded control identifiers select status values, wireframes, production icons, tooltips and dialog state.
+ * Loaded control IDs select status values, wireframes, production icons, tooltips and dialog state.
  */
 public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRectangles, ScrHudLayout.Console, ScrMessageDisplay.Lines,
                                           ScrSideBarArea.Bar {
@@ -500,7 +500,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     private static final int RESOURCE_ICON_ALPHA = 0xFF000000;
 
     /**
-     * The leaderboard refresh timer identifier.
+     * The leaderboard refresh timer ID.
      */
     private static final int LEADERBOARD_TIMER = 1;
     /**
@@ -532,11 +532,11 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      */
     private static final @NotNull String WEB_IMAGE_KEY = "web#";
     /**
-     * The resource counter timer identifier.
+     * The resource counter timer ID.
      */
     private static final int RESOURCE_TIMER = 1;
     /**
-     * The counting timer identifier of the observer statistics rows.
+     * The counting timer ID of the observer statistics rows.
      */
     private static final int STATISTICS_TIMER = 1;
     /**
@@ -845,6 +845,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     private long replayEndFrame;
     private boolean replayPaused;
     private @Nullable Texture consoleTexture;
+
     /**
      * The console placement of the game's plugins ({@link #setPlacement}), or {@code null} for the installed console.
      */
@@ -869,6 +870,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     private int maskedArtRace;
     private @Nullable Texture maskedArtTexture;
     private long maskedArtChange;
+
     /**
      * The resource icons a plugin draws instead of the installed ones ({@link #setResourceIcons}), the palette of their textures and the textures
      * uploaded so far, one per frame.
@@ -881,6 +883,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      */
     private @Nullable ScrGameView pictureView;
     private final @NotNull PictureTextureCache pictureTextures;
+
     /**
      * The renderer's layer textures: terrain with creep, fog (one texel per tile) and dots.
      */
@@ -1044,57 +1047,60 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
                        @NotNull LongSupplier sceneClock,
                        @NotNull SheetFrameRecords records,
                        @NotNull TilesetSource tilesets) {
-        this.assets                = null;
-        this.layout                = null;
-        this.leaderboardLayout     = null;
-        this.leaderboardCreated    = null;
-        this.portraitNoiseColors   = null;
-        this.portraitPlayer        = null;
-        this.portraitStillClock    = 0L;
-        this.portraitStillUnit     = null;
-        this.controlText           = null;
-        this.networkText           = null;
-        this.gluText               = null;
-        this.visionPopup           = null;
-        this.popupList             = null;
-        this.alliancePopup         = null;
-        this.messagingPopup        = null;
-        this.messagingList         = null;
-        this.multiplayerButtons    = false;
-        this.sdLayout              = null;
-        this.layoutWidth           = 0.0f;
-        this.hdScale               = 0;
-        this.showTimer             = false;
-        this.showApm               = false;
-        this.apmValue              = 0;
-        this.apmColorCode          = 0;
-        this.apmPlateKey           = null;
-        this.apmPlatePresent       = false;
-        this.timePlateKey          = null;
-        this.timePlatePresent      = false;
-        this.consoleArt            = null;
-        this.layoutReplay          = false;
-        this.replayPanel           = null;
-        this.replayFrame           = 0L;
-        this.replayEndFrame        = 0L;
-        this.replayPaused          = false;
-        this.consoleTexture        = null;
-        this.placement             = null;
-        this.placedTextBox         = null;
-        this.placedTextBoxBase     = null;
-        this.placedTextBoxWidth    = -1;
-        this.placedTextBoxChange   = -1;
-        this.maskLayer             = new ConsoleMaskLayer();
-        this.targetResumer         = null;
-        this.maskedArt             = null;
-        this.maskedArtRace         = -1;
-        this.maskedArtTexture      = null;
-        this.maskedArtChange       = -1;
-        this.resourceIcons         = null;
-        this.resourceIconPalette   = new int[RESOURCE_ICON_COLORS];
-        this.resourceIconTextures  = new Texture[0];
-        this.pictureView           = null;
-        this.pictureTextures       = new PictureTextureCache();
+        this.assets              = null;
+        this.layout              = null;
+        this.leaderboardLayout   = null;
+        this.leaderboardCreated  = null;
+        this.portraitNoiseColors = null;
+        this.portraitPlayer      = null;
+        this.portraitStillClock  = 0L;
+        this.portraitStillUnit   = null;
+        this.controlText         = null;
+        this.networkText         = null;
+        this.gluText             = null;
+        this.visionPopup         = null;
+        this.popupList           = null;
+        this.alliancePopup       = null;
+        this.messagingPopup      = null;
+        this.messagingList       = null;
+        this.multiplayerButtons  = false;
+        this.sdLayout            = null;
+        this.layoutWidth         = 0.0f;
+        this.hdScale             = 0;
+        this.showTimer           = false;
+        this.showApm             = false;
+        this.apmValue            = 0;
+        this.apmColorCode        = 0;
+        this.apmPlateKey         = null;
+        this.apmPlatePresent     = false;
+        this.timePlateKey        = null;
+        this.timePlatePresent    = false;
+        this.consoleArt          = null;
+        this.layoutReplay        = false;
+        this.replayPanel         = null;
+        this.replayFrame         = 0L;
+        this.replayEndFrame      = 0L;
+        this.replayPaused        = false;
+        this.consoleTexture      = null;
+
+        this.placement           = null;
+        this.placedTextBox       = null;
+        this.placedTextBoxBase   = null;
+        this.placedTextBoxWidth  = -1;
+        this.placedTextBoxChange = -1;
+        this.maskLayer           = new ConsoleMaskLayer();
+        this.targetResumer       = null;
+        this.maskedArt           = null;
+        this.maskedArtRace       = -1;
+        this.maskedArtTexture    = null;
+        this.maskedArtChange     = -1;
+
+        this.resourceIcons        = null;
+        this.resourceIconPalette  = new int[RESOURCE_ICON_COLORS];
+        this.resourceIconTextures = new Texture[0];
+        this.pictureView          = null;
+        this.pictureTextures      = new PictureTextureCache();
+
         this.minimapTerrainTexture = null;
         this.minimapFogTexture     = null;
         this.minimapDotTexture     = null;
@@ -1239,7 +1245,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      * minimap area takes the minimap size of the placement.
      *
      * @param dialog    the dialog
-     * @param control   the control's identifier in the dialog's definition
+     * @param control   the control's ID in the dialog's definition
      * @param rectangle receives the left, top, width and height
      * @return {@code true} if the placed console shows the dialog and the control, {@code false} otherwise, the rectangle then unchanged
      */
@@ -1253,7 +1259,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         }
 
         for (DialogLayout.Control shown : layout.getControls()) {
-            if (shown.getIdentifier() != control) {
+            if (shown.getId() != control) {
                 continue;
             }
 
@@ -1363,13 +1369,13 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      *
      * @param console    the console layout
      * @param layout     one of the console dialogs
-     * @param identifier the control id
+     * @param id the control id
      * @return {@code true} if the control shows its pressed state, {@code false} otherwise
      */
-    private boolean isControlPressed(@NotNull ConsoleLayout console, @NotNull DialogLayout layout, int identifier) {
+    private boolean isControlPressed(@NotNull ConsoleLayout console, @NotNull DialogLayout layout, int id) {
         ScrDialog dialog = console.getDialog(layout).getDialog();
 
-        return dialog.getPressedId() == identifier && dialog.getHoveredId() == identifier;
+        return dialog.getPressedId() == id && dialog.getHoveredId() == id;
     }
 
     /**
@@ -1732,11 +1738,11 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         ConsoleDialog textBox = this.getTextBoxDialog(console);
         ScrDialog dialog = textBox.getDialog();
 
-        for (int identifier = CHAT_LABEL_CONTROL; identifier <= CHAT_RECIPIENT_LABEL_CONTROL; identifier++) {
-            ScrControl label = dialog.findControl(identifier);
+        for (int id = CHAT_LABEL_CONTROL; id <= CHAT_RECIPIENT_LABEL_CONTROL; id++) {
+            ScrControl label = dialog.findControl(id);
 
             if (label != null) {
-                label.setVisible(chatOpen && identifier == this.chatLabelControl);
+                label.setVisible(chatOpen && id == this.chatLabelControl);
             }
         }
 
@@ -1971,11 +1977,11 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     /**
      * Returns the unit a selection panel control shows (cargo slots and group grid).
      *
-     * @param identifier the {@code statdata} control
+     * @param id the {@code statdata} control
      * @return the shown unit, or {@code null}
      */
-    public @Nullable Unit getPanelControlUnit(int identifier) {
-        StatusPanel.Control shown = this.statusPanel.getControl(identifier);
+    public @Nullable Unit getPanelControlUnit(int id) {
+        StatusPanel.Control shown = this.statusPanel.getControl(id);
 
         return shown == null ? null : shown.getUnit();
     }
@@ -2089,28 +2095,28 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         }
 
         Unit active = model.getSelection().getActiveUnit();
-        StatusPanel.Control shown = this.statusPanel.getControl(control.getIdentifier());
+        StatusPanel.Control shown = this.statusPanel.getControl(control.getId());
 
         if (active == null || shown == null) {
             return "";
         }
 
-        int identifier = control.getIdentifier();
+        int id = control.getId();
         StatusPanel.Icon icon = shown.getIcon();
 
-        if (identifier <= LAST_QUEUE_SLOT || identifier == CHILD_SLOT) {
+        if (id <= LAST_QUEUE_SLOT || id == CHILD_SLOT) {
             return icon == null ? "" : ProductionTooltipUtils.buildQueue(model.getView(), this.text, active, icon);
         }
 
-        if (identifier == RESEARCH_SLOT) {
+        if (id == RESEARCH_SLOT) {
             return icon == null ? "" : ProductionTooltipUtils.buildCancel(model.getView(), this.text, icon);
         }
 
-        if (identifier <= LAST_STAT_ICON) {
+        if (id <= LAST_STAT_ICON) {
             return icon == null ? "" : StatIconTooltipUtils.build(model.getView(), this.text, active, icon);
         }
 
-        if (identifier <= LAST_CARGO_SLOT) {
+        if (id <= LAST_CARGO_SLOT) {
             Unit loaded = shown.getUnit();
 
             return loaded == null
@@ -2146,8 +2152,8 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     public @NotNull List<Unit> getPanelUnits() {
         List<Unit> units = new ArrayList<>();
 
-        for (int identifier = FIRST_GROUP_SLOT; identifier <= LAST_GROUP_SLOT; identifier++) {
-            StatusPanel.Control shown = this.statusPanel.getControl(identifier);
+        for (int id = FIRST_GROUP_SLOT; id <= LAST_GROUP_SLOT; id++) {
+            StatusPanel.Control shown = this.statusPanel.getControl(id);
 
             if (shown != null && shown.getUnit() != null) {
                 units.add(shown.getUnit());
@@ -2651,7 +2657,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         layout.reset();
 
         for (ResourceBar.Counter counter : this.resourceBar.update(model.getView(), model.getPlayer(), model.getRace())) {
-            DialogLayout.Control control = resources.getControl(counter.getControlIdentifier());
+            DialogLayout.Control control = resources.getControl(counter.getControlId());
             int icon = counter.getIcon();
             InterfaceAssets.ScaledImage image = this.getSheetImage(loaded, RESOURCE_SHEET, icon);
             Picture picture = this.findResourceIconPicture(icon);
@@ -2719,11 +2725,8 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         }
 
         if (!this.timers.isArmed(this.leaderboard, LEADERBOARD_TIMER)) {
-            this.timers.arm(this.leaderboard,
-                            LEADERBOARD_TIMER,
-                            Leaderboard.TICK_MILLISECONDS,
-                            (int) this.sceneClock.getAsLong(),
-                            clock -> this.leaderboard.tick());
+            this.timers.arm(this.leaderboard, LEADERBOARD_TIMER, Leaderboard.TICK_MILLISECONDS,
+                            (int) this.sceneClock.getAsLong(), clock -> this.leaderboard.tick());
         }
 
         this.leaderboard.update(model.getView(), model.getPresentation(), this.text);
@@ -2868,18 +2871,18 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         }
 
         for (DialogLayout.Control control : panel.getControls()) {
-            StatusPanel.Control shown = this.statusPanel.getControl(control.getIdentifier());
+            StatusPanel.Control shown = this.statusPanel.getControl(control.getId());
 
             if (shown == null) {
                 continue;
             }
 
-            int identifier = control.getIdentifier();
+            int id = control.getId();
 
-            if (identifier < 0) {
+            if (id < 0) {
                 this.drawCodedText(console, control, shown.getText());
-            } else if (identifier == PROGRESS_QUEUE_CONTROL || identifier == PROGRESS_CONSTRUCTION_CONTROL ||
-                       identifier == PROGRESS_RESEARCH_CONTROL || identifier == PROGRESS_EGG_CONTROL) {
+            } else if (id == PROGRESS_QUEUE_CONTROL || id == PROGRESS_CONSTRUCTION_CONTROL ||
+                       id == PROGRESS_RESEARCH_CONTROL || id == PROGRESS_EGG_CONTROL) {
                 this.drawProgressBar(console, loaded, control, shown.getValue());
             } else if (shown.getUnit() != null) {
                 this.drawUnitBox(console, loaded, control, shown, units, replay, model);
@@ -2900,7 +2903,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
                              boolean replay,
                              @NotNull ConsoleModel model) throws IOException {
         Unit unit = shown.getUnit();
-        boolean cargo = control.getIdentifier() >= FIRST_CARGO_SLOT && control.getIdentifier() <= LAST_CARGO_SLOT;
+        boolean cargo = control.getId() >= FIRST_CARGO_SLOT && control.getId() <= LAST_CARGO_SLOT;
         int status = unit.getStatus();
         int frame;
         int tint = WHITE_RGBA;
@@ -2962,7 +2965,6 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
                                float x, float y,
                                int width, int height,
                                boolean groupSheet) throws IOException {
-
         // An added wireframe has its own frame above the installed ones.
         if (!loaded.isAddedSheetFrame(sheet, frame)) {
             if (frame >= ScrUnitIds.NONE) {
@@ -3004,12 +3006,12 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
                                  @NotNull DialogLayout.Control control,
                                  @NotNull StatusPanel.Control shown) throws IOException {
         StatusPanel.Icon icon = shown.getIcon();
-        int identifier = control.getIdentifier();
-        boolean statIcon = identifier >= FIRST_STAT_ICON && identifier <= LAST_STAT_ICON;
+        int id = control.getId();
+        boolean statIcon = id >= FIRST_STAT_ICON && id <= LAST_STAT_ICON;
         boolean hd = !isStandardDefinition(loaded);
         // Other icon buttons: background first; stat icons: icon first, level box on top.
         // The box frame plus 1 while pressed (bit 30).
-        boolean pressed = shown.isEnabled() && this.isControlPressed(console, console.getSelectionPanel(), identifier);
+        boolean pressed = shown.isEnabled() && this.isControlPressed(console, console.getSelectionPanel(), id);
 
         if (!statIcon && shown.getStyle() != 0) {
             this.drawSheetFrame(console,
@@ -3325,7 +3327,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
             }
         } else {
             DialogLayout.Control terrain = console.getMinimap().getControl(this.layoutReplay ? VISION_BUTTON : TERRAIN_BUTTON);
-            boolean terrainPressed = this.isControlPressed(console, console.getMinimap(), terrain.getIdentifier());
+            boolean terrainPressed = this.isControlPressed(console, console.getMinimap(), terrain.getId());
 
             // In HD the frame of buttons 2/4 is drawn at (-1, +4); the text is not moved.
             this.drawSheetFrame(console,
@@ -3342,8 +3344,8 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         float menuX = menu.getX() + (this.layoutRace == ZERG_RACE || this.layoutReplay ? MENU_SHIFT_X : 0) +
                       (!isStandardDefinition(loaded) && this.layoutRace == ZERG_RACE ? MENU_HD_SHIFT_X : 0);
         ScrDialog menuDialog = console.getMenuDialog();
-        boolean menuHovered = menuDialog.getHoveredId() == menu.getIdentifier();
-        boolean menuPressed = menuHovered && menuDialog.getPressedId() == menu.getIdentifier();
+        boolean menuHovered = menuDialog.getHoveredId() == menu.getId();
+        boolean menuPressed = menuHovered && menuDialog.getPressedId() == menu.getId();
 
         this.drawSheetFrame(console, loaded, sheet, menuPressed ? PRESSED_BUTTON_OFFSET : NORMAL_BUTTON_OFFSET, menuX, menu.getY(), WHITE_RGBA);
 
@@ -3561,18 +3563,18 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
 
     private void drawVisionCheckBox(@NotNull ScrDialog popup,
                                     @NotNull DialogLayout dialog,
-                                    int identifier,
+                                    int id,
                                     boolean checked,
                                     @NotNull String text,
                                     int hovered,
                                     @NotNull String sheet) throws IOException {
-        ControlDefinition control = ScrDialogControlUtils.findControl(popup.getDefinition(), identifier);
+        ControlDefinition control = ScrDialogControlUtils.findControl(popup.getDefinition(), id);
 
         if (control == null) {
             return;
         }
 
-        popup.requireControl(identifier).setChecked(checked);
+        popup.requireControl(id).setChecked(checked);
 
         this.drawCheckBox(popup, dialog, control, text, hovered, sheet, true);
     }
@@ -3752,12 +3754,12 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
             }
         }
 
-        for (int identifier : new int[]{MessagingDialog.PLAYER, MessagingDialog.EVERYONE, MessagingDialog.ALLIES}) {
-            ScrControl button = dialog.findControl(identifier);
+        for (int id : new int[]{MessagingDialog.PLAYER, MessagingDialog.EVERYONE, MessagingDialog.ALLIES}) {
+            ScrControl button = dialog.findControl(id);
 
             if (button != null) {
-                button.setEnabled(this.messagingDialog.isEnabled(identifier));
-                button.setChecked(this.messagingDialog.isChecked(identifier));
+                button.setEnabled(this.messagingDialog.isEnabled(id));
+                button.setChecked(this.messagingDialog.isChecked(id));
             }
         }
 
@@ -3798,20 +3800,20 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     /**
      * Activates a control of the alliance dialog.
      *
-     * @param identifier the released control
+     * @param id the released control
      * @return {@code true} if Accept closed the dialog, {@code false} otherwise
      */
-    public boolean activateAllianceControl(int identifier) {
-        if (identifier == AllianceDialog.ACCEPT) {
+    public boolean activateAllianceControl(int id) {
+        if (id == AllianceDialog.ACCEPT) {
             this.allianceDialog.close();
 
             return true;
         }
 
-        if (identifier == AllianceDialog.CANCEL) {
+        if (id == AllianceDialog.CANCEL) {
             this.allianceDialog.close();
         } else {
-            this.allianceDialog.press(identifier);
+            this.allianceDialog.press(id);
         }
 
         return false;
@@ -3820,14 +3822,14 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     /**
      * Activates a control of the Messaging dialog: the radio buttons check, the list opens or closes, Accept and Cancel close.
      *
-     * @param identifier the released control
+     * @param id the released control
      * @return the accepted recipient byte, or {@code -1}
      * @throws IOException if the dialog cannot be loaded
      */
-    public int activateMessagingControl(int identifier) throws IOException {
+    public int activateMessagingControl(int id) throws IOException {
         ComboBox list = this.messagingList;
 
-        switch (identifier) {
+        switch (id) {
             case MessagingDialog.ACCEPT -> {
                 if (list != null) {
                     list.setOpen(false);
@@ -3847,7 +3849,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
                     list.setOpen(this.painter, !list.isOpen(), 0, ConsoleLayout.INTERFACE_HEIGHT);
                 }
             }
-            default -> this.messagingDialog.select(identifier);
+            default -> this.messagingDialog.select(id);
         }
 
         return -1;
@@ -3991,11 +3993,11 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
 
     private void drawPopupBox(@NotNull ScrDialog popup,
                               @NotNull DialogLayout dialog,
-                              int identifier,
+                              int id,
                               @NotNull String text,
                               int hovered,
                               @NotNull String sheet) throws IOException {
-        ControlDefinition control = ScrDialogControlUtils.findControl(popup.getDefinition(), identifier);
+        ControlDefinition control = ScrDialogControlUtils.findControl(popup.getDefinition(), id);
 
         if (control == null) {
             return;
@@ -4014,9 +4016,9 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
                               int hovered,
                               @NotNull String sheet,
                               boolean enabled) throws IOException {
-        int identifier = control.getId();
-        DialogLayout.Control placed = dialog.getControl(identifier);
-        boolean over = hovered == identifier;
+        int id = control.getId();
+        DialogLayout.Control placed = dialog.getControl(id);
+        boolean over = hovered == id;
 
         CheckBoxUtils.draw(this.painter,
                            sheet,
@@ -4024,9 +4026,9 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
                            placed.getX(),
                            placed.getY(),
                            text,
-                           popup.requireControl(identifier).isChecked(),
+                           popup.requireControl(id).isChecked(),
                            enabled,
-                           over && popup.getPressedId() == identifier,
+                           over && popup.getPressedId() == id,
                            over);
     }
 
@@ -4061,20 +4063,20 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      * Activates a control of the vision dialog ({@code allyfltr}): vision boxes ({@code 13..}), "Reveal Entire Map" ({@code 25}), OK ({@code -2})
      * and Cancel ({@code -3}).
      *
-     * @param identifier the released control
+     * @param id the released control
      * @return {@code true} if OK applied the vision through {@link VisionDialog#accept}, {@code false} otherwise
      */
-    public boolean activateVisionControl(int identifier) {
-        if (identifier >= VISION_FIRST_BOX && identifier < VISION_FIRST_BOX + this.visionDialog.getRows().size()) {
-            this.visionDialog.toggle(identifier - VISION_FIRST_BOX);
-        } else if (identifier == VISION_REVEAL_BOX) {
+    public boolean activateVisionControl(int id) {
+        if (id >= VISION_FIRST_BOX && id < VISION_FIRST_BOX + this.visionDialog.getRows().size()) {
+            this.visionDialog.toggle(id - VISION_FIRST_BOX);
+        } else if (id == VISION_REVEAL_BOX) {
             this.visionDialog.toggleReveal();
-        } else if (identifier == VISION_OK) {
+        } else if (id == VISION_OK) {
             this.visionDialog.accept();
             this.minimapRefresh = true;
 
             return true;
-        } else if (identifier == VISION_CANCEL) {
+        } else if (id == VISION_CANCEL) {
             this.visionDialog.cancel();
         }
 
@@ -4102,18 +4104,18 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
 
         ScrDialog panel = console.getDialog(console.getSelectionPanel()).getDialog();
 
-        for (int identifier = FIRST_CARGO_SLOT; identifier <= LAST_GROUP_SLOT; identifier++) {
-            StatusPanel.Control shown = this.statusPanel.getControl(identifier);
+        for (int id = FIRST_CARGO_SLOT; id <= LAST_GROUP_SLOT; id++) {
+            StatusPanel.Control shown = this.statusPanel.getControl(id);
 
-            setVisible(panel.findControl(identifier), !replay && shown != null && shown.getUnit() != null);
+            setVisible(panel.findControl(id), !replay && shown != null && shown.getUnit() != null);
         }
 
         // The icon buttons (queue slots 2..6, stat icons 9..12, research 15, egg/add-on 17) are shown with
         // their icon; their activation does nothing in a replay.
-        for (int identifier : STATUS_ICON_BUTTONS) {
-            StatusPanel.Control shown = this.statusPanel.getControl(identifier);
+        for (int id : STATUS_ICON_BUTTONS) {
+            StatusPanel.Control shown = this.statusPanel.getControl(id);
 
-            ScrControl icon = panel.findControl(identifier);
+            ScrControl icon = panel.findControl(id);
 
             if (icon != null) {
                 icon.setVisible(shown != null);
@@ -4305,8 +4307,8 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     }
 
     /**
-     * Shows a status line (placement and order errors): line {@code 12} of the message model, white, {@code 7} seconds; an empty text clears the
-     * line.
+     * Shows the system line for its default duration (placement and order errors): line {@code 12} of the message model, white, {@code 7}
+     * seconds; an empty text clears the line.
      *
      * @param text the text
      */
@@ -4662,7 +4664,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
 
         DialogLayout.Control menu = console.getMenu().getControl(MENU_BUTTON);
 
-        return console.getMenuDialog().getHoveredId() == menu.getIdentifier() ? menu : null;
+        return console.getMenuDialog().getHoveredId() == menu.getId() ? menu : null;
     }
 
     /**
@@ -5307,7 +5309,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     }
 
     /**
-     * Returns the side bar icon under a screen point of the replay console.
+     * Finds the side bar icon under a screen point of the replay console.
      *
      * @param screenX the screen x
      * @param screenY the screen y
@@ -5729,8 +5731,10 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
 
         float scale = console.getScale();
 
-        this.renderer.drawTexture(masked, console.toScreenX(InterfaceTransform.getCenteredDialogLeft(console.getInterfaceWidth())),
-                                  console.toScreenY(top), ConsoleLayout.INTERFACE_WIDTH * scale, height * scale, WHITE_RGBA);
+        this.renderer.drawTexture(masked,
+                                  console.toScreenX(InterfaceTransform.getCenteredDialogLeft(console.getInterfaceWidth())), console.toScreenY(top),
+                                  ConsoleLayout.INTERFACE_WIDTH * scale, height * scale,
+                                  WHITE_RGBA);
     }
 
 

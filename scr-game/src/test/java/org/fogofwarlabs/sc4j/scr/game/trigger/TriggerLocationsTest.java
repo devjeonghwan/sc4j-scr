@@ -17,8 +17,8 @@ import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMapScenario;
-import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicAddressSpace;
 import org.fogofwarlabs.sc4j.scr.game.test.RunningGameScenario;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicAddressSpace;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitStatusFlags;
 import org.junit.jupiter.api.Assertions;
@@ -83,10 +83,10 @@ final class TriggerLocationsTest {
                 Assertions.assertTrue(lowTile >= 0 && highTile >= 0, "Installed terrain must represent both required heights.");
                 Assertions.assertTrue(map.hasOverlayTiles());
 
-                map.restoreTileIdentifier(lowIndex, lowTile);
-                map.restoreTileIdentifier(highIndex, highTile);
-                map.restoreOverlayTileIdentifier(lowIndex, 0);
-                map.restoreOverlayTileIdentifier(highIndex, 0);
+                map.restoreTileId(lowIndex, lowTile);
+                map.restoreTileId(highIndex, highTile);
+                map.restoreOverlayTileId(lowIndex, 0);
+                map.restoreOverlayTileId(highIndex, 0);
 
                 Assertions.assertTrue(game.getTriggerLocations().isExcludedByElevation(terrain, unit, elevationFlag));
 

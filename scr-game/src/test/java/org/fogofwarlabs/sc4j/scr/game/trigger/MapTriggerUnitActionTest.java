@@ -73,9 +73,9 @@ final class MapTriggerUnitActionTest {
     private static final int MINIMUM_TRAVEL = 128;
 
     /**
-     * The 1-based {@code stat_txt} identifier of the Terran Command Center name.
+     * The 1-based {@code stat_txt} ID of the Terran Command Center name.
      */
-    private static final int COMMAND_CENTER_TEXT_IDENTIFIER = 107;
+    private static final int COMMAND_CENTER_TEXT_ID = 107;
     /**
      * The half extent of the Create Unit location around the anchor unit of the hangar test.
      */
@@ -373,13 +373,13 @@ final class MapTriggerUnitActionTest {
                 /**
                  * Resolves a localized numbered text.
                  *
-                 * @param textIdentifier the 1-based {@code stat_txt} id
+                 * @param textId the 1-based {@code stat_txt} id
                  * @return the localized text bytes, or {@code null} when the id is unknown
-                 * @implSpec Returns fixture unit-name bytes for the recognized identifier.
+                 * @implSpec Returns fixture unit-name bytes for the recognized ID.
                  */
                 @Override
-                public byte @Nullable [] resolveNumberedText(int textIdentifier) {
-                    return textIdentifier == COMMAND_CENTER_TEXT_IDENTIFIER ? "Terran Command Center\0*\0".getBytes(StandardCharsets.UTF_8) : null;
+                public byte @Nullable [] resolveNumberedText(int textId) {
+                    return textId == COMMAND_CENTER_TEXT_ID ? "Terran Command Center\0*\0".getBytes(StandardCharsets.UTF_8) : null;
                 }
             });
 

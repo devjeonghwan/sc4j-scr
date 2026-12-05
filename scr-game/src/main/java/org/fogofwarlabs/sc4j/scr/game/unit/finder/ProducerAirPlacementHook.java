@@ -49,8 +49,7 @@ public final class ProducerAirPlacementHook implements PlacementExemptionHook, G
      * @throws IllegalStateException if the hook is not attached
      */
     @Override
-    public @NotNull CollisionAnswer answerPlacementBlocking(@NotNull Unit unit,
-                                                            @NotNull Unit otherUnit) {
+    public @NotNull CollisionAnswer answerPlacementBlocking(@NotNull Unit unit, @NotNull Unit otherUnit) {
         int incomingType = this.requireGame().getBaseType(unit);
         int candidateType = otherUnit.getUnitId();
 

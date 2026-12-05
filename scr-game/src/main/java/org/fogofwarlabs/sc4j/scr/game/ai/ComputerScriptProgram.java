@@ -12,7 +12,7 @@ import java.io.IOException;
 import java.util.Arrays;
 
 /**
- * Resolves original strategy identifiers using the 16-byte and 8-byte program directories.
+ * Resolves original strategy IDs using the 16-byte and 8-byte program directories.
  * <p>
  * The state snapshot holds the two script buffers ({@link #writeSnapshot}), with a mark in place of a buffer that no write changed.
  */
@@ -43,7 +43,7 @@ final class ComputerScriptProgram implements SnapshotContributor {
      */
     private static final int EXPANSION_DIRECTORY_STRIDE = 8;
     /**
-     * The offset of the script address in a directory entry, after the identifier.
+     * The offset of the script address in a directory entry, after the ID.
      */
     private static final int ENTRY_ADDRESS_OFFSET = 4;
     /**
@@ -130,10 +130,9 @@ final class ComputerScriptProgram implements SnapshotContributor {
     private final byte @NotNull [] expansionProgram;
 
     /**
-     * Creates a {@link ComputerScriptProgram} instance with the two script buffers: each resource followed by zeros up to
-     * its size plus {@value #BUFFER_PADDING}, rounded down to a multiple of {@value #BUFFER_ALIGNMENT}. The script reader
-     * bounds by that size, and the EUD regions of the two programs are these buffers. It keeps a copy of each resource and its digest for the
-     * state snapshot.
+     * Creates a {@link ComputerScriptProgram} instance with the two script buffers: each resource followed by zeros up to its size plus
+     * {@value #BUFFER_PADDING}, rounded down to a multiple of {@value #BUFFER_ALIGNMENT}. The script reader bounds by that size, and the EUD
+     * regions of the two programs are these buffers. It keeps a copy of each resource and its digest for the state snapshot.
      *
      * @param mainProgram      the main program resource
      * @param expansionProgram the expansion program resource
@@ -162,13 +161,13 @@ final class ComputerScriptProgram implements SnapshotContributor {
 
 
     /**
-     * Finds a strategy identifier in the main directory, then in the expansion directory.
+     * Finds a strategy ID in the main directory, then in the expansion directory.
      *
-     * @param identifier the strategy identifier
-     * @return the program index in the upper 32 bits and the script address in the lower 32 bits, or {@code -1} if no directory entry with a nonzero address has the identifier
+     * @param id the strategy ID
+     * @return the program index in the upper 32 bits and the script address in the lower 32 bits, or {@code -1} if no directory entry with a nonzero address has the ID
      * @throws IllegalArgumentException if the entry's address is outside its resource
      */
-    long find(int identifier) {
+    long find(int id) {
         for (int programIndex = 0; programIndex < PROGRAM_COUNT; programIndex++) {
             byte[] program = programIndex == 0 ? this.mainProgram : this.expansionProgram;
             int stride = programIndex == 0 ? MAIN_DIRECTORY_STRIDE : EXPANSION_DIRECTORY_STRIDE;
@@ -181,7 +180,7 @@ final class ComputerScriptProgram implements SnapshotContributor {
                     break;
                 }
 
-                if (candidate == identifier) {
+                if (candidate == id) {
                     int address = LittleEndianUtils.readInt32(program, offset + ENTRY_ADDRESS_OFFSET);
 
                     if (address != 0) {
@@ -262,8 +261,9 @@ final class ComputerScriptProgram implements SnapshotContributor {
     }
 
     /**
-     * Reads this part of the simulation state back, replacing the current values. The buffers are read in place, since the EUD regions of the
-     * two programs hold them.
+     * Reads this part of the simulation state back, replacing the current values.
+     * <p>
+     * The buffers are read in place, since the EUD regions of the two programs hold them.
      *
      * @param reader the reader of the snapshot
      * @throws IOException if the snapshot ends early, holds a buffer of another size or marks a resource with other bytes than this program's

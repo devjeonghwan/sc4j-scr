@@ -227,8 +227,7 @@ public final class ScrNativeIds {
 
 
     /**
-     * Returns the native entry of a registered identity of any kind: its index in the content, since every kind is registered in native
-     * order.
+     * Returns the native entry of a registered identity of any kind: its index in the content, since every kind is registered in native order.
      *
      * @param content the content that registered the identity
      * @param type    the identity

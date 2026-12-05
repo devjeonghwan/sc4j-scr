@@ -55,6 +55,16 @@ final class InterfaceModeTest {
             this.clicks = new ArrayList<>();
         }
 
+        /**
+         * Issues the targeting mode's order at a pressed point.
+         * <p>
+         * Records the click, refuses the first one and ends the mode at a later one.
+         *
+         * @param issuer the map input's issuer, which submits the order
+         * @param target the pressed map point and the unit picked there
+         * @param queued whether Shift is held
+         * @return {@code true} if the order was sent and the mode ended, {@code false} if the mode stays (for example a refused target)
+         */
         @Override
         public boolean clickTarget(@NotNull CommandIssuer issuer, @NotNull CommandTarget target, boolean queued) {
             this.clicks.add("target " + this.mode.getUnitTargetOrder() + " at " + target.getX() + "," + target.getY());
@@ -68,6 +78,15 @@ final class InterfaceModeTest {
             return true;
         }
 
+        /**
+         * Places the building of the placement mode at a pressed point.
+         * <p>
+         * Records the click.
+         *
+         * @param issuer the map input's issuer, which submits the placement
+         * @param target the pressed map point
+         * @return {@code true} if the placement was sent and the mode ended, {@code false} if the mode stays (for example an invalid spot)
+         */
         @Override
         public boolean clickPlacement(@NotNull CommandIssuer issuer, @NotNull CommandTarget target) {
             this.clicks.add("place " + this.mode.getPlacementType());

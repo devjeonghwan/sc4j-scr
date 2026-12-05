@@ -71,19 +71,19 @@ public final class StartingUnitScenario {
         TerrainTileset terrain = gameData.getTerrainTileset(0);
         int walkableTile = -1;
 
-        for (int tileIdentifier = 0; tileIdentifier < terrain.getGroupCount() * TILES_PER_GROUP; tileIdentifier++) {
-            if (TerrainTileset.isCreepTile(tileIdentifier)) {
+        for (int tileId = 0; tileId < terrain.getGroupCount() * TILES_PER_GROUP; tileId++) {
+            if (TerrainTileset.isCreepTile(tileId)) {
                 continue;
             }
 
             boolean walkable = true;
 
             for (int miniatureIndex = 0; miniatureIndex < MINIATURES_PER_TILE; miniatureIndex++) {
-                walkable &= (terrain.getMiniatureFlags(tileIdentifier, miniatureIndex) & TerrainTileset.MINI_TILE_WALKABLE) != 0;
+                walkable &= (terrain.getMiniatureFlags(tileId, miniatureIndex) & TerrainTileset.MINI_TILE_WALKABLE) != 0;
             }
 
             if (walkable) {
-                walkableTile = tileIdentifier;
+                walkableTile = tileId;
 
                 break;
             }

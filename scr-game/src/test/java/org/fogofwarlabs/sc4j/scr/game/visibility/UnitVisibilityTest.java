@@ -236,13 +236,13 @@ final class UnitVisibilityTest {
                             UnitMemoryScenario.of(unit).writeMemoryWord(BUILD_QUEUE_OFFSET, queuedType);
 
                             for (int upgradeLevel : UPGRADE_LEVELS) {
-                                for (int upgradeIdentifier : new int[]{
+                                for (int upgradeId : new int[]{
                                         ScrUpgradeIds.OCULAR_IMPLANTS,
                                         ScrUpgradeIds.ANTENNAE,
                                         ScrUpgradeIds.APIAL_SENSORS,
                                         ScrUpgradeIds.SENSOR_ARRAY
                                 }) {
-                                    upgrades.setLevel(UPGRADED_PLAYER, upgradeIdentifier, upgradeLevel);
+                                    upgrades.setLevel(UPGRADED_PLAYER, upgradeId, upgradeLevel);
                                 }
 
                                 result.clear();

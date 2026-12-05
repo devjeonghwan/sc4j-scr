@@ -412,6 +412,9 @@ public final class PlayerRelations {
     /**
      * Writes the alliance BYTE of an ordered pair of players into the engine relations, if a game holds these relations and the pair is two
      * different players of the engine game.
+     *
+     * @param sourcePlayer the source player index
+     * @param targetPlayer the target player index
      */
     private void mirrorAlliance(int sourcePlayer, int targetPlayer) {
         Game game = this.mirror;
@@ -428,6 +431,8 @@ public final class PlayerRelations {
     /**
      * Writes the shared-vision DWORD of a player into the engine relations, if a game holds these relations and the player is one of the engine
      * game: bit {@code q} shares the player's vision with player {@code q}.
+     *
+     * @param playerIndex the player index
      */
     private void mirrorSharedVision(int playerIndex) {
         Game game = this.mirror;

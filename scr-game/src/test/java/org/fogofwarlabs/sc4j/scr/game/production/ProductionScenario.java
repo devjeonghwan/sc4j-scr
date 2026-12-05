@@ -52,7 +52,7 @@ public final class ProductionScenario {
     public static final int STARTING_GAS = 1000;
 
     /**
-     * The player identifiers of {@link #PLAYER} and {@link #ENEMY_PLAYER}, and the team of every player.
+     * The player IDs of {@link #PLAYER} and {@link #ENEMY_PLAYER}, and the team of every player.
      */
     private static final int PLAYER_ID = 0;
     private static final int ENEMY_PLAYER_ID = 1;
@@ -94,18 +94,18 @@ public final class ProductionScenario {
      */
     public static @NotNull Game createConstructionGame(@Nullable GameData gameData) {
         GameMap map;
-        int[] tileIdentifiers = new int[MAP_TILE_COUNT];
+        int[] tileIds = new int[MAP_TILE_COUNT];
 
         try {
             Assertions.assertNotNull(gameData);
 
-            int[] tileFlags = gameData.getTerrainTileset(TILESET).expandTileFlags(tileIdentifiers);
+            int[] tileFlags = gameData.getTerrainTileset(TILESET).expandTileFlags(tileIds);
 
             for (int index = 0; index < tileFlags.length; index++) {
                 tileFlags[index] &= ~MapTileFlags.NOT_VISIBLE_OR_EXPLORED;
             }
 
-            map = new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, tileIdentifiers, tileFlags);
+            map = new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, tileIds, tileFlags);
         } catch (IOException exception) {
             throw Exceptions.newIllegalStateException(exception, "{0}", exception);
         }

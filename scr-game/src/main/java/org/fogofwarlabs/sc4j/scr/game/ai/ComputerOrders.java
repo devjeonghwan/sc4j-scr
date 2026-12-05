@@ -364,7 +364,8 @@ public final class ComputerOrders {
      * @throws IllegalStateException         if the target unit has no sprite
      * @throws UnsupportedOperationException if the order is unrepresented or the order pool is not initialized
      */
-    void assignOrder(@NotNull Unit unit, @NotNull OrderType orderType, @Nullable Unit targetUnit, int positionX, int positionY,
+    void assignOrder(@NotNull Unit unit, @NotNull OrderType orderType,
+                     @Nullable Unit targetUnit, int positionX, int positionY,
                      int instructionLimit) {
         this.game.getOrders().assignOrder(unit, orderType, this.orderTarget.set(positionX, positionY, targetUnit), false, instructionLimit);
     }

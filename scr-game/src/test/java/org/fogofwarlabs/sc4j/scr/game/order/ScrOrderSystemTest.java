@@ -314,7 +314,6 @@ final class ScrOrderSystemTest {
         unit.setPrimaryOrder(ScrOrderIds.NOTHING);
 
         Sprite sprite = SpriteScenario.allocateSprite(game);
-
         SpriteImage image = SpriteScenario.createImage(0, 0, 0);
 
         image.setAnimationType(IscriptExecutor.ANIMATION_BUILT);
@@ -809,7 +808,7 @@ final class ScrOrderSystemTest {
 
                 Assertions.assertNull(marine.getLastOrder(), "A nearly full pool refuses the queued order.");
                 Assertions.assertEquals(errorCount + 1, errors.getCount());
-                Assertions.assertEquals(TEXT_ORDER_POOL_FULL, errors.get(errorCount).getTextIdentifier());
+                Assertions.assertEquals(TEXT_ORDER_POOL_FULL, errors.get(errorCount).getTextId());
             } finally {
                 for (Order order : filled) {
                     pool.remove(filler, order, orderTypes);
@@ -909,7 +908,7 @@ final class ScrOrderSystemTest {
             Assertions.assertSame(ActionVerdict.QUEUE_FULL, actions.assignOrder(request, marine, move, queuedPoint, true));
             Assertions.assertSame(queued, marine.getLastOrder());
             Assertions.assertEquals(errorCount + 1, errors.getCount());
-            Assertions.assertEquals(TEXT_QUEUE_FULL, errors.get(errorCount).getTextIdentifier());
+            Assertions.assertEquals(TEXT_QUEUE_FULL, errors.get(errorCount).getTextId());
         });
     }
 

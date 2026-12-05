@@ -55,7 +55,7 @@ public final class PlayerTable implements GameSystem, StateHashContributor, Snap
      */
     public static final int FIRST_FORCE = 1;
     /**
-     * The first local slot of an observer, which is also its network player identifier; the observer slots follow it.
+     * The first local slot of an observer, which is also its network player ID; the observer slots follow it.
      */
     public static final int FIRST_OBSERVER_SLOT = 0x80;
     /**
@@ -71,6 +71,7 @@ public final class PlayerTable implements GameSystem, StateHashContributor, Snap
      * The mask of a bit index within its byte in the per-player bit sets.
      */
     static final int BIT_SET_BIT_MASK = Byte.SIZE - 1;
+
     /**
      * The number of values a start location is written as in the state snapshot.
      */
@@ -646,12 +647,12 @@ public final class PlayerTable implements GameSystem, StateHashContributor, Snap
     }
 
     /**
-     * Reads this part of the simulation state back, replacing the current values. Color rows the snapshot does not hold are created again from
-     * the start colors at their next use.
+     * Reads this part of the simulation state back, replacing the current values.
+     * <p>
+     * Color rows the snapshot does not hold are created again from the start colors at their next use.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the snapshot ends early, the game and the snapshot differ in the occupied slots or the installed tables, or the
-     *                     values do not fit the tables
+     * @throws IOException if the snapshot ends early, differs in the occupied slots or installed tables, or its values do not fit the tables
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {

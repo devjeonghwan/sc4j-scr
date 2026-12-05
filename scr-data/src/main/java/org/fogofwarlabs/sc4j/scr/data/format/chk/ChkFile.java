@@ -552,22 +552,22 @@ public final class ChkFile {
             System.arraycopy(payload, 0, normalizedData, 0, payload.length);
 
             for (int tileOffset = 0; tileOffset < tileByteCount; tileOffset += TILE_WORD_SIZE) {
-                int tileIdentifier = LittleEndianUtils.readUnsigned16(normalizedData, tileOffset);
+                int tileId = LittleEndianUtils.readUnsigned16(normalizedData, tileOffset);
 
-                if (TerrainTileset.getGroupIndex(tileIdentifier) >= tileGroupCount) {
+                if (TerrainTileset.getGroupIndex(tileId) >= tileGroupCount) {
                     normalizedData[tileOffset]     = INVALID_GROUP_TILE;
                     normalizedData[tileOffset + 1] = 0;
                 }
             }
         }
 
-        int[] tileIdentifiers = new int[tileByteCount / TILE_WORD_SIZE];
+        int[] tileIds = new int[tileByteCount / TILE_WORD_SIZE];
 
-        for (int tileIndex = 0; tileIndex < tileIdentifiers.length; tileIndex++) {
-            tileIdentifiers[tileIndex] = LittleEndianUtils.readUnsigned16(normalizedData, tileIndex * TILE_WORD_SIZE);
+        for (int tileIndex = 0; tileIndex < tileIds.length; tileIndex++) {
+            tileIds[tileIndex] = LittleEndianUtils.readUnsigned16(normalizedData, tileIndex * TILE_WORD_SIZE);
         }
 
-        return tileIdentifiers;
+        return tileIds;
     }
 
     /**

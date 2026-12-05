@@ -94,7 +94,7 @@ public final class Music implements AutoCloseable {
     private static final int EXPANSION_FOURTH_TRACK_OFFSET = 3;
 
     /**
-     * Track records indexed by track identifier.
+     * Track records indexed by track ID.
      */
     private static final @NotNull List<Track> TRACKS = List.of(new Track("", TrackType.NONE, false, NONE),
                                                                new Track("zerg1", TrackType.GAME, false, 2),
@@ -158,7 +158,7 @@ public final class Music implements AutoCloseable {
          * @param name   the asset name
          * @param type   the playback mode
          * @param fadeIn whether startup fades in
-         * @param next   the following track identifier
+         * @param next   the following track ID
          */
         private Track(@NotNull String name, @NotNull TrackType type, boolean fadeIn, int next) {
             this.name   = name;
@@ -196,7 +196,7 @@ public final class Music implements AutoCloseable {
      * @param race            the race index: Zerg, Terran or Protoss
      * @param campaignMission the campaign mission, {@code 0} outside campaigns
      * @param rotation        the rotation from {@code 0} to {@code 3}
-     * @return the track identifier
+     * @return the track ID
      */
     public static int getGameTrack(int race, int campaignMission, int rotation) {
         boolean knownRace = race >= 0 && race < RACE_TRACKS.length;
@@ -218,27 +218,27 @@ public final class Music implements AutoCloseable {
     }
 
     /**
-     * Returns the track identifier of a table name, for the glue screens that name their track.
+     * Returns the track ID of a table name, for the glue screens that name their track.
      *
      * @param name the track name, for example {@code title} or {@code zrdyroom}
-     * @return the first track identifier of that name, or {@link #NONE}
+     * @return the first track ID of that name, or {@link #NONE}
      */
     public static int findTrack(@NotNull String name) {
-        for (int trackIdentifier = NONE + 1; trackIdentifier < TRACKS.size(); trackIdentifier++) {
-            if (TRACKS.get(trackIdentifier).name.equalsIgnoreCase(name)) {
-                return trackIdentifier;
+        for (int trackId = NONE + 1; trackId < TRACKS.size(); trackId++) {
+            if (TRACKS.get(trackId).name.equalsIgnoreCase(name)) {
+                return trackId;
             }
         }
 
         return NONE;
     }
 
-    private static boolean isTrack(int trackIdentifier) {
-        return trackIdentifier > NONE && trackIdentifier < TRACKS.size();
+    private static boolean isTrack(int trackId) {
+        return trackId > NONE && trackId < TRACKS.size();
     }
 
-    private static boolean isGameTrack(int trackIdentifier) {
-        return isTrack(trackIdentifier) && TRACKS.get(trackIdentifier).type == TrackType.GAME;
+    private static boolean isGameTrack(int trackId) {
+        return isTrack(trackId) && TRACKS.get(trackId).type == TrackType.GAME;
     }
 
     private static @Nullable MusicChannel openChannel(@Nullable ClientAudio audio) {
@@ -331,24 +331,24 @@ public final class Music implements AutoCloseable {
     /**
      * Starts a track when the music channel is idle, applying the track's fade-in flag.
      *
-     * @param trackIdentifier the track identifier
+     * @param trackId the track ID
      */
-    public void start(int trackIdentifier) {
+    public void start(int trackId) {
         if (this.player.isPlaying()) {
             return;
         }
 
-        this.startTrack(trackIdentifier);
+        this.startTrack(trackId);
     }
 
     /**
      * Fades out the current music before starting the requested track.
      *
-     * @param trackIdentifier the track identifier
+     * @param trackId the track ID
      */
-    public void switchTo(int trackIdentifier) {
+    public void switchTo(int trackId) {
         this.fadeOut();
-        this.start(trackIdentifier);
+        this.start(trackId);
     }
 
     /**
@@ -362,35 +362,35 @@ public final class Music implements AutoCloseable {
         this.startTrack(this.track);
     }
 
-    private void startTrack(int trackIdentifier) {
-        if (!isTrack(trackIdentifier) || !TRACKS.get(trackIdentifier).fadeIn) {
-            this.play(trackIdentifier);
+    private void startTrack(int trackId) {
+        if (!isTrack(trackId) || !TRACKS.get(trackId).fadeIn) {
+            this.play(trackId);
 
             return;
         }
 
         this.player.startFadeIn();
-        this.play(trackIdentifier);
+        this.play(trackId);
     }
 
     /**
      * Selects a track, stops previous playback and loads it without ducking, repeating tracks marked for looping.
      *
-     * @param trackIdentifier the track identifier
+     * @param trackId the track ID
      */
-    public void play(int trackIdentifier) {
-        if (this.player.isActive() && trackIdentifier == this.track && this.player.isPlaying()) {
+    public void play(int trackId) {
+        if (this.player.isActive() && trackId == this.track && this.player.isPlaying()) {
             return;
         }
 
-        this.track = trackIdentifier;
+        this.track = trackId;
         this.stop();
 
-        if (!isTrack(trackIdentifier)) {
+        if (!isTrack(trackId)) {
             return;
         }
 
-        Track entry = TRACKS.get(trackIdentifier);
+        Track entry = TRACKS.get(trackId);
 
         this.player.clearDucking();
 
@@ -451,6 +451,8 @@ public final class Music implements AutoCloseable {
     /**
      * Resumes the current track when the music volume is above silent and no track is active, after the player took the volume's new gain: a
      * silent gain has stopped the track, and a gain that rises again starts it once more.
+     *
+     * @param volume the music volume
      */
     private void followVolume(@NotNull VolumeSource volume) {
         if (volume.getGain() > 0.0f && !this.player.isActive()) {

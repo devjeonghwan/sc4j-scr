@@ -15,23 +15,19 @@ public final class TriggerPlayerResults {
      * No result; the victory state of a player whose game has not ended.
      */
     public static final int NONE = Player.VICTORY_STATE_NONE;
-
     /**
      * Defeat: the Defeat action and the defeat of the players left when another wins; the defeated victory state.
      */
     public static final int DEFEAT = Player.VICTORY_STATE_DEFEATED;
-
     /**
      * Victory; results from this one up count as a win when results propagate.
      */
     public static final int VICTORY = Player.VICTORY_STATE_VICTORY;
-
     /**
      * The result a trigger with {@link TriggerFlags#EXECUTION_SETS_RESULT} secures when its actions start: Defeat and
      * Draw fail against it, it counts as a win, and a multiplayer session keeps the player's triggers.
      */
     public static final int SECURED = 4;
-
     /**
      * Draw, and every initially active player when all of them won.
      */

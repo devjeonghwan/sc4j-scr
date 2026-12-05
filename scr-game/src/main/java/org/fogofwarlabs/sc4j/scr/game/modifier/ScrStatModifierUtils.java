@@ -8,7 +8,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.WeaponType;
 import org.fogofwarlabs.sc4j.engine.rules.modifier.StatQuery;
 import org.fogofwarlabs.sc4j.scr.content.ScrNativeIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrStats;
-import org.fogofwarlabs.sc4j.scr.game.production.UnitTypeIdentifierUtils;
+import org.fogofwarlabs.sc4j.scr.game.production.UnitTypeIdUtils;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.jetbrains.annotations.NotNull;
 
@@ -69,7 +69,7 @@ public final class ScrStatModifierUtils {
         }
 
         Game game = query.getGame().getSystem(Game.SYSTEM_KEY);
-        int unitTypeIndex = UnitTypeIdentifierUtils.toUnitTypeIdentifier(query.getContent().getDefinition(), unitType);
+        int unitTypeIndex = UnitTypeIdUtils.toUnitTypeId(query.getContent().getDefinition(), unitType);
 
         return game.getStatModifiers().applyNative(stat, query.getPlayer().getIndex(), unitTypeIndex, TypeRegistry.NO_INDEX, value);
     }
@@ -93,7 +93,7 @@ public final class ScrStatModifierUtils {
 
         Game game = query.getGame().getSystem(Game.SYSTEM_KEY);
         UnitType unitType = query.getUnitType();
-        int unitTypeIndex = unitType != null ? UnitTypeIdentifierUtils.toUnitTypeIdentifier(query.getContent().getDefinition(), unitType)
+        int unitTypeIndex = unitType != null ? UnitTypeIdUtils.toUnitTypeId(query.getContent().getDefinition(), unitType)
                                              : TypeRegistry.NO_INDEX;
         int weaponTypeIndex = weaponType != null ? ScrNativeIds.toNativeWeapon(query.getContent().getDefinition().requireIndex(weaponType))
                                                  : TypeRegistry.NO_INDEX;

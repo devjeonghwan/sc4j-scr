@@ -57,23 +57,23 @@ public final class SnapshotRoundTripScenario {
     }
 
     /**
-     * Creates a change that gives the part of a game the state of the part of a game that ran {@link #LATER_FRAMES} further.
+     * Creates a {@link Change} instance that gives the part of a game the state of the part of a game that ran {@link #LATER_FRAMES} further.
      *
      * @param gameData the installed game data, which must stay open while the runtime is used
      * @param part     selects the part of a game
-     * @return the created change
+     * @return the created {@link Change} instance
      */
     public static @NotNull Change copyFromLaterGame(@NotNull GameData gameData, @NotNull Function<Game, ? extends SnapshotContributor> part) {
         return copyFromLaterGame(() -> startFromFirstSearch(gameData), part);
     }
 
     /**
-     * Creates a change that gives the part of a game the state of the part of a game that a starter started and that ran {@link #LATER_FRAMES}
-     * further.
+     * Creates a {@link Change} instance that gives the part of a game the state of the part of a game that a starter started and that ran
+     * {@link #LATER_FRAMES} further.
      *
      * @param starter starts the later game
      * @param part    selects the part of a game
-     * @return the created change
+     * @return the created {@link Change} instance
      */
     public static @NotNull Change copyFromLaterGame(@NotNull GameStarter starter, @NotNull Function<Game, ? extends SnapshotContributor> part) {
         return runtime -> {
@@ -97,8 +97,7 @@ public final class SnapshotRoundTripScenario {
      * @param change   changes the state of the part
      * @throws IOException if the replay cannot be read or a snapshot does not fit
      */
-    public static void checkRoundTrip(@NotNull GameData gameData,
-                                      @NotNull Function<Game, ? extends SnapshotContributor> part, @NotNull Change change) throws IOException {
+    public static void checkRoundTrip(@NotNull GameData gameData, @NotNull Function<Game, ? extends SnapshotContributor> part, @NotNull Change change) throws IOException {
         checkRoundTrip(() -> startFromFirstSearch(gameData), part, change);
     }
 
@@ -110,8 +109,7 @@ public final class SnapshotRoundTripScenario {
      * @param change  changes the state of the part
      * @throws IOException if the replay cannot be read or a snapshot does not fit
      */
-    public static void checkRoundTrip(@NotNull GameStarter starter,
-                                      @NotNull Function<Game, ? extends SnapshotContributor> part, @NotNull Change change) throws IOException {
+    public static void checkRoundTrip(@NotNull GameStarter starter, @NotNull Function<Game, ? extends SnapshotContributor> part, @NotNull Change change) throws IOException {
         ReplayRuntime source = starter.start();
         ReplayRuntime target = starter.start();
 

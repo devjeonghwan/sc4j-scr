@@ -152,7 +152,8 @@ public final class ScrProjectileSystem implements ProjectileSystem, SnapshotCont
      */
     @Override
     public boolean launch(@NotNull WeaponType weapon,
-                          org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit sourceUnit, org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit targetUnit) {
+                          org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit sourceUnit,
+                          org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit targetUnit) {
         Unit source = Unit.of(sourceUnit);
         Unit target = Unit.of(targetUnit);
         int nativeWeapon = ScrNativeIds.toNativeWeapon(this.getWeaponTypes().requireIndex(weapon));

@@ -11,9 +11,9 @@ import java.net.InetSocketAddress;
  */
 public final class ProviderPeer {
     /**
-     * The identifier of a peer that has no player slot yet.
+     * The ID of a peer that has no player slot yet.
      */
-    public static final int UNKNOWN_IDENTIFIER = 0xFF;
+    public static final int UNKNOWN_ID = 0xFF;
 
     /**
      * Flag: the peer joined after the turn the others are at; its turns start later.
@@ -31,8 +31,8 @@ public final class ProviderPeer {
     private final @Nullable InetSocketAddress address;
     private final @NotNull ProviderChannel @NotNull [] channels;
 
-    private int identifier;
-    private int formerIdentifier;
+    private int id;
+    private int formerId;
     private int flags;
     private @NotNull String name;
     private @NotNull String statistics;
@@ -43,8 +43,8 @@ public final class ProviderPeer {
     private int lastReceiveTime;
 
     private int pingTime;
-    private int pingIdentifier;
-    private int pongIdentifier;
+    private int pingId;
+    private int pongId;
     private int roundTripTime;
 
     private int turnAcknowledgement;
@@ -63,7 +63,7 @@ public final class ProviderPeer {
     private int turnResendRequestsReceived;
 
     /**
-     * Creates a {@link ProviderPeer} instance with an unknown identifier and all sequences at {@code 0}.
+     * Creates a {@link ProviderPeer} instance with an unknown ID and all sequences at {@code 0}.
      *
      * @param address      the provider address, or {@code null} for the local player's own record
      * @param creationTime the creation tick (stored as the last receive tick)
@@ -76,8 +76,8 @@ public final class ProviderPeer {
             this.channels[packetClass] = new ProviderChannel(0, 0);
         }
 
-        this.identifier       = UNKNOWN_IDENTIFIER;
-        this.formerIdentifier = UNKNOWN_IDENTIFIER;
+        this.id       = UNKNOWN_ID;
+        this.formerId = UNKNOWN_ID;
         this.flags            = 0;
         this.name             = "";
         this.statistics       = "";
@@ -88,8 +88,8 @@ public final class ProviderPeer {
         this.lastReceiveTime = creationTime;
 
         this.pingTime       = 0;
-        this.pingIdentifier = 0;
-        this.pongIdentifier = 0;
+        this.pingId = 0;
+        this.pongId = 0;
         this.roundTripTime  = 0;
 
         this.turnAcknowledgement = 0;
@@ -118,27 +118,27 @@ public final class ProviderPeer {
     }
 
     /**
-     * @return the player identifier, {@link #UNKNOWN_IDENTIFIER} before the peer has a slot
+     * @return the player ID, {@link #UNKNOWN_ID} before the peer has a slot
      */
-    public int getIdentifier() {
-        return this.identifier;
+    public int getId() {
+        return this.id;
     }
 
     /**
-     * Sets the player identifier; a known identifier also becomes the former identifier.
+     * Sets the player ID; a known ID also becomes the former ID.
      *
-     * @param identifier the player identifier, {@link #UNKNOWN_IDENTIFIER} for none
+     * @param id the player ID, {@link #UNKNOWN_ID} for none
      */
-    void setIdentifier(int identifier) {
-        this.identifier = identifier;
+    void setId(int id) {
+        this.id = id;
 
-        if (identifier != UNKNOWN_IDENTIFIER) {
-            this.formerIdentifier = identifier;
+        if (id != UNKNOWN_ID) {
+            this.formerId = id;
         }
     }
 
-    int getFormerIdentifier() {
-        return this.formerIdentifier;
+    int getFormerId() {
+        return this.formerId;
     }
 
     /**
@@ -216,12 +216,12 @@ public final class ProviderPeer {
         return this.pingTime;
     }
 
-    int getPingIdentifier() {
-        return this.pingIdentifier;
+    int getPingId() {
+        return this.pingId;
     }
 
-    int getPongIdentifier() {
-        return this.pongIdentifier;
+    int getPongId() {
+        return this.pongId;
     }
 
     /**
@@ -298,7 +298,7 @@ public final class ProviderPeer {
      * @return {@code true} if a round trip was measured (a keep-alive went out and an identified answer came back), {@code false} otherwise
      */
     public boolean hasRoundTripTime() {
-        return this.pingTime != 0 && this.pongIdentifier != 0;
+        return this.pingTime != 0 && this.pongId != 0;
     }
 
 
@@ -347,30 +347,30 @@ public final class ProviderPeer {
      * Starts the next keep-alive ping.
      *
      * @param now the current tick
-     * @return the new ping identifier
+     * @return the new ping ID
      */
     int startPing(int now) {
-        this.pingIdentifier++;
+        this.pingId++;
         this.pingTime = now;
 
-        return this.pingIdentifier;
+        return this.pingId;
     }
 
     /**
      * Measures a keep-alive round trip from the last ping.
-     * A supplied identifier must match the last ping; an absent identifier still updates the measured time.
+     * A supplied ID must match the last ping; an absent ID still updates the measured time.
      *
-     * @param identifier        the ping identifier of the answer, ignored when absent
-     * @param identifierPresent {@code true} if the answer carries a ping identifier
+     * @param id        the ping ID of the answer, ignored when absent
+     * @param idPresent {@code true} if the answer carries a ping ID
      * @param now               the current tick
      */
-    void receivePong(int identifier, boolean identifierPresent, int now) {
-        if (identifierPresent) {
-            if (identifier != this.pingIdentifier) {
+    void receivePong(int id, boolean idPresent, int now) {
+        if (idPresent) {
+            if (id != this.pingId) {
                 return;
             }
 
-            this.pongIdentifier = identifier;
+            this.pongId = id;
         }
 
         int roundTrip = now - this.pingTime;
@@ -379,12 +379,12 @@ public final class ProviderPeer {
     }
 
     /**
-     * Turns a departed player into an anonymous record once its departure turn is reached: flags cleared, identifier kept
-     * as the former identifier, identifier unknown.
+     * Turns a departed player into an anonymous record once its departure turn is reached: flags cleared, ID kept
+     * as the former ID, ID unknown.
      */
-    void clearIdentifier() {
+    void clearId() {
         this.flags            = 0;
-        this.formerIdentifier = this.identifier;
-        this.identifier       = UNKNOWN_IDENTIFIER;
+        this.formerId = this.id;
+        this.id       = UNKNOWN_ID;
     }
 }

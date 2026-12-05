@@ -57,7 +57,8 @@ public final class UnitStatusTimers {
     /**
      * The timer BYTEs of the Acid Spore slots, {@link Unit#ACID_SPORE_SLOTS} values per unit ({@link Unit#getAcidSporeTimer(int)}).
      */
-    public static final @NotNull ColumnKey<IntColumn> ACID_SPORE_TIMERS_COLUMN = ColumnKey.ofInts("acidSporeTimers", Unit.ACID_SPORE_SLOTS, 0, ColumnReset.KEEP);
+    public static final @NotNull ColumnKey<IntColumn> ACID_SPORE_TIMERS_COLUMN = ColumnKey.ofInts("acidSporeTimers", Unit.ACID_SPORE_SLOTS, 0,
+                                                                                                  ColumnReset.KEEP);
     /**
      * The unit pool columns of the status timers, in registration order.
      */

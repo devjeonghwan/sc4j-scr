@@ -109,6 +109,7 @@ public final class ReplayStartup {
                                                               instructionLimit);
     }
 
+
     private final @NotNull ReplayInitialization initialization;
     /**
      * The trigger resource of the victory condition ({@link VictoryCondition#getTriggerFile}), or {@code null}.
@@ -275,19 +276,22 @@ public final class ReplayStartup {
         this.game.setCreepRecession(new CreepRecession(0, CreepRecession.RECORD_COUNT, new int[CreepRecession.LIST_COUNT]));
         this.game.getPathSystem().requireLocalPathSearch().initializeMovementContext(false, 0);
 
-        this.visibility  = new MapVisibility(gameData.getTerrainTileset(this.game.getMap().getTileset()),
-                                             initialization.createInitialMapVisibilityControls());
+        this.visibility = new MapVisibility(gameData.getTerrainTileset(this.game.getMap().getTileset()),
+                                            initialization.createInitialMapVisibilityControls());
+
         int bulletLimit = replay.getLimits().getEffectiveValues()[GameSetup.BULLET_LIMIT];
         EntityAllocator<Projectile> bulletAllocator = this.game.findBulletAllocator();
 
-        this.projectiles = bulletAllocator == null ? new ProjectilePhase.Context(bulletLimit) : new ProjectilePhase.Context(bulletAllocator, bulletLimit);
+        this.projectiles = bulletAllocator == null
+                           ? new ProjectilePhase.Context(bulletLimit)
+                           : new ProjectilePhase.Context(bulletAllocator, bulletLimit);
         this.projectiles.initializeEmptyLists();
 
         this.game.getUnitRegistrySystem().requireRegistry().populateReplayOwners(this.game, initialization.getFrameTiming().getFrameDuration());
 
         ObserverOverlay observer = gameData.loadObserverOverlay();
 
-        this.game.getUnitRegistrySystem().requireRegistry().bindReplaySubscriber(observer.getRecordIdentifier(),
+        this.game.getUnitRegistrySystem().requireRegistry().bindReplaySubscriber(observer.getRecordId(),
                                                                                  observer.getRecordType(),
                                                                                  observer.getBindingRuntimeFlags());
 

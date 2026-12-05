@@ -88,7 +88,8 @@ public final class UnitPointMovement {
         }
 
         if ((unit.getMovementFlags() & FlingyMovementFlags.BRAKING) == 0) {
-            unit.setMovementFlags(unit.getMovementFlags() & ~(FlingyMovementFlags.MOVING | FlingyMovementFlags.PASSING_THROUGH | FlingyMovementFlags.BRAKE_ON_PATH_STEP));
+            unit.setMovementFlags(unit.getMovementFlags() & ~(FlingyMovementFlags.MOVING | FlingyMovementFlags.PASSING_THROUGH |
+                                                              FlingyMovementFlags.BRAKE_ON_PATH_STEP));
             unit.setMovementDestinationX(unit.getPositionX());
             unit.setMovementDestinationY(unit.getPositionY());
             unit.setMovementTargetUnit(null);

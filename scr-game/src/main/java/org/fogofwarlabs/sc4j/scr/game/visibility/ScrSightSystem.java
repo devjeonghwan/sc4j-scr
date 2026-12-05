@@ -128,8 +128,7 @@ public final class ScrSightSystem implements GameSystem, StateHashContributor, S
      * ({@link SightCoverage#readSnapshot}).
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the snapshot ends early, its sight coverage is installed where this system's is not or the other way round, or it
-     *                     holds another number of sight records
+     * @throws IOException if the snapshot ends early, its sight coverage is installed where this system's is not or the other way round, or it holds another number of sight records
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {

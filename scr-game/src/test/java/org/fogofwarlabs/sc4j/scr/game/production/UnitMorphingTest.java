@@ -64,7 +64,7 @@ final class UnitMorphingTest {
 
     private static final int PLAYER = 0;
     /**
-     * The player identifier and the team of the test player.
+     * The player ID and the team of the test player.
      */
     private static final int PLAYER_ID = 0;
     private static final int TEAM = 0;
@@ -817,6 +817,7 @@ final class UnitMorphingTest {
             Assertions.assertEquals(EGG_BUTTON_SET, marine.getCurrentButtonSet());
 
             marine.setStatus(marine.getStatus() | UnitStatusFlags.DISABLED);
+
             UnitMorphing.writeButtonSet(types, marine, LARVA_BUTTON_SET);
 
             Assertions.assertEquals(EGG_BUTTON_SET, marine.getCurrentButtonSet(), "A disabled unit keeps its set.");

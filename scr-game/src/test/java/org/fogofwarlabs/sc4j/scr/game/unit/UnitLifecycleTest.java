@@ -61,7 +61,7 @@ final class UnitLifecycleTest {
      */
     private static final int CURRENT_QUEUE_INDEX = 2;
     /**
-     * The unit type identifier {@code None} that an emptied queue WORD holds.
+     * The unit type ID {@code None} that an emptied queue WORD holds.
      */
     private static final int NO_UNIT_TYPE = 228;
     private static final int INSTRUCTION_LIMIT = 1000;

@@ -117,8 +117,7 @@ public final class IscriptRunner implements AnimationInterpreter {
         }
 
         /**
-         * @return the animated entity; the context holds it for the whole update, so an instruction reads no pool: the game's target, whose
-         *         current image is the image of this update
+         * @return the animated entity; the context holds it for the whole update, so an instruction reads no pool: the game's target, whose current image is the image of this update
          */
         @Override
         public @NotNull Animated getAnimated() {
@@ -183,8 +182,7 @@ public final class IscriptRunner implements AnimationInterpreter {
         }
 
         /**
-         * @return the budget of the update, shared with the nested updates the instruction starts; an instruction that hands a limit to another
-         *         part of the game reads the remaining count
+         * @return the budget of the update, shared with the nested updates the instruction starts; an instruction that hands a limit to another part of the game reads the remaining count
          */
         @Override
         public @NotNull InstructionBudget getInstructionBudget() {
@@ -367,9 +365,8 @@ public final class IscriptRunner implements AnimationInterpreter {
      *
      * @param program          the iscript program of the game
      * @param offsets          the offset map of the program
-     * @param library          the iscript library of the game, whose set indices are the iscript header identifiers and whose kinds are the
-     *                         animation types
-     * @param target           the image, sprite and unit of the current update, the animated entity of every context
+     * @param library          the iscript library of the game, whose set indices are the iscript header IDs and whose kinds are the animation types
+     * @param target          the image, sprite and unit of the current update, the animated entity of every context
      * @param services         the effect services of the game
      * @param random           the random generator of the game
      * @param instructionLimit the number of instructions one update may run, at least {@code 1}
@@ -414,7 +411,7 @@ public final class IscriptRunner implements AnimationInterpreter {
     /**
      * Starts an animation of a set on an entity; no instruction runs until the next update.
      * <p>
-     * The set is an iscript header of the library, whose set index is the header identifier, and the kind an animation type: the header becomes
+     * The set is an iscript header of the library, whose set index is the header ID, and the kind an animation type: the header becomes
      * the image's iscript header and the animation starts at the offset of the header entry, as {@link #startAtOffset} starts it.
      *
      * @param state  the visual state of the entity's pool
@@ -448,8 +445,7 @@ public final class IscriptRunner implements AnimationInterpreter {
      * @param state  the visual state of the entity's pool
      * @param entity the entity
      * @return {@code false} if an instruction of this update ended the program, {@code true} otherwise
-     * @throws IllegalStateException if the update uses up its budget or runs past the end of the program, an instruction fails or the update runs
-     *                               instructions on an image the target has not entered
+     * @throws IllegalStateException if the update uses up its budget or runs past the end of the program, an instruction fails or the update runs instructions on an image the target has not entered
      */
     @Override
     public boolean update(@NotNull VisualState state, @NotNull Entity entity) {
@@ -465,8 +461,7 @@ public final class IscriptRunner implements AnimationInterpreter {
      * @param budget the budget of this update and of the nested runs its instructions start
      * @return {@code false} if an instruction of this update ended the program, {@code true} otherwise
      * @throws InstructionBudgetExhaustedException if the budget is used up before an instruction
-     * @throws IllegalStateException                if the update reaches the instruction limit or the end of the program, an instruction fails
-     *                                              or the update runs instructions on an image the target has not entered
+     * @throws IllegalStateException                if the update reaches the instruction limit or the end of the program, an instruction fails or the update runs instructions on an image the target has not entered
      */
     public boolean update(@NotNull VisualState state, @NotNull Entity image, @NotNull InstructionBudget budget) {
         return this.run(state, image, budget);

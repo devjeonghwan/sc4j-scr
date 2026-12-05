@@ -512,7 +512,8 @@ public abstract class FileBrowserScreen extends GlueScreen {
      * @param control the control
      * @param left    its left edge in interface pixels
      * @param top     its top edge in interface pixels
-     * @throws IOException if an image cannot be read
+     * @throws IOException           if an image cannot be read
+     * @throws IllegalStateException if the screen is not open
      */
     @Override
     protected void drawControl(@NotNull GlueCanvas canvas, @NotNull ControlDefinition control, float left, float top) throws IOException {

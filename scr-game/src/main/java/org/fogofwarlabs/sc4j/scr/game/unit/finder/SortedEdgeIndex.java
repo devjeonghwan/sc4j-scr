@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.game.unit.finder;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.math.IntegerMathUtils;
+import org.fogofwarlabs.sc4j.engine.spatial.SpatialIndex;
 import org.fogofwarlabs.sc4j.engine.spatial.UnitFilter;
 import org.fogofwarlabs.sc4j.engine.spatial.UnitList;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
@@ -61,6 +62,7 @@ public final class SortedEdgeIndex<U extends Unit> implements SnapshotContributo
      * The query marker of a unit with edges on both axes in the expanded query.
      */
     private static final int MARKER_BOTH_AXES = 3;
+
     /**
      * The scale of the doubled coordinates the edge search compares.
      */
@@ -150,9 +152,7 @@ public final class SortedEdgeIndex<U extends Unit> implements SnapshotContributo
      * @param searchCounter the counter of the unexpanded queries
      * @throws ArithmeticException if the edge storage of the capacity exceeds the {@code int} range
      */
-    public SortedEdgeIndex(int unitCapacity,
-                           @NotNull IntFunction<U> units, @NotNull ScrUnitBounds bounds,
-                           @NotNull SearchCounter searchCounter) {
+    public SortedEdgeIndex(int unitCapacity, @NotNull IntFunction<U> units, @NotNull ScrUnitBounds bounds, @NotNull SearchCounter searchCounter) {
         this.units         = units;
         this.bounds        = bounds;
         this.searchCounter = searchCounter;
@@ -431,8 +431,8 @@ public final class SortedEdgeIndex<U extends Unit> implements SnapshotContributo
     }
 
     /**
-     * Finds the units whose bounds intersect a rectangle, as {@link org.fogofwarlabs.sc4j.engine.spatial.SpatialIndex#findInRectangle} defines it: the candidates of the expanded
-     * query ({@link #findCandidates(int, int, int, int, int[])}) in its order, accepted by the filter, up to the capacity of the result list.
+     * Finds the units whose bounds intersect a rectangle, as {@link SpatialIndex#findInRectangle} defines it: the candidates of the expanded query
+     * ({@link #findCandidates(int, int, int, int, int[])}) in its order, accepted by the filter, up to the capacity of the result list.
      *
      * @param left   the left edge
      * @param top    the top edge
@@ -458,7 +458,7 @@ public final class SortedEdgeIndex<U extends Unit> implements SnapshotContributo
     }
 
     /**
-     * Finds the unit nearest to a point, as {@link org.fogofwarlabs.sc4j.engine.spatial.SpatialIndex#findNearest} defines it: the nearest search around the point
+     * Finds the unit nearest to a point, as {@link SpatialIndex#findNearest} defines it: the nearest search around the point
      * ({@link #findNearest(int, int, int, Predicate)}) with the filter as its candidate test. A filter may start another nearest search.
      *
      * @param x               the x coordinate of the point
@@ -858,8 +858,10 @@ public final class SortedEdgeIndex<U extends Unit> implements SnapshotContributo
             throw Exceptions.newIllegalStateException("The nearest search requires exactly one candidate test.");
         }
 
-        int bestDistance = IntegerMathUtils.getApproximateDistance(0, 0,
-                                                                   Math.max(right - centerX, centerX - left), Math.max(bottom - centerY, centerY - top));
+        int bestDistance = IntegerMathUtils.getApproximateDistance(
+                0, 0,
+                Math.max(right - centerX, centerX - left), Math.max(bottom - centerY, centerY - top)
+        );
         U result = null;
         boolean active;
 

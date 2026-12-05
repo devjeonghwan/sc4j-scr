@@ -460,32 +460,32 @@ final class ComputerScripts {
     /**
      * Starts a script at a position: the rectangle reaches one pixel around it.
      *
-     * @param identifier the four-character script identifier
+     * @param id the four-character script ID
      * @param owner      the script owner
      * @param positionX  the position x coordinate
      * @param positionY  the position y coordinate
      * @return {@code true} if a record was started, {@code false} otherwise
      */
-    boolean start(int identifier, int owner, int positionX, int positionY) {
-        return this.start(identifier, owner, positionX - 1, positionY - 1, positionX + 1, positionY + 1, positionX, positionY);
+    boolean start(int id, int owner, int positionX, int positionY) {
+        return this.start(id, owner, positionX - 1, positionY - 1, positionX + 1, positionY + 1, positionX, positionY);
     }
 
     /**
-     * Starts a script for a trigger action after its owner check: resolves the identifier in the {@code aiscript.bin}
+     * Starts a script for a trigger action after its owner check: resolves the ID in the {@code aiscript.bin}
      * and {@code bwscript.bin} directories and takes the free-list head. A {@code null} location of the trigger action gives a
      * zero rectangle and center.
      *
-     * @param identifier the four-character script identifier
+     * @param id the four-character script ID
      * @param owner      the script owner
      * @param location   the location rectangle {@code left, top, right, bottom}, or {@code null}
      * @return {@code true} if a record was started, {@code false} otherwise
      */
-    boolean start(int identifier, int owner, int @Nullable [] location) {
+    boolean start(int id, int owner, int @Nullable [] location) {
         if (location == null) {
-            return this.start(identifier, owner, 0, 0, 0, 0, 0, 0);
+            return this.start(id, owner, 0, 0, 0, 0, 0, 0);
         }
 
-        return this.start(identifier,
+        return this.start(id,
                           owner,
                           location[LOCATION_LEFT], location[LOCATION_TOP],
                           location[LOCATION_RIGHT], location[LOCATION_BOTTOM],
@@ -493,8 +493,8 @@ final class ComputerScripts {
                           (location[LOCATION_BOTTOM] - location[LOCATION_TOP]) / LOCATION_CENTER_DIVISOR + location[LOCATION_TOP]);
     }
 
-    private boolean start(int identifier, int owner, int left, int top, int right, int bottom, int centerX, int centerY) {
-        long resolved = this.program.find(identifier);
+    private boolean start(int id, int owner, int left, int top, int right, int bottom, int centerX, int centerY) {
+        long resolved = this.program.find(id);
 
         if (resolved == -1 || this.firstFree == NONE) {
             return false;

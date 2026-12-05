@@ -95,7 +95,7 @@ final class UnitZergConstructionTest {
      */
     private static final int TILESET = 0;
     /**
-     * The tile identifier of every tile of the world: tile group {@code 8}, without creep.
+     * The tile ID of every tile of the world: tile group {@code 8}, without creep.
      */
     private static final int PLAIN_TILE = 128;
     /**
@@ -116,7 +116,7 @@ final class UnitZergConstructionTest {
      */
     private static final int PLAYER = 0;
     /**
-     * The player identifier of the test player.
+     * The player ID of the test player.
      */
     private static final int PLAYER_ID = 0;
     /**
@@ -195,7 +195,7 @@ final class UnitZergConstructionTest {
      */
     private static final int CREEP_TILE_GROUP = 0x10;
     /**
-     * The tile group bits of a tile identifier.
+     * The tile group bits of a tile ID.
      */
     private static final int TILE_GROUP_MASK = 0x7FF0;
     /**
@@ -449,7 +449,6 @@ final class UnitZergConstructionTest {
         selection.execute(game, new SelectionRequest(SelectionRequest.Operation.REPLACE, HANDLE_WIDTH, new long[]{handle}), PLAYER);
 
         Player player = game.getPlayerTable().getPlayer(PLAYER);
-
         ActionRequest request = NativeCommandScenario.createRequest(game, PLAYER, ReplayCommandIds.BUILDING_MORPH);
 
         Assertions.assertNotNull(player);
@@ -509,7 +508,7 @@ final class UnitZergConstructionTest {
         int centerTile = HATCHERY_Y / TerrainTileset.TILE_SIZE * map.getWidth() + HATCHERY_X / TerrainTileset.TILE_SIZE;
 
         Assertions.assertNotEquals(0, map.getTileFlags(centerTile) & MapTileFlags.OCCUPIED);
-        Assertions.assertEquals(CREEP_TILE_GROUP, map.getTileIdentifier(centerTile) & TILE_GROUP_MASK);
+        Assertions.assertEquals(CREEP_TILE_GROUP, map.getTileId(centerTile) & TILE_GROUP_MASK);
     }
 
     @Test
@@ -800,7 +799,7 @@ final class UnitZergConstructionTest {
         Assertions.assertEquals(DRONE_TYPE, drone.getUnitId());
         Assertions.assertEquals(RESET_COLLISION_ORDER, drone.getPrimaryOrder());
         Assertions.assertEquals(1, events.getCount());
-        Assertions.assertEquals(CANNOT_BUILD_THERE_TEXT, events.get(0).getTextIdentifier());
+        Assertions.assertEquals(CANNOT_BUILD_THERE_TEXT, events.get(0).getTextId());
         Assertions.assertEquals(CommandErrorEvents.Sound.BLOCKED_BUILD_LOCATION, events.get(0).getSound());
         Assertions.assertEquals(PLAYER, events.get(0).getPlayer());
     }

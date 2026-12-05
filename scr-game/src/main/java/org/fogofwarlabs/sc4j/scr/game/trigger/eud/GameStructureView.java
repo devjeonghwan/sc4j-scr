@@ -127,6 +127,7 @@ public final class GameStructureView implements GameContextBytes {
                                                                world.getSelection());
         this.gameData.setMapAndView(world.getMap(), this.view);
         this.gameData.setFields(new GameContextFields(world, triggers == null ? -1 : triggers.getLocalPlayer()));
+
         this.tail        = new ClassicContextTailRegion(world);
         this.alertScreen = new byte[ALERT_SCREEN_END - ALERT_SCREEN_OFFSET];
     }

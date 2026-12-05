@@ -74,8 +74,8 @@ final class HdImageTextures {
      * @param byteSize         the texture memory the uploaded layers use
      */
     HdImageTextures(@NotNull HdFrameGeometry geometry,
-                    @NotNull Texture diffuseTexture, @Nullable Texture teamColorTexture, @Nullable Texture @NotNull [] lightingTextures,
-                    @Nullable Texture unlitTexture, boolean lightingData,
+                    @NotNull Texture diffuseTexture, @Nullable Texture teamColorTexture,
+                    @Nullable Texture @NotNull [] lightingTextures, @Nullable Texture unlitTexture, boolean lightingData,
                     boolean keepsTeamColor,
                     float textureWidth, float textureHeight,
                     long byteSize) {

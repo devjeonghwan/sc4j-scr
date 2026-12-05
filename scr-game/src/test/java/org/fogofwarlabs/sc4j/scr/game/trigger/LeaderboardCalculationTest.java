@@ -72,7 +72,8 @@ final class LeaderboardCalculationTest {
         players[3].setMinerals(300);
 
         ScrTriggerContext context = createContext(players);
-        ClassicAddressSpace space = ClassicAddressSpace.create(context, PlayerProgressTestUtils.createPlayerScores(), null, players, new MessageLines());
+        ClassicAddressSpace space = ClassicAddressSpace.create(context, PlayerProgressTestUtils.createPlayerScores(), null, players,
+                                                               new MessageLines());
 
         space.writeDword(GAME_DATA + LEADERBOARD_TYPE_OFFSET, TriggerActionIds.LEADERBOARD_RESOURCES);
 
@@ -98,7 +99,8 @@ final class LeaderboardCalculationTest {
         players[2].setMinerals(700);
 
         ScrTriggerContext context = createContext(players);
-        ClassicAddressSpace space = ClassicAddressSpace.create(context, PlayerProgressTestUtils.createPlayerScores(), null, players, new MessageLines());
+        ClassicAddressSpace space = ClassicAddressSpace.create(context, PlayerProgressTestUtils.createPlayerScores(), null, players,
+                                                               new MessageLines());
 
         // Greed (40) with goal 500: minerals and gas each add their distance below the goal.
         space.writeDword(GAME_DATA + LEADERBOARD_TYPE_OFFSET, TriggerActionIds.LEADERBOARD_GREED);

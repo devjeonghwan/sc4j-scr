@@ -4,11 +4,14 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests the waiting dialog's countdown: it opens with the full count, counts one second down only after more than a step time, stops at
+ * Checks the waiting dialog's countdown: it opens with the full count, counts one second down only after more than a step time, stops at
  * zero, keeps its count while held with a full step after the hold, and a dialog reopened within the resume time continues below its last
  * count.
  */
 final class WaitCountdownTest {
+    /**
+     * The full count, the step time, the resume time and the resume reduction of the countdowns.
+     */
     private static final int SECONDS = 5;
     private static final long STEP_MILLIS = 1000L;
     private static final long RESUME_MILLIS = 10_000L;
@@ -89,6 +92,7 @@ final class WaitCountdownTest {
         // A dialog closed longer ago than the resume time starts over.
         Assertions.assertTrue(countdown.advance(STEP_MILLIS + 2L + 2L * RESUME_MILLIS));
         Assertions.assertEquals(SECONDS, countdown.getCount());
+
         Assertions.assertThrows(IllegalArgumentException.class, () -> new WaitCountdown(-1, STEP_MILLIS, RESUME_MILLIS, RESUME_REDUCTION_SECONDS));
     }
 }

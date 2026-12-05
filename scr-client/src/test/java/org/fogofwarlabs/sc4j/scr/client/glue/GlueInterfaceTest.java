@@ -120,7 +120,6 @@ final class GlueInterfaceTest {
         Path installationPath = ExternalInput.INSTALLATION.getPath();
         Path root = this.directory;
 
-        Assertions.assertNotNull(installationPath);
         Assertions.assertNotNull(root);
 
         ClientPlatform platform = new LwjglPlatform(VideoDecoder.NONE);
@@ -142,7 +141,8 @@ final class GlueInterfaceTest {
                  ClientContext client = ClientContext.open(platform, window.getGraphicsDevice(),
                                                            layout, installation, LOCALE,
                                                            new UiLayerStack(), () -> null,
-                                                           createAudio(mixer), BeaconLinkAccess.NONE, ScrTextPresenter.UNCHANGED,
+                                                           createAudio(mixer),
+                                                           BeaconLinkAccess.NONE, ScrTextPresenter.UNCHANGED,
                                                            BeaconLinkGlueScenario.UNKNOWN_RELEASE);
                  GlueInterface glue = GlueInterface.open(client, LOCALE, folders, openResume, screenSwitch)) {
                 screenSwitch.start(glue);

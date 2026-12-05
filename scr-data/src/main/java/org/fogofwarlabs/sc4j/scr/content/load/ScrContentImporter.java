@@ -80,8 +80,7 @@ public final class ScrContentImporter {
     private final @NotNull List<@NotNull WeaponType> weaponTypes;
 
     /**
-     * Creates a {@link ScrContentImporter} instance over the installed DAT tables, which the registration reads and does
-     * not change.
+     * Creates a {@link ScrContentImporter} instance over the installed DAT tables, which the registration reads and does not change.
      *
      * @param units         the unit type table ({@code units.dat})
      * @param weapons       the weapon type table ({@code weapons.dat})
@@ -241,8 +240,8 @@ public final class ScrContentImporter {
      * @param kind       the DAT table kind
      * @param values     the value of each field of the type
      */
-    private static <T extends ContentType> void setNativeValues(TypeDefinition.@NotNull Builder<T> definition, @NotNull ScrDatKind kind,
-                                                                @NotNull ToIntFunction<String> values) {
+    private static <T extends ContentType> void setNativeValues(TypeDefinition.@NotNull Builder<T> definition,
+                                                                @NotNull ScrDatKind kind, @NotNull ToIntFunction<String> values) {
         for (String field : kind.getPropertyFields()) {
             TypeProperty<?> property = kind.getProperty(field);
 
@@ -313,17 +312,6 @@ public final class ScrContentImporter {
         this.registerUnits(content);
     }
 
-    private @NotNull AnimationSet resolveAnimationSet(int setIndex, int type) {
-        AnimationSet set = this.animations.getSets().resolve(setIndex);
-
-        if (set == null) {
-            throw Exceptions.newIllegalArgumentException("The {0} of entry {1} refers to {2}, outside the animation library.",
-                                                         ImagesDat.ISCRIPT, type, setIndex);
-        }
-
-        return set;
-    }
-
     private void registerRaces(@NotNull ContentRegistry content) {
         for (int nativeId = 0; nativeId < ScrRaces.COUNT; nativeId++) {
             requireNativeOrder(content, content.register(ScrRaces.get(nativeId), ScrRaces.getDefinition(nativeId)), nativeId);
@@ -377,6 +365,17 @@ public final class ScrContentImporter {
         setNativeValues(definition, ScrDatKind.IMAGES, values);
 
         return definition.build();
+    }
+
+    private @NotNull AnimationSet resolveAnimationSet(int setIndex, int type) {
+        AnimationSet set = this.animations.getSets().resolve(setIndex);
+
+        if (set == null) {
+            throw Exceptions.newIllegalArgumentException("The {0} of entry {1} refers to {2}, outside the animation library.",
+                                                         ImagesDat.ISCRIPT, type, setIndex);
+        }
+
+        return set;
     }
 
     /**
@@ -558,14 +557,15 @@ public final class ScrContentImporter {
     private @NotNull TypeDefinition<WeaponType> createWeaponDefinition(@NotNull ToIntFunction<String> values, int type) {
         DamageKind damageKind = resolveReference(ScrDamageKinds.getTypes(), NO_NATIVE_NONE, values.applyAsInt(WeaponsDat.DAMAGE_TYPE),
                                                  WeaponsDat.DAMAGE_TYPE, type);
-        MotionProfile projectile = resolveReference(this.flingyTypes, NO_NATIVE_NONE, values.applyAsInt(WeaponsDat.FLINGY_TYPE), WeaponsDat.FLINGY_TYPE,
-                                                    type);
+        MotionProfile projectile = resolveReference(this.flingyTypes, NO_NATIVE_NONE, values.applyAsInt(WeaponsDat.FLINGY_TYPE),
+                                                    WeaponsDat.FLINGY_TYPE, type);
         SplashProfile splash = ScrDerivedValueUtils.getSplash(values.applyAsInt(WeaponsDat.INNER_SPLASH_RADIUS),
                                                               values.applyAsInt(WeaponsDat.MEDIUM_SPLASH_RADIUS),
                                                               values.applyAsInt(WeaponsDat.OUTER_SPLASH_RADIUS));
         TypeDefinition.Builder<WeaponType> definition = new TypeDefinition.Builder<>(WeaponType.KIND);
 
-        resolveReference(ScrUpgrades.getTypes(), ScrUpgrades.NATIVE_NONE, values.applyAsInt(WeaponsDat.DAMAGE_UPGRADE), WeaponsDat.DAMAGE_UPGRADE, type);
+        resolveReference(ScrUpgrades.getTypes(), ScrUpgrades.NATIVE_NONE, values.applyAsInt(WeaponsDat.DAMAGE_UPGRADE),
+                         WeaponsDat.DAMAGE_UPGRADE, type);
 
         definition.set(WeaponProperties.DAMAGE, values.applyAsInt(WeaponsDat.DAMAGE_AMOUNT))
                   .set(WeaponProperties.DAMAGE_FACTOR, values.applyAsInt(WeaponsDat.DAMAGE_FACTOR))
@@ -623,6 +623,7 @@ public final class ScrContentImporter {
             }
 
             setOffers(definition, type);
+
             requireNativeOrder(content, content.register(ScrUnits.get(type), definition.build()), type);
         }
 
@@ -635,6 +636,7 @@ public final class ScrContentImporter {
             }
 
             setOffers(definition, ScrUnits.getNativeId(added.getButtonSetType()));
+
             requireNativeOrder(content, content.register(added.getType(), definition.build()), ScrAddedUnitTypes.toContentIndex(id));
         }
     }
@@ -653,8 +655,8 @@ public final class ScrContentImporter {
         int flags = values.applyAsInt(UnitsDat.FLAGS);
         WeaponType groundWeapon = this.resolveWeapon(values.applyAsInt(UnitsDat.GROUND_WEAPON), UnitsDat.GROUND_WEAPON, type);
         WeaponType airWeapon = this.resolveWeapon(values.applyAsInt(UnitsDat.AIR_WEAPON), UnitsDat.AIR_WEAPON, type);
-        MotionProfile motionProfile = resolveReference(this.flingyTypes, NO_NATIVE_NONE, values.applyAsInt(UnitsDat.FLINGY_TYPE), UnitsDat.FLINGY_TYPE,
-                                                       type);
+        MotionProfile motionProfile = resolveReference(this.flingyTypes, NO_NATIVE_NONE, values.applyAsInt(UnitsDat.FLINGY_TYPE),
+                                                       UnitsDat.FLINGY_TYPE, type);
         CollisionShape collision = CollisionShape.box(values.applyAsInt(UnitsDat.DIMENSION_LEFT), values.applyAsInt(UnitsDat.DIMENSION_UP),
                                                       values.applyAsInt(UnitsDat.DIMENSION_RIGHT), values.applyAsInt(UnitsDat.DIMENSION_DOWN));
         TypeDefinition.Builder<UnitType> definition = new TypeDefinition.Builder<>(UnitType.KIND);

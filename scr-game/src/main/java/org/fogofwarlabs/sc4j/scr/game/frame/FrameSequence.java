@@ -10,9 +10,9 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Holds the engine tick phases of one SC:R game in the native frame order ({@link Step}), which {@link Game#register}
- * registers as the mod's phase list together with the phase of the trigger system ({@link ScrTriggerSystem}), which runs
- * between {@link Step#FOLIAGE} and {@link Step#DISPLAY_CLOCK}.
+ * Holds the engine tick phases of one SC:R game in the native frame order ({@link Step}), which {@link Game#register} registers as the mod's phase
+ * list together with the phase of the trigger system ({@link ScrTriggerSystem}), which runs between {@link Step#FOLIAGE} and
+ * {@link Step#DISPLAY_CLOCK}.
  * <p>
  * The world phases of the frame ({@link ScrFramePhase}) are steps of their own, in native order between the begin and end brackets of the world
  * ({@link Step#WORLD_BEGIN}, {@link Step#WORLD_END}), which open and close the frame phase of the execution scope and the SC:R random gate (the
@@ -31,8 +31,7 @@ public final class FrameSequence {
          */
         FRAME_START(PhaseSchedule.RUNNING),
         /**
-         * Advances the production statistics by the recorded frame duration
-         * ({@link ReplayFrameRunner#advanceProductionStatistics()}).
+         * Advances the production statistics by the recorded frame duration ({@link ReplayFrameRunner#advanceProductionStatistics()}).
          */
         PRODUCTION_STATISTICS(PhaseSchedule.RUNNING),
         /**

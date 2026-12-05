@@ -60,7 +60,8 @@ final class InterfaceFontTest {
                                        .build();
 
         HiddenContextScenario.run(SIZE, SIZE, "Interface font as engine font", device -> {
-            try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath()); InterfaceRenderer renderer = new InterfaceRenderer(device)) {
+            try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath());
+                 InterfaceRenderer renderer = new InterfaceRenderer(device)) {
                 ScrResourceProvider resources = ScrResourceProvider.borrow(storage);
 
                 for (String name : FONTS) {

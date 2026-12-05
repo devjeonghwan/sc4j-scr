@@ -101,7 +101,9 @@ public final class RecordingCommandSink implements CommandSink {
     }
 
     /**
-     * Records a command in its native form.
+     * Submits one command of a player.
+     * <p>
+     * Records the command in its native form.
      *
      * @param <C>     the command class
      * @param player  the issuing player

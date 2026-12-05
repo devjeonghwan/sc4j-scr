@@ -28,32 +28,37 @@ final class CreepDynamicsTest {
     private static final int MAP_DIMENSION = 64;
     private static final int TILE_COUNT = MAP_DIMENSION * MAP_DIMENSION;
     private static final int PLAIN_TILE = 128;
+
     private static final int RANDOM_SEED = 0x13572468;
     private static final int CREEP_SEED = 0x2468ACE;
     /**
      * The runtime random state of another client, which draws other creep variants.
      */
     private static final int OTHER_CREEP_SEED = 0x1357BDF;
+
     private static final int UNIT_CAPACITY = 8;
     private static final int CENTER = 1024;
     /**
      * The tile in the creep area that a unit occupies before the creep spreads.
      */
     private static final int BLOCKED_TILE = 32 * MAP_DIMENSION + 37;
+
     private static final int SPREAD_RANDOM_SOURCE = 26;
     private static final int RECESSION_RANDOM_SOURCE = 27;
     /**
      * The runtime random draws of a spread that adds one tile.
      */
     private static final int ADDED_TILE_RUNTIME_DRAWS = 2;
+
     private static final int MINIMUM_CREEP_TILES = 20;
     private static final int FRAME_LIMIT = 20000;
+
     /**
-     * The tile group of a creep tile identifier.
+     * The tile group of a creep tile ID.
      */
     private static final int CREEP_TILE_GROUP = 0x10;
     /**
-     * The tile group bits of a tile identifier.
+     * The tile group bits of a tile ID.
      */
     private static final int TILE_GROUP_MASK = 0x7FF0;
 
@@ -115,7 +120,7 @@ final class CreepDynamicsTest {
     }
 
     private static boolean hasCreep(@NotNull GameMap map, int tileIndex) {
-        return (map.getTileIdentifier(tileIndex) & TILE_GROUP_MASK) == CREEP_TILE_GROUP;
+        return (map.getTileId(tileIndex) & TILE_GROUP_MASK) == CREEP_TILE_GROUP;
     }
 
     private static int countCreep(@NotNull GameMap map) {
@@ -213,7 +218,7 @@ final class CreepDynamicsTest {
             Assertions.assertEquals(SPREAD_ADDED, creep.spread(game, ScrUnitIds.ZERG_CREEP_COLONY, CENTER, CENTER),
                                     "Dynamic growth adds the freed tile.");
             Assertions.assertTrue(hasCreep(map, BLOCKED_TILE));
-            Assertions.assertEquals(PLAIN_TILE, map.getOverlayTileIdentifier(BLOCKED_TILE));
+            Assertions.assertEquals(PLAIN_TILE, map.getOverlayTileId(BLOCKED_TILE));
             Assertions.assertEquals(creepTiles + 1, countCreep(map));
             Assertions.assertEquals(randomCalls + 1, game.getRandom().getCallCount(SPREAD_RANDOM_SOURCE));
             Assertions.assertEquals(runtimeCalls + ADDED_TILE_RUNTIME_DRAWS, game.getRuntimeRandom().getDrawCount());
@@ -242,8 +247,8 @@ final class CreepDynamicsTest {
             int[] otherTiles = new int[TILE_COUNT];
 
             for (int tileIndex = 0; tileIndex < TILE_COUNT; tileIndex++) {
-                tiles[tileIndex]      = game.getMap().getTileIdentifier(tileIndex);
-                otherTiles[tileIndex] = otherGame.getMap().getTileIdentifier(tileIndex);
+                tiles[tileIndex]      = game.getMap().getTileId(tileIndex);
+                otherTiles[tileIndex] = otherGame.getMap().getTileId(tileIndex);
             }
 
             Assertions.assertTrue(countCreep(game.getMap()) > MINIMUM_CREEP_TILES);
@@ -321,8 +326,8 @@ final class CreepDynamicsTest {
                 Assertions.assertEquals(PERIODS[free >>> PERIOD_SHIFT], recession.getCountdown());
                 Assertions.assertEquals(free + 1, recession.getFreeCount());
                 Assertions.assertFalse(hasCreep(map, expectedTile), "The randomly selected receding tile loses its creep.");
-                Assertions.assertEquals(PLAIN_TILE, map.getTileIdentifier(expectedTile));
-                Assertions.assertEquals(0, map.getOverlayTileIdentifier(expectedTile));
+                Assertions.assertEquals(PLAIN_TILE, map.getTileId(expectedTile));
+                Assertions.assertEquals(0, map.getOverlayTileId(expectedTile));
                 Assertions.assertEquals(0, map.getTileFlags(expectedTile) & (MapTileFlags.CREEP_RECEDING | MapTileFlags.HAS_CREEP));
                 assertListsMatchNeighbors(game);
 

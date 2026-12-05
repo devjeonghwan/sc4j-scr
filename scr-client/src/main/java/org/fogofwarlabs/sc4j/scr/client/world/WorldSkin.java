@@ -111,18 +111,19 @@ public final class WorldSkin {
      * Opens the HD scene backend of the selected quality for the loaded map and starts the preload of its terrain, which the caller advances
      * ({@link HdSceneRenderer#continuePreload}) before the scene draws.
      *
-     * @param renderer        the world renderer in use
-     * @param tilesetAssets   the HD assets of the map's tileset
-     * @param images          the HD image set of the selected quality
-     * @param tileIdentifiers the tile identifiers of the loaded map by row-major tile index ({@link ScrGameView#createTileReader})
-     * @param lighting        whether HD lighting is on
-     * @param streaming       whether images missing from the preload stream in; a screenshot run waits for every image instead
+     * @param renderer      the world renderer in use
+     * @param tilesetAssets the HD assets of the map's tileset
+     * @param images        the HD image set of the selected quality
+     * @param tileIds       the tile IDs of the loaded map by row-major tile index ({@link ScrGameView#createTileReader})
+     * @param lighting      whether HD lighting is on
+     * @param streaming     whether images missing from the preload stream in; a screenshot run waits for every image instead
      * @return the opened HD scene backend, preloading
      * @throws IOException if the HD backend cannot read its assets
      */
     public @NotNull HdSceneRenderer openHdScene(@NotNull WorldRenderer renderer,
                                                 @NotNull HdRenderAssets tilesetAssets, @NotNull HdImageSet images,
-                                                @NotNull IntUnaryOperator tileIdentifiers, boolean lighting, boolean streaming) throws IOException {
+                                                @NotNull IntUnaryOperator tileIds,
+                                                boolean lighting, boolean streaming) throws IOException {
         HdSceneRenderer scene = new HdSceneRenderer(renderer, tilesetAssets, images);
 
         try {
@@ -130,7 +131,7 @@ public final class WorldSkin {
             scene.setLightingDebugView(Math.max(this.lightingDebugView, 0));
             scene.setStreaming(streaming);
 
-            scene.startPreload(tileIdentifiers);
+            scene.startPreload(tileIds);
         } catch (RuntimeException exception) {
             scene.close();
 

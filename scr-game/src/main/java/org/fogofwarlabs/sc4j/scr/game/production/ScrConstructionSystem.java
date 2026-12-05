@@ -178,7 +178,7 @@ public final class ScrConstructionSystem implements ConstructionSystem {
             return null;
         }
 
-        return UnitTypeIdentifierUtils.findUnitType(this.requireGame().getEngineGame().getContent().getDefinition().getTypes(UnitType.KIND),
+        return UnitTypeIdUtils.findUnitType(this.requireGame().getEngineGame().getContent().getDefinition().getTypes(UnitType.KIND),
                                                     unitType);
     }
 
@@ -245,13 +245,13 @@ public final class ScrConstructionSystem implements ConstructionSystem {
     }
 
     /**
-     * Tells whether an order to construct checks the site ({@link #orderConstruction}).
+     * Tells whether an order to construct checks the site ({@link #orderConstruction}). When it does, an order is refused whose site the check
+     * with the site refuses now ({@link #checkConstruction(org.fogofwarlabs.sc4j.engine.entity.Unit, UnitType, int, int)}); otherwise the order
+     * checks the worker and the type alone and the site is checked when the building is placed.
      * <p>
      * Always {@code true}: the native build command checks the site when the order is given.
      *
-     * @return {@code true} if an order is refused whose site the check with the site refuses now
-     *         ({@link #checkConstruction(org.fogofwarlabs.sc4j.engine.entity.Unit, UnitType, int, int)}), {@code false} if the order checks the
-     *         worker and the type alone and the site is checked when the building is placed
+     * @return {@code true} if an order checks the site, {@code false} otherwise
      */
     @Override
     public boolean isSiteCheckedOnOrder() {
@@ -264,13 +264,13 @@ public final class ScrConstructionSystem implements ConstructionSystem {
      * owner of the worker is the player the check is for.
      * <p>
      * In this order: the unit has an order that places the type, the requirements, the Drone's own order, the supply, the minerals and the gas, as
-     * the class description says.
+     * the class description says. A unit without an order that places the type gets {@link ActionVerdict#UNSUPPORTED}, a failed requirement script
+     * its requirement result, a Drone that is building or landing uninterruptibly {@link ActionVerdict#BUSY}, and a missing supply, minerals or gas
+     * the verdict of what is missing.
      *
      * @param worker the worker
      * @param type   the building type
-     * @return {@link ActionVerdict#ALLOWED} if the worker may construct the type, {@link ActionVerdict#UNSUPPORTED} for a unit without an order
-     *         that places the type, the requirement result of a failed requirement script, {@link ActionVerdict#BUSY} for a Drone that is building
-     *         or landing uninterruptibly, else the missing supply, minerals or gas
+     * @return {@link ActionVerdict#ALLOWED} if the worker may construct the type, else why not
      * @throws IllegalArgumentException if the worker is not an SC:R unit or the type is not a unit type of the game
      * @throws IllegalStateException    if the system is not attached
      * @throws NullPointerException     if the world was built without game data
@@ -334,8 +334,7 @@ public final class ScrConstructionSystem implements ConstructionSystem {
      * @param type   the building type
      * @param x      the x coordinate of the site's center
      * @param y      the y coordinate of the site's center
-     * @return {@link ActionVerdict#ALLOWED} if the building could be placed there now, {@link ActionVerdict#INVALID_TARGET} for a footprint that
-     *         starts outside the map, the verdict of a refused site, else the verdict without site
+     * @return {@link ActionVerdict#ALLOWED} if the building could be placed there now, {@link ActionVerdict#INVALID_TARGET} for a footprint that starts outside the map, the verdict of a refused site, else the verdict without site
      * @throws IllegalArgumentException if the worker is not an SC:R unit or the type is not a unit type of the game
      * @throws IllegalStateException    if the system is not attached
      * @throws NullPointerException     if the world was built without game data
@@ -421,8 +420,7 @@ public final class ScrConstructionSystem implements ConstructionSystem {
      * @param y         the y coordinate of the site's center
      * @param orderType the order the request asks the worker to construct with, or {@code null} for the order the system chooses
      * @return {@link ActionVerdict#ALLOWED} if the worker got the order (or would get it, for a preview), else why not, and nothing changed
-     * @throws IllegalArgumentException      if the worker is not an SC:R unit, the type is not a unit type of the game or the order type is not
-     *                                       registered in the game content
+     * @throws IllegalArgumentException      if the worker is not an SC:R unit, the type is not a unit type of the game or the order type is not registered in the game content
      * @throws IllegalStateException         if the system is not attached
      * @throws NullPointerException          if the world was built without game data
      * @throws UnsupportedOperationException if no frame runs or the requested order of a command's request is not a construction order
@@ -484,8 +482,7 @@ public final class ScrConstructionSystem implements ConstructionSystem {
      * @param tileX            the horizontal tile coordinate of the footprint's left edge
      * @param tileY            the vertical tile coordinate of the footprint's top edge
      * @param instructionLimit the order animation budget of the command
-     * @return {@link ActionVerdict#ALLOWED} if the worker took the order, the verdict of a refused site, or {@link ActionVerdict#BUSY} if the
-     *         native placement refused the worker or the cost
+     * @return {@link ActionVerdict#ALLOWED} if the worker took the order, the verdict of a refused site, or {@link ActionVerdict#BUSY} if the native placement refused the worker or the cost
      * @throws IllegalStateException         if the system is not attached
      * @throws NullPointerException          if the world was built without game data
      * @throws UnsupportedOperationException if the order is not a construction order
@@ -514,8 +511,7 @@ public final class ScrConstructionSystem implements ConstructionSystem {
      * Drone-built Zerg building refunds {@code 3/4} and restores its Drone, and a Zerg building morph reverts to its previous building.
      *
      * @param building the building
-     * @return {@code true} if the construction was cancelled, {@code false} if the unit is not under construction or the native cancellation
-     *         refuses it
+     * @return {@code true} if the construction was cancelled, {@code false} if the unit is not under construction or the native cancellation refuses it
      * @throws IllegalArgumentException      if the building is not an SC:R unit
      * @throws IllegalStateException         if the system is not attached
      * @throws NullPointerException          if the world was built without game data
@@ -663,7 +659,7 @@ public final class ScrConstructionSystem implements ConstructionSystem {
     }
 
     private int toUnitType(@NotNull UnitType type) {
-        return UnitTypeIdentifierUtils.toUnitTypeIdentifier(this.requireGame().getEngineGame().getContent().getDefinition(), type);
+        return UnitTypeIdUtils.toUnitTypeId(this.requireGame().getEngineGame().getContent().getDefinition(), type);
     }
 
     private @NotNull ScrUnitTypeView getUnitTypes() {

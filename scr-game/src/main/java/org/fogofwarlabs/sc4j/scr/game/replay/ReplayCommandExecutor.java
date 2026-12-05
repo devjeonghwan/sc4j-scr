@@ -417,8 +417,8 @@ public final class ReplayCommandExecutor implements ReplayCommandHandler {
     }
 
     /**
-     * Creates the engine command sink of this dispatcher for one game: a submitted command runs at once, as a recorded command of the same type
-     * and payload whose issuer resolves to the submitting player runs.
+     * Creates a {@link ScrCommandDispatchSink} instance, the engine command sink of this dispatcher for one game: a submitted command runs at
+     * once, as a recorded command of the same type and payload whose issuer resolves to the submitting player runs.
      *
      * @param game the SC:R game the commands run in
      * @return the created {@link ScrCommandDispatchSink} instance

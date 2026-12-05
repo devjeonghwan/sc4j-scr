@@ -84,6 +84,7 @@ final class TriggerOutOfRangePlayerTest {
         return ((ClassicAddressSpace) ExtendedDeathsUtils.getExtendedDeathsOperations(context)).readDword(GAME_DATA + SWITCH_BYTES_24);
     }
 
+
     @Test
     void set_alliance_status_of_player_131_writes_its_row_after_the_table() {
         ScrTriggerContext context = createContext(0x0203, 0, 0x00080100);
@@ -138,7 +139,8 @@ final class TriggerOutOfRangePlayerTest {
     void mission_objectives_of_a_player_past_11_write_the_game_data_dword() {
         ScrTriggerContext context = createContext(0, 0, 0);
 
-        ExtendedDeathsUtils.writeGameDataDword(context, ScrTriggerContext.MISSION_OBJECTIVES_OFFSET + Integer.BYTES * LOCATION_0_OBJECTIVES_PLAYER, 77);
+        ExtendedDeathsUtils.writeGameDataDword(context, ScrTriggerContext.MISSION_OBJECTIVES_OFFSET + Integer.BYTES * LOCATION_0_OBJECTIVES_PLAYER,
+                                               77);
 
         Assertions.assertEquals(77, context.getLocation(0).getLeft());
     }
@@ -199,7 +201,8 @@ final class TriggerOutOfRangePlayerTest {
         Assertions.assertTrue(TriggerActionsUtils.canRunScript(context, HUMAN_SCRIPT, OUT_OF_RANGE_PLAYER));
         Assertions.assertTrue(TriggerActionsUtils.canRunScript(context, HUMAN_SCRIPT, PAST_RECORDS_PLAYER), "No record is read.");
         Assertions.assertFalse(TriggerActionsUtils.canRunScript(context, COMPUTER_SCRIPT, OUT_OF_RANGE_PLAYER));
-        Assertions.assertThrows(UnsupportedOperationException.class, () -> TriggerActionsUtils.canRunScript(context, COMPUTER_SCRIPT, PAST_RECORDS_PLAYER));
+        Assertions.assertThrows(UnsupportedOperationException.class,
+                                () -> TriggerActionsUtils.canRunScript(context, COMPUTER_SCRIPT, PAST_RECORDS_PLAYER));
     }
 
     @Test

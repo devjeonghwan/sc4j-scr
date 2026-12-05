@@ -101,7 +101,7 @@ public final class InterfaceRenderer implements DeviceCanvas {
     }
 
     /**
-     * Uploads an image as a texture of this canvas.
+     * Uploads an image as an {@link TextureFormat#RGBA8} texture of the canvas's device, sampled as {@link TextureSampling#PICTURE}.
      *
      * @param width  the image width in pixels
      * @param height the image height in pixels
@@ -127,7 +127,8 @@ public final class InterfaceRenderer implements DeviceCanvas {
     public @NotNull Texture createDynamicTexture(int width, int height, boolean linearMagnification) {
         TextureFilter magnification = linearMagnification ? TextureFilter.LINEAR : TextureFilter.NEAREST;
 
-        return this.device.createTexture(width, height, TextureFormat.RGBA8, TextureSampling.of(TextureFilter.LINEAR, magnification, TextureWrap.CLAMP));
+        return this.device.createTexture(width, height, TextureFormat.RGBA8,
+                                         TextureSampling.of(TextureFilter.LINEAR, magnification, TextureWrap.CLAMP));
     }
 
     /**
@@ -142,14 +143,15 @@ public final class InterfaceRenderer implements DeviceCanvas {
     }
 
     /**
-     * Begins interface drawing into a render target whose pixel grid differs from the drawing coordinates: callers keep drawing in coordinates
-     * of {@code coordinateWidth} by {@code coordinateHeight} (the window), which map onto the whole target (for example a low resolution target
-     * that is scaled up to the window afterwards).
+     * Begins drawing into a render target whose pixel grid may differ from the drawing coordinates: the coordinates of
+     * {@code coordinateWidth} by {@code coordinateHeight} map onto the whole target (for example a low resolution target that is scaled up to
+     * the window afterwards). Only color target {@code 0} is drawn.
      *
-     * @param target           the render target
+     * @param target           the target, of the canvas's device
      * @param coordinateWidth  the drawing coordinates' width
      * @param coordinateHeight the drawing coordinates' height
-     * @throws IllegalStateException if the renderer is closed
+     * @throws IllegalArgumentException if the target belongs to another device or has no color target {@code 0}
+     * @throws IllegalStateException    if the renderer is closed
      */
     @Override
     public void begin(@NotNull RenderTarget target, int coordinateWidth, int coordinateHeight) {
@@ -206,18 +208,22 @@ public final class InterfaceRenderer implements DeviceCanvas {
     }
 
     /**
-     * Draws part of a distance field page as a glyph through the canvas's distance field shader.
+     * Draws part of a one-byte signed distance field page ({@link TextureFormat#R8}, for example of a
+     * {@link org.fogofwarlabs.sc4j.engine.client.text.GlyphAtlas}) as a glyph: the field's edge at {@value #DISTANCE_FIELD_EDGE} of
+     * {@code 255} is the outline, smoothed over the texels around it, filled with the color, with an optional drop shadow.
+     * <p>
+     * The canvas draws it through its distance field shader.
      *
-     * @param page         the page texture
+     * @param page         the page texture, of the canvas's device
      * @param x            the left coordinate
      * @param y            the top coordinate
      * @param width        the drawn width
      * @param height       the drawn height
-     * @param left         the left texture coordinate
+     * @param left         the left texture coordinate, {@code 0} to {@code 1}
      * @param top          the top texture coordinate
      * @param right        the right texture coordinate
      * @param bottom       the bottom texture coordinate
-     * @param color        the packed glyph color
+     * @param color        the packed glyph colour
      * @param shadowOffset the drop shadow offset in texels right and down, or {@code 0}
      * @param shadowPower  the drop shadow weight, or {@code 0} for none
      */
@@ -231,9 +237,11 @@ public final class InterfaceRenderer implements DeviceCanvas {
     }
 
     /**
-     * Sets how the following drawing combines with the target.
+     * Sets how the following drawing combines with what is drawn below, until the drawing ends; every drawing starts with
+     * {@link BlendMode#ALPHA_COVERAGE}.
      *
      * @param mode the blend mode
+     * @throws UnsupportedOperationException if the canvas does not blend in that mode
      */
     @Override
     public void setBlendMode(@NotNull BlendMode mode) {
@@ -354,7 +362,7 @@ public final class InterfaceRenderer implements DeviceCanvas {
 
 
     /**
-     * Disposes resources: releases the canvas's programs, buffers and textures. Closing again does nothing.
+     * Disposes resources: releases the canvas's own programs, buffers and textures. Closing again does nothing.
      */
     @Override
     public void close() {

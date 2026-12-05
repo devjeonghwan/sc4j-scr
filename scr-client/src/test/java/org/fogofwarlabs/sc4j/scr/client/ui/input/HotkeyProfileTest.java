@@ -20,7 +20,7 @@ final class HotkeyProfileTest {
     private static final @NotNull String NO_HOTKEYS_PROFILE = "$NoHotkeys";
 
     private static @NotNull StatText createStrings() throws IOException {
-        return StatTextScenario.createStatText(MOVE, identifier -> switch (identifier) {
+        return StatTextScenario.createStatText(MOVE, id -> switch (id) {
             case DRAGOON -> "d\\u0001드라군 소환";
             case MOVE -> "m\\u0007\\u0003M\\u0001ove";
             case OUTSIDE_TABLE -> "x\\u0007Plain";

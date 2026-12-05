@@ -10,7 +10,7 @@ import org.fogofwarlabs.sc4j.engine.rules.modifier.StatQuery;
 import org.fogofwarlabs.sc4j.scr.content.ScrAddedUnitTypes;
 import org.fogofwarlabs.sc4j.scr.content.ScrNativeIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrStats;
-import org.fogofwarlabs.sc4j.scr.game.production.UnitTypeIdentifierUtils;
+import org.fogofwarlabs.sc4j.scr.game.production.UnitTypeIdUtils;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -93,7 +93,7 @@ public final class ScrStatModifiers {
             return effect.applyNative(player, unitTypeIndex, weaponTypeIndex, value);
         }
 
-        UnitType unitType = UnitTypeIdentifierUtils.findUnitType(this.unitTypes, unitTypeIndex);
+        UnitType unitType = UnitTypeIdUtils.findUnitType(this.unitTypes, unitTypeIndex);
 
         if (stat.getSubjectKind() == UnitType.KIND) {
             if (unitType == null) {

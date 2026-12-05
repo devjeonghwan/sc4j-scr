@@ -51,7 +51,7 @@ public final class MpqArchive {
      */
     public static final int MPQ_FILE_EXISTS = 0x80000000;
     /**
-     * The English (United States) locale identifier, the fallback game-language locale.
+     * The English (United States) locale ID, the fallback game-language locale.
      */
     public static final int ENGLISH_LOCALE = 0x409;
     /**
@@ -136,7 +136,7 @@ public final class MpqArchive {
      */
     private static final int NEUTRAL_LOCALE = 0;
     /**
-     * The neutral platform identifier.
+     * The neutral platform ID.
      */
     private static final int NEUTRAL_PLATFORM = 0;
     private static final int LOCALE_MASK = 0xFFFF;
@@ -487,7 +487,7 @@ public final class MpqArchive {
      * Language codes are compared case-sensitively.
      *
      * @param gameLanguage the game language code, for example {@code koKR}
-     * @return the locale identifier
+     * @return the locale ID
      */
     public static int toStormLocale(@NotNull String gameLanguage) {
         if (gameLanguage.length() != GAME_LANGUAGE_LENGTH) {
@@ -516,7 +516,7 @@ public final class MpqArchive {
     /**
      * Sets the locale of every later lookup.
      *
-     * @param stormLocale the locale identifier, usually from {@link #toStormLocale}
+     * @param stormLocale the locale ID, usually from {@link #toStormLocale}
      */
     public static void setLocale(int stormLocale) {
         locale = stormLocale & LOCALE_MASK;

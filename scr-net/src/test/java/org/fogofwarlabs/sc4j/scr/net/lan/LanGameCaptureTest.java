@@ -131,7 +131,7 @@ final class LanGameCaptureTest {
         }
 
         return "class=" + packet.getType() + " seq=" + packet.getSequence() + (acknowledged ? " ack=" + packet.getAcknowledgement() : "") +
-               " sub=" + packet.getSubtype() + " sender=" + packet.getSenderIdentifier() + " flags=" + packet.getFlags() +
+               " sub=" + packet.getSubtype() + " sender=" + packet.getSenderId() + " flags=" + packet.getFlags() +
                " payload=" + HexFormat.of().formatHex(payload);
     }
 
@@ -287,6 +287,7 @@ final class LanGameCaptureTest {
                     live = new LiveGame(lobby.createGameSetup(mapData, GameSpeed.FASTEST, true), lobby.getSeed(), HOST_PLAYER);
                     live.attachNetwork(new LanTurnTransport(session, () -> {
                     }), GAME_TURNS_IN_TRANSIT, false);
+
                     runtime = ReplayRuntime.createLiveGame(live.getReplay(), ChkFile.parseTolerant(mapData),
                                                            gameData,
                                                            live.getLocalPlayer(),

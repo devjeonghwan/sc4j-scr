@@ -68,12 +68,12 @@ public final class RenderInstallationTestUtils {
      * @param tileset         the tileset index
      * @param width           the map width in tiles
      * @param height          the map height in tiles
-     * @param tileIdentifiers the tile identifiers, row by row
+     * @param tileIds the tile IDs, row by row
      * @throws IOException if a file cannot be read
      */
     public static void loadMap(@NotNull WorldRenderer renderer, @NotNull CascStorage storage,
-                               int tileset, int width, int height, int @NotNull [] tileIdentifiers) throws IOException {
-        renderer.loadMap(ScrResourceProvider.borrow(storage), getContent(storage), tileset, width, height, tileIdentifiers);
+                               int tileset, int width, int height, int @NotNull [] tileIds) throws IOException {
+        renderer.loadMap(ScrResourceProvider.borrow(storage), getContent(storage), tileset, width, height, tileIds);
     }
 
     private RenderInstallationTestUtils() {

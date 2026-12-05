@@ -34,13 +34,14 @@ final class FrameSequenceTest {
      * The controls of the map visibility: the shared mode, the cheats, the display, the graphics refresh and the display refresh.
      */
     private static final int VISIBILITY_CONTROL_COUNT = 5;
+
     /**
      * The values of a frame viewport: horizontal and vertical tile, width and height in pixels.
      */
     private static final int VIEWPORT_VALUE_COUNT = 4;
     private static final int INSTRUCTION_LIMIT = 4096;
-    private static final int SPRITE_EFFECT_CAPACITY = 1;
 
+    private static final int SPRITE_EFFECT_CAPACITY = 1;
     private static final int SCHEDULER_COUNTER_COUNT = 8;
     private static final int REGION_COUNT = 1;
 

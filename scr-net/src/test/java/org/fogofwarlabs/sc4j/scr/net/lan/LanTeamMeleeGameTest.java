@@ -252,7 +252,7 @@ final class LanTeamMeleeGameTest {
                 Assertions.assertNotNull(lobby);
 
                 MeleeGameSetup gameSetup = lobby.createGameSetup(mapData, GameSpeed.FASTEST, true);
-                LiveGame live = new LiveGame(gameSetup, lobby.getSeed(), network.sessions[index].getLocalIdentifier());
+                LiveGame live = new LiveGame(gameSetup, lobby.getSeed(), network.sessions[index].getLocalId());
 
                 live.attachNetwork(new LanTurnTransport(network.sessions[index], network::deliver), TURNS_IN_TRANSIT, false);
 

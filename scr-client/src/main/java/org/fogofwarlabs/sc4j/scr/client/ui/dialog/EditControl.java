@@ -62,8 +62,7 @@ public final class EditControl extends ScrControl {
      * shows it in place of the previous one.
      *
      * @param composition the composition; an empty text ends it
-     * @return {@code true} if the composition was typed into the focused edit ({@link InputMethod#showComposition}), {@code false} while no
-     *         edit control takes text
+     * @return {@code true} if the composition was typed into the focused edit ({@link InputMethod#showComposition}), {@code false} while no edit control takes text
      */
     @Override
     public boolean handleCompositionChanged(@NotNull TextComposition composition) {
@@ -75,8 +74,7 @@ public final class EditControl extends ScrControl {
      * typed text in place of its composition.
      *
      * @param text the final text, possibly empty
-     * @return {@code true} if the text was typed into the focused edit ({@link InputMethod#commitComposition}), {@code false} while no edit
-     *         control takes text
+     * @return {@code true} if the text was typed into the focused edit ({@link InputMethod#commitComposition}), {@code false} while no edit control takes text
      */
     @Override
     public boolean handleCompositionCommitted(@NotNull String text) {
@@ -87,8 +85,7 @@ public final class EditControl extends ScrControl {
      * Takes the end of a composition without text while the widget is its dialog's text input ({@link ScrDialog#setTextInput}): the widget
      * forgets the composition it shows.
      *
-     * @return {@code true} if the composition was forgotten ({@link InputMethod#cancelComposition}), {@code false} while no edit control takes
-     *         text
+     * @return {@code true} if the composition was forgotten ({@link InputMethod#cancelComposition}), {@code false} while no edit control takes text
      */
     @Override
     public boolean handleCompositionCanceled() {

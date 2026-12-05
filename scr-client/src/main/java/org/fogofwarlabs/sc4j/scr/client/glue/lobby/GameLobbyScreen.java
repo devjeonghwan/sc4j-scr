@@ -228,7 +228,7 @@ public final class GameLobbyScreen extends GlueScreen {
     private static final @NotNull String @NotNull [] RACE_KEYS = {"lobbyScreen_zerg", "lobbyScreen_terran", "lobbyScreen_protoss",
                                                                   "lobbyScreen_random"};
     /**
-     * The selectable color identifiers, with Random first.
+     * The selectable color IDs, with Random first.
      */
     private static final int @NotNull [] COLORS = {LanLobby.COLOR_DEFAULT, 15, 0, 10, 4, 5, 9, 7, 16, 17, 12, 8, 2, 1, 18, 13, 3, 19, 6, 20, 21};
     /**
@@ -305,16 +305,16 @@ public final class GameLobbyScreen extends GlueScreen {
     /**
      * Creates a {@link ControlDefinition} instance for a combo box on the lobby's whole-pixel grid.
      *
-     * @param identifier the control id
-     * @param left       the left edge, rounded to the pixel grid
-     * @param top        the top edge
-     * @param width      the width, rounded to the pixel grid
-     * @param height     the height
+     * @param id     the control id
+     * @param left   the left edge, rounded to the pixel grid
+     * @param top    the top edge
+     * @param width  the width, rounded to the pixel grid
+     * @param height the height
      * @return the created {@link ControlDefinition} instance
      */
-    private static @NotNull ControlDefinition createComboBoxControl(int identifier, float left, int top, float width, int height) {
+    private static @NotNull ControlDefinition createComboBoxControl(int id, float left, int top, float width, int height) {
         return ScrDialogControlUtils.createControl(ScrControlKinds.of(ScrControlType.COMBOBOX),
-                                                   identifier,
+                                                   id,
                                                    Math.round(left), top,
                                                    Math.round(width), height,
                                                    Set.of(TAB_STOP_FLAG, WebPanelStyleUtils.FLAG),
@@ -934,7 +934,7 @@ public final class GameLobbyScreen extends GlueScreen {
             return false;
         }
 
-        int localSlot = lobby.getPlayerSlot(session.getLocalIdentifier());
+        int localSlot = lobby.getPlayerSlot(session.getLocalId());
 
         if (localSlot < 0 || localSlot >= PlayerTable.PLAYABLE_PLAYER_SLOTS) {
             return false;
@@ -994,7 +994,7 @@ public final class GameLobbyScreen extends GlueScreen {
         };
         List<String> texts = new ArrayList<>();
         List<Integer> values = new ArrayList<>();
-        int local = client == null || client.getSession() == null ? -1 : client.getSession().getLocalIdentifier();
+        int local = client == null || client.getSession() == null ? -1 : client.getSession().getLocalId();
         boolean host = client != null && client.isHost() && lobby.getState() == LanLobby.STATE_LOBBY;
         LanGameOptions options = lobby.getOptions();
 
@@ -1576,25 +1576,26 @@ public final class GameLobbyScreen extends GlueScreen {
      * @param control the control
      * @param left    its left edge in interface pixels
      * @param top     its top edge in interface pixels
-     * @throws IOException if an image cannot be read
+     * @throws IOException           if an image cannot be read
+     * @throws IllegalStateException if the screen is not open
      */
     @Override
     protected void drawControl(@NotNull GlueCanvas canvas, @NotNull ControlDefinition control, float left, float top) throws IOException {
-        int identifier = control.getId();
+        int id = control.getId();
 
-        if (identifier == CHAT_PANEL) {
+        if (id == CHAT_PANEL) {
             this.chatLog.draw(canvas, left, top, control.getWidth(), control.getHeight(), this.getTooltip());
 
             return;
         }
 
-        if (identifier == MAP_PANEL) {
+        if (id == MAP_PANEL) {
             this.drawMapPanel(canvas, control, left, top);
 
             return;
         }
 
-        if (identifier == LOBBY_PANEL) {
+        if (id == LOBBY_PANEL) {
             return;
         }
 
@@ -1603,8 +1604,8 @@ public final class GameLobbyScreen extends GlueScreen {
         ControlDefinition panel = ScrDialogControlUtils.findControl(this.getDialog(), LOBBY_PANEL);
         float panelWidth = panel == null ? 0 : panel.getWidth();
 
-        if (identifier >= FIRST_NAME && identifier < FIRST_NAME + this.lineCount) {
-            int slot = this.lineSlots[identifier - FIRST_NAME];
+        if (id >= FIRST_NAME && id < FIRST_NAME + this.lineCount) {
+            int slot = this.lineSlots[id - FIRST_NAME];
 
             // The percent column before the name, the latency bars after the color list.
             this.drawDownloadPercent(canvas, slot, left - PERCENT_SHARE * panelWidth, top, PERCENT_SHARE * panelWidth);
@@ -1612,8 +1613,8 @@ public final class GameLobbyScreen extends GlueScreen {
                              slot,
                              left + (NAME_SHARE + RACE_BEFORE_SHARE + PLAYER_LIST_COUNT * LIST_SHARE + LIST_GAP_COUNT * LIST_GAP_SHARE) * panelWidth,
                              top);
-        } else if (identifier >= FIRST_OBSERVER && identifier < FIRST_OBSERVER + PlayerTable.OBSERVER_SLOTS) {
-            int slot = this.observerSlots[identifier - FIRST_OBSERVER];
+        } else if (id >= FIRST_OBSERVER && id < FIRST_OBSERVER + PlayerTable.OBSERVER_SLOTS) {
+            int slot = this.observerSlots[id - FIRST_OBSERVER];
             float observerWidth = OBSERVER_SHARE * panelWidth;
 
             this.drawDownloadPercent(canvas, slot, left - OBSERVER_PERCENT_SHARE * observerWidth, top, OBSERVER_PERCENT_SHARE * observerWidth);

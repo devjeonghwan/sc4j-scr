@@ -109,8 +109,8 @@ public final class SightDescriptors {
      */
     public SightDescriptors(int mapWidth, int descriptorCount) {
         if (mapWidth <= 0 || descriptorCount <= 0) {
-            throw Exceptions.newIllegalArgumentException("Sight descriptors require a positive map width and descriptor count: {0}, {1}", mapWidth,
-                                                         descriptorCount);
+            throw Exceptions.newIllegalArgumentException("Sight descriptors require a positive map width and descriptor count: {0}, {1}",
+                                                         mapWidth, descriptorCount);
         }
 
         this.mapWidth    = mapWidth;

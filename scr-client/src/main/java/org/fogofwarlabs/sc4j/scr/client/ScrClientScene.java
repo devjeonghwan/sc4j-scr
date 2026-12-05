@@ -74,7 +74,8 @@ public abstract class ScrClientScene implements ClientScene {
         try {
             launchOptions = SettingValues.resolve(ScrLaunchOptions.SCHEMA, savedValues);
         } catch (SettingValuesException exception) {
-            throw ModException.create(exception, "The SC:R client cannot start with the launch options {0}: {1}", savedValues, exception.getMessage());
+            throw ModException.create(exception, "The SC:R client cannot start with the launch options {0}: {1}",
+                                      savedValues, exception.getMessage());
         }
 
         ReplayRequest replay = request.getReplay();
@@ -231,10 +232,10 @@ public abstract class ScrClientScene implements ClientScene {
     }
 
     /**
-     * Returns whether an edit control of the scene has the focus, for example a focused text input of its layer ({@link
-     * org.fogofwarlabs.sc4j.engine.client.ui.UiLayer#isTakingText}): while it does, the client enables the window's input method and hands the
-     * scene the composition events ({@link org.fogofwarlabs.sc4j.engine.client.input.InputEvent#isCompositionEvent}). The default is
-     * {@code false}: keys reach the scene as plain keys and typed characters.
+     * Returns whether an edit control of the scene has the focus, for example a focused text input of its layer
+     * ({@link org.fogofwarlabs.sc4j.engine.client.ui.UiLayer#isTakingText}): while it does, the client enables the window's input method and
+     * hands the scene the composition events ({@link InputEvent#isCompositionEvent}). The default is {@code false}: keys reach the scene as
+     * plain keys and typed characters.
      *
      * @return {@code true} if the scene takes composed text, {@code false} otherwise
      * @implSpec Whether the chat prompt takes text; the scene hands the composition events to the SC:R client, which shows them in the prompt

@@ -794,11 +794,11 @@ public final class SelectionImages {
      * @throws NullPointerException if the world was built without game data
      */
     private void initializeScript(@NotNull Sprite sprite, @NotNull SpriteImage node) {
-        int scriptIdentifier = this.game.requireGameData().getImageTypes().getIscript(node.getImageTypeId());
+        int scriptId = this.game.requireGameData().getImageTypes().getIscript(node.getImageTypeId());
 
         node.setGraphics(this.loadGraphics(node.getImageTypeId()));
-        node.setScriptIdentifier(scriptIdentifier);
-        this.game.getIscriptExecutor().runAnimation(node, sprite, null, scriptIdentifier, IscriptExecutor.ANIMATION_INIT);
+        node.setScriptId(scriptId);
+        this.game.getIscriptExecutor().runAnimation(node, sprite, null, scriptId, IscriptExecutor.ANIMATION_INIT);
     }
 
     /**

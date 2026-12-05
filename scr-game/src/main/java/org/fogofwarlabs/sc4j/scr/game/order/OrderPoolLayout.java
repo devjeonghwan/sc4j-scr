@@ -28,7 +28,9 @@ public final class OrderPoolLayout implements PoolLayout<Order> {
     }
 
     /**
-     * @return the index of the first slot's entity: {@code 0}, the native order index
+     * Returns the index of the first slot's entity of the pool: the entity indices run from it up to it plus the capacity minus one.
+     *
+     * @return {@code 0}, the native index of the first order
      */
     @Override
     public int getIndexBase() {
@@ -52,7 +54,8 @@ public final class OrderPoolLayout implements PoolLayout<Order> {
     }
 
     /**
-     * Returns the policy of the order storage that {@link #createFactory} created, which the game calls first.
+     * Creates the slot policy of the pool of one game: the policy of the order storage that {@link #createFactory} created, which the game calls
+     * first.
      *
      * @param context the setup, the map and the systems of the new game
      * @return the native order policy of the game's order storage, used by this game's pool only
@@ -64,7 +67,8 @@ public final class OrderPoolLayout implements PoolLayout<Order> {
     }
 
     /**
-     * Creates the growth of the pool of one game.
+     * Creates how the pool of one game grows while the game runs; the pool capacity of the setup or the definition is the capacity the pool starts
+     * with.
      *
      * @param context the setup, the map and the systems of the new game
      * @return {@link PoolGrowth#ON_REQUEST}: the order storage grows the pool to its capacity and by the entries of the free-list commits

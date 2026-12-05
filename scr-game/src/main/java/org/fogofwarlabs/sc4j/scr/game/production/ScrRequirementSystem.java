@@ -36,7 +36,7 @@ import java.util.Arrays;
 /**
  * Interprets order, technology-use, research, upgrade and unit production requirements.
  * <p>
- * Scripts contain identifier entries terminated by {@code 0xFFFF}; the same word ends the script. Alternatives within a group are joined by
+ * Scripts contain ID entries terminated by {@code 0xFFFF}; the same word ends the script. Alternatives within a group are joined by
  * {@code 0xFF01}. Live DAT index columns locate the requirement words, including upgrade sections.
  * <p>
  * Tests return {@code 0} when accepted, a failure code otherwise, and may include {@link #DISABLED} for a visible disabled button. Production may
@@ -81,7 +81,7 @@ public final class ScrRequirementSystem implements RequirementSystem, SnapshotCo
     public static final int BUILD = 4;
 
     /**
-     * The identifier limits of the production, order, technology and upgrade tests.
+     * The ID limits of the production, order, technology and upgrade tests.
      */
     private static final int BUILD_LIMIT = 0xE4;
     private static final int ORDER_LIMIT = 0xBD;
@@ -147,7 +147,7 @@ public final class ScrRequirementSystem implements RequirementSystem, SnapshotCo
     private static final int FAILURE_RESEARCHED = 0xD;
     private static final int FAILURE_MAXIMUM_LEVEL = 0xE;
     /**
-     * The failure codes of an order, unit type, technology and upgrade identifier outside the test's limit.
+     * The failure codes of an order, unit type, technology and upgrade ID outside the test's limit.
      */
     private static final int FAILURE_INVALID_ORDER = 0xF;
     private static final int FAILURE_INVALID_UNIT_TYPE = 0x10;
@@ -167,7 +167,7 @@ public final class ScrRequirementSystem implements RequirementSystem, SnapshotCo
      */
     private static final int FAILURE_HALLUCINATION = 0x16;
     /**
-     * The failure code of an identifier without a script entry, and of {@link RequirementOpcodes#UNAVAILABLE}.
+     * The failure code of an ID without a script entry, and of {@link RequirementOpcodes#UNAVAILABLE}.
      */
     private static final int FAILURE_NO_SCRIPT = 0x17;
     /**
@@ -343,7 +343,9 @@ public final class ScrRequirementSystem implements RequirementSystem, SnapshotCo
     /**
      * The installed scripts, indexed as {@link #ORDERS} .. {@link #BUILD}: the words a game's script holds until a write changes it.
      */
-    private static final int @NotNull [] @NotNull [] INSTALLED_SCRIPTS = {ORDER_SCRIPT, TECHNOLOGY_SCRIPT, RESEARCH_SCRIPT, UPGRADE_SCRIPT, BUILD_SCRIPT};
+    private static final int @NotNull [] @NotNull [] INSTALLED_SCRIPTS = {
+            ORDER_SCRIPT, TECHNOLOGY_SCRIPT, RESEARCH_SCRIPT, UPGRADE_SCRIPT, BUILD_SCRIPT
+    };
 
     /**
      * The first requirement word of each technology, upgrade and unit type in the installed scripts.
@@ -482,21 +484,21 @@ public final class ScrRequirementSystem implements RequirementSystem, SnapshotCo
     }
 
     /**
-     * Applies an index builder of the tests to an installed script: maps every identifier below the limit to the position after it.
+     * Applies an index builder of the tests to an installed script: maps every ID below the limit to the position after it.
      *
      * @param script the installed script
-     * @param limit  the test's identifier limit
-     * @return the first requirement word of each identifier, {@code 0} without an entry
+     * @param limit  the test's ID limit
+     * @return the first requirement word of each ID, {@code 0} without an entry
      */
     private static int @NotNull [] buildStarts(int @NotNull [] script, int limit) {
         int[] starts = new int[limit];
         int position = FIRST_ENTRY_POSITION;
 
         while (script[position] != RequirementOpcodes.END) {
-            int identifier = script[position];
+            int id = script[position];
 
-            if (identifier < limit) {
-                starts[identifier] = position + 1;
+            if (id < limit) {
+                starts[id] = position + 1;
             }
 
             while (script[position] != RequirementOpcodes.END) {
@@ -511,24 +513,24 @@ public final class ScrRequirementSystem implements RequirementSystem, SnapshotCo
 
     /**
      * Reads a requirement index from the game's DAT column, building the whole column first when the entry is {@code 0xFFFF}: as the index builders
-     * at the start of the tests, each identifier of the live script gets the position after it, then every entry still {@code 0xFFFF} below the limit
+     * at the start of the tests, each ID of the live script gets the position after it, then every entry still {@code 0xFFFF} below the limit
      * becomes {@code 0}. A map that rewrites a script before the first test is therefore indexed by its own layout.
      *
      * @param column     the game's DAT index column
      * @param script     the live script
-     * @param identifier the tested identifier
-     * @param limit      the test's identifier limit
-     * @return the first requirement word of the identifier, {@code 0} without an entry
-     * @throws UnsupportedOperationException if the script holds an identifier past the column
+     * @param id the tested ID
+     * @param limit      the test's ID limit
+     * @return the first requirement word of the ID, {@code 0} without an entry
+     * @throws UnsupportedOperationException if the script holds an ID past the column
      */
-    private static int readIndex(@NotNull RequirementIndexColumn column, int @NotNull [] script, int identifier, int limit) {
-        if (column.get(identifier) == UNINDEXED) {
+    private static int readIndex(@NotNull RequirementIndexColumn column, int @NotNull [] script, int id, int limit) {
+        if (column.get(id) == UNINDEXED) {
             int count = column.getCount();
             int position = FIRST_ENTRY_POSITION;
 
             while (script[position] != RequirementOpcodes.END) {
                 int entry = script[position];
-                // Only the upgrade builder skips identifiers from its limit: the level sections 0xFF20/0xFF21.
+                // Only the upgrade builder skips IDs from its limit: the level sections 0xFF20/0xFF21.
                 boolean skipped = limit == UPGRADE_LIMIT && entry >= limit;
 
                 if (!skipped && entry >= count) {
@@ -557,7 +559,7 @@ public final class ScrRequirementSystem implements RequirementSystem, SnapshotCo
             }
         }
 
-        return column.get(identifier);
+        return column.get(id);
     }
 
 
@@ -647,8 +649,9 @@ public final class ScrRequirementSystem implements RequirementSystem, SnapshotCo
     }
 
     /**
-     * Reads this part of the simulation state back, replacing the current values. The scripts are read in place, since the EUD regions of the
-     * game hold them.
+     * Reads this part of the simulation state back, replacing the current values.
+     * <p>
+     * The scripts are read in place, since the EUD regions of the game hold them.
      *
      * @param reader the reader of the snapshot
      * @throws IOException if the snapshot ends early, holds a script of another length or a value outside a WORD
@@ -1233,7 +1236,7 @@ public final class ScrRequirementSystem implements RequirementSystem, SnapshotCo
      * {@code beforeAlternative} are the flags that decide code {@code 8} for a group without a satisfied alternative: an {@code 0xFF02} type the
      * owner has completed clears it, a plain unit type word, {@code 0xFF1E} and {@code 0xFF24} restore the value saved at the last {@code 0xFF01}.
      *
-     * @param identifier the tested order, technology or upgrade
+     * @param id the tested order, technology or upgrade
      * @param owner      the commanding player
      * @param unit       the tested unit
      * @param script     the live script
@@ -1242,7 +1245,7 @@ public final class ScrRequirementSystem implements RequirementSystem, SnapshotCo
      * @throws UnsupportedOperationException if unit accounting or the player technology or upgrade state is missing, or a script word is unsupported
      * @throws NullPointerException          if the world was built without game data
      */
-    private int interpret(int identifier, int owner, @NotNull Unit unit, int @NotNull [] script, int position) {
+    private int interpret(int id, int owner, @NotNull Unit unit, int @NotNull [] script, int position) {
         UnitAccounting accounting = this.requireGame().getPlayerTable().getUnitAccounting();
 
         if (accounting == null) {
@@ -1328,8 +1331,8 @@ public final class ScrRequirementSystem implements RequirementSystem, SnapshotCo
                     }
                     case RequirementOpcodes.RESEARCHED -> {
                         // Researched, a Lurker for Burrowing, or the requirement cheat counts; otherwise the word neither fails nor counts.
-                        boolean researched = identifier == ScrTechIds.BURROWING && this.requireGame().getBaseType(unit) == ScrUnitIds.ZERG_LURKER ||
-                                             this.requireGame().getPlayerTable().requirePlayerTechnology().isResearched(owner, identifier);
+                        boolean researched = id == ScrTechIds.BURROWING && this.requireGame().getBaseType(unit) == ScrUnitIds.ZERG_LURKER ||
+                                             this.requireGame().getPlayerTable().requirePlayerTechnology().isResearched(owner, id);
 
                         if (!researched && (this.requireGame().getCheatFlags() & GameCheats.MEDIEVAL_MAN) == 0) {
                             counted = false;
@@ -1424,7 +1427,7 @@ public final class ScrRequirementSystem implements RequirementSystem, SnapshotCo
                     }
                     case RequirementOpcodes.UPGRADE_LEVEL -> {
                         // The upgrade level selects the section 0xFF20 (level 1) or 0xFF21 (level 2); level 0 stays on this word.
-                        int level = this.requireGame().getPlayerTable().requirePlayerUpgrades().getLevel(owner, identifier);
+                        int level = this.requireGame().getPlayerTable().requirePlayerUpgrades().getLevel(owner, id);
                         int marker = level == LEVEL_ONE
                                      ? RequirementOpcodes.LEVEL_ONE_SECTION
                                      : level == LEVEL_TWO ? RequirementOpcodes.LEVEL_TWO_SECTION : RequirementOpcodes.UPGRADE_LEVEL;

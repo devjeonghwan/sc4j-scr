@@ -12,9 +12,8 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Takes a hit with the shields of an SC:R unit before its hit points: the shield damage layer the SC:R content registers on every unit type
- * ({@link #INSTANCE}, shared by every game; it reads the SC:R game system of the given game). The
- * points are the unit's shield points DWORD ({@link Unit#getShieldPoints()}), in units of {@code 1/256}; the full points are the shield amount
- * of a unit type with shields enabled.
+ * ({@link #INSTANCE}, shared by every game; it reads the SC:R game system of the given game). The points are the unit's shield points DWORD
+ * ({@link Unit#getShieldPoints()}), in units of {@code 1/256}; the full points are the shield amount of a unit type with shields enabled.
  * <p>
  * The shields take part of a hit only while the unit type has shields enabled and the unit holds at least one whole point. A hit whose damage
  * kind does not ignore armor first loses the shield armor ({@link ScrStats#SHIELD_ARMOR}) of the unit's owner and type, down to half a point at

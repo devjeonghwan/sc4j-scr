@@ -178,6 +178,8 @@ public final class ComputerHooks implements UnitRemovedHook, UnitAdoptedHook, Bu
      * A loaded SCV stops being the reserved worker of its computer town ({@link ComputerPlayerPhase#notifyLoaded}).
      *
      * @param unit the loaded unit
+     * @throws IllegalStateException if the hook is not attached
+     * @throws NullPointerException  if the world was built without game data
      */
     @Override
     public void onTransportLoaded(@NotNull Unit unit) {

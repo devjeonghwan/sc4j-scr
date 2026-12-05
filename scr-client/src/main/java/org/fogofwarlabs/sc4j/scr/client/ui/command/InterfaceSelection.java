@@ -149,10 +149,12 @@ public final class InterfaceSelection implements Selection {
     }
 
     /**
-     * Returns how often the selection changed, for a part that notices a change by comparing it with an earlier count.
+     * Returns how often the selection changed, for a part that notices a change by comparing it with an earlier count (the command card, the
+     * screen's selection notice); a change that left the units as they were may count as well.
+     * <p>
+     * Each write of a slot, replacement and selection counts, and each game read that changed the slots or the shown player.
      *
-     * @return the number of changes since the selection was created: each write of a slot, replacement, selection and game read that changed
-     *         the slots or the shown player
+     * @return the number of changes since the selection was created
      */
     @Override
     public int getChangeCount() {

@@ -47,15 +47,12 @@ final class EudGameScopeTest {
             GameData writtenGameData = first.getGameData();
 
             Assertions.assertNotNull(writtenGameData);
-
             Assertions.assertEquals(1234 << 8, writtenGameData.getUnits().get("Hit Points", ScrUnitIds.TERRAN_MARINE));
 
             Game second = Game.create(installed.createGameCopy(), new GameMap(1, 1, 0, new int[1]), 0);
-
             GameData secondDatData = second.getGameData();
 
             Assertions.assertNotNull(secondDatData);
-
             Assertions.assertEquals(marineHitPoints, secondDatData.getUnits().get("Hit Points", ScrUnitIds.TERRAN_MARINE));
             Assertions.assertEquals(marineHitPoints,
                                     installed.getUnits().get("Hit Points", ScrUnitIds.TERRAN_MARINE),
@@ -66,7 +63,6 @@ final class EudGameScopeTest {
             GameData secondOverlayData = second.getGameData();
 
             Assertions.assertNotNull(secondOverlayData);
-
             Assertions.assertEquals(installedOverlayCount, secondOverlayData.getImageDamageOverlayCount(0));
             Assertions.assertEquals(0, second.getInterfaceLink().getLocalInterface().getScrollStep(0, 0));
             Assertions.assertNull(second.getGameContext().getStatTextTable(), "The committed stat_txt belongs to its game.");

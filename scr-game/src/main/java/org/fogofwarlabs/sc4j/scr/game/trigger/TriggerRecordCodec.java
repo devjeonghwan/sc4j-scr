@@ -270,7 +270,7 @@ public final class TriggerRecordCodec {
     }
 
     /**
-     * Encodes one byte of the record of an execution.
+     * Reads one byte of the encoded record of an execution.
      *
      * @param trigger the execution
      * @param offset  the record offset

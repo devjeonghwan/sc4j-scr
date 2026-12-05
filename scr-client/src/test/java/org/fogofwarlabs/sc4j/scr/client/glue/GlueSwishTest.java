@@ -55,9 +55,12 @@ final class GlueSwishTest {
         Set<String> flags = Set.of("WS_VISIBLE");
 
         return new DialogDefinition("test", 0, 0, INTERFACE_WIDTH, GlueCanvas.INTERFACE_HEIGHT, List.of(
-                ScrDialogControlUtils.createControl(ScrControlKinds.of(ScrControlType.RECT), FRAME_PANEL, 400, 20, 200, 300, flags, "", List.of()),
-                ScrDialogControlUtils.createControl(ScrControlKinds.of(ScrControlType.RECT), PANE_PANEL, PANE_X, 250, PANE_WIDTH, 200, flags, "", List.of()),
-                ScrDialogControlUtils.createControl(ScrControlKinds.of(ScrControlType.RECT), PANE_CONTENT, 20, 260, 280, 100, flags, "", List.of())
+                ScrDialogControlUtils.createControl(ScrControlKinds.of(ScrControlType.RECT), FRAME_PANEL, 400, 20, 200, 300,
+                                                    flags, "", List.of()),
+                ScrDialogControlUtils.createControl(ScrControlKinds.of(ScrControlType.RECT), PANE_PANEL, PANE_X, 250, PANE_WIDTH, 200,
+                                                    flags, "", List.of()),
+                ScrDialogControlUtils.createControl(ScrControlKinds.of(ScrControlType.RECT), PANE_CONTENT, 20, 260, 280, 100,
+                                                    flags, "", List.of())
         ));
     }
 

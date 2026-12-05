@@ -33,13 +33,13 @@ final class ComputerScriptProgramTest {
      */
     private static final byte WRITTEN_BYTE = 99;
 
-    private static byte @NotNull [] createResource(int stride, int identifier, int address) {
+    private static byte @NotNull [] createResource(int stride, int strategyId, int address) {
         byte[] resource = new byte[16 + stride + 4];
         ByteBuffer values = ByteBuffer.wrap(resource).order(ByteOrder.LITTLE_ENDIAN);
 
         values.putInt(0, 16);
         values.put(4, (byte) 3);
-        values.putInt(16, identifier);
+        values.putInt(16, strategyId);
         values.putInt(20, address);
 
         return resource;
@@ -109,7 +109,7 @@ final class ComputerScriptProgramTest {
         ComputerScriptProgram target = createProgram(MAIN_STRATEGY_ID);
         byte[] expansionBuffer = target.getBuffer(true);
 
-        expansionBuffer[SCRIPT_ADDRESS] = WRITTEN_BYTE;
+        expansionBuffer[SCRIPT_ADDRESS]             = WRITTEN_BYTE;
         expansionBuffer[expansionBuffer.length - 1] = WRITTEN_BYTE;
 
         SystemSnapshotScenario.copySnapshot(source, target);
@@ -132,7 +132,7 @@ final class ComputerScriptProgramTest {
         ComputerScriptProgram target = createProgram(OTHER_STRATEGY_ID);
 
         source.getBuffer(false)[SCRIPT_ADDRESS] = WRITTEN_BYTE;
-        source.getBuffer(true)[SCRIPT_ADDRESS] = WRITTEN_BYTE;
+        source.getBuffer(true)[SCRIPT_ADDRESS]  = WRITTEN_BYTE;
 
         SystemSnapshotScenario.copySnapshot(source, target);
 

@@ -248,7 +248,7 @@ public final class RecordWriter implements Closeable {
             ByteBuffer section = ByteBuffer.wrap(this.staging).order(ByteOrder.LITTLE_ENDIAN);
 
             section.position(this.stagedBytes);
-            section.putInt(definition.getIdentifier());
+            section.putInt(definition.getId());
             section.put((byte) storageMode.getCode()).put((byte) SampleStatus.AVAILABLE.getCode());
             section.putLong(this.stagedFrame).putInt(payloadBytes);
 
@@ -301,7 +301,7 @@ public final class RecordWriter implements Closeable {
             ByteBuffer section = ByteBuffer.wrap(this.staging).order(ByteOrder.LITTLE_ENDIAN);
 
             section.position(this.stagedBytes);
-            section.putInt(definition.getIdentifier());
+            section.putInt(definition.getId());
             section.put((byte) StorageMode.NONE.getCode()).put((byte) status.getCode()).putLong(-1).putInt(0);
 
             this.sectionOffsets[sectionIndex] = this.stagedBytes;

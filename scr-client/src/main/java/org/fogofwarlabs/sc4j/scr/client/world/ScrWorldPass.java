@@ -80,7 +80,7 @@ public final class ScrWorldPass {
     }
 
     /**
-     * Draws the terrain of the world pass from the tile identifiers of the game's terrain ({@link ScrGameView#createTileReader}) and marks its
+     * Draws the terrain of the world pass from the tile IDs of the game's terrain ({@link ScrGameView#createTileReader}) and marks its
      * timing; terrain that cannot be read leaves an asset warning.
      */
     private final class TerrainLayer implements WorldLayer {
@@ -93,12 +93,12 @@ public final class ScrWorldPass {
         public void draw(@NotNull ViewTransform viewport) {
             try {
                 ScrGameView view = ScrWorldPass.this.context.getView();
-                IntUnaryOperator tileIdentifiers = view.createTileReader();
+                IntUnaryOperator tileIds = view.createTileReader();
 
                 if (view.hasPlugins()) {
-                    ScrWorldPass.this.requireScene().drawTerrain(tileIdentifiers, view::findTerrainTile, view::findTerrainTilePicture);
+                    ScrWorldPass.this.requireScene().drawTerrain(tileIds, view::findTerrainTile, view::findTerrainTilePicture);
                 } else {
-                    ScrWorldPass.this.requireScene().drawTerrain(tileIdentifiers);
+                    ScrWorldPass.this.requireScene().drawTerrain(tileIds);
                 }
             } catch (IOException exception) {
                 ScrWorldPass.this.context.setAssetWarning("Terrain: " + exception.getMessage());

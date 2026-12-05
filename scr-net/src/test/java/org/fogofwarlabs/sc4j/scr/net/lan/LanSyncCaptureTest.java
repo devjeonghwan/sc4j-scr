@@ -197,18 +197,18 @@ final class LanSyncCaptureTest {
      * Plays game {@code 1} as the given player, feeding the other player's recorded Syncs as its turns, and compares the sent
      * Syncs with the recorded ones.
      *
-     * @param localPlayerIdentifier the local player's network id
+     * @param localPlayerId the local player's network id
      * @param cameraRow             the local camera's tile row
      * @param expected              the local player's recorded Syncs
      * @param other                 the other player's recorded Syncs
      * @return the received Syncs that did not match the local records
      * @throws Exception if the map or the game data cannot be read
      */
-    private int assertSyncCommands(int localPlayerIdentifier, int cameraRow, @NotNull String @NotNull [] expected, @NotNull String @NotNull [] other) throws Exception {
+    private int assertSyncCommands(int localPlayerId, int cameraRow, @NotNull String @NotNull [] expected, @NotNull String @NotNull [] other) throws Exception {
         Path mapPath = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, MAP_NAME);
 
         byte[] mapData = MpqArchive.open(mapPath).readFile("staredit\\scenario.chk");
-        LiveGame live = new LiveGame(LanTestResources.createCapturedGameSetup(mapData), SEED, localPlayerIdentifier);
+        LiveGame live = new LiveGame(LanTestResources.createCapturedGameSetup(mapData), SEED, localPlayerId);
         List<byte[]> sent = new ArrayList<>();
         // The lobby ended with its turns 320 and 321 in transit: the game start step consumes 320, the first frame 321.
         int[] received = {LOBBY_TURNS_IN_TRANSIT};
@@ -250,8 +250,8 @@ final class LanSyncCaptureTest {
                                 ? new byte[]{ReplayCommandIds.KEEP_ALIVE}
                                 : HexFormat.of().parseHex(other[received[0] - 1]);
 
-                return List.of(new PeerTurn(NetworkPeerUtils.getPeer(1 - localPlayerIdentifier), others),
-                               new PeerTurn(NetworkPeerUtils.getPeer(localPlayerIdentifier), own));
+                return List.of(new PeerTurn(NetworkPeerUtils.getPeer(1 - localPlayerId), others),
+                               new PeerTurn(NetworkPeerUtils.getPeer(localPlayerId), own));
             }
         }, TURNS_IN_TRANSIT, false);
 

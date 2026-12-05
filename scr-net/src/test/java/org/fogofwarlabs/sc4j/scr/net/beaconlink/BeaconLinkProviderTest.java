@@ -336,7 +336,8 @@ final class BeaconLinkProviderTest {
      */
     private static @NotNull Player openPlayer(@NotNull ClientScenario link, @NotNull PeerSocket node, @NotNull NatType type,
                                               @NotNull SessionIdentity identity, @NotNull String name, @NotNull MapFolders mapFolders) throws IOException {
-        BeaconLinkClient session = link.openClient(ParticipantIdentity.of(identity), List.of(ClientScenario.listed(node)), link.openNat(type).openEndpoint());
+        BeaconLinkClient session = link.openClient(ParticipantIdentity.of(identity), List.of(ClientScenario.listed(node)),
+                                                   link.openNat(type).openEndpoint());
 
         link.await(() -> session.getObservedAddress() != null, "the session registers");
 
@@ -346,15 +347,15 @@ final class BeaconLinkProviderTest {
     /**
      * Starts a player's live game from its lobby with the client's turn stream.
      */
-    private static void startGame(@NotNull Player player, @NotNull ChkFile scenario, byte @NotNull [] mapData, @NotNull Path mapPath,
-                                  byte @NotNull [] mapFile, @NotNull GameData data) throws IOException {
+    private static void startGame(@NotNull Player player, @NotNull ChkFile scenario, byte @NotNull [] mapData,
+                                  @NotNull Path mapPath, byte @NotNull [] mapFile, @NotNull GameData data) throws IOException {
         LanLobby lobby = player.requireLobby();
         MeleeGameSetup setup = lobby.createGameSetup(mapData, GameSpeed.FASTEST, true);
         LanClient client = player.client;
 
         Assertions.assertNotNull(client.getSession());
 
-        LiveGame live = new LiveGame(setup, lobby.getSeed(), client.getSession().getLocalIdentifier());
+        LiveGame live = new LiveGame(setup, lobby.getSeed(), client.getSession().getLocalId());
 
         live.attachNetwork(client.createTurnTransport(), TURNS_IN_TRANSIT, false);
 
@@ -592,6 +593,7 @@ final class BeaconLinkProviderTest {
             FoundRoom<LinkParticipant> listed = guesser.getRooms().getFirst();
 
             Assertions.assertTrue(listed.isPrivate());
+
             SessionIdentity listedIdentity = listed.getIdentity();
 
             Assertions.assertNotNull(listedIdentity);
@@ -893,7 +895,7 @@ final class BeaconLinkProviderTest {
                     for (Player player : players) {
                         for (Player other : players) {
                             if (other != player && player.client.getSession() != null && other.client.getSession() != null &&
-                                player.client.getSession().findPeer(other.client.getSession().getLocalIdentifier()) == null) {
+                                player.client.getSession().findPeer(other.client.getSession().getLocalId()) == null) {
                                 return false;
                             }
                         }

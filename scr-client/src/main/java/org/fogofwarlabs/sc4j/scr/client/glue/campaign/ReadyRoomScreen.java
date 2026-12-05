@@ -62,7 +62,7 @@ public final class ReadyRoomScreen extends GlueScreen {
      */
     private static final int WAITING = -12;
     /**
-     * The opening panel identifiers paired with their slide directions.
+     * The opening panel IDs paired with their slide directions.
      */
     private static final int @NotNull [] SWISH = {5, 3, 6, 0, 7, 3, 9, 0, 10, 0, 11, 2, 12, 2};
     private static final int SWISH_DELAY_MILLISECONDS = 80;
@@ -177,7 +177,7 @@ public final class ReadyRoomScreen extends GlueScreen {
 
         if (lobby != null && session != null) {
             // A network game: the local player's lobby record.
-            int localSlot = lobby.getPlayerSlot(session.getLocalIdentifier());
+            int localSlot = lobby.getPlayerSlot(session.getLocalId());
 
             if (localSlot >= 0 && localSlot < PLAYER_SLOTS) {
                 race = lobby.getRecord(localSlot).getRace();

@@ -96,7 +96,8 @@ public final class PlayerProgressTestUtils {
      * @param context   supplies the view of the whole game context, or {@code null} when no game context exists
      * @return the created {@link PlayerTechnology} instance
      */
-    public static @NotNull PlayerTechnology createPlayerTechnology(@NotNull ContextExpansion expansion, @Nullable Supplier<GameContextBytes> context) {
+    public static @NotNull PlayerTechnology createPlayerTechnology(@NotNull ContextExpansion expansion,
+                                                                   @Nullable Supplier<GameContextBytes> context) {
         return new PlayerTechnology(createGameContent().getPlayerTable(TechType.KIND), expansion, context);
     }
 

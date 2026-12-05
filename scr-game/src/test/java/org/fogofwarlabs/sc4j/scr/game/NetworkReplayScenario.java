@@ -59,9 +59,9 @@ public final class NetworkReplayScenario {
      */
     private static final int INITIAL_PORTRAIT_REFRESH = 1;
     /**
-     * The identifier of the first numbered text; the {@code stat_txt} identifiers are 1-based.
+     * The ID of the first numbered text; the {@code stat_txt} IDs are 1-based.
      */
-    private static final int FIRST_TEXT_IDENTIFIER = 1;
+    private static final int FIRST_TEXT_ID = 1;
 
     private static final @NotNull String SCENARIO_ENTRY = "staredit\\scenario.chk";
     private static final @NotNull String EXECUTABLE_DIRECTORY = "x86_64";
@@ -117,6 +117,7 @@ public final class NetworkReplayScenario {
         prepare(game);
         game.getInterfaceLink().setOutgoingTurn(new OutgoingTurnBuffer(LiveGame.MAXIMUM_TURN_BYTES));
         game.getInterfaceLink().setSessionTurnLimits(SESSION_TURN_LIMIT, LiveGame.MAXIMUM_TURN_BYTES);
+
         runtime.getFrameTiming().startSession(MULTIPLAYER_SESSION, NETWORK_TURNS_PER_SECOND, NETWORK_TURNS_PER_SECOND);
         runtime.setSourceFile(GameSourceFile.read(map));
         runtime.setCommandObserver(observer);
@@ -215,13 +216,13 @@ public final class NetworkReplayScenario {
             /**
              * Resolves a localized numbered text.
              *
-             * @param textIdentifier the 1-based {@code stat_txt} id
+             * @param textId the 1-based {@code stat_txt} id
              * @return the localized text bytes, or {@code null} when the id is unknown
              */
             @Override
-            public byte @Nullable [] resolveNumberedText(int textIdentifier) {
-                return textIdentifier >= FIRST_TEXT_IDENTIFIER && textIdentifier <= numbered.size()
-                       ? numbered.get(textIdentifier - FIRST_TEXT_IDENTIFIER)
+            public byte @Nullable [] resolveNumberedText(int textId) {
+                return textId >= FIRST_TEXT_ID && textId <= numbered.size()
+                       ? numbered.get(textId - FIRST_TEXT_ID)
                        : null;
             }
         });

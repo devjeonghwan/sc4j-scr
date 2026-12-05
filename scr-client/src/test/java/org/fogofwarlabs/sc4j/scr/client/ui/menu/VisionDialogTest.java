@@ -28,8 +28,8 @@ final class VisionDialogTest {
      * The row of the second player in {@link #ROWS}.
      */
     private static final int SECOND_ROW = 1;
-    private static final @NotNull List<VisionDialog.Row> ROWS = List.of(new VisionDialog.Row(FIRST_PLAYER, "First"),
-                                                                        new VisionDialog.Row(SECOND_PLAYER, "Second"));
+    private static final @NotNull List<VisionDialog.@NotNull Row> ROWS = List.of(new VisionDialog.Row(FIRST_PLAYER, "First"),
+                                                                                 new VisionDialog.Row(SECOND_PLAYER, "Second"));
 
     private static @NotNull LocalVision createReplayVision() {
         Game game = Game.create(null, new GameMap(1, 1, 0, new int[1]), 0);

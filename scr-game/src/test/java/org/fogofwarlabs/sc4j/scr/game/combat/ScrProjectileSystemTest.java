@@ -107,6 +107,7 @@ final class ScrProjectileSystemTest {
         return weapon;
     }
 
+
     @RequiresInstallation
     @Test
     void launch_should_create_a_native_bullet_at_the_order_target_of_the_source() throws IOException {

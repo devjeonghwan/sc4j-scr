@@ -147,8 +147,7 @@ public final class ScrProductionSystem implements ProductionSystem {
 
         Unit unit = Unit.of(producer);
         int unitType = unit.getBuildQueueUnitType((unit.getBuildQueueIndex() + slot) % Unit.BUILD_QUEUE_SLOTS);
-
-        int index = unitType >= ScrAddedUnitTypes.FIRST_ID ? ScrAddedUnitTypes.toContentIndex(unitType) : unitType;
+        int index =unitType >= ScrAddedUnitTypes.FIRST_ID ? ScrAddedUnitTypes.toContentIndex(unitType) : unitType;
 
         return this.requireGame().getEngineGame().getContent().getDefinition().getTypes(UnitType.KIND).get(index);
     }
@@ -251,6 +250,7 @@ public final class ScrProductionSystem implements ProductionSystem {
 
         return supply != 0 ? TypeAmounts.of(ScrCapacityKinds.SUPPLY, supply) : TypeAmounts.empty();
     }
+
 
     /**
      * Checks whether a producer may queue a unit type now, by the rules {@link #enqueueUnit} applies. The owner of the producer is the player
@@ -629,7 +629,7 @@ public final class ScrProductionSystem implements ProductionSystem {
      * @return the SC:R unit type id
      */
     private int toUnitType(@NotNull UnitType type) {
-        return UnitTypeIdentifierUtils.toUnitTypeIdentifier(this.requireGame().getEngineGame().getContent().getDefinition(), type);
+        return UnitTypeIdUtils.toUnitTypeId(this.requireGame().getEngineGame().getContent().getDefinition(), type);
     }
 
     private @NotNull Game requireGame() {

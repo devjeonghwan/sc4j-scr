@@ -7,8 +7,8 @@ import org.jetbrains.annotations.NotNull;
 /**
  * Holds the hook points that only the SC:R simulation fires: the steps of the native unit lifecycle (completion, removal, adoption, owner
  * change, death, remains, terrain release, building destruction) and the native order, movement and placement points. The SC:R systems
- * fire each where the native routine runs the step; the SC:R hooks are registered on them ({@code ScrHooks}). The follow target point is the
- * engine's ({@link org.fogofwarlabs.sc4j.engine.order.OrderSystem#FOLLOW_TARGET}).
+ * fire each where the native routine runs the step; the SC:R hooks are registered on them ({@link org.fogofwarlabs.sc4j.scr.game.state.ScrHooks}).
+ * The follow target point is the engine's ({@link org.fogofwarlabs.sc4j.engine.order.OrderSystem#FOLLOW_TARGET}).
  * <p>
  * The unit lifecycle points are not the places the engine unit lifecycle announces
  * ({@link org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycleListener}), which the SC:R unit pool announces as well: each fires at another step

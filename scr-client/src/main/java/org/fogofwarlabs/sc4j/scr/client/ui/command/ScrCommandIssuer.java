@@ -169,8 +169,7 @@ public final class ScrCommandIssuer implements CommandIssuer {
      *
      * @param action the action
      * @param queued whether the commands queue after the units' current orders
-     * @return {@code true} if the action ran, waits for its target or was refused, {@code false} if the selection is empty or the issuer has
-     *         no player
+     * @return {@code true} if the action ran, waits for its target or was refused, {@code false} if the selection is empty or the issuer has no player
      */
     @Override
     public boolean run(@NotNull CommandAction action, boolean queued) {

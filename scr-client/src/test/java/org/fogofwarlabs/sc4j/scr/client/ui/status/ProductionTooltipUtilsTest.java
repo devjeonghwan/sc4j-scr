@@ -70,9 +70,9 @@ final class ProductionTooltipUtilsTest {
                                     ProductionTooltipUtils.buildQueue(new ScrGameView(game), text, commandCenter, worker));
             Assertions.assertEquals("", ProductionTooltipUtils.buildQueue(new ScrGameView(game), text, commandCenter, emptySlot));
 
-            int technologyIdentifier = 0;
+            int technologyId = 0;
             String research = ProductionTooltipUtils.buildCancel(new ScrGameView(game), text,
-                                                                 new StatusPanel.Icon(0, StatusPanel.Icon.TECHNOLOGY, technologyIdentifier));
+                                                                 new StatusPanel.Icon(0, StatusPanel.Icon.TECHNOLOGY, technologyId));
 
             GameData gameData = game.getGameData();
 
@@ -81,7 +81,7 @@ final class ProductionTooltipUtilsTest {
             DatTable technologies = gameData.getTechdata();
 
             Assertions.assertNotNull(technologies);
-            Assertions.assertEquals("Cancel Research" + LINE_BREAK + "(" + text.getString(technologies.get("Label", technologyIdentifier)) + ")",
+            Assertions.assertEquals("Cancel Research" + LINE_BREAK + "(" + text.getString(technologies.get("Label", technologyId)) + ")",
                                     research);
 
             String upgrade = ProductionTooltipUtils.buildCancel(new ScrGameView(game), text, new StatusPanel.Icon(0, StatusPanel.Icon.UPGRADE, 0));

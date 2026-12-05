@@ -21,11 +21,13 @@ final class PanelResourceUtils {
      */
     private static final @NotNull String REPLAY_STATUS_BUTTON_DIALOG = "statbtnn";
     private static final @NotNull String REPLAY_STATUS_BUTTON_DIGEST = "8df31d833042d1bbd10570c034a23526e1e9bc570522698f7c1823bd1d0b8568";
+
     /**
      * The interface file of the SD statistics panel and its audited digest.
      */
     private static final @NotNull String STATISTICS_PANEL_DIALOG = "statdata";
     private static final @NotNull String STATISTICS_PANEL_DIGEST = "91ab528ba760c255e970fe7b2e04c1ca311883ea6ee45c1f552492b7b9d93d09";
+
     /**
      * The folder of the SD console textures, the console races in the order of the replay progress textures, the names of the full and the
      * empty progress bar with their audited digests, and the extension of the textures.
@@ -36,6 +38,7 @@ final class PanelResourceUtils {
     private static final @NotNull List<String> PROGRESS_DIGESTS = List.of("6d7f3464429d7744bb88475d65476dd0ee2dbad855d97b55e76c0a96953ab92c",
                                                                           "c09418f1815c57116152007c7ed22fccb2bbfdf9b0e868d321a8dd4dcbbecbe2");
     private static final @NotNull String TEXTURE_EXTENSION = ".DDS";
+
     /**
      * The English string tables the replay label values are audited against: the one-based string table and the named {@code gluAll}
      * dictionary, with their audited digests.
@@ -51,6 +54,7 @@ final class PanelResourceUtils {
     private static final @NotNull List<String> LABEL_VALUES = List.of("Replay Progress", "Elapsed Time: %s", "Seeking To: %s", "Speed:",
                                                                       "Slowest", "Slower", "Slow", "Normal", "Fast", "Faster", "Fastest",
                                                                       "Paused");
+
     /**
      * The English RC3 dictionary the initial replay label texts are audited against, its audited digest, the number of initial texts and
      * their value before the first replay label update.

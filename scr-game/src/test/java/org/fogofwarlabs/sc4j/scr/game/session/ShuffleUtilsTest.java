@@ -42,12 +42,12 @@ final class ShuffleUtilsTest {
 
     /**
      * Runs the Zerg-versus-Zerg replay as a live game of its first human, applies the action at {@link #SHUFFLE_FRAME} and
-     * collects the tile identifiers, which hold the creep tile variants, at {@link #END_FRAME}.
+     * collects the tile IDs, which hold the creep tile variants, at {@link #END_FRAME}.
      *
      * @param gameData       the installed game data
      * @param atShuffleFrame the action applied to the game at the shuffle frame
      * @param creepGrowth    receives the creep draws before and after the shuffle frame
-     * @return the tile identifiers
+     * @return the tile IDs
      * @throws IOException if the replay cannot be read
      */
     private static int @NotNull [] runZergGame(@NotNull GameData gameData, @NotNull Consumer<Game> atShuffleFrame,
@@ -88,7 +88,7 @@ final class ShuffleUtilsTest {
         int[] tiles = new int[map.getTileCount()];
 
         for (int tileIndex = 0; tileIndex < tiles.length; tileIndex++) {
-            tiles[tileIndex] = map.getTileIdentifier(tileIndex);
+            tiles[tileIndex] = map.getTileId(tileIndex);
         }
 
         return tiles;

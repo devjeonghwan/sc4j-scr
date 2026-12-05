@@ -18,9 +18,9 @@ import java.io.IOException;
 
 /**
  * Reads the live terrain of an SC:R game: {@code 32}-pixel tiles of {@code 8}-pixel walk cells (the VF4 miniatures). The engine terrain of the map
- * ({@link TerrainGrid}) is a snapshot of it ({@link #createTerrainGrid()}).
- * The storage is the game's {@link GameMap} tile flags ({@link MapTileFlags}), the creep field's graphics cache and the tileset's miniature flags,
- * read at every query, so creep and EUD changes of the tile flags show at once.
+ * ({@link TerrainGrid}) is a snapshot of it ({@link #createTerrainGrid()}). The storage is the game's {@link GameMap} tile flags
+ * ({@link MapTileFlags}), the creep field's graphics cache and the tileset's miniature flags, read at every query, so creep and EUD changes of the
+ * tile flags show at once.
  * <p>
  * A walk cell is walkable on a creep tile, by the walkable flag of a tile that is not partially walkable, and otherwise by the walkable bit of its
  * miniature in the tile's current megatile. A tile is buildable without {@link MapTileFlags#UNBUILDABLE}. The elevation is the miniature height of
@@ -92,7 +92,7 @@ public final class ScrTerrainGrid {
     }
 
     /**
-     * Creates the engine terrain of the map as it is now: the tile identifier ({@link TerrainLayerKey#TILE}, {@link GameMap#getTileIdentifier})
+     * Creates the engine terrain of the map as it is now: the tile ID ({@link TerrainLayerKey#TILE}, {@link GameMap#getTileId})
      * and the buildability ({@link #isBuildable}) of every tile, and the elevation ({@link #getElevation}) and the ground passability
      * ({@link #isWalkable}) of every walk cell. Air units ignore the terrain.
      *
@@ -116,8 +116,8 @@ public final class ScrTerrainGrid {
     }
 
     /**
-     * Creates the engine terrain of the map's tiles as they are now: the tile identifier ({@link TerrainLayerKey#TILE},
-     * {@link GameMap#getTileIdentifier}) and the buildability ({@link #isBuildable}) of every tile. The walk cells keep elevation {@code 0} and no
+     * Creates the engine terrain of the map's tiles as they are now: the tile ID ({@link TerrainLayerKey#TILE},
+     * {@link GameMap#getTileId}) and the buildability ({@link #isBuildable}) of every tile. The walk cells keep elevation {@code 0} and no
      * movement layer passes them, so it reads neither the tileset nor the creep field: a game whose world is not initialized yet has its tiles.
      *
      * @return the created {@link TerrainGrid} instance
@@ -131,7 +131,7 @@ public final class ScrTerrainGrid {
 
         for (int row = 0; row < tiles.getRowCount(); row++) {
             for (int column = 0; column < tiles.getColumnCount(); column++) {
-                tileLayer.set(column, row, map.getTileIdentifier(column, row));
+                tileLayer.set(column, row, map.getTileId(column, row));
                 terrain.setBuildable(column, row, this.isBuildable(column, row));
             }
         }

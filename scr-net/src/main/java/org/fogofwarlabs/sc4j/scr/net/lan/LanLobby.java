@@ -204,9 +204,9 @@ public final class LanLobby {
      */
     static final int PLAYER_BLOCK_SIZE = 350;
     /**
-     * The number of provider player identifier values in one byte.
+     * The number of provider player ID values in one byte.
      */
-    static final int PLAYER_IDENTIFIER_COUNT = 0x100;
+    static final int PLAYER_ID_COUNT = 0x100;
 
     private static final @NotNull Logger LOGGER = Logger.of(LanLobby.class);
 
@@ -364,11 +364,11 @@ public final class LanLobby {
      */
     private static final int REFUSAL_VERSION = 7;
     /**
-     * The provider player identifier of the host.
+     * The provider player ID of the host.
      */
-    private static final int HOST_PLAYER_IDENTIFIER = 0;
+    private static final int HOST_PLAYER_ID = 0;
     /**
-     * The size of the header of the map transfer message {@code 0x4f}: the message identifier and the WORD length.
+     * The size of the header of the map transfer message {@code 0x4f}: the message ID and the WORD length.
      */
     private static final int MAP_TRANSFER_HEADER_SIZE = 3;
     private static final int MAP_TRANSFER_LENGTH_OFFSET = 1;
@@ -609,7 +609,7 @@ public final class LanLobby {
                                       : new MeleeGameSetup.PlayerRecord(-1, PlayerTypes.CLOSED, 0, 0, "");
             }
 
-            int hostSlot = placePlayer(options, records, new boolean[RECORDS], null, null, HOST_PLAYER_IDENTIFIER, hostName, 0, 0);
+            int hostSlot = placePlayer(options, records, new boolean[RECORDS], null, null, HOST_PLAYER_ID, hostName, 0, 0);
 
             if (hostSlot < 0) {
                 throw Exceptions.newIllegalArgumentException("The map has no open slot for the host in this game type.");
@@ -846,7 +846,7 @@ public final class LanLobby {
             int hostSlot = placePlayer(options,
                                        records, new boolean[RECORDS],
                                        savedSlots, savedRaces,
-                                       HOST_PLAYER_IDENTIFIER, hostName,
+                                       HOST_PLAYER_ID, hostName,
                                        information.getLobbySlot(), information.getRecordSlot());
 
             if (hostSlot < 0) {
@@ -1148,7 +1148,7 @@ public final class LanLobby {
      * @param pendingSlots     the twelve pending slot flags, updated in place
      * @param savedSlots       the twelve per-slot saved slots of a saved game, updated in place, or {@code null} for a new game
      * @param savedRaces       the saved game's lobby races by saved lobby slot, or {@code null} for a new game
-     * @param playerIdentifier the player's provider identifier
+     * @param playerId the player's provider ID
      * @param name             the player's name
      * @param lobbySlot        the player's saved lobby slot {@code 0..7} (joined-game command byte {@code 1}), unused in a new game
      * @param recordSlot       the player's saved record slot {@code 0..7} (joined-game command byte {@code 2}), unused in a new game
@@ -1157,15 +1157,15 @@ public final class LanLobby {
     static int placePlayer(@NotNull LanGameOptions options,
                            @NotNull MeleeGameSetup.PlayerRecord @NotNull [] records, boolean @NotNull [] pendingSlots,
                            byte @Nullable [] savedSlots, byte @Nullable [] savedRaces,
-                           int playerIdentifier, @NotNull String name,
+                           int playerId, @NotNull String name,
                            int lobbySlot, int recordSlot) {
         int index = chooseSlot(options, records, pendingSlots, savedRaces != null, lobbySlot);
 
         for (int heldIndex = 0; heldIndex < RECORDS; heldIndex++) {
             MeleeGameSetup.PlayerRecord record = records[heldIndex];
 
-            if (record.getPlayerId() == playerIdentifier) {
-                records[heldIndex] = new MeleeGameSetup.PlayerRecord(playerIdentifier,
+            if (record.getPlayerId() == playerId) {
+                records[heldIndex] = new MeleeGameSetup.PlayerRecord(playerId,
                                                                      getOccupantType(TYPE_OPEN, heldIndex), record.getRace(),
                                                                      record.getTeam(),
                                                                      record.getName());
@@ -1193,7 +1193,7 @@ public final class LanLobby {
         int type = index < PlayerTable.PLAYABLE_PLAYER_SLOTS ? PlayerTypes.HUMAN : TYPE_OBSERVER;
         int race = savedRaces != null ? savedRaces[lobbySlot] & BYTE_MASK : open.getRace();
 
-        records[index] = new MeleeGameSetup.PlayerRecord(playerIdentifier, type, race, open.getTeam(), name);
+        records[index] = new MeleeGameSetup.PlayerRecord(playerId, type, race, open.getTeam(), name);
 
         return index;
     }
@@ -1399,13 +1399,13 @@ public final class LanLobby {
     }
 
     /**
-     * Reads the slot identifier of a lobby record: a player record keeps its index and the observer records follow
+     * Reads the slot ID of a lobby record: a player record keeps its index and the observer records follow
      * {@link PlayerTable#FIRST_OBSERVER_SLOT}.
      *
      * @param index the record index
-     * @return the slot identifier
+     * @return the slot ID
      */
-    static int getSlotIdentifier(int index) {
+    static int getSlotId(int index) {
         return index >= PlayerTable.PLAYABLE_PLAYER_SLOTS ? PlayerTable.FIRST_OBSERVER_SLOT + index - PlayerTable.PLAYABLE_PLAYER_SLOTS : index;
     }
 
@@ -1464,7 +1464,7 @@ public final class LanLobby {
      */
     private static byte @NotNull [] createSlotCommand(int index, MeleeGameSetup.@NotNull PlayerRecord record) {
         return new byte[]{(byte) ReplayCommandIds.CHANGE_GAME_SLOT,
-                          (byte) getSlotIdentifier(index), (byte) record.getPlayerId(), (byte) record.getType(),
+                          (byte) getSlotId(index), (byte) record.getPlayerId(), (byte) record.getType(),
                           (byte) record.getRace(), (byte) record.getTeam()};
     }
 
@@ -1716,7 +1716,7 @@ public final class LanLobby {
         Arrays.fill(this.playerVersionStates, VERSIONS_NONE);
         Arrays.fill(this.downloadPercents, -1);
 
-        this.mapTransfer = new LanMapTransfer(session.getLocalIdentifier(),
+        this.mapTransfer = new LanMapTransfer(session.getLocalId(),
                                               this::sendMapTransfer,
                                               ProviderSession.MAXIMUM_MESSAGE_SIZE - MAP_TRANSFER_RESERVE);
         this.sharedMap   = null;
@@ -1769,9 +1769,9 @@ public final class LanLobby {
         this.notices = new ArrayDeque<>();
 
         if (setup != null) {
-            int index = PlayerSlots.getPlayerIndex(session.getLocalIdentifier());
+            int index = PlayerSlots.getPlayerIndex(session.getLocalId());
 
-            this.setPlayerVersions(session.getLocalIdentifier(), 0, 1, JOIN_VERSION);
+            this.setPlayerVersions(session.getLocalId(), 0, 1, JOIN_VERSION);
             this.playerBlocks[index] = this.localBlock.clone();
             this.playerSlots.update(this.records, RECORDS);
             this.updateSlotCounts();
@@ -1795,11 +1795,11 @@ public final class LanLobby {
     }
 
     /**
-     * @param playerIdentifier the provider player id
+     * @param playerId the provider player id
      * @return {@code true} if the player is this machine's player, {@code false} otherwise
      */
-    public boolean isLocalPlayer(int playerIdentifier) {
-        return playerIdentifier == this.session.getLocalIdentifier();
+    public boolean isLocalPlayer(int playerId) {
+        return playerId == this.session.getLocalId();
     }
 
     /**
@@ -1955,7 +1955,7 @@ public final class LanLobby {
      * Returns a player's map download percent from its {@code 0x3d} commands, kept by player index: the host's command precedes the slot
      * changes that name it.
      *
-     * @param player the player identifier
+     * @param player the player ID
      * @return the player's map download percent, {@code -1} if none arrived
      */
     public int getDownloadPercent(int player) {
@@ -2031,7 +2031,7 @@ public final class LanLobby {
         }
 
         for (LanMapTransfer.Transfer transfer : this.mapTransfer.getTransfers()) {
-            if (transfer.getOwner() == HOST_PLAYER_IDENTIFIER && transfer.getFlags() == LanMapTransfer.FLAG_READY &&
+            if (transfer.getOwner() == HOST_PLAYER_ID && transfer.getFlags() == LanMapTransfer.FLAG_READY &&
                 transfer.getBytes() == transfer.getSize() && transfer.getFile() != null) {
                 return transfer.getFile();
             }
@@ -2197,7 +2197,7 @@ public final class LanLobby {
      * @throws IOException if the map data is not a valid scenario
      */
     public @NotNull MeleeGameSetup createGameSetup(byte @NotNull [] mapData, int speed, boolean expansion) throws IOException {
-        int hostSlot = this.getPlayerSlot(HOST_PLAYER_IDENTIFIER);
+        int hostSlot = this.getPlayerSlot(HOST_PLAYER_ID);
         String hostName = hostSlot >= 0 ? this.records[hostSlot].getName() : "";
         MeleeGameSetup game = MeleeGameSetup.createNetwork(mapData, hostName,
                                                            this.createResolutionTable(), this.createResolutionOptions(),
@@ -2255,8 +2255,8 @@ public final class LanLobby {
      * @param race the race byte
      */
     public void changeRace(int slot, int race) {
-        int own = this.getPlayerSlot(this.session.getLocalIdentifier());
-        int target = own >= 0 && slot == getSlotIdentifier(own) ? OWN_SLOT : slot;
+        int own = this.getPlayerSlot(this.session.getLocalId());
+        int target = own >= 0 && slot == getSlotId(own) ? OWN_SLOT : slot;
 
         this.raceCommand = new byte[]{ReplayCommandIds.CHANGE_RACE, (byte) target, (byte) race};
     }
@@ -2270,7 +2270,7 @@ public final class LanLobby {
      * @param force the force or team, {@code 1..4}
      */
     public void requestForce(int force) {
-        int own = this.getPlayerSlot(this.session.getLocalIdentifier());
+        int own = this.getPlayerSlot(this.session.getLocalId());
 
         if (own < 0) {
             return;
@@ -2286,7 +2286,7 @@ public final class LanLobby {
             return;
         }
 
-        this.moveRequestCommand = new byte[]{MOVE_REQUEST_COMMAND, (byte) force, 0, (byte) getSlotIdentifier(own)};
+        this.moveRequestCommand = new byte[]{MOVE_REQUEST_COMMAND, (byte) force, 0, (byte) getSlotId(own)};
     }
 
     /**
@@ -2294,13 +2294,13 @@ public final class LanLobby {
      * outside the observer slots sends the move request {@code 0x38} {@code {0xFF, 1, own slot}}.
      */
     public void requestObserver() {
-        int own = this.getPlayerSlot(this.session.getLocalIdentifier());
+        int own = this.getPlayerSlot(this.session.getLocalId());
 
         if (own < 0 || own >= PlayerTable.PLAYABLE_PLAYER_SLOTS) {
             return;
         }
 
-        this.moveRequestCommand = new byte[]{MOVE_REQUEST_COMMAND, (byte) NO_FORCE, 1, (byte) getSlotIdentifier(own)};
+        this.moveRequestCommand = new byte[]{MOVE_REQUEST_COMMAND, (byte) NO_FORCE, 1, (byte) getSlotId(own)};
     }
 
 
@@ -2315,7 +2315,7 @@ public final class LanLobby {
      * @return {@code true} if the command was queued, {@code false} otherwise
      */
     public boolean setSlotState(int index, int state) {
-        int own = this.getPlayerSlot(this.session.getLocalIdentifier());
+        int own = this.getPlayerSlot(this.session.getLocalId());
 
         if (!this.host || index == own || state < SLOT_COMPUTER || state > SLOT_CLOSED ||
             index >= PlayerTable.PLAYABLE_PLAYER_SLOTS && state == SLOT_COMPUTER) {
@@ -2333,7 +2333,7 @@ public final class LanLobby {
             this.boot(index, false);
         }
 
-        this.slotStateCommand = new byte[]{SLOT_STATE_COMMAND, (byte) getSlotIdentifier(index), (byte) state};
+        this.slotStateCommand = new byte[]{SLOT_STATE_COMMAND, (byte) getSlotId(index), (byte) state};
 
         return true;
     }
@@ -2350,7 +2350,7 @@ public final class LanLobby {
      */
     public boolean boot(int index, boolean ban) {
         MeleeGameSetup.PlayerRecord record = this.records[index];
-        int own = this.getPlayerSlot(this.session.getLocalIdentifier());
+        int own = this.getPlayerSlot(this.session.getLocalId());
 
         if (!this.host || index == own || !PlayerSlots.isPlayerRecord(record)) {
             return false;
@@ -2379,7 +2379,7 @@ public final class LanLobby {
             return;
         }
 
-        this.queueSwap(getSlotIdentifier(from), getSlotIdentifier(to));
+        this.queueSwap(getSlotId(from), getSlotId(to));
     }
 
     /**
@@ -2407,17 +2407,17 @@ public final class LanLobby {
 
         for (ProviderSession.Event event = this.session.pollEvent(); event != null; event = this.session.pollEvent()) {
             if (event.getType() == ProviderSession.EVENT_PLAYER_JOINED && this.host) {
-                this.sendGameSettings(event.getPlayerIdentifier());
+                this.sendGameSettings(event.getPlayerId());
             } else if (event.getType() == ProviderSession.EVENT_PLAYER_LEFT) {
                 // The chat panel's line of a player that left or was dropped (reason 0x40000006). The session no longer knows a departed
                 // player, so the name is the one its slot record holds until the player is removed below.
-                int player = event.getPlayerIdentifier();
+                int player = event.getPlayerId();
                 byte[] reason = event.getData();
                 boolean dropped = reason.length >= Integer.BYTES && LittleEndianUtils.readInt32(reason, 0) == DROP_REASON;
                 int slot = this.getPlayerSlot(player);
                 String name = slot >= 0 ? this.records[slot].getName() : "";
 
-                if (player != HOST_PLAYER_IDENTIFIER && !name.isEmpty()) {
+                if (player != HOST_PLAYER_ID && !name.isEmpty()) {
                     this.notices.add(new Notice(dropped ? Notice.DROPPED : Notice.LEFT, name));
                 }
 
@@ -2507,7 +2507,7 @@ public final class LanLobby {
             throw Exceptions.newIllegalStateException("The ready room follows the game start.");
         }
 
-        this.briefing = BRIEFING_RUNNING;
+        this.briefing    = BRIEFING_RUNNING;
         Arrays.fill(this.briefingReady, false);
         this.readyQueued = false;
 
@@ -2538,7 +2538,7 @@ public final class LanLobby {
     public boolean updateBriefing() {
         for (ProviderSession.Event event = this.session.pollEvent(); event != null; event = this.session.pollEvent()) {
             if (event.getType() == ProviderSession.EVENT_PLAYER_LEFT) {
-                LOGGER.info("LAN BRIEFING PLAYER LEFT: player " + event.getPlayerIdentifier());
+                LOGGER.info("LAN BRIEFING PLAYER LEFT: player " + event.getPlayerId());
             }
         }
 
@@ -2577,7 +2577,7 @@ public final class LanLobby {
             }
 
             if ((batch.getStatus(index) & ProviderSession.TURN_PRESENT) != 0) {
-                present.append(' ').append(getSlotIdentifier(index));
+                present.append(' ').append(getSlotId(index));
             }
         }
 
@@ -2667,15 +2667,15 @@ public final class LanLobby {
     private boolean canChangeSlot(int slot, int senderIndex, boolean teamGame, int targetForce) {
         boolean sameForce = this.records[senderIndex].getTeam() == targetForce;
 
-        if (this.records[senderIndex].getPlayerId() == HOST_PLAYER_IDENTIFIER) {
+        if (this.records[senderIndex].getPlayerId() == HOST_PLAYER_ID) {
             if (teamGame && !sameForce && !this.hasComputer(targetForce)) {
                 return false;
             }
 
-            return teamGame || slot == getSlotIdentifier(senderIndex) || this.records[slot].getType() == PlayerTypes.EITHER_PREFER_COMPUTER;
+            return teamGame || slot == getSlotId(senderIndex) || this.records[slot].getType() == PlayerTypes.EITHER_PREFER_COMPUTER;
         }
 
-        return teamGame ? sameForce : slot == getSlotIdentifier(senderIndex);
+        return teamGame ? sameForce : slot == getSlotId(senderIndex);
     }
 
     /**
@@ -2758,7 +2758,7 @@ public final class LanLobby {
         }
 
         this.sharedMap = shared;
-        this.mapTransfer.addPlayer(shared, this.session.getLocalIdentifier());
+        this.mapTransfer.addPlayer(shared, this.session.getLocalId());
 
         return true;
     }
@@ -2784,8 +2784,8 @@ public final class LanLobby {
      * ({@code 2}) the human players and the closed ones ({@code 8}) the closed slots; over the four observer records the
      * observers present ({@code 9}), and the observer limit is four less the observer records that are closed ({@code 8})
      * or none ({@code 0}), or {@code 0} for a replay or a saved game. See {@link ProviderSession#setSlotCounts}: with the
-     * reserved slots a player joining a lobby whose open player slots are taken gets an observer identifier from
-     * {@code 0x80}, the identifier the game's turn exchange gives the observer slots. The session's game statistics then
+     * reserved slots a player joining a lobby whose open player slots are taken gets an observer ID from
+     * {@code 0x80}, the ID the game's turn exchange gives the observer slots. The session's game statistics then
      * take the human players, the observers present, the observer limit and the closed slots
      * ({@link LanGameStatistics#createWithSlotCounts}), which the game information gives later joiners and the game
      * advertisement is rebuilt from; statistics that cannot be parsed stay as they are. The game state bit {@code 2} is not
@@ -2843,7 +2843,7 @@ public final class LanLobby {
      * index ({@link PlayerSlots#getPlayerIndex}) sets no flag; the swap's execution refuses it ({@link #applySwap}).
      *
      * @param sourceSlot      the source slot byte
-     * @param destinationSlot the destination slot identifier
+     * @param destinationSlot the destination slot ID
      */
     private void queueSwap(int sourceSlot, int destinationSlot) {
         int sourceIndex = PlayerSlots.getPlayerIndex(sourceSlot);
@@ -2892,10 +2892,10 @@ public final class LanLobby {
      * zero versions and sends no slot table ({@link #joinPlayer}). No command is sent. The map transfer forgets the player
      * ({@link LanMapTransfer#removePlayer}), and its deferred slot changes are dropped.
      *
-     * @param player the provider player identifier of the player
+     * @param player the provider player ID of the player
      */
     private void removePlayer(int player) {
-        if (player == HOST_PLAYER_IDENTIFIER) {
+        if (player == HOST_PLAYER_ID) {
             this.hostLeft = true;
 
             return;
@@ -2973,7 +2973,7 @@ public final class LanLobby {
             int status = batch.getStatus(index);
 
             if ((status & ProviderSession.TURN_PRESENT) != 0 && (status & ProviderSession.TURN_RESPONSIVE) == 0) {
-                this.session.dropPlayer(getSlotIdentifier(index), DROP_REASON);
+                this.session.dropPlayer(getSlotId(index), DROP_REASON);
             }
         }
     }
@@ -3065,20 +3065,20 @@ public final class LanLobby {
             }
             case MESSAGE_PLAYER_JOINED -> {
                 // From the host, a player joined; everyone announces itself to all others.
-                if (message.length == PLAYER_JOINED_SIZE && sender == HOST_PLAYER_IDENTIFIER) {
+                if (message.length == PLAYER_JOINED_SIZE && sender == HOST_PLAYER_ID) {
                     this.sendPlayerInformation();
 
                     // Another player's join is the chat panel's line strPLAYER_JOINED.
                     int joined = LittleEndianUtils.readInt32(message, 1);
                     String name = this.getPlayerName(joined);
 
-                    if (joined != this.session.getLocalIdentifier() && !name.isEmpty()) {
+                    if (joined != this.session.getLocalId() && !name.isEmpty()) {
                         this.notices.add(new Notice(Notice.JOINED, name));
                     }
                 }
             }
             case MESSAGE_GAME_SETTINGS -> {
-                if (message.length == GAME_SETTINGS_SIZE && sender == HOST_PLAYER_IDENTIFIER) {
+                if (message.length == GAME_SETTINGS_SIZE && sender == HOST_PLAYER_ID) {
                     this.receiveGameSettings(message);
                 }
             }
@@ -3100,7 +3100,7 @@ public final class LanLobby {
                 }
             }
             case MESSAGE_REFUSAL -> {
-                if (message.length == REFUSAL_MESSAGE_SIZE && sender == HOST_PLAYER_IDENTIFIER) {
+                if (message.length == REFUSAL_MESSAGE_SIZE && sender == HOST_PLAYER_ID) {
                     LOGGER.warning("LAN LOBBY REFUSED: reason " + (message[1] & BYTE_MASK));
 
                     // The lobby screen's error popup and leave.
@@ -3116,7 +3116,7 @@ public final class LanLobby {
                 }
             }
             case MESSAGE_SLOT_TABLE -> {
-                if (message.length == SLOT_TABLE_SIZE && sender == HOST_PLAYER_IDENTIFIER) {
+                if (message.length == SLOT_TABLE_SIZE && sender == HOST_PLAYER_ID) {
                     int index = PlayerSlots.getPlayerIndex(message[1] & BYTE_MASK);
 
                     if (index >= 0) {
@@ -3197,7 +3197,7 @@ public final class LanLobby {
         ByteBuffer message = ByteBuffer.allocate(PLAYER_INFORMATION_SIZE).order(ByteOrder.LITTLE_ENDIAN);
         byte[] name = this.localName.getBytes(StandardCharsets.UTF_8);
 
-        message.put((byte) MESSAGE_PLAYER_INFORMATION).put((byte) 0).putInt(this.session.getLocalIdentifier());
+        message.put((byte) MESSAGE_PLAYER_INFORMATION).put((byte) 0).putInt(this.session.getLocalId());
         message.position(PLAYER_INFORMATION_REGION_OFFSET);
         message.put(LanPresenceInformation.UNKNOWN_REGION.getBytes(StandardCharsets.UTF_8));
         TerminatedStringUtils.putText(name, 0, name.length, message.array(), PLAYER_INFORMATION_NAME_OFFSET, PLAYER_INFORMATION_NAME_LIMIT);
@@ -3236,7 +3236,7 @@ public final class LanLobby {
      * Executes one player's turn in the lobby: the lobby command dispatcher with its lengths; an unknown or truncated
      * command ends the turn.
      *
-     * @param slotPlayer the player identifier of the turn's slot
+     * @param slotPlayer the player ID of the turn's slot
      * @param turn       the turn's commands
      */
     private void executeTurn(int slotPlayer, byte @NotNull [] turn) {
@@ -3292,7 +3292,7 @@ public final class LanLobby {
                 }
             }
             case ReplayCommandIds.CHANGE_GAME_SLOT -> {
-                if (player == HOST_PLAYER_IDENTIFIER) {
+                if (player == HOST_PLAYER_ID) {
                     this.executeSlotCommand(command);
                 }
             }
@@ -3323,12 +3323,12 @@ public final class LanLobby {
                 }
             }
             case SLOT_STATE_COMMAND -> {
-                if (this.host && player == HOST_PLAYER_IDENTIFIER) {
+                if (this.host && player == HOST_PLAYER_ID) {
                     this.applySlotState(command[1] & BYTE_MASK, command[SECOND_ARGUMENT_OFFSET] & BYTE_MASK);
                 }
             }
             case ReplayCommandIds.SWAP_PLAYERS -> {
-                if (this.host && player == HOST_PLAYER_IDENTIFIER) {
+                if (this.host && player == HOST_PLAYER_ID) {
                     this.applySwap(command[1] & BYTE_MASK, command[SECOND_ARGUMENT_OFFSET] & BYTE_MASK);
                 }
             }
@@ -3338,14 +3338,14 @@ public final class LanLobby {
                 if (this.state != STATE_LOBBY) {
                     LOGGER.warning("LAN LOBBY START IN STATE " + this.state + ": unjoinable (lobby error 4)");
                     this.refusal = UNJOINABLE_ERROR;
-                } else if (player == HOST_PLAYER_IDENTIFIER) {
+                } else if (player == HOST_PLAYER_ID) {
                     this.state     = STATE_COUNTDOWN;
                     this.countdown = Math.max(TURNS_IN_TRANSIT * COUNTDOWN_TRANSIT_ROUNDS + COUNTDOWN_DISPLAY_STEPS, START_COUNTDOWN);
                 }
             }
             case ReplayCommandIds.SAVED_DATA -> {
                 // While waiting, every client takes the host's seed and saved-slot bytes.
-                if (player == HOST_PLAYER_IDENTIFIER && this.state == STATE_WAITING_FOR_SAVED_DATA) {
+                if (player == HOST_PLAYER_ID && this.state == STATE_WAITING_FOR_SAVED_DATA) {
                     this.seed = LittleEndianUtils.readInt32(command, 1);
                     System.arraycopy(command, SAVED_DATA_SLOTS_OFFSET, this.startBytes, 0, PlayerTable.PLAYABLE_PLAYER_SLOTS);
                 }
@@ -3358,13 +3358,13 @@ public final class LanLobby {
             case COLOR_COMMAND -> {
                 // From the host, on the other clients (the host set the color when it queued the command). Its check of
                 // the slot's type and player name is not checked here.
-                if (player == HOST_PLAYER_IDENTIFIER && !this.host && (command[1] & BYTE_MASK) < PlayerTable.PLAYABLE_PLAYER_SLOTS) {
+                if (player == HOST_PLAYER_ID && !this.host && (command[1] & BYTE_MASK) < PlayerTable.PLAYABLE_PLAYER_SLOTS) {
                     this.lobbyData[LOBBY_DATA_COLORS + (command[1] & BYTE_MASK)] = command[SECOND_ARGUMENT_OFFSET];
                 }
             }
             case LOBBY_DATA_COMMAND -> {
                 // From the host, on the other clients.
-                if (player == HOST_PLAYER_IDENTIFIER && !this.host) {
+                if (player == HOST_PLAYER_ID && !this.host) {
                     System.arraycopy(command, 1, this.lobbyData, 0, LOBBY_DATA_SIZE);
                 }
             }
@@ -3376,8 +3376,8 @@ public final class LanLobby {
 
     /**
      * Executes the host's slot change command {@code 0x3e}: the whole command is ignored unless its slot is a player or
-     * observer slot identifier and its player id one too or {@link ProviderPeer#UNKNOWN_IDENTIFIER}
-     * ({@link PlayerSlots#isPlayerIdentifier}). It clears the slot's pending flag and the player's request flag; a joiner
+     * observer slot ID and its player id one too or {@link ProviderPeer#UNKNOWN_ID}
+     * ({@link PlayerSlots#isPlayerId}). It clears the slot's pending flag and the player's request flag; a joiner
      * then takes the record (the host's records are already its own). A human record of a provider player the session does not
      * know yet, unless the id is an observer's, waits until the player is known ({@link #executeDeferredSlotCommands}); a joiner
      * takes records from its first one after its joined-game command (state {@code 3 -> 4}) and none before. The record keeps the
@@ -3388,9 +3388,9 @@ public final class LanLobby {
      */
     private void executeSlotCommand(byte @NotNull [] command) {
         int slot = command[1] & BYTE_MASK;
-        int identifier = command[SLOT_COMMAND_PLAYER_OFFSET] & BYTE_MASK;
+        int id = command[SLOT_COMMAND_PLAYER_OFFSET] & BYTE_MASK;
 
-        if (!PlayerSlots.isPlayerIdentifier(slot) || (!PlayerSlots.isPlayerIdentifier(identifier) && identifier != ProviderPeer.UNKNOWN_IDENTIFIER)) {
+        if (!PlayerSlots.isPlayerId(slot) || (!PlayerSlots.isPlayerId(id) && id != ProviderPeer.UNKNOWN_ID)) {
             return;
         }
 
@@ -3399,15 +3399,15 @@ public final class LanLobby {
         this.pendingSlots[index]         = false;
         this.deferredSlotCommands[index] = null;
 
-        int playerIndex = PlayerSlots.getPlayerIndex(identifier);
+        int playerIndex = PlayerSlots.getPlayerIndex(id);
 
         if (playerIndex >= 0) {
             this.pendingRequests[playerIndex] = false;
         }
 
-        int playerIdentifier = identifier == ProviderPeer.UNKNOWN_IDENTIFIER ? -1 : identifier;
+        int playerId = id == ProviderPeer.UNKNOWN_ID ? -1 : id;
         int type = command[SLOT_COMMAND_TYPE_OFFSET] & BYTE_MASK;
-        boolean known = this.isSessionPlayer(playerIdentifier);
+        boolean known = this.isSessionPlayer(playerId);
 
         if (this.host) {
             return;
@@ -3426,9 +3426,9 @@ public final class LanLobby {
             return;
         }
 
-        String name = type == PlayerTypes.HUMAN || index >= PlayerTable.PLAYABLE_PLAYER_SLOTS ? this.getPlayerName(playerIdentifier) : "";
+        String name = type == PlayerTypes.HUMAN || index >= PlayerTable.PLAYABLE_PLAYER_SLOTS ? this.getPlayerName(playerId) : "";
 
-        this.records[index] = new MeleeGameSetup.PlayerRecord(playerIdentifier,
+        this.records[index] = new MeleeGameSetup.PlayerRecord(playerId,
                                                               type, command[SLOT_COMMAND_RACE_OFFSET] & BYTE_MASK,
                                                               command[SLOT_COMMAND_FORCE_OFFSET] & BYTE_MASK,
                                                               name);
@@ -3525,7 +3525,7 @@ public final class LanLobby {
             return;
         }
 
-        int senderSlot = getSlotIdentifier(senderIndex);
+        int senderSlot = getSlotId(senderIndex);
         int target = slot == OWN_SLOT ? senderSlot : slot;
 
         // No color changes in a saved game.
@@ -3581,7 +3581,7 @@ public final class LanLobby {
             return;
         }
 
-        int target = slot == OWN_SLOT ? getSlotIdentifier(senderIndex) : slot;
+        int target = slot == OWN_SLOT ? getSlotId(senderIndex) : slot;
 
         if (!this.isRaceChangeAllowed(target, race, senderIndex)) {
             return;
@@ -3708,7 +3708,7 @@ public final class LanLobby {
             }
 
             this.pendingRequests[playerIndex] = true;
-            this.queueSwap(getSlotIdentifier(sourceIndex), getSlotIdentifier(target));
+            this.queueSwap(getSlotId(sourceIndex), getSlotId(target));
 
             return;
         }
@@ -3721,13 +3721,13 @@ public final class LanLobby {
 
         // The swap carries the request's slot byte as it came.
         if (target >= 0) {
-            this.queueSwap(command[MOVE_REQUEST_SLOT_OFFSET] & BYTE_MASK, getSlotIdentifier(target));
+            this.queueSwap(command[MOVE_REQUEST_SLOT_OFFSET] & BYTE_MASK, getSlotId(target));
         }
     }
 
     /**
      * Applies the host's slot state command ({@code 0x44} {@code {slot, state}}) from the host, in the lobby, for a slot
-     * byte that is a player or observer slot identifier ({@link PlayerSlots#isPlayerIdentifier}): the state {@code 0}
+     * byte that is a player or observer slot ID ({@link PlayerSlots#isPlayerId}): the state {@code 0}
      * computer (type {@code 5}, race Random), {@code 1} open (type {@code 6}, an observer slot {@code 0xC}) or {@code 2}
      * closed (type {@code 8}); a slot held by a player (type {@code 2} or {@code 9}) or the host's own slot is left; the
      * slot returns to its template record keeping its race (a computer takes Random) and force. Then the slot change
@@ -3740,9 +3740,9 @@ public final class LanLobby {
     private void applySlotState(int slot, int state) {
         int index = PlayerSlots.getPlayerIndex(slot);
 
-        if (this.state < STATE_LOBBY || !PlayerSlots.isPlayerIdentifier(slot) || state > SLOT_CLOSED ||
+        if (this.state < STATE_LOBBY || !PlayerSlots.isPlayerId(slot) || state > SLOT_CLOSED ||
             index >= PlayerTable.PLAYABLE_PLAYER_SLOTS && state == SLOT_COMPUTER ||
-            index == this.getPlayerSlot(HOST_PLAYER_IDENTIFIER)) {
+            index == this.getPlayerSlot(HOST_PLAYER_ID)) {
             return;
         }
 
@@ -3787,7 +3787,7 @@ public final class LanLobby {
 
     /**
      * Applies the host's swap ({@code 0x45} {@code {slot, slot}}) in the lobby when both bytes are player or observer slot
-     * identifiers ({@link PlayerSlots#isPlayerIdentifier}) and differ: the two slots exchange their occupants; each slot
+     * IDs ({@link PlayerSlots#isPlayerId}) and differ: the two slots exchange their occupants; each slot
      * keeps its race and force. A player moving between a player slot and an observer slot becomes a human ({@code 2}) or
      * an observer ({@code 9}), an open slot open ({@code 6}) or an open observer slot ({@code 0xC}) ({@link #getOccupantType}).
      * Both slots' changes {@code 0x3e} are queued.
@@ -3796,7 +3796,7 @@ public final class LanLobby {
      * @param second the second slot byte
      */
     private void applySwap(int first, int second) {
-        if (this.state < STATE_LOBBY || !PlayerSlots.isPlayerIdentifier(first) || !PlayerSlots.isPlayerIdentifier(second) || first == second) {
+        if (this.state < STATE_LOBBY || !PlayerSlots.isPlayerId(first) || !PlayerSlots.isPlayerId(second) || first == second) {
             return;
         }
 
@@ -3920,35 +3920,35 @@ public final class LanLobby {
     }
 
     /**
-     * @param playerIdentifier the provider player identifier, {@code -1} for none
+     * @param playerId the provider player ID, {@code -1} for none
      * @return {@code true} if the player is the local player or a remote peer of the session, {@code false} otherwise
      */
-    private boolean isSessionPlayer(int playerIdentifier) {
-        if (playerIdentifier < 0) {
+    private boolean isSessionPlayer(int playerId) {
+        if (playerId < 0) {
             return false;
         }
 
-        if (playerIdentifier == this.session.getLocalIdentifier()) {
+        if (playerId == this.session.getLocalId()) {
             return true;
         }
 
-        return this.session.findPeer(playerIdentifier) != null;
+        return this.session.findPeer(playerId) != null;
     }
 
     /**
-     * @param playerIdentifier the provider player identifier, {@code -1} for none
+     * @param playerId the provider player ID, {@code -1} for none
      * @return the name of the local player or a remote peer of the session, empty for any other player
      */
-    private @NotNull String getPlayerName(int playerIdentifier) {
-        if (playerIdentifier < 0) {
+    private @NotNull String getPlayerName(int playerId) {
+        if (playerId < 0) {
             return "";
         }
 
-        if (playerIdentifier == this.session.getLocalIdentifier()) {
+        if (playerId == this.session.getLocalId()) {
             return this.localName;
         }
 
-        ProviderPeer peer = this.session.findPeer(playerIdentifier);
+        ProviderPeer peer = this.session.findPeer(playerId);
 
         return peer != null ? peer.getName() : "";
     }

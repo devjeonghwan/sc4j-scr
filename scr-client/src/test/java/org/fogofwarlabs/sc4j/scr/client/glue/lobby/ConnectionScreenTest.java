@@ -152,6 +152,7 @@ final class ConnectionScreenTest {
             // The panel slides out while it stays shown, then hides.
             selectDuringSlide(scenario, BEACON_LINK_ROW_Y, size, dialog, panel);
             scenario.settle();
+
             Assertions.assertFalse(dialog.isVisible(panel), size);
 
             // The panel shows at once and slides in.
@@ -162,8 +163,8 @@ final class ConnectionScreenTest {
     /**
      * Selects a provider row and draws for {@link #SLIDE_CHECK_MILLISECONDS}; the panel is shown then.
      */
-    private static void selectDuringSlide(@NotNull BeaconLinkGlueScenario scenario, float rowY, @NotNull String name, @NotNull ScrDialog dialog,
-                                          @NotNull ControlDefinition panel) {
+    private static void selectDuringSlide(@NotNull BeaconLinkGlueScenario scenario, float rowY, @NotNull String name,
+                                          @NotNull ScrDialog dialog, @NotNull ControlDefinition panel) {
         scenario.tap(BEACON_LINK_ROW_X, rowY);
         scenario.draw(SLIDE_CHECK_MILLISECONDS);
 

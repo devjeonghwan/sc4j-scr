@@ -168,11 +168,11 @@ public final class UnitResearch {
 
 
     /**
-     * Applies the Tech command: starts the research of a tech at the single selected unit of the request's player. An identifier outside
+     * Applies the Tech command: starts the research of a tech at the single selected unit of the request's player. An id outside
      * {@code techdata.dat}, which the requirement script refuses first, starts nothing.
      *
      * @param request    the request of the command
-     * @param technology the {@code techdata.dat} identifier
+     * @param technology the {@code techdata.dat} id
      * @return {@code true} if research started, {@code false} otherwise
      * @throws IllegalArgumentException      if the request is a preview
      * @throws UnsupportedOperationException if selection storage is absent or no frame runs
@@ -187,11 +187,11 @@ public final class UnitResearch {
     }
 
     /**
-     * Applies the Upgrade command: starts the next level of an upgrade at the single selected unit of the request's player. An identifier outside
+     * Applies the Upgrade command: starts the next level of an upgrade at the single selected unit of the request's player. An id outside
      * {@code upgrades.dat}, which the requirement script refuses first, starts nothing.
      *
      * @param request the request of the command
-     * @param upgrade the {@code upgrades.dat} identifier
+     * @param upgrade the {@code upgrades.dat} id
      * @return {@code true} if the upgrade started, {@code false} otherwise
      * @throws IllegalArgumentException      if the request is a preview
      * @throws UnsupportedOperationException if selection storage is absent or no frame runs
@@ -333,7 +333,7 @@ public final class UnitResearch {
      * type, the time, the spend, the researching bit and the working animation.
      *
      * @param unit             the researching building
-     * @param technology       the {@code techdata.dat} identifier
+     * @param technology       the {@code techdata.dat} ID
      * @param instructionLimit the animation budget
      * @return {@code true} if the research started, {@code false} otherwise
      * @throws UnsupportedOperationException if player technology storage is absent
@@ -365,7 +365,7 @@ public final class UnitResearch {
      * upgrade type, the time and target level (WORD arithmetic), the spend, the upgrading bit and the working animation.
      *
      * @param unit             the upgrading building
-     * @param upgrade          the {@code upgrades.dat} identifier
+     * @param upgrade          the {@code upgrades.dat} ID
      * @param instructionLimit the animation budget
      * @return {@code true} if the upgrade started, {@code false} otherwise
      * @throws UnsupportedOperationException if player upgrade storage is absent

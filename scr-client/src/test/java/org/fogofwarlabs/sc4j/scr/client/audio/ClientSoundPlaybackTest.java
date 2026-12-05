@@ -102,13 +102,13 @@ final class ClientSoundPlaybackTest {
     private static final int DROPSHIP_VERTICAL_OFFSET = 48;
 
     /**
-     * The played identifiers of the Stim Pack sounds, and the volume an on-screen sound exceeds.
+     * The played IDs of the Stim Pack sounds, and the volume an on-screen sound exceeds.
      */
     private static final int FIRST_STIM_SOUND = 278;
     private static final int LAST_STIM_SOUND = 279;
     private static final int AUDIBLE_VOLUME = 10;
     /**
-     * The played identifier of the Terran transport unload sound ({@code Misc\TDrTra01.wav}): the transport unload sound {@code 43} plus the
+     * The played ID of the Terran transport unload sound ({@code Misc\TDrTra01.wav}): the transport unload sound {@code 43} plus the
      * Terran race offset {@code 1}.
      */
     private static final int TERRAN_TRANSPORT_UNLOAD_SOUND = 44;
@@ -135,9 +135,9 @@ final class ClientSoundPlaybackTest {
     private static final int LOADED_STATUS = 0x40;
 
     /**
-     * The fields of a played event record: the sound identifier, the volume and whether its file resolves.
+     * The fields of a played event record: the sound ID, the volume and whether its file resolves.
      */
-    private static final int SOUND_IDENTIFIER_FIELD = 0;
+    private static final int SOUND_ID_FIELD = 0;
     private static final int VOLUME_FIELD = 1;
     private static final int AVAILABLE_FIELD = 2;
     private static final int AVAILABLE = 1;
@@ -446,16 +446,16 @@ final class ClientSoundPlaybackTest {
     }
 
     /**
-     * Finds the first played sound identifier inside the inclusive range.
+     * Finds the first played sound ID inside the inclusive range.
      *
      * @param heard the played event records
-     * @param first the first identifier in the range
-     * @param last  the last identifier in the range
+     * @param first the first ID in the range
+     * @param last  the last ID in the range
      * @return the event record, or {@code null} if no sound matches
      */
     private static int @Nullable [] findSoundEvent(@NotNull List<int[]> heard, int first, int last) {
         for (int[] sound : heard) {
-            if (sound[SOUND_IDENTIFIER_FIELD] >= first && sound[SOUND_IDENTIFIER_FIELD] <= last) {
+            if (sound[SOUND_ID_FIELD] >= first && sound[SOUND_ID_FIELD] <= last) {
                 return sound;
             }
         }
@@ -464,16 +464,16 @@ final class ClientSoundPlaybackTest {
     }
 
     /**
-     * Formats played sound identifiers for a failed fixture assertion.
+     * Formats played sound IDs for a failed fixture assertion.
      *
      * @param heard the played event records
-     * @return the identifier list
+     * @return the ID list
      */
     private static @NotNull String formatSoundEvents(@NotNull List<int[]> heard) {
         StringBuilder text = new StringBuilder();
 
         for (int[] sound : heard) {
-            text.append(sound[SOUND_IDENTIFIER_FIELD]).append(' ');
+            text.append(sound[SOUND_ID_FIELD]).append(' ');
         }
 
         return text.toString();
@@ -826,11 +826,11 @@ final class ClientSoundPlaybackTest {
                 Assertions.assertNotNull(dropship);
 
                 PlayerTechnology technology = state.getPlayerTable().getPlayerTechnology();
-                int technologyIdentifier = ScrTechIds.STIM_PACKS;
+                int technologyId = ScrTechIds.STIM_PACKS;
 
                 Assertions.assertNotNull(technology);
 
-                technology.setResearched(local, technologyIdentifier, true);
+                technology.setResearched(local, technologyId, true);
 
                 // Stim Pack: the sound is raised while the command executes, before the frame increment.
                 heard.clear();

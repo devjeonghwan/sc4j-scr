@@ -70,8 +70,7 @@ public final class ScrOrderValidator implements OrderValidator {
      * @param orderType the order type, for a command request the order the command requests
      * @param target    what the order is aimed at, with its operand
      * @param queued    whether the order is appended after the unit's orders instead of replacing them
-     * @return {@link ActionVerdict#ALLOWED} if the unit may take the order, {@link ActionVerdict#INVALID_TARGET} for an operand that is not a unit
-     *         type, else the refusal of the command's rules
+     * @return {@link ActionVerdict#ALLOWED} if the unit may take the order, {@link ActionVerdict#INVALID_TARGET} for an operand that is not a unit type, else the refusal of the command's rules
      * @throws IllegalArgumentException if a unit is not an SC:R unit or the base type of a unit is no unit type
      * @throws NullPointerException     if the world was built without game data
      */
@@ -118,10 +117,7 @@ public final class ScrOrderValidator implements OrderValidator {
      * @param orderType the order type
      * @param target    what the order is aimed at
      * @param queued    whether the order is appended after the unit's orders instead of replacing them
-     * @return {@link ActionVerdict#ALLOWED} if the unit may take the order, {@link ActionVerdict#INVALID_TARGET} for a target point outside the map
-     *         or a refused own unit target, {@link ActionVerdict#UNSUPPORTED} for an excluded order or an order a unit without a right-click action
-     *         does not take, the requirement result of a failed requirement script, {@link ActionVerdict#BUSY} for a unit that launches a nuke or
-     *         {@link ActionVerdict#NOT_QUEUEABLE} for a queued order {@code orders.dat} does not let queue
+     * @return {@link ActionVerdict#ALLOWED} if the unit may take the order, {@link ActionVerdict#INVALID_TARGET} for a target point outside the map or a refused own unit target, {@link ActionVerdict#UNSUPPORTED} for an excluded order or an order a unit without a right-click action does not take, the requirement result of a failed requirement script, {@link ActionVerdict#BUSY} for a unit that launches a nuke or {@link ActionVerdict#NOT_QUEUEABLE} for a queued order {@code orders.dat} does not let queue
      * @throws IllegalArgumentException if a unit is not an SC:R unit
      * @throws NullPointerException     if the world was built without game data
      */

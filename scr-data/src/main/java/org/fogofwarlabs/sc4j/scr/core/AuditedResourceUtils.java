@@ -27,6 +27,7 @@ public final class AuditedResourceUtils {
         return contents;
     }
 
+
     private AuditedResourceUtils() {
     }
 }

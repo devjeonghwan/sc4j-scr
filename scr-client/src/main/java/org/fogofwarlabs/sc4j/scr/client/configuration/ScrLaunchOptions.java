@@ -95,8 +95,8 @@ public final class ScrLaunchOptions {
     static final @NotNull StringSetting SPEED = text("speed", "Replay speed", SPEED_PATTERN);
     static final @NotNull ListSetting<Integer> SEEK = new ListSetting<>("seek", label("Replay frames to reach"), null, false, null, null,
                                                                         number("seek", "Replay frame", 0, null), 0, Integer.MAX_VALUE);
-    static final @NotNull DecimalPairSetting CAMERA = new DecimalPairSetting("camera", label("Camera center (X,Y world pixels)"), null, false, null,
-                                                                             null, COORDINATE_SEPARATOR, null, null);
+    static final @NotNull DecimalPairSetting CAMERA = new DecimalPairSetting("camera", label("Camera center (X,Y world pixels)"), null,
+                                                                             false, null, null, COORDINATE_SEPARATOR, null, null);
     static final @NotNull DecimalSetting ZOOM = decimal("zoom", "Zoom");
     static final @NotNull StringSetting CONSOLE = text("console", "Console player (N or N:replay)", CONSOLE_PATTERN);
 
@@ -121,8 +121,8 @@ public final class ScrLaunchOptions {
     static final @NotNull DecimalPairSetting POINTER = new DecimalPairSetting("pointer", label("Fixed pointer (X,Y framebuffer pixels)"), null,
                                                                               false, null, null, COORDINATE_SEPARATOR, MINIMUM_POINTER, null);
     static final @NotNull StringSetting DEBUG = text("debug", "Debug layers", null);
-    static final @NotNull PairSetting WINDOW = new PairSetting("window", label("Window size (WxH)"), null, false, null, null, WINDOW_SIZE_SEPARATOR,
-                                                               MINIMUM_WINDOW_SIZE, null);
+    static final @NotNull PairSetting WINDOW = new PairSetting("window", label("Window size (WxH)"), null, false, null, null,
+                                                               WINDOW_SIZE_SEPARATOR, MINIMUM_WINDOW_SIZE, null);
     static final @NotNull ListSetting<String> COMMAND = new ListSetting<>("command", label("Commands"), null, false, null, null,
                                                                           text("command", "Command", null), 0, Integer.MAX_VALUE);
 
@@ -162,7 +162,8 @@ public final class ScrLaunchOptions {
         return new BooleanSetting(key, label(english), null, false, null, null);
     }
 
-    private static @NotNull IntegerSetting number(@NotNull String key, @NotNull String english, @Nullable Integer minimum, @Nullable Integer maximum) {
+    private static @NotNull IntegerSetting number(@NotNull String key, @NotNull String english,
+                                                  @Nullable Integer minimum, @Nullable Integer maximum) {
         return new IntegerSetting(key, label(english), null, false, null, null, minimum, maximum);
     }
 

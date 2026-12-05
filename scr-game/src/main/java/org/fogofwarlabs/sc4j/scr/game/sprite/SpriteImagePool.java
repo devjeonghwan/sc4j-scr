@@ -57,6 +57,7 @@ public final class SpriteImagePool {
      * The entity index of the first image: the native table index.
      */
     static final int INDEX_BASE = 0;
+
     /**
      * The visual columns of the image kind: one call stack entry, the return address, kept when a slot is allocated again.
      */

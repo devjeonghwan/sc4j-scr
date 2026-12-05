@@ -36,6 +36,7 @@ public final class PlayerProgressColumns {
      * The kill count of each player and unit type.
      */
     public static final @NotNull IntProperty KILLS = new IntProperty("scr.kills");
+
     /**
      * The bytes of each player's upgrading bit set, one bit per upgrade.
      */
@@ -44,6 +45,7 @@ public final class PlayerProgressColumns {
      * The bytes of each player's legacy classic upgrading bit set.
      */
     public static final @NotNull IntProperty LEGACY_UPGRADING = new IntProperty("scr.legacyUpgrading");
+
     /**
      * The availability byte of each player and tech; the engine availability holds whether it is nonzero.
      */

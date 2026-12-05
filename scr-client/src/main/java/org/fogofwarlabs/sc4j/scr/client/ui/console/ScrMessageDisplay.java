@@ -37,7 +37,7 @@ public final class ScrMessageDisplay implements MessageDisplay {
      */
     private static final class MessageArea extends Widget {
         /**
-         * Draws the widget itself: nothing, the console draws the lines.
+         * Draws the widget itself, without its children: nothing, the console draws the lines.
          *
          * @param canvas the canvas that draws
          * @param theme  the theme

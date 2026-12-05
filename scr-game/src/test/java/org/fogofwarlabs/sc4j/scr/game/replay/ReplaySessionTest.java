@@ -1005,10 +1005,11 @@ final class ReplaySessionTest {
 
         simulation.setRecorder(new TickRecorder() {
             /**
-             * Records the tick that runs: called at its command point, before its commands.
+             * Called once per recorded tick, before the tick's commands.
              *
              * @param tick     the tick
-             * @param tickHash supplies the state hash of the tick, computed only when called
+             * @param tickHash supplies the state hash of the tick on demand: the game's state hash between ticks, before the tick's commands
+             *                 ({@link Simulation#computeTickHash()})
              */
             @Override
             public void recordTick(int tick, @NotNull LongSupplier tickHash) {

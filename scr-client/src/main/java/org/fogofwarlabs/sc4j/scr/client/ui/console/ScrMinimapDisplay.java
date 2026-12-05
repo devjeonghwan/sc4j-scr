@@ -70,7 +70,7 @@ public final class ScrMinimapDisplay implements MinimapDisplay {
     }
 
     /**
-     * Moves nothing: the console animates the minimap and its pings on its own timers.
+     * Lets time pass for what the minimap animates: nothing, the console animates the minimap and its pings on its own timers.
      *
      * @param milliseconds the time since the last frame
      */

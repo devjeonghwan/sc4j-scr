@@ -212,7 +212,8 @@ public final class ScrCombatSystem implements CombatSystem {
             return null;
         }
 
-        return this.requireGame().getEngineGame().getContent().getDefinition().getTypes(WeaponType.KIND).resolve(ScrNativeIds.fromNativeWeapon(weapon));
+        return this.requireGame().getEngineGame().getContent().getDefinition().getTypes(WeaponType.KIND)
+                   .resolve(ScrNativeIds.fromNativeWeapon(weapon));
     }
 
     /**

@@ -44,7 +44,7 @@ public final class LocalDisplay {
          * Finds the rectangle of a control of a console dialog.
          *
          * @param dialog    the dialog
-         * @param control   the control's identifier in the dialog's definition
+         * @param control   the control's ID in the dialog's definition
          * @param rectangle receives the left, top, width and height
          * @return {@code true} if the client drew the dialog with the control, {@code false} if the dialog or the control is hidden or unknown, the rectangle then unchanged
          */
@@ -219,7 +219,7 @@ public final class LocalDisplay {
      * Finds the rectangle of a control of a console dialog as the client last drew it ({@link ConsoleRectangles#findControlRectangle}).
      *
      * @param dialog    the dialog
-     * @param control   the control's identifier in the dialog's definition
+     * @param control   the control's ID in the dialog's definition
      * @param rectangle receives the left, top, width and height in interface units
      * @return {@code true} if the client drew the dialog with the control, {@code false} otherwise
      */

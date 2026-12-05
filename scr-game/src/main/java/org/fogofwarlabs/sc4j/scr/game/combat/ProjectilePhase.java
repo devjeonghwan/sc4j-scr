@@ -556,7 +556,7 @@ public final class ProjectilePhase {
         public void readSaveRecord(int index, @NotNull ByteBuffer record, @NotNull ScrWeaponTypeView weapons, @NotNull SaveReferences references) {
             Bullet bullet = this.getBullet(index);
 
-            bullet.sprite = references.decodeSprite(record.getInt(BULLET_SPRITE));
+            bullet.sprite     = references.decodeSprite(record.getInt(BULLET_SPRITE));
             bullet.setMovementDestinationX(record.getShort(BULLET_MOVE_TARGET_X));
             bullet.setMovementDestinationY(record.getShort(BULLET_MOVE_TARGET_Y));
             bullet.setMovementWaypointX(record.getShort(BULLET_WAYPOINT_X));

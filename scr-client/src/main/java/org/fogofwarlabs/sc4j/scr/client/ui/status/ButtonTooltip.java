@@ -118,9 +118,9 @@ public final class ButtonTooltip {
                 return disabledText == null ? null : new ButtonTooltip(disabledText, List.of());
             }
 
-            int identifier = disabledId + (type == UPGRADE ? StatusPanel.getUpgradeLevel(view, owner, value) : 0);
+            int id = disabledId + (type == UPGRADE ? StatusPanel.getUpgradeLevel(view, owner, value) : 0);
 
-            return new ButtonTooltip(text.getString(view, identifier), List.of());
+            return new ButtonTooltip(text.getString(view, id), List.of());
         }
 
         String body = enabled.length() < ButtonDefinition.TEXT_START ? "" : enabled.substring(ButtonDefinition.TEXT_START);

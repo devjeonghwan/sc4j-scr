@@ -19,7 +19,8 @@ public final class UnitStatusState {
     /**
      * The frames until the next visibility update of the unit, a BYTE ({@link Unit#getVisibilityUpdateCountdown()}).
      */
-    public static final @NotNull ColumnKey<IntColumn> VISIBILITY_UPDATE_COUNTDOWN_COLUMN = ColumnKey.ofInt("visibilityUpdateCountdown", 0, ColumnReset.KEEP);
+    public static final @NotNull ColumnKey<IntColumn> VISIBILITY_UPDATE_COUNTDOWN_COLUMN = ColumnKey.ofInt("visibilityUpdateCountdown", 0,
+                                                                                                           ColumnReset.KEEP);
     /**
      * The frames elapsed in the current status timer cycle, a BYTE ({@link Unit#getStatusCycleElapsed()}).
      */

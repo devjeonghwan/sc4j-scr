@@ -57,6 +57,10 @@ import java.util.Objects;
  */
 public final class BeaconLinkGlueScenario implements AutoCloseable {
     /**
+     * The name of the scenario's account.
+     */
+    public static final @NotNull String ACCOUNT_NAME = "Raynor";
+    /**
      * The mod id of the session's player and of the players who can play with it.
      */
     public static final @NotNull String MOD_ID = "scr";
@@ -87,17 +91,21 @@ public final class BeaconLinkGlueScenario implements AutoCloseable {
     private static final int CENTER_DIVISOR = 2;
     private static final int NO_MODIFIERS = 0;
 
-
-    /**
-     * The name of the scenario's account.
-     */
-    public static final @NotNull String ACCOUNT_NAME = "Raynor";
-
     /**
      * Hands the glue the input the client's layer stack hands an open dialog, as the client's dialog input procedure does: the pending event
      * goes to the glue with the dialog, and a pointer move hovers the dialog's control.
      */
     private final class GlueDialogInput implements ScrDialog.InputProcedure {
+        /**
+         * Handles an input event the layer stack hands a dialog: a pointer, key or character event, a wheel movement, dropped files no control
+         * takes, or the composition of the input method while the client's own text route takes text.
+         * <p>
+         * Leaves a composition to what lies under the dialog and takes every other event.
+         *
+         * @param dialog the dialog the stack hands the event to
+         * @param event  the event, pointer positions in the dialog's space
+         * @return {@code true} if the procedure used the event, {@code false} to leave it to what lies under the dialog
+         */
         @Override
         public boolean handleInput(@NotNull ScrDialog dialog, @NotNull InputEvent event) {
             if (event.isCompositionEvent()) {
@@ -117,6 +125,13 @@ public final class BeaconLinkGlueScenario implements AutoCloseable {
             return true;
         }
 
+        /**
+         * Handles a pointer move while a dialog holds a press and the hover goes on to another layer
+         * ({@link UiLayer.MoveRouting#HOVER_UNDER_POINTER}): the move drags the pressed control, and the dialog's hover stays as the stack set it.
+         *
+         * @param dialog the dialog that holds the press
+         * @param event  the pointer move, its position in the dialog's space
+         */
         @Override
         public void handleHeldMove(@NotNull ScrDialog dialog, @NotNull InputEvent event) {
             InputEvent pending = BeaconLinkGlueScenario.this.takePendingInput();
@@ -126,6 +141,12 @@ public final class BeaconLinkGlueScenario implements AutoCloseable {
             }
         }
 
+        /**
+         * Returns whether the client's own text route takes typed text, so that a dialog without a text input control of its own lets the
+         * input method compose text and hands the composition to the procedure.
+         *
+         * @return {@code true} if the client's text route takes typed text, {@code false} otherwise
+         */
         @Override
         public boolean isTakingText() {
             return false;
@@ -139,12 +160,13 @@ public final class BeaconLinkGlueScenario implements AutoCloseable {
      * @param locale        the text locale, for example {@code koKR}
      * @param width         the frame width in pixels
      * @param height        the frame height in pixels
-     * @param qualityPrefix the glue's asset set ({@link org.fogofwarlabs.sc4j.scr.client.glue.GlueCanvas#SD_PREFIX}, ...)
+     * @param qualityPrefix the glue's asset set ({@link GlueCanvas#SD_PREFIX}, ...)
      * @param community     the community part of the Beacon.Link session
      * @return the created {@link BeaconLinkGlueScenario} instance
      * @throws IOException if an installed asset cannot be read
      */
-    public static @NotNull BeaconLinkGlueScenario open(@NotNull Path root, @NotNull String locale, int width, int height, @NotNull String qualityPrefix,
+    public static @NotNull BeaconLinkGlueScenario open(@NotNull Path root, @NotNull String locale,
+                                                       int width, int height, @NotNull String qualityPrefix,
                                                        @NotNull CommunitySession community) throws IOException {
         return open(root, locale, width, height, qualityPrefix, community, List.of());
     }
@@ -156,13 +178,14 @@ public final class BeaconLinkGlueScenario implements AutoCloseable {
      * @param locale        the text locale, for example {@code koKR}
      * @param width         the frame width in pixels
      * @param height        the frame height in pixels
-     * @param qualityPrefix the glue's asset set ({@link org.fogofwarlabs.sc4j.scr.client.glue.GlueCanvas#SD_PREFIX}, ...)
+     * @param qualityPrefix the glue's asset set ({@link GlueCanvas#SD_PREFIX}, ...)
      * @param community     the community part of the Beacon.Link session
      * @param rooms         the rooms every search finds; those with a join refusal are another version's
      * @return the created {@link BeaconLinkGlueScenario} instance
      * @throws IOException if an installed asset cannot be read
      */
-    public static @NotNull BeaconLinkGlueScenario open(@NotNull Path root, @NotNull String locale, int width, int height, @NotNull String qualityPrefix,
+    public static @NotNull BeaconLinkGlueScenario open(@NotNull Path root, @NotNull String locale,
+                                                       int width, int height, @NotNull String qualityPrefix,
                                                        @NotNull CommunitySession community, @NotNull List<@NotNull FoundRoom<LinkParticipant>> rooms) throws IOException {
         return open(root, locale, width, height, qualityPrefix, community, rooms, ACCOUNT_NAME);
     }
@@ -175,14 +198,15 @@ public final class BeaconLinkGlueScenario implements AutoCloseable {
      * @param locale        the text locale, for example {@code koKR}
      * @param width         the frame width in pixels
      * @param height        the frame height in pixels
-     * @param qualityPrefix the glue's asset set ({@link org.fogofwarlabs.sc4j.scr.client.glue.GlueCanvas#SD_PREFIX}, ...)
+     * @param qualityPrefix the glue's asset set ({@link GlueCanvas#SD_PREFIX}, ...)
      * @param community     the community part of the Beacon.Link session
      * @param rooms         the rooms every search finds; those with a join refusal are another version's
      * @param accountName   the name of the run's account, or {@code null} for a run without an account (a guest)
      * @return the created {@link BeaconLinkGlueScenario} instance
      * @throws IOException if an installed asset cannot be read
      */
-    public static @NotNull BeaconLinkGlueScenario open(@NotNull Path root, @NotNull String locale, int width, int height, @NotNull String qualityPrefix,
+    public static @NotNull BeaconLinkGlueScenario open(@NotNull Path root, @NotNull String locale,
+                                                       int width, int height, @NotNull String qualityPrefix,
                                                        @NotNull CommunitySession community, @NotNull List<@NotNull FoundRoom<LinkParticipant>> rooms,
                                                        @Nullable String accountName) throws IOException {
         return open(root, locale, width, height, qualityPrefix, community, rooms, accountName, UNKNOWN_RELEASE);
@@ -196,7 +220,7 @@ public final class BeaconLinkGlueScenario implements AutoCloseable {
      * @param locale        the text locale, for example {@code koKR}
      * @param width         the frame width in pixels
      * @param height        the frame height in pixels
-     * @param qualityPrefix the glue's asset set ({@link org.fogofwarlabs.sc4j.scr.client.glue.GlueCanvas#SD_PREFIX}, ...)
+     * @param qualityPrefix the glue's asset set ({@link GlueCanvas#SD_PREFIX}, ...)
      * @param community     the community part of the Beacon.Link session
      * @param rooms         the rooms every search finds; those with a join refusal are another version's
      * @param accountName   the name of the run's account, or {@code null} for a run without an account (a guest)
@@ -204,7 +228,8 @@ public final class BeaconLinkGlueScenario implements AutoCloseable {
      * @return the created {@link BeaconLinkGlueScenario} instance
      * @throws IOException if an installed asset cannot be read
      */
-    public static @NotNull BeaconLinkGlueScenario open(@NotNull Path root, @NotNull String locale, int width, int height, @NotNull String qualityPrefix,
+    public static @NotNull BeaconLinkGlueScenario open(@NotNull Path root, @NotNull String locale,
+                                                       int width, int height, @NotNull String qualityPrefix,
                                                        @NotNull CommunitySession community, @NotNull List<@NotNull FoundRoom<LinkParticipant>> rooms,
                                                        @Nullable String accountName, @NotNull ReleaseStatus releaseStatus) throws IOException {
         ClientPlatform platform = new LwjglPlatform(VideoDecoder.NONE);
@@ -214,8 +239,11 @@ public final class BeaconLinkGlueScenario implements AutoCloseable {
             HostWindow window = host.createWindow(WindowSettings.builder(BeaconLinkGlueScenario.class.getSimpleName(), WINDOW_WIDTH, WINDOW_HEIGHT)
                                                                 .build());
 
-            return new BeaconLinkGlueScenario(platform, host, window.getGraphicsDevice(), root, locale, width, height, qualityPrefix, community,
-                                              rooms, accountName, releaseStatus);
+            return new BeaconLinkGlueScenario(platform, host, window.getGraphicsDevice(),
+                                              root, locale,
+                                              width, height, qualityPrefix,
+                                              community, rooms,
+                                              accountName, releaseStatus);
         } catch (IOException | RuntimeException exception) {
             host.close();
 
@@ -229,18 +257,21 @@ public final class BeaconLinkGlueScenario implements AutoCloseable {
 
     private final @NotNull Texture colorTexture;
     private final @NotNull RenderTarget target;
+
     private final @NotNull RecordingBeaconLink beaconLink;
     private final @NotNull ScrInstallation installation;
     private final @NotNull AudioMixer mixer;
     private final @NotNull ClientContext client;
     private final @NotNull DirectGlueScreenSwitch screenSwitch;
     private final @NotNull GlueInterface glue;
+
     private long time;
     private @Nullable InputEvent pendingInput;
 
     private BeaconLinkGlueScenario(@NotNull ClientPlatform platform, @NotNull ClientHost host, @NotNull GraphicsDevice device,
-                                   @NotNull Path root, @NotNull String locale, int width, int height,
-                                   @NotNull String qualityPrefix, @NotNull CommunitySession community, @NotNull List<@NotNull FoundRoom<LinkParticipant>> rooms,
+                                   @NotNull Path root, @NotNull String locale,
+                                   int width, int height, @NotNull String qualityPrefix,
+                                   @NotNull CommunitySession community, @NotNull List<@NotNull FoundRoom<LinkParticipant>> rooms,
                                    @Nullable String accountName, @NotNull ReleaseStatus releaseStatus) throws IOException {
         this.host   = host;
         this.width  = width;
@@ -255,18 +286,16 @@ public final class BeaconLinkGlueScenario implements AutoCloseable {
         InstallLayout layout = ClientLaunchScenario.createLayout(root);
         GlueFolders folders = new GlueFolders(layout.getCharacterDirectory(), layout.getMapDirectory(), layout.getReplayDirectory(),
                                               layout.getSaveDirectory(), layout.getRecentMapsFile());
+
         this.installation = ScrInstallation.open(ExternalInput.INSTALLATION.getPath());
         this.mixer        = new AudioMixer(new SilentAudioDevice(System::nanoTime));
 
         try {
             this.client = ClientContext.open(platform, device,
-                                             layout,
-                                             this.installation,
-                                             locale,
+                                             layout, this.installation, locale,
                                              new UiLayerStack(), () -> null,
                                              FixedVolume.createFullAudio(this.mixer, platform.getSoundDecoder()),
-                                             new BeaconLinkAccess(this.beaconLink),
-                                             ScrTextPresenter.UNCHANGED,
+                                             new BeaconLinkAccess(this.beaconLink), ScrTextPresenter.UNCHANGED,
                                              releaseStatus);
         } catch (IOException | RuntimeException exception) {
             this.mixer.close();
@@ -306,6 +335,42 @@ public final class BeaconLinkGlueScenario implements AutoCloseable {
         this.glue.setQualityPrefix(qualityPrefix);
         this.glue.setTarget(this.target);
     }
+
+    /**
+     * @return the recorded Beacon.Link of the client, whose sessions report its failure
+     */
+    public @NotNull RecordingBeaconLink getBeaconLink() {
+        return this.beaconLink;
+    }
+
+    /**
+     * @return the client's resources, which name the run's player
+     */
+    public @NotNull ClientContext getClient() {
+        return this.client;
+    }
+
+    /**
+     * @return {@code true} if a popup is open over the screen, {@code false} otherwise
+     */
+    public boolean isPopupOpen() {
+        return this.glue.isPopupOpen();
+    }
+
+    /**
+     * @return the dialogs of the open popups, the one over the screen first
+     */
+    public @NotNull List<ScrDialog> getPopupDialogs() {
+        return this.glue.getPopupLayers();
+    }
+
+    /**
+     * @return the dialog of the shown screen, under its popups
+     */
+    public @NotNull ScrDialog getScreenDialog() {
+        return (ScrDialog) this.client.getLayers().getLayers().getLast();
+    }
+
 
     /**
      * Shows a screen and draws it until it settled.
@@ -465,40 +530,6 @@ public final class BeaconLinkGlueScenario implements AutoCloseable {
         return pending;
     }
 
-    /**
-     * @return the recorded Beacon.Link of the client, whose sessions report its failure
-     */
-    public @NotNull RecordingBeaconLink getBeaconLink() {
-        return this.beaconLink;
-    }
-
-    /**
-     * @return the client's resources, which name the run's player
-     */
-    public @NotNull ClientContext getClient() {
-        return this.client;
-    }
-
-    /**
-     * @return {@code true} if a popup is open over the screen, {@code false} otherwise
-     */
-    public boolean isPopupOpen() {
-        return this.glue.isPopupOpen();
-    }
-
-    /**
-     * @return the dialogs of the open popups, the one over the screen first
-     */
-    public @NotNull List<ScrDialog> getPopupDialogs() {
-        return this.glue.getPopupLayers();
-    }
-
-    /**
-     * @return the dialog of the shown screen, under its popups
-     */
-    public @NotNull ScrDialog getScreenDialog() {
-        return (ScrDialog) this.client.getLayers().getLayers().getLast();
-    }
 
     /**
      * Closes the glue, the client resources, the audio mixer, the installation, the render target and the host.

@@ -261,9 +261,9 @@ public final class UnitSounds implements SoundEffects {
     public void playAt(int soundId, @NotNull Sprite source, int positionX, int positionY) {
         GameMap map = this.game.getMap();
 
-        if (soundId == SILENT_SOUND
-            || (positionX & WORD_MASK) >= map.getWidth() * TerrainTileset.TILE_SIZE
-            || (positionY & WORD_MASK) >= map.getHeight() * TerrainTileset.TILE_SIZE) {
+        if (soundId == SILENT_SOUND ||
+            (positionX & WORD_MASK) >= map.getWidth() * TerrainTileset.TILE_SIZE ||
+            (positionY & WORD_MASK) >= map.getHeight() * TerrainTileset.TILE_SIZE) {
             return;
         }
 

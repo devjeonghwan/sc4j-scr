@@ -556,11 +556,11 @@ final class MapUnitLoaderTest {
         }
 
         for (int tileIndex = 0; tileIndex < map.getTileCount(); tileIndex++) {
-            areaInput.putShort((short) map.getTileIdentifier(tileIndex));
+            areaInput.putShort((short) map.getTileId(tileIndex));
         }
 
         for (int tileIndex = 0; tileIndex < map.getTileCount(); tileIndex++) {
-            areaInput.putShort((short) map.getOverlayTileIdentifier(tileIndex));
+            areaInput.putShort((short) map.getOverlayTileId(tileIndex));
         }
 
         Files.write(snapshotPath.resolveSibling("native-resource-area-input.bin"), areaInput.array());
@@ -642,7 +642,6 @@ final class MapUnitLoaderTest {
         movementSearch.initializeMovementContext(false, 0);
 
         GameFrame frame = new GameFrame(phaseContext, new UnitMovement.Context(0, 0), projectileContext, game.getSpriteSystem(), visibility);
-
         Simulation simulation = new Simulation(game.getEngineGame());
 
         game.setFrame(frame);

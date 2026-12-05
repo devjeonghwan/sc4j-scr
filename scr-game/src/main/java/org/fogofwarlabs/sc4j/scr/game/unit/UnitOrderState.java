@@ -20,7 +20,7 @@ public final class UnitOrderState {
      */
     public static final @NotNull ColumnKey<IntColumn> ORDER_SIGNAL_COLUMN = ColumnKey.ofInt("orderSignal", 0, ColumnReset.KEEP);
     /**
-     * The {@code orders.dat} identifier BYTE of the primary order ({@link Unit#getPrimaryOrder()}).
+     * The {@code orders.dat} ID BYTE of the primary order ({@link Unit#getPrimaryOrder()}).
      */
     public static final @NotNull ColumnKey<IntColumn> PRIMARY_ORDER_COLUMN = ColumnKey.ofInt("primaryOrder", 0, ColumnReset.KEEP);
     /**
@@ -44,7 +44,7 @@ public final class UnitOrderState {
      */
     public static final @NotNull ColumnKey<IntColumn> PRIMARY_ORDER_COUNTDOWN_COLUMN = ColumnKey.ofInt("primaryOrderCountdown", 0, ColumnReset.KEEP);
     /**
-     * The {@code orders.dat} identifier BYTE of the secondary order ({@link Unit#getSecondaryOrder()}).
+     * The {@code orders.dat} ID BYTE of the secondary order ({@link Unit#getSecondaryOrder()}).
      */
     public static final @NotNull ColumnKey<IntColumn> SECONDARY_ORDER_COLUMN = ColumnKey.ofInt("secondaryOrder", 0, ColumnReset.KEEP);
     /**
@@ -54,7 +54,8 @@ public final class UnitOrderState {
     /**
      * The secondary-order position DWORD ({@link Unit#getSecondaryOrderPosition()}).
      */
-    public static final @NotNull ColumnKey<IntColumn> SECONDARY_ORDER_POSITION_COLUMN = ColumnKey.ofInt("secondaryOrderPosition", 0, ColumnReset.KEEP);
+    public static final @NotNull ColumnKey<IntColumn> SECONDARY_ORDER_POSITION_COLUMN = ColumnKey.ofInt("secondaryOrderPosition", 0,
+                                                                                                        ColumnReset.KEEP);
     /**
      * The four classic event bytes as a DWORD ({@link Unit#getClassicEventBytes()}).
      */

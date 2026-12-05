@@ -185,7 +185,7 @@ public final class UnitProduction {
      */
     private boolean enqueue(@NotNull ActionRequest request, @NotNull Unit producer, int unitType) {
         org.fogofwarlabs.sc4j.engine.game.Game engineGame = this.game.getEngineGame();
-        UnitType type = UnitTypeIdentifierUtils.findUnitType(engineGame.getContent().getDefinition().getTypes(UnitType.KIND), unitType);
+        UnitType type = UnitTypeIdUtils.findUnitType(engineGame.getContent().getDefinition().getTypes(UnitType.KIND), unitType);
 
         return type != null && engineGame.getPlayerActions().train(request, producer, type).isAllowed();
     }

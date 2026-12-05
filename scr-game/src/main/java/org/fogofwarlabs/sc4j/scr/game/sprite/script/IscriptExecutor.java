@@ -4,7 +4,6 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationServices;
 import org.fogofwarlabs.sc4j.engine.animation.system.InstructionBudgetExhaustedException;
 import org.fogofwarlabs.sc4j.engine.animation.system.VisualState;
-import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMovementFlags;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.data.format.image.GrpFile;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
@@ -14,6 +13,7 @@ import org.fogofwarlabs.sc4j.scr.data.type.constant.SpriteIds;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrSimulationPlugins;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameExecutionScope;
 import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMotionUtils;
+import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMovementFlags;
 import org.fogofwarlabs.sc4j.scr.game.presentation.UnitSounds;
 import org.fogofwarlabs.sc4j.scr.game.sprite.*;
 import org.fogofwarlabs.sc4j.scr.game.sprite.script.instruction.ScrImageTarget;
@@ -193,7 +193,7 @@ public final class IscriptExecutor {
      */
     private static final int PLACEMENT_BOX_CENTER_DIVISOR = 2;
     /**
-     * The ordinary image drawing-function identifier.
+     * The ordinary image drawing-function ID.
      */
     private static final int ORDINARY_IMAGE_MODIFIER = 0;
     /**
@@ -286,7 +286,7 @@ public final class IscriptExecutor {
     private static final int EXPLORED_SPRITE_LIMIT = 481;
 
     /**
-     * The iscript identifier of the building warp texture.
+     * The iscript ID of the building warp texture.
      */
     private static final int WARP_TEXTURE_SCRIPT = 193;
     /**
@@ -512,8 +512,7 @@ public final class IscriptExecutor {
      * @return {@code true} if the image is still alive, {@code false} otherwise
      * @throws IllegalStateException         if an instruction cannot be decoded or run, or an ended image has no owning pool
      * @throws NullPointerException          if the world was built without game data
-     * @throws UnsupportedOperationException if an image creation opcode needs a bounded invocation, the opcode is {@code uflunstable} or player
-     *                                       upgrades are missing
+     * @throws UnsupportedOperationException if an image creation opcode needs a bounded invocation, the opcode is {@code uflunstable} or player upgrades are missing
      */
     public boolean execute(@NotNull SpriteImage image, @NotNull Sprite sprite, @Nullable Unit unit) {
         return this.execute(null, image, sprite, unit);
@@ -532,11 +531,9 @@ public final class IscriptExecutor {
      * @param sprite  the sprite the image belongs to
      * @param unit    the unit context, or {@code null}
      * @return {@code true} if the image is still alive, {@code false} otherwise
-     * @throws IllegalStateException         if {@code preview} runs out of instructions, an instruction cannot be decoded or run, or an ended
-     *                                       image has no owning pool
+     * @throws IllegalStateException         if {@code preview} runs out of instructions, an instruction cannot be decoded or run, or an ended image has no owning pool
      * @throws NullPointerException          if the world was built without game data
-     * @throws UnsupportedOperationException if an opcode is not supported in this invocation, the opcode is {@code uflunstable} or player
-     *                                       upgrades are missing
+     * @throws UnsupportedOperationException if an opcode is not supported in this invocation, the opcode is {@code uflunstable} or player upgrades are missing
      */
     private boolean execute(@Nullable IscriptExecution preview, @NotNull SpriteImage image, @NotNull Sprite sprite, @Nullable Unit unit) {
         VisualState visualState = image.getPool().getVisualState();
@@ -702,7 +699,7 @@ public final class IscriptExecutor {
                     if ((modifierData & BYTE_MASK) < WARP_FLASH_LAST_DATA) {
                         image.setModifierData1(image.getModifierData1() + 1);
                     } else {
-                        this.runAnimation(preview, image, sprite, unit, image.getScriptIdentifier(), ANIMATION_DEATH);
+                        this.runAnimation(preview, image, sprite, unit, image.getScriptId(), ANIMATION_DEATH);
 
                         if (unit != null) {
                             unit.setOrderSignal(unit.getOrderSignal() | Unit.ORDER_SIGNAL_ACTION_DONE);
@@ -779,7 +776,7 @@ public final class IscriptExecutor {
                                     @Nullable SpriteImage image) {
         while (image != null) {
             if (force != 0 || (byte) sprite.getFlags() >= 0) {
-                this.runAnimation(preview, image, sprite, unit, image.getScriptIdentifier(), animationType);
+                this.runAnimation(preview, image, sprite, unit, image.getScriptId(), animationType);
             }
 
             int imageIndex = sprite.getImages().indexOf(image);
@@ -920,8 +917,7 @@ public final class IscriptExecutor {
      * secondary sprite effect pool) and retires those that became visible.
      *
      * @param instructionLimit the shared per-sprite instruction limit
-     * @throws UnsupportedOperationException if the execution scope is missing or inactive, the secondary sprite effect pool is not initialized, or a
-     *                                       retired fog sprite references an unrepresented row
+     * @throws UnsupportedOperationException if the execution scope is missing or inactive, the secondary sprite effect pool is not initialized, or a retired fog sprite references an unrepresented row
      * @throws NullPointerException          if the world was built without game data
      * @throws IllegalStateException         if a fog sprite that became visible cannot be retired from established image and sprite pools
      */
@@ -1253,7 +1249,7 @@ public final class IscriptExecutor {
     }
 
     /**
-     * Runs the Init animation of the building warp texture script on the unit's main image, then restores the image's own script identifier, sets the
+     * Runs the Init animation of the building warp texture script on the unit's main image, then restores the image's own script ID, sets the
      * warp texture draw function and runs the image's script once.
      *
      * @param unit             the warping building
@@ -1275,9 +1271,9 @@ public final class IscriptExecutor {
         IscriptExecution preview = this.acquireExecution(instructionLimit);
 
         try {
-            image.setScriptIdentifier(WARP_TEXTURE_SCRIPT);
+            image.setScriptId(WARP_TEXTURE_SCRIPT);
             this.runAnimation(preview, image, sprite, unit, WARP_TEXTURE_SCRIPT, ANIMATION_INIT);
-            image.setScriptIdentifier(this.game.requireGameData().getImageTypes().getIscript(image.getImageTypeId()));
+            image.setScriptId(this.game.requireGameData().getImageTypes().getIscript(image.getImageTypeId()));
             image.setModifier(SpriteImage.MODIFIER_WARP_TEXTURE);
             image.setFlags(image.getFlags() | SpriteImage.FLAG_REDRAW);
             this.execute(preview, image, sprite, unit);
@@ -1409,7 +1405,7 @@ public final class IscriptExecutor {
         IscriptExecution preview = this.acquireExecution(instructionLimit);
 
         try {
-            this.runAnimation(preview, image, sprite, unit, image.getScriptIdentifier(), ANIMATION_INIT);
+            this.runAnimation(preview, image, sprite, unit, image.getScriptId(), ANIMATION_INIT);
         } finally {
             this.releaseExecution();
         }
@@ -1435,7 +1431,7 @@ public final class IscriptExecutor {
      *
      * @param image            the inspected image
      * @param sprite           the image's sprite
-     * @param scriptIdentifier the iscript identifier
+     * @param scriptId the iscript ID
      * @param animationType    the requested animation, truncated to an unsigned byte
      * @param instructionLimit the maximum instructions in this invocation
      * @return {@code true} if ignored or still alive, {@code false} otherwise
@@ -1445,7 +1441,7 @@ public final class IscriptExecutor {
      */
     public boolean runImagePreviewAnimation(@NotNull SpriteImage image,
                                             @NotNull Sprite sprite,
-                                            int scriptIdentifier,
+                                            int scriptId,
                                             int animationType,
                                             int instructionLimit) {
         checkInstructionLimit(instructionLimit);
@@ -1453,7 +1449,7 @@ public final class IscriptExecutor {
         IscriptExecution preview = this.acquireExecution(instructionLimit);
 
         try {
-            return this.runAnimation(preview, image, sprite, null, scriptIdentifier, animationType);
+            return this.runAnimation(preview, image, sprite, null, scriptId, animationType);
         } finally {
             this.releaseExecution();
         }
@@ -1468,12 +1464,12 @@ public final class IscriptExecutor {
      * @param image            the image
      * @param sprite           the sprite the image belongs to
      * @param unit             the unit context, or {@code null} for unit-free animations
-     * @param scriptIdentifier the iscript identifier
+     * @param scriptId the iscript ID
      * @param animationType    the animation type
      * @return {@code true} if ignored or still alive, {@code false} otherwise
      */
-    public boolean runAnimation(@NotNull SpriteImage image, @NotNull Sprite sprite, @Nullable Unit unit, int scriptIdentifier, int animationType) {
-        return this.runAnimation(null, image, sprite, unit, scriptIdentifier, animationType);
+    public boolean runAnimation(@NotNull SpriteImage image, @NotNull Sprite sprite, @Nullable Unit unit, int scriptId, int animationType) {
+        return this.runAnimation(null, image, sprite, unit, scriptId, animationType);
     }
 
     /**
@@ -1483,7 +1479,7 @@ public final class IscriptExecutor {
      * @param image            the image
      * @param sprite           the sprite the image belongs to
      * @param unit             the unit context, or {@code null}
-     * @param scriptIdentifier the iscript identifier
+     * @param scriptId the iscript ID
      * @param animationType    the animation type
      * @return {@code true} if ignored or still alive, {@code false} otherwise
      * @throws NullPointerException  if the world was built without game data
@@ -1493,7 +1489,7 @@ public final class IscriptExecutor {
                                  @NotNull SpriteImage image,
                                  @NotNull Sprite sprite,
                                  @Nullable Unit unit,
-                                 int scriptIdentifier, int animationType) {
+                                 int scriptId, int animationType) {
         animationType &= BYTE_MASK;
 
         int currentAnimation = image.getAnimationType();
@@ -1514,9 +1510,9 @@ public final class IscriptExecutor {
         int animationOffset;
 
         try {
-            animationOffset = gameData.getIscript().getAnimationOffset(scriptIdentifier, animationType);
+            animationOffset = gameData.getIscript().getAnimationOffset(scriptId, animationType);
         } catch (IOException exception) {
-            throw Exceptions.newIllegalStateException(exception, "Failed to resolve iscript {0} animation {1}", scriptIdentifier, animationType);
+            throw Exceptions.newIllegalStateException(exception, "Failed to resolve iscript {0} animation {1}", scriptId, animationType);
         }
 
         // Start the animation of the requested script at its offset with a cleared return address and wait.
@@ -1595,7 +1591,7 @@ public final class IscriptExecutor {
         preview.enterCreation();
 
         try {
-            this.runAnimation(preview, image, sprite, unit, image.getScriptIdentifier(), ANIMATION_INIT);
+            this.runAnimation(preview, image, sprite, unit, image.getScriptId(), ANIMATION_INIT);
         } finally {
             preview.leaveCreation();
         }
@@ -1735,7 +1731,7 @@ public final class IscriptExecutor {
         }
 
         image.setGraphics(this.getGrpFile(image));
-        image.setScriptIdentifier(imageTypes.getIscript(imageType));
+        image.setScriptId(imageTypes.getIscript(imageType));
     }
 
     /**

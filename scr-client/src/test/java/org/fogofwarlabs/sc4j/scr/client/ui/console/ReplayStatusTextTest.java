@@ -106,15 +106,15 @@ final class ReplayStatusTextTest {
      */
     private static final int PANEL_CHILD_COUNT = 15;
     /**
-     * The identifier of the first button node.
+     * The ID of the first button node.
      */
     private static final int FIRST_BUTTON = 1;
     /**
-     * The identifier of the last button node.
+     * The ID of the last button node.
      */
     private static final int LAST_BUTTON = 9;
     /**
-     * The identifier of the first label node.
+     * The ID of the first label node.
      */
     private static final int FIRST_LABEL_NODE = 10;
     /**
@@ -216,7 +216,6 @@ final class ReplayStatusTextTest {
         return end;
     }
 
-
     @Test
     void matches_native_replay_label_cases() throws Exception {
         this.compareLabels(false);
@@ -238,7 +237,8 @@ final class ReplayStatusTextTest {
         byte[] bytes = wholeDisplay ? GameTestResources.readNativeCapture(ConsoleTestResources.CAPTURE_REPLAY_DISPLAY, DISPLAY_CAPTURE_HASH)
                                     : GameTestResources.readNativeCapture(ConsoleTestResources.CAPTURE_REPLAY_LABEL, LABEL_CAPTURE_HASH);
         ByteBuffer records = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN);
-        String[] strings = {"Replay", "Time: %s", "Seeking: %s", "Speed", "Slowest", "Slower", "Slow", "Normal", "Fast", "Faster", "Fastest",
+        String[] strings = {"Replay", "Time: %s", "Seeking: %s",
+                            "Speed", "Slowest", "Slower", "Slow", "Normal", "Fast", "Faster", "Fastest",
                             "Paused"};
         byte[][] localized = Arrays.stream(strings).map(value -> value.getBytes(StandardCharsets.ISO_8859_1)).toArray(byte[][]::new);
 
@@ -311,8 +311,7 @@ final class ReplayStatusTextTest {
                     displayState.initializeReplayDisplay(new int[]{inputs[PAUSED_INPUT], 0, 0, 0, 0, inputs[SPEED_SETTING_INPUT],
                                                                    inputs[REPLAY_SPEED_INPUT], 0, inputs[PAUSE_MESSAGE_INPUT]},
                                                          new int[REPLAY_VISIBILITY_COUNTER_COUNT]);
-                    displayState.finishReplayDisplayPanelFrame(inputs[FRAME_INPUT], inputs[TOTAL_FRAMES_INPUT],
-                                                               inputs[TARGET_FRAME_INPUT],
+                    displayState.finishReplayDisplayPanelFrame(inputs[FRAME_INPUT], inputs[TOTAL_FRAMES_INPUT], inputs[TARGET_FRAME_INPUT],
                                                                inputs[FRAME_PERIOD_INPUT]);
                 } else {
                     panel.refreshReplayLabels(inputs[FRAME_INPUT], inputs[TOTAL_FRAMES_INPUT], inputs[TARGET_FRAME_INPUT],

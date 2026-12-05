@@ -70,8 +70,7 @@ public final class ScrReplayPlayback implements GamePlayback {
     }
 
     /**
-     * @return the tick the recording ended at, the first tick it did not record, or {@link ReplayEnd#UNKNOWN_TICK} if the playback's own start
-     *         decides its end ({@link #createStart})
+     * @return the tick the recording ended at, the first tick it did not record, or {@link ReplayEnd#UNKNOWN_TICK} if the playback's own start decides its end ({@link #createStart})
      * @implSpec {@link ReplayEnd#UNKNOWN_TICK}: the session decides the end ({@link ReplaySession#isReached}).
      */
     @Override

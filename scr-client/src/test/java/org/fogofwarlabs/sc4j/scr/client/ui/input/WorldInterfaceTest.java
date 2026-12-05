@@ -95,15 +95,18 @@ final class WorldInterfaceTest {
     private static final int TARGET_BUTTON_SET = 229;
     private static final @NotNull Hotkey ATTACK_HOTKEY = Hotkey.of(Key.A);
     private static final @NotNull Hotkey ESCAPE_HOTKEY = Hotkey.of(Key.ESCAPE);
+
     private static final int PLACEMENT_SEARCH_RADIUS = 8;
     private static final int DEPOT_CENTER_OFFSET_X = 48;
     private static final int CLICK_TILE_OFFSET = 5;
     private static final int BUILDING_ERROR_TEXT = 856;
     private static final int MESSAGE_DURATION_MILLISECONDS = 4000;
+
     /**
      * The scene time the world interface reads, frozen.
      */
     private static final long CLOCK_TIME = 60_000L;
+
     private static final int WORKER_BUTTON_SET = 7;
     private static final int BYTE_MASK = 0xFF;
     private static final int WORD_MASK = 0xFFFF;
@@ -111,6 +114,7 @@ final class WorldInterfaceTest {
     private static final int PLACEMENT_HALF_DIVISOR = 2;
     private static final int SUPPLY_DEPOT_TYPE = 109;
     private static final byte PLACE_BUILDING_ORDER = 0x1e;
+
     /**
      * The packed alliances and the shared vision mask the alliance dialog sends: allied with player 2, vision shared with players 2 and 3.
      */
@@ -163,7 +167,6 @@ final class WorldInterfaceTest {
             return !this.overMap;
         }
     }
-
 
     private static @NotNull ClientSession startAtInteractionFrame() throws IOException {
         return ClientReplayScenario.start(GameTestResources.REPLAY_TVT_BAEKDUDAEGAN, INTERACTION_FRAME);
@@ -292,6 +295,7 @@ final class WorldInterfaceTest {
                                   "the engine target of the press is the picked unit");
 
             world.handlePointerMove(commandCenter.getPositionX(), commandCenter.getPositionY(), CURSOR_SCREEN_X, -1);
+
             Assertions.assertSame(commandCenter, world.getHoveredUnit());
             Assertions.assertSame(CursorContext.HOVER_FRIEND, world.getCursor());
             Assertions.assertEquals(CURSOR_SCREEN_X, world.getCursorScreenX());
@@ -307,13 +311,13 @@ final class WorldInterfaceTest {
                                   "the minimap shows the arrow while nothing targets");
 
             world.handleLeftPress(commandCenter.getPositionX(), commandCenter.getPositionY(), false);
+
             Assertions.assertTrue(world.isDragSelecting());
             Assertions.assertSame(ScrCursorUtils.DRAG, world.getCursor());
             Assertions.assertEquals(CommandInput.Result.COMMAND, world.handleLeftRelease(commandCenter.getPositionX(), commandCenter.getPositionY(),
                                                                                          false, false, false,
                                                                                          false,
-                                                                                         0, 0,
-                                                                                         SELECTION_VIEW_EXTENT, SELECTION_VIEW_EXTENT));
+                                                                                         0, 0, SELECTION_VIEW_EXTENT, SELECTION_VIEW_EXTENT));
             Assertions.assertFalse(world.isDragSelecting());
 
             RecordingCommandSink.Command select = submitted.getLast();
@@ -326,8 +330,11 @@ final class WorldInterfaceTest {
             Unit enemy = ClientReplayScenario.findCompletedUnits(game, 1, COMMAND_CENTER).getFirst();
 
             world.handlePointerMove(enemy.getPositionX(), enemy.getPositionY(), 0, -1);
+
             Assertions.assertSame(CursorContext.HOVER_ENEMY, world.getCursor());
+
             world.handleLeftPress(enemy.getPositionX(), enemy.getPositionY(), false);
+
             Assertions.assertEquals(CommandInput.Result.COMMAND,
                                     world.handleLeftRelease(enemy.getPositionX(), enemy.getPositionY(), false, false, false, false, 0, 0, 1, 1));
             Assertions.assertTrue(console.isLocalSelection(), "another player's unit is shown as a local selection");
@@ -363,14 +370,17 @@ final class WorldInterfaceTest {
 
             world.handleLeftPress(enemy.getPositionX(), enemy.getPositionY(), false);
             world.handleLeftRelease(enemy.getPositionX(), enemy.getPositionY(), false, false, false, false, 0, 0, 1, 1);
+
             Assertions.assertSame(enemy, world.getSelectedUnit(0));
 
             int commands = submitted.size();
 
             world.handleLeftPress(commandCenter.getPositionX(), commandCenter.getPositionY(), false);
+
             Assertions.assertTrue(world.isDragSelecting());
 
             world.cancelDragSelection();
+
             Assertions.assertFalse(world.isDragSelecting(), "the cancel closes the box");
             Assertions.assertNotSame(ScrCursorUtils.DRAG, world.getCursor());
             Assertions.assertEquals(CommandInput.Result.IGNORED,
@@ -406,9 +416,13 @@ final class WorldInterfaceTest {
             Assertions.assertEquals(ENEMY_MARKER, world.getMarkerRelation(0));
             Assertions.assertEquals(-1, world.getMarkerOrder(0));
             Assertions.assertSame(enemy, world.getFlashedUnit());
+
             world.expireMarkers(game.getCurrentFrame() + WorldInterface.FLASH_TIMER, MARKER_DISPLAY_FRAMES);
+
             Assertions.assertEquals(1, world.getMarkerCount(), "a flash lasts until its timer has run down");
+
             world.expireMarkers(game.getCurrentFrame() + WorldInterface.FLASH_TIMER + 1, MARKER_DISPLAY_FRAMES);
+
             Assertions.assertEquals(0, world.getMarkerCount());
 
             Assertions.assertEquals(CommandInput.Result.INTERFACE, world.getCommandInput().pressSlot(ATTACK_BUTTON_SLOT, false));
@@ -421,6 +435,7 @@ final class WorldInterfaceTest {
             }
 
             world.handlePointerMove(groundX, GROUND_SEARCH_POSITION, 0, -1);
+
             Assertions.assertSame(CursorContext.TARGET, world.getCursor());
             Assertions.assertEquals(CommandInput.Result.COMMAND, world.handleLeftPress(groundX, GROUND_SEARCH_POSITION, false));
             Assertions.assertEquals(TARGETED_ORDER_OPCODE, submitted.getLast().getOpcode());
@@ -436,8 +451,10 @@ final class WorldInterfaceTest {
             Assertions.assertEquals(CommandInput.Result.INTERFACE, input.pressSlot(buttons.findSlot(ATTACK_HOTKEY), false, true),
                                     "A starts attack targeting");
             Assertions.assertTrue(console.getMode().getUnitTargetOrder() >= 0);
+
             console.update(1, CommandCard.Perspective.PLAYER, true, GAME_SPEED_SETTING, REPLAY_SPEED);
             buttons.update(text, null);
+
             Assertions.assertEquals(TARGET_BUTTON_SET, console.getCommandCard().getDisplayedSet());
             Assertions.assertEquals(CommandInput.Result.INTERFACE, input.pressSlot(buttons.findSlot(ESCAPE_HOTKEY), false, true),
                                     "Escape cancels targeting");
@@ -447,7 +464,9 @@ final class WorldInterfaceTest {
 
             console.getSelection().set(1, worker);
             console.getMode().startPlacement(ButtonAction.TERRAN_BUILD, SUPPLY_DEPOT_TYPE, worker);
+
             Assertions.assertEquals(SUPPLY_DEPOT_TYPE, world.getPlacementType());
+
             // The hovered tile is the footprint's top-left tile: (viewX >> 5) + (cameraX >> 5).
             int validX = -1;
             int validY = -1;
@@ -474,15 +493,15 @@ final class WorldInterfaceTest {
             }
 
             Assertions.assertTrue(validX >= 0 && blockedX >= 0, "a valid and a blocked Supply Depot site near the worker");
+
             world.setView(0, 0, PLACEMENT_VIEW_EXTENT, PLACEMENT_VIEW_EXTENT);
+
             Assertions.assertEquals(CommandInput.Result.INTERFACE,
                                     world.handleLeftPress(blockedX * TerrainTileset.TILE_SIZE + CLICK_TILE_OFFSET,
                                                           blockedY * TerrainTileset.TILE_SIZE + CLICK_TILE_OFFSET, false),
                                     "an invalid site keeps placement mode");
             Assertions.assertEquals(SUPPLY_DEPOT_TYPE, world.getPlacementType());
-            Assertions.assertEquals(BUILDING_ERROR_TEXT,
-                                    world.getMessageId(CLOCK_TIME, MESSAGE_DURATION_MILLISECONDS),
-                                    "You can't build there.");
+            Assertions.assertEquals(BUILDING_ERROR_TEXT, world.getMessageId(CLOCK_TIME, MESSAGE_DURATION_MILLISECONDS), "You can't build there.");
             Assertions.assertEquals(CommandInput.Result.COMMAND,
                                     world.handleLeftPress(validX * TerrainTileset.TILE_SIZE + CLICK_TILE_OFFSET,
                                                           validY * TerrainTileset.TILE_SIZE + CLICK_TILE_OFFSET, false));
@@ -537,20 +556,19 @@ final class WorldInterfaceTest {
             }
 
             Assertions.assertTrue(blockedX >= 0, "a blocked Supply Depot site near the worker");
+
             world.setView(0, 0, PLACEMENT_VIEW_EXTENT, PLACEMENT_VIEW_EXTENT);
 
             int pressX = blockedX * TerrainTileset.TILE_SIZE + CLICK_TILE_OFFSET;
             int pressY = blockedY * TerrainTileset.TILE_SIZE + CLICK_TILE_OFFSET;
 
             world.handlePointerMove(pressX, pressY, 0, -1);
+
             Assertions.assertTrue(world.getPlacementPreview().isVisible(), "the preview is evaluated without a builder");
-            Assertions.assertEquals(CommandInput.Result.INTERFACE,
-                                    world.handleLeftPress(pressX, pressY, false),
+            Assertions.assertEquals(CommandInput.Result.INTERFACE, world.handleLeftPress(pressX, pressY, false),
                                     "an invalid site keeps placement mode");
             Assertions.assertEquals(SUPPLY_DEPOT_TYPE, world.getPlacementType());
-            Assertions.assertEquals(BUILDING_ERROR_TEXT,
-                                    world.getMessageId(CLOCK_TIME, MESSAGE_DURATION_MILLISECONDS),
-                                    "You can't build there.");
+            Assertions.assertEquals(BUILDING_ERROR_TEXT, world.getMessageId(CLOCK_TIME, MESSAGE_DURATION_MILLISECONDS), "You can't build there.");
             Assertions.assertTrue(sink.getCommands().isEmpty());
         }
     }
@@ -640,29 +658,39 @@ final class WorldInterfaceTest {
 
             world.handleLeftPress(worker.getPositionX(), worker.getPositionY(), false);
             world.handleLeftRelease(worker.getPositionX(), worker.getPositionY(), false, false, false, false, 0, 0, 1, 1);
+
             Assertions.assertTrue(console.isLocalSelection());
+
             console.update(0, CommandCard.Perspective.PLAYER, true, GAME_SPEED_SETTING, REPLAY_SPEED);
+
             Assertions.assertSame(worker, world.getSelectedUnit(0));
             Assertions.assertEquals(WORKER_BUTTON_SET, console.getCommandCard().getDisplayedSet());
             Assertions.assertEquals(CommandInput.Result.INTERFACE,
                                     world.handleControlGroupKey(VIEWER_CONTROL_GROUP, true, false, false, 0),
                                     "the viewer keeps its own groups");
+
             console.followSynchronizedSelection();
             console.update(0, CommandCard.Perspective.PLAYER, true, GAME_SPEED_SETTING, REPLAY_SPEED);
+
             Assertions.assertEquals(COMMAND_CENTER, world.getSelectedUnit(0).getUnitId());
             Assertions.assertEquals(CommandInput.Result.IGNORED, world.handleControlGroupKey(EMPTY_VIEWER_CONTROL_GROUP, false, false, false, 0));
             Assertions.assertEquals(CommandInput.Result.INTERFACE, world.handleControlGroupKey(VIEWER_CONTROL_GROUP, false, false, false, 0));
+
             console.update(0, CommandCard.Perspective.PLAYER, true, GAME_SPEED_SETTING, REPLAY_SPEED);
+
             Assertions.assertTrue(console.isLocalSelection());
             Assertions.assertSame(worker, world.getSelectedUnit(0));
 
             console.followSynchronizedSelection();
             console.update(0, CommandCard.Perspective.PLAYER, true, GAME_SPEED_SETTING, REPLAY_SPEED);
+
             Assertions.assertEquals(CommandInput.Result.INTERFACE,
                                     world.handleControlGroupKey(VIEWER_CONTROL_GROUP, false, true, false, 0),
                                     "Shift adds the selected units after the group's units");
             Assertions.assertEquals(CommandInput.Result.INTERFACE, world.handleControlGroupKey(VIEWER_CONTROL_GROUP, false, false, false, 0));
+
             console.update(0, CommandCard.Perspective.PLAYER, true, GAME_SPEED_SETTING, REPLAY_SPEED);
+
             Assertions.assertSame(worker, world.getSelectedUnit(0));
             Assertions.assertEquals(COMMAND_CENTER, world.getSelectedUnit(1).getUnitId());
         }
@@ -716,6 +744,7 @@ final class WorldInterfaceTest {
             Sprite enemySprite = enemy.getSpriteOrNull();
 
             Assertions.assertNotNull(enemySprite);
+
             enemySprite.setVisibilityFlags(ALL_PLAYER_VISION_MASK);
             game.getSpriteVisibility().update(enemy, game.getMap(), 1, Integer.MAX_VALUE);
 
@@ -756,6 +785,7 @@ final class WorldInterfaceTest {
             Unit commandCenter = ClientReplayScenario.findCompletedUnits(game, 0, COMMAND_CENTER).getFirst();
 
             console.getSelection().set(0, commandCenter);
+
             Assertions.assertEquals(CommandInput.Result.COMMAND, world.handleRightClick(mapX, mapY, false));
 
             RecordingCommandSink.Command rightClick = submitted.getLast();
@@ -769,7 +799,9 @@ final class WorldInterfaceTest {
             Assertions.assertSame(sprite, world.getMarkerRememberedSprite(0));
             Assertions.assertNull(world.getMarkerTarget(0), "only the remembered building flashes");
             Assertions.assertNull(world.getFlashedUnit());
+
             world.expireMarkers(game.getCurrentFrame() + WorldInterface.MARKER_LIFETIME, WorldInterface.MARKER_LIFETIME);
+
             Assertions.assertEquals(1, world.getMarkerCount(), "the flash outlives the move marker");
         }
     }

@@ -101,8 +101,7 @@ public final class ScrTriggerContextSystem implements GameSystem, StateHashContr
      * Reads this part of the simulation state back, replacing the current values.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the snapshot ends early, the game and the snapshot differ in whether the trigger context is installed, or the values
-     *                     do not fit the context
+     * @throws IOException if the snapshot ends early, the game and the snapshot differ in whether the trigger context is installed, or the values do not fit the context
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {

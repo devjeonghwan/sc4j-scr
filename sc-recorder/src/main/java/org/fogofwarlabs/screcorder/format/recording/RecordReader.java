@@ -226,13 +226,13 @@ public final class RecordReader implements Closeable {
                 throw Exceptions.newIOException("Truncated sample observation header");
             }
 
-            int identifier = content.getInt();
+            int id = content.getInt();
             int storageCode = Byte.toUnsignedInt(content.get());
             int statusCode = Byte.toUnsignedInt(content.get());
             long sampledFrame = content.getLong();
             int sampleBytes = content.getInt();
 
-            if (identifier != definition.getIdentifier() ||
+            if (id != definition.getId() ||
                 storageCode >= STORAGE_MODES.length || statusCode >= SAMPLE_STATUSES.length ||
                 sampleBytes < 0 || sampleBytes > content.remaining()) {
                 throw Exceptions.newIOException("Invalid sample identity, ordering, representation, or bounds");

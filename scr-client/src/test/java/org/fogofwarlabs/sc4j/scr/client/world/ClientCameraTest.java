@@ -20,6 +20,7 @@ final class ClientCameraTest {
     private static final int VIEWPORT_CENTER_Y = 300;
     private static final int POINTER_X = 235;
     private static final int POINTER_Y = 417;
+
     /**
      * A position inside the map that the engine camera moves to.
      */
@@ -35,6 +36,7 @@ final class ClientCameraTest {
      */
     private static final int STANDARD_DEFINITION_GAME_LEFT = 240;
     private static final int STANDARD_DEFINITION_GAME_RIGHT = 1680;
+
     /**
      * A pan in screen pixels far past every map edge.
      */
@@ -76,6 +78,11 @@ final class ClientCameraTest {
 
     /**
      * Creates the client's screen geometry of a window with the console shown.
+     *
+     * @param width          the window width
+     * @param height         the window height
+     * @param highDefinition whether the interface may be wider than {@code 640}
+     * @return the screen geometry
      */
     private static @NotNull GameViewport createViewport(int width, int height, boolean highDefinition) {
         GameViewport viewport = new GameViewport();
@@ -88,6 +95,10 @@ final class ClientCameraTest {
 
     /**
      * Creates a camera over a map of {@link #MAP_SIZE} on a viewport at a zoom, panned to the map's top-left corner.
+     *
+     * @param viewport the screen geometry of the camera
+     * @param zoom     the zoom of the camera
+     * @return the camera
      */
     private static @NotNull ClientCamera createZoomedCamera(@NotNull GameViewport viewport, float zoom) {
         ClientCamera camera = new ClientCamera(MAP_SIZE, MAP_SIZE);

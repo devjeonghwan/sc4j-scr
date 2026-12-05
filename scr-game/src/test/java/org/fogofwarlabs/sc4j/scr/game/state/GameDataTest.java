@@ -95,6 +95,7 @@ final class GameDataTest {
      * An image whose {@code images.dat} Special Overlay is {@code 0}: it has no special overlay file.
      */
     private static final int IMAGE_WITHOUT_SPECIAL_OVERLAY = 956;
+
     /**
      * The image whose damage-overlay count the snapshot checks write, and the written count: an odd count, which no installed damage overlay
      * gives.
@@ -156,6 +157,9 @@ final class GameDataTest {
 
     /**
      * Writes the installed values of every DAT table into a content through tables bound over it, field by field.
+     *
+     * @param installed the installed game data whose tables are read
+     * @param content   the content to write the values into
      */
     private static void writeInstalledValues(@NotNull GameData installed, @NotNull GameContent content) {
         DatTable[] tables = {

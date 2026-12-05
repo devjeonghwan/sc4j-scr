@@ -5,8 +5,6 @@ import org.fogofwarlabs.sc4j.engine.content.type.MotionProfile;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.content.type.VisualType;
 import org.fogofwarlabs.sc4j.scr.content.*;
-import org.fogofwarlabs.sc4j.scr.content.ScrContentIds;
-import org.fogofwarlabs.sc4j.scr.content.ScrSpriteType;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.FlingyDat;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.ImagesDat;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.SpritesDat;
@@ -265,8 +263,10 @@ public final class AddedGraphicsScenario {
 
             return contents.clone();
         };
+
         ScrAddedGraphics graphics = gameData.getAddedGraphics();
-        int shadowImage = graphics.addImage(new ScrAddedImage.Builder(new VisualType(ScrContentIds.of(NAME + " shadow")), baseShadow, gameData.getImages())
+        int shadowImage = graphics.addImage(new ScrAddedImage.Builder(new VisualType(ScrContentIds.of(NAME + " shadow")),
+                                                                      baseShadow, gameData.getImages())
                                                     .setGraphics(new ScrModGraphics.Builder(modFiles, SHADOW_FRAMES).setHdAnimation(SHADOW_HD)
                                                                                                                     .setHd2Animation(SHADOW_HD2)
                                                                                                                     .build())
@@ -284,7 +284,8 @@ public final class AddedGraphicsScenario {
         int flingy = graphics.addFlingy(new ScrAddedFlingy.Builder(new MotionProfile(ScrContentIds.of(NAME)), baseFlingy, gameData.getFlingy())
                                                 .setValue(FlingyDat.SPRITE, sprite)
                                                 .build());
-        ScrAddedUnitType.Builder unit = new ScrAddedUnitType.Builder(new UnitType(ScrContentIds.of(NAME)), NAME, ScrUnits.TERRAN_MARINE, gameData.getUnits())
+        ScrAddedUnitType.Builder unit = new ScrAddedUnitType.Builder(new UnitType(ScrContentIds.of(NAME)), NAME,
+                                                                     ScrUnits.TERRAN_MARINE, gameData.getUnits())
                 .setRequirementType(ScrUnits.TERRAN_SCV)
                 .setValue(UnitsDat.FLINGY_TYPE, flingy)
                 .setValue(UnitsDat.MINERAL_COST, 0)

@@ -98,7 +98,8 @@ final class ExtendedDeathsUtils {
 
         int total = 0;
 
-        for (int player = TriggerPlayersUtils.getNextSelectedPlayer(context, selector, ScrTriggerContext.WALK_START); player < PlayerTable.PLAYER_SLOTS;
+        for (int player = TriggerPlayersUtils.getNextSelectedPlayer(context, selector, ScrTriggerContext.WALK_START);
+             player < PlayerTable.PLAYER_SLOTS;
              player = TriggerPlayersUtils.getNextSelectedPlayer(context, selector, player)) {
             total += readPlayerDeaths(context, player, unitType, mask);
         }
@@ -175,11 +176,7 @@ final class ExtendedDeathsUtils {
      * @param mask     the location DWORD of a masked action, else {@code -1}
      * @param masked   whether the action carries the {@code 'S','C'} marker
      */
-    static void writePlayerDeaths(@NotNull ScrTriggerContext context,
-                                  int player,
-                                  int unitType,
-                                  int modifier, int amount,
-                                  int mask, boolean masked) {
+    static void writePlayerDeaths(@NotNull ScrTriggerContext context, int player, int unitType, int modifier, int amount, int mask, boolean masked) {
         if (context.extendedDeathsMode == 0 || isCounterWrite(unitType)) {
             if (Integer.compareUnsigned(player, PlayerTable.PLAYABLE_PLAYER_SLOTS) < 0) {
                 context.requireAccounting().getScores().modifyDeaths(player, unitType, modifier, amount);
@@ -263,10 +260,9 @@ final class ExtendedDeathsUtils {
     /**
      * Returns the extended deaths operations of the context, creating the EUD address space on first use.
      * <p>
-     * An access the address space cannot serve, while evaluation is not stopped, sets the evaluation stop byte, so the
-     * record and action loops stop and no trigger runs again; the failure notice follows with the complemented address,
-     * and the game ends after the frame ({@link ScrTriggerContext#hasEudFailure()}). A failure while evaluation is stopped
-     * changes nothing.
+     * An access the address space cannot serve, while evaluation is not stopped, sets the evaluation stop byte, so the record and action loops stop
+     * and no trigger runs again; the failure notice follows with the complemented address, and the game ends after the frame
+     * ({@link ScrTriggerContext#hasEudFailure()}). A failure while evaluation is stopped changes nothing.
      *
      * @param context the trigger context
      * @return the extended deaths operations

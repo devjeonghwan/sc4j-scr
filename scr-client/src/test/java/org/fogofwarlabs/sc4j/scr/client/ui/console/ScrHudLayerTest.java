@@ -58,7 +58,6 @@ final class ScrHudLayerTest {
         }
     }
 
-
     private static float getIconX() {
         return BAR_LEFT + ReplaySideBar.ICON_LEFT + ReplaySideBar.ICON / 2;
     }
@@ -75,13 +74,13 @@ final class ScrHudLayerTest {
         return InputEvent.createButtonReleased(button, 0, x, y);
     }
 
-    private static @NotNull ScrHudLayer createHud(@Nullable ScrSideBarArea sideBar, @NotNull ScrGamePopupCover popupCover) {
-        return new ScrHudLayer(Theme.builder().build(), new HudTexts(Locale.ENGLISH), sideBar, popupCover);
-    }
-
     private static @NotNull ScrHudLayer createHud(@NotNull TestBar bar, @NotNull AtomicBoolean popupOpen,
                                                   @NotNull List<ReplaySideBar.@NotNull Action> actions) {
         return createHud(new ScrSideBarArea(bar, actions::add), new ScrGamePopupCover(popupOpen::get));
+    }
+
+    private static @NotNull ScrHudLayer createHud(@Nullable ScrSideBarArea sideBar, @NotNull ScrGamePopupCover popupCover) {
+        return new ScrHudLayer(Theme.builder().build(), new HudTexts(Locale.ENGLISH), sideBar, popupCover);
     }
 
     @Test

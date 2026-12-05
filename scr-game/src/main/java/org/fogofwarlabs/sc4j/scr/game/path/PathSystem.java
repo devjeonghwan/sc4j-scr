@@ -240,6 +240,7 @@ public final class PathSystem implements GameSystem, StateHashContributor, Snaps
         return this.resourcePathSearch;
     }
 
+
     /**
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
@@ -355,8 +356,7 @@ public final class PathSystem implements GameSystem, StateHashContributor, Snaps
      * back as the current contours.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the snapshot ends early, differs in which storage is installed or holds replaced contours while the game holds the
-     *                     start contours
+     * @throws IOException if the snapshot ends early, differs in which storage is installed or holds replaced contours while the game holds the start contours
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
@@ -389,8 +389,7 @@ public final class PathSystem implements GameSystem, StateHashContributor, Snaps
      * the region path search of resource queries.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException           if the snapshot ends early, the game and the snapshot differ in whether the terrain contours are installed, or
-     *                               the snapshot holds replaced contours while the game holds the start contours
+     * @throws IOException           if the snapshot ends early, the game and the snapshot differ in whether the terrain contours are installed, or the snapshot holds replaced contours while the game holds the start contours
      * @throws IllegalStateException if the terrain contours are installed without start contours
      */
     private void readContours(@NotNull StateSnapshotReader reader) throws IOException {

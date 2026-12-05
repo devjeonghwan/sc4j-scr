@@ -54,7 +54,7 @@ public final class GlueInterface implements AutoCloseable {
     private static final @NotNull String CAMPAIGN_LINK_ERROR = "strERROR_CAMPAIGN_LINK";
 
     /**
-     * The palette folder names indexed by screen palette identifiers.
+     * The palette folder names indexed by screen palette IDs.
      */
     private static final @NotNull List<String> PALETTE_FOLDERS = List.of(
             "palmm", "palcs",
@@ -275,12 +275,12 @@ public final class GlueInterface implements AutoCloseable {
     }
 
     /**
-     * Finds the palette identifier of a screen from its palette folder name.
+     * Finds the palette ID of a screen from its palette folder name.
      *
      * @param screen the screen
      * @return the palette folder's index, or {@code 0} when unknown
      */
-    private static int getPaletteIdentifier(@NotNull GlueScreen screen) {
+    private static int getPaletteId(@NotNull GlueScreen screen) {
         String folder = screen.getPaletteFolder().toLowerCase(Locale.ROOT);
         int index = PALETTE_FOLDERS.indexOf(folder.substring(folder.lastIndexOf('/') + 1));
 
@@ -328,7 +328,7 @@ public final class GlueInterface implements AutoCloseable {
 
     private final @NotNull TitleScreen titleScreen;
     /**
-     * The palette identifier of the last screen entered.
+     * The palette ID of the last screen entered.
      */
     private int gluePalette;
 
@@ -432,7 +432,7 @@ public final class GlueInterface implements AutoCloseable {
     }
 
     /**
-     * @return the palette identifier of the last screen entered
+     * @return the palette ID of the last screen entered
      */
     public int getGluePalette() {
         return this.gluePalette;
@@ -535,9 +535,9 @@ public final class GlueInterface implements AutoCloseable {
     }
 
     /**
-     * Sets the palette identifier an EUD write stored; the next screen entry replaces it.
+     * Sets the palette ID an EUD write stored; the next screen entry replaces it.
      *
-     * @param palette the palette identifier
+     * @param palette the palette ID
      */
     public void setGluePalette(int palette) {
         this.gluePalette = palette;
@@ -639,7 +639,7 @@ public final class GlueInterface implements AutoCloseable {
         GlueScreen previous = this.screen;
 
         this.screen      = next;
-        this.gluePalette = getPaletteIdentifier(next);
+        this.gluePalette = getPaletteId(next);
 
         if (previous instanceof OverlayScreen) {
             this.leave(previous);
@@ -691,8 +691,7 @@ public final class GlueInterface implements AutoCloseable {
 
         if (this.screen == this.titleScreen && this.titleScreen.isFinished()) {
             // A run without an account chooses its local ID first.
-            GlueNavigator.Destination destination = this.context.hasPlayer() ? GlueNavigator.Destination.MAIN_MENU
-                                                                             : GlueNavigator.Destination.LOGIN;
+            GlueNavigator.Destination destination = this.context.hasPlayer() ? GlueNavigator.Destination.MAIN_MENU : GlueNavigator.Destination.LOGIN;
 
             this.screenSwitch.switchTo(this.registry.create(this.context, destination));
         }
@@ -958,6 +957,9 @@ public final class GlueInterface implements AutoCloseable {
     /**
      * Finds the screen or popup whose dialog an open dialog is: the current screen or one of its popups, else the current screen for a dialog
      * of the game's console.
+     *
+     * @param dialog the open dialog
+     * @return the screen or popup whose dialog it is, or {@code null} without a current screen
      */
     private @Nullable GlueScreen findScreen(@NotNull ScrDialog dialog) {
         for (GlueScreen shown = this.screen; shown != null; shown = shown.getPopup()) {

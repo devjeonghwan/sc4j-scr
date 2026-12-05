@@ -22,8 +22,8 @@ import org.fogofwarlabs.sc4j.scr.game.session.setup.PlayerSlots;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameContext;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
-import org.fogofwarlabs.sc4j.scr.game.trigger.TransmissionPortraitTimer;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
+import org.fogofwarlabs.sc4j.scr.game.trigger.TransmissionPortraitTimer;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -246,7 +246,7 @@ public final class ReplayRuntime {
                                                         @NotNull MusicRotation musicRotation,
                                                         int viewportWidth, int viewportHeight,
                                                         int instructionLimit) throws IOException {
-        if (!PlayerSlots.isPlayerIdentifier(localPlayer)) {
+        if (!PlayerSlots.isPlayerId(localPlayer)) {
             throw Exceptions.newIllegalArgumentException("A live local player is one of the eight game players or an observer, not {0}.",
                                                          localPlayer);
         }
@@ -561,9 +561,11 @@ public final class ReplayRuntime {
     }
 
     /**
-     * @return the simulation of the runtime's game: the startup phases run as its setup ticks ({@link #start}), and the runtime's replay player
-     *         ({@link #getPlayer()}) or the engine's replay player ({@link #createStart}) runs the game loops as its ticks; a tick listener added
-     *         before the start hears the startup phases ({@link TickListener#onSetupTick})
+     * Returns the simulation of the runtime's game: the startup phases run as its setup ticks ({@link #start}), and the runtime's replay player
+     * ({@link #getPlayer()}) or the engine's replay player ({@link #createStart}) runs the game loops as its ticks. A tick listener added before
+     * the start hears the startup phases ({@link TickListener#onSetupTick}).
+     *
+     * @return the simulation of the runtime's game
      */
     public @NotNull Simulation getSimulation() {
         return this.simulation;
@@ -577,26 +579,28 @@ public final class ReplayRuntime {
     }
 
     /**
-     * @return the engine replay player that runs the session's game loops as ticks of the game's simulation, or {@code null} until all
-     *         startup effects complete and for a runtime whose session the engine's replay player runs ({@link #createStart}); its pacer takes
-     *         the game's frame duration ({@link GameSpeed#getTickRate()}) at the start, after a restore and when the replay speed is configured
-     *         ({@link #configureSpeed}), and a driver that updates the player sets the current frame duration on the pacer before each update
+     * Returns the engine replay player that runs the session's game loops as ticks of the game's simulation. Its pacer takes the game's frame
+     * duration ({@link GameSpeed#getTickRate()}) at the start, after a restore and when the replay speed is configured ({@link #configureSpeed}),
+     * and a driver that updates the player sets the current frame duration on the pacer before each update.
+     *
+     * @return the player, or {@code null} until all startup effects complete and for a runtime whose session the engine's replay player runs ({@link #createStart})
      */
     public @Nullable ReplayPlayer getPlayer() {
         return this.player;
     }
 
     /**
-     * @return {@code true} if a seek of replay playback runs ({@link #requestSeek}), which the updates go on with until the last completed frame
-     *         reaches the seek's frame or the replay ends, {@code false} otherwise
+     * Checks whether a seek of replay playback runs ({@link #requestSeek}): the updates go on with it until the last completed frame reaches the
+     * seek's frame or the replay ends.
+     *
+     * @return {@code true} if a seek of replay playback runs, {@code false} otherwise
      */
     public boolean isSeeking() {
         return this.player != null && this.player.isSeeking();
     }
 
     /**
-     * @return the native command types of the session's command dispatcher by type byte, which run the game's commands, or {@code null} before
-     *         the start
+     * @return the native command types of the session's command dispatcher by type byte, which run the game's commands, or {@code null} before the start
      */
     public @Nullable CommandRegistry<ScrCommandType<?>> getCommandTypes() {
         ReplayCommandExecutor executor = this.commandExecutor;

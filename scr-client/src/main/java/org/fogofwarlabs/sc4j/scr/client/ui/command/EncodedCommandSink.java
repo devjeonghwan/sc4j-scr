@@ -27,7 +27,6 @@ public final class EncodedCommandSink implements CommandSink {
         void submit(int player, int typeId, byte @NotNull [] payload);
     }
 
-
     private final @NotNull Output output;
 
     private final @NotNull CommandOutput encoder;
@@ -44,7 +43,9 @@ public final class EncodedCommandSink implements CommandSink {
     }
 
     /**
-     * Encodes one command of a player and hands it to the output.
+     * Submits one command of a player.
+     * <p>
+     * Encodes the command with its type's codec and hands it to the output.
      *
      * @param <C>     the command class
      * @param player  the issuing player, whose slot is the submitting player

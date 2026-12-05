@@ -509,7 +509,7 @@ final class GameTest {
 
         Assertions.assertEquals(hash, engineGame.computeStateHash(), "The creep variant stays out of the engine state hash.");
 
-        map.setTileIdentifier(0, GROUP_TWO_TILE);
+        map.setTileId(0, GROUP_TWO_TILE);
 
         Assertions.assertNotEquals(hash, engineGame.computeStateHash(), "The tile identifiers of the other groups are in the engine state hash.");
     }

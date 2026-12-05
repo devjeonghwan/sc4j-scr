@@ -119,7 +119,7 @@ final class MapSpriteEffectLoaderTest {
      */
     private static final int SPRITE_EFFECT_UPDATE_COUNT = 7;
     /**
-     * The highest sprite type identifier whose map sprites in the replay map carry two images.
+     * The highest sprite type ID whose map sprites in the replay map carry two images.
      */
     private static final int LAST_TWO_IMAGE_SPRITE_TYPE = 30;
     /**
@@ -228,12 +228,12 @@ final class MapSpriteEffectLoaderTest {
             Sprite sprite = spriteEffects.getSpriteEffect(event.getThingyPoolIndex()).getSprite();
 
             Assertions.assertEquals(capacities[SPRITE_LIMIT_INDEX] - 1 - eventIndex, sprite.getPoolIndex());
-            Assertions.assertEquals(record.getTypeIdentifier(), sprite.getSpriteTypeId());
+            Assertions.assertEquals(record.getTypeId(), sprite.getSpriteTypeId());
             Assertions.assertEquals(record.getHorizontal(), sprite.getX());
             Assertions.assertEquals(record.getVertical(), sprite.getY());
             Assertions.assertEquals(record.getOwner(), sprite.getOwner());
 
-            int expectedImages = record.getTypeIdentifier() <= LAST_TWO_IMAGE_SPRITE_TYPE ? 2 : 1;
+            int expectedImages = record.getTypeId() <= LAST_TWO_IMAGE_SPRITE_TYPE ? 2 : 1;
 
             Assertions.assertEquals(expectedImages, sprite.getImages().size());
 

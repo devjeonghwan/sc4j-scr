@@ -55,7 +55,7 @@ public final class MapVisibility {
      */
     private static final int DISPLAY_RESET_FLAG = 0x2;
     /**
-     * The megatile identifier bits of a graphics-cache WORD.
+     * The megatile ID bits of a graphics-cache WORD.
      */
     private static final int GRAPHICS_CACHE_MEGATILE_MASK = 0x7FFF;
     /**
@@ -80,9 +80,9 @@ public final class MapVisibility {
     private static final int HASH_MULTIPLIER = 31;
 
     /**
-     * Creates the graphics-cache WORDs: the megatile identifier of every tile with the tile identifier's high bit.
+     * Creates the graphics-cache WORDs: the megatile ID of every tile with the tile ID's high bit.
      *
-     * @param map     the map with the already normalized MTXM tile identifiers
+     * @param map     the map with the already normalized MTXM tile IDs
      * @param terrain the original installed CV5 records
      * @return the initialized graphics-cache WORDs
      */
@@ -90,8 +90,8 @@ public final class MapVisibility {
         int[] cache = new int[map.getTileCount()];
 
         for (int tileIndex = 0; tileIndex < map.getTileCount(); tileIndex++) {
-            cache[tileIndex] = terrain.getMegatileIdentifier(map.getTileIdentifier(tileIndex)) |
-                               (map.getTileIdentifier(tileIndex) & CreepField.GRAPHICS_REFRESH_FLAG);
+            cache[tileIndex] = terrain.getMegatileId(map.getTileId(tileIndex)) |
+                               (map.getTileId(tileIndex) & CreepField.GRAPHICS_REFRESH_FLAG);
         }
 
         return cache;
@@ -199,7 +199,7 @@ public final class MapVisibility {
                 continue;
             }
 
-            int megatile = this.terrain.getMegatileIdentifier(map.getTileIdentifier(tileIndex));
+            int megatile = this.terrain.getMegatileId(map.getTileId(tileIndex));
 
             if (megatile == (creep.getGraphicsCache(tileIndex) & GRAPHICS_CACHE_MEGATILE_MASK)) {
                 continue;

@@ -291,7 +291,6 @@ public final class MainMenuScreen extends GlueScreen {
         }
 
         GlueCanvas canvas = glueContext.getCanvas();
-
         String buildLine = glueContext.getBuildVersion() + BUILD_LINE_SEPARATOR + canvas.getLocale() + BUILD_LINE_SEPARATOR + PLATFORM;
 
         this.bindControl(BUILD_LINE).setReplacedText(buildLine);

@@ -20,6 +20,7 @@ final class ConsoleMaskLayer {
     private static final int RUN_VALUES = 3;
     private static final int RUN_START = 1;
     private static final int RUN_END = 2;
+
     /**
      * The packed color that draws a texture unchanged.
      */
@@ -29,6 +30,7 @@ final class ConsoleMaskLayer {
     private @Nullable Texture texture;
     private int width;
     private int height;
+
     private @Nullable ScrConsolePlacement runsPlacement;
     private long runsChange;
     private int @NotNull [] runs;
@@ -38,10 +40,11 @@ final class ConsoleMaskLayer {
      * Creates a {@link ConsoleMaskLayer} instance without a texture.
      */
     ConsoleMaskLayer() {
-        this.target        = null;
-        this.texture       = null;
-        this.width         = 0;
-        this.height        = 0;
+        this.target  = null;
+        this.texture = null;
+        this.width   = 0;
+        this.height  = 0;
+
         this.runsPlacement = null;
         this.runsChange    = -1;
         this.runs          = new int[0];
@@ -70,6 +73,7 @@ final class ConsoleMaskLayer {
 
         clear.clear(0, 0, 0, 0, 0);
         clear.end();
+
         renderer.begin(layer, this.width, this.height);
     }
 
@@ -92,6 +96,7 @@ final class ConsoleMaskLayer {
         }
 
         this.updateRuns(placement);
+
         // The layer holds premultiplied color.
         renderer.setBlendMode(BlendMode.PREMULTIPLIED);
 

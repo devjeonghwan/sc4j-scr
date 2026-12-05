@@ -561,8 +561,7 @@ public final class GameSpeed implements SnapshotContributor {
      * Writes this part of the simulation state.
      * <p>
      * Writes the override selector, which the reader checks, the duration table with the EUD writes it holds, the timeouts, the speed setting,
-     * the factor, the mode, the command interval, the multiplayer session, the game's and the provider's turns per second and the turn-wait
-     * budget.
+     * the factor, the mode, the command interval, the multiplayer session, the game's and the provider's turns per second and the turn-wait budget.
      *
      * @param writer the writer of the snapshot
      */

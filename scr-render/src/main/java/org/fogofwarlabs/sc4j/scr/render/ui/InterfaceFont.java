@@ -150,8 +150,7 @@ public final class InterfaceFont implements Font {
      * @return the created {@link InterfaceFont} instance
      * @throws IOException if the font is missing or malformed
      */
-    public static @NotNull InterfaceFont load(@NotNull ScrResourceProvider resources, @NotNull InterfaceRenderer renderer,
-                                              @NotNull String name) throws IOException {
+    public static @NotNull InterfaceFont load(@NotNull ScrResourceProvider resources, @NotNull InterfaceRenderer renderer, @NotNull String name) throws IOException {
         FontFace face = resources.load(ResourceTypes.FONT, ScrResourceKeys.ofFont(name));
         int pixelCount = face.getImageWidth() * face.getImageHeight();
         byte[] rgbaPixels = new byte[pixelCount * OverlayPass.RGBA_BYTES];
@@ -681,15 +680,9 @@ public final class InterfaceFont implements Font {
                         top  = Math.round(top);
                     }
 
-                    renderer.drawTexture(atlas,
-                                         left,
-                                         top,
-                                         width * scale,
-                                         height * scale,
-                                         atlasX / (float) this.atlasWidth,
-                                         atlasY / (float) this.atlasHeight,
-                                         (atlasX + width) / (float) this.atlasWidth,
-                                         (atlasY + height) / (float) this.atlasHeight,
+                    renderer.drawTexture(atlas, left, top, width * scale, height * scale,
+                                         atlasX / (float) this.atlasWidth, atlasY / (float) this.atlasHeight,
+                                         (atlasX + width) / (float) this.atlasWidth, (atlasY + height) / (float) this.atlasHeight,
                                          glyphColor);
                 }
             }

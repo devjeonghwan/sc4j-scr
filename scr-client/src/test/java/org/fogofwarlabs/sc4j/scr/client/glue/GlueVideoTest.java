@@ -30,6 +30,7 @@ final class GlueVideoTest {
      * The video decoder of the client platform.
      */
     private static final @NotNull VideoDecoder DECODER = new FfmpegVideoDecoder();
+
     /**
      * The Terran projector pieces that play once: the SD and the HD piece.
      */

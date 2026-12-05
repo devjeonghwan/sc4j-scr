@@ -47,13 +47,12 @@ public final class NativeGlueScreensUtils {
         registry.register(GlueNavigator.Destination.REPLAY_LIST, context -> new ReplayListScreen());
         registry.register(GlueNavigator.Destination.SAVED_GAME_LIST, context -> new LoadSavedGameScreen());
         registry.register(GlueNavigator.Destination.CONNECTION, context -> new ConnectionScreen());
-        registry.register(GlueNavigator.Destination.GAME_LIST, context -> context.isBeaconLinkSelected() ? new RoomListScreen() : new GameListScreen());
+        registry.register(GlueNavigator.Destination.GAME_LIST,
+                          context -> context.isBeaconLinkSelected() ? new RoomListScreen() : new GameListScreen());
         registry.register(GlueNavigator.Destination.CREATE_GAME, context -> new CreateGameScreen());
         registry.register(GlueNavigator.Destination.GAME_LOBBY, context -> new GameLobbyScreen());
         registry.register(GlueNavigator.Destination.CHANNEL_CHAT, context -> new ChannelChatScreen());
-
         registry.register(GlueNavigator.Destination.CREDITS, context -> createCreditsScreen(context, CREDITS_MUSIC));
-
         registry.register(GlueNavigator.Destination.ENDING,
                           context -> new EstablishingShotScreen(context.isExpansion() ? EXPANSION_EPILOGUE : EPILOGUE,
                                                                 ENDING_MUSIC,

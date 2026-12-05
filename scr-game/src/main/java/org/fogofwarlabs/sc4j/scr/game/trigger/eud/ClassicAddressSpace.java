@@ -164,6 +164,7 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
      * The next-line byte of the message lines.
      */
     private static final int MESSAGE_CURSOR = 0x640B58;
+
     /**
      * The multiplier that combines the provided regions into the state hash ({@link #computeProvidedStateHash}) and the region layout into its
      * digest in the state snapshot ({@link #writeSnapshot}).
@@ -218,6 +219,7 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
         }
 
 
+        private final @Nullable ScrTriggerContext triggers;
         private final @NotNull PlayerScores scores;
         private final @Nullable UnitAccounting accounting;
         private final @Nullable Player @Nullable [] players;
@@ -225,7 +227,6 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
         private final @Nullable PlayerUpgrades upgrades;
         private final @Nullable PlayerRelations relations;
         private final @Nullable UnitSelection selection;
-        private final @Nullable ScrTriggerContext triggers;
 
         private @Nullable GameMap map;
         private @Nullable LocalView view;
@@ -252,6 +253,7 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
                        @Nullable PlayerUpgrades upgrades,
                        @Nullable PlayerRelations relations,
                        @Nullable UnitSelection selection) {
+            this.triggers   = triggers;
             this.scores     = scores;
             this.accounting = accounting;
             this.players    = players;
@@ -259,7 +261,6 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
             this.upgrades   = upgrades;
             this.relations  = relations;
             this.selection  = selection;
-            this.triggers   = triggers;
 
             this.map       = null;
             this.view      = null;
@@ -807,9 +808,9 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
     }
 
     /**
-     * Creates a {@link ClassicAddressSpace} instance with a world's represented regions and the trigger state of a
-     * context and the regions of the world's memory sources ({@link ClassicMemorySource}), and hands a read-only view of it to the world's
-     * plugins ({@link ScrGamePlugin#onAddressSpaceCreated}). A victory state written through it is decided in the outcome of the world's game
+     * Creates a {@link ClassicAddressSpace} instance with a world's represented regions and the trigger state of a context and the regions of the
+     * world's memory sources ({@link ClassicMemorySource}), and hands a read-only view of it to the world's plugins
+     * ({@link ScrGamePlugin#onAddressSpaceCreated}). A victory state written through it is decided in the outcome of the world's game
      * ({@link PlayerDeparture#decideOutcome}).
      *
      * @param triggers the trigger context whose state the game-data block shows, or {@code null}
@@ -1499,8 +1500,11 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
         int digest = reader.readInt();
 
         if (count != this.sorted.length || digest != this.computeLayoutDigest()) {
-            throw Exceptions.newIOException("The state snapshot holds an EUD address space of {0} regions whose layout differs from the {1} regions " +
-                                            "of the game.", count, this.sorted.length);
+            throw Exceptions.newIOException(
+                    "The state snapshot holds an EUD address space of {0} regions whose layout differs from the {1} regions " +
+                    "of the game.",
+                    count, this.sorted.length
+            );
         }
 
         for (ClassicRegion region : this.sorted) {

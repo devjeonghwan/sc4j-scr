@@ -307,12 +307,12 @@ public final class OptionsPopup extends GluePopup {
                                    int left, int top,
                                    int width, int height,
                                    @NotNull String @NotNull ... flags) {
-            int identifier = OptionsPopup.this.addControl(type, left, top, width, height, flags);
+            int id = OptionsPopup.this.addControl(type, left, top, width, height, flags);
 
-            OptionsPopup.this.labels.put(identifier, label);
-            OptionsPopup.this.tabs.put(identifier, this.tab);
+            OptionsPopup.this.labels.put(id, label);
+            OptionsPopup.this.tabs.put(id, this.tab);
 
-            return identifier;
+            return id;
         }
 
         private void addDescription(@NotNull String label) {
@@ -345,16 +345,16 @@ public final class OptionsPopup extends GluePopup {
         private int addCheckBox(@NotNull String label, @NotNull SettingKey<?> key, int enabledBy, int indent, int reserved) {
             this.empty = false;
 
-            int identifier = this.addTextControl(ScrControlType.CHECKBOX,
-                                                 label,
-                                                 this.left + indent, this.top,
-                                                 this.width - indent - reserved, ROW_HEIGHT,
-                                                 WebPanelStyleUtils.FLAG);
+            int id = this.addTextControl(ScrControlType.CHECKBOX,
+                                         label,
+                                         this.left + indent, this.top,
+                                         this.width - indent - reserved, ROW_HEIGHT,
+                                         WebPanelStyleUtils.FLAG);
 
-            OptionsPopup.this.options.put(identifier, new Option(this.tab, key, OptionsPopup.this.getDefaultValue(key), 0, 1, enabledBy, List.of()));
+            OptionsPopup.this.options.put(id, new Option(this.tab, key, OptionsPopup.this.getDefaultValue(key), 0, 1, enabledBy, List.of()));
             this.top += ROW_HEIGHT + ROW_GAP;
 
-            return identifier;
+            return id;
         }
 
         /**
@@ -417,16 +417,16 @@ public final class OptionsPopup extends GluePopup {
             OptionsPopup.this.tabs.put(valueText, this.tab);
             this.top += ROW_HEIGHT + SLIDER_LABEL_GAP;
 
-            int identifier = OptionsPopup.this.addControl(ScrControlType.SCROLLBAR,
-                                                          this.left, this.top,
-                                                          this.sliderWidth, SLIDER_HEIGHT,
-                                                          HORIZONTAL_SCROLL_BAR_FLAG);
+            int id = OptionsPopup.this.addControl(ScrControlType.SCROLLBAR,
+                                                  this.left, this.top,
+                                                  this.sliderWidth, SLIDER_HEIGHT,
+                                                  HORIZONTAL_SCROLL_BAR_FLAG);
 
-            OptionsPopup.this.tabs.put(identifier, this.tab);
-            OptionsPopup.this.valueTexts.put(identifier, valueText);
-            OptionsPopup.this.options.put(identifier, new Option(this.tab, key, OptionsPopup.this.getDefaultValue(key),
-                                                                 minimum, step, enabledBy,
-                                                                 List.of((maximum - minimum) / step)));
+            OptionsPopup.this.tabs.put(id, this.tab);
+            OptionsPopup.this.valueTexts.put(id, valueText);
+            OptionsPopup.this.options.put(id, new Option(this.tab, key, OptionsPopup.this.getDefaultValue(key),
+                                                         minimum, step, enabledBy,
+                                                         List.of((maximum - minimum) / step)));
             this.top += SLIDER_HEIGHT;
             this.addTextControl(ScrControlType.LTEXT,
                                 minimumCaption,
@@ -505,13 +505,13 @@ public final class OptionsPopup extends GluePopup {
                     this.top += ROW_HEIGHT;
                 }
 
-                int identifier = this.addTextControl(ScrControlType.RADIOBUTTON,
-                                                     items.get(index),
-                                                     itemLeft, this.top,
-                                                     itemWidth, ROW_HEIGHT,
-                                                     WebPanelStyleUtils.FLAG);
+                int id = this.addTextControl(ScrControlType.RADIOBUTTON,
+                                             items.get(index),
+                                             itemLeft, this.top,
+                                             itemWidth, ROW_HEIGHT,
+                                             WebPanelStyleUtils.FLAG);
 
-                OptionsPopup.this.options.put(identifier, new Option(this.tab, key, defaultValue, 0, 1, NO_CONTROL, List.of(values.get(index))));
+                OptionsPopup.this.options.put(id, new Option(this.tab, key, defaultValue, 0, 1, NO_CONTROL, List.of(values.get(index))));
                 itemLeft += itemWidth + RADIO_SPACING;
             }
 
@@ -531,20 +531,17 @@ public final class OptionsPopup extends GluePopup {
             this.addTextControl(ScrControlType.LTEXT, label, this.left, this.top, this.width, ROW_HEIGHT);
             this.top += ROW_HEIGHT + SLIDER_LABEL_GAP;
 
-            int identifier = OptionsPopup.this.addControl(ScrControlType.COMBOBOX,
-                                                          this.left, this.top,
-                                                          COMBO_BOX_WIDTH, COMBO_BOX_HEIGHT,
-                                                          SMALL_TEXT_FLAG);
+            int id = OptionsPopup.this.addControl(ScrControlType.COMBOBOX, this.left, this.top, COMBO_BOX_WIDTH, COMBO_BOX_HEIGHT, SMALL_TEXT_FLAG);
 
-            OptionsPopup.this.tabs.put(identifier, this.tab);
-            OptionsPopup.this.comboBoxItems.put(identifier, items);
-            OptionsPopup.this.options.put(identifier, new Option(this.tab, key, values.get(defaultIndex), 0, 1, NO_CONTROL, values));
+            OptionsPopup.this.tabs.put(id, this.tab);
+            OptionsPopup.this.comboBoxItems.put(id, items);
+            OptionsPopup.this.options.put(id, new Option(this.tab, key, values.get(defaultIndex), 0, 1, NO_CONTROL, values));
             this.top += COMBO_BOX_HEIGHT + ROW_GAP;
         }
     }
 
     private static @NotNull ControlDefinition createControl(@NotNull ScrControlType type,
-                                                            int identifier,
+                                                            int id,
                                                             int left, int top,
                                                             int width, int height,
                                                             @NotNull String @NotNull ... flags) {
@@ -552,7 +549,7 @@ public final class OptionsPopup extends GluePopup {
 
         names.add(VISIBLE_FLAG);
 
-        return ScrDialogControlUtils.createControl(ScrControlKinds.of(type), identifier, left, top, width, height, names, NO_CONTENT, List.of());
+        return ScrDialogControlUtils.createControl(ScrControlKinds.of(type), id, left, top, width, height, names, NO_CONTENT, List.of());
     }
 
     private static @NotNull String createNonDigits() {
@@ -621,7 +618,7 @@ public final class OptionsPopup extends GluePopup {
     private final @NotNull Map<Integer, ScrControl> boundControls;
 
     private final @NotNull Set<Tab> shownTabs;
-    private int nextIdentifier;
+    private int nextId;
     private @NotNull Tab tab;
 
     /**
@@ -643,7 +640,7 @@ public final class OptionsPopup extends GluePopup {
         this.boundControls = new HashMap<>();
 
         this.shownTabs      = EnumSet.noneOf(Tab.class);
-        this.nextIdentifier = FIRST_OPTION;
+        this.nextId = FIRST_OPTION;
         this.tab            = Tab.SPEED;
     }
 
@@ -703,25 +700,24 @@ public final class OptionsPopup extends GluePopup {
         return definition;
     }
 
-    private boolean isEditControl(int identifier) {
-        ControlDefinition control = ScrDialogControlUtils.findControl(this.getDialog(), identifier);
+    private boolean isEditControl(int id) {
+        ControlDefinition control = ScrDialogControlUtils.findControl(this.getDialog(), id);
 
         return control != null && ScrDialogControlUtils.getType(control) == ScrControlType.EDITTEXT;
     }
 
-    private boolean isRadioControl(int identifier) {
-        ControlDefinition control = ScrDialogControlUtils.findControl(this.getDialog(), identifier);
+    private boolean isRadioControl(int id) {
+        ControlDefinition control = ScrDialogControlUtils.findControl(this.getDialog(), id);
 
         return control != null && ScrDialogControlUtils.getType(control) == ScrControlType.RADIOBUTTON;
     }
 
-
     private int addControl(@NotNull ScrControlType type, int left, int top, int width, int height, @NotNull String @NotNull ... flags) {
-        int identifier = this.nextIdentifier++;
+        int id = this.nextId++;
 
-        this.builtControls.add(createControl(type, identifier, left, top, width, height, flags));
+        this.builtControls.add(createControl(type, id, left, top, width, height, flags));
 
-        return identifier;
+        return id;
     }
 
     /**
@@ -972,32 +968,32 @@ public final class OptionsPopup extends GluePopup {
         }
 
         for (Map.Entry<Integer, Option> entry : this.options.entrySet()) {
-            int identifier = entry.getKey();
+            int id = entry.getKey();
             Option option = entry.getValue();
-            ControlDefinition control = ScrDialogControlUtils.findControl(this.getDialog(), identifier);
+            ControlDefinition control = ScrDialogControlUtils.findControl(this.getDialog(), id);
 
             if (control == null) {
                 throw Exceptions.newNullPointerException();
             }
 
             if (ScrDialogControlUtils.getType(control) == ScrControlType.SCROLLBAR) {
-                Slider slider = this.addSlider(identifier);
+                Slider slider = this.addSlider(id);
 
                 slider.setRange(0, (Integer) option.values.getFirst());
-                this.sliders.put(identifier, slider);
+                this.sliders.put(id, slider);
             } else if (ScrDialogControlUtils.getType(control) == ScrControlType.EDITTEXT) {
                 // The number box takes text only once clicked (onPointerPressed).
-                this.setEditText(identifier, String.valueOf(this.getValue(option)), NUMBER_DIGITS, NON_DIGITS);
+                this.setEditText(id, String.valueOf(this.getValue(option)), NUMBER_DIGITS, NON_DIGITS);
                 this.setFocusedEdit(null);
             } else if (ScrDialogControlUtils.getType(control) == ScrControlType.COMBOBOX) {
-                ComboBox comboBox = this.addComboBox(identifier);
-                List<String> items = this.comboBoxItems.getOrDefault(identifier, List.of());
+                ComboBox comboBox = this.addComboBox(id);
+                List<String> items = this.comboBoxItems.getOrDefault(id, List.of());
 
                 for (int index = 0; index < items.size(); index++) {
                     comboBox.addItem(strings.get(items.get(index)), index);
                 }
 
-                this.comboBoxes.put(identifier, comboBox);
+                this.comboBoxes.put(id, comboBox);
             }
         }
 
@@ -1005,13 +1001,13 @@ public final class OptionsPopup extends GluePopup {
         this.bindTableControls();
 
         for (Map.Entry<Integer, Option> entry : this.options.entrySet()) {
-            int identifier = entry.getKey();
+            int id = entry.getKey();
             Option option = entry.getValue();
 
-            if (this.isRadioControl(identifier)) {
-                this.getBoundControl(identifier).setChecked(option.values.getFirst().equals(this.getValue(option)));
-            } else if (!this.isEditControl(identifier)) {
-                this.showValue(identifier, this.getValue(option));
+            if (this.isRadioControl(id)) {
+                this.getBoundControl(id).setChecked(option.values.getFirst().equals(this.getValue(option)));
+            } else if (!this.isEditControl(id)) {
+                this.showValue(id, this.getValue(option));
             }
         }
 
@@ -1024,16 +1020,16 @@ public final class OptionsPopup extends GluePopup {
     private void bindTableControls() {
         this.boundControls.clear();
 
-        for (Integer identifier : this.options.keySet()) {
-            this.boundControls.put(identifier, this.bindControl(identifier));
+        for (Integer id : this.options.keySet()) {
+            this.boundControls.put(id, this.bindControl(id));
         }
 
-        for (Integer identifier : this.tabs.keySet()) {
-            this.boundControls.put(identifier, this.bindControl(identifier));
+        for (Integer id : this.tabs.keySet()) {
+            this.boundControls.put(id, this.bindControl(id));
         }
 
-        for (Integer identifier : this.valueTexts.values()) {
-            this.boundControls.put(identifier, this.bindControl(identifier));
+        for (Integer id : this.valueTexts.values()) {
+            this.boundControls.put(id, this.bindControl(id));
         }
 
         for (Tab each : this.shownTabs) {
@@ -1042,29 +1038,29 @@ public final class OptionsPopup extends GluePopup {
     }
 
     /**
-     * @param identifier a control id of the option table
+     * @param id a control id of the option table
      * @return the control bound at open
      * @throws IllegalStateException if the screen is not open or the id is not one of the table's
      */
-    private @NotNull ScrControl getBoundControl(int identifier) {
-        return requireBound(this.boundControls.get(identifier));
+    private @NotNull ScrControl getBoundControl(int id) {
+        return requireBound(this.boundControls.get(id));
     }
 
     /**
      * Shows a value on its control; a combo box shows its option's default for a value it does not offer.
      *
-     * @param identifier the control id
-     * @param value      the value in the page's form
+     * @param id    the control id
+     * @param value the value in the page's form
      */
-    private void showValue(int identifier, @NotNull Object value) {
-        Option option = this.options.get(identifier);
-        Slider slider = this.sliders.get(identifier);
-        ComboBox comboBox = this.comboBoxes.get(identifier);
+    private void showValue(int id, @NotNull Object value) {
+        Option option = this.options.get(id);
+        Slider slider = this.sliders.get(id);
+        ComboBox comboBox = this.comboBoxes.get(id);
 
-        if (this.isEditControl(identifier)) {
-            this.setEditText(identifier, String.valueOf(value), NUMBER_DIGITS, NON_DIGITS);
+        if (this.isEditControl(id)) {
+            this.setEditText(id, String.valueOf(value), NUMBER_DIGITS, NON_DIGITS);
             this.setFocusedEdit(null);
-        } else if (this.isRadioControl(identifier)) {
+        } else if (this.isRadioControl(id)) {
             // Every button of the group shows whether it holds the value.
             for (Map.Entry<Integer, Option> entry : this.options.entrySet()) {
                 if (Objects.equals(entry.getValue().key, option.key) && this.isRadioControl(entry.getKey())) {
@@ -1073,25 +1069,25 @@ public final class OptionsPopup extends GluePopup {
             }
         } else if (slider != null && value instanceof Integer number) {
             slider.setValue((number - option.minimum) / option.step);
-            this.showSliderValue(identifier);
+            this.showSliderValue(id);
         } else if (comboBox != null) {
             int index = option.values.indexOf(value);
 
             comboBox.select(index >= 0 ? index : option.values.indexOf(option.defaultValue));
         } else if (value instanceof Boolean checked) {
-            this.getBoundControl(identifier).setChecked(checked);
+            this.getBoundControl(id).setChecked(checked);
         }
     }
 
     /**
      * Writes a slider's value above its track end: the speed name for Game Speed, the number otherwise.
      *
-     * @param identifier the slider's control id
+     * @param id the slider's control id
      */
-    private void showSliderValue(int identifier) {
-        Option option = this.options.get(identifier);
-        Slider slider = this.sliders.get(identifier);
-        Integer valueText = this.valueTexts.get(identifier);
+    private void showSliderValue(int id) {
+        Option option = this.options.get(id);
+        Slider slider = this.sliders.get(id);
+        Integer valueText = this.valueTexts.get(id);
 
         if (option == null || slider == null || valueText == null) {
             return;
@@ -1218,7 +1214,8 @@ public final class OptionsPopup extends GluePopup {
     /**
      * Draws the frame of a framed button or text field ({@link #FRAMED_FLAG}): the bar of a closed drop-down ({@link ComboBox#getSmallTextBarFrame},
      * the hovered bar while the pointer is on an enabled button) over the control's rectangle, its rounded ends at their size and its sides
-     * stretched to the control's height, without a fill: a framed control looks as a drop-down beside it.
+     * stretched to the control's height ({@link GlueCanvas#drawBar(String, int, float, float, float, float, int)}), without a fill: a framed
+     * control looks as a drop-down beside it.
      * <p>
      * The options popup's buttons stand on its popup art (the panel is backed): their frame is the one the art gives its Ok button, stretched
      * over the control's rectangle; nothing when the palette has no popup art.
@@ -1231,8 +1228,7 @@ public final class OptionsPopup extends GluePopup {
      * @throws IOException if the popup art cannot be read
      */
     @Override
-    protected void drawControlFrame(@NotNull GlueCanvas canvas, @NotNull ControlDefinition control,
-                                    float left, float top, boolean hovered) throws IOException {
+    protected void drawControlFrame(@NotNull GlueCanvas canvas, @NotNull ControlDefinition control, float left, float top, boolean hovered) throws IOException {
         String art = this.getPaletteFolder() + POPUP_PANEL_IMAGE;
 
         if (canvas.hasImage(art)) {

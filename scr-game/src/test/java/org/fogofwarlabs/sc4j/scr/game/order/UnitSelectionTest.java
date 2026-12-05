@@ -92,6 +92,9 @@ final class UnitSelectionTest {
      * The game-context offset of the first byte of the hotkey records.
      */
     private static final int HOTKEY_RECORDS_OFFSET = 0xD70;
+    /**
+     * The history timestamp that the snapshot test stores.
+     */
     private static final int HISTORY_TIMESTAMP = 0x1234;
 
     /**
@@ -134,8 +137,7 @@ final class UnitSelectionTest {
      * @return the created {@link Game} instance
      */
     private static @NotNull Game createGame(@NotNull GameData gameData, int @NotNull ... unitTypes) {
-        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, MAP_TILESET, new int[MAP_TILE_COUNT]),
-                                RANDOM_SEED);
+        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, MAP_TILESET, new int[MAP_TILE_COUNT]), RANDOM_SEED);
 
         game.getUnitSystem().initializeUnitPool(UNIT_CAPACITY);
 

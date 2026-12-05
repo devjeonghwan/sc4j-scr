@@ -115,9 +115,9 @@ public final class RenderAssets {
     private static final int REMAP_IMAGE_HEIGHT = 1;
 
     /**
-     * The largest tile identifier: a tile identifier is a WORD.
+     * The largest tile ID: a tile ID is a WORD.
      */
-    private static final int MAXIMUM_TILE_IDENTIFIER = 0xFFFF;
+    private static final int MAXIMUM_TILE_ID = 0xFFFF;
     /**
      * The mini-tiles per tile row.
      */
@@ -182,18 +182,18 @@ public final class RenderAssets {
      * Finds the megatile a terrain tile shows in the CV5 records, excluding bit {@code 15} from the group reference.
      *
      * @param groups         the CV5 records
-     * @param tileIdentifier the value from the {@code MTXM} section
+     * @param tileId the value from the {@code MTXM} section
      * @return the megatile index
      * @throws IOException if the tile group is outside the given records
      */
-    static int findMegatileIndex(byte @NotNull [] groups, int tileIdentifier) throws IOException {
-        int groupOffset = TerrainTileset.getGroupIndex(tileIdentifier) * TerrainTileset.CV5_RECORD_SIZE;
+    static int findMegatileIndex(byte @NotNull [] groups, int tileId) throws IOException {
+        int groupOffset = TerrainTileset.getGroupIndex(tileId) * TerrainTileset.CV5_RECORD_SIZE;
 
-        if (tileIdentifier < 0 || tileIdentifier > MAXIMUM_TILE_IDENTIFIER || groupOffset + (long) TerrainTileset.CV5_RECORD_SIZE > groups.length) {
-            throw Exceptions.newIOException("Tile group is out of bounds: {0}", tileIdentifier);
+        if (tileId < 0 || tileId > MAXIMUM_TILE_ID || groupOffset + (long) TerrainTileset.CV5_RECORD_SIZE > groups.length) {
+            throw Exceptions.newIOException("Tile group is out of bounds: {0}", tileId);
         }
 
-        return LittleEndianUtils.readUnsigned16(groups, TerrainTileset.getMegatileOffset(tileIdentifier));
+        return LittleEndianUtils.readUnsigned16(groups, TerrainTileset.getMegatileOffset(tileId));
     }
 
     /**
@@ -202,12 +202,12 @@ public final class RenderAssets {
      *
      * @param groups         the CV5 records
      * @param tiles          the megatile graphics
-     * @param tileIdentifier the value from the {@code MTXM} section
+     * @param tileId the value from the {@code MTXM} section
      * @return the row-major pixels
      * @throws IOException if the tile group or the megatile is outside the given records
      */
-    static byte @NotNull [] decodeTile(byte @NotNull [] groups, @NotNull TileGraphics tiles, int tileIdentifier) throws IOException {
-        int tileIndex = findMegatileIndex(groups, tileIdentifier);
+    static byte @NotNull [] decodeTile(byte @NotNull [] groups, @NotNull TileGraphics tiles, int tileId) throws IOException {
+        int tileIndex = findMegatileIndex(groups, tileId);
 
         if (tileIndex >= tiles.getTileCount()) {
             throw Exceptions.newIOException("Megatile is out of bounds: {0}", tileIndex);
@@ -726,23 +726,23 @@ public final class RenderAssets {
     /**
      * Decodes a CHK terrain tile into {@code 32x32} palette indices, excluding bit {@code 15} from the group reference.
      *
-     * @param tileIdentifier the value from the {@code MTXM} section
+     * @param tileId the value from the {@code MTXM} section
      * @return the row-major pixels
      * @throws IOException if any tile reference is outside the installed assets
      */
-    public byte @NotNull [] decodeTile(int tileIdentifier) throws IOException {
-        return decodeTile(this.groups, this.tiles, tileIdentifier);
+    public byte @NotNull [] decodeTile(int tileId) throws IOException {
+        return decodeTile(this.groups, this.tiles, tileId);
     }
 
     /**
      * Returns the megatile a CHK terrain tile shows, excluding bit {@code 15} from the group reference.
      *
-     * @param tileIdentifier the value from the {@code MTXM} section
+     * @param tileId the value from the {@code MTXM} section
      * @return the megatile index
      * @throws IOException if the tile group is outside the installed assets
      */
-    public int getMegatileIndex(int tileIdentifier) throws IOException {
-        return findMegatileIndex(this.groups, tileIdentifier);
+    public int getMegatileIndex(int tileId) throws IOException {
+        return findMegatileIndex(this.groups, tileId);
     }
 
     /**

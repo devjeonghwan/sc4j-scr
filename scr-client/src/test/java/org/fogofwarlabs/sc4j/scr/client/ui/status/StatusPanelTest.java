@@ -180,13 +180,13 @@ final class StatusPanelTest {
      * Checks that the updated fixture panel exposes the required control.
      *
      * @param panel      the updated selection panel
-     * @param identifier the required control identifier
+     * @param id the required control ID
      * @return the visible control
      */
-    private static @NotNull StatusPanel.Control requireControl(@NotNull StatusPanel panel, int identifier) {
-        StatusPanel.Control control = panel.getControl(identifier);
+    private static @NotNull StatusPanel.Control requireControl(@NotNull StatusPanel panel, int id) {
+        StatusPanel.Control control = panel.getControl(id);
 
-        Assertions.assertNotNull(control, "control " + identifier);
+        Assertions.assertNotNull(control, "control " + id);
 
         return control;
     }
@@ -196,7 +196,7 @@ final class StatusPanelTest {
      *
      * @param session   the running replay session
      * @param owner     the required player
-     * @param unitType  the required type identifier
+     * @param unitType  the required type ID
      * @param completed the required completion state
      * @return the updated panel
      * @throws IOException    if the installed status text cannot be read
@@ -437,8 +437,8 @@ final class StatusPanelTest {
 
             boolean cargo = false;
 
-            for (int identifier = FIRST_CARGO_CONTROL; identifier <= LAST_CARGO_CONTROL; identifier++) {
-                StatusPanel.Control control = dropship.getControl(identifier);
+            for (int id = FIRST_CARGO_CONTROL; id <= LAST_CARGO_CONTROL; id++) {
+                StatusPanel.Control control = dropship.getControl(id);
 
                 if (control != null) {
                     cargo |= control.getUnit() != null;

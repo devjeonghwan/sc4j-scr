@@ -82,8 +82,7 @@ public final class ClientContext implements AutoCloseable {
      * @param installation  the opened StarCraft: Remastered installation, which stays open until its opener closes it
      * @param locale        the text locale, for example {@code koKR}
      * @param layers        the client's layer stack, which holds the open dialogs
-     * @param surface       supplies the client's surface of the last frame, or {@code null} before the first frame, whose logical units the
-     *                      layer stack routes the pointer in
+     * @param surface       supplies the client's surface of the last frame, or {@code null} before the first frame, whose logical units the layer stack routes the pointer in
      * @param audio         the client audio, or {@code null} to play no sound
      * @param beaconLink    the Beacon.Link sessions of the multiplayer screens
      * @param textPresenter how the client shows map texts and the texts of other players
@@ -385,16 +384,14 @@ public final class ClientContext implements AutoCloseable {
     }
 
     /**
-     * @return the client's layer stack: the open menu and in-game dialogs ({@link ScrDialog}) and the engine client's own layers, in the order and
-     *         modality that route the pointer to them
+     * @return the client's layer stack: the open menu and in-game dialogs ({@link ScrDialog}) and the engine client's own layers, in the order and modality that route the pointer to them
      */
     public @NotNull UiLayerStack getLayers() {
         return this.layers;
     }
 
     /**
-     * @return the space of the dialogs the glue's screens open, in the glue's interface pixels where the glue's canvas shows them
-     *         ({@link #placeGlueDialogs})
+     * @return the space of the dialogs the glue's screens open, in the glue's interface pixels where the glue's canvas shows them ({@link #placeGlueDialogs})
      */
     public @NotNull ScaledUiSpace getGlueSpace() {
         return this.glueSpace;

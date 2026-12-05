@@ -32,34 +32,33 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Rebuilds {@code iscript.bin} as an {@link AnimationLibrary}: one program, the 28 iscript animation kinds and one
- * animation set per script identifier.
+ * Rebuilds {@code iscript.bin} as an {@link AnimationLibrary}: one program, the 28 iscript animation kinds and one animation set per script ID.
  * <p>
- * The program has a position for every WORD offset of the file, {@code 0} through {@code 0xFFFF}, in the order of the
- * {@link ScrIscriptOffsets} map: the reachable code first, so that it stays cache-local. Its successor table names the
- * position of the offset after each instruction, and branch targets are positions. The image state keeps positions; an
- * image's program counter, return address, saved bytes and state hash convert them to native offsets through the map, and
- * every offset an image can hold, also one in the middle of an instruction or after the file, has its position. An offset that does not decode holds a
- * {@link ScrUndecodableInstruction}, and a byte above the last opcode a {@link ScrSkipByte}.
+ * The program has a position for every WORD offset of the file, {@code 0} through {@code 0xFFFF}, in the order of the {@link ScrIscriptOffsets} map:
+ * the reachable code first, so that it stays cache-local. Its successor table names the position of the offset after each instruction, and branch
+ * targets are positions. The image state keeps positions; an image's program counter, return address, saved bytes and state hash convert them to
+ * native offsets through the map, and every offset an image can hold, also one in the middle of an instruction or after the file, has its position.
+ * An offset that does not decode holds a {@link ScrUndecodableInstruction}, and a byte above the last opcode a {@link ScrSkipByte}.
  * <p>
- * The kinds are the iscript kinds ({@link ScrAnimationKinds}) after the engine kinds, in native animation byte order ({@code Init}
- * {@code 0} through {@code Enable} {@code 27}), and the set indices are the script identifiers ({@code scr:iscript/<identifier>}): a set holds the animations its header declares, and an identifier without a header has an
- * empty set. The interpreter resolves the start offset of a requested animation through the native header table
+ * The kinds are the iscript kinds ({@link ScrAnimationKinds}) after the engine kinds, in native animation byte order ({@code Init} {@code 0} through
+ * {@code Enable} {@code 27}), and the set indices are the script IDs ({@code scr:iscript/<id>}): a set holds the animations its header declares, and
+ * an ID without a header has an empty set. The interpreter resolves the start offset of a requested animation through the native header table
  * ({@link IscriptFile#getAnimationOffset}), which also reads entries past the declared count.
  */
 public final class ScrIscriptImporter {
     /**
-     * The content id of the one program.
+     * The content ID of the one program.
      */
     public static final @NotNull ContentId PROGRAM_ID = ContentId.of(ScrContentIds.NAMESPACE, "iscript");
     /**
-     * The prefix of the content name of the animation set of a script identifier: {@code scr:iscript/<identifier>}.
+     * The prefix of the content name of the animation set of a script ID: {@code scr:iscript/<id>}.
      */
     public static final @NotNull String SET_NAME_PREFIX = "iscript/";
     /**
      * The CASC path of the animation scripts.
      */
     public static final @NotNull String ISCRIPT_PATH = "scripts/iscript.bin";
+
     /**
      * The ticks of {@code wait 0}: the wait timer becomes {@code 255}, as the native timer wraps.
      */
@@ -169,11 +168,11 @@ public final class ScrIscriptImporter {
     }
 
     /**
-     * @param scriptIdentifier the script identifier
-     * @return the name of the animation set of the script identifier
+     * @param scriptId the script ID
+     * @return the name of the animation set of the script ID
      */
-    private static @NotNull String getSetName(int scriptIdentifier) {
-        return "iscript " + scriptIdentifier;
+    private static @NotNull String getSetName(int scriptId) {
+        return "iscript " + scriptId;
     }
 
     /**
@@ -221,9 +220,9 @@ public final class ScrIscriptImporter {
 
         List<AnimationSet> sets = new ArrayList<>(setCount);
 
-        for (int scriptIdentifier = 0; scriptIdentifier < setCount; scriptIdentifier++) {
-            AnimationSet.Builder builder = new AnimationSet.Builder(ContentId.of(ScrContentIds.NAMESPACE, SET_NAME_PREFIX + scriptIdentifier));
-            IscriptHeader header = iscript.findHeader(scriptIdentifier);
+        for (int scriptId = 0; scriptId < setCount; scriptId++) {
+            AnimationSet.Builder builder = new AnimationSet.Builder(ContentId.of(ScrContentIds.NAMESPACE, SET_NAME_PREFIX + scriptId));
+            IscriptHeader header = iscript.findHeader(scriptId);
 
             if (header != null) {
                 for (int kindIndex = 0; kindIndex <= Math.min(header.getType(), ScrAnimationKinds.COUNT - 1); kindIndex++) {

@@ -16,8 +16,7 @@ public interface HostTiming extends HostTickSource {
      * Creates a {@link HostTiming} instance of the host the client runs on.
      *
      * @param clock the host uptime clock of the client platform
-     * @return the created {@link HostTiming} instance: a {@link WindowsHostTiming} on Windows x64, otherwise a {@link PortableHostTiming} over
-     *         the clock
+     * @return the created {@link HostTiming} instance: a {@link WindowsHostTiming} on Windows x64, otherwise a {@link PortableHostTiming} over the clock
      */
     static @NotNull HostTiming create(@NotNull HostTickClock clock) {
         return WindowsHostTiming.isSupported() ? new WindowsHostTiming(clock) : new PortableHostTiming(clock);

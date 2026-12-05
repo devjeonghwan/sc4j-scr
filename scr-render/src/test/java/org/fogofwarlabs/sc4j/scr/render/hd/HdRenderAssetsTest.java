@@ -52,6 +52,7 @@ final class HdRenderAssetsTest {
                 int frame = index * DIRECTION_FRAME_STEP;
                 int offset = assets.getAnchoredOverlayOffset(BUNKER_FLASH, frame, false);
                 GrpFile.Frame classicFrame = classic.decodeFrame(frame);
+
                 // The classic flash is drawn around the sprite (Bunker + LO offset); the HD flash around the Bunker.
                 double classicX = (short) offset + classicFrame.getXOffset() + classicFrame.getFrameWidth() / 2.0 - classic.getWidth() / 2.0;
                 double classicY = (short) (offset >>> VERTICAL_OFFSET_SHIFT) + classicFrame.getYOffset() + classicFrame.getFrameHeight() / 2.0 -

@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.scr.game.unit;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.content.type.Stat;
 import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
+import org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrStats;
 import org.fogofwarlabs.sc4j.scr.content.ScrTechIds;
@@ -106,9 +107,8 @@ public final class UnitInitializer implements UnitEnergyLimits {
      * Gives the stand-in unit ({@link UnitPool#acquireScratch()}) the state a new unit of the type has when it is placed, as far as the placement
      * rules read it: position {@code (0, 0)}, the native unit field outside the unit pool columns ({@link Unit#clearStorage()}), the unit type, the
      * status flags the initialization sets from the type ({@link #initialize}) and the ground elevation path flag of the type's elevation. The other
-     * unit pool columns keep their defaults. The engine owner, type, type index, lifecycle state and release time keep the values of a new slot
-     * (no owner, no type, {@link org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState#REMOVED}): only the engine unit lifecycle writes them, and
-     * the stand-in unit never enters it.
+     * unit pool columns keep their defaults. The engine owner, type, type index, lifecycle state and release time keep the values of a new slot (no
+     * owner, no type, {@link UnitLifecycleState#REMOVED}): only the engine unit lifecycle writes them, and the stand-in unit never enters it.
      *
      * @param units    the unit type table
      * @param unit     the stand-in unit
@@ -404,7 +404,7 @@ public final class UnitInitializer implements UnitEnergyLimits {
         }
 
         IscriptFile script = this.game.requireGameData().getIscript();
-        IscriptHeader header = script.findHeader(image.getScriptIdentifier());
+        IscriptHeader header = script.findHeader(image.getScriptId());
 
         if (header == null) {
             throw Exceptions.newIllegalStateException("The iscript header of the main image cannot be resolved.");
@@ -415,7 +415,7 @@ public final class UnitInitializer implements UnitEnergyLimits {
         }
 
         try {
-            int programCounter = script.getAnimationOffset(image.getScriptIdentifier(), IscriptExecutor.ANIMATION_WALKING);
+            int programCounter = script.getAnimationOffset(image.getScriptId(), IscriptExecutor.ANIMATION_WALKING);
 
             if (programCounter == 0) {
                 return;

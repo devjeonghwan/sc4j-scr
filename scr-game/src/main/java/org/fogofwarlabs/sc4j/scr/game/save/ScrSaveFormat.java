@@ -10,9 +10,9 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 
 /**
- * Describes the saved games of StarCraft: Remastered of one kind ({@link SaveGameKind}), the SC:R mod's saved game {@link GameFileFormat}: {@link SaveGameFile}
- * reads them, {@link SaveGameUtils} writes and restores them with the native bytes, and the network saved games of a LAN lobby are the files of
- * the multiplayer kinds. The SC:R mod saves no engine saved game: its saved games stay the native files.
+ * Describes the saved games of StarCraft: Remastered of one kind ({@link SaveGameKind}), the SC:R mod's saved game {@link GameFileFormat}:
+ * {@link SaveGameFile} reads them, {@link SaveGameUtils} writes and restores them with the native bytes, and the network saved games of a LAN lobby
+ * are the files of the multiplayer kinds. The SC:R mod saves no engine saved game: its saved games stay the native files.
  * <p>
  * The four kinds share one file layout, so {@link #matches} and {@link #readSummary} accept a file of any kind; the kind names the file name
  * extension the format lists and saves.

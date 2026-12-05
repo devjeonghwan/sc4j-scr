@@ -16,7 +16,7 @@ import java.util.Arrays;
 
 /**
  * Verifies the installed sound files of the sound types: a sound type's file is read below the {@code sound} folder without a resolver and
- * through the resolver of the audio set with one, and an identifier outside the sound types is refused.
+ * through the resolver of the audio set with one, and an ID outside the sound types is refused.
  */
 @RequiresInstallation
 final class ScrSoundFilesTest {
@@ -63,7 +63,7 @@ final class ScrSoundFilesTest {
     }
 
     @Test
-    void read_should_refuse_an_identifier_outside_the_sound_types() throws IOException {
+    void read_should_refuse_an_id_outside_the_sound_types() throws IOException {
         try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath())) {
             ScrSoundTypeView sounds = readSoundTypes(storage);
             ScrSoundFiles files = new ScrSoundFiles(ScrResourceProvider.borrow(storage));

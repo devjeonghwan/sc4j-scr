@@ -26,6 +26,7 @@ final class UnitSystemTest {
      * The unit capacity of the systems outside a game.
      */
     private static final int POOL_CAPACITY = 4;
+
     /**
      * The slots, the owner and the local player the lists and the creation inputs of the source system name.
      */
@@ -34,6 +35,7 @@ final class UnitSystemTest {
     private static final int THIRD_SLOT = 3;
     private static final int OWNER = 5;
     private static final int LOCAL_PLAYER = 6;
+
     /**
      * The pool index of the computer records of the units outside a game.
      */

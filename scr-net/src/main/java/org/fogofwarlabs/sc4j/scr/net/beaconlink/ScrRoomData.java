@@ -85,7 +85,7 @@ public final class ScrRoomData {
     /**
      * Creates a {@link ScrRoomData} instance.
      *
-     * @param gameType  the game type identifier
+     * @param gameType  the game type ID
      * @param subtype   the game type's subtype
      * @param speed     the game speed, {@code 0..6}
      * @param mapWidth  the map width in tiles
@@ -102,7 +102,7 @@ public final class ScrRoomData {
     }
 
     /**
-     * @return the game type identifier
+     * @return the game type ID
      */
     public int getGameType() {
         return this.gameType;

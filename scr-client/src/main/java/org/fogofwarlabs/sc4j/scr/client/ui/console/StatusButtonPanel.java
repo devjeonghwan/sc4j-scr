@@ -14,15 +14,15 @@ import java.util.Arrays;
  */
 public final class StatusButtonPanel {
     /**
-     * The replay play/pause button identifier accepted by {@link #evaluateReplayButtonCondition}.
+     * The replay play/pause button id accepted by {@link #evaluateReplayButtonCondition}.
      */
     public static final int PLAY_PAUSE_BUTTON = 7;
     /**
-     * The replay slow-down button identifier accepted by {@link #evaluateReplayButtonCondition}.
+     * The replay slow-down button id accepted by {@link #evaluateReplayButtonCondition}.
      */
     public static final int SLOW_DOWN_BUTTON = 8;
     /**
-     * The replay speed-up button identifier accepted by {@link #evaluateReplayButtonCondition}.
+     * The replay speed-up button id accepted by {@link #evaluateReplayButtonCondition}.
      */
     public static final int SPEED_UP_BUTTON = 9;
     /**
@@ -365,7 +365,7 @@ public final class StatusButtonPanel {
     /**
      * Evaluates replay button visibility, enabled state and the controlling-player predicate.
      *
-     * @param identifier              the replay button identifier
+     * @param id                      the replay button id
      * @param replayMode              the replay mode
      * @param networkGame             the network game flag
      * @param localPlayer             the local player
@@ -373,15 +373,15 @@ public final class StatusButtonPanel {
      * @param speedSetting            the signed speed setting
      * @param replaySpeed             the replay speed multiplier
      * @return {@code 0} if omitted, {@code 1} if enabled, or {@code -1} if disabled
-     * @throws IllegalArgumentException if {@code identifier} is not a replay button identifier, {@code 7} through {@code 9}
+     * @throws IllegalArgumentException if {@code id} is not a replay button id, {@code 7} through {@code 9}
      */
-    public static int evaluateReplayButtonCondition(int identifier,
+    public static int evaluateReplayButtonCondition(int id,
                                                     int replayMode,
                                                     int networkGame, int localPlayer, int participatingPlayerMask,
                                                     int speedSetting, int replaySpeed) {
-        if (identifier < PLAY_PAUSE_BUTTON || identifier > SPEED_UP_BUTTON) {
+        if (id < PLAY_PAUSE_BUTTON || id > SPEED_UP_BUTTON) {
             throw Exceptions.newIllegalArgumentException("Replay button conditions require a replay button identifier from {0} to {1}, not {2}.",
-                                                         PLAY_PAUSE_BUTTON, SPEED_UP_BUTTON, identifier);
+                                                         PLAY_PAUSE_BUTTON, SPEED_UP_BUTTON, id);
         }
 
         if (replayMode == 0) {
@@ -398,9 +398,9 @@ public final class StatusButtonPanel {
             }
         }
 
-        if (identifier == SLOW_DOWN_BUTTON && speedSetting == SLOWEST_SPEED &&
+        if (id == SLOW_DOWN_BUTTON && speedSetting == SLOWEST_SPEED &&
             Integer.compareUnsigned(replaySpeed, MINIMUM_REPLAY_MULTIPLIER) >= 0 ||
-            identifier == SPEED_UP_BUTTON && speedSetting == GameSpeed.FASTEST &&
+            id == SPEED_UP_BUTTON && speedSetting == GameSpeed.FASTEST &&
             Integer.compareUnsigned(replaySpeed, MAXIMUM_REPLAY_MULTIPLIER) >= 0) {
             return BUTTON_DISABLED;
         }
@@ -472,14 +472,14 @@ public final class StatusButtonPanel {
             throw Exceptions.newIllegalArgumentException("Native status panel requires complete explicit node and host state.");
         }
 
-        int identifiers = 0;
+        int ids = 0;
 
-        for (int identifier : childOrder) {
-            if (identifier < FIRST_BUTTON || identifier > BUTTON_COUNT || (identifiers & 1 << identifier) != 0) {
+        for (int id : childOrder) {
+            if (id < FIRST_BUTTON || id > BUTTON_COUNT || (ids & 1 << id) != 0) {
                 throw Exceptions.newIllegalArgumentException("Native status-panel child order must contain each audited ID once.");
             }
 
-            identifiers |= 1 << identifier;
+            ids |= 1 << id;
         }
 
         this.hoverChild = UNKNOWN_HOVER_CHILD;
@@ -503,19 +503,19 @@ public final class StatusButtonPanel {
     }
 
     /**
-     * @param identifier the retained node identity
+     * @param id the retained node identity
      * @return the node flags
      */
-    public int getFlags(int identifier) {
-        return this.flags[identifier];
+    public int getFlags(int id) {
+        return this.flags[id];
     }
 
     /**
-     * @param identifier the retained node identity
+     * @param id the retained node identity
      * @return the node runtime style
      */
-    public int getStyle(int identifier) {
-        return this.styles[identifier];
+    public int getStyle(int id) {
+        return this.styles[id];
     }
 
     /**
@@ -542,19 +542,19 @@ public final class StatusButtonPanel {
     }
 
     /**
-     * @param identifier the child identity
+     * @param id the child identity
      * @return the button icon
      */
-    public int getIcon(int identifier) {
-        return this.icons[identifier];
+    public int getIcon(int id) {
+        return this.icons[id];
     }
 
     /**
-     * @param identifier the child identity
+     * @param id the child identity
      * @return the retained button data identity
      */
-    public long getButtonData(int identifier) {
-        return this.buttonData[identifier];
+    public long getButtonData(int id) {
+        return this.buttonData[id];
     }
 
     /**
@@ -602,58 +602,58 @@ public final class StatusButtonPanel {
             throw Exceptions.newUnsupportedOperationException("Replay button presentation requires represented focus, pointer and command state.");
         }
 
-        for (int identifier = FIRST_BUTTON; identifier <= BUTTON_COUNT; identifier++) {
-            if (this.order[identifier - FIRST_BUTTON] != identifier) {
+        for (int id = FIRST_BUTTON; id <= BUTTON_COUNT; id++) {
+            if (this.order[id - FIRST_BUTTON] != id) {
                 throw Exceptions.newUnsupportedOperationException("Replay button presentation requires established ascending button order.");
             }
 
-            if ((this.styles[identifier] & ~DISABLED_STYLE) != 0 || this.styles[identifier] != 0 && this.hoverChild < 0) {
+            if ((this.styles[id] & ~DISABLED_STYLE) != 0 || this.styles[id] != 0 && this.hoverChild < 0) {
                 throw Exceptions.newUnsupportedOperationException("Replay button enabling requires retained hover state for nonzero styles.");
             }
         }
 
-        for (int identifier : this.order) {
-            int condition = identifier < PLAY_PAUSE_BUTTON
+        for (int id : this.order) {
+            int condition = id < PLAY_PAUSE_BUTTON
                             ? BUTTON_OMITTED
-                            : evaluateReplayButtonCondition(identifier,
+                            : evaluateReplayButtonCondition(id,
                                                             REPLAY_MODE_ENABLED,
                                                             networkGame, localPlayer, participatingPlayerMask,
                                                             speedSetting, replaySpeed);
 
             if (condition == BUTTON_OMITTED) {
-                this.hideControl(identifier);
+                this.hideControl(id);
 
-                this.icons[identifier]      = NO_ICON;
-                this.buttonData[identifier] = 0;
+                this.icons[id]      = NO_ICON;
+                this.buttonData[id] = 0;
 
                 continue;
             }
 
-            this.buttonData[identifier] = (paused != 0 ? PAUSED_BUTTON_DATA : PLAYING_BUTTON_DATA) +
-                                          (identifier - PLAY_PAUSE_BUTTON) * BUTTON_RECORD_SIZE;
+            this.buttonData[id] = (paused != 0 ? PAUSED_BUTTON_DATA : PLAYING_BUTTON_DATA) +
+                                  (id - PLAY_PAUSE_BUTTON) * BUTTON_RECORD_SIZE;
 
-            int icon = identifier == PLAY_PAUSE_BUTTON
+            int icon = id == PLAY_PAUSE_BUTTON
                        ? (paused != 0 ? PLAY_ICON : PAUSE_ICON)
-                       : identifier == SLOW_DOWN_BUTTON ? SLOW_DOWN_ICON : SPEED_UP_ICON;
+                       : id == SLOW_DOWN_BUTTON ? SLOW_DOWN_ICON : SPEED_UP_ICON;
 
-            if (this.icons[identifier] != icon) {
-                this.icons[identifier] = icon;
-                this.hideNotification(identifier);
+            if (this.icons[id] != icon) {
+                this.icons[id] = icon;
+                this.hideNotification(id);
             }
 
             if ((hideButtons & BYTE_MASK) != 0) {
-                this.hideControl(identifier);
-            } else if ((visibilityCounters[identifier] & WORD_MASK) == 0) {
-                this.flags[identifier] |= VISIBLE_FLAG;
+                this.hideControl(id);
+            } else if ((visibilityCounters[id] & WORD_MASK) == 0) {
+                this.flags[id] |= VISIBLE_FLAG;
             }
 
             if (condition < BUTTON_OMITTED) {
-                if ((this.styles[identifier] & DISABLED_STYLE) == 0) {
-                    this.styles[identifier] = DISABLED_STYLE;
-                    this.hideNotification(identifier);
+                if ((this.styles[id] & DISABLED_STYLE) == 0) {
+                    this.styles[id] = DISABLED_STYLE;
+                    this.hideNotification(id);
                 }
-            } else if ((this.styles[identifier] & DISABLED_STYLE) != 0) {
-                this.styles[identifier] &= ~DISABLED_STYLE;
+            } else if ((this.styles[id] & DISABLED_STYLE) != 0) {
+                this.styles[id] &= ~DISABLED_STYLE;
 
                 if (this.hoverChild != 0) {
                     this.styles[this.hoverChild] &= ~HOVER_STYLE;
@@ -736,12 +736,12 @@ public final class StatusButtonPanel {
         this.replayLabels.update(frame, targetFrame, framePeriod, paused, pauseMessage, speedSetting, replaySpeed);
 
         for (int index = 0; index < TEXT_LABEL_COUNT; index++) {
-            int identifier = index == 0 ? FIRST_LABEL_SLOT : index + PROGRESS_SLOT;
+            int id = index == 0 ? FIRST_LABEL_SLOT : index + PROGRESS_SLOT;
 
             if (index == PAUSE_LABEL_INDEX && paused == 0) {
-                if ((this.flags[identifier] & VISIBLE_FLAG) != 0) {
-                    this.flags[identifier] &= ~VISIBLE_FLAG;
-                    this.clearReferences(identifier);
+                if ((this.flags[id] & VISIBLE_FLAG) != 0) {
+                    this.flags[id] &= ~VISIBLE_FLAG;
+                    this.clearReferences(id);
                 }
 
                 continue;
@@ -749,8 +749,8 @@ public final class StatusButtonPanel {
 
             this.labelText[index] = this.replayLabels.getText(index);
 
-            if ((this.labelVisibilityCounters[identifier - FIRST_LABEL_SLOT] & WORD_MASK) == 0) {
-                this.flags[identifier] |= VISIBLE_FLAG;
+            if ((this.labelVisibilityCounters[id - FIRST_LABEL_SLOT] & WORD_MASK) == 0) {
+                this.flags[id] |= VISIBLE_FLAG;
             }
         }
     }
@@ -768,11 +768,11 @@ public final class StatusButtonPanel {
             throw Exceptions.newUnsupportedOperationException("Replay-panel hit testing requires its retained label and hover state.");
         }
 
-        for (int identifier : this.order) {
-            this.hideControl(identifier);
+        for (int id : this.order) {
+            this.hideControl(id);
 
-            this.icons[identifier]      = NO_ICON;
-            this.buttonData[identifier] = 0;
+            this.icons[id]      = NO_ICON;
+            this.buttonData[id] = 0;
         }
 
         boolean inside = this.isInsideRoot(pointerX, pointerY);
@@ -869,18 +869,18 @@ public final class StatusButtonPanel {
         }
     }
 
-    private void clearReferences(int identifier) {
+    private void clearReferences(int id) {
         for (int index = 0; index < this.references.length; index++) {
-            if (this.references[index] == identifier) {
+            if (this.references[index] == id) {
                 this.references[index] = 0;
             }
         }
     }
 
-    private void hideControl(int identifier) {
-        if ((this.flags[identifier] & VISIBLE_FLAG) != 0) {
-            this.flags[identifier] &= ~VISIBLE_FLAG;
-            this.hideNotification(identifier);
+    private void hideControl(int id) {
+        if ((this.flags[id] & VISIBLE_FLAG) != 0) {
+            this.flags[id] &= ~VISIBLE_FLAG;
+            this.hideNotification(id);
         }
     }
 
@@ -889,20 +889,20 @@ public final class StatusButtonPanel {
      * tab stop after it in sibling order, wrapping around, or to no child when there is none or the root blocks the focus; the control is notified
      * again after a move. When the control itself is the only candidate, it keeps the focus and is not notified again.
      *
-     * @param identifier the child identity
+     * @param id the child identity
      */
-    private void hideNotification(int identifier) {
-        this.flags[identifier] &= ~NOTIFICATION_FLAG;
+    private void hideNotification(int id) {
+        this.flags[id] &= ~NOTIFICATION_FLAG;
 
-        this.clearReferences(identifier);
+        this.clearReferences(id);
 
-        if (this.focusedChild != identifier) {
+        if (this.focusedChild != id) {
             return;
         }
 
         int position = 0;
 
-        while (this.order[position] != identifier) {
+        while (this.order[position] != id) {
             position++;
         }
 
@@ -913,9 +913,9 @@ public final class StatusButtonPanel {
                 continue;
             }
 
-            if (candidate != identifier) {
+            if (candidate != id) {
                 this.focusedChild = (this.flags[this.rootIdentity] & FOCUS_BLOCKED_FLAG) == 0 ? candidate : 0;
-                this.hideNotification(identifier);
+                this.hideNotification(id);
             }
 
             return;

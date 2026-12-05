@@ -32,7 +32,7 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Checks multiplayer frame waits, turns in transit, sender identifiers, the frames that exchange turns and the drawing values their Sync records take
+ * Checks multiplayer frame waits, turns in transit, sender IDs, the frames that exchange turns and the drawing values their Sync records take
  * with an in-memory {@link LockstepTransport}, the end of a game the local participant left, and a game of several human peers in one process
  * ({@link LockstepMapGameScenario}).
  */

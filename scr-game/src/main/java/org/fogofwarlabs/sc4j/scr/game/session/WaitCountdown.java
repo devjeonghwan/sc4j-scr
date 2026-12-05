@@ -46,8 +46,8 @@ public final class WaitCountdown {
      */
     public WaitCountdown(int seconds, long stepMillis, long resumeMillis, int resumeReductionSeconds) {
         if (seconds < 0 || stepMillis < 0L || resumeMillis < 0L || resumeReductionSeconds < 0) {
-            throw Exceptions.newIllegalArgumentException("Invalid wait countdown: {0} s, step {1} ms, resume {2} ms less {3} s.", seconds, stepMillis,
-                                                         resumeMillis, resumeReductionSeconds);
+            throw Exceptions.newIllegalArgumentException("Invalid wait countdown: {0} s, step {1} ms, resume {2} ms less {3} s.",
+                                                         seconds, stepMillis, resumeMillis, resumeReductionSeconds);
         }
 
         this.seconds                = seconds;

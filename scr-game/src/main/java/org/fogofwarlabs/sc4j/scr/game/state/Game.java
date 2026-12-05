@@ -65,7 +65,6 @@ import org.fogofwarlabs.sc4j.scr.game.presentation.MessageLines;
 import org.fogofwarlabs.sc4j.scr.game.presentation.StatTextOverrides;
 import org.fogofwarlabs.sc4j.scr.game.presentation.UnitSounds;
 import org.fogofwarlabs.sc4j.scr.game.production.*;
-import org.fogofwarlabs.sc4j.scr.game.production.ScrResearchSystem;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayFrameRunner;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplaySession;
 import org.fogofwarlabs.sc4j.scr.game.replay.WorldStart;
@@ -98,16 +97,14 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The game: the SC:R game system of an engine game ({@link #SYSTEM_KEY}), created from an explicit {@link GameSetup}
- * ({@link #create(GameSetup)}), it owns the game's systems, one instance each. Data-owning
- * systems hold the state ({@link PlayerTable}, {@link UnitSystem}, {@link SpriteSystem}, {@link PathSystem},
- * {@link GameContext}, {@link InterfaceLink} and the owners installed by world initialization); those that hold the state of other parts than
- * this game system are engine systems of their own, created with this game and registered under their keys ({@link #register}). Behavior systems
- * ({@link UnitAttack}, {@link IscriptExecutor}, ...) hold the rules and reach each other through this object.
+ * The game: the SC:R game system of an engine game ({@link #SYSTEM_KEY}), created from an explicit {@link GameSetup} ({@link #create(GameSetup)}),
+ * it owns the game's systems, one instance each. Data-owning systems hold the state ({@link PlayerTable}, {@link UnitSystem}, {@link SpriteSystem},
+ * {@link PathSystem}, {@link GameContext}, {@link InterfaceLink} and the owners installed by world initialization); those that hold the state of
+ * other parts than this game system are engine systems of their own, created with this game and registered under their keys ({@link #register}).
+ * Behavior systems ({@link UnitAttack}, {@link IscriptExecutor}, ...) hold the rules and reach each other through this object.
  * <p>
- * Pool construction and world readiness are separate lifecycle steps; optional execution contexts remain absent until
- * their inputs have been established. The state hash covers the represented game fields. It is a diagnostic hash, not
- * the original multiplayer checksum.
+ * Pool construction and world readiness are separate lifecycle steps; optional execution contexts remain absent until their inputs have been
+ * established. The state hash covers the represented game fields. It is a diagnostic hash, not the original multiplayer checksum.
  * <p>
  * The engine game is the composition root: it holds the random generator (the {@link LcgRandom} of the setup's random seed) and the tick clock. The
  * native frame counter is this game's own state ({@link #getCurrentFrame()}): EUD writes store it and only a tick that runs a frame advances it. The
@@ -134,7 +131,7 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
      */
     private static final int CHEATS_PERMITTED = 1;
     /**
-     * The one-based {@code stat_txt} identifier of the name of unit type {@code 0}; the names of the other types follow.
+     * The one-based {@code stat_txt} ID of the name of unit type {@code 0}; the names of the other types follow.
      */
     private static final int FIRST_UNIT_NAME_STRING = 1;
     /**
@@ -143,10 +140,10 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
     private static final int NO_GAME_END = -1;
 
     /**
-     * The definition of SC:R games without game data, as {@link #register} sets it up; games with game data use the
-     * definition of their installed data, which also holds the content ({@link GameData#getGameDefinition()}).
+     * The definition of SC:R games without game data, as {@link #register} sets it up without content; games with game data use the definition
+     * of their installed data, which also holds the content ({@link GameData#getGameDefinition()}).
      */
-    private static final @NotNull GameDefinition DEFINITION = createDefinition();
+    private static final @NotNull GameDefinition DEFINITION = register(new GameDefinition.Builder()).build();
 
     /**
      * Registers the SC:R simulation on a game definition: the SC:R stats after the engine stats ({@link ScrStats}), the SC:R upgrade effects as
@@ -294,15 +291,6 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
         GameDefinition definition = gameData != null ? gameData.getGameDefinition() : DEFINITION;
 
         return org.fogofwarlabs.sc4j.engine.game.Game.create(definition, setup.createEngineSetup()).getSystem(SYSTEM_KEY);
-    }
-
-    /**
-     * Creates the definition of the games without game data: the SC:R simulation ({@link #register}) without content.
-     *
-     * @return the created {@link GameDefinition} instance
-     */
-    private static @NotNull GameDefinition createDefinition() {
-        return register(new GameDefinition.Builder()).build();
     }
 
     /**
@@ -724,11 +712,11 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
             this.gameContext.setLimits(limits);
         }
 
-        for (int slotIdentifier = 0; slotIdentifier < PlayerTable.PLAYER_SLOTS; slotIdentifier++) {
-            Player player = setup.getPlayer(slotIdentifier);
+        for (int slotId = 0; slotId < PlayerTable.PLAYER_SLOTS; slotId++) {
+            Player player = setup.getPlayer(slotId);
 
             if (player != null) {
-                this.playerTable.setPlayer(slotIdentifier, player);
+                this.playerTable.setPlayer(slotId, player);
             }
         }
     }
@@ -837,11 +825,11 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
      * Resolves what this system uses from the game. Called once, after every system exists.
      * <p>
      * Binds the engine game, its random generator, its order and requirement systems, creates the SC:R upgrade effects of the stats and their
-     * route through the engine rules ({@link ScrStatModifiers}, read by {@link #applyModifiers}), and replaces the setup's game data with
-     * the game's own copy over the engine content ({@link GameData#createGameCopy(GameContent)}), which starts
-     * with the values of the setup's tables; with game data the units also live in the engine unit lifecycle ({@link UnitSystem#setLifecycle}).
-     * The systems created with this game read the game data only after it attaches. Last it creates the plugins and memory sources of the mod's game extensions ({@link ScrGameExtensionUtils}) and the plugins of
-     * its simulation extensions ({@link ScrSimulationExtensionUtils}).
+     * route through the engine rules ({@link ScrStatModifiers}, read by {@link #applyModifiers}), and replaces the setup's game data with the
+     * game's own copy over the engine content ({@link GameData#createGameCopy(GameContent)}), which starts with the values of the setup's tables;
+     * with game data the units also live in the engine unit lifecycle ({@link UnitSystem#setLifecycle}). The systems created with this game read
+     * the game data only after it attaches. Last it creates the plugins and memory sources of the mod's game extensions
+     * ({@link ScrGameExtensionUtils}) and the plugins of its simulation extensions ({@link ScrSimulationExtensionUtils}).
      *
      * @param game the game
      * @throws IllegalStateException if the engine game's random generator is not the SC:R generator ({@link LcgRandom#FACTORY})
@@ -3034,7 +3022,7 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
 
         if (this.map.hasOverlayTiles()) {
             for (int tileIndex = 0; tileIndex < this.map.getTileCount(); tileIndex++) {
-                hash.mix(this.map.getOverlayTileIdentifier(tileIndex));
+                hash.mix(this.map.getOverlayTileId(tileIndex));
             }
         }
 

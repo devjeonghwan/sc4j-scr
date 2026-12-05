@@ -128,7 +128,7 @@ public abstract class GlueScreen {
 
     private static final int HIGHLIGHT_TICK_MILLISECONDS = 10;
     /**
-     * The hover timer identifier of a flic button ({@code 0x48}).
+     * The hover timer ID of a flic button ({@code 0x48}).
      */
     private static final int FLIC_BUTTON_TIMER = 0x48;
     private static final int MOUSE_OVER_INTERVAL_MILLISECONDS = 200;
@@ -243,6 +243,9 @@ public abstract class GlueScreen {
 
     /**
      * Creates the definition of a detached control ({@link #bindControl}): the id, no size, no text, no flags (so not shown).
+     *
+     * @param control the control id
+     * @return the created definition
      */
     private static @NotNull ControlDefinition createDetachedDefinition(int control) {
         return ControlDefinition.builder(ScrControlKinds.of(ScrControlType.OTHER)).setId(control).build();
@@ -446,8 +449,10 @@ public abstract class GlueScreen {
     }
 
     /**
-     * @return the edit control with the keyboard focus ({@link #setEditText}, {@link #setFocusedEdit}): the text input control of the screen's
-     *         dialog ({@link ScrDialog#getTextInput}), or {@code null} if none has it
+     * Returns the edit control with the keyboard focus ({@link #setEditText}, {@link #setFocusedEdit}): the text input control of the screen's
+     * dialog ({@link ScrDialog#getTextInput}).
+     *
+     * @return the edit control with the keyboard focus, or {@code null} if none has it
      */
     protected final @Nullable EditControl getFocusedEdit() {
         ScrDialog opened = this.runtime;
@@ -627,8 +632,10 @@ public abstract class GlueScreen {
     }
 
     /**
-     * @return {@code true} if the screen takes the pointer: its controls take input, it takes the keys (no popup is over it), no combo box is
-     *         open and the pointer is over the window; {@code false} otherwise
+     * Returns whether the screen takes the pointer: its controls take input, it takes the keys (no popup is over it), no combo box is open and
+     * the pointer is over the window.
+     *
+     * @return {@code true} if the screen takes the pointer, {@code false} otherwise
      * @throws IllegalStateException if the screen is not open
      */
     private boolean takesPointer() {
@@ -1327,13 +1334,13 @@ public abstract class GlueScreen {
                 continue;
             }
 
-            int identifier = control.getId();
+            int id = control.getId();
             ScrControl live = this.requireDialogState().requireControl(control);
 
             this.drawControl(canvas,
                              control,
-                             dialogLeft + control.getX() + live.getShift() + this.swish.getOffsetX(identifier),
-                             dialogTop + control.getY() + live.getVerticalShift() + this.swish.getOffsetY(identifier));
+                             dialogLeft + control.getX() + live.getShift() + this.swish.getOffsetX(id),
+                             dialogTop + control.getY() + live.getVerticalShift() + this.swish.getOffsetY(id));
         }
     }
 
@@ -1371,12 +1378,12 @@ public abstract class GlueScreen {
             }
             case LTEXT, CTEXT, RTEXT -> {
                 // Select highlighted or normal text colors from the current palette.
-                int identifier = control.getId();
-                boolean enabled = this.requireDialogState().requireControl(identifier).isEnabled();
-                int code = this.requireDialogState().requireControl(identifier).isHighlighted() ? DialogPainter.CODE_WHITE : DialogPainter.CODE_TEXT;
+                int id = control.getId();
+                boolean enabled = this.requireDialogState().requireControl(id).isEnabled();
+                int code = this.requireDialogState().requireControl(id).isHighlighted() ? DialogPainter.CODE_WHITE : DialogPainter.CODE_TEXT;
                 // Apply a screen-specific text format when present: a horizontal one keeps the type's top line, a label beside a
                 // control centers its line on the row (ControlPainterUtils.ROW_TEXT_FORMAT).
-                Integer override = this.requireDialogState().requireControl(identifier).getTextFormat();
+                Integer override = this.requireDialogState().requireControl(id).getTextFormat();
                 int format = override == null ? ControlPainterUtils.getTextFormat(control)
                                               : (override & GlueCanvas.FORMAT_MIDDLE) != 0 ? override : override | GlueCanvas.FORMAT_TOP;
 
@@ -1430,10 +1437,10 @@ public abstract class GlueScreen {
      * @throws IllegalStateException if the screen is not open
      */
     private void drawOptionCheckBox(@NotNull GlueCanvas canvas, @NotNull ControlDefinition control, float left, float top) {
-        int identifier = control.getId();
-        ScrControl live = this.requireDialogState().requireControl(identifier);
+        int id = control.getId();
+        ScrControl live = this.requireDialogState().requireControl(id);
         boolean enabled = live.isEnabled();
-        boolean hovered = enabled && identifier == this.getHoveredControl();
+        boolean hovered = enabled && id == this.getHoveredControl();
         GluePalette shownPalette = this.getPalette();
         float boxTop = top + (control.getHeight() - ControlPainterUtils.ROW_TEXT_BOTTOM_INSET - CHECK_SIZE) / CENTER_FLOAT_DIVISOR;
 
@@ -1462,7 +1469,11 @@ public abstract class GlueScreen {
     }
 
     /**
-     * @return the font slot of an option radio button or check box: the one the screen set on the control, or the control's selected one
+     * Returns the font slot of an option radio button or check box: the one the screen set on the control, or the control's selected one.
+     *
+     * @param canvas  the glue canvas
+     * @param control the radio button or check box
+     * @return the font slot
      */
     private int getLabelFontSlot(@NotNull GlueCanvas canvas, @NotNull ControlDefinition control) {
         Integer slot = this.requireDialogState().requireControl(control.getId()).getFontSlot();
@@ -1481,8 +1492,8 @@ public abstract class GlueScreen {
      * @throws IllegalStateException if the screen is not open
      */
     private void drawButton(@NotNull GlueCanvas canvas, @NotNull ControlDefinition control, float left, float top) throws IOException {
-        int identifier = control.getId();
-        boolean threeSlice = this.requireDialogState().requireControl(identifier).hasButtonStyle() ||
+        int id = control.getId();
+        boolean threeSlice = this.requireDialogState().requireControl(id).hasButtonStyle() ||
                              (ScrDialogControlUtils.getFlagBits(control) & ControlPainterUtils.THREE_SLICE_STYLE) != 0;
 
         ControlPainterUtils.draw(canvas,
@@ -1492,7 +1503,7 @@ public abstract class GlueScreen {
                                  this.getDialogSheet(),
                                  this.getDrawnString(control),
                                  this.requireDialogState().getHoveredId(),
-                                 this.requireDialogState().requireControl(identifier).getButtonFrame(ControlPainterUtils.BUTTON_TILE_FRAME),
+                                 this.requireDialogState().requireControl(id).getButtonFrame(ControlPainterUtils.BUTTON_TILE_FRAME),
                                  threeSlice);
     }
 
@@ -1612,8 +1623,7 @@ public abstract class GlueScreen {
      * @param hovered whether the pointer is on the enabled control
      * @throws IOException if the dialog sheet cannot be read
      */
-    protected void drawControlFrame(@NotNull GlueCanvas canvas, @NotNull ControlDefinition control,
-                                    float left, float top, boolean hovered) throws IOException {
+    protected void drawControlFrame(@NotNull GlueCanvas canvas, @NotNull ControlDefinition control, float left, float top, boolean hovered) throws IOException {
         String sheet = this.getDialogSheet();
 
         canvas.drawBar(sheet,
@@ -1641,6 +1651,7 @@ public abstract class GlueScreen {
      * @param control an {@code FLCBTN} control
      * @param left    its left edge in interface pixels
      * @param top     its top edge in interface pixels
+     * @throws IOException           if the dialog sheet cannot be read
      * @throws IllegalStateException if the screen is not open
      */
     private void drawFlicButton(@NotNull GlueCanvas canvas, @NotNull ControlDefinition control, float left, float top) throws IOException {

@@ -86,8 +86,7 @@ public final class InputMethod {
     }
 
     /**
-     * @return {@code true} if an edit control or the chat prompt takes text, as the last {@link #setTextInput} call set it for the bound input
-     *         method, {@code false} otherwise and without a bound input method
+     * @return {@code true} if an edit control or the chat prompt takes text, as the last {@link #setTextInput} call set it for the bound input method, {@code false} otherwise and without a bound input method
      */
     public static boolean isTakingText() {
         InputMethod binding = current;
@@ -161,10 +160,8 @@ public final class InputMethod {
      * the one shown ({@link #showComposition}), committed text stays as typed text ({@link #commitComposition}) and a cancelled composition is
      * forgotten ({@link #cancelComposition}).
      *
-     * @param event a {@link InputEvent.Type#COMPOSITION_CHANGED}, {@link InputEvent.Type#COMPOSITION_COMMITTED} or
-     *              {@link InputEvent.Type#COMPOSITION_CANCELED} event
-     * @return {@code true} if an edit control took the event, {@code false} without a bound input method, while no edit control takes text and
-     *         for another event
+     * @param event a {@link InputEvent.Type#COMPOSITION_CHANGED}, {@link InputEvent.Type#COMPOSITION_COMMITTED} or {@link InputEvent.Type#COMPOSITION_CANCELED} event
+     * @return {@code true} if an edit control took the event, {@code false} without a bound input method, while no edit control takes text and for another event
      */
     public static boolean handleComposition(@NotNull InputEvent event) {
         TextComposition composition = event.getComposition();
@@ -181,8 +178,7 @@ public final class InputMethod {
      * Shows a changed composition in the focused edit control in place of the one shown, while an edit control takes text.
      *
      * @param composition the composition; an empty text ends it
-     * @return {@code true} if an edit control took the composition, {@code false} without a bound input method and while no edit control takes
-     *         text
+     * @return {@code true} if an edit control took the composition, {@code false} without a bound input method and while no edit control takes text
      */
     public static boolean showComposition(@NotNull TextComposition composition) {
         InputMethod binding = findTakingText();

@@ -167,8 +167,8 @@ public final class ScrSounds {
         return TYPE_LIST;
     }
 
-    private static @NotNull SoundType create(int nativeId, @NotNull String debugName) {
-        SoundType type = new SoundType(ScrContentIds.of(debugName));
+    private static @NotNull SoundType create(int nativeId, @NotNull String displayName) {
+        SoundType type = new SoundType(ScrContentIds.of(displayName));
 
         TYPES[nativeId] = type;
 

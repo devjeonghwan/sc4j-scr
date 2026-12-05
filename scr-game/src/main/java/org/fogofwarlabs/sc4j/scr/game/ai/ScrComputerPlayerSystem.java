@@ -113,6 +113,7 @@ public final class ScrComputerPlayerSystem implements ComputerPlayerSystem, Stat
      * zero.
      *
      * @param frame the frame, with this frame's inputs
+     * @throws IllegalStateException         if the system is not attached
      * @throws UnsupportedOperationException if the world is initialized without a trigger context or the computer-player phase is not initialized
      */
     public void update(@NotNull GameFrame frame) {
@@ -150,8 +151,7 @@ public final class ScrComputerPlayerSystem implements ComputerPlayerSystem, Stat
      * Reads this part of the simulation state back, replacing the current values.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException           if the snapshot ends early, the game and the snapshot differ in whether the computer-player phase exists, or
-     *                               the values do not fit the phase
+     * @throws IOException           if the snapshot ends early, the game and the snapshot differ in whether the computer-player phase exists, or the values do not fit the phase
      * @throws IllegalStateException if the system is not attached
      */
     @Override

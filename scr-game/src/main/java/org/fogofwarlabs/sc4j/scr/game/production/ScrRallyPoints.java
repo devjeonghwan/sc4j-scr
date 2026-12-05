@@ -16,9 +16,9 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * The SC:R rally points ({@link RallyPoints}) over the native rally fields of a producer: its rally position and rally target unit
- * ({@link Unit#getRallyPositionX()}, {@link Unit#getRallyTargetUnit()}). A producer of a type with the rally trait has a rally point when its
- * rally position is set and its rally target is not the producer itself, as the native rally order of a made unit reads it
+ * Serves the SC:R rally points as the engine {@link RallyPoints} over the native rally fields of a producer: its rally position and rally
+ * target unit ({@link Unit#getRallyPositionX()}, {@link Unit#getRallyTargetUnit()}). A producer of a type with the rally trait has a rally point
+ * when its rally position is set and its rally target is not the producer itself, as the native rally order of a made unit reads it
  * ({@link UnitRally#hasRallyPoint}). Setting a point is the native rally-to-point order of one producer, checked by the native order rules
  * with the point as its target, so a point outside the map is refused; setting a unit is the native rally-to-unit order, which keeps the unit and
  * its position; clearing it restores the fields of a new unit. A made unit goes to the rally point by the native rally order. A rally target
@@ -97,8 +97,7 @@ public final class ScrRallyPoints implements RallyPoints {
      * rally trait of its type.
      *
      * @param producer the producing unit
-     * @return {@link ActionVerdict#ALLOWED} if a rally point can be set, the verdict of the order rules, or {@link ActionVerdict#UNSUPPORTED} for
-     *         a type without the rally trait
+     * @return {@link ActionVerdict#ALLOWED} if a rally point can be set, the verdict of the order rules, or {@link ActionVerdict#UNSUPPORTED} for a type without the rally trait
      * @throws IllegalArgumentException if the producer is not an SC:R unit
      * @throws IllegalStateException    if the system is not attached
      * @throws NullPointerException     if the world was built without game data
@@ -109,9 +108,10 @@ public final class ScrRallyPoints implements RallyPoints {
     }
 
     /**
-     * Sets the rally point of a producer after checking it ({@link #checkRallyPoint}) with the point as the target of the rally-to-point order,
-     * which refuses a point outside the map ({@link ActionVerdict#INVALID_TARGET}): the native rally-to-point order clears the rally target unit
-     * and keeps the position.
+     * Sets the rally point of a producer after checking it ({@link #checkRallyPoint}): the units it makes from now on are sent there.
+     * <p>
+     * The check takes the point as the target of the rally-to-point order, which refuses a point outside the map
+     * ({@link ActionVerdict#INVALID_TARGET}); the native rally-to-point order clears the rally target unit and keeps the position.
      *
      * @param producer the producing unit
      * @param x        the x coordinate of the rally point
@@ -139,8 +139,11 @@ public final class ScrRallyPoints implements RallyPoints {
     }
 
     /**
-     * Sets the rally point of a producer to a unit after checking it ({@link #checkRallyPoint}) with the unit as the target of the rally-to-unit
-     * order: the native rally-to-unit order keeps the unit as the rally target unit and its position as the rally position.
+     * Sets the rally point of a producer to a unit after checking it ({@link #checkRallyPoint}): the units it makes from now on are sent to the
+     * unit.
+     * <p>
+     * The check takes the unit as the target of the rally-to-unit order; the native rally-to-unit order keeps the unit as the rally target unit
+     * and its position as the rally position.
      *
      * @param producer the producing unit
      * @param target   the target unit
@@ -165,7 +168,9 @@ public final class ScrRallyPoints implements RallyPoints {
     }
 
     /**
-     * Removes the rally point of a producer: its rally fields return to those of a new unit, without position and target unit.
+     * Removes the rally point of a producer: the units it makes stay where they appear.
+     * <p>
+     * Its rally fields return to those of a new unit, without position and target unit.
      *
      * @param producer the producing unit
      * @throws IllegalArgumentException if the producer is not an SC:R unit

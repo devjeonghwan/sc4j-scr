@@ -33,6 +33,45 @@ public final class WorldStart {
      */
     public static final @NotNull MapPopulator POPULATOR = WorldStart::populate;
 
+    /**
+     * Initializes the world of a created engine game whose SC:R setup has a world start ({@link ReplayLoaderUtils#initializeWorld}).
+     *
+     * @param engineGame the created engine game
+     * @throws UncheckedIOException if an installed resource of the world start cannot be read
+     */
+    private static void initialize(org.fogofwarlabs.sc4j.engine.game.@NotNull Game engineGame) {
+        Game game = engineGame.getSystem(Game.SYSTEM_KEY);
+        WorldStart start = game.getSetup().getWorldStart();
+
+        if (start == null) {
+            return;
+        }
+
+        try {
+            ReplayLoaderUtils.initializeWorld(game, start);
+        } catch (IOException exception) {
+            throw new UncheckedIOException(exception);
+        }
+    }
+
+    /**
+     * Creates the map objects of a created engine game whose SC:R setup has a world start ({@link ReplayLoaderUtils#populateWorld}).
+     *
+     * @param engineGame the created engine game, its map attached by the world initialization
+     * @param map        the attached map
+     */
+    private static void populate(org.fogofwarlabs.sc4j.engine.game.@NotNull Game engineGame, @NotNull MapModel map) {
+        Game game = engineGame.getSystem(Game.SYSTEM_KEY);
+        WorldStart start = game.getSetup().getWorldStart();
+
+        if (start == null) {
+            return;
+        }
+
+        ReplayLoaderUtils.populateWorld(game, start);
+    }
+
+
     private final @NotNull UnitCreationContext context;
     private final @NotNull ReplayFile replay;
     private final @NotNull ChkFile mapFile;
@@ -78,44 +117,6 @@ public final class WorldStart {
         this.viewportWidth    = viewportWidth;
         this.viewportHeight   = viewportHeight;
         this.instructionLimit = instructionLimit;
-    }
-
-    /**
-     * Initializes the world of a created engine game whose SC:R setup has a world start ({@link ReplayLoaderUtils#initializeWorld}).
-     *
-     * @param engineGame the created engine game
-     * @throws UncheckedIOException if an installed resource of the world start cannot be read
-     */
-    private static void initialize(org.fogofwarlabs.sc4j.engine.game.@NotNull Game engineGame) {
-        Game game = engineGame.getSystem(Game.SYSTEM_KEY);
-        WorldStart start = game.getSetup().getWorldStart();
-
-        if (start == null) {
-            return;
-        }
-
-        try {
-            ReplayLoaderUtils.initializeWorld(game, start);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
-    }
-
-    /**
-     * Creates the map objects of a created engine game whose SC:R setup has a world start ({@link ReplayLoaderUtils#populateWorld}).
-     *
-     * @param engineGame the created engine game, its map attached by the world initialization
-     * @param map        the attached map
-     */
-    private static void populate(org.fogofwarlabs.sc4j.engine.game.@NotNull Game engineGame, @NotNull MapModel map) {
-        Game game = engineGame.getSystem(Game.SYSTEM_KEY);
-        WorldStart start = game.getSetup().getWorldStart();
-
-        if (start == null) {
-            return;
-        }
-
-        ReplayLoaderUtils.populateWorld(game, start);
     }
 
     /**

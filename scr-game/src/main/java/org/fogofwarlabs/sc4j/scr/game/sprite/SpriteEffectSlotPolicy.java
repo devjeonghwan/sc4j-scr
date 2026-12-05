@@ -84,8 +84,8 @@ final class SpriteEffectSlotPolicy implements SlotPolicy {
      * tail.
      *
      * @param freeSlots  the free list
-     * @param firstIndex the first added slot
-     * @param lastIndex  the last added slot
+     * @param firstIndex the first added slot, the previous capacity plus one
+     * @param lastIndex  the last added slot, the new capacity
      */
     @Override
     public void append(@NotNull SlotList freeSlots, int firstIndex, int lastIndex) {

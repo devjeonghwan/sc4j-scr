@@ -73,6 +73,7 @@ final class ComputerUnitRecordTest {
             barracks.setThirdBuildQueueType(slots[2]);
             barracks.setFourthBuildQueueType(slots[3]);
             barracks.setFifthBuildQueueType(slots[4]);
+
             record.queueKinds[3]   = 1;
             record.queueTargets[3] = first;
             record.queueKinds[4]   = 2;

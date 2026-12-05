@@ -33,6 +33,7 @@ public final class SheetFrameRecords {
     private static final int HEADER_SIZE = 6;
     private static final int RECORD_SIZE = 8;
     private static final int FIELDS = 4;
+
     private static final @NotNull String DDS_SUFFIX = ".dds.grp";
     private static final @NotNull String CLASSIC_SUFFIX = ".grp";
 

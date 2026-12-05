@@ -12,7 +12,7 @@ import org.fogofwarlabs.sc4j.scr.content.ScrNativeIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrResources;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.game.production.SupplyCheck;
-import org.fogofwarlabs.sc4j.scr.game.production.UnitTypeIdentifierUtils;
+import org.fogofwarlabs.sc4j.scr.game.production.UnitTypeIdUtils;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitRacesUtils;
 import org.jetbrains.annotations.NotNull;
@@ -208,7 +208,8 @@ public final class ScrEconomySystem implements EconomySystem {
      * @throws UnsupportedOperationException if the unit accounting does not exist yet
      */
     @Override
-    public void addCapacityProvided(org.fogofwarlabs.sc4j.engine.player.@NotNull Player player, @NotNull CapacityKind kind, @Nullable Faction faction,
+    public void addCapacityProvided(org.fogofwarlabs.sc4j.engine.player.@NotNull Player player,
+                                    @NotNull CapacityKind kind, @Nullable Faction faction,
                                     int change) {
         if (kind == ScrCapacityKinds.SUPPLY && faction != null) {
             this.requireGame().getPlayerTable().requireUnitAccounting().addSupplyProvided(this.getCounterIndex(player, faction), change);
@@ -227,7 +228,8 @@ public final class ScrEconomySystem implements EconomySystem {
      * @throws UnsupportedOperationException if the unit accounting does not exist yet
      */
     @Override
-    public void addCapacityUsed(org.fogofwarlabs.sc4j.engine.player.@NotNull Player player, @NotNull CapacityKind kind, @Nullable Faction faction,
+    public void addCapacityUsed(org.fogofwarlabs.sc4j.engine.player.@NotNull Player player,
+                                @NotNull CapacityKind kind, @Nullable Faction faction,
                                 int change) {
         if (kind == ScrCapacityKinds.SUPPLY && faction != null) {
             this.requireGame().getPlayerTable().requireUnitAccounting().addSupplyUsed(this.getCounterIndex(player, faction), change);
@@ -286,8 +288,7 @@ public final class ScrEconomySystem implements EconomySystem {
      *
      * @param player the player
      * @param type   the unit type
-     * @return {@code true} if the used capacity of every kind the type uses stays within the provided capacity with one more unit, {@code false}
-     *         otherwise
+     * @return {@code true} if the used capacity of every kind the type uses stays within the provided capacity with one more unit, {@code false} otherwise
      * @throws IllegalStateException if the system is not attached
      */
     @Override
@@ -307,7 +308,7 @@ public final class ScrEconomySystem implements EconomySystem {
      * @return the SC:R unit type id
      */
     private int toUnitType(@NotNull UnitType type) {
-        return UnitTypeIdentifierUtils.toUnitTypeIdentifier(this.requireGame().getEngineGame().getContent().getDefinition(), type);
+        return UnitTypeIdUtils.toUnitTypeId(this.requireGame().getEngineGame().getContent().getDefinition(), type);
     }
 
     private @NotNull Game requireGame() {

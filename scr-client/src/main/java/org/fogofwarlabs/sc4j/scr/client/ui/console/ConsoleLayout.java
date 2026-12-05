@@ -80,8 +80,9 @@ public final class ConsoleLayout implements InterfaceTransform {
      * @throws IOException if a dialog file is missing or malformed
      */
     public static @NotNull ConsoleLayout load(@NotNull ScrResourceProvider resources, int race, boolean replay, boolean remastered) throws IOException {
-        String buttons = replay ? "statbtnn" : remastered || race < 0 || race >= RACE_LETTERS.length() ? "statbtn" + DEFAULT_CONSOLE
-                                                                                                       : "statbtn" + RACE_LETTERS.charAt(race);
+        String buttons = replay ? "statbtnn"
+                                : remastered || race < 0 || race >= RACE_LETTERS.length() ? "statbtn" + DEFAULT_CONSOLE
+                                                                                          : "statbtn" + RACE_LETTERS.charAt(race);
 
         return new ConsoleLayout(DialogLayout.load(resources, buttons),
                                  DialogLayout.load(resources, "statdata"),

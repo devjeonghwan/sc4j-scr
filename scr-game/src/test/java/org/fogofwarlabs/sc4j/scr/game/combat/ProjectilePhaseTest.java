@@ -128,6 +128,11 @@ final class ProjectilePhaseTest {
      */
     private static final int WRAPPED_HEADING = 0x1FF;
 
+    private static int @NotNull [] readFreeOrder(ProjectilePhase.@NotNull Context context) {
+        return IntStream.iterate(context.getFirstFree(), index -> index >= 0, context::getNext).toArray();
+    }
+
+
     @Test
     void bullet_and_flingy_updates_require_established_lists_and_context() {
         ProjectilePhase.Context context = new ProjectilePhase.Context();
@@ -310,7 +315,8 @@ final class ProjectilePhaseTest {
                                                 : phase.create(source, ScrWeaponIds.GEMINI_MISSILES, CombatGameScenario.FIRST_UNIT_X,
                                                                CombatGameScenario.FIRST_UNIT_Y, source.getOrderTargetUnit(),
                                                                (short) source.getOrderTargetX(), (short) source.getOrderTargetY(),
-                                                               ProjectilePhase.WEAPON_FLINGY, source.getHeading(), CombatGameScenario.INSTRUCTION_LIMIT);
+                                                               ProjectilePhase.WEAPON_FLINGY, source.getHeading(),
+                                                               CombatGameScenario.INSTRUCTION_LIMIT);
 
                 Assertions.assertNotNull(bullet);
 
@@ -371,6 +377,7 @@ final class ProjectilePhaseTest {
                                                                              source.getHeading(), CombatGameScenario.INSTRUCTION_LIMIT);
 
             game.getRandom().setActive(active);
+
             Assertions.assertNotNull(bullet);
 
             game.getProjectilePhase().detonate(bullet, CombatGameScenario.INSTRUCTION_LIMIT);
@@ -447,9 +454,5 @@ final class ProjectilePhaseTest {
         Assertions.assertSame(bullet.getFlingyMotion(), added.getFlingyMotion());
         Assertions.assertEquals(Byte.toUnsignedInt((byte) WRAPPED_HEADING), added.getHeading());
         Assertions.assertEquals(0, bullet.getHeading());
-    }
-
-    private static int @NotNull [] readFreeOrder(ProjectilePhase.@NotNull Context context) {
-        return IntStream.iterate(context.getFirstFree(), index -> index >= 0, context::getNext).toArray();
     }
 }

@@ -1,9 +1,9 @@
 package org.fogofwarlabs.sc4j.scr.game.terrain;
 
 /**
- * Describes the walkable terrain as a graph of regions: the terrain the native region route search ({@link RegionRouteSearch}) reads. Every map pixel lies in one region;
- * regions that ground units can walk between share a connected component; each region lists its neighbors, the walkable ones first; a region has
- * a center the route search measures between.
+ * Describes the walkable terrain as a graph of regions: the terrain the region route search ({@link RegionRouteSearch}) reads. Every map pixel
+ * lies in one region; regions that ground units can walk between share a connected component; each region lists its neighbors, the walkable ones
+ * first; a region has a center the route search measures between.
  * <p>
  * Regions and components are plain indices of the terrain structure, not content identities: {@code 0} up to {@link #getRegionCapacity()}.
  * Positions are map pixels; centers are fixed-point values with {@value #FIXED_POINT_SHIFT} fraction bits.

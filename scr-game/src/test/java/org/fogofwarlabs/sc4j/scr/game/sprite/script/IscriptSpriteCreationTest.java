@@ -566,9 +566,7 @@ final class IscriptSpriteCreationTest {
                 ScrUnitIds.RESOURCE_MINERAL_FIELD_TYPE_3
         }) {
             for (int constructionMode : new int[]{SPRITE_IMAGE_MODE, CONSTRUCTION_IMAGE_MODE}) {
-                Game game = Game.create(gameData,
-                                        new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]),
-                                        RANDOM_SEED);
+                Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), RANDOM_SEED);
 
                 game.getSpriteSystem().initializeSpritePool(SINGLE_SPRITE_POOL_CAPACITY);
                 game.getSpriteSystem().initializeImagePool(CONSTRUCTION_IMAGE_POOL_CAPACITY);
@@ -737,9 +735,7 @@ final class IscriptSpriteCreationTest {
                 ScrUnitIds.RESOURCE_MINERAL_FIELD_TYPE_3
         }) {
             for (int force : new int[]{UNFORCED, FORCED}) {
-                Game game = Game.create(gameData,
-                                        new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]),
-                                        RANDOM_SEED);
+                Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), RANDOM_SEED);
 
                 game.getSpriteSystem().initializeSpritePool(SINGLE_SPRITE_POOL_CAPACITY);
                 game.getSpriteSystem().initializeImagePool(CONSTRUCTION_IMAGE_POOL_CAPACITY);
@@ -807,9 +803,7 @@ final class IscriptSpriteCreationTest {
 
     @Test
     void create_sprite_should_return_failed_storage_after_free_head_without_running_init() {
-        Game game = Game.create(gameData,
-                                new GameMap(SMALL_MAP_DIMENSION, SMALL_MAP_DIMENSION, TILESET, new int[SMALL_MAP_TILE_COUNT]),
-                                RANDOM_SEED);
+        Game game = Game.create(gameData, new GameMap(SMALL_MAP_DIMENSION, SMALL_MAP_DIMENSION, TILESET, new int[SMALL_MAP_TILE_COUNT]), RANDOM_SEED);
 
         game.getSpriteSystem().initializeSpritePool(FAILED_SPRITE_POOL_CAPACITY);
         game.getSpriteSystem().initializeImagePool(SINGLE_IMAGE_POOL_CAPACITY);
@@ -851,9 +845,7 @@ final class IscriptSpriteCreationTest {
 
     @Test
     void execute_sprite_should_cache_next_image_before_end_and_keep_main_storage() throws IOException {
-        Game game = Game.create(gameData,
-                                new GameMap(SMALL_MAP_DIMENSION, SMALL_MAP_DIMENSION, TILESET, new int[SMALL_MAP_TILE_COUNT]),
-                                RANDOM_SEED);
+        Game game = Game.create(gameData, new GameMap(SMALL_MAP_DIMENSION, SMALL_MAP_DIMENSION, TILESET, new int[SMALL_MAP_TILE_COUNT]), RANDOM_SEED);
 
         game.getSpriteSystem().initializeSpritePool(SINGLE_SPRITE_POOL_CAPACITY);
         game.getSpriteSystem().initializeImagePool(SHADOW_IMAGE_POOL_CAPACITY);

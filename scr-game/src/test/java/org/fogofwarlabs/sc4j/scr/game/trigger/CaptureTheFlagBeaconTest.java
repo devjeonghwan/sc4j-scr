@@ -221,6 +221,7 @@ final class CaptureTheFlagBeaconTest {
             int blockedY = beacon.getPositionY();
 
             game.getOrders().issue(beacon, ScrOrderIds.CTFCOP2, null, 0, 0, TriggerUnitGroups.NONE, false, RunningGameScenario.INSTRUCTION_LIMIT);
+
             until = game.getCurrentFrame() + PLACEMENT_FRAMES;
 
             while (game.getCurrentFrame() < until) {

@@ -99,7 +99,7 @@ public final class AiPlayerState {
     }
 
     /**
-     * @return the immutable region states in region identifier order
+     * @return the immutable region states in region ID order
      */
     public @NotNull List<AiRegionState> getRegions() {
         return this.regions;

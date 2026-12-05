@@ -103,7 +103,7 @@ final class UnitCompletionTest {
     private static final int SPRITE_HIDDEN_FLAG = 0x20;
     private static final int NEUTRAL_OWNER = 11;
     /**
-     * The button set of a unit without buttons, the type identifier {@code None}.
+     * The button set of a unit without buttons, the type ID {@code None}.
      */
     private static final int NO_BUTTON_SET = 228;
 
@@ -437,8 +437,7 @@ final class UnitCompletionTest {
                 ScrUnitIds.RESOURCE_MINERAL_FIELD_TYPE_3,
                 ScrUnitIds.RESOURCE_VESPENE_GEYSER
         }) {
-            Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT], new int[MAP_TILE_COUNT]),
-                                    0);
+            Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT], new int[MAP_TILE_COUNT]), 0);
 
             game.getUnitSystem().initializeUnitPool(1);
             game.getSpriteSystem().initializeSpritePool(1);
@@ -517,8 +516,7 @@ final class UnitCompletionTest {
                 ScrUnitIds.RESOURCE_MINERAL_FIELD_TYPE_2,
                 ScrUnitIds.RESOURCE_MINERAL_FIELD_TYPE_3
         }) {
-            Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT], new int[MAP_TILE_COUNT]),
-                                    0);
+            Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT], new int[MAP_TILE_COUNT]), 0);
 
             game.getUnitSystem().initializeUnitPool(1);
             game.getSpriteSystem().initializeSpritePool(1);
@@ -574,15 +572,15 @@ final class UnitCompletionTest {
         TerrainTileset terrain = gameData.getTerrainTileset(0);
         int walkableTile = -1;
 
-        for (int tileIdentifier = 0; tileIdentifier < terrain.getGroupCount() * MINIATURE_TILES_PER_TILE; tileIdentifier++) {
+        for (int tileId = 0; tileId < terrain.getGroupCount() * MINIATURE_TILES_PER_TILE; tileId++) {
             boolean walkable = true;
 
             for (int miniatureIndex = 0; miniatureIndex < MINIATURE_TILES_PER_TILE; miniatureIndex++) {
-                walkable &= (terrain.getMiniatureFlags(tileIdentifier, miniatureIndex) & WALKABLE_MINIATURE_FLAG) != 0;
+                walkable &= (terrain.getMiniatureFlags(tileId, miniatureIndex) & WALKABLE_MINIATURE_FLAG) != 0;
             }
 
             if (walkable) {
-                walkableTile = tileIdentifier;
+                walkableTile = tileId;
 
                 break;
             }
@@ -591,17 +589,17 @@ final class UnitCompletionTest {
         Assertions.assertTrue(walkableTile >= 0);
 
         for (int unitType : new int[]{ScrUnitIds.TERRAN_SCV, ScrUnitIds.ZERG_DRONE, ScrUnitIds.PROTOSS_PROBE}) {
-            int[] tileIdentifiers = new int[MAP_TILE_COUNT];
+            int[] tileIds = new int[MAP_TILE_COUNT];
 
-            Arrays.fill(tileIdentifiers, walkableTile);
+            Arrays.fill(tileIds, walkableTile);
 
-            int[] flags = terrain.expandTileFlags(tileIdentifiers);
+            int[] flags = terrain.expandTileFlags(tileIds);
 
             for (int index = 0; index < flags.length; index++) {
                 flags[index] |= VISIBILITY_FLAGS;
             }
 
-            GameMap map = new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, tileIdentifiers, flags);
+            GameMap map = new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, tileIds, flags);
 
             GameMapScenario.setOverlays(map, new int[MAP_TILE_COUNT]);
 

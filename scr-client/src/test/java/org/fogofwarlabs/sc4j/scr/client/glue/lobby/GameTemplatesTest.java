@@ -10,7 +10,6 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
-import java.nio.file.Path;
 
 /**
  * Checks the localized game type names of the installed string table.
@@ -30,11 +29,7 @@ final class GameTemplatesTest {
 
     @Test
     void get_type_name_should_name_top_vs_bottom_and_be_empty_without_sdk_type() throws IOException {
-        Path installationPath = ExternalInput.INSTALLATION.getPath();
-
-        Assertions.assertNotNull(installationPath);
-
-        try (CascStorage storage = CascStorage.open(installationPath)) {
+        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath())) {
             ScrResourceProvider resources = ScrResourceProvider.borrow(storage);
             GluText strings = GluText.load(resources, LOCALE);
 

@@ -177,7 +177,8 @@ public final class UnitNydus {
             }
 
             unit.setPrimaryOrderState(ENTER_STATE_WALKING);
-        } else if (unit.getPrimaryOrderState() == ENTER_STATE_WALKING && this.game.getEngineGame().getSystem(MovementSystem.KEY).isAtDestination(unit)) {
+        } else if (unit.getPrimaryOrderState() == ENTER_STATE_WALKING &&
+                   this.game.getEngineGame().getSystem(MovementSystem.KEY).isAtDestination(unit)) {
             if ((unit.getStatus() & UnitStatusFlags.IMMOVABLE) != 0) {
                 this.game.getOrders().finishOrder(unit, instructionLimit);
             } else {

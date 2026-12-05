@@ -344,9 +344,7 @@ final class IscriptSpriteEffectCreationTest {
 
     @Test
     void update_sprite_effects_should_update_primary_before_guard_and_require_visibility_context() {
-        Game game = Game.create(gameData,
-                                new GameMap(SMALL_MAP_DIMENSION, SMALL_MAP_DIMENSION, TILESET, new int[SMALL_MAP_TILE_COUNT]),
-                                RANDOM_SEED);
+        Game game = Game.create(gameData, new GameMap(SMALL_MAP_DIMENSION, SMALL_MAP_DIMENSION, TILESET, new int[SMALL_MAP_TILE_COUNT]), RANDOM_SEED);
 
         game.getSpriteSystem().initializeSpriteEffectPool(UPDATE_POOL_CAPACITY);
         game.getSpriteSystem().initializeSpritePool(UPDATE_POOL_CAPACITY);
@@ -371,8 +369,7 @@ final class IscriptSpriteEffectCreationTest {
 
         Assertions.assertEquals(STARTUP_INIT_WAIT, image.getWait());
 
-        Assertions.assertThrows(UnsupportedOperationException.class,
-                                () -> game.getIscriptExecutor().updateSpriteEffects(INSTRUCTION_LIMIT));
+        Assertions.assertThrows(UnsupportedOperationException.class, () -> game.getIscriptExecutor().updateSpriteEffects(INSTRUCTION_LIMIT));
 
         Assertions.assertEquals(FIRST_UPDATE_WAIT, image.getWait());
 
@@ -402,8 +399,7 @@ final class IscriptSpriteEffectCreationTest {
 
             secondaryPool.finishInitialization(secondary, observedSpritePool.allocate());
 
-            Assertions.assertThrows(IllegalStateException.class,
-                                    () -> game.getIscriptExecutor().updateSpriteEffects(INSTRUCTION_LIMIT));
+            Assertions.assertThrows(IllegalStateException.class, () -> game.getIscriptExecutor().updateSpriteEffects(INSTRUCTION_LIMIT));
 
             Assertions.assertEquals(THIRD_UPDATE_WAIT, image.getWait());
             Assertions.assertEquals(0, game.getRandom().getTotalRandomCounts());
@@ -431,7 +427,8 @@ final class IscriptSpriteEffectCreationTest {
                 Arrays.fill(tiles, TRAVERSAL_TILE_FLAGS);
 
                 Game game = Game.create(gameData,
-                                        new GameMap(TRAVERSAL_MAP_DIMENSION, TRAVERSAL_MAP_DIMENSION, TILESET, new int[TRAVERSAL_MAP_TILE_COUNT], tiles),
+                                        new GameMap(TRAVERSAL_MAP_DIMENSION, TRAVERSAL_MAP_DIMENSION, TILESET,
+                                                    new int[TRAVERSAL_MAP_TILE_COUNT], tiles),
                                         RANDOM_SEED);
 
                 game.getSpriteSystem().initializeSpriteEffectPool(TRAVERSAL_POOL_CAPACITY);
@@ -615,9 +612,7 @@ final class IscriptSpriteEffectCreationTest {
 
     @Test
     void sprite_effect_creation_failure_keeps_pool_order_and_startup_rejects_missing_sprite() {
-        Game game = Game.create(gameData,
-                                new GameMap(SMALL_MAP_DIMENSION, SMALL_MAP_DIMENSION, TILESET, new int[SMALL_MAP_TILE_COUNT]),
-                                RANDOM_SEED);
+        Game game = Game.create(gameData, new GameMap(SMALL_MAP_DIMENSION, SMALL_MAP_DIMENSION, TILESET, new int[SMALL_MAP_TILE_COUNT]), RANDOM_SEED);
 
         game.getSpriteSystem().initializeSpriteEffectPool(FAILED_POOL_CAPACITY);
         game.getSpriteSystem().initializeSpritePool(FAILED_POOL_CAPACITY);

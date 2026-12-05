@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.modifier;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.scr.content.ScrStats;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUpgradeIds;
@@ -35,7 +36,7 @@ public final class ScrMaximumEnergyModifier extends ScrStatModifier {
      *
      * @param player          the player slot index of the owner
      * @param unitTypeIndex   the index of the unit type, its units.dat entry
-     * @param weaponTypeIndex unused, {@link org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry#NO_INDEX}
+     * @param weaponTypeIndex unused, {@link TypeRegistry#NO_INDEX}
      * @param value           the maximum energy before the upgrade, with eight fraction bits
      * @return the maximum energy with the upgrade
      * @throws IllegalStateException if the unit type has an energy upgrade and the player upgrade tables are not loaded

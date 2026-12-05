@@ -19,9 +19,11 @@ final class ScreenOverlayTexture {
     private static final int OPAQUE = 0xFF;
 
     private @Nullable Texture texture;
+
     private @Nullable ScrScreenOverlay drawn;
     private long change;
     private final int @NotNull [] palette;
+
     private int @NotNull [] texels;
 
     /**
@@ -31,10 +33,12 @@ final class ScreenOverlayTexture {
      */
     ScreenOverlayTexture(int colorCount) {
         this.texture = null;
+
         this.drawn   = null;
         this.change  = -1;
         this.palette = new int[colorCount];
-        this.texels  = new int[0];
+
+        this.texels = new int[0];
     }
 
     /**
@@ -70,6 +74,7 @@ final class ScreenOverlayTexture {
             }
 
             texture.writePixels(this.texels);
+
             this.drawn  = overlay;
             this.change = overlay.getChangeCount();
         }

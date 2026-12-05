@@ -122,17 +122,17 @@ public final class ReplayWriter {
      * <p>
      * Ten command types are excluded; commands of {@code 256} bytes or more are not recorded.
      *
-     * @param typeIdentifier the command type byte
+     * @param typeId the command type byte
      * @param payloadLength  the payload length after the type byte
      * @return {@code true} if the command is recorded, {@code false} otherwise
      */
-    public static boolean isRecorded(int typeIdentifier, int payloadLength) {
+    public static boolean isRecorded(int typeId, int payloadLength) {
         if (ReplayFile.COMMAND_TYPE_SIZE + payloadLength >= MAXIMUM_RECORDED_COMMAND_SIZE) {
             return false;
         }
 
         for (byte excluded : UNRECORDED_TYPES) {
-            if ((excluded & BYTE_MASK) == (typeIdentifier & BYTE_MASK)) {
+            if ((excluded & BYTE_MASK) == (typeId & BYTE_MASK)) {
                 return false;
             }
         }
@@ -483,7 +483,7 @@ public final class ReplayWriter {
 
         ReplayOutput output = new ReplayOutput((int) capacity);
 
-        writeSection(output, ReplayFile.EXTENDED_REPLAY_IDENTIFIER.getBytes(StandardCharsets.US_ASCII));
+        writeSection(output, ReplayFile.EXTENDED_REPLAY_ID.getBytes(StandardCharsets.US_ASCII));
 
         int extensionOffsetPosition = output.size();
 

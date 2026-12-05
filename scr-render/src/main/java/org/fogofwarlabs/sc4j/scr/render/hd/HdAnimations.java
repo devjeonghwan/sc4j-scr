@@ -79,7 +79,7 @@ public final class HdAnimations {
      * Returns the image whose anim an image shares: {@link #loadTextureSheet(int)} reads the same file for both, so their textures and frame
      * placement are the same. An added image without an anim of its own in the quality shares the anim of its base image.
      *
-     * @param image the image identifier
+     * @param image the image ID
      * @return the lowest image drawn by the same anim, {@code image} itself when no lower image shares it
      */
     int getSharedImage(int image) {
@@ -97,7 +97,7 @@ public final class HdAnimations {
     }
 
     /**
-     * @param animationImage an anim identifier (an image after {@code images.rel})
+     * @param animationImage an anim ID (an image after {@code images.rel})
      * @return {@code true} if the skin replaces that anim, {@code false} otherwise
      */
     boolean isSkinImage(int animationImage) {
@@ -108,7 +108,7 @@ public final class HdAnimations {
     /**
      * Loads the HD texture sheet of an image.
      *
-     * @param image the image identifier
+     * @param image the image ID
      * @return the texture sheet, or {@code null} if the installation has no anim for the image
      * @throws IOException if the anim cannot be read or is not a single-entry HD anim
      */

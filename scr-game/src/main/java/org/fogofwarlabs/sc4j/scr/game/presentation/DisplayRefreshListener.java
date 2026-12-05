@@ -1,7 +1,5 @@
 package org.fogofwarlabs.sc4j.scr.game.presentation;
 
-import org.jetbrains.annotations.NotNull;
-
 import java.io.IOException;
 
 /**

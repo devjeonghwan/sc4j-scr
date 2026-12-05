@@ -27,11 +27,11 @@ final class RenderAssetsTest {
      */
     private static final int GROUP_TILES = 16;
     /**
-     * The CV5 groups a tile identifier can reference.
+     * The CV5 groups a tile ID can reference.
      */
     private static final int GROUP_COUNT = 2048;
     /**
-     * The last CV5 group and the last variant a tile identifier can reference.
+     * The last CV5 group and the last variant a tile ID can reference.
      */
     private static final int LAST_GROUP = GROUP_COUNT - 1;
     private static final int LAST_VARIANT = GROUP_TILES - 1;
@@ -266,8 +266,8 @@ final class RenderAssetsTest {
                 RenderAssets assets = RenderInstallationTestUtils.loadAssets(storage, tilesetIndex);
                 int groupCount = storage.readFile("tileset/" + names[tilesetIndex] + ".cv5").length / TerrainTileset.CV5_RECORD_SIZE;
 
-                for (int tileIdentifier = 0; tileIdentifier < groupCount * GROUP_TILES; tileIdentifier++) {
-                    Assertions.assertEquals(TILE_PIXELS, assets.decodeTile(tileIdentifier).length);
+                for (int tileId = 0; tileId < groupCount * GROUP_TILES; tileId++) {
+                    Assertions.assertEquals(TILE_PIXELS, assets.decodeTile(tileId).length);
                 }
 
                 if (tilesetIndex == 0) {
@@ -349,6 +349,7 @@ final class RenderAssetsTest {
             byte[] palette = assets.copyPalette();
 
             palette[0] ^= 1;
+
             Assertions.assertFalse(Arrays.equals(palette, assets.copyPalette()), "the palette is a copy");
             Assertions.assertEquals(CREEP_EDGE_FRAME_COUNT, assets.getCreepEdgeFrameCount());
 

@@ -54,7 +54,8 @@ public final class GeyserRestoreHook implements UnitRemainsHook, GameSystem {
      * @throws UnsupportedOperationException if the unit accounting is not initialized
      */
     @Override
-    public boolean keepsUnit(@NotNull Unit unit, int instructionLimit) {        Game attached = this.requireGame();
+    public boolean keepsUnit(@NotNull Unit unit, int instructionLimit) {
+        Game attached = this.requireGame();
         ScrUnitTypeView units = attached.requireGameData().getUnitTypes();
 
         if (!units.isGasStructure(unit.getUnitId())) {
@@ -69,6 +70,7 @@ public final class GeyserRestoreHook implements UnitRemainsHook, GameSystem {
 
         unit.setStatus(unit.getStatus() & ~UnitStatusFlags.COMPLETED);
         attached.getUnitMorphing().morph(unit, ScrUnitIds.RESOURCE_VESPENE_GEYSER, instructionLimit);
+
         unit.setPrimaryOrder(units.getHumanIdleOrder(ScrUnitIds.RESOURCE_VESPENE_GEYSER));
         unit.setOrderTargetUnit(null);
         unit.setOrderTargetX(0);
@@ -76,6 +78,7 @@ public final class GeyserRestoreHook implements UnitRemainsHook, GameSystem {
         unit.setPrimaryOrderState(0);
         unit.setOrderTargetUnitType(ScrUnitIds.NONE);
         unit.setHitPoints(attached.getUnitHealth().getMaximumHitPoints(unit));
+
         attached.getUnitOwnership().changeOwner(unit, PlayerTable.NEUTRAL_PLAYER_ID, false, instructionLimit);
         unit.setStatus(unit.getStatus() | UnitStatusFlags.COMPLETED);
         accounting.updateCompleted(unit, units, 1, true, attached.getPlayerTable().getProductionStatistics());

@@ -242,13 +242,13 @@ public final class GlueAudio implements AutoCloseable {
      * @param track the track name, for example {@code title}
      */
     public void playMusic(@NotNull String track) {
-        int trackIdentifier = Music.findTrack(track);
+        int trackId = Music.findTrack(track);
 
-        if (trackIdentifier == this.music.getTrack() && this.music.isActive()) {
+        if (trackId == this.music.getTrack() && this.music.isActive()) {
             return;
         }
 
-        this.music.switchTo(trackIdentifier);
+        this.music.switchTo(trackId);
     }
 
     /**

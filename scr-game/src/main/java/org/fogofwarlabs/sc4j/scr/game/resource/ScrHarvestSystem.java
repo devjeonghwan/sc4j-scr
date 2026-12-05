@@ -171,8 +171,7 @@ public final class ScrHarvestSystem implements HarvestSystem {
      * @param x     the x coordinate of the point
      * @param y     the y coordinate of the point
      * @param range the largest distance in world units from the point
-     * @return the container, the first the search visits among equally near ones (outward from the point, each round left, right, above, below),
-     *         or {@code null} if none is within the range
+     * @return the container, the first the search visits among equally near ones, or {@code null} if none is within the range
      * @throws IllegalStateException if the system is not attached or the unit finder does not exist yet
      */
     @Override

@@ -22,7 +22,7 @@ import java.util.Set;
  * navigation rules are the engine list model's.
  */
 final class ListBoxTest {
-    private static final int LIST_IDENTIFIER = 1;
+    private static final int LIST_ID = 1;
     private static final int LIST_WIDTH = 200;
     /**
      * Three rows of {@code 16} pixels.
@@ -64,13 +64,9 @@ final class ListBoxTest {
      * @return the list
      */
     private static @NotNull ListBox createEmptyList() {
-        ControlDefinition control = ScrDialogControlUtils.createControl(ScrControlKinds.of(ScrControlType.LISTBOX),
-                                                                        LIST_IDENTIFIER,
-                                                                        0, 0,
-                                                                        LIST_WIDTH, LIST_HEIGHT,
-                                                                        Set.of("WS_VISIBLE"),
-                                                                        "",
-                                                                        List.of());
+        ControlDefinition control = ScrDialogControlUtils.createControl(ScrControlKinds.of(ScrControlType.LISTBOX), LIST_ID,
+                                                                        0, 0, LIST_WIDTH, LIST_HEIGHT,
+                                                                        Set.of("WS_VISIBLE"), "", List.of());
 
         return new ListBox(control, "sheet");
     }
@@ -81,13 +77,9 @@ final class ListBoxTest {
      * @return the list
      */
     private static @NotNull ListBox createHistoryList() {
-        ControlDefinition control = ScrDialogControlUtils.createControl(ScrControlKinds.of(ScrControlType.LISTBOX),
-                                                                        LIST_IDENTIFIER,
-                                                                        HISTORY_LIST_LEFT, HISTORY_LIST_TOP,
-                                                                        HISTORY_LIST_WIDTH, HISTORY_LIST_HEIGHT,
-                                                                        Set.of("WS_VISIBLE", "WS_BORDER"),
-                                                                        "",
-                                                                        List.of());
+        ControlDefinition control = ScrDialogControlUtils.createControl(ScrControlKinds.of(ScrControlType.LISTBOX), LIST_ID,
+                                                                        HISTORY_LIST_LEFT, HISTORY_LIST_TOP, HISTORY_LIST_WIDTH, HISTORY_LIST_HEIGHT,
+                                                                        Set.of("WS_VISIBLE", "WS_BORDER"), "", List.of());
 
         return new ListBox(control, "dlg");
     }

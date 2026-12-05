@@ -13,14 +13,14 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Resolves localized campaign entry names by their one-based episode identifiers.
+ * Resolves localized campaign entry names by their one-based episode IDs.
  */
 public final class CampaignMissionNames {
     private static final @NotNull String NAMES_FILE = "gluHist.json";
     private static final @NotNull String LOCALES_FOLDER = "locales/";
     private static final @NotNull String LOCALE_REZ_FOLDER = "/Assets/rez/";
     private static final @NotNull String VALUE_KEY = "Value";
-    private static final int FIRST_IDENTIFIER = 1;
+    private static final int FIRST_ID = 1;
 
     /**
      * Loads the names of a locale.
@@ -54,18 +54,18 @@ public final class CampaignMissionNames {
     /**
      * Creates a {@link CampaignMissionNames} instance from an immutable decoded name list.
      *
-     * @param names the decoded names in identifier order
+     * @param names the decoded names in ID order
      */
     private CampaignMissionNames(@NotNull List<String> names) {
         this.names = names;
     }
 
     /**
-     * @param identifier the one-based episode entry identifier ({@link CampaignEpisodes.Entry#getIdentifier})
-     * @return the entry's name, or an empty string for an identifier without one
+     * @param id the one-based episode entry ID ({@link CampaignEpisodes.Entry#getId})
+     * @return the entry's name, or an empty string for an ID without one
      */
-    public @NotNull String getMissionName(int identifier) {
-        int index = identifier - FIRST_IDENTIFIER;
+    public @NotNull String getMissionName(int id) {
+        int index = id - FIRST_ID;
 
         return index >= 0 && index < this.names.size() ? this.names.get(index) : "";
     }

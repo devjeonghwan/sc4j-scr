@@ -9,7 +9,7 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Presents the cursor of SC:R's game screen: keeps the cursor context the screen's cursor step shows
  * ({@link org.fogofwarlabs.sc4j.engine.client.game.GameScreen#updateCursor}), whose native picture the client places as the animated cursor
- * sheet ({@link GameCursor}) at the frame's scene time. The order type is not kept: SC:R's contexts carry the target colours
+ * sheet ({@link GameCursor}) at the frame's scene time. The order type is not kept: SC:R's contexts carry the target colors
  * ({@link ScrCursorUtils}).
  */
 public final class ScrCursorPresenter implements CursorPresenter {

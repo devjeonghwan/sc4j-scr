@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client.glue.lobby;
 
-import org.fogofwarlabs.sc4j.beaconlink.api.*;
+import org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant;
+import org.fogofwarlabs.sc4j.beaconlink.api.LinkPlayer;
 import org.fogofwarlabs.sc4j.net.LatencyClass;
 import org.fogofwarlabs.sc4j.net.LatencyEstimate;
 import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
@@ -31,14 +32,22 @@ final class RoomFilterTest {
     private static final int EIGHT_PLAYERS = 8;
 
     /**
-     * Names game types by their identifier and hosts by their room's name.
+     * Names game types by their ID and hosts by their room's name.
      */
     private static final RoomFilter.@NotNull Names NAMES = new RoomFilter.Names() {
+        /**
+         * @param gameType the game type ID
+         * @return the game type's shown name
+         */
         @Override
         public @NotNull String getGameTypeName(int gameType) {
             return gameType == GameTemplate.TYPE_USE_MAP_SETTINGS ? "Use Map Settings" : "Melee";
         }
 
+        /**
+         * @param room the room
+         * @return the shown name of the room's host, or an empty string if it is not known
+         */
         @Override
         public @NotNull String getHostName(@NotNull FoundRoom<?> room) {
             return room.getDescription().getRoomName().startsWith("Duel") ? "Kerrigan#1a2b3c" : "";
@@ -53,8 +62,8 @@ final class RoomFilterTest {
             createRoom(5, "alpha melee", FOUR_PLAYERS, GameTemplate.TYPE_MELEE, null, LatencyEstimate.of(POOR_MILLISECONDS))
     );
 
-    private static @NotNull FoundRoom<LinkParticipant> createRoom(int key, @NotNull String name, int capacity, int gameType, @Nullable JoinRefusal refusal,
-                                                                  @NotNull LatencyEstimate latency) {
+    private static @NotNull FoundRoom<LinkParticipant> createRoom(int key, @NotNull String name, int capacity, int gameType,
+                                                                  @Nullable JoinRefusal refusal, @NotNull LatencyEstimate latency) {
         byte[] bytes = new byte[LinkPlayer.KEY_LENGTH];
 
         Arrays.fill(bytes, (byte) key);

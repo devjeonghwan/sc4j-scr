@@ -26,7 +26,8 @@ public final class UnitCombatState {
     /**
      * The next offset index of the unit's attack-position bullets ({@link Unit#getNextHitNearTargetIndex()}).
      */
-    public static final @NotNull ColumnKey<IntColumn> NEXT_HIT_NEAR_TARGET_INDEX_COLUMN = ColumnKey.ofInt("nextHitNearTargetIndex", 0, ColumnReset.KEEP);
+    public static final @NotNull ColumnKey<IntColumn> NEXT_HIT_NEAR_TARGET_INDEX_COLUMN = ColumnKey.ofInt("nextHitNearTargetIndex", 0,
+                                                                                                          ColumnReset.KEEP);
     /**
      * The air strength WORD for the computer players ({@link Unit#getAirStrength()}).
      */

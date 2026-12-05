@@ -14,22 +14,22 @@ import java.io.IOException;
  */
 final class SyncRingTest {
     /**
-     * The width and height of the map whose tile rows the records hash.
+     * The width and height of the map whose tile rows the records hash, its tileset and the random seed of the game.
      */
     private static final int MAP_SIZE = 4;
     private static final int TILESET_INDEX = 0;
     private static final int RANDOM_SEED = 0;
 
-    private static final int LOCAL_SLOT = 0;
     /**
-     * The records the ring makes before its snapshot.
+     * The local slot of the rings and the records the source ring makes before its snapshot.
      */
+    private static final int LOCAL_SLOT = 0;
     private static final int RECORDS_BEFORE_CAPTURE = 5;
 
     /**
-     * Creates a game whose tile rows have different flags, so that each record's tile row hash differs.
+     * Creates a {@link Game} instance whose tile rows have different flags, so that each record's tile row hash differs.
      *
-     * @return the created game
+     * @return the created {@link Game} instance
      */
     private static @NotNull Game createGame() {
         int[] tileFlags = new int[MAP_SIZE * MAP_SIZE];

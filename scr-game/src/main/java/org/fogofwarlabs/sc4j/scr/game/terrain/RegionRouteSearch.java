@@ -11,11 +11,10 @@ import java.util.Objects;
  * search serves the SC:R region path finding, for movement routes and area distances.
  * <p>
  * A search between regions of different components searches backward from the destination and routes to the reachable region nearest to it.
- * The search stops at {@code 125} heap entries or {@code 350} nodes, and an exhausted search routes to the discovered
- * region nearest to the goal. Equal totals keep the binary heap's order. Coordinates are sixteen-bit map pixels, read as signed values.
+ * The search stops at {@code 125} heap entries or {@code 350} nodes, and an exhausted search routes to the discovered region nearest to the goal.
+ * Equal totals keep the binary heap's order. Coordinates are sixteen-bit map pixels, read as signed values.
  * <p>
- * Determinism contract: a search depends only on the graph, the excluded regions and its arguments, draws no random value and allocates
- * nothing.
+ * Determinism contract: a search depends only on the graph, the excluded regions and its arguments, draws no random value and allocates nothing.
  */
 public final class RegionRouteSearch {
     /**
@@ -111,7 +110,7 @@ public final class RegionRouteSearch {
 
     /**
      * @param index the zero-based position below {@link #getRouteCount()}
-     * @return the region identifier at the requested route position
+     * @return the region index at the requested route position
      * @throws IndexOutOfBoundsException if the position is outside the current route
      */
     public int getRouteRegion(int index) {

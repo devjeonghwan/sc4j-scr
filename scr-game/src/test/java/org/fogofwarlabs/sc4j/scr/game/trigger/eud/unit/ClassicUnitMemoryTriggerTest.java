@@ -141,7 +141,6 @@ final class ClassicUnitMemoryTriggerTest {
         units.getUnit(1).setHitPoints(-1);
 
         byte[] resource = createResource(-1);
-
         ScrTriggerContext context = createContext(resource, units);
 
         runFrame(context);

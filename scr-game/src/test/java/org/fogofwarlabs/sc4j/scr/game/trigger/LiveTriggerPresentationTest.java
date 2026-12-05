@@ -246,8 +246,7 @@ final class LiveTriggerPresentationTest {
     }
 
     /**
-     * Creates a {@link ScrTriggerContext} instance of a team network game whose leaders are set before the players are bound
-     * and the records load.
+     * Creates a {@link ScrTriggerContext} instance of a team network game whose leaders are set before the players are bound and the records load.
      *
      * @param players the players
      * @param records the record bytes
@@ -422,6 +421,7 @@ final class LiveTriggerPresentationTest {
         Game world = Game.create(null, new GameMap(1, 1, 0, new int[1]), 0);
 
         world.getInterfaceLink().getMessageLines().setMapStringSection(strings);
+
         // An EUD write to the string before the action runs changes the requested file; a write after it does not.
         strings.writeByte(FIRST_STRING_OFFSET + REPLACED_CHARACTER_OFFSET, 'b');
 

@@ -305,8 +305,7 @@ final class GameClientState implements ClientState {
     }
 
     /**
-     * @return the pointer capture of the client's layers, which runs the drags of the game interface, or {@code null} without the client's
-     *         context
+     * @return the pointer capture of the client's layers, which runs the drags of the game interface, or {@code null} without the client's context
      */
     private @Nullable PointerCapture findCapture() {
         ClientContext context = this.main.clientContext;
@@ -602,8 +601,7 @@ final class GameClientState implements ClientState {
      * Handles a window key press, repeat or release; the game's plugins saw a play key before ({@link #handleLeadingInput}).
      *
      * @param event the key event
-     * @return {@code true} if the game interface used the key (the typed line, an accelerator, a popup, a hotkey or a key of the interface),
-     *         {@code false} for a release and for a key without action
+     * @return {@code true} if the game interface used the key (the typed line, an accelerator, a popup, a hotkey or a key of the interface), {@code false} for a release and for a key without action
      */
     boolean onKeyEvent(@NotNull InputEvent event) {
         Key key = event.getKey();

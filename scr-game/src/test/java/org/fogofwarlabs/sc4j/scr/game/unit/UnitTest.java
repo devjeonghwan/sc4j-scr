@@ -41,6 +41,7 @@ final class UnitTest {
      * A native unit type WORD past the {@code units.dat} entries, as EUD writes it.
      */
     private static final int UNIT_ID_OUTSIDE_UNITS_DAT = 0xF000;
+
     private static final int HIGHLIGHTED_ORDER_COUNT_OFFSET = 0xC8;
     /**
      * The native byte offset of the rank increase, independent of its neighbors.
@@ -90,6 +91,7 @@ final class UnitTest {
     private static final int PATTERN_ADDEND = 91;
     private static final int FILL_BYTE = 0xA5;
     private static final int FILL_WORD = 0xA5A5;
+
     /**
      * The pool index of the military record of the computer record tests, and the reference of a unit to it: the kind in the high WORD and the
      * one-based index in the low WORD.
@@ -127,8 +129,8 @@ final class UnitTest {
         Assertions.assertEquals(-1, unit.getPositionY());
     }
 
-    @Test
     @RequiresInstallation
+    @Test
     void set_unit_id_should_move_a_unit_in_the_game_to_no_engine_type_for_a_value_outside_units_dat() throws IOException {
         try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
             Unit unit = findUnitInGame(RunningGameScenario.start(data).getGame());

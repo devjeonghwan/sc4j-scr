@@ -62,7 +62,7 @@ final class ScrTerrainLayersTest {
     }
 
     /**
-     * Finds the megatile identifier ({@link CreepField#GRAPHICS_MEGATILE_MASK}) of another tile that differs from the megatile of the given tile.
+     * Finds the megatile ID ({@link CreepField#GRAPHICS_MEGATILE_MASK}) of another tile that differs from the megatile of the given tile.
      */
     private static int findOtherGraphics(@NotNull GameMap map, @NotNull CreepField creep, int tileIndex) {
         int megatile = creep.getGraphicsCache(tileIndex) & CreepField.GRAPHICS_MEGATILE_MASK;

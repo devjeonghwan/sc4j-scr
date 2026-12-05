@@ -96,8 +96,7 @@ public final class MapLocations {
     }
 
     /**
-     * Creates a {@link MapLocation} instance from one record of an {@code MRGN} payload: four bound DWORDs, a string WORD and an elevation-flag
-     * WORD.
+     * Creates a {@link MapLocation} instance from one record of an {@code MRGN} payload: four bound DWORDs, a string WORD and an elevation-flag WORD.
      *
      * @param payload the section payload
      * @param index   the zero-based index of the record

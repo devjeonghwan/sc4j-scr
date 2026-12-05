@@ -16,13 +16,12 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Arrays;
 
 /**
- * Gives the iscript instructions of one game the image they run on: the image, its sprite, the unit context and the
- * bounded invocation of the current update, and through them the game.
+ * Gives the iscript instructions of one game the image they run on: the image, its sprite, the unit context and the bounded invocation of the current
+ * update, and through them the game.
  * <p>
- * The interpreter enters the image of each update before it runs and leaves it afterwards ({@link #enter},
- * {@link #leave}). An instruction may start a nested update (an image it creates runs its Init script at once), which
- * enters and leaves its own image, so the entries form a stack and an instruction reads its image before it starts
- * nested work.
+ * The interpreter enters the image of each update before it runs and leaves it afterwards ({@link #enter}, {@link #leave}). An instruction may start
+ * a nested update (an image it creates runs its Init script at once), which enters and leaves its own image, so the entries form a stack and an
+ * instruction reads its image before it starts nested work.
  * <p>
  * The target is the {@link Animated} entity of every iscript context: the image of the current update. The iscript programs hold only SC:R
  * instructions, which act on the game through this target; the game registers no engine effect service for them.
@@ -138,8 +137,8 @@ public final class ScrImageTarget implements Animated {
 
 
     /**
-     * Enters the image of an update; the image stays current until the matching {@link #leave}, which makes the image of the
-     * enclosing update current again.
+     * Enters the image of an update; the image stays current until the matching {@link #leave}, which makes the image of the enclosing update current
+     * again.
      *
      * @param execution the bounded invocation, or {@code null} for an unbounded update
      * @param image     the image
@@ -195,8 +194,7 @@ public final class ScrImageTarget implements Animated {
     }
 
     /**
-     * @return the animated entity; an effect checks its class, such as {@code Unit}, to reach the rest of its state: the {@link SpriteImage} of
-     * the current update
+     * @return the animated entity; an effect checks its class, such as {@code Unit}, to reach the rest of its state: the {@link SpriteImage} of the current update
      * @throws IllegalStateException if no update runs
      */
     @Override

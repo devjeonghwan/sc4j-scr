@@ -182,9 +182,7 @@ final class PreplacedUnitLoaderUtilsTest {
         for (int unitType : new int[]{ScrUnitIds.RESOURCE_MINERAL_FIELD, ScrUnitIds.RESOURCE_MINERAL_FIELD_TYPE_2,
                                       ScrUnitIds.RESOURCE_MINERAL_FIELD_TYPE_3, ScrUnitIds.RESOURCE_VESPENE_GEYSER}) {
             for (int resources : new int[]{196, 318, 593, 1500, 5000}) {
-                Game game = Game.create(gameData,
-                                        new GameMap(MAP_SIZE, MAP_SIZE, 0, new int[MAP_SIZE * MAP_SIZE], new int[MAP_SIZE * MAP_SIZE]),
-                                        0);
+                Game game = Game.create(gameData, new GameMap(MAP_SIZE, MAP_SIZE, 0, new int[MAP_SIZE * MAP_SIZE], new int[MAP_SIZE * MAP_SIZE]), 0);
 
                 Assertions.assertNotNull(gameData);
 

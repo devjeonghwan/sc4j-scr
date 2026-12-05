@@ -143,8 +143,7 @@ public final class ScrCreepSystem implements GameSystem, StateHashContributor, S
      * Reads this part of the simulation state back, replacing the current values: the state of the installed creep field and creep recession.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the snapshot ends early, its values do not fit the installed parts, or it installs a creep field or creep recession
-     *                     where this system has none, or the other way round
+     * @throws IOException if the snapshot ends early, its values do not fit the installed parts, or it installs a creep field or creep recession where this system has none, or the other way round
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {

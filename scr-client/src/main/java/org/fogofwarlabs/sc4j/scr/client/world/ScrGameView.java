@@ -227,7 +227,7 @@ public final class ScrGameView implements GameView {
          * Returns the number of damage layers of the unit, for a bar each: the layers of its type in chain order
          * ({@link org.fogofwarlabs.sc4j.engine.rules.combat.DamageLayer}).
          * <p>
-         * An SC:R unit has one, its shields ({@link org.fogofwarlabs.sc4j.scr.game.combat.ScrShieldLayer}).
+         * An SC:R unit has one, its shields ({@link ScrShieldLayer}).
          *
          * @return the number of damage layers, {@code 0} for a free pool slot
          */
@@ -309,8 +309,7 @@ public final class ScrGameView implements GameView {
         }
 
         /**
-         * @return the visual type the unit shows, from the visual state of the animation system, or {@code null} for none (a unit drawn as its
-         *         footprint)
+         * @return the visual type the unit shows, from the visual state of the animation system, or {@code null} for none (a unit drawn as its footprint)
          * @implSpec None: SC:R's world layers draw the unit from its sprite's images and their image scripts.
          */
         @Override
@@ -336,6 +335,7 @@ public final class ScrGameView implements GameView {
     private final @Nullable ScrResourceProvider installedResources;
 
     private int localPlayer;
+
     private final @NotNull List<org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit> units;
     private final @NotNull List<org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit> unitList;
     private final @NotNull List<org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit> dyingUnits;
@@ -378,7 +378,8 @@ public final class ScrGameView implements GameView {
         this.placementRules     = new ScrPlacementRules(game, new RememberedResources(this));
         this.installedResources = installedResources;
 
-        this.localPlayer     = NO_LOCAL_PLAYER;
+        this.localPlayer = NO_LOCAL_PLAYER;
+
         this.units           = new ArrayList<>();
         this.unitList        = Collections.unmodifiableList(this.units);
         this.dyingUnits      = new ArrayList<>();
@@ -855,11 +856,11 @@ public final class ScrGameView implements GameView {
     /**
      * Finds the text a plugin shows for a {@code stat_txt} string ({@link StatTextOverrides}).
      *
-     * @param identifier the one-based string identifier
+     * @param id the one-based string ID
      * @return the text, or {@code null} if no plugin overrides the string
      */
-    public @Nullable String findStatTextOverride(int identifier) {
-        return this.game.getInterfaceLink().getStatTextOverrides().find(identifier);
+    public @Nullable String findStatTextOverride(int id) {
+        return this.game.getInterfaceLink().getStatTextOverrides().find(id);
     }
 
     /**
@@ -867,12 +868,12 @@ public final class ScrGameView implements GameView {
      * bytes for a string than the installed table it copies: the bytes from the string's start, and for a string whose type byte is
      * {@code 0} also the text after it. The installed table is read from the installation's resources on the first call.
      *
-     * @param identifier the one-based string identifier
+     * @param stringId the one-based string ID
      * @return {@code true} if a committed table changes the string, {@code false} otherwise or without a readable installed table
      */
-    public boolean isStatTextChanged(int identifier) {
+    public boolean isStatTextChanged(int stringId) {
         GameContext context = this.game.getGameContext();
-        byte[] head = context.getStatTextBytes(identifier, 0);
+        byte[] head = context.getStatTextBytes(stringId, 0);
 
         if (head == null) {
             return false;
@@ -894,7 +895,7 @@ public final class ScrGameView implements GameView {
             return false;
         }
 
-        if (!Arrays.equals(head, GameContext.readStatTextBytes(installed, identifier, 0))) {
+        if (!Arrays.equals(head, GameContext.readStatTextBytes(installed, stringId, 0))) {
             return true;
         }
 
@@ -902,9 +903,9 @@ public final class ScrGameView implements GameView {
             return false;
         }
 
-        byte[] text = context.getStatTextBytes(identifier, ButtonDefinition.TEXT_START);
+        byte[] text = context.getStatTextBytes(stringId, ButtonDefinition.TEXT_START);
 
-        return !Arrays.equals(text, GameContext.readStatTextBytes(installed, identifier, ButtonDefinition.TEXT_START));
+        return !Arrays.equals(text, GameContext.readStatTextBytes(installed, stringId, ButtonDefinition.TEXT_START));
     }
 
     /**
@@ -1174,7 +1175,10 @@ public final class ScrGameView implements GameView {
     }
 
     /**
-     * @return the terrain of the game, which changes while it runs
+     * Returns the terrain of the game, which changes while the game runs: the layers that draw it hear its changes ({@link GameTerrain#addListener}).
+     * Its map terrain is the map's, as loaded ({@link GameTerrain#getMapTerrain()}).
+     *
+     * @return the terrain of the game
      * @implSpec The engine game's terrain, whose layers read the game's tiles and tile flags; a game without a map model shows a snapshot of its
      *         tiles and buildability ({@link ScrTerrainGrid#createTileTerrainGrid()}), taken once.
      */
@@ -1201,7 +1205,7 @@ public final class ScrGameView implements GameView {
     }
 
     /**
-     * Creates an {@link IntUnaryOperator} instance that reads the game's tile identifiers by row-major tile index through the
+     * Creates an {@link IntUnaryOperator} instance that reads the game's tile IDs by row-major tile index through the
      * {@link TerrainLayerKey#TILE} layer of its terrain ({@link #getTerrain}). The reader reads the layer at every call, so it shows the tile
      * changes of a running game.
      *

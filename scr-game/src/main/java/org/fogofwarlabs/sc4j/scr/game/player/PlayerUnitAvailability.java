@@ -31,6 +31,7 @@ public final class PlayerUnitAvailability {
      * The number of {@code PUNI} rows.
      */
     private static final int SECTION_ROWS = SECTION_USE_DEFAULT_ROW + PlayerTable.PLAYER_SLOTS;
+
     /**
      * The availability byte of a newly created storage: the unit type is allowed.
      */
@@ -84,7 +85,7 @@ public final class PlayerUnitAvailability {
      * and EUD do not reach it, and every player may produce it.
      *
      * @param playerIndex the player index
-     * @param unitType    the {@code units.dat} identifier or an added unit type id
+     * @param unitType    the {@code units.dat} ID or an added unit type id
      * @return {@code true} if the player may produce the unit type, {@code false} otherwise
      * @throws IllegalArgumentException if the player or unit type is outside the stored ranges
      */
@@ -105,7 +106,7 @@ public final class PlayerUnitAvailability {
      * Reads a raw availability byte, as an EUD read of the game-data block does.
      *
      * @param playerIndex the player index
-     * @param unitType    the {@code units.dat} identifier
+     * @param unitType    the {@code units.dat} ID
      * @return the raw availability byte
      * @throws IllegalArgumentException if the player or unit type is outside the stored ranges
      */
@@ -119,7 +120,7 @@ public final class PlayerUnitAvailability {
      * Writes a raw availability byte, as an EUD write of the game-data block does.
      *
      * @param playerIndex the player index
-     * @param unitType    the {@code units.dat} identifier
+     * @param unitType    the {@code units.dat} ID
      * @param value       the byte in the low eight bits
      * @throws IllegalArgumentException if the player or unit type is outside the stored ranges
      */

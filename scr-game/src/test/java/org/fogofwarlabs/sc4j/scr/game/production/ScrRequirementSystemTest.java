@@ -99,8 +99,8 @@ final class ScrRequirementSystemTest {
     private static final int DISABLED = 0x10000;
 
     /**
-     * The script position the snapshot tests write, the word before the first entry, and the values they write there: a WORD and a value past
-     * a WORD.
+     * The script position the snapshot tests write, the word before the first entry, and the values they write there: a word and a value past
+     * a word.
      */
     private static final int CHANGED_POSITION = 0;
     private static final int CHANGED_WORD = 0x1234;
@@ -162,9 +162,7 @@ final class ScrRequirementSystemTest {
 
             defiler.setStatus(defiler.getStatus() | UnitStatusFlags.BURROWED);
 
-            Assertions.assertEquals(FAILURE_BUSY,
-                                    game.getRequirements().checkTechnologyUse(defiler, darkSwarm, HUMAN),
-                                    "0xff11 without a record");
+            Assertions.assertEquals(FAILURE_BUSY, game.getRequirements().checkTechnologyUse(defiler, darkSwarm, HUMAN), "0xff11 without a record");
 
             defiler.setComputerRecord(ComputerUnitRecordScenario.takeFreeRecord(game.requireComputerPlayerPhase(), ComputerUnitRecord.KIND_MILITARY));
 
@@ -425,7 +423,7 @@ final class ScrRequirementSystemTest {
         ScrRequirementSystem target = new ScrRequirementSystem();
         int[][] targetScripts = target.getScripts().clone();
 
-        source.getScripts()[ScrRequirementSystem.BUILD][CHANGED_POSITION] = CHANGED_WORD;
+        source.getScripts()[ScrRequirementSystem.BUILD][CHANGED_POSITION]  = CHANGED_WORD;
         target.getScripts()[ScrRequirementSystem.ORDERS][CHANGED_POSITION] = CHANGED_WORD;
 
         SystemSnapshotScenario.copySnapshot(source, target);

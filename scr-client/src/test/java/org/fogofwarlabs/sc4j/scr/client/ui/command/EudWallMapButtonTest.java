@@ -77,9 +77,9 @@ final class EudWallMapButtonTest {
         private final @NotNull LiveGame live;
         private final @NotNull ReplayRuntime runtime;
         private final @NotNull Game game;
+        private final int player;
         private final @NotNull ConsoleModel console;
         private final @NotNull WorldInterface world;
-        private final int player;
 
         private ButtonGame() throws IOException {
             Path mapPath = ExternalInput.MAPS.resolveFile(MAP_NAME);

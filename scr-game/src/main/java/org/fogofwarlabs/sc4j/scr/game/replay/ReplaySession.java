@@ -42,12 +42,11 @@ import java.util.function.IntSupplier;
 
 /**
  * Plays a replay against a simulation state: the native game loop of a replay or live game as the inputs ({@link TickInputs}, the
- * {@link PlaybackInputs} of an engine playback, without state hash checkpoints), the end
- * ({@link ReplayEnd}) and a tick listener ({@link TickListener}) of the engine replay player that runs the game's simulation
- * ({@link #createPlayer}). Each game loop is one engine tick: its command point runs the native turn and command rules below, then prepares the
- * tick's frame ({@link ReplayFrameRunner#prepareFrame}), or makes the tick run none ({@link ReplayFrameRunner#skipFrame}); the tick's phases
- * are the game's frame sequence. Commands due at the current frame are delivered in order before the frame advances. Command processing has
- * its own RNG enable scope.
+ * {@link PlaybackInputs} of an engine playback, without state hash checkpoints), the end ({@link ReplayEnd}) and a tick listener
+ * ({@link TickListener}) of the engine replay player that runs the game's simulation ({@link #createPlayer}). Each game loop is one engine tick: its
+ * command point runs the native turn and command rules below, then prepares the tick's frame ({@link ReplayFrameRunner#prepareFrame}), or makes the
+ * tick run none ({@link ReplayFrameRunner#skipFrame}); the tick's phases are the game's frame sequence. Commands due at the current frame are
+ * delivered in order before the frame advances. Command processing has its own RNG enable scope.
  * <p>
  * Replay playback runs each frame's command blocks through the {@link ReplayCommandBuffer}, which can run other commands
  * than the recorded ones for a frame whose blocks overflow the buffer and that runs after its loading call. A live game
@@ -74,8 +73,8 @@ import java.util.function.IntSupplier;
  * run through the command handler as the recorded ones do. EUD maps read the buffer and its turn limits and queue
  * commands into it as in a live game, and the viewer's controls queue Replay Speed and Replay Seek commands
  * ({@link #decreaseSpeed()}, {@link #increaseSpeed()}, {@link #playOrPause()}, {@link #seek(int)}). While the viewer's
- * playback is paused, the player runs its game loops as held paused ticks ({@link ReplayPlayer#runPausedTick()}): the turn steps run without a
- * frame.
+ * playback is paused, the player runs its game loops as held paused ticks ({@link ReplayPlayer#runPausedTick()}): the
+ * turn steps run without a frame.
  * <p>
  * No game loop with a frame runs past the replay's last frame ({@link #isFinished()}), paused loops go on; a game loop whose commands or turn
  * step end the game ({@link Game#end(GameEnd)}) runs no frame, and no further game loop runs ({@link #getEnd()}).
@@ -445,6 +444,15 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
         return triggers != null && triggers.hasEudFailure() ? GameEnd.EUD_FAILURE : null;
     }
 
+    /**
+     * Checks whether the running or last game loop completed its frame: it ran one and did not end the game
+     * ({@link ReplayFrameRunner#isFrameCompleted()}).
+     *
+     * @return {@code true} if the game loop completed its frame, {@code false} otherwise (a held paused loop, a loop waiting for its turn, a loop that ended the game or one after it)
+     */
+    public boolean isFrameCompleted() {
+        return this.frameRunner.isFrameCompleted();
+    }
 
     /**
      * Sets the call made after each frame's commands execute and before the frame advances.
@@ -494,15 +502,6 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
      */
     public void setElapsedHostTicks(int elapsedHostTicks) {
         this.elapsedHostTicks = elapsedHostTicks;
-    }
-
-    /**
-     * @return {@code true} if the running or last game loop completed its frame: it ran one and did not end the game
-     *         ({@link ReplayFrameRunner#isFrameCompleted()}), {@code false} otherwise (a held paused loop, a loop waiting for its turn, a loop
-     *         that ended the game or one after it)
-     */
-    public boolean isFrameCompleted() {
-        return this.frameRunner.isFrameCompleted();
     }
 
 
@@ -578,8 +577,7 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
     }
 
     /**
-     * @return the checkpoints the replayed game did not reach so far: it runs differently from the recorded game, {@code 0} for a format without
-     *         checkpoints
+     * @return the checkpoints the replayed game did not reach so far: it runs differently from the recorded game, {@code 0} for a format without checkpoints
      * @implSpec {@code 0}: a {@code .rep} file records no state hash checkpoints.
      */
     @Override
@@ -594,8 +592,7 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
      * the paused loops of a finished replay go on, so its viewer's controls still run.
      *
      * @param game       the replayed game, between ticks
-     * @param pausedTick whether the next tick runs held paused ({@link ReplayPlayer.PauseMode#PAUSED_TICKS}); an end may let paused ticks
-     *                   run on, so that inputs that act while paused (a viewer's controls) still run after the last recorded tick
+     * @param pausedTick whether the next tick runs held paused ({@link ReplayPlayer.PauseMode#PAUSED_TICKS}); an end may let paused ticks run on, so that inputs that act while paused (a viewer's controls) still run after the last recorded tick
      * @return {@code true} if the next tick does not run, {@code false} otherwise
      */
     @Override
@@ -785,11 +782,13 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
     }
 
     /**
-     * Prepares the game loop of a tick before the tick runs: reads the host clock of a tick that is not held ({@link #setHostTickSource}),
-     * clears the interface events the previous loop raised and checks the established contexts before any pending command is consumed
+     * Called before every run of a tick, between ticks: the inputs may complete the tick's commands here, for example with predicted ones.
+     * <p>
+     * Prepares the game loop of the tick: reads the host clock of a tick that is not held ({@link #setHostTickSource}), clears the interface
+     * events the previous loop raised and checks the established contexts before any pending command is consumed
      * ({@link ReplayFrameRunner#prepareCommands()}).
      *
-     * @param game the engine game
+     * @param game the engine game, in its state before the tick
      * @param tick the tick
      * @throws IllegalStateException         if an earlier frame stopped part way, or the host clock's platform call fails
      * @throws UnsupportedOperationException if the world, selection, execution scope, production statistics or foliage state is not established
@@ -813,10 +812,11 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
     }
 
     /**
-     * Runs the game loop of a tick at its command point: takes the turn-wait budget, runs the startup turn step in the first loop, delivers
-     * the due commands to the sink, runs the loop's turn step and the commands-executed call, then prepares the tick's frame with the measured
-     * host ticks ({@link #setElapsedHostTicks}), or makes the tick run none when the tick is held paused (the paused viewer's loop) or the game
-     * ended.
+     * Hands over the commands of a tick at its command point, in their order.
+     * <p>
+     * Runs the game loop of the tick: takes the turn-wait budget, runs the startup turn step in the first loop, delivers the due commands to
+     * the sink, runs the loop's turn step and the commands-executed call, then prepares the tick's frame with the measured host ticks
+     * ({@link #setElapsedHostTicks}), or makes the tick run none when the tick is held paused (the paused viewer's loop) or the game ended.
      *
      * @param game the engine game, in its state before the tick's commands
      * @param tick the tick

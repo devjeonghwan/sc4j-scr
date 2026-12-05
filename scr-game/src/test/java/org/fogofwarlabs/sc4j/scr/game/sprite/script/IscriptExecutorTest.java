@@ -403,7 +403,7 @@ final class IscriptExecutorTest {
             Sprite sprite = SpriteScenario.createSprite(game, SPRITE_TYPE, 0, 0, 0);
             SpriteImage image = SpriteScenario.createImage(game, FREE_LIST_IMAGE, 0, 0);
 
-            image.setScriptIdentifier(FREE_LIST_SCRIPT);
+            image.setScriptId(FREE_LIST_SCRIPT);
             sprite.insertHeadImage(image);
             sprite.setMainImage(image);
 

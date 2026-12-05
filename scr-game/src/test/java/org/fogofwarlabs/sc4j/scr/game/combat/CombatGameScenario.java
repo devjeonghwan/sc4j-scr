@@ -101,7 +101,7 @@ public final class CombatGameScenario {
 
     /**
      * Creates a {@link Game} instance on a map of {@link #MAP_SIDE_TILES} by {@link #MAP_SIDE_TILES} tiles of the first tileset, with zero tile
-     * identifiers and overlays, its terrain contours and the random seed {@code 1}.
+     * IDs and overlays, its terrain contours and the random seed {@code 1}.
      *
      * @param gameData the installed data that holds the tileset
      * @return the created {@link Game} instance
@@ -111,9 +111,9 @@ public final class CombatGameScenario {
         GameMap map;
 
         try {
-            int[] tileIdentifiers = new int[TILE_COUNT];
+            int[] tileIds = new int[TILE_COUNT];
 
-            map = new GameMap(MAP_SIDE_TILES, MAP_SIDE_TILES, 0, tileIdentifiers, gameData.getTerrainTileset(0).expandTileFlags(tileIdentifiers));
+            map = new GameMap(MAP_SIDE_TILES, MAP_SIDE_TILES, 0, tileIds, gameData.getTerrainTileset(0).expandTileFlags(tileIds));
         } catch (IOException exception) {
             throw Exceptions.newIllegalStateException(exception, "{0}", exception);
         }

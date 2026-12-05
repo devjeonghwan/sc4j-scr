@@ -61,8 +61,8 @@ final class ScrComputerPlayerSystemTest {
         Assertions.assertNull(system.getController(engineGame.getPlayer(PlayerTable.PLAYABLE_PLAYER_SLOTS)));
     }
 
-    @Test
     @RequiresInstallation
+    @Test
     void read_snapshot_should_restore_equal_state_and_ticks() throws IOException {
         Function<Game, ScrComputerPlayerSystem> part = Game::getComputerPlayers;
 

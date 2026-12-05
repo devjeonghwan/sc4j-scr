@@ -15,7 +15,6 @@ import org.fogofwarlabs.sc4j.scr.client.ui.text.StatText;
 import org.fogofwarlabs.sc4j.scr.client.world.ScrGameView;
 import org.fogofwarlabs.sc4j.scr.client.world.ScrPresentation;
 import org.fogofwarlabs.sc4j.scr.content.*;
-import org.fogofwarlabs.sc4j.scr.content.ScrContentIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.CascStorage;
@@ -73,7 +72,7 @@ final class CommandCardTest {
      * A button set the test chooses through the card's Change Buttons action.
      */
     private static final int CHOSEN_SET = 238;
-    private static final int HIGHLIGHT_IDENTIFIER_MASK = 0xFFFF;
+    private static final int HIGHLIGHT_ID_MASK = 0xFFFF;
     private static final int SETTLE_FRAMES = 60;
     private static final int COMMAND_FRAMES = 3;
     private static final int BUILD_FRAMES = 3000;
@@ -394,7 +393,7 @@ final class CommandCardTest {
 
             Assertions.assertNotNull(orderData);
 
-            Assertions.assertEquals(holdIcon, orderData.getOrders().get("Highlight", unit.getPrimaryOrder()) & HIGHLIGHT_IDENTIFIER_MASK);
+            Assertions.assertEquals(holdIcon, orderData.getOrders().get("Highlight", unit.getPrimaryOrder()) & HIGHLIGHT_ID_MASK);
             Assertions.assertEquals(holdIcon, console.getCommandCard().getHighlightedIcon());
 
             int stopSlot = findSlot(console.getCommandCard(), ButtonAction.STOP);
@@ -554,12 +553,14 @@ final class CommandCardTest {
                                                                                    ScrAddedUnitType.ProductionAction.BUILDING_MORPH,
                                                                                    MORPH_BUTTON_HOTKEY, MORPH_BUTTON_TEXT);
             int added = gameData.getAddedUnitTypes().add(
-                    new ScrAddedUnitType.Builder(new UnitType(ScrContentIds.of(MORPH_RESULT_NAME)), MORPH_RESULT_NAME, ScrUnits.ZERG_ULTRALISK, gameData.getUnits())
+                    new ScrAddedUnitType.Builder(new UnitType(ScrContentIds.of(MORPH_RESULT_NAME)), MORPH_RESULT_NAME,
+                                                 ScrUnits.ZERG_ULTRALISK, gameData.getUnits())
                             .setTrait(ScrUnitTypeView.TraitColumn.TRAITS, UnitTraitFlags.BUILDING_MORPH_RESULT)
                             .setRequirementScript(new ScrRequirementScript.Builder().requireProducer(ScrUnits.ZERG_HATCHERY).build())
                             .setTrainButton(button)
                             .build()
             );
+
             ReplayRuntime runtime = RunningGameScenario.createRuntime(ReplayFile.parse(GameTestResources.readAllBytes(REPLAY)), gameData);
 
             runtime.start(0);
@@ -600,7 +601,8 @@ final class CommandCardTest {
             ScrAddedUnitType.TrainButton.Text koreanLocked = new ScrAddedUnitType.TrainButton.Text(KOREAN_LOCKED_BUTTON_TEXT,
                                                                                                    KOREAN_LOCKED_BUTTON_DISABLED_TEXT);
             int openType = gameData.getAddedUnitTypes().add(
-                    new ScrAddedUnitType.Builder(new UnitType(ScrContentIds.of(MORPH_RESULT_NAME)), MORPH_RESULT_NAME, ScrUnits.ZERG_ULTRALISK, gameData.getUnits())
+                    new ScrAddedUnitType.Builder(new UnitType(ScrContentIds.of(MORPH_RESULT_NAME)), MORPH_RESULT_NAME,
+                                                 ScrUnits.ZERG_ULTRALISK, gameData.getUnits())
                             .setTrait(ScrUnitTypeView.TraitColumn.TRAITS, UnitTraitFlags.BUILDING_MORPH_RESULT)
                             .setRequirementScript(new ScrRequirementScript.Builder().requireProducer(ScrUnits.ZERG_HATCHERY).build())
                             .setTrainButton(new ScrAddedUnitType.TrainButton(ScrUnits.ZERG_HATCHERY, MORPH_BUTTON_POSITION,
@@ -609,7 +611,8 @@ final class CommandCardTest {
                             .build()
             );
             gameData.getAddedUnitTypes().add(
-                    new ScrAddedUnitType.Builder(new UnitType(ScrContentIds.of(LOCKED_RESULT_NAME)), LOCKED_RESULT_NAME, ScrUnits.ZERG_ULTRALISK, gameData.getUnits())
+                    new ScrAddedUnitType.Builder(new UnitType(ScrContentIds.of(LOCKED_RESULT_NAME)), LOCKED_RESULT_NAME,
+                                                 ScrUnits.ZERG_ULTRALISK, gameData.getUnits())
                             .setTrait(ScrUnitTypeView.TraitColumn.TRAITS, UnitTraitFlags.BUILDING_MORPH_RESULT)
                             .setRequirementScript(new ScrRequirementScript.Builder().requireProducer(ScrUnits.ZERG_HATCHERY)
                                                                                     .requireCompleted(ScrUnits.ZERG_ULTRALISK_CAVERN)
@@ -619,6 +622,7 @@ final class CommandCardTest {
                                                                              LOCKED_BUTTON_HOTKEY, locked, Map.of(KOREAN_LOCALE, koreanLocked)))
                             .build()
             );
+
             ReplayRuntime runtime = RunningGameScenario.createRuntime(ReplayFile.parse(GameTestResources.readAllBytes(REPLAY)), gameData);
 
             runtime.start(0);

@@ -208,7 +208,7 @@ public final class ScrOptions {
      */
     public static final @NotNull SettingKey<Boolean> SHOW_TIPS = SettingKey.of("game.showTips", Boolean.class);
     /**
-     * The palette colour cycling.
+     * The palette color cycling.
      */
     public static final @NotNull SettingKey<Boolean> COLOR_CYCLING = SettingKey.of("game.colorCycling", Boolean.class);
     /**
@@ -232,7 +232,7 @@ public final class ScrOptions {
      */
     public static final @NotNull SettingKey<Integer> ACTIONS_PER_MINUTE_ALERT_THRESHOLD = SettingKey.of("game.apmAlertValue", Integer.class);
     /**
-     * The colour of the actions per minute alert.
+     * The color of the actions per minute alert.
      */
     public static final @NotNull SettingKey<Boolean> ACTIONS_PER_MINUTE_ALERT_COLOR = SettingKey.of("game.apmAlertColor", Boolean.class);
     /**
@@ -317,8 +317,8 @@ public final class ScrOptions {
             number(GAMMA, "Gamma", GraphicsSettings.MINIMUM_GAMMA, GraphicsSettings.MAXIMUM_GAMMA, GRAPHICS_DEFAULTS.getGamma()),
             choice(HD_SKIN, "HD skin", HD_SKINS),
             flag(HD_LIGHTING, "HD lighting", ClientOptions.DEFAULT_HD_LIGHTING),
-            new EnumSetting<>(AUDIO_SET.getName(), label("Audio"), null, false,
-                              ClientOptions.DEFAULT_AUDIO_SET, null, SoundPathResolver.AudioSet.class),
+            new EnumSetting<>(AUDIO_SET.getName(), label("Audio"), null,
+                              false, ClientOptions.DEFAULT_AUDIO_SET, null, SoundPathResolver.AudioSet.class),
             number(MUSIC_VOLUME, "Music volume", 0, SoundSettings.MAXIMUM_VOLUME, SOUND_DEFAULTS.getMusicVolume()),
             flag(MUSIC_ENABLED, "Music", SOUND_DEFAULTS.isMusicEnabled()),
             number(SOUND_EFFECTS_VOLUME, "Sound volume", 0, SoundSettings.MAXIMUM_VOLUME, SOUND_DEFAULTS.getSoundEffectsVolume()),

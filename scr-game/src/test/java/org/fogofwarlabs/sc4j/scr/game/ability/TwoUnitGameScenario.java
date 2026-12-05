@@ -60,11 +60,11 @@ public final class TwoUnitGameScenario {
      */
     private static final int TEAM = 0;
     /**
-     * The player identifier of the test player.
+     * The player ID of the test player.
      */
     private static final int PLAYER_ID = 0;
     /**
-     * The player identifier of the second test player.
+     * The player ID of the second test player.
      */
     private static final int OTHER_PLAYER_ID = 1;
 
@@ -141,11 +141,11 @@ public final class TwoUnitGameScenario {
         GameMap map;
 
         try {
-            int[] tileIdentifiers = new int[TILE_COUNT];
+            int[] tileIds = new int[TILE_COUNT];
 
             Assertions.assertNotNull(gameData);
 
-            map = new GameMap(MAP_SIZE, MAP_SIZE, TILESET, tileIdentifiers, gameData.getTerrainTileset(TILESET).expandTileFlags(tileIdentifiers));
+            map = new GameMap(MAP_SIZE, MAP_SIZE, TILESET, tileIds, gameData.getTerrainTileset(TILESET).expandTileFlags(tileIds));
         } catch (IOException exception) {
             throw Exceptions.newIllegalStateException(exception, "{0}", exception);
         }

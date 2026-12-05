@@ -114,14 +114,14 @@ final class GameMenuTest {
         }
     }
 
-    private static boolean isControlVisible(@NotNull ScrDialog dialog, int identifier) {
-        ControlDefinition control = dialog.getDefinition().findControl(identifier);
+    private static boolean isControlVisible(@NotNull ScrDialog dialog, int id) {
+        ControlDefinition control = dialog.getDefinition().findControl(id);
 
         return control != null && dialog.isVisible(control);
     }
 
-    private static @NotNull String getDrawnControlText(@NotNull ScrDialog dialog, int identifier, @NotNull GluText controls) {
-        ControlDefinition control = dialog.getDefinition().findControl(identifier);
+    private static @NotNull String getDrawnControlText(@NotNull ScrDialog dialog, int id, @NotNull GluText controls) {
+        ControlDefinition control = dialog.getDefinition().findControl(id);
 
         Assertions.assertNotNull(control);
 

@@ -112,7 +112,7 @@ final class ImageScriptPreviewTest {
             Assertions.assertNotNull(preview.getStopReason());
             Assertions.assertTrue(preview.getStopReason().contains("initialized primary thingy pool"));
 
-            int entryOffset = gameData.getIscript().getAnimationOffset(preview.getScriptIdentifier(), DEATH_ANIMATION);
+            int entryOffset = gameData.getIscript().getAnimationOffset(preview.getScriptId(), DEATH_ANIMATION);
 
             Assertions.assertTrue(gameData.getIscript().decodeInstruction(entryOffset).getName().startsWith("playsnd"));
             Assertions.assertNotEquals(entryOffset, preview.getImage().getProgramCounter());

@@ -6,10 +6,9 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Classifies command-card actions and retains their native function identifiers and represented command opcodes, followed by SC:R's own
- * actions.
- * Command actions send immediately, while targeting and placement actions establish the mode used by a later click.
- * Interface and replay actions are handled locally by the command input layer.
+ * Classifies command-card actions and retains their native function IDs and represented command opcodes, followed by SC:R's own
+ * actions. Command actions send immediately, while targeting and placement actions establish the mode used by a later click. Interface and
+ * replay actions are handled locally by the command input layer.
  */
 public enum ButtonAction {
     /**
@@ -253,7 +252,7 @@ public enum ButtonAction {
      */
     REPLAY_SPEED_UP(0x1403bacb0L, Kind.REPLAY, -1),
     /**
-     * Sends nothing: only the game plugins see the press. SC:R's own action, whose identifier is no native function address.
+     * Sends nothing: only the game plugins see the press. SC:R's own action, whose ID is no native function address.
      */
     PLUGIN(0x2L, Kind.PLUGIN, -1),
     /**

@@ -1,13 +1,14 @@
 package org.fogofwarlabs.sc4j.scr.client.glue.lobby;
 
-import org.fogofwarlabs.sc4j.beaconlink.api.*;
+import org.fogofwarlabs.sc4j.base.identity.SessionIdentity;
+import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
+import org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant;
+import org.fogofwarlabs.sc4j.beaconlink.api.LinkPlayer;
 import org.fogofwarlabs.sc4j.beaconlink.api.community.ChatLineKind;
 import org.fogofwarlabs.sc4j.beaconlink.api.community.PlayerPresence;
 import org.fogofwarlabs.sc4j.beaconlink.api.community.PlayerStatus;
 import org.fogofwarlabs.sc4j.beaconlink.api.community.RecordingCommunitySession;
 import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
-import org.fogofwarlabs.sc4j.base.identity.SessionIdentity;
-import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
 import org.fogofwarlabs.sc4j.net.LatencyEstimate;
 import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
 import org.fogofwarlabs.sc4j.net.discovery.JoinRefusal;
@@ -158,9 +159,9 @@ final class RoomListScreenTest {
         Assertions.assertNotNull(root);
 
         PlayerPresence kerrigan = createPlayer(KERRIGAN_KEY, "Kerrigan", PlayerStatus.IN_ROOM);
-        FoundRoom<LinkParticipant> room = createRoom(createHost(TASSADAR_KEY), "2v2 team game", "Circuit Breakers", 3, 4,
-                                    new ScrRoomData(GameTemplate.TYPE_MELEE, 1, FASTEST_SPEED, MAP_SIZE, MAP_SIZE), null,
-                                    LatencyEstimate.of(FAIR_MILLISECONDS));
+        FoundRoom<LinkParticipant> room = createRoom(createHost(TASSADAR_KEY), "2v2 team game", "Circuit Breakers",
+                                                     3, 4, new ScrRoomData(GameTemplate.TYPE_MELEE, 1, FASTEST_SPEED, MAP_SIZE, MAP_SIZE),
+                                                     null, LatencyEstimate.of(FAIR_MILLISECONDS));
 
         try (BeaconLinkGlueScenario scenario = BeaconLinkGlueScenario.open(root.resolve("slide-join"), "enUS", SMALL_WIDTH, SMALL_HEIGHT,
                                                                            GlueCanvas.SD_PREFIX, this.createCommunity(kerrigan), List.of(room))) {

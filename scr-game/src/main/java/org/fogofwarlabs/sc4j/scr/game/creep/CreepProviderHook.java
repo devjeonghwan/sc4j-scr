@@ -52,7 +52,8 @@ public final class CreepProviderHook implements TerrainReleaseHook, GameSystem {
      * @throws UnsupportedOperationException if a grounded Zerg building dies without the creep field
      */
     @Override
-    public boolean releaseTerrain(@NotNull Unit unit, boolean released) {        Game attached = this.requireGame();
+    public boolean releaseTerrain(@NotNull Unit unit, boolean released) {
+        Game attached = this.requireGame();
         ScrUnitTypeView units = attached.requireGameData().getUnitTypes();
         int type = unit.getUnitId();
 

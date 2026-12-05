@@ -20,14 +20,12 @@ import java.io.IOException;
 /**
  * Retains one player's mutable execution flags and action cursor independently of its definition.
  * <p>
- * An action's started bit ({@link TriggerFlags#ACTION_STARTED}), which the Wait action sets when it starts a wait and
- * clears when it resumes, belongs to this execution. Bit {@code index} of {@link #startedActions} holds that bit of
- * action {@code index}, initialized from the record.
+ * An action's started bit ({@link TriggerFlags#ACTION_STARTED}), which the Wait action sets when it starts a wait and clears when it resumes,
+ * belongs to this execution. Bit {@code index} of {@link #startedActions} holds that bit of action {@code index}, initialized from the record.
  * <p>
- * The 2400 record bytes are also the memory of the classic trigger node that the EUD emulation shows for this execution,
- * so {@link #readByte} and {@link #writeByte} serve them: the execution flags DWORD, the action cursor and the started
- * bits come from the execution state, every other byte from the record, and a write replaces the affected condition,
- * action or owner selector of this execution only.
+ * The 2400 record bytes are also the memory of the classic trigger node that the EUD emulation shows for this execution, so {@link #readByte} and
+ * {@link #writeByte} serve them: the execution flags DWORD, the action cursor and the started bits come from the execution state,
+ * every other byte from the record, and a write replaces the affected condition, action or owner selector of this execution only.
  * <p>
  * The execution is the engine {@link RunningTrigger} of its record over the native state, for the player it is bound to ({@link #bind}): the
  * owner of the trigger list that holds it, or the player whose trigger walk runs it. Running actions is
@@ -236,8 +234,7 @@ public final class ScrRunningTrigger implements RunningTrigger {
     }
 
     /**
-     * @return {@code true} if the execution flags hold {@link TriggerFlags#EXECUTION_ACTIONS_RUNNING}, so the next run resumes the actions at the
-     *         action cursor without testing the conditions, {@code false} if the next run tests the conditions first
+     * @return {@code true} if the execution flags hold {@link TriggerFlags#EXECUTION_ACTIONS_RUNNING}, so the next run resumes the actions at the action cursor without testing the conditions, {@code false} if the next run tests the conditions first
      */
     @Override
     public boolean isRunningActions() {
@@ -256,9 +253,7 @@ public final class ScrRunningTrigger implements RunningTrigger {
     }
 
     /**
-     * @return the action cursor: the index of the action the next run resumes at while the actions of the execution run
-     *         ({@link TriggerFlags#EXECUTION_ACTIONS_RUNNING}); while they do not, the next run tests the conditions first and starts the
-     *         actions at {@code 0}
+     * @return the action cursor: the index of the action the next run resumes at while the actions of the execution run ({@link TriggerFlags#EXECUTION_ACTIONS_RUNNING}); while they do not, the next run tests the conditions first and starts the actions at {@code 0}
      */
     @Override
     public int getActionIndex() {
@@ -268,8 +263,7 @@ public final class ScrRunningTrigger implements RunningTrigger {
     /**
      * Sets the action cursor, truncated to its BYTE.
      *
-     * @param actionIndex the action index: while the actions of the execution run ({@link TriggerFlags#EXECUTION_ACTIONS_RUNNING}), the next run
-     *                    resumes the actions there, at {@code 0} too; the conditions are tested first only while the actions do not run
+     * @param actionIndex the action index: while the actions of the execution run ({@link TriggerFlags#EXECUTION_ACTIONS_RUNNING}), the next run resumes the actions there, at {@code 0} too; the conditions are tested first only while the actions do not run
      */
     @Override
     public void setActionIndex(int actionIndex) {
@@ -333,8 +327,7 @@ public final class ScrRunningTrigger implements RunningTrigger {
     }
 
     /**
-     * @return {@code true} if the execution flags hold {@link TriggerFlags#EXECUTION_DISABLED}, so the trigger walk skips the record,
-     *         {@code false} otherwise
+     * @return {@code true} if the execution flags hold {@link TriggerFlags#EXECUTION_DISABLED}, so the trigger walk skips the record, {@code false} otherwise
      */
     @Override
     public boolean isDone() {

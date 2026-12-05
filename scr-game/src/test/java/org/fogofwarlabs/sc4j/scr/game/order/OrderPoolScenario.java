@@ -11,7 +11,7 @@ import org.jetbrains.annotations.NotNull;
  */
 public final class OrderPoolScenario {
     /**
-     * Creates the {@link OrderPool} instance of a new game without game data, established with a capacity ({@link Game#initializeOrderPool}),
+     * Creates a {@link OrderPool} instance of a new game without game data, established with a capacity ({@link Game#initializeOrderPool}),
      * and binds the order links of a unit pool to it ({@link UnitPoolScenario#bindOrders}), so the units of that pool can queue its orders.
      *
      * @param units    the unit pool whose order links name the orders of the created pool
@@ -28,6 +28,10 @@ public final class OrderPoolScenario {
         return game.requireOrderPool();
     }
 
+
+    /**
+     * Creates a {@link OrderPoolScenario} instance.
+     */
     private OrderPoolScenario() {
     }
 }

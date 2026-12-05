@@ -95,6 +95,7 @@ final class BeaconLinkFocusTest {
 
             scenario.show(GlueNavigator.Destination.CHANNEL_CHAT);
             textInput.add("chat page " + InputMethod.isTakingText());
+
             scenario.show(GlueNavigator.Destination.CREATE_GAME);
             textInput.add("game creation " + InputMethod.isTakingText());
             scenario.click(CHAT_INPUT_X, CHAT_INPUT_Y);

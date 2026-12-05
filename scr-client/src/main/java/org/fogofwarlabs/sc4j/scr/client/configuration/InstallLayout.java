@@ -166,8 +166,10 @@ public final class InstallLayout {
     }
 
     /**
-     * @return the mod's map folder ({@link ModFiles#getMapsDirectory}), the only folder the map browser lists and the only map folder a LAN joiner
-     *         searches
+     * Returns the mod's map folder ({@link ModFiles#getMapsDirectory}), the only folder the map browser lists and the only map folder a LAN
+     * joiner searches.
+     *
+     * @return the mod's map folder
      */
     public @NotNull Path getMapDirectory() {
         return this.files.getMapsDirectory();

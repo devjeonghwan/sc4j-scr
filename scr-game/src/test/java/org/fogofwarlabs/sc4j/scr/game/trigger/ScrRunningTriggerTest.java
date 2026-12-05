@@ -31,6 +31,7 @@ final class ScrRunningTriggerTest {
 
     private static final int SET_RESOURCES_ACTION = 0;
     private static final int WAIT_ACTION = 1;
+
     private static final int WAIT_TIME = 3 * GameSpeed.NORMAL_DURATION;
     private static final int SHORT_WAIT = GameSpeed.NORMAL_DURATION + 1;
     private static final int HIGH_WAIT_TIMER = 0x80000000;
@@ -58,6 +59,12 @@ final class ScrRunningTriggerTest {
 
     /**
      * Encodes a record of one owner that never holds: Set Resources of the current player at an action, nothing else.
+     *
+     * @param records            the record bytes
+     * @param index              the index of the record
+     * @param owner              the player slot that owns the record
+     * @param setResourcesAction the action index of Set Resources
+     * @return the buffer over the encoded record
      */
     private static @NotNull ByteBuffer putRecord(byte @NotNull [] records, int index, int owner, int setResourcesAction) {
         ByteBuffer record = TriggerRecordScenario.createRecord(records, index);
@@ -74,7 +81,12 @@ final class ScrRunningTriggerTest {
     }
 
     /**
-     * Creates a context whose trigger lists hold one record per owner, in owner order ({@link #putRecord}, Set Resources at action {@code 0}).
+     * Creates a {@link ScrTriggerContext} instance whose trigger lists hold one record per owner, in owner order ({@link #putRecord}, Set
+     * Resources at action {@code 0}).
+     *
+     * @param players the player slots
+     * @param owners  the owner of each record, in record order
+     * @return the created {@link ScrTriggerContext} instance
      */
     private static @NotNull ScrTriggerContext createContext(@NotNull Player @NotNull [] players, int @NotNull ... owners) {
         byte[] records = new byte[owners.length * TriggerRecordCodec.RECORD_SIZE];
@@ -123,6 +135,7 @@ final class ScrRunningTriggerTest {
     private static int readActionFlags(@NotNull ScrRunningTrigger running, int action) {
         return running.readByte(TriggerRecordCodec.ACTIONS_OFFSET + action * TriggerRecordCodec.ACTION_SIZE + TriggerRecordCodec.ACTION_FLAGS_FIELD);
     }
+
 
     @Test
     void the_engine_trigger_of_an_execution_reads_the_record_writes_of_its_definition() {

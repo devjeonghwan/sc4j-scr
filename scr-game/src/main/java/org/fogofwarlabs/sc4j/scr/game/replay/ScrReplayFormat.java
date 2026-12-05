@@ -36,8 +36,7 @@ public final class ScrReplayFormat implements GameFileFormat<GameFileSummary> {
     /**
      * Creates a {@link ScrReplayFormat} instance.
      *
-     * @param installed the installed data of the run, whose games use the run's definition ({@link GameData#setGameDefinition}) and which the
-     *                  playback reads, or {@code null} for a format that plays no replay back
+     * @param installed the installed data of the run, whose games use the run's definition ({@link GameData#setGameDefinition}) and which the playback reads, or {@code null} for a format that plays no replay back
      */
     public ScrReplayFormat(@Nullable GameData installed) {
         this.installed = installed;

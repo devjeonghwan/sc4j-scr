@@ -27,7 +27,6 @@ import java.util.Set;
  * text input edit control.
  */
 final class InputMethodTest {
-
     private static final int NO_LANGUAGE = 0;
     private static final int JAPANESE = 1;
     private static final int KOREAN = 2;
@@ -36,11 +35,13 @@ final class InputMethodTest {
     private static final int ENGLISH = 5;
     private static final int POLISH = 6;
     private static final int RUSSIAN = 7;
+
     private static final int MAXIMUM_LENGTH = 78;
     private static final long TIME = 0;
     private static final int FONT_SLOT = 0;
     private static final float EDIT_RIGHT = 400;
     private static final float EDIT_HEIGHT = 20;
+
     /**
      * A Hangul initial consonant and the syllable it becomes, as a Korean input method composes them.
      */
@@ -131,6 +132,8 @@ final class InputMethodTest {
 
     /**
      * Binds a Korean input method that types into an edit text, with text input on.
+     *
+     * @param edit the edit text the input method types into
      */
     private static void install(@NotNull EditText edit) {
         InputMethod.install(new KoreanTextInputMethod(), new EditSink(edit));
@@ -148,6 +151,7 @@ final class InputMethodTest {
     /**
      * Draws a focused edit control with the shared edit draw.
      *
+     * @param edit the edit text to draw
      * @return the drawn edit text, caret included
      */
     private static @NotNull String drawEditText(@NotNull EditText edit) {
@@ -303,13 +307,9 @@ final class InputMethodTest {
 
     @Test
     void handle_input_should_hand_a_composition_to_the_text_input_edit_control() {
-        ControlDefinition control = ScrDialogControlUtils.createControl(ScrControlKinds.of(ScrControlType.EDITTEXT),
-                                                                        EDIT_CONTROL,
-                                                                        EDIT_CONTROL_LEFT, EDIT_CONTROL_TOP,
-                                                                        EDIT_CONTROL_WIDTH, EDIT_CONTROL_HEIGHT,
-                                                                        Set.of("WS_VISIBLE"),
-                                                                        "",
-                                                                        List.of());
+        ControlDefinition control = ScrDialogControlUtils.createControl(ScrControlKinds.of(ScrControlType.EDITTEXT), EDIT_CONTROL,
+                                                                        EDIT_CONTROL_LEFT, EDIT_CONTROL_TOP, EDIT_CONTROL_WIDTH, EDIT_CONTROL_HEIGHT,
+                                                                        Set.of("WS_VISIBLE"), "", List.of());
         ScrDialog dialog = new ScrDialog(new DialogDefinition("edit", 0, 0, DIALOG_SIZE, DIALOG_SIZE, List.of(control)));
         EditText edit = createEdit("ab");
         EditControl editControl = dialog.attach(new EditControl(control, edit));

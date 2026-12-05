@@ -146,7 +146,7 @@ public final class Sprite extends Entity {
      */
     private int flags;
     /**
-     * A WORD with no traced simulation writer: the pool stores the slot index in it, and the EUD emulation clears it.
+     * A WORD no simulation rule writes: the pool stores the slot index in it, and the EUD emulation clears it.
      */
     private int reservedWord;
 
@@ -294,8 +294,7 @@ public final class Sprite extends Entity {
     }
 
     /**
-     * @return the flags the machines of a game share: the flags without the selection flags ({@link SelectionImages#LOCAL_SPRITE_FLAGS}), which
-     *         follow the local player
+     * @return the flags the machines of a game share: the flags without the selection flags ({@link SelectionImages#LOCAL_SPRITE_FLAGS}), which follow the local player
      */
     public int getSharedFlags() {
         return this.flags;

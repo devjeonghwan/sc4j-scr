@@ -6,7 +6,7 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Applies the flingy motion of the SC:R units and bullets: the direction toward the waypoint, the turn, the speed and the prospective position
- * of the next movement step, over the motion fields of the engine {@link FlingyEntity} that the SC:R unit and bullet keep at their native
+ * of the next movement step, over the motion fields of the {@link FlingyEntity} that the SC:R unit and bullet keep at their native
  * widths (directions, turn rate, movement control and flags in eight bits, the acceleration and the map coordinates of the destination,
  * waypoint and direction target in sixteen bits).
  * <p>
@@ -266,8 +266,7 @@ public final class FlingyMotionUtils {
      * @param properties reads the motion profile values of the object
      */
     public static <E extends FlingyEntity> void update(@NotNull FlingyMotionStep step,
-                                                       @NotNull E object,
-                                                       @NotNull FlingyMotionProperties<? super E> properties) {
+                                                       @NotNull E object, @NotNull FlingyMotionProperties<? super E> properties) {
         int originalFlags = object.getMovementFlags();
 
         step.setPreMovementFlags(originalFlags);

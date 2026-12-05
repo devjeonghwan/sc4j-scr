@@ -23,9 +23,9 @@ final class OutcomeBoxTest {
     private static final int DISCONNECTED_TEXT = -21;
     private static final int DRAW_TEXT = -23;
 
-    private static boolean isControlVisible(@NotNull OutcomeBox box, int identifier) {
+    private static boolean isControlVisible(@NotNull OutcomeBox box, int id) {
         ScrDialog dialog = box.getDialog();
-        ControlDefinition control = dialog.getDefinition().findControl(identifier);
+        ControlDefinition control = dialog.getDefinition().findControl(id);
 
         return control != null && dialog.isVisible(control);
     }

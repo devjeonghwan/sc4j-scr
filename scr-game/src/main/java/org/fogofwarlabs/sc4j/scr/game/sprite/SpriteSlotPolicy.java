@@ -67,8 +67,7 @@ final class SpriteSlotPolicy extends NativeFreeListPolicy {
     }
 
     /**
-     * @return {@link AllocatedSlotRule#REUSE}: a sprite that a map's memory write linked into the free list is handed out again when it is the
-     *         first free slot, staying allocated in its place with the next generation
+     * @return {@link AllocatedSlotRule#REUSE}: a sprite that a map's memory write linked into the free list is handed out again when it is the first free slot, staying allocated in its place with the next generation
      */
     @Override
     public @NotNull AllocatedSlotRule getAllocatedSlotRule() {
@@ -136,7 +135,7 @@ final class SpriteSlotPolicy extends NativeFreeListPolicy {
      * becomes head and tail with its links unchanged.
      *
      * @param freeSlots the free list
-     * @param index     the freed slot
+     * @param index     the freed slot, not linked
      */
     @Override
     public void release(@NotNull SlotList freeSlots, int index) {
@@ -158,8 +157,8 @@ final class SpriteSlotPolicy extends NativeFreeListPolicy {
      * of the previous free list stay free and unlinked from the head.
      *
      * @param freeSlots  the free list
-     * @param firstIndex the first added slot
-     * @param lastIndex  the last added slot
+     * @param firstIndex the first added slot, the previous capacity plus one
+     * @param lastIndex  the last added slot, the new capacity
      */
     @Override
     public void append(@NotNull SlotList freeSlots, int firstIndex, int lastIndex) {

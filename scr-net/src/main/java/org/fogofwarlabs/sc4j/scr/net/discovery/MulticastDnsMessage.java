@@ -416,7 +416,7 @@ public final class MulticastDnsMessage {
         }
 
         ByteBuffer input = ByteBuffer.wrap(encoded);
-        int identifier = Short.toUnsignedInt(input.getShort());
+        int id = Short.toUnsignedInt(input.getShort());
         int flags = Short.toUnsignedInt(input.getShort());
         int questionCount = Short.toUnsignedInt(input.getShort());
         int answerCount = Short.toUnsignedInt(input.getShort());
@@ -435,7 +435,7 @@ public final class MulticastDnsMessage {
         List<Record> authorities = readRecords(encoded, input, authorityCount);
         List<Record> additionals = readRecords(encoded, input, additionalCount);
 
-        return new MulticastDnsMessage(identifier, flags, questions, answers, authorities, additionals);
+        return new MulticastDnsMessage(id, flags, questions, answers, authorities, additionals);
     }
 
     private static @NotNull List<Record> readRecords(byte @NotNull [] encoded, @NotNull ByteBuffer input, int count) throws IOException {
@@ -666,20 +666,20 @@ public final class MulticastDnsMessage {
     }
 
 
-    private final int identifier;
+    private final int id;
     private final int flags;
     private final @NotNull List<Question> questions;
     private final @NotNull List<Record> answers;
     private final @NotNull List<Record> authorities;
     private final @NotNull List<Record> additionals;
 
-    private MulticastDnsMessage(int identifier,
+    private MulticastDnsMessage(int id,
                                 int flags,
                                 @NotNull List<Question> questions,
                                 @NotNull List<Record> answers,
                                 @NotNull List<Record> authorities,
                                 @NotNull List<Record> additionals) {
-        this.identifier  = identifier;
+        this.id  = id;
         this.flags       = flags;
         this.questions   = questions;
         this.answers     = answers;
@@ -688,10 +688,10 @@ public final class MulticastDnsMessage {
     }
 
     /**
-     * @return the message identifier, {@code 0} in multicast DNS
+     * @return the message ID, {@code 0} in multicast DNS
      */
-    public int getIdentifier() {
-        return this.identifier;
+    public int getId() {
+        return this.id;
     }
 
     /**
@@ -759,7 +759,7 @@ public final class MulticastDnsMessage {
         ByteArrayOutputStream output = new ByteArrayOutputStream(MESSAGE_CAPACITY);
         Map<String, Integer> offsets = new HashMap<>();
 
-        writeShort(output, this.identifier);
+        writeShort(output, this.id);
         writeShort(output, this.flags);
         writeShort(output, this.questions.size());
         writeShort(output, this.answers.size());

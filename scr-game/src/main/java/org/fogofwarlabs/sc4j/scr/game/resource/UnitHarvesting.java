@@ -486,7 +486,8 @@ public final class UnitHarvesting {
                 worker.setTargetResource(target, worker.getOrderTargetX(), worker.getOrderTargetY());
                 worker.setPrimaryOrderState(STATE_ARRIVING);
             }
-        } else if (worker.getPrimaryOrderState() == STATE_ARRIVING && this.game.getEngineGame().getSystem(MovementSystem.KEY).isAtDestination(worker)) {
+        } else if (worker.getPrimaryOrderState() == STATE_ARRIVING &&
+                   this.game.getEngineGame().getSystem(MovementSystem.KEY).isAtDestination(worker)) {
             if (target == null || !this.canGatherGas(worker, target)) {
                 this.stopAndFinishOrder(worker, instructionLimit);
             } else if ((worker.getStatus() & UnitStatusFlags.IMMOVABLE) != 0) {
@@ -1075,7 +1076,7 @@ public final class UnitHarvesting {
      * Removes the first matching queued order while preserving linked-list traversal order.
      *
      * @param worker  the worker holding the queue
-     * @param orderId the order identifier
+     * @param orderId the order ID
      * @throws NullPointerException          if the world was built without game data
      * @throws UnsupportedOperationException if the order pool is not initialized
      */

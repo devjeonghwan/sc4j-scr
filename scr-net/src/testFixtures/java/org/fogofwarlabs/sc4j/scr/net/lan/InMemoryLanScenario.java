@@ -321,7 +321,7 @@ final class InMemoryLanScenario {
      * @param index the client
      */
     void waitForSlot(int index) {
-        int player = this.sessions[index].getLocalIdentifier();
+        int player = this.sessions[index].getLocalId();
 
         Assertions.assertNotNull(this.lobbies[index]);
 
@@ -334,7 +334,7 @@ final class InMemoryLanScenario {
      * Tells whether a client's lobby shows the client's player in a slot.
      *
      * @param index  the client
-     * @param player the client's player identifier
+     * @param player the client's player ID
      * @return {@code true} if the client's lobby exists and shows the player in a slot, {@code false} otherwise
      */
     private boolean hasSlot(int index, int player) {

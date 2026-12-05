@@ -168,7 +168,7 @@ final class EudLiveEffectsTest {
      * Finds the first created unit of a type.
      *
      * @param game     the running game
-     * @param unitType the {@code units.dat} identifier
+     * @param unitType the {@code units.dat} ID
      * @return the unit
      */
     private static @NotNull Unit findUnit(@NotNull Game game, int unitType) {

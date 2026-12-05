@@ -45,7 +45,7 @@ final class IscriptTransitionTest {
      */
     private static final int ANIMATION_BYTE_RANGE = 256;
     /**
-     * A script identifier that no iscript uses.
+     * A script ID that no iscript uses.
      */
     private static final int MISSING_SCRIPT = 99999;
     /**

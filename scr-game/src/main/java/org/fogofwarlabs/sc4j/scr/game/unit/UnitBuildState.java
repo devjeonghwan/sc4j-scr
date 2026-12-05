@@ -18,7 +18,8 @@ public final class UnitBuildState {
     /**
      * The unit type WORDs of the build queue slots, {@link Unit#BUILD_QUEUE_SLOTS} values per unit ({@link Unit#getBuildQueueUnitType(int)}).
      */
-    public static final @NotNull ColumnKey<IntColumn> BUILD_QUEUE_TYPES_COLUMN = ColumnKey.ofInts("buildQueueTypes", Unit.BUILD_QUEUE_SLOTS, 0, ColumnReset.KEEP);
+    public static final @NotNull ColumnKey<IntColumn> BUILD_QUEUE_TYPES_COLUMN = ColumnKey.ofInts("buildQueueTypes", Unit.BUILD_QUEUE_SLOTS, 0,
+                                                                                                  ColumnReset.KEEP);
     /**
      * The queue slot BYTE of the current production entry ({@link Unit#getBuildQueueIndex()}).
      */
@@ -26,11 +27,13 @@ public final class UnitBuildState {
     /**
      * The hit points WORD added per construction frame ({@link Unit#getConstructionHitPointIncrement()}).
      */
-    public static final @NotNull ColumnKey<IntColumn> CONSTRUCTION_HIT_POINT_INCREMENT_COLUMN = ColumnKey.ofInt("constructionHitPointIncrement", 0, ColumnReset.KEEP);
+    public static final @NotNull ColumnKey<IntColumn> CONSTRUCTION_HIT_POINT_INCREMENT_COLUMN = ColumnKey.ofInt("constructionHitPointIncrement", 0,
+                                                                                                                ColumnReset.KEEP);
     /**
      * The shield points WORD added per construction frame ({@link Unit#getConstructionShieldIncrement()}).
      */
-    public static final @NotNull ColumnKey<IntColumn> CONSTRUCTION_SHIELD_INCREMENT_COLUMN = ColumnKey.ofInt("constructionShieldIncrement", 0, ColumnReset.KEEP);
+    public static final @NotNull ColumnKey<IntColumn> CONSTRUCTION_SHIELD_INCREMENT_COLUMN = ColumnKey.ofInt("constructionShieldIncrement", 0,
+                                                                                                             ColumnReset.KEEP);
     /**
      * The remaining construction or training time WORD in frames ({@link Unit#getRemainingBuildTime()}).
      */

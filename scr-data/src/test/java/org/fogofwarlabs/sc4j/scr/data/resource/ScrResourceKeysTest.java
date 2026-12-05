@@ -32,7 +32,8 @@ final class ScrResourceKeysTest {
         String encodedPath = "glue/title (1).dds";
         ResourceKey encoded = ScrResourceKeys.ofAsset(AssetResolver.AssetSet.HD2, null, KOREAN, encodedPath);
         String encodedHead = ScrResourceKeys.ENCODED_ASSET_PREFIX + "HD2/" + ScrResourceKeys.STANDARD_SKIN + "/" + KOREAN + "/";
-        String unlocalizedName = ScrResourceKeys.ASSET_PREFIX + "SD/" + ScrResourceKeys.STANDARD_SKIN + "/" + ScrResourceKeys.UNLOCALIZED + "/" + CURSOR;
+        String unlocalizedName = ScrResourceKeys.ASSET_PREFIX + "SD/" + ScrResourceKeys.STANDARD_SKIN + "/" +
+                                 ScrResourceKeys.UNLOCALIZED + "/" + CURSOR;
 
         Assertions.assertEquals(unlocalizedName, ScrResourceKeys.ofAsset(AssetResolver.AssetSet.SD, CARBOT_SKIN, "cursor\\arrow.dds.grp").getName());
         Assertions.assertEquals(ScrResourceKeys.ASSET_PREFIX + "HD/" + CARBOT_SKIN + "/" + KOREAN + "/" + CURSOR,

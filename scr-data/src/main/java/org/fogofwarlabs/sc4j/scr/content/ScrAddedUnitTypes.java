@@ -55,11 +55,11 @@ public final class ScrAddedUnitTypes {
     /**
      * Converts the SC:R id of an added type to its engine content index.
      *
-     * @param unitTypeIdentifier the SC:R unit type id, from {@link #FIRST_ID} on
+     * @param unitTypeId the SC:R unit type id, from {@link #FIRST_ID} on
      * @return the engine content index
      */
-    public static int toContentIndex(int unitTypeIdentifier) {
-        return unitTypeIdentifier - CONTENT_INDEX_SHIFT;
+    public static int toContentIndex(int unitTypeId) {
+        return unitTypeId - CONTENT_INDEX_SHIFT;
     }
 
 
@@ -174,11 +174,11 @@ public final class ScrAddedUnitTypes {
     /**
      * Tests whether an id names an added weapon.
      *
-     * @param weaponIdentifier a {@code weapons.dat} id or any other value
+     * @param weaponId a {@code weapons.dat} id or any other value
      * @return {@code true} if the id names an added weapon, {@code false} otherwise
      */
-    public boolean containsWeapon(int weaponIdentifier) {
-        int index = weaponIdentifier - FIRST_WEAPON_ID;
+    public boolean containsWeapon(int weaponId) {
+        int index = weaponId - FIRST_WEAPON_ID;
 
         return index >= 0 && index < this.weapons.size();
     }
@@ -193,11 +193,11 @@ public final class ScrAddedUnitTypes {
     /**
      * Tests whether an id names an added unit type.
      *
-     * @param unitTypeIdentifier a SC:R unit type id or any other value
+     * @param unitTypeId a SC:R unit type id or any other value
      * @return {@code true} if the id names an added type, {@code false} otherwise
      */
-    public boolean contains(int unitTypeIdentifier) {
-        int index = unitTypeIdentifier - FIRST_ID;
+    public boolean contains(int unitTypeId) {
+        int index = unitTypeId - FIRST_ID;
 
         return index >= 0 && index < this.types.size();
     }
@@ -205,28 +205,28 @@ public final class ScrAddedUnitTypes {
     /**
      * Returns the added type of an id.
      *
-     * @param unitTypeIdentifier the SC:R unit type id
+     * @param unitTypeId the SC:R unit type id
      * @return the added type
      * @throws IllegalArgumentException if the id names no added type
      */
-    public @NotNull ScrAddedUnitType get(int unitTypeIdentifier) {
-        if (!this.contains(unitTypeIdentifier)) {
-            throw Exceptions.newIllegalArgumentException("Not an added unit type id: {0}", unitTypeIdentifier);
+    public @NotNull ScrAddedUnitType get(int unitTypeId) {
+        if (!this.contains(unitTypeId)) {
+            throw Exceptions.newIllegalArgumentException("Not an added unit type id: {0}", unitTypeId);
         }
 
-        return this.types.get(unitTypeIdentifier - FIRST_ID);
+        return this.types.get(unitTypeId - FIRST_ID);
     }
 
     /**
      * Returns the native unit type id of the base type of an added type ({@link ScrAddedUnitType#getBaseType()}): the type whose per-type rules
      * apply to units of the added type.
      *
-     * @param unitTypeIdentifier the SC:R unit type id
+     * @param unitTypeId the SC:R unit type id
      * @return the native unit type id of the base type
      * @throws IllegalArgumentException if the id names no added type
      */
-    public int getBaseId(int unitTypeIdentifier) {
-        return ScrUnits.getNativeId(this.get(unitTypeIdentifier).getBaseType());
+    public int getBaseId(int unitTypeId) {
+        return ScrUnits.getNativeId(this.get(unitTypeId).getBaseType());
     }
 
     /**

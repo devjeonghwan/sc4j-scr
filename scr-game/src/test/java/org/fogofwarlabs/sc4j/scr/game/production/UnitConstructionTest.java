@@ -44,7 +44,7 @@ final class UnitConstructionTest {
      */
     private static final int PLAYER = 0;
     /**
-     * The player identifier of the test player.
+     * The player ID of the test player.
      */
     private static final int PLAYER_ID = 0;
     /**

@@ -76,7 +76,7 @@ final class IscriptMotionPredictionTest {
 
         for (int caseIndex = 0; caseIndex < PREDICTION_CASE_COUNT; caseIndex++) {
             int imageType = records.getInt();
-            int scriptIdentifier = records.getInt();
+            int scriptId = records.getInt();
             int walking = records.getInt();
             int frameCount = records.getInt();
             UnitPool unitPool = new UnitPool(UNIT_POOL_INDEX);
@@ -99,7 +99,7 @@ final class IscriptMotionPredictionTest {
 
             SpriteImage image = SpriteScenario.createImage(imageType, 0, 0);
 
-            image.setScriptIdentifier(scriptIdentifier);
+            image.setScriptId(scriptId);
             image.setProgramCounter(records.getInt());
             image.setReturnAddress(records.getInt());
             image.setAnimationType(records.getInt());

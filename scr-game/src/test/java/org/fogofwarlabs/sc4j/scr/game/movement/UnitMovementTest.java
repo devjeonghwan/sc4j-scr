@@ -178,8 +178,7 @@ final class UnitMovementTest {
 
     @Test
     void update_should_start_iscript_path_after_user_order_delay() {
-        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]),
-                                START_PATH_RANDOM_SEED);
+        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, 0, new int[MAP_TILE_COUNT]), START_PATH_RANDOM_SEED);
 
         game.getPathSystem().setPathPool(new PathPool());
         game.getPathSystem().setUnitPath(new UnitPath());

@@ -91,21 +91,35 @@ final class UnitSoundsTest {
             this.entity = entity;
         }
 
+        /**
+         * @return the animated entity; an effect checks its class, such as {@code Unit}, to reach the rest of its state
+         */
         @Override
         public @NotNull Entity getEntity() {
             return this.entity;
         }
 
+        /**
+         * @return the visual type the entity shows, or {@code null} for none
+         */
         @Override
         public @Nullable VisualType getVisualType() {
             return null;
         }
 
+        /**
+         * @return the frame the entity's visual shows
+         */
         @Override
         public int getFrame() {
             return 0;
         }
 
+        /**
+         * Shows a frame on the entity's visual.
+         *
+         * @param frame the frame number of the visual; how it maps to a picture (facing, mirroring) is up to the client that draws it
+         */
         @Override
         public void showFrame(int frame) {
         }
@@ -121,6 +135,18 @@ final class UnitSoundsTest {
         if (gameData != null) {
             gameData.close();
         }
+    }
+
+    private static @NotNull Unit getUnit(@NotNull Game game) {
+        UnitPool pool = game.getUnitSystem().getUnitPool();
+
+        Assertions.assertNotNull(pool);
+
+        return pool.getUnit(TwoUnitGameScenario.CASTER_INDEX);
+    }
+
+    private static @NotNull UnitCreationContext createContext(int localPlayer) {
+        return new UnitCreationContext(false, false, false, false, localPlayer);
     }
 
 
@@ -256,18 +282,5 @@ final class UnitSoundsTest {
         Entity other = new org.fogofwarlabs.sc4j.engine.entity.Unit(TwoUnitGameScenario.CASTER_INDEX);
 
         Assertions.assertThrows(IllegalArgumentException.class, () -> sounds.playSound(new EntityAnimated(other), ScrSounds.NYDUS_CANAL_TRANSIT));
-    }
-
-
-    private static @NotNull Unit getUnit(@NotNull Game game) {
-        UnitPool pool = game.getUnitSystem().getUnitPool();
-
-        Assertions.assertNotNull(pool);
-
-        return pool.getUnit(TwoUnitGameScenario.CASTER_INDEX);
-    }
-
-    private static @NotNull UnitCreationContext createContext(int localPlayer) {
-        return new UnitCreationContext(false, false, false, false, localPlayer);
     }
 }

@@ -20,12 +20,12 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Runs the map triggers: the trigger cycle, the per-player record walk (the running-trigger lists, or the classic lists
- * of the EUD emulation), condition tests, action execution and result propagation.
+ * Runs the map triggers: the trigger cycle, the per-player record walk (the running-trigger lists, or the classic lists of the EUD emulation),
+ * condition tests, action execution and result propagation.
  * <p>
- * This is the game's engine {@link TriggerSystem}: its frame phase is the native trigger step of the frame, which runs
- * {@link #update} through the frame caller ({@link ReplayFrameRunner#updateTriggers()}); the conditions and actions are
- * the SC:R conditions and actions in the engine registries of the {@link ScrTriggerContext}.
+ * This is the game's engine {@link TriggerSystem}: its frame phase is the native trigger step of the frame, which runs {@link #update} through the
+ * frame caller ({@link ReplayFrameRunner#updateTriggers()}); the conditions and actions are the SC:R conditions and actions in the engine registries
+ * of the {@link ScrTriggerContext}.
  */
 public final class ScrTriggerSystem implements TriggerSystem, TickPhase {
     private static final int BYTE_MASK = 0xFF;
@@ -366,12 +366,11 @@ public final class ScrTriggerSystem implements TriggerSystem, TickPhase {
     }
 
     /**
-     * Propagates the pass results: a result of at least victory for an active player defeats the other active players
-     * without a result (the local player also reloads the victory countdown WORD); when every initially active player won,
-     * all draw. Results are then committed only to players without a victory state, with a world through its player departure
-     * ({@link PlayerDeparture#commitVictoryState}: the outcome of the game decides each new victory state and the simulation plugins hear it),
-     * and a new defeat removes the player. In a multiplayer session the running triggers of players with a result other than none or secured
-     * are discarded.
+     * Propagates the pass results: a result of at least victory for an active player defeats the other active players without a result (the local
+     * player also reloads the victory countdown WORD); when every initially active player won, all draw. Results are then committed only to players
+     * without a victory state, with a world through its player departure ({@link PlayerDeparture#commitVictoryState}: the outcome of the game decides
+     * each new victory state and the simulation plugins hear it), and a new defeat removes the player. In a multiplayer session the running triggers
+     * of players with a result other than none or secured are discarded.
      *
      * @param context          the trigger context
      * @param world            the world that commits the results and whose players a defeat removes, or {@code null} when unavailable
@@ -606,7 +605,7 @@ public final class ScrTriggerSystem implements TriggerSystem, TickPhase {
     }
 
     /**
-     * Evaluates the triggers of the current frame.
+     * Runs this phase of the current tick.
      * <p>
      * Runs the native trigger step of the frame, also while paused: {@link ReplayFrameRunner#updateTriggers()} of the game's frame caller.
      *

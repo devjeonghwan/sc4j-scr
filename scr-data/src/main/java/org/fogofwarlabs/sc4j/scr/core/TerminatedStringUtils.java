@@ -72,8 +72,7 @@ public final class TerminatedStringUtils {
      * @param text   the bytes
      * @param offset the offset of the string
      * @param limit  the most bytes searched for the terminator, terminator included
-     * @return the length with the terminator, or {@code 0} if a control byte ({@code 0x01}-{@code 0x1f}) comes before the
-     * terminator or no terminator comes within the limit and the array
+     * @return the length with the terminator, or {@code 0} if a control byte ({@code 0x01}-{@code 0x1f}) comes before the terminator or no terminator comes within the limit and the array
      */
     public static int getTerminatedLength(byte @NotNull [] text, int offset, int limit) {
         int available = Math.min(text.length - offset, limit);
@@ -312,6 +311,7 @@ public final class TerminatedStringUtils {
     public static @NotNull String readText(byte @NotNull [] text) {
         return new String(text, 0, getTextLength(text), StandardCharsets.UTF_8);
     }
+
 
     private TerminatedStringUtils() {
     }

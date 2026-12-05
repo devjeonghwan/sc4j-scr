@@ -211,7 +211,9 @@ public final class ScrScreenSelection implements ScreenSelection {
      * @param camera     the camera of the shown game, which converts between the screen and the map
      * @param dragCancel ends the running selection box without a selection
      */
-    public ScrScreenSelection(@NotNull WorldInterface world, @NotNull InterfaceSelection shown, @NotNull ClientCamera camera,
+    public ScrScreenSelection(@NotNull WorldInterface world,
+                              @NotNull InterfaceSelection shown,
+                              @NotNull ClientCamera camera,
                               @NotNull Runnable dragCancel) {
         this.world      = world;
         this.shown      = shown;

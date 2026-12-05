@@ -111,7 +111,8 @@ final class HdImageLoader implements AutoCloseable {
         private boolean sequenced;
 
         private Prepared(@Nullable TextureSheet sheet,
-                         @Nullable ByteBuffer @NotNull [] data, @Nullable TextureFormat @NotNull [] formats, int @NotNull [] widths, int @NotNull [] heights,
+                         @Nullable ByteBuffer @NotNull [] data, @Nullable TextureFormat @NotNull [] formats,
+                         int @NotNull [] widths, int @NotNull [] heights,
                          float textureWidth, float textureHeight,
                          long byteSize,
                          boolean bright) {
@@ -237,6 +238,26 @@ final class HdImageLoader implements AutoCloseable {
     }
 
     /**
+     * Returns the texture format a texture sheet layer is uploaded in.
+     *
+     * @param texture            the layer
+     * @param compressedTextures whether S3TC blocks can be uploaded compressed
+     * @return the compressed format of the layer's blocks, or {@link TextureFormat#RGBA8} for decoded pixels
+     */
+    static @NotNull TextureFormat getInternalFormat(@NotNull CompressedTexture texture, boolean compressedTextures) {
+        if (!compressedTextures) {
+            return TextureFormat.RGBA8;
+        }
+
+        return switch (texture.getFormat()) {
+            case BC1 -> TextureFormat.BC1;
+            case BC2 -> TextureFormat.BC2;
+            case BC3 -> TextureFormat.BC3;
+            case BC7 -> TextureFormat.RGBA8;
+        };
+    }
+
+    /**
      * Decodes level {@code 0} of a layer to RGBA bytes, for drivers that cannot upload S3TC blocks.
      *
      * @param texture the layer
@@ -259,26 +280,6 @@ final class HdImageLoader implements AutoCloseable {
 
     private static int getRequestKey(int image, boolean lighting) {
         return image << 1 | (lighting ? 1 : 0);
-    }
-
-    /**
-     * Returns the texture format a texture sheet layer is uploaded in.
-     *
-     * @param texture            the layer
-     * @param compressedTextures whether S3TC blocks can be uploaded compressed
-     * @return the compressed format of the layer's blocks, or {@link TextureFormat#RGBA8} for decoded pixels
-     */
-    static @NotNull TextureFormat getInternalFormat(@NotNull CompressedTexture texture, boolean compressedTextures) {
-        if (!compressedTextures) {
-            return TextureFormat.RGBA8;
-        }
-
-        return switch (texture.getFormat()) {
-            case BC1 -> TextureFormat.BC1;
-            case BC2 -> TextureFormat.BC2;
-            case BC3 -> TextureFormat.BC3;
-            case BC7 -> TextureFormat.RGBA8;
-        };
     }
 
     private static boolean hasUnlitFrame(@NotNull TextureSheet sheet) {
@@ -360,7 +361,7 @@ final class HdImageLoader implements AutoCloseable {
     }
 
     /**
-     * @param image the image identifier
+     * @param image the image ID
      * @return the frame placement of an image that has been read (prepared), or {@code null} before
      */
     @Nullable HdFrameGeometry getGeometry(int image) {
@@ -371,7 +372,7 @@ final class HdImageLoader implements AutoCloseable {
     /**
      * Queues an image for preparation unless it is already queued or prepared.
      *
-     * @param image    the image identifier
+     * @param image    the image ID
      * @param lighting whether the lighting layers are prepared
      */
     void request(int image, boolean lighting) {
@@ -465,7 +466,7 @@ final class HdImageLoader implements AutoCloseable {
     /**
      * Returns a prepared image if its preparation has finished, without waiting.
      *
-     * @param image    the image identifier
+     * @param image    the image ID
      * @param lighting whether the lighting layers are needed
      * @return the prepared image, or {@code null} while it is still being prepared (it is queued if it was not)
      * @throws IOException if the preparation failed
@@ -489,7 +490,7 @@ final class HdImageLoader implements AutoCloseable {
     /**
      * Returns a prepared image, waiting for its preparation.
      *
-     * @param image    the image identifier
+     * @param image    the image ID
      * @param lighting whether the lighting layers are needed
      * @return the prepared image
      * @throws IOException if the preparation failed

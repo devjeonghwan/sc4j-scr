@@ -192,7 +192,7 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
         }
 
         /**
-         * @return the {@code orders.dat} identifier of a targeted order, or {@code -1} for a right click
+         * @return the {@code orders.dat} ID of a targeted order, or {@code -1} for a right click
          */
         public int getOrder() {
             return this.order;
@@ -314,13 +314,16 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
      * The scene clock of the client's frames in milliseconds, which the placement messages and the history recalls read.
      */
     private final @NotNull LongSupplier sceneClock;
+
     private final @NotNull UnitPicker picker;
     private final @NotNull ScrCommandIssuer issuer;
     private final @NotNull CommandInput input;
     private final @NotNull CommandCardButtons buttons;
+
     private @NotNull CommandInput.Result pressResult;
     private final @NotNull List<Unit> candidates;
     private final @NotNull PlacementPreview placement;
+
     private @Nullable Responses responses;
     private @Nullable BooleanSupplier altKey;
     private @Nullable ViewJumps viewJumps;
@@ -356,7 +359,7 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
     private int viewWidth;
     private int viewHeight;
 
-    private int messageIdentifier;
+    private int messageId;
     private long messageTime;
 
     /**
@@ -368,21 +371,26 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
      * @param executesCommands whether submitted commands are executed; a replay viewer shows clicked units as a local selection instead of sending selection commands
      * @param sceneClock       the scene clock of the client's frames in milliseconds
      */
-    public WorldInterface(@NotNull ConsoleModel console, @NotNull CommandSink sink, @NotNull CommandRegistry<ScrCommandType<?>> commandTypes,
-                          boolean executesCommands, @NotNull LongSupplier sceneClock) {
+    public WorldInterface(@NotNull ConsoleModel console,
+                          @NotNull CommandSink sink, @NotNull CommandRegistry<ScrCommandType<?>> commandTypes,
+                          boolean executesCommands,
+                          @NotNull LongSupplier sceneClock) {
         this.console          = console;
         this.executesCommands = executesCommands;
         this.sceneClock       = sceneClock;
-        this.picker           = new UnitPicker(console.getView());
-        this.issuer           = new ScrCommandIssuer(console, sink, commandTypes, this.picker);
-        this.input            = new CommandInput(console, this.issuer);
-        this.buttons          = new CommandCardButtons(console, this.issuer, this.input);
-        this.pressResult      = CommandInput.Result.IGNORED;
-        this.candidates       = new ArrayList<>();
-        this.placement        = new PlacementPreview();
-        this.responses        = null;
-        this.altKey           = null;
-        this.viewJumps        = null;
+
+        this.picker  = new UnitPicker(console.getView());
+        this.issuer  = new ScrCommandIssuer(console, sink, commandTypes, this.picker);
+        this.input   = new CommandInput(console, this.issuer);
+        this.buttons = new CommandCardButtons(console, this.issuer, this.input);
+
+        this.pressResult = CommandInput.Result.IGNORED;
+        this.candidates  = new ArrayList<>();
+        this.placement   = new PlacementPreview();
+
+        this.responses = null;
+        this.altKey    = null;
+        this.viewJumps = null;
 
         this.hotkeyType          = this.issuer.getCommandType(ReplayCommandIds.HOTKEY, ReplayCommandCodecs.HOTKEY);
         this.minimapPingType     = this.issuer.getCommandType(ReplayCommandIds.MINIMAP_PING, ReplayCommandCodecs.MINIMAP_PING);
@@ -415,7 +423,7 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
         this.viewWidth  = DEFAULT_VIEW_WIDTH;
         this.viewHeight = DEFAULT_VIEW_HEIGHT;
 
-        this.messageIdentifier = 0;
+        this.messageId = 0;
         this.messageTime       = 0;
 
         this.input.setInterfaceActions(this::selectLarva);
@@ -583,7 +591,7 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
      * @return the message id, or {@code 0} when none is shown
      */
     public int getMessageId(long now, long duration) {
-        return this.messageIdentifier != 0 && now - this.messageTime < duration ? this.messageIdentifier : 0;
+        return this.messageId != 0 && now - this.messageTime < duration ? this.messageId : 0;
     }
 
     /**
@@ -647,8 +655,7 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
     }
 
     /**
-     * @return the cursor context over the map view: the drag, an edge scroll ({@link ScrCursorUtils}), a target or a magnifier over the hovered
-     *         unit's owner, or the arrow
+     * @return the cursor context over the map view: the drag, an edge scroll ({@link ScrCursorUtils}), a target or a magnifier over the hovered unit's owner, or the arrow
      */
     public @NotNull CursorContext getCursor() {
         return this.cursor;
@@ -718,7 +725,7 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
 
     /**
      * @param index the marker index
-     * @return the {@code orders.dat} identifier of a targeted order, or {@code -1} for a right click
+     * @return the {@code orders.dat} ID of a targeted order, or {@code -1} for a right click
      */
     @Override
     public int getMarkerOrder(int index) {
@@ -879,15 +886,15 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
     /**
      * Shows an interface message.
      *
-     * @param statTextIdentifier the one-based {@code stat_txt} id
+     * @param statTextId the one-based {@code stat_txt} id
      * @param now                the current time in milliseconds
      */
-    public void showMessage(int statTextIdentifier, long now) {
-        this.messageIdentifier = statTextIdentifier;
+    public void showMessage(int statTextId, long now) {
+        this.messageId = statTextId;
         this.messageTime       = now;
 
         // The status line is written at once, every time.
-        this.console.getPresentation().getInterfaceLink().getMessageLines().writeStatus(null, statTextIdentifier);
+        this.console.getPresentation().getInterfaceLink().getMessageLines().writeStatus(null, statTextId);
     }
 
     private void updatePlacement(int mapX, int mapY) {
@@ -977,7 +984,7 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
 
     /**
      * Places the building of the placement mode at a pressed point: re-evaluated at the click, an invalid spot keeps the mode and shows the
-     * code's stat_txt message.
+     * code's {@code stat_txt} message.
      *
      * @param issuer the issuer of the click
      * @param target the pressed map point
@@ -992,11 +999,11 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
 
         if (this.placement.getCode() != PlacementResult.VALID) {
             boolean land = this.console.getMode().getPlacementAction() == ButtonAction.LAND;
-            int placementMessageIdentifier = land ? LANDING_ERROR_STRING : PlacementResult.getMessageId(this.placement.getCode());
+            int placementMessageId = land ? LANDING_ERROR_STRING : PlacementResult.getMessageId(this.placement.getCode());
 
             // Show the placement message through the command input, falling back to the status line.
-            if (!this.input.showPlacementError(placementMessageIdentifier, land)) {
-                this.showMessage(placementMessageIdentifier, this.sceneClock.getAsLong());
+            if (!this.input.showPlacementError(placementMessageId, land)) {
+                this.showMessage(placementMessageId, this.sceneClock.getAsLong());
             }
 
             return CommandInput.Result.INTERFACE;
@@ -1242,8 +1249,8 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
     }
 
     /**
-     * Sends a right click ({@code 0x60}) at a map position and records its marker: a remembered building under the point flashes and its type is sent
-     * as the command's unit type; otherwise a clicked unit flashes or the move marker is placed, and the unit type is none.
+     * Sends a right click ({@code 0x60}) at a map position and records its marker: a remembered building under the point flashes and its type
+     * is sent as the command's unit type; otherwise a clicked unit flashes or the move marker is placed, and the unit type is none.
      *
      * @param mapX   the map x coordinate
      * @param mapY   the map y coordinate

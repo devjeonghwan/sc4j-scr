@@ -12,7 +12,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Converts command-button hotkey overrides to and from the key bindings of the options, using the fixed identifier and name table: each record's
+ * Converts command-button hotkey overrides to and from the key bindings of the options, using the fixed id and name table: each record's
  * name is an action bound to the character key of its hotkey. Converting to bindings binds the printable keys in table order; converting from
  * bindings keeps the character keys of recognized names and normalizes them.
  */
@@ -34,7 +34,7 @@ public final class HotkeyBindingsUtils {
     private static final int NO_MODIFIERS = 0;
 
     /**
-     * The command-button string identifiers and hotkey names in their fixed table order.
+     * The command-button string ids and hotkey names in their fixed table order.
      */
     private static final Record @NotNull [] RECORDS = {
             new Record(324, "STR_RSRCH_STIM"), new Record(325, "STR_RSRCH_MAGNA"), new Record(326, "STR_RSRCH_EMP"),
@@ -113,21 +113,21 @@ public final class HotkeyBindingsUtils {
     };
 
     /**
-     * The fixed hotkey identifiers by name, and the names in table order.
+     * The fixed hotkey ids by name, and the names in table order.
      */
-    private static final @NotNull Map<String, Integer> IDENTIFIERS = new HashMap<>();
+    private static final @NotNull Map<String, Integer> IDS = new HashMap<>();
     private static final @NotNull List<@NotNull String> NAMES;
 
     /**
      * One record of the table.
      */
     private static final class Record {
-        private final int identifier;
+        private final int id;
         private final @NotNull String name;
 
-        private Record(int identifier, @NotNull String name) {
-            this.identifier = identifier;
-            this.name       = name;
+        private Record(int id, @NotNull String name) {
+            this.id   = id;
+            this.name = name;
         }
     }
 
@@ -139,7 +139,7 @@ public final class HotkeyBindingsUtils {
         List<String> names = new ArrayList<>(COUNT);
 
         for (Record record : RECORDS) {
-            IDENTIFIERS.put(record.name, record.identifier);
+            IDS.put(record.name, record.id);
             names.add(record.name);
         }
 
@@ -150,8 +150,8 @@ public final class HotkeyBindingsUtils {
      * @param index the record index, {@code 0} to {@link #COUNT} {@code - 1}
      * @return the one-based {@code stat_txt} id of the record
      */
-    public static int getIdentifier(int index) {
-        return RECORDS[index].identifier;
+    public static int getId(int index) {
+        return RECORDS[index].id;
     }
 
     /**
@@ -190,7 +190,7 @@ public final class HotkeyBindingsUtils {
         Map<String, KeyStroke> bindings = new LinkedHashMap<>();
 
         for (Record record : RECORDS) {
-            int key = keys.getOrDefault(record.identifier, 0);
+            int key = keys.getOrDefault(record.id, 0);
 
             if (key == 0 || !isPrintable(key)) {
                 continue;
@@ -206,18 +206,17 @@ public final class HotkeyBindingsUtils {
      * Reads the key bindings of the options.
      *
      * @param bindings the key bindings
-     * @return the keys they bind by {@code stat_txt} id, in binding order: the normalized character of each recognized name bound to a character
-     *         key without modifiers, other than {@link #REPLACEMENT_CHARACTER}
+     * @return the keys they bind by {@code stat_txt} id, in binding order: the normalized character of each recognized name bound to a character key without modifiers, other than {@link #REPLACEMENT_CHARACTER}
      */
     public static @NotNull Map<Integer, Integer> fromBindings(@NotNull KeyBindings bindings) {
         Map<Integer, Integer> keys = new LinkedHashMap<>();
 
         for (Map.Entry<String, KeyStroke> binding : bindings.getBindings().entrySet()) {
-            Integer identifier = IDENTIFIERS.get(binding.getKey());
+            Integer id = IDS.get(binding.getKey());
             KeyStroke stroke = binding.getValue();
 
-            if (identifier != null && stroke.isCharacter() && stroke.getModifiers() == NO_MODIFIERS && stroke.getCharacter() != REPLACEMENT_CHARACTER) {
-                keys.put(identifier, normalize(stroke.getCharacter()));
+            if (id != null && stroke.isCharacter() && stroke.getModifiers() == NO_MODIFIERS && stroke.getCharacter() != REPLACEMENT_CHARACTER) {
+                keys.put(id, normalize(stroke.getCharacter()));
             }
         }
 
@@ -233,6 +232,7 @@ public final class HotkeyBindingsUtils {
 
         return type != Character.SURROGATE && type != Character.UNASSIGNED;
     }
+
 
     private HotkeyBindingsUtils() {
     }

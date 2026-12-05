@@ -110,7 +110,6 @@ public final class ClassicShadowedHostRegion implements ClassicRegion {
     @Override
     public void writeByte(int offset, int value) {
         int shift = offset * Byte.SIZE;
-
         int previous = this.shadowed ? this.shadow : this.host.getAsInt();
 
         this.shadow   = LittleEndianUtils.replaceByte(previous, shift, value);

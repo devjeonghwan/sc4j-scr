@@ -101,7 +101,7 @@ public final class TriggerLocation implements WorldRegion {
     }
 
     /**
-     * @return the horizontal center {@code (left + right) / 2}
+     * @return the x coordinate of the point units are created at in the location, its horizontal center {@code (left + right) / 2}
      */
     @Override
     public int getCenterX() {
@@ -109,7 +109,7 @@ public final class TriggerLocation implements WorldRegion {
     }
 
     /**
-     * @return the vertical center {@code (top + bottom) / 2}
+     * @return the y coordinate of the point units are created at in the location, its vertical center {@code (top + bottom) / 2}
      */
     @Override
     public int getCenterY() {

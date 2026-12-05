@@ -76,7 +76,7 @@ final class DialogSpaceUtilsTest {
 
     private static final int NO_MODIFIERS = 0;
 
-    private static final @NotNull List<UiSurface> SURFACES = List.of(
+    private static final @NotNull List<@NotNull UiSurface> SURFACES = List.of(
             UiSurface.of(FULL_HD_WIDTH, FULL_HD_HEIGHT, DisplayScale.of(THREE_HALVES_SCALE, USER_SCALE)),
             UiSurface.of(DOUBLE_WIDTH, DOUBLE_HEIGHT, DisplayScale.of(DOUBLE_SCALE, USER_SCALE)),
             UiSurface.of(WIDE_WIDTH, WIDE_HEIGHT, DisplayScale.ONE)

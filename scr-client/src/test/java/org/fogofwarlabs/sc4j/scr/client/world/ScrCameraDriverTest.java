@@ -27,8 +27,10 @@ final class ScrCameraDriverTest {
     private static final int MAP_SIZE = 128 * 32;
     private static final int WINDOW_WIDTH = 1280;
     private static final int WINDOW_HEIGHT = 960;
+
     private static final int TARGET_X = 1000;
     private static final int TARGET_Y = 500;
+
     private static final int STEP_UNIT = 8;
     /**
      * The speed rows of the test table, through the Center View's row {@code 6}.
@@ -50,6 +52,7 @@ final class ScrCameraDriverTest {
      * The distance to a Center View target several steps away, aligned to the target alignment.
      */
     private static final int CENTER_VIEW_DISTANCE = 400;
+
     /**
      * A window row in the middle of the game view, outside the top and bottom edge zones.
      */
@@ -58,6 +61,7 @@ final class ScrCameraDriverTest {
      * The time of a frame update.
      */
     private static final long FRAME_MILLISECONDS = 1000L;
+
     /**
      * The zoom of the native scale in percent.
      */

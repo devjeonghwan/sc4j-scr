@@ -45,7 +45,8 @@ public final class UnitVitals {
     /**
      * The previous hit points WORD ({@link Unit#getPreviousVisibleHitPoints()}).
      */
-    public static final @NotNull ColumnKey<IntColumn> PREVIOUS_VISIBLE_HIT_POINTS_COLUMN = ColumnKey.ofInt("previousVisibleHitPoints", 0, ColumnReset.KEEP);
+    public static final @NotNull ColumnKey<IntColumn> PREVIOUS_VISIBLE_HIT_POINTS_COLUMN = ColumnKey.ofInt("previousVisibleHitPoints", 0,
+                                                                                                           ColumnReset.KEEP);
     /**
      * The kill count ({@link Unit#getKillCount()}).
      */

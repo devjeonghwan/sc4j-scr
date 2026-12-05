@@ -129,7 +129,7 @@ public final class ReplayStatusText {
 
 
     /**
-     * Applies replay text writes with the original unsigned, wrapping frame arithmetic.
+     * Applies replay text writes with unsigned, wrapping frame arithmetic.
      *
      * @param frame        the current replay frame
      * @param targetFrame  the target replay frame

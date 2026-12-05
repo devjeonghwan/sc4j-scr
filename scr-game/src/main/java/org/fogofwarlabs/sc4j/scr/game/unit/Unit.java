@@ -10,6 +10,7 @@ import org.fogofwarlabs.sc4j.scr.content.ScrNativeIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.game.ai.ComputerUnitRecord;
+import org.fogofwarlabs.sc4j.scr.game.combat.ScrShieldLayer;
 import org.fogofwarlabs.sc4j.scr.game.movement.FlingyEntity;
 import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMotion;
 import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMotionUtils;
@@ -186,6 +187,7 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
      * The lower larva placement side.
      */
     public static final int LARVA_SIDE_LOWER = 3;
+
     /**
      * The bit position of the rank increase byte in the classic event bytes ({@link #getClassicEventBytes()}).
      */
@@ -559,9 +561,9 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
     }
 
     /**
-     * Sets the acceleration per frame, narrowed to its native WORD.
+     * Sets the acceleration per tick, narrowed to its native WORD.
      *
-     * @param acceleration the acceleration per frame, truncated to sixteen bits
+     * @param acceleration the acceleration, fixed-point with eight fraction bits, truncated to sixteen bits
      */
     @Override
     public void setAcceleration(int acceleration) {
@@ -684,7 +686,7 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
     }
 
     /**
-     * @return the shield points DWORD in units of {@code 1/256}, the points of the shield damage layer ({@link org.fogofwarlabs.sc4j.scr.game.combat.ScrShieldLayer})
+     * @return the shield points DWORD in units of {@code 1/256}, the points of the shield damage layer ({@link ScrShieldLayer})
      */
     public int getShieldPoints() {
         return this.pool.getShieldPoints().get(this.getIndex());
@@ -879,7 +881,7 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
     }
 
     /**
-     * @return the unsigned button-set identifier, including the synthetic construction sets {@code 231} and {@code 232}
+     * @return the unsigned button-set ID, including the synthetic construction sets {@code 231} and {@code 232}
      */
     public int getCurrentButtonSet() {
         return this.pool.getCurrentButtonSets().get(this.getIndex());
@@ -888,7 +890,7 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
     /**
      * Sets the current command-panel button set without changing the unit type.
      *
-     * @param value the identifier truncated to its original unsigned WORD
+     * @param value the ID truncated to its original unsigned WORD
      */
     public void setCurrentButtonSet(int value) {
         this.pool.getCurrentButtonSets().set(this.getIndex(), value & WORD_MASK);
@@ -1354,7 +1356,7 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
 
 
     /**
-     * @return the {@code orders.dat} identifier of the primary order
+     * @return the {@code orders.dat} ID of the primary order
      */
     public int getPrimaryOrder() {
         return this.pool.getPrimaryOrders().get(this.getIndex());
@@ -1363,7 +1365,7 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
     /**
      * Sets the primary order; the order type follows it ({@link #getOrderType()}, {@code null} outside {@code orders.dat}).
      *
-     * @param value the {@code orders.dat} identifier, truncated to a BYTE
+     * @param value the {@code orders.dat} ID, truncated to a BYTE
      */
     public void setPrimaryOrder(int value) {
         this.pool.getPrimaryOrders().set(this.getIndex(), value & BYTE_MASK);
@@ -1402,7 +1404,7 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
     }
 
     /**
-     * @return the {@code orders.dat} identifier of the secondary order
+     * @return the {@code orders.dat} ID of the secondary order
      */
     public int getSecondaryOrder() {
         return this.pool.getSecondaryOrders().get(this.getIndex());
@@ -1411,7 +1413,7 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
     /**
      * Sets the secondary order and clears the secondary-order position DWORD.
      *
-     * @param value the order id in the low eight bits
+     * @param value the order ID in the low eight bits
      */
     public void setSecondaryOrder(int value) {
         this.pool.getSecondaryOrders().set(this.getIndex(), value & BYTE_MASK);
@@ -1421,7 +1423,7 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
     /**
      * Sets only the secondary-order BYTE, as a raw memory write does.
      *
-     * @param value the order id in the low eight bits
+     * @param value the order ID in the low eight bits
      */
     public void setSecondaryOrderByte(int value) {
         this.pool.getSecondaryOrders().set(this.getIndex(), value & BYTE_MASK);
@@ -1507,9 +1509,9 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
     }
 
     /**
-     * Returns the under-attack area mark: the local attack alert sets it to {@code 100} on every unit near an alerted
-     * one and suppresses a new alert of a marked unit; the interface tick decrements it on every unit each {@code 100} ms tick.
-     * The unit initializer clears it. It is local interface state, a local column of the pool ({@link UnitInterfaceState#ALERT_MARK_COLUMN}).
+     * Returns the under-attack area mark: the local attack alert sets it to {@code 100} on every unit near an alerted one and suppresses a new alert
+     * of a marked unit; the interface tick decrements it on every unit each {@code 100} ms tick. The unit initializer clears it. It is local
+     * interface state, a local column of the pool ({@link UnitInterfaceState#ALERT_MARK_COLUMN}).
      *
      * @return the mark, {@code 0} when unmarked
      */
@@ -3669,8 +3671,8 @@ public final class Unit extends org.fogofwarlabs.sc4j.engine.entity.Unit impleme
     }
 
     /**
-     * Resets the worker, Vulture, hangar and building role state before assigning the unit type, for a new unit and for a
-     * morph alike. The resource and link state stays ({@link #resetResourceAndLinkState()}).
+     * Resets the worker, Vulture, hangar and building role state before assigning the unit type, for a new unit and for a morph alike. The resource
+     * and link state stays ({@link #resetResourceAndLinkState()}).
      */
     void resetRoleState() {
         this.writeLink(this.pool.getTargetResourceUnits(), null);

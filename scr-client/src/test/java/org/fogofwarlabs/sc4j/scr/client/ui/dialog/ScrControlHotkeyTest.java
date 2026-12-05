@@ -14,7 +14,6 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
-import java.nio.file.Path;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Function;
@@ -34,7 +33,8 @@ final class ScrControlHotkeyTest {
     private static final int CONTROL_SIZE = 10;
 
     private static @NotNull ScrControl createPageControl(@NotNull ScrControlType type, @NotNull String text) {
-        ControlDefinition definition = ScrDialogControlUtils.createControl(ScrControlKinds.of(type), CONTROL_ID, 0, 0, CONTROL_SIZE, CONTROL_SIZE,
+        ControlDefinition definition = ScrDialogControlUtils.createControl(ScrControlKinds.of(type), CONTROL_ID,
+                                                                           0, 0, CONTROL_SIZE, CONTROL_SIZE,
                                                                            Set.of("WS_VISIBLE", WebPanelStyleUtils.FLAG), "", List.of());
         ScrControl control = new ScrControl(definition);
 
@@ -45,11 +45,7 @@ final class ScrControlHotkeyTest {
 
     @Test
     void latency_labels_should_drop_the_hotkey_character_and_keep_the_marked_letter() throws IOException {
-        Path installationPath = ExternalInput.INSTALLATION.getPath();
-
-        Assertions.assertNotNull(installationPath);
-
-        try (CascStorage storage = CascStorage.open(installationPath)) {
+        try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath())) {
             ScrResourceProvider resources = ScrResourceProvider.borrow(storage);
             GluText english = GluText.load(resources, "enUS");
             GluText korean = GluText.load(resources, "koKR");

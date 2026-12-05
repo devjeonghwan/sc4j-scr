@@ -182,8 +182,8 @@ final class RegionRecordRunnerUtils {
      */
     static void executeDecoded(@NotNull ScrTriggerContext context, @NotNull ClassicRegion region, int offset, int player, int recordIndex, int first) {
         DecodedRecordCache.DecodedRecord decoded = context.decodedRecords.findCurrent(region, offset);
-        // One execution and view serve every record run in place (records do not run inside each other); a run while the
-        // pair is taken gets its own.
+
+        // One execution and view serve every record run in place (records do not run inside each other); a run while the pair is taken gets its own.
         ScrRunningTrigger record = context.regionRecord;
         RunningRecordView view = context.regionRecordView;
 
@@ -276,8 +276,7 @@ final class RegionRecordRunnerUtils {
      */
     private static void executeInPlace(@NotNull ScrTriggerContext context,
                                        @NotNull ClassicRegion region, int offset,
-                                       int previousFlags,
-                                       int previousCursor,
+                                       int previousFlags, int previousCursor,
                                        int first) {
         int flags = TriggerActionsUtils.startActions(context, previousFlags);
         boolean completed = true;

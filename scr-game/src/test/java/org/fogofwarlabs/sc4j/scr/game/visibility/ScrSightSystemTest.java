@@ -12,7 +12,7 @@ import java.io.IOException;
 import java.util.Arrays;
 
 /**
- * Tests the sight system of an SC:R game: the sight coverage it installs once, the state hash of the coverage and its shared vision masks and the
+ * Checks the sight system of an SC:R game: the sight coverage it installs once, the state hash of the coverage and its shared vision masks and the
  * snapshot of the masks and of the cached flags of the sight records.
  */
 final class ScrSightSystemTest {

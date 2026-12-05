@@ -86,8 +86,8 @@ final class LobbyChatLogTest {
                                                                      GLOBAL_PAGE_LEFT, GLOBAL_PAGE_TOP, GLOBAL_PAGE_WIDTH, GLOBAL_PAGE_HEIGHT,
                                                                      Set.of(), "", List.of());
         ControlDefinition field = LobbyChatLog.createFieldInputDefinition(LobbyChatLog.Page.GLOBAL, page, INPUT_ID);
-        LobbyChatLog.Bounds bounds = LobbyChatLog.getBounds(LobbyChatLog.Page.GLOBAL, GLOBAL_PAGE_LEFT, GLOBAL_PAGE_TOP, GLOBAL_PAGE_WIDTH,
-                                                            GLOBAL_PAGE_HEIGHT);
+        LobbyChatLog.Bounds bounds = LobbyChatLog.getBounds(LobbyChatLog.Page.GLOBAL,
+                                                            GLOBAL_PAGE_LEFT, GLOBAL_PAGE_TOP, GLOBAL_PAGE_WIDTH, GLOBAL_PAGE_HEIGHT);
 
         Assertions.assertEquals(GLOBAL_PAGE_LEFT + GLOBAL_PADDING_LEFT, bounds.getLeft());
         Assertions.assertEquals(GLOBAL_PAGE_TOP + LOG_TOP_MARGIN + GLOBAL_PADDING_TOP, bounds.getTop());

@@ -44,36 +44,6 @@ public final class HostButtonSets {
     private static final int MAXIMUM_SNAPSHOT_LENGTH = 0x10000;
 
     /**
-     * Converts the default button set table ({@link ButtonSetTable}) to the buttons of a game's table: the condition and action functions as
-     * their addresses, the strings as their ids. The sets that share an array there share one converted array.
-     *
-     * @return the converted arrays by set, each new
-     */
-    public static @NotNull Button @NotNull [] @NotNull [] createDefaultButtons() {
-        Button[][] converted = new Button[SET_COUNT][];
-        Map<ButtonDefinition[], Button[]> arrays = new IdentityHashMap<>();
-
-        for (int set = 0; set < SET_COUNT; set++) {
-            converted[set] = arrays.computeIfAbsent(ButtonSetTable.getButtons(set), buttons -> {
-                Button[] array = new Button[buttons.length];
-
-                for (int index = 0; index < buttons.length; index++) {
-                    ButtonDefinition button = buttons[index];
-
-                    array[index] = new Button(button.getPosition(), button.getIcon(),
-                                              button.getCondition().getNativeAddress(), button.getConditionValue(),
-                                              button.getAction().getNativeAddress(), button.getActionValue(),
-                                              button.getEnabledString(), button.getDisabledString());
-                }
-
-                return array;
-            });
-        }
-
-        return converted;
-    }
-
-    /**
      * Holds a host button's placement, condition, action and tooltip strings. A button may carry its own texts instead of its {@code stat_txt}
      * strings: the enabled text in the {@code stat_txt} button string format (hotkey character, button kind character, then the text) and the
      * disabled text as plain text; both may hold line breaks and the text color control characters.
@@ -211,6 +181,36 @@ public final class HostButtonSets {
         }
     }
 
+    /**
+     * Converts the default button set table ({@link ButtonSetTable}) to the buttons of a game's table: the condition and action functions as
+     * their addresses, the strings as their ids. The sets that share an array there share one converted array.
+     *
+     * @return the converted arrays by set, each new
+     */
+    public static @NotNull Button @NotNull [] @NotNull [] createDefaultButtons() {
+        Button[][] converted = new Button[SET_COUNT][];
+        Map<ButtonDefinition[], Button[]> arrays = new IdentityHashMap<>();
+
+        for (int set = 0; set < SET_COUNT; set++) {
+            converted[set] = arrays.computeIfAbsent(ButtonSetTable.getButtons(set), buttons -> {
+                Button[] array = new Button[buttons.length];
+
+                for (int index = 0; index < buttons.length; index++) {
+                    ButtonDefinition button = buttons[index];
+
+                    array[index] = new Button(button.getPosition(), button.getIcon(),
+                                              button.getCondition().getNativeAddress(), button.getConditionValue(),
+                                              button.getAction().getNativeAddress(), button.getActionValue(),
+                                              button.getEnabledString(), button.getDisabledString());
+                }
+
+                return array;
+            });
+        }
+
+        return converted;
+    }
+
     private final int @NotNull [] counts;
     private final @NotNull Button @NotNull [] @Nullable [] buttons;
     private final int @NotNull [] connected;
@@ -271,6 +271,26 @@ public final class HostButtonSets {
         return this.connected[Objects.checkIndex(set, SET_COUNT)];
     }
 
+
+    /**
+     * Replaces one entry; the table counts as replaced from then on.
+     *
+     * @param set       the button set from {@code 0} through {@code 249}
+     * @param count     the button count WORD
+     * @param buttons   the button array, or {@code null} for none
+     * @param connected the connected set WORD
+     * @throws IndexOutOfBoundsException if {@code set} is outside {@code 0} through {@code 249}
+     */
+    public void replace(int set, int count, @NotNull Button @Nullable [] buttons, int connected) {
+        Objects.checkIndex(set, SET_COUNT);
+
+        this.counts[set]    = count & WORD_MASK;
+        this.buttons[set]   = buttons;
+        this.connected[set] = connected & WORD_MASK;
+
+        this.replaced = true;
+        this.revision++;
+    }
 
     /**
      * Restores the default sets copied when emulation started.
@@ -426,25 +446,5 @@ public final class HostButtonSets {
         }
 
         return buttons;
-    }
-
-    /**
-     * Replaces one entry; the table counts as replaced from then on.
-     *
-     * @param set       the button set from {@code 0} through {@code 249}
-     * @param count     the button count WORD
-     * @param buttons   the button array, or {@code null} for none
-     * @param connected the connected set WORD
-     * @throws IndexOutOfBoundsException if {@code set} is outside {@code 0} through {@code 249}
-     */
-    public void replace(int set, int count, @NotNull Button @Nullable [] buttons, int connected) {
-        Objects.checkIndex(set, SET_COUNT);
-
-        this.counts[set]    = count & WORD_MASK;
-        this.buttons[set]   = buttons;
-        this.connected[set] = connected & WORD_MASK;
-
-        this.replaced = true;
-        this.revision++;
     }
 }

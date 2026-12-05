@@ -138,8 +138,8 @@ public final class HotkeyProfile {
         }
 
         for (int index = 0; index < HotkeyBindingsUtils.COUNT; index++) {
-            int identifier = HotkeyBindingsUtils.getIdentifier(index);
-            String value = text.getString(identifier);
+            int id = HotkeyBindingsUtils.getId(index);
+            String value = text.getString(id);
 
             if (value.isEmpty()) {
                 continue;
@@ -148,7 +148,7 @@ public final class HotkeyProfile {
             int key = value.codePointAt(0);
 
             if (key != HotkeyBindingsUtils.REPLACEMENT_CHARACTER) {
-                this.keys.put(identifier, key);
+                this.keys.put(id, key);
             }
         }
 
@@ -162,20 +162,20 @@ public final class HotkeyProfile {
     }
 
     /**
-     * Gets the installed button string for the identifier.
+     * Gets the installed button string for the ID.
      *
-     * @param identifier the one-based {@code stat_txt} id
+     * @param id the one-based {@code stat_txt} id
      * @return the plain string, or the profile entry's transformed string
      */
-    public @NotNull String getString(int identifier) {
-        Integer key = this.keys.get(identifier);
-        String value = this.text.getString(identifier);
+    public @NotNull String getString(int id) {
+        Integer key = this.keys.get(id);
+        String value = this.text.getString(id);
 
         if (key == null) {
             return value;
         }
 
-        return this.strings.computeIfAbsent(identifier, ignored -> transform(value, key));
+        return this.strings.computeIfAbsent(id, ignored -> transform(value, key));
     }
 
     /**
@@ -184,15 +184,15 @@ public final class HotkeyProfile {
      * is the plain string as the game reads it ({@link StatText#getString(ScrGameView, int)}).
      *
      * @param view       the game view, or {@code null} outside a game
-     * @param identifier the one-based {@code stat_txt} id
+     * @param id the one-based {@code stat_txt} id
      * @return the plain string, or the profile entry's transformed string
      */
-    public @NotNull String getString(@Nullable ScrGameView view, int identifier) {
+    public @NotNull String getString(@Nullable ScrGameView view, int id) {
         if (view == null || !view.getGameContext().hasStatTextTable()) {
-            return this.getString(identifier);
+            return this.getString(id);
         }
 
-        return this.text.getString(view, identifier);
+        return this.text.getString(view, id);
     }
 
     /**
@@ -219,26 +219,26 @@ public final class HotkeyProfile {
     /**
      * Returns the key of an id's entry.
      *
-     * @param identifier the one-based {@code stat_txt} id
+     * @param id the one-based {@code stat_txt} id
      * @return the entry's key code point, or {@code 0} when the profile has no entry for the id
      */
-    public int getKey(int identifier) {
-        return this.keys.getOrDefault(identifier, 0);
+    public int getKey(int id) {
+        return this.keys.getOrDefault(id, 0);
     }
 
     /**
      * Gets the button name without its first code point, type byte or color codes.
      * Returns the stored diagnostic text when the string is too short to contain that prefix.
      *
-     * @param identifier the one-based {@code stat_txt} id
+     * @param id the one-based {@code stat_txt} id
      * @return the button name
      */
-    public @NotNull String getNameText(int identifier) {
-        String value = this.text.getString(identifier);
+    public @NotNull String getNameText(int id) {
+        String value = this.text.getString(id);
         int prefix = value.isEmpty() ? 0 : Character.charCount(value.codePointAt(0)) + 1;
 
         if (value.isEmpty() || value.length() < prefix) {
-            return String.format(Locale.ROOT, TOO_SHORT_FORMAT, identifier);
+            return String.format(Locale.ROOT, TOO_SHORT_FORMAT, id);
         }
 
         return stripColorCodes(value.substring(prefix));

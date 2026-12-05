@@ -565,12 +565,12 @@ final class ClientSessionTest {
                 /**
                  * Resolves a localized numbered text.
                  *
-                 * @param textIdentifier the 1-based {@code stat_txt} id
+                 * @param textId the 1-based {@code stat_txt} id
                  * @return the localized text bytes, or {@code null} when the id is unknown
                  */
                 @Override
-                public byte @Nullable [] resolveNumberedText(int textIdentifier) {
-                    return textIdentifier >= 1 && textIdentifier <= numbered.size() ? numbered.get(textIdentifier - 1) : null;
+                public byte @Nullable [] resolveNumberedText(int textId) {
+                    return textId >= 1 && textId <= numbered.size() ? numbered.get(textId - 1) : null;
                 }
             });
 
@@ -851,7 +851,7 @@ final class ClientSessionTest {
                 Assertions.assertEquals(GameLoader.InitializationRoute.UNIT_RECORD, request.getRoute());
                 Assertions.assertEquals(UNIT_SECTION_HEADER_OFFSET, request.getSectionHeaderOffset());
                 Assertions.assertEquals(UNIT_RECORD_OFFSET, request.getRecordOffset());
-                Assertions.assertEquals(SYNTHETIC_UNIT_TYPE, request.getTypeIdentifier());
+                Assertions.assertEquals(SYNTHETIC_UNIT_TYPE, request.getTypeId());
                 Assertions.assertThrows(UnsupportedOperationException.class, () -> session.getInitializationRequests().clear());
                 Assertions.assertThrows(UnsupportedOperationException.class, () -> session.getPlacements().clear());
                 Assertions.assertNotNull(session.getPendingCommand());
@@ -1089,8 +1089,8 @@ final class ClientSessionTest {
                 Assertions.assertEquals(handleWidth == NARROW_HANDLE_SIZE ? UNSIGNED_MAXIMUM_NARROW_HANDLE : UNSIGNED_MAXIMUM_HANDLE,
                                         target.getTargetHandle());
                 Assertions.assertEquals(handleWidth, target.getHandleWidthBytes());
-                Assertions.assertEquals(TARGET_UNIT_TYPE, target.getUnitTypeIdentifier());
-                Assertions.assertEquals(targetedOrder ? TARGET_ORDER : -1, target.getOrderIdentifier());
+                Assertions.assertEquals(TARGET_UNIT_TYPE, target.getUnitTypeId());
+                Assertions.assertEquals(targetedOrder ? TARGET_ORDER : -1, target.getOrderId());
                 Assertions.assertEquals(QUEUE_FLAGS, target.getQueueFlags());
                 Assertions.assertFalse(session.canStep());
                 Assertions.assertFalse(session.stepFrame());
@@ -1416,7 +1416,7 @@ final class ClientSessionTest {
                 for (int index = 0; index < events.getCount(); index++) {
                     CommandErrorEvents.Event event = events.get(index);
 
-                    found |= event.getPlayer() == player && event.getTextIdentifier() == MINERALS_TEXT;
+                    found |= event.getPlayer() == player && event.getTextId() == MINERALS_TEXT;
                 }
             }
 
@@ -1507,7 +1507,7 @@ final class ClientSessionTest {
                 for (int index = 0; index < events.getCount(); index++) {
                     CommandErrorEvents.Event event = events.get(index);
 
-                    found |= event.getPlayer() == player && event.getTextIdentifier() == BLOCKED_TEXT &&
+                    found |= event.getPlayer() == player && event.getTextId() == BLOCKED_TEXT &&
                              event.getSound() == CommandErrorEvents.Sound.NONE;
                 }
             }

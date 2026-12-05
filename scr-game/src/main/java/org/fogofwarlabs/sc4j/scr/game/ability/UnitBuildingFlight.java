@@ -294,7 +294,8 @@ public final class UnitBuildingFlight {
                 building.setPrimaryOrderState(LIFT_STATE_RISING);
             }
 
-            if (this.game.getEngineGame().getSystem(MovementSystem.KEY).isAtDestination(building) && (building.getOrderSignal() & Unit.ORDER_SIGNAL_LIFT_DONE) != 0) {
+            if (this.game.getEngineGame().getSystem(MovementSystem.KEY).isAtDestination(building) &&
+                (building.getOrderSignal() & Unit.ORDER_SIGNAL_LIFT_DONE) != 0) {
                 building.setOrderSignal(building.getOrderSignal() & ~Unit.ORDER_SIGNAL_LIFT_DONE);
 
                 if ((units.getFlags(building.getUnitId()) & UnitTypeFlags.BUILDING) == 0) {

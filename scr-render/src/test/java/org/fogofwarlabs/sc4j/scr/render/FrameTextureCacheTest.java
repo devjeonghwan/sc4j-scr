@@ -26,6 +26,7 @@ final class FrameTextureCacheTest {
     private static final int IMAGE_COUNT = 40;
     private static final int FRAME_COUNT = 17;
     private static final int RELATION_COUNT = 3;
+
     private static long createKey(int image, int frame, int relation, boolean flipped) {
         return (long) image | (long) frame << KEY_FRAME_SHIFT | (long) relation << KEY_RELATION_SHIFT | (flipped ? 1L << KEY_FLIP_SHIFT : 0);
     }

@@ -730,7 +730,8 @@ public final class UnitSpells {
             }
 
             if ((unit.getCooldownTimers() >>> Unit.SPELL_COOLDOWN_SHIFT) == 0 && this.game.getUnitAttack().canFireWeapon(unit, weapon) &&
-                (unit.getMovementFlags() & FlingyMovementFlags.ACCELERATING) == 0 && this.game.getEngineGame().getSystem(MovementSystem.KEY).isAtDestination(unit)) {
+                (unit.getMovementFlags() & FlingyMovementFlags.ACCELERATING) == 0 &&
+                this.game.getEngineGame().getSystem(MovementSystem.KEY).isAtDestination(unit)) {
                 // A caster with a computer record drops a cast whose target already carries the effect.
                 if (unit.getComputerRecord() != null && target != null && isComputerCastRedundant(target, weapon)) {
                     this.game.getOrders().finishOrder(unit, instructionLimit);
@@ -772,13 +773,17 @@ public final class UnitSpells {
                     this.game.getUnitAttack().tryFollowTarget(unit, target, instructionLimit);
                 }
             } else if (unit.getMovementDestinationCountdown() == 0) {
-                this.game.getEngineGame().getSystem(MovementSystem.KEY).setDestination(unit, (short) unit.getOrderTargetX(), (short) unit.getOrderTargetY());
+                this.game.getEngineGame().getSystem(MovementSystem.KEY).setDestination(
+                        unit,
+                        (short) unit.getOrderTargetX(), (short) unit.getOrderTargetY()
+                );
             }
 
             unit.setDirectionTargetX(unit.getOrderTargetX());
             unit.setDirectionTargetY(unit.getOrderTargetY());
 
-            if (this.game.getEngineGame().getSystem(MovementSystem.KEY).isAtDestination(unit) && (unit.getStatus() & UnitStatusFlags.IMMOVABLE) != 0) {
+            if (this.game.getEngineGame().getSystem(MovementSystem.KEY).isAtDestination(unit) &&
+                (unit.getStatus() & UnitStatusFlags.IMMOVABLE) != 0) {
                 this.game.getOrders().finishOrder(unit, instructionLimit);
 
                 return;
@@ -963,7 +968,10 @@ public final class UnitSpells {
                 unit.setOrderTargetX(targetSprite.getX());
                 unit.setOrderTargetY(targetSprite.getY());
             } else {
-                this.game.getEngineGame().getSystem(MovementSystem.KEY).setDestination(unit, (short) unit.getOrderTargetX(), (short) unit.getOrderTargetY());
+                this.game.getEngineGame().getSystem(MovementSystem.KEY).setDestination(
+                        unit,
+                        (short) unit.getOrderTargetX(), (short) unit.getOrderTargetY()
+                );
                 unit.setDirectionTargetX(unit.getOrderTargetX());
                 unit.setDirectionTargetY(unit.getOrderTargetY());
             }
@@ -1092,7 +1100,8 @@ public final class UnitSpells {
                     unit.setOrderTargetUnit(null);
                     this.game.getIscriptExecutor().runSpriteAnimation(sprite, unit, IscriptExecutor.ANIMATION_SPECIAL_STATE_1, 0, instructionLimit);
                     unit.setPrimaryOrderState(SPIDER_MINE_STATE_EXPLODING);
-                } else if (this.game.getEngineGame().getSystem(MovementSystem.KEY).isAtDestination(unit) && (unit.getStatus() & UnitStatusFlags.IMMOVABLE) != 0) {
+                } else if (this.game.getEngineGame().getSystem(MovementSystem.KEY).isAtDestination(unit) &&
+                           (unit.getStatus() & UnitStatusFlags.IMMOVABLE) != 0) {
                     this.game.getEngineGame().getSystem(MovementSystem.KEY).stop(unit);
                     unit.setPrimaryOrderState(SPIDER_MINE_STATE_WAITING);
                 }
@@ -1184,9 +1193,11 @@ public final class UnitSpells {
                               (short) unit.getOrderTargetX(), (short) unit.getOrderTargetY(),
                               unit.requireSprite().getElevationLevel() + 1,
                               instructionLimit);
-            this.game.getUnitSounds().playAt(SoundIds.ARBITER_RECALL_CAST + this.game.getRandom().next(RECALL_CAST_SOUND_RANDOM_SOURCE) % RECALL_SOUND_VARIANTS,
-                                             unit.requireSprite(),
-                                             (short) unit.getOrderTargetX(), (short) unit.getOrderTargetY());
+            this.game.getUnitSounds().playAt(
+                    SoundIds.ARBITER_RECALL_CAST + this.game.getRandom().next(RECALL_CAST_SOUND_RANDOM_SOURCE) % RECALL_SOUND_VARIANTS,
+                    unit.requireSprite(),
+                    (short) unit.getOrderTargetX(), (short) unit.getOrderTargetY()
+            );
             unit.setOrderTimer(RECALL_DELAY);
             unit.setPrimaryOrderState(RECALL_STATE_TELEPORTING);
 
@@ -2131,7 +2142,7 @@ public final class UnitSpells {
         }
 
         if (image != null) {
-            this.game.getIscriptExecutor().runAnimation(image, image.requireSprite(), unit, image.getScriptIdentifier(), IscriptExecutor.ANIMATION_DEATH);
+            this.game.getIscriptExecutor().runAnimation(image, image.requireSprite(), unit, image.getScriptId(), IscriptExecutor.ANIMATION_DEATH);
         }
 
         ScrUnitTypeView units = this.game.requireGameData().getUnitTypes();

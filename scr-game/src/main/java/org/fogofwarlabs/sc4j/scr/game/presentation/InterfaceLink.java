@@ -60,6 +60,7 @@ public final class InterfaceLink {
      * The maximum turn bytes of the session, or {@link #UNSUPPLIED}.
      */
     private int maximumTurnBytes;
+
     /**
      * The mod command submitter of the live session's local player, or {@code null} when no session supplies it.
      */
@@ -123,7 +124,10 @@ public final class InterfaceLink {
     }
 
     /**
-     * @return the unit notifications raised during the current game-loop iteration (presentation only; cleared when the next iteration starts, {@link ReplaySession#prepare})
+     * Returns the unit notifications raised during the current game-loop iteration. They are presentation only and cleared when the next iteration
+     * starts ({@link ReplaySession#prepare}).
+     *
+     * @return the unit notifications of the current iteration
      */
     public @NotNull NotificationEvents getNotificationEvents() {
         return this.notificationEvents;

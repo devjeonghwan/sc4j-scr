@@ -36,7 +36,6 @@ public final class ClassicStorageChanges implements SnapshotContributor {
         this.initialDigest = null;
     }
 
-
     /**
      * Prepares a write to the storage: keeps a copy of the bytes the storage was created with before the first write changes them.
      */

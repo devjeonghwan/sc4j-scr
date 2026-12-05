@@ -105,9 +105,12 @@ public final class ScrResourceKeys {
      */
     private static final @NotNull String IMAGE_FILE_FOLDER = "unit/";
     /**
-     * The folder of the tileset files and the extension of a tileset's palette file.
+     * The folder of the tileset files.
      */
     private static final @NotNull String TILESET_FOLDER = "tileset/";
+    /**
+     * The extension of a tileset's palette file.
+     */
     private static final @NotNull String PALETTE_EXTENSION = ".wpe";
     /**
      * The folder separator of a native path that an asset key and an image file path replace with {@link ResourceKey#SEGMENT_SEPARATOR}.

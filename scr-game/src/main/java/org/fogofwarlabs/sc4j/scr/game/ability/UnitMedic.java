@@ -215,7 +215,8 @@ public final class UnitMedic {
 
         if (unit.getPrimaryOrderState() == HEAL_STATE_APPROACHING) {
             if (target != null && this.game.getUnitAttack().tryFollowTarget(unit, target, instructionLimit) &&
-                (!this.game.getEngineGame().getSystem(MovementSystem.KEY).isAtDestination(unit) || (unit.getStatus() & UnitStatusFlags.IMMOVABLE) == 0)) {
+                (!this.game.getEngineGame().getSystem(MovementSystem.KEY).isAtDestination(unit) ||
+                 (unit.getStatus() & UnitStatusFlags.IMMOVABLE) == 0)) {
                 if (this.game.getUnitTargeting().isInRange(unit, target, HEAL_RANGE)) {
                     this.game.getEngineGame().getSystem(MovementSystem.KEY).stop(unit);
                     unit.setPrimaryOrderState(HEAL_STATE_HEALING);

@@ -32,9 +32,9 @@ import java.nio.ByteBuffer;
 import java.util.List;
 
 /**
- * Tests the installation's resources as engine model objects: every unit GRP sheet against its decoded frames, the tileset
- * megatiles, the game fonts, every interface file and its dialog import, the files of the storage and the assets of a quality and locale, read
- * and checked without a raw file copy, and the resources the provider tells it has without reading them.
+ * Tests the installation's resources as engine model objects: every unit GRP sheet against its decoded frames, the tileset megatiles, the game
+ * fonts, every interface file and its dialog import, the files of the storage and the assets of a quality and locale, read and checked without a
+ * raw file copy, and the resources the provider tells it has without reading them.
  */
 @RequiresInstallation
 final class ScrResourceProviderTest {
@@ -45,9 +45,12 @@ final class ScrResourceProviderTest {
             "font8", "font10", "font14", "font16", "font16x"
     };
     /**
-     * The Marine image and the number of its HD anim file.
+     * The Marine image.
      */
     private static final int MARINE_IMAGE = 239;
+    /**
+     * The number of the Marine's HD anim file.
+     */
     private static final @NotNull String MARINE_IMAGE_FILE = "239";
     private static final @NotNull String CARBOT_SKIN = "Carbot";
     private static final @NotNull String UNKNOWN_SKIN = "NoSuchSkin";
@@ -186,6 +189,7 @@ final class ScrResourceProviderTest {
                 TileGraphics graphics = provider.load(ResourceTypes.TILE_GRAPHICS, ScrResourceKeys.ofTileset(tileset));
 
                 Assertions.assertEquals(storage.readFile("tileset/" + tileset + ".vx4ex").length / 64, graphics.getTileCount(), tileset);
+
                 Palette palette = provider.load(ResourceTypes.PALETTE, ScrResourceKeys.ofPalette("tileset/" + tileset + ".wpe"));
 
                 Assertions.assertEquals(256, palette.getSize(), tileset);
@@ -271,6 +275,7 @@ final class ScrResourceProviderTest {
             ByteBuffer blocks = ByteBuffer.allocate(diffuse.getLevelSize(0));
 
             diffuse.copyLevel(0, blocks);
+
             Assertions.assertArrayEquals(expected.decodeRgba(),
                                          DdsFile.decodeBlocks(DdsFile.Format.DXT5, diffuse.getWidth(), diffuse.getHeight(), blocks.array(), 0));
             Assertions.assertSame(provider.load(ScrResourceTypes.SKIN, ScrResourceKeys.ofSkin(AssetResolver.AssetSet.HD, null)),

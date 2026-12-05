@@ -68,7 +68,7 @@ final class UnitRegistryTest {
 
     private static final int REPLAY_BUS_NODE = 1;
     /**
-     * A bit above the WORD of a record identifier or type, which the binding ignores.
+     * A bit above the WORD of a record ID or type, which the binding ignores.
      */
     private static final int RECORD_HIGH_WORD_BIT = 0x10000;
     private static final int RECORD_TYPE = 15;

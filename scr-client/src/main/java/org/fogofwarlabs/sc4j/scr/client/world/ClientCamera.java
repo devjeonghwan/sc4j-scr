@@ -146,8 +146,7 @@ public final class ClientCamera {
     }
 
     /**
-     * @return the engine camera that holds this camera's position and zoom while the window has a size, with the window as its screen area and the
-     *         console's edges as its view insets; before the window has a size it is not placed and this camera ignores its moves
+     * @return the engine camera that holds this camera's position and zoom while the window has a size, with the window as its screen area and the console's edges as its view insets; before the window has a size it is not placed and this camera ignores its moves
      */
     public @NotNull Camera getCamera() {
         return this.camera;
@@ -231,16 +230,14 @@ public final class ClientCamera {
     }
 
     /**
-     * @return the largest map x of the game screen's left edge: the map's right edge at the game screen's right edge, or the map width while the
-     *         window has no size
+     * @return the largest map x of the game screen's left edge: the map's right edge at the game screen's right edge, or the map width while the window has no size
      */
     public float getMaximumScreenX() {
         return this.placed ? this.camera.getMaximumX() + this.camera.getViewInsetLeft() / this.camera.getZoom() : this.mapWidth;
     }
 
     /**
-     * @return the largest map y of the game screen's top edge: the map's bottom edge at the play view's bottom, or the map height while the window
-     *         has no size
+     * @return the largest map y of the game screen's top edge: the map's bottom edge at the play view's bottom, or the map height while the window has no size
      */
     public float getMaximumScreenY() {
         return this.placed ? this.camera.getMaximumY() + this.camera.getViewInsetTop() / this.camera.getZoom() : this.mapHeight;

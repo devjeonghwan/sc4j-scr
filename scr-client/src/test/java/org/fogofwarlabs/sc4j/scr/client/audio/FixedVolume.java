@@ -25,7 +25,6 @@ public final class FixedVolume implements VolumeSource {
         return new ClientAudio(mixer, decoder, FULL, FULL);
     }
 
-
     private final float gain;
 
     /**

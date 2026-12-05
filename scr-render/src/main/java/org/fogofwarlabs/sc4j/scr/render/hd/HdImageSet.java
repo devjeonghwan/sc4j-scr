@@ -153,13 +153,15 @@ public final class HdImageSet implements AutoCloseable {
     }
 
     /**
-     * Creates an {@link HdImageSet} instance without images on a graphics device whose loads upload on a thread of their own.
+     * Creates an {@link HdImageSet} instance without images on a graphics device, whose loads upload on a thread of their own when an upload
+     * context is given.
+     * <p>
+     * The upload context is shared with the device, attached to no thread and owned by the caller.
      *
      * @param animations    the anims of the quality and skin
      * @param lighting      whether the lit path's emissive, normal, specular and AO/depth layers are uploaded too
      * @param device        the graphics device of the render thread
-     * @param uploadContext a context shared with the device and attached to no thread, used by the upload thread of a load (owned by the caller),
-     *                      or {@code null} to upload in {@link #continueLoad(long)}
+     * @param uploadContext the context of the upload thread of a load, or {@code null} to upload in {@link #continueLoad(long)}
      */
     public HdImageSet(@NotNull HdAnimations animations, boolean lighting, @NotNull GraphicsDevice device,
                       @Nullable SharedGraphicsContext uploadContext) {
@@ -273,7 +275,7 @@ public final class HdImageSet implements AutoCloseable {
     }
 
     /**
-     * @param image the image identifier
+     * @param image the image ID
      * @return the frame placement of an image that has been read, or {@code null} before
      */
     @Nullable HdFrameGeometry getGeometry(int image) {
@@ -532,7 +534,7 @@ public final class HdImageSet implements AutoCloseable {
     /**
      * Returns the textures of an image, uploading it if needed.
      *
-     * @param image        the image identifier
+     * @param image        the image ID
      * @param streaming    {@code true} to skip an image that is not prepared yet (it is queued for the loader threads) or when this frame's upload budget is spent, {@code false} to wait for it
      * @param uploadBudget the upload time per frame while streaming
      * @param frame        the scene frame counter, for least-recently-used eviction
@@ -578,11 +580,8 @@ public final class HdImageSet implements AutoCloseable {
             beforeUpload.run();
             this.evictTextures(prepared.getByteSize(), frame);
 
-            HdImageTextures uploadedTextures = this.createTextures(this.device, image, prepared);
-
-            this.images[image] = uploadedTextures;
-
-            textures = uploadedTextures;
+            textures           = this.createTextures(this.device, image, prepared);
+            this.images[image] = textures;
 
             this.uploadNanoseconds += System.nanoTime() - started;
         }
@@ -596,7 +595,7 @@ public final class HdImageSet implements AutoCloseable {
      * Returns an image's diffuse-layer textures, uploading them separately when the set uses lit layers. Without lit layers, returns the ordinary
      * image textures.
      *
-     * @param image        the image identifier
+     * @param image        the image ID
      * @param streaming    {@code true} to skip an image that is not prepared yet (it is queued for the loader threads), {@code false} to wait for it
      * @param uploadBudget the upload time per frame while streaming
      * @param frame        the scene frame counter, for least-recently-used eviction
@@ -755,7 +754,8 @@ public final class HdImageSet implements AutoCloseable {
      * @param keepsTeamColor whether a frame drawn from the diffuse layer in the lit path keeps the team color mask
      * @return the textures
      */
-    private @NotNull HdImageTextures createTextures(@NotNull GraphicsDevice uploadDevice, @NotNull TextureSheet sheet, HdImageLoader.@NotNull Prepared prepared,
+    private @NotNull HdImageTextures createTextures(@NotNull GraphicsDevice uploadDevice,
+                                                    @NotNull TextureSheet sheet, HdImageLoader.@NotNull Prepared prepared,
                                                     boolean keepsTeamColor) {
         Texture[] layers = new Texture[HdImageLoader.UNLIT_LAYER + 1];
 

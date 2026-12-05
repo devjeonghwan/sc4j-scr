@@ -23,7 +23,7 @@ public final class ScrControlKinds {
     private static final @NotNull ControlKind @NotNull [] KINDS = createKinds();
 
     /**
-     * Creates a registry of the SC:R kinds, one per native type and no engine kind.
+     * Creates a {@link ControlKindRegistry} instance of the SC:R kinds, one per native type and no engine kind.
      *
      * @return the created {@link ControlKindRegistry} instance
      */

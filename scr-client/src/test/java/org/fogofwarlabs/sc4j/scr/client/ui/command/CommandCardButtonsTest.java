@@ -75,8 +75,11 @@ final class CommandCardButtonsTest {
     private static @NotNull HostButtonSets.Button createButton(int slot, @NotNull ButtonAction action, int actionValue, @NotNull String text) {
         int position = slot + 1;
 
-        return new HostButtonSets.Button(position, PLUGIN_ICON, ButtonCondition.PLUGIN.getNativeAddress(), position, action.getNativeAddress(),
-                                         actionValue, 0, 0, text, null);
+        return new HostButtonSets.Button(position, PLUGIN_ICON,
+                                         ButtonCondition.PLUGIN.getNativeAddress(), position,
+                                         action.getNativeAddress(), actionValue,
+                                         0, 0,
+                                         text, null);
     }
 
     private static void setState(@NotNull ScrButtonStates states, int slot, int state) {

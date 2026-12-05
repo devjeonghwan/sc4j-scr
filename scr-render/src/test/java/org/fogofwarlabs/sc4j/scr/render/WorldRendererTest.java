@@ -29,7 +29,7 @@ final class WorldRendererTest {
     private static final int WIDTH = 96;
     private static final int HEIGHT = 80;
     /**
-     * The Badlands and Jungle tilesets and a tile identifier (CV5 group {@code 2}, megatile {@code 0}).
+     * The Badlands and Jungle tilesets and a tile ID (CV5 group {@code 2}, megatile {@code 0}).
      */
     private static final int BADLANDS_TILESET = 0;
     private static final int JUNGLE_TILESET = 4;
@@ -124,11 +124,14 @@ final class WorldRendererTest {
                 Assertions.assertEquals(marineFrameCount, renderer.getUnitFrameCount(marine));
 
                 renderer.beginFrame(WIDTH, HEIGHT, WIDTH, HEIGHT, 0, 0, 1);
+
                 Assertions.assertThrows(IOException.class,
                                         () -> renderer.drawUnit(marine, marineFrameCount, PLAYER_COLOR, REJECTED_DRAW_X, REJECTED_DRAW_Y, false));
                 Assertions.assertThrows(IOException.class,
                                         () -> renderer.drawUnit(marine, -1, PLAYER_COLOR, REJECTED_DRAW_X, REJECTED_DRAW_Y, false));
+
                 renderer.endFrame();
+
                 Assertions.assertThrows(IllegalStateException.class,
                                         () -> renderer.drawShadowImage(MARINE_SHADOW, 0, REJECTED_DRAW_X, REJECTED_DRAW_Y, false),
                                         "a shadow after the finished world is rejected");
@@ -156,6 +159,7 @@ final class WorldRendererTest {
                 // The HD world frame is composed gray.
                 renderer.beginFrame(WIDTH, HEIGHT, WIDTH, HEIGHT, 0, 0, 1);
                 renderer.endFrame();
+
                 renderer.setPaletteGrayscale(false);
 
                 Assertions.assertFalse(renderer.isPaletteGrayscale(), "the resume clears the gray");
@@ -179,7 +183,9 @@ final class WorldRendererTest {
                 int[] tiles = new int[MAP_TILES * MAP_TILES];
 
                 Arrays.fill(tiles, TILE);
+
                 Assertions.assertThrows(IllegalStateException.class, () -> renderer.getFrozenCenterY(0, 0, UNLOADED_FROZEN_TOP));
+
                 RenderInstallationTestUtils.loadMap(renderer, storage, BADLANDS_TILESET, MAP_TILES, MAP_TILES, tiles);
 
                 int image = assets.getUnitImage(ScrUnitIds.TERRAN_MARINE);
@@ -236,10 +242,13 @@ final class WorldRendererTest {
 
                 RenderInstallationTestUtils.loadMap(renderer, storage, JUNGLE_TILESET, 1, 1, new int[]{TILE});
                 renderer.beginFrame(SIZE, SIZE, TerrainTileset.TILE_SIZE, TerrainTileset.TILE_SIZE, 0, 0, 1);
+
                 Assertions.assertThrows(IOException.class,
                                         () -> renderer.drawGlowImage(UNLIT_IMAGE, 0, center, center, false),
                                         "An image whose color shift selects no lighting table is rejected.");
+
                 renderer.endFrame();
+
                 Assertions.assertThrows(IllegalStateException.class, () -> renderer.drawGlowImage(MINING_SPARK, 0, center, center, false));
             }
         });

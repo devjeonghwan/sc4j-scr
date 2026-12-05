@@ -69,8 +69,7 @@ final class LinkTargetPool<E extends Entity> {
         }
 
         if (!this.requirePool().contains(object)) {
-            throw Exceptions.newIllegalArgumentException("The {0} {1} is not in the pool the unit links are bound to.", this.kind,
-                                                         object.getIndex());
+            throw Exceptions.newIllegalArgumentException("The {0} {1} is not in the pool the unit links are bound to.", this.kind, object.getIndex());
         }
 
         return object.getIndex();

@@ -131,8 +131,7 @@ public final class ScrUnitRegistrySystem implements GameSystem, StateHashContrib
      * Reads this part of the simulation state back, replacing the current values.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the snapshot ends early, the game and the snapshot differ in whether the unit registry is installed, or the values do
-     *                     not fit the registry
+     * @throws IOException if the snapshot ends early, the game and the snapshot differ in whether the unit registry is installed, or the values do not fit the registry
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {

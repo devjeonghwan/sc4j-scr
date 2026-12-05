@@ -182,18 +182,18 @@ public final class ComputerPlayerPhase implements ComputerUnitRecordPools {
     private static final int STRENGTH_ATTACK_START_CLOCK = 0xA8B;
 
     /**
-     * The race letters of the Melee script identifiers ({@code ZMCx}, {@code TMCu}, ...).
+     * The race letters of the Melee script IDs ({@code ZMCx}, {@code TMCu}, ...).
      */
     private static final char MELEE_SCRIPT_ZERG = 'Z';
     private static final char MELEE_SCRIPT_TERRAN = 'T';
     private static final char MELEE_SCRIPT_PROTOSS = 'P';
     /**
-     * The second and third letters of the Melee script identifiers.
+     * The second and third letters of the Melee script IDs.
      */
     private static final char MELEE_SCRIPT_KIND_FIRST = 'M';
     private static final char MELEE_SCRIPT_KIND_SECOND = 'C';
     /**
-     * The last letter of the Melee script identifiers with and without the expansion.
+     * The last letter of the Melee script IDs with and without the expansion.
      */
     private static final char MELEE_SCRIPT_EXPANSION = 'x';
     private static final char MELEE_SCRIPT_ORIGINAL = 'u';
@@ -242,7 +242,7 @@ public final class ComputerPlayerPhase implements ComputerUnitRecordPools {
      */
     private static final int HASH_MULTIPLIER = 31;
     /**
-     * The position of the last letter in a four-letter script identifier.
+     * The position of the last letter in a four-letter script ID.
      */
     private static final int SCRIPT_LAST_LETTER_SHIFT = 3 * Byte.SIZE;
     /**
@@ -821,7 +821,7 @@ public final class ComputerPlayerPhase implements ComputerUnitRecordPools {
      * Applies the technology-use test for the unit's owner, which stores its failure code (or {@code 0}) as the last
      * error.
      * <p>
-     * The last error changes only after requirement processing returns; invalid technology identifiers return before the game-data read.
+     * The last error changes only after requirement processing returns; invalid technology IDs return before the game-data read.
      *
      * @param unit       the unit to use the technology
      * @param technology the technology
@@ -871,6 +871,7 @@ public final class ComputerPlayerPhase implements ComputerUnitRecordPools {
      *
      * @param unit      the receiving unit
      * @param orderType the order type
+     * @throws UnsupportedOperationException if the order is unrepresented or the order pool is not initialized
      */
     void assignOrder(@NotNull Unit unit, @NotNull OrderType orderType) {
         this.game.getComputerOrders().assignOrder(unit, orderType, this.instructionLimit);
@@ -969,14 +970,14 @@ public final class ComputerPlayerPhase implements ComputerUnitRecordPools {
             this.hasComputerPlayers = true;
 
             int race = player.getRace();
-            int raceIdentifier;
+            int raceId;
 
             if (race == ScrRaceIds.ZERG) {
-                raceIdentifier = MELEE_SCRIPT_ZERG;
+                raceId = MELEE_SCRIPT_ZERG;
             } else if (race == ScrRaceIds.TERRAN) {
-                raceIdentifier = MELEE_SCRIPT_TERRAN;
+                raceId = MELEE_SCRIPT_TERRAN;
             } else if (race == ScrRaceIds.PROTOSS) {
-                raceIdentifier = MELEE_SCRIPT_PROTOSS;
+                raceId = MELEE_SCRIPT_PROTOSS;
             } else {
                 throw Exceptions.newIllegalStateException("Melee computer has an unresolved race.");
             }
@@ -985,7 +986,7 @@ public final class ComputerPlayerPhase implements ComputerUnitRecordPools {
                 throw Exceptions.newIllegalStateException("Melee computer requires established expansion mode.");
             }
 
-            int identifier = raceIdentifier | MELEE_SCRIPT_KIND_FIRST << Byte.SIZE | MELEE_SCRIPT_KIND_SECOND << Short.SIZE |
+            int id = raceId | MELEE_SCRIPT_KIND_FIRST << Byte.SIZE | MELEE_SCRIPT_KIND_SECOND << Short.SIZE |
                              (this.game.getPlayerTable().getPlayerUpgrades().isExpansionEnabled()
                               ? MELEE_SCRIPT_EXPANSION
                               : MELEE_SCRIPT_ORIGINAL) << SCRIPT_LAST_LETTER_SHIFT;
@@ -995,29 +996,29 @@ public final class ComputerPlayerPhase implements ComputerUnitRecordPools {
                 throw Exceptions.newIllegalStateException("Computer script start locations lost player ordering.");
             }
 
-            if (!this.scripts.start(identifier, owner, start.getX(), start.getY())) {
+            if (!this.scripts.start(id, owner, start.getX(), start.getY())) {
                 throw Exceptions.newIllegalStateException("Original Melee computer script is absent or its pool is exhausted.");
             }
         }
     }
 
     /**
-     * Starts a script for a trigger action, after the caller applied the owner check. An absent identifier or an
+     * Starts a script for a trigger action, after the caller applied the owner check. An absent ID or an
      * exhausted pool starts nothing, as in the original.
      *
-     * @param identifier the four-character script identifier
+     * @param id the four-character script ID
      * @param owner      the trigger owner
      * @param location   the location rectangle {@code left, top, right, bottom}, or {@code null} for Run AI Script
      * @throws IllegalStateException if the script pool was not initialized
      */
-    public void runScript(int identifier, int owner, int @Nullable [] location) {
+    public void runScript(int id, int owner, int @Nullable [] location) {
         ComputerScripts current = this.scripts;
 
         if (current == null) {
             throw Exceptions.newIllegalStateException("Computer scripts are created by game initialization.");
         }
 
-        current.start(identifier, owner, location);
+        current.start(id, owner, location);
     }
 
     /**

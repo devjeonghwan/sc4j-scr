@@ -187,7 +187,7 @@ public final class OutcomeBox {
      * Maps a released control to its action.
      * The default button, Enter and Escape end the game. A visible victory secondary button continues play.
      *
-     * @param control the released control or dialog key-request identifier
+     * @param control the released control or dialog key-request ID
      * @return the action
      */
     public @NotNull Action press(int control) {

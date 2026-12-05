@@ -57,7 +57,7 @@ final class BuildingMoveTest {
      */
     private static final int CREEP_TILE_GROUP = 16;
     /**
-     * The tile group bits of a tile identifier.
+     * The tile group bits of a tile ID.
      */
     private static final int TILE_GROUP_MASK = 0x7FF0;
 
@@ -240,7 +240,7 @@ final class BuildingMoveTest {
                     int snappedY = UnitBuildingMove.snapToTileGrid(y, halfHeight, game.getMap().getHeight() * TerrainTileset.TILE_SIZE);
                     int centerTile = (snappedY / TerrainTileset.TILE_SIZE) * mapWidth + snappedX / TerrainTileset.TILE_SIZE;
 
-                    if (!TerrainTileset.isCreepTile(game.getMap().getTileIdentifier(centerTile)) &&
+                    if (!TerrainTileset.isCreepTile(game.getMap().getTileId(centerTile)) &&
                         game.getUnitPlacement().evaluateTriggerMove(spawningPool.getOwnerIndex(), type,
                                                                     snappedX / TerrainTileset.TILE_SIZE - halfWidth / TerrainTileset.TILE_SIZE,
                                                                     snappedY / TerrainTileset.TILE_SIZE -
@@ -259,7 +259,7 @@ final class BuildingMoveTest {
 
             int centerTile = (spawningPool.getPositionY() / TerrainTileset.TILE_SIZE) * mapWidth + spawningPool.getPositionX() / TerrainTileset.TILE_SIZE;
 
-            Assertions.assertEquals(CREEP_TILE_GROUP, game.getMap().getTileIdentifier(centerTile) & TILE_GROUP_MASK,
+            Assertions.assertEquals(CREEP_TILE_GROUP, game.getMap().getTileId(centerTile) & TILE_GROUP_MASK,
                                     "Moving the building fills creep under it.");
             Assertions.assertEquals(POWER_REFRESH_REQUESTED, game.getBuildingPowerRefresh(), "Moving the building requests the power refresh.");
 

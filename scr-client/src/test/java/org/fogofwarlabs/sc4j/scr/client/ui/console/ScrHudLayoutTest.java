@@ -30,12 +30,14 @@ import java.util.Set;
  */
 final class ScrHudLayoutTest {
     private static final int MAP_SIZE = 128 * 32;
+
     private static final int WINDOW_WIDTH = 1280;
     private static final int WINDOW_HEIGHT = 960;
     /**
      * The window pixels per interface pixel of the {@code 640} interface in the window.
      */
     private static final float SCALE = 2;
+
     /**
      * The columns and the rows of the native command card.
      */
@@ -63,12 +65,12 @@ final class ScrHudLayoutTest {
     private static final class TestConsole implements ScrHudLayout.Console {
         private final @NotNull ConsoleLayout installed;
         private final boolean observer;
-        private final @NotNull Set<ScrConsolePlacement.Dialog> hidden;
+        private final @NotNull Set<ScrConsolePlacement.@NotNull Dialog> hidden;
 
         private @Nullable ScrConsolePlacement placement;
         private @Nullable ConsoleLayout layout;
 
-        private TestConsole(boolean observer, @NotNull Set<ScrConsolePlacement.Dialog> hidden) {
+        private TestConsole(boolean observer, @NotNull Set<ScrConsolePlacement.@NotNull Dialog> hidden) {
             this.installed = createConsoleLayout();
             this.observer  = observer;
             this.hidden    = hidden;

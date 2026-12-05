@@ -22,10 +22,9 @@ import java.io.IOException;
 import java.util.Arrays;
 
 /**
- * Owns the parts of the game context and the host values of one game that no other simulation system owns: the
- * game-start snapshots, the lobby the game started from, the map file, the committed {@code stat_txt} table, the pool
- * limits, the elapsed-time base, and the host tables that EUD writes reach (code constants, button sets, the visible fog
- * level, the last error string).
+ * Owns the parts of the game context and the host values of one game that no other simulation system owns: the game-start snapshots, the lobby
+ * the game started from, the map file, the committed {@code stat_txt} table, the pool limits, the elapsed-time base, and the host tables that
+ * EUD writes reach (code constants, button sets, the visible fog level, the last error string).
  * <p>
  * The SC:R game creates its game context with itself, and the engine game registers that instance under {@link #KEY}, so the engine state hash
  * mixes the context values the later ticks read through this system, and the state snapshot holds every value of the context through it.
@@ -84,19 +83,19 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
      * committed table.
      *
      * @param table      the table bytes
-     * @param identifier the 1-based string identifier
+     * @param id the 1-based string ID
      * @param skip       the bytes to skip from the string's start
-     * @return the bytes, or {@code null} for an identifier outside the count
+     * @return the bytes, or {@code null} for an ID outside the count
      */
-    public static byte @Nullable [] readStatTextBytes(byte @NotNull [] table, int identifier, int skip) {
+    public static byte @Nullable [] readStatTextBytes(byte @NotNull [] table, int id, int skip) {
         if (table.length < Short.BYTES) {
             return null;
         }
 
         int count = LittleEndianUtils.readUnsigned16(table, 0);
-        int entry = identifier * Short.BYTES;
+        int entry = id * Short.BYTES;
 
-        if (identifier < 1 || identifier > count || entry + 1 >= table.length) {
+        if (id < 1 || id > count || entry + 1 >= table.length) {
             return null;
         }
 
@@ -455,14 +454,14 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
      * byte: a button string is read as its hotkey byte, its type byte and the text from the pointer plus two, whatever the
      * type byte is.
      *
-     * @param identifier the 1-based string identifier
+     * @param id the 1-based string ID
      * @param skip       the bytes to skip from the string's start
-     * @return the bytes, or {@code null} while the installed table is in effect or for an identifier outside the count
+     * @return the bytes, or {@code null} while the installed table is in effect or for an ID outside the count
      */
-    public byte @Nullable [] getStatTextBytes(int identifier, int skip) {
+    public byte @Nullable [] getStatTextBytes(int id, int skip) {
         byte[] table = this.statTextTable;
 
-        return table == null ? null : readStatTextBytes(table, identifier, skip);
+        return table == null ? null : readStatTextBytes(table, id, skip);
     }
 
     /**
@@ -570,8 +569,7 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
 
 
     /**
-     * Records that the context storage holds the game-start snapshots, taken by the EUD emulation or read from a saved
-     * game.
+     * Records that the context storage holds the game-start snapshots, taken by the EUD emulation or read from a saved game.
      */
     public void markContextSnapshotsTaken() {
         this.contextSnapshotsTaken = true;

@@ -100,8 +100,7 @@ public final class GameFrame {
      * @param units       the retained unit phase timers, lists and direction cache
      * @param movement    the retained movement pulse, result and scratch
      * @param projectiles the initialized bullet/flingy context and image alias relation
-     * @param sprites     the sprite system of the game, whose local pool holds the secondary sprite effects of the fog sprites
-     *                    ({@link SpriteSystem#requireSecondarySpriteEffectPool()})
+     * @param sprites     the sprite system of the game, whose local pool holds the secondary sprite effects of the fog sprites ({@link SpriteSystem#requireSecondarySpriteEffectPool()})
      * @param visibility  the map visibility and rendering controls
      */
     public GameFrame(UnitPhase.@NotNull Context units,
@@ -193,8 +192,7 @@ public final class GameFrame {
     }
 
     /**
-     * @return the viewport of the current frame: horizontal and vertical tile, width and height in pixels; the caller's array of the last
-     *         {@link #prepare}, not a copy
+     * @return the viewport of the current frame: horizontal and vertical tile, width and height in pixels; the caller's array of the last {@link #prepare}, not a copy
      */
     public int @NotNull [] getViewport() {
         return this.viewport;

@@ -48,7 +48,7 @@ public final class ConnectionScreen extends GlueScreen {
      */
     private static final int @NotNull [] HIDDEN = {18, 19};
     /**
-     * Panel identifiers and directions for the connection-screen transitions.
+     * Panel IDs and directions for the connection-screen transitions.
      */
     private static final int @NotNull [] SWISH = {1, 0, 2, 2, 3, 3, 4, 2, 11, 0};
     private static final int SWISH_DELAY_MILLISECONDS = 0;
@@ -356,7 +356,8 @@ public final class ConnectionScreen extends GlueScreen {
      * @param control the control
      * @param left    its left edge in interface pixels
      * @param top     its top edge in interface pixels
-     * @throws IOException if an image cannot be read
+     * @throws IOException           if an image cannot be read
+     * @throws IllegalStateException if the screen is not open
      */
     @Override
     protected void drawControl(@NotNull GlueCanvas canvas, @NotNull ControlDefinition control, float left, float top) throws IOException {

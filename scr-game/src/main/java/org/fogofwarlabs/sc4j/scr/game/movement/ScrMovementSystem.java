@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.engine.movement.Direction;
 import org.fogofwarlabs.sc4j.engine.movement.DirectionResolution;
 import org.fogofwarlabs.sc4j.engine.movement.MotionState;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
+import org.fogofwarlabs.sc4j.scr.game.frame.GameFrame;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.finder.UnitPositioning;
@@ -136,8 +137,7 @@ public final class ScrMovementSystem implements MovementSystem {
      * The direction becomes the target heading of the SC:R unit, truncated to a BYTE; its movement turns it at its turn rate.
      *
      * @param unit      the unit
-     * @param direction the direction, of the resolution of the motion state, converted to the {@link FlingyMotionUtils#DIRECTION_FULL_TURN} steps
-     *                  of the SC:R units
+     * @param direction the direction, of the resolution of the motion state, converted to {@link FlingyMotionUtils#DIRECTION_FULL_TURN} steps
      * @throws IllegalArgumentException if the unit is not an SC:R unit
      */
     @Override
@@ -160,12 +160,12 @@ public final class ScrMovementSystem implements MovementSystem {
     }
 
     /**
-     * Recalculates the speed, acceleration and turn rate of a unit after its type or its stat modifiers changed. A
-     * movement whose speed comes from the unit's walking animation runs that program to measure it.
+     * Recalculates the speed, acceleration and turn rate of a unit after its type or its stat modifiers changed. A movement whose speed comes
+     * from the unit's walking animation runs that program to measure it.
      * <p>
      * The SC:R recalculation is {@link UnitSpeed#recalculate}: an iscript-controlled unit runs its Walking script, any other unit takes the
      * {@code flingy.dat} values with its speed modifiers, each Walking run within the instruction limit of the current frame
-     * ({@link org.fogofwarlabs.sc4j.scr.game.frame.GameFrame#getInstructionLimit()}).
+     * ({@link GameFrame#getInstructionLimit()}).
      *
      * @param unit the unit
      * @throws IllegalArgumentException      if the unit is not an SC:R unit

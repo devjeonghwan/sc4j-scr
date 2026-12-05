@@ -55,8 +55,7 @@ final class StatIconTooltipUtilsTest {
         try (ClientSession session = ClientReplayScenario.start(REPLAY, REPLAY_START_FRAME)) {
             Game game = session.getGame();
             StatText text = StatText.load(session.getResources(), "enUS");
-            Unit marine = ClientReplayScenario.findCompletedUnits(game, FIRST_PLAYER,
-                                                                  ScrUnitIds.TERRAN_MARINE).stream().findFirst().orElse(null);
+            Unit marine = ClientReplayScenario.findCompletedUnits(game, FIRST_PLAYER, ScrUnitIds.TERRAN_MARINE).stream().findFirst().orElse(null);
 
             Assertions.assertNotNull(marine, "The replay state has a marine.");
 

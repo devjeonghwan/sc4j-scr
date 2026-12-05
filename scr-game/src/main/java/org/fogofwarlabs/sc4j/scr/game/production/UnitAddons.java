@@ -189,7 +189,8 @@ public final class UnitAddons {
             }
         }
 
-        if (building.getPrimaryOrderState() != PLACE_STATE_PLACING || !this.game.getEngineGame().getSystem(MovementSystem.KEY).isAtDestination(building)) {
+        if (building.getPrimaryOrderState() != PLACE_STATE_PLACING ||
+            !this.game.getEngineGame().getSystem(MovementSystem.KEY).isAtDestination(building)) {
             return;
         }
 

@@ -60,10 +60,12 @@ final class InterfaceDataTest {
      * The controls of {@link #STATUS_BUTTONS}.
      */
     private static final int STATUS_BUTTON_CONTROLS = 2;
+
     /**
      * The tileset of the installed interface assets (badlands).
      */
     private static final int FIRST_TILESET = 0;
+
     /**
      * A {@code 1280x960} window: twice the interface space.
      */
@@ -83,6 +85,7 @@ final class InterfaceDataTest {
     private static final int WIDE_HEIGHT = 480;
     private static final float WIDE_CENTERING = 480;
     private static final double COORDINATE_TOLERANCE = 0.001;
+
     /**
      * The entries of the parsed {@code stat_txt} fixture: a unit name, a button string (button type {@code 7}, hotkey
      * {@code m}) and a requirement text; strings {@code 0} and past the last are empty.
@@ -93,6 +96,7 @@ final class InterfaceDataTest {
     private static final int FIXTURE_BUTTON_TYPE = 7;
     private static final int NO_STRING = 0;
     private static final int PAST_LAST_STRING = 4;
+
     /**
      * The installed English {@code stat_txt}: its entry count, the Move and Pause button strings and the second rank.
      */
@@ -100,6 +104,7 @@ final class InterfaceDataTest {
     private static final int MOVE_STRING = 664;
     private static final int PAUSE_STRING = 1543;
     private static final int SECOND_RANK = 2;
+
     private static final int ZERG_RACE = 0;
     private static final int TERRAN_RACE = 1;
     /**
@@ -111,9 +116,9 @@ final class InterfaceDataTest {
     private static final int TERRAN_MINIMAP_Y = 348;
     private static final int TERRAN_SELECTION_PANEL_X = 168;
     private static final int FIRST_CONTROL = 1;
+
     /**
-     * The installed cursors: the frame counts of {@code arrow} and {@code MagG} and the hot spot of {@code ScrollR} (right edge, vertical
-     * middle).
+     * The installed cursors: the frame counts of {@code arrow} and {@code MagG} and the hot spot of {@code ScrollR} (right edge, vertical middle).
      */
     private static final int ARROW_FRAMES = 5;
     private static final int MAGNIFIER_FRAMES = 14;
@@ -127,6 +132,7 @@ final class InterfaceDataTest {
             CursorContext.SCROLL_UP, CursorContext.SCROLL_UP_RIGHT, CursorContext.SCROLL_RIGHT, CursorContext.SCROLL_DOWN_RIGHT,
             CursorContext.SCROLL_DOWN, CursorContext.SCROLL_DOWN_LEFT, CursorContext.SCROLL_LEFT, CursorContext.SCROLL_UP_LEFT
     );
+
     /**
      * The size of the installed SD command button frame of every race.
      */

@@ -69,7 +69,7 @@ public final class RoomFilter {
      */
     interface Names {
         /**
-         * @param gameType the game type identifier
+         * @param gameType the game type ID
          * @return the game type's shown name
          */
         @NotNull String getGameTypeName(int gameType);
@@ -118,7 +118,7 @@ public final class RoomFilter {
     /**
      * Sets the game type to show.
      *
-     * @param gameType the game type identifier, or {@link #ANY_GAME_TYPE}
+     * @param gameType the game type ID, or {@link #ANY_GAME_TYPE}
      */
     void setGameType(int gameType) {
         this.gameType = gameType;
@@ -157,7 +157,8 @@ public final class RoomFilter {
      */
     void setMaximumPlayers(int maximumPlayers) {
         if (maximumPlayers < MINIMUM_PLAYERS || maximumPlayers > MAXIMUM_PLAYERS) {
-            throw Exceptions.newIllegalArgumentException("The player count {0} is outside {1}..{2}.", maximumPlayers, MINIMUM_PLAYERS, MAXIMUM_PLAYERS);
+            throw Exceptions.newIllegalArgumentException("The player count {0} is outside {1}..{2}.",
+                                                         maximumPlayers, MINIMUM_PLAYERS, MAXIMUM_PLAYERS);
         }
 
         this.general.setMaximumCapacity(maximumPlayers == MAXIMUM_PLAYERS ? org.fogofwarlabs.sc4j.engine.app.lobby.RoomFilter.ANY_CAPACITY
@@ -209,6 +210,8 @@ public final class RoomFilter {
     @NotNull List<@NotNull Entry> select(@NotNull List<@NotNull FoundRoom<LinkParticipant>> rooms, @NotNull Names names) {
         List<FoundRoom<LinkParticipant>> selected = this.general.select(rooms, new org.fogofwarlabs.sc4j.engine.app.lobby.RoomFilter.ModFilter() {
             /**
+             * Checks whether the mod's own choices pass a room.
+             *
              * @param room a found room
              * @return {@code true} if the mod's own choices pass the room, {@code false} otherwise
              */

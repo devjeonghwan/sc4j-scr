@@ -25,23 +25,24 @@ import org.fogofwarlabs.sc4j.scr.game.visibility.TrapCompletionHook;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Registers the SC:R hooks and calls the hook points the SC:R systems own. The SC:R systems run the generic places of the
- * simulation (movement destinations, order updates, production queues, the unit lifecycle) and call the hooks registered
- * there instead of branching on the SC:R computer players or the psi providers.
+ * Registers the SC:R hooks and calls the hook points the SC:R systems own. The SC:R systems run the generic places of the simulation (movement
+ * destinations, order updates, production queues, the unit lifecycle) and call the hooks registered there instead of branching on the SC:R
+ * computer players or the psi providers.
  * <p>
- * {@link #register} adds one SC:R hook per point, in native call order: the computer player hooks ({@link ComputerHooks}),
- * the trap cloaking of a completed trap ({@link TrapCompletionHook}), the Flag drop after an owner change ({@link FlagDropHook}), the psi
- * provider removal of a dying Pylon ({@link PsiProviderHook}), the Extractor creep removal and the geyser restore of a dying gas structure
- * ({@link ExtractorCreepHook}, {@link GeyserRestoreHook}), the creep provider removal of a dying Zerg building ({@link CreepProviderHook}),
- * the transport upgrade test ({@link TransportUpgradeHook}), the Larva and gathering branches of the movement blocking rule
- * ({@link LarvaAndGatheringBlockingHook}) and the producer branch of the placement blocking rule ({@link ProducerAirPlacementHook}); the
- * collision rules over the last two points are {@link #getCollisionRules}. A mod adds further hooks after them. The SC:R
- * points ({@link ScrHookPoints}, the native unit lifecycle among them) are fired through this class; an instance resolves the lists of the
- * points once, when the SC:R game attaches, so a call is an indexed loop without lookup.
+ * {@link #register} adds the SC:R hooks, in native call order per point: the computer player hooks ({@link ComputerHooks}), the trap cloaking
+ * of a completed trap ({@link TrapCompletionHook}), the Flag drop after an owner change ({@link FlagDropHook}), the psi provider removal of a
+ * dying Pylon ({@link PsiProviderHook}), the Extractor creep removal and the geyser restore of a dying gas structure
+ * ({@link ExtractorCreepHook}, {@link GeyserRestoreHook}), the creep provider removal of a dying Zerg building ({@link CreepProviderHook}), the
+ * Follow branches of a Nydus Canal and a Shield Battery ({@link NydusFollowHook}, {@link ShieldBatteryFollowHook}), the transport upgrade test
+ * ({@link TransportUpgradeHook}), the Larva and gathering branches of the movement blocking rule ({@link LarvaAndGatheringBlockingHook}) and
+ * the producer branch of the placement blocking rule ({@link ProducerAirPlacementHook}); the collision rules over the last two points are
+ * {@link #getCollisionRules}. A mod adds further hooks after them. The SC:R points ({@link ScrHookPoints}, the native unit lifecycle among them)
+ * are fired through this class; an instance resolves the lists of the points once, when the SC:R game attaches, so a call is an indexed loop
+ * without lookup.
  * <p>
- * Determinism contract: the hooks of a point run in registration order inside the simulation frame, at the caller's point; with no
- * hook a notification does nothing, a transport pickup test answers {@code false}, a transport capacity stays the space the type
- * provides, two colliding units block each other and units on the same layer block a placement.
+ * Determinism contract: the hooks of a point run in registration order inside the simulation frame, at the caller's point; with no hook a
+ * notification does nothing, a transport pickup test answers {@code false}, a transport capacity stays the space the type provides, two
+ * colliding units block each other and units on the same layer block a placement.
  */
 public final class ScrHooks {
     /**
@@ -374,8 +375,7 @@ public final class ScrHooks {
     }
 
     /**
-     * Passes the terrain release of a removed unit through the terrain release hooks ({@link ScrHookPoints#TERRAIN_RELEASE}) in registration
-     * order.
+     * Passes the terrain release of a removed unit through the terrain release hooks ({@link ScrHookPoints#TERRAIN_RELEASE}) in registration order.
      *
      * @param unit the removed unit
      * @return the answer of the last hook, {@code true} without a hook: {@code true} if the terrain is released

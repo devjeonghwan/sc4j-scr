@@ -121,8 +121,8 @@ final class LoginScreenTest {
         Path install = this.createInstall(size);
         Path characters = ClientLaunchScenario.createLayout(install).getCharacterDirectory().resolve(ClientPlayer.LOCAL_ID_FOLDER);
 
-        try (BeaconLinkGlueScenario scenario = BeaconLinkGlueScenario.open(install, locale, width, height, qualityPrefix, createCommunity(),
-                                                                           List.of(), null)) {
+        try (BeaconLinkGlueScenario scenario = BeaconLinkGlueScenario.open(install, locale, width, height, qualityPrefix,
+                                                                           createCommunity(), List.of(), null)) {
             TextTables texts = scenario.getClient().getTextTables(locale);
 
             scenario.settle();

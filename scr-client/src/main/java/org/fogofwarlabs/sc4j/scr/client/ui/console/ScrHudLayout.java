@@ -40,7 +40,7 @@ public final class ScrHudLayout implements HudLayout {
     /**
      * The placement's names of the console layout's dialogs, in the order of {@link ConsoleLayout#createPlacedLayout}.
      */
-    private static final ScrConsolePlacement.Dialog @NotNull [] PLACED_DIALOGS = {
+    private static final ScrConsolePlacement.@NotNull Dialog @NotNull [] PLACED_DIALOGS = {
             ScrConsolePlacement.Dialog.COMMAND_CARD, ScrConsolePlacement.Dialog.SELECTION, ScrConsolePlacement.Dialog.RESOURCES,
             ScrConsolePlacement.Dialog.PORTRAIT, ScrConsolePlacement.Dialog.MINIMAP, ScrConsolePlacement.Dialog.MENU
     };
@@ -121,7 +121,7 @@ public final class ScrHudLayout implements HudLayout {
         int top = sized.getY();
 
         if (placement.isDialogHidden(dialog)) {
-            return sized.createPlacedLayout(hiddenLeft, top, identifier -> null);
+            return sized.createPlacedLayout(hiddenLeft, top, id -> null);
         }
 
         if (placement.isDialogMoved(dialog)) {
@@ -133,13 +133,13 @@ public final class ScrHudLayout implements HudLayout {
 
         int dialogTop = top;
 
-        return sized.createPlacedLayout(left, top, identifier -> {
-            if (placement.isControlHidden(dialog, identifier)) {
+        return sized.createPlacedLayout(left, top, id -> {
+            if (placement.isControlHidden(dialog, id)) {
                 return new int[]{hiddenLeft, dialogTop};
             }
 
-            if (placement.isControlMoved(dialog, identifier)) {
-                return new int[]{placement.getControlLeft(dialog, identifier) + classicLeft, placement.getControlTop(dialog, identifier)};
+            if (placement.isControlMoved(dialog, id)) {
+                return new int[]{placement.getControlLeft(dialog, id) + classicLeft, placement.getControlTop(dialog, id)};
             }
 
             return null;
@@ -148,6 +148,10 @@ public final class ScrHudLayout implements HudLayout {
 
     /**
      * Sets a widget's bounds to the screen rectangle of a placed dialog.
+     *
+     * @param widget the widget
+     * @param placed the placed layout, fitted to the window
+     * @param dialog the placed dialog
      */
     private static void setDialogBounds(@NotNull Widget widget, @NotNull ConsoleLayout placed, @NotNull DialogLayout dialog) {
         float scale = placed.getScale();
@@ -341,6 +345,11 @@ public final class ScrHudLayout implements HudLayout {
 
     /**
      * Places a part at the screen rectangle of its console dialog, or hides it while the dialog is not shown.
+     *
+     * @param part   the part, or {@code null} if the HUD has none in the role
+     * @param placed the placed layout, or {@code null} while the console has loaded no dialogs
+     * @param shown  whether the part may be shown
+     * @param dialog the part's console dialog
      */
     private void placePart(@Nullable HudPart part, @Nullable ConsoleLayout placed, boolean shown, ScrConsolePlacement.@NotNull Dialog dialog) {
         if (part == null) {
@@ -362,6 +371,10 @@ public final class ScrHudLayout implements HudLayout {
 
     /**
      * Places the queue region with the replay controls at the replay pane of the observer console, its command card dialog, or hides the region.
+     *
+     * @param hud    the HUD layer
+     * @param placed the placed layout, or {@code null} while the console has loaded no dialogs
+     * @param shown  whether the replay controls may be shown
      */
     private void placeReplayControls(@NotNull HudLayer hud, @Nullable ConsoleLayout placed, boolean shown) {
         Panel region = hud.getQueueRegion();
@@ -383,6 +396,10 @@ public final class ScrHudLayout implements HudLayout {
 
     /**
      * Places the message display over the rows of the message lines across the interface width, or hides it.
+     *
+     * @param messages the message display, or {@code null} if the HUD has none
+     * @param placed   the placed layout, or {@code null} while the console has loaded no dialogs
+     * @param shown    whether the message display may be shown
      */
     private void placeMessages(@Nullable MessageDisplay messages, @Nullable ConsoleLayout placed, boolean shown) {
         if (messages == null) {

@@ -140,13 +140,13 @@ final class OrderSlotPolicy implements SlotPolicy {
     }
 
     /**
-     * Replaces the free list with added slots: the first one becomes head and tail without links, then every further one is inserted right after
-     * the head, so the list runs from the first added slot to the last one in descending order, with the second added slot as tail. The slots of
-     * the previous free list keep their links and stay free outside the list.
+     * Links the slots a growth of the pool adds into the free list by replacing the free list with them: the first one becomes head and tail
+     * without links, then every further one is inserted right after the head, so the list runs from the first added slot to the last one in
+     * descending order, with the second added slot as tail. The slots of the previous free list keep their links and stay free outside the list.
      *
      * @param freeSlots  the free list
-     * @param firstIndex the first added slot
-     * @param lastIndex  the last added slot
+     * @param firstIndex the first added slot, the previous capacity plus one
+     * @param lastIndex  the last added slot, the new capacity
      */
     @Override
     public void append(@NotNull SlotList freeSlots, int firstIndex, int lastIndex) {

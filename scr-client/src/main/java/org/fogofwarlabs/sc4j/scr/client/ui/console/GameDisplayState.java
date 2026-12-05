@@ -508,6 +508,8 @@ public final class GameDisplayState {
 
     /**
      * Refreshes the display panel and clears its redraw flag.
+     *
+     * @throws UnsupportedOperationException if the display state is not represented
      */
     public void finishDisplayPanelFrame() {
         this.refreshDisplayPanel();

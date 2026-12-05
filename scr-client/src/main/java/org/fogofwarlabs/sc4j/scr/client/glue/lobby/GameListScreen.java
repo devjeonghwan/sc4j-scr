@@ -53,7 +53,7 @@ public final class GameListScreen extends GlueScreen {
     private static final int PORTS = 17;
     private static final int @NotNull [] VALUES = {NAME, TYPE, SUBTYPE, MAP, SIZE, SPEED};
     /**
-     * Panel identifiers and directions for the game-list transitions.
+     * Panel IDs and directions for the game-list transitions.
      */
     private static final int @NotNull [] SWISH = {1, 0, 2, 2, 3, 3, 4, 2};
     private static final int SWISH_DELAY_MILLISECONDS = 0;

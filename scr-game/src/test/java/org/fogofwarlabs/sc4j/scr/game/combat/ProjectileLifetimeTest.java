@@ -194,8 +194,8 @@ final class ProjectileLifetimeTest {
         return unit;
     }
 
-    private static void assertEndsWithoutOrderSignal(@NotNull IscriptFile iscript, int scriptIdentifier) throws IOException {
-        int offset = iscript.getAnimationOffset(scriptIdentifier, INIT_ANIMATION);
+    private static void assertEndsWithoutOrderSignal(@NotNull IscriptFile iscript, int scriptId) throws IOException {
+        int offset = iscript.getAnimationOffset(scriptId, INIT_ANIMATION);
 
         for (int count = 0; count < MAXIMUM_INIT_INSTRUCTIONS; count++) {
             IscriptInstruction instruction = iscript.decodeInstruction(offset);

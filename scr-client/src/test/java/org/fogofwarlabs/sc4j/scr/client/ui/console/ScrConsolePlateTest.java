@@ -37,6 +37,10 @@ final class ScrConsolePlateTest {
 
     /**
      * Tests the alpha mask of the test console art: the plate's area without the notch, and the raised part above it.
+     *
+     * @param screenX the window x in framebuffer pixels
+     * @param screenY the window y in framebuffer pixels
+     * @return {@code true} if the test art covers the point, {@code false} otherwise
      */
     private static boolean isTestArt(float screenX, float screenY) {
         if (screenY >= PLATE_TOP) {

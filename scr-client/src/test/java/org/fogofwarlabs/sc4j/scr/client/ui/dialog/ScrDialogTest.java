@@ -31,6 +31,7 @@ final class ScrDialogTest {
     private static final int BUTTON = 1;
     private static final int CHECK_BOX = 2;
     private static final int LIST = 3;
+
     private static final int LIST_TOP = 60;
     private static final int SHIFT = 5;
     private static final int CHECK_BOX_TOP = 40;
@@ -39,6 +40,7 @@ final class ScrDialogTest {
     private static final int BUTTON_WIDTH = 40;
     private static final int BUTTON_HEIGHT = 20;
     private static final int DIALOG_SIZE = 100;
+
     /**
      * A dialog-relative coordinate inside the button on both axes.
      */
@@ -47,6 +49,7 @@ final class ScrDialogTest {
      * A dialog-relative coordinate outside the button and the dialog on both axes.
      */
     private static final float OUTSIDE_BUTTON = 200;
+
     private static final int NO_MODIFIERS = 0;
     private static final @NotNull Path REPLAY = Path.of("game.rep");
     /**
@@ -110,25 +113,29 @@ final class ScrDialogTest {
     }
 
     /**
+     * Creates a left press without modifiers at a point.
+     *
      * @param x the x in the dialog's space
      * @param y the y in the dialog's space
-     * @return a left press without modifiers at the point
+     * @return the created {@link InputEvent} instance
      */
     private static @NotNull InputEvent press(float x, float y) {
         return InputEvent.createButtonPressed(PointerButton.LEFT, NO_MODIFIERS, x, y, false);
     }
 
     /**
+     * Creates a left release without modifiers at a point.
+     *
      * @param x the x in the dialog's space
      * @param y the y in the dialog's space
-     * @return a left release without modifiers at the point
+     * @return the created {@link InputEvent} instance
      */
     private static @NotNull InputEvent release(float x, float y) {
         return InputEvent.createButtonReleased(PointerButton.LEFT, NO_MODIFIERS, x, y);
     }
 
     /**
-     * Creates a dialog that is not modal, holding one visible push button.
+     * Creates a dialog that is not modal, holding a visible push button, check box and list.
      *
      * @return the dialog
      */
@@ -137,34 +144,21 @@ final class ScrDialogTest {
     }
 
     /**
-     * Creates a dialog holding one visible push button.
+     * Creates a dialog holding a visible push button, check box and list.
      *
      * @param modal whether the dialog takes all input while it is open
      * @return the dialog
      */
     private static @NotNull ScrDialog createDialog(boolean modal) {
-        ControlDefinition button = ScrDialogControlUtils.createControl(ScrControlKinds.of(ScrControlType.PUSHBUTTON),
-                                                                       BUTTON,
-                                                                       BUTTON_LEFT, BUTTON_TOP,
-                                                                       BUTTON_WIDTH, BUTTON_HEIGHT,
-                                                                       Set.of("WS_VISIBLE"),
-                                                                       "",
-                                                                       List.of());
-        ControlDefinition checkBox = ScrDialogControlUtils.createControl(ScrControlKinds.of(ScrControlType.CHECKBOX),
-                                                                         CHECK_BOX,
-                                                                         BUTTON_LEFT, CHECK_BOX_TOP,
-                                                                         BUTTON_WIDTH, BUTTON_HEIGHT,
-                                                                         Set.of("WS_VISIBLE"),
-                                                                         "",
-                                                                         List.of());
-
-        ControlDefinition list = ScrDialogControlUtils.createControl(ScrControlKinds.of(ScrControlType.LISTBOX),
-                                                                     LIST,
-                                                                     BUTTON_LEFT, LIST_TOP,
-                                                                     BUTTON_WIDTH, BUTTON_HEIGHT,
-                                                                     Set.of("WS_VISIBLE"),
-                                                                     "",
-                                                                     List.of());
+        ControlDefinition button = ScrDialogControlUtils.createControl(ScrControlKinds.of(ScrControlType.PUSHBUTTON), BUTTON,
+                                                                       BUTTON_LEFT, BUTTON_TOP, BUTTON_WIDTH, BUTTON_HEIGHT,
+                                                                       Set.of("WS_VISIBLE"), "", List.of());
+        ControlDefinition checkBox = ScrDialogControlUtils.createControl(ScrControlKinds.of(ScrControlType.CHECKBOX), CHECK_BOX,
+                                                                         BUTTON_LEFT, CHECK_BOX_TOP, BUTTON_WIDTH, BUTTON_HEIGHT,
+                                                                         Set.of("WS_VISIBLE"), "", List.of());
+        ControlDefinition list = ScrDialogControlUtils.createControl(ScrControlKinds.of(ScrControlType.LISTBOX), LIST,
+                                                                     BUTTON_LEFT, LIST_TOP, BUTTON_WIDTH, BUTTON_HEIGHT,
+                                                                     Set.of("WS_VISIBLE"), "", List.of());
 
         return new ScrDialog(new DialogDefinition("test", 0, 0, DIALOG_SIZE, DIALOG_SIZE, List.of(button, checkBox, list)), modal);
     }

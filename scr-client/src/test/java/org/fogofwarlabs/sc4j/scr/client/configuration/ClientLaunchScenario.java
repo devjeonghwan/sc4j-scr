@@ -82,7 +82,6 @@ public final class ClientLaunchScenario {
         return ClientOptions.create(launchOptions, replay, layout, run);
     }
 
-
     private ClientLaunchScenario() {
     }
 }

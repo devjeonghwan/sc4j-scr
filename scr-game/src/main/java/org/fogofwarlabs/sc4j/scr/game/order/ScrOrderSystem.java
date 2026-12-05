@@ -24,7 +24,7 @@ import org.fogofwarlabs.sc4j.scr.game.ability.UnitBuildingFlight;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrSimulationPlugins;
 import org.fogofwarlabs.sc4j.scr.game.extension.simulation.OrderDecision;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameFrame;
-import org.fogofwarlabs.sc4j.scr.game.production.UnitTypeIdentifierUtils;
+import org.fogofwarlabs.sc4j.scr.game.production.UnitTypeIdUtils;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameRulesVersion;
@@ -77,7 +77,7 @@ public final class ScrOrderSystem implements OrderSystem, SnapshotContributor {
     private static final int MAXIMUM_COMPUTER_INSERTION_COUNT = 8;
 
     /**
-     * The mask of an unsigned BYTE: the requested order identifier and the user action flags.
+     * The mask of an unsigned BYTE: the requested order ID and the user action flags.
      */
     private static final int BYTE_MASK = 0xFF;
 
@@ -311,7 +311,7 @@ public final class ScrOrderSystem implements OrderSystem, SnapshotContributor {
     public @Nullable ContentType findOrderOperand(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit unit) {
         TypeRegistry<UnitType> unitTypes = this.requireGame().getEngineGame().getContent().getDefinition().getTypes(UnitType.KIND);
 
-        return UnitTypeIdentifierUtils.findUnitType(unitTypes, Unit.of(unit).getOrderTargetUnitType());
+        return UnitTypeIdUtils.findUnitType(unitTypes, Unit.of(unit).getOrderTargetUnitType());
     }
 
     /**
@@ -418,10 +418,8 @@ public final class ScrOrderSystem implements OrderSystem, SnapshotContributor {
      * @param orderType the order type
      * @param target    what the order is aimed at, with its operand
      * @param queued    whether the order is appended after the unit's orders instead of replacing them
-     * @return {@link ActionVerdict#ALLOWED} if the order was given (or would be, for a preview), {@link ActionVerdict#QUEUE_FULL} if no queued
-     *         order is left, else why not
-     * @throws IllegalArgumentException      if a unit is not an SC:R unit, the operand is not registered in the game content or, for a queued
-     *                                       order, the primary order of the unit is not a valid order
+     * @return {@link ActionVerdict#ALLOWED} if the order was given (or would be, for a preview), {@link ActionVerdict#QUEUE_FULL} if no queued order is left, else why not
+     * @throws IllegalArgumentException      if a unit is not an SC:R unit, the operand is not registered in the game content or, for a queued order, the primary order of the unit is not a valid order
      * @throws IllegalStateException         if the system is not attached or the target unit has no sprite
      * @throws NullPointerException          if the world was built without game data
      * @throws UnsupportedOperationException if the order is unrepresented, the order pool is not initialized or no frame runs
@@ -477,8 +475,7 @@ public final class ScrOrderSystem implements OrderSystem, SnapshotContributor {
      * @param group     the group order that runs
      * @param unit      the unit of the group
      * @param orderType the order type chosen for the unit
-     * @return {@link ActionVerdict#ALLOWED} if the unit took the order (or would take it, for a preview), {@link ActionVerdict#QUEUE_FULL} if no
-     *         queued order is left, else why not
+     * @return {@link ActionVerdict#ALLOWED} if the unit took the order (or would take it, for a preview), {@link ActionVerdict#QUEUE_FULL} if no queued order is left, else why not
      * @throws IllegalArgumentException      if a unit is not an SC:R unit or the operand is not registered in the game content
      * @throws IllegalStateException         if the system is not attached, the group order does not run or a target unit has no sprite
      * @throws NullPointerException          if the world was built without game data
@@ -511,8 +508,7 @@ public final class ScrOrderSystem implements OrderSystem, SnapshotContributor {
      * @param target    what the order is aimed at, with its operand
      * @param queued    whether the order would be appended after the unit's orders instead of replacing them
      * @return {@link ActionVerdict#ALLOWED} if the unit would take the order, {@link ActionVerdict#QUEUE_FULL} if no queued order is left
-     * @throws IllegalArgumentException      if the unit is not an SC:R unit, the order type is not registered in the game content or the primary
-     *                                       order of the unit is not a valid order
+     * @throws IllegalArgumentException      if the unit is not an SC:R unit, the order type is not registered in the game content or the primary order of the unit is not a valid order
      * @throws IllegalStateException         if the system is not attached
      * @throws NullPointerException          if the world was built without game data
      * @throws UnsupportedOperationException if the order pool is not initialized
@@ -536,8 +532,7 @@ public final class ScrOrderSystem implements OrderSystem, SnapshotContributor {
      * @param target    what the order is aimed at, with its operand
      * @param queued    whether the order is appended after the unit's orders instead of replacing them
      * @return {@link ActionVerdict#ALLOWED} if the unit took the order, {@link ActionVerdict#QUEUE_FULL} if no queued order is left
-     * @throws IllegalArgumentException      if a unit is not an SC:R unit, the operand is not registered in the game content or, for a queued
-     *                                       order, the primary order of the unit is not a valid order
+     * @throws IllegalArgumentException      if a unit is not an SC:R unit, the operand is not registered in the game content or, for a queued order, the primary order of the unit is not a valid order
      * @throws IllegalStateException         if the system is not attached or the target unit has no sprite
      * @throws NullPointerException          if the world was built without game data
      * @throws UnsupportedOperationException if the order is unrepresented, the order pool is not initialized or no frame runs
@@ -565,8 +560,7 @@ public final class ScrOrderSystem implements OrderSystem, SnapshotContributor {
      * @param queued           whether the order is appended after the unit's orders instead of replacing them
      * @param instructionLimit the script limit for cleanup animations
      * @return {@link ActionVerdict#ALLOWED} if the unit took the order, {@link ActionVerdict#QUEUE_FULL} if no queued order is left
-     * @throws IllegalArgumentException      if the operand is not registered in the game content or, for a queued order, the primary order of
-     *                                       the unit is not a valid order
+     * @throws IllegalArgumentException      if the operand is not registered in the game content or, for a queued order, the primary order of the unit is not a valid order
      * @throws IllegalStateException         if the system is not attached or the target unit has no sprite
      * @throws NullPointerException          if the world was built without game data
      * @throws UnsupportedOperationException if the order is unrepresented or the order pool is not initialized
@@ -1327,7 +1321,7 @@ public final class ScrOrderSystem implements OrderSystem, SnapshotContributor {
         UnitType operand = target.findOperand(UnitType.KIND);
 
         return operand != null
-               ? UnitTypeIdentifierUtils.toUnitTypeIdentifier(this.requireGame().getEngineGame().getContent().getDefinition(), operand)
+               ? UnitTypeIdUtils.toUnitTypeId(this.requireGame().getEngineGame().getContent().getDefinition(), operand)
                : ScrUnitIds.NONE;
     }
 

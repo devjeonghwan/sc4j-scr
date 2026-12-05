@@ -20,7 +20,7 @@ public final class TerrainRegions implements RegionGraph {
      */
     public static final int REGION_COUNT = 5000;
     /**
-     * The region count limit: the merge passes repeat while at least this many regions are live, so the identifiers of the built regions stay below
+     * The region count limit: the merge passes repeat while at least this many regions are live, so the IDs of the built regions stay below
      * it.
      */
     public static final int REGION_LIMIT = 2500;
@@ -50,7 +50,7 @@ public final class TerrainRegions implements RegionGraph {
      */
     static final int MINI_GRID_WIDTH = MINI_TILES_PER_ROW * GRID_WIDTH;
     /**
-     * Region identifiers from this base name split (partially walkable) tiles; the rest is the split record index.
+     * Region IDs from this base name split (partially walkable) tiles; the rest is the split record index.
      */
     static final int PARTIAL_REGION_BASE = 0x2000;
     /**
@@ -583,16 +583,16 @@ public final class TerrainRegions implements RegionGraph {
         this.tileRegions[tileIndex] = (short) region;
     }
 
-    int getPartialTileMask(int regionIdentifier) {
-        return Short.toUnsignedInt(this.partialTileMasks[regionIdentifier - PARTIAL_REGION_BASE]);
+    int getPartialTileMask(int regionId) {
+        return Short.toUnsignedInt(this.partialTileMasks[regionId - PARTIAL_REGION_BASE]);
     }
 
-    int getPartialFirstRegion(int regionIdentifier) {
-        return Short.toUnsignedInt(this.partialFirstRegions[regionIdentifier - PARTIAL_REGION_BASE]);
+    int getPartialFirstRegion(int regionId) {
+        return Short.toUnsignedInt(this.partialFirstRegions[regionId - PARTIAL_REGION_BASE]);
     }
 
-    int getPartialSecondRegion(int regionIdentifier) {
-        return Short.toUnsignedInt(this.partialSecondRegions[regionIdentifier - PARTIAL_REGION_BASE]);
+    int getPartialSecondRegion(int regionId) {
+        return Short.toUnsignedInt(this.partialSecondRegions[regionId - PARTIAL_REGION_BASE]);
     }
 
     void setPartialTile(int index, int mask, int firstRegion, int secondRegion) {

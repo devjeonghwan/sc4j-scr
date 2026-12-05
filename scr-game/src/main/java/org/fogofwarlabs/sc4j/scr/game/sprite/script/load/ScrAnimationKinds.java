@@ -11,7 +11,7 @@ import java.util.List;
 
 /**
  * Holds the animation kinds of the iscript: one per native animation byte, {@code Init} ({@code 0}) through {@code Enable} ({@code 27}), with
- * the content id {@code scr:iscript-<name>}. The iscript library lists them after the engine kinds; the iscript state of an image keeps the
+ * the content ID {@code scr:iscript-<name>}. The iscript library lists them after the engine kinds; the iscript state of an image keeps the
  * native animation byte, not the library index.
  */
 public final class ScrAnimationKinds {

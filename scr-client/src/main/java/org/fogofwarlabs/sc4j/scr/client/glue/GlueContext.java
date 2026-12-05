@@ -140,8 +140,10 @@ public final class GlueContext {
     }
 
     /**
-     * @return the space of the glue's dialogs on the client's layer stack, in the glue's interface pixels where its canvas shows them
-     *         ({@link ClientContext#getGlueSpace})
+     * Returns the space of the glue's dialogs on the client's layer stack, in the glue's interface pixels where its canvas shows them
+     * ({@link ClientContext#getGlueSpace}).
+     *
+     * @return the space of the glue's dialogs
      */
     public @NotNull ScaledUiSpace getDialogSpace() {
         return this.client.getGlueSpace();

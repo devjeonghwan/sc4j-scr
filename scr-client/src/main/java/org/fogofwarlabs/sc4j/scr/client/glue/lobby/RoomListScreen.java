@@ -231,7 +231,8 @@ public final class RoomListScreen extends GlueScreen {
                                                    Set.of(VISIBLE_FLAG, SMALL_TEXT_FLAG), "", List.of());
     }
 
-    private static @NotNull ControlDefinition createFilterControl(@NotNull ScrControlType type, int id, int left, int top, int width, int height,
+    private static @NotNull ControlDefinition createFilterControl(@NotNull ScrControlType type, int id,
+                                                                  int left, int top, int width, int height,
                                                                   @NotNull String @NotNull ... flags) {
         Set<String> names = new HashSet<>(Set.of(flags));
 
@@ -523,7 +524,7 @@ public final class RoomListScreen extends GlueScreen {
 
         return new RoomFilter.Names() {
             /**
-             * @param gameType the game type identifier
+             * @param gameType the game type ID
              * @return the game type's shown name
              */
             @Override
@@ -564,7 +565,7 @@ public final class RoomListScreen extends GlueScreen {
     }
 
     /**
-     * @return the mod of a room: the host's mod identifier and version, which the room's advertisement carries, with a note for a room of another version
+     * @return the mod of a room: the host's mod ID and version, which the room's advertisement carries, with a note for a room of another version
      */
     private @NotNull String describeMod(RoomFilter.@NotNull Entry entry) {
         Locale locale = this.getContext().getTextLocale();
@@ -831,7 +832,8 @@ public final class RoomListScreen extends GlueScreen {
      */
     @Override
     protected boolean onPointerPressed(float x, float y) {
-        if (this.chatLog.press(this.getContext().getCanvas(), x, y, this.isExtendingPress(), this.isDoublePress()) || (!this.filterShown && this.rows.press(x, y))) {
+        if (this.chatLog.press(this.getContext().getCanvas(), x, y, this.isExtendingPress(), this.isDoublePress()) ||
+            (!this.filterShown && this.rows.press(x, y))) {
             return true;
         }
 
@@ -945,7 +947,8 @@ public final class RoomListScreen extends GlueScreen {
      * @param control the control
      * @param left    its left edge in interface pixels
      * @param top     its top edge in interface pixels
-     * @throws IOException if an image cannot be read
+     * @throws IOException           if an image cannot be read
+     * @throws IllegalStateException if the screen is not open
      */
     @Override
     protected void drawControl(@NotNull GlueCanvas canvas, @NotNull ControlDefinition control, float left, float top) throws IOException {
@@ -1190,7 +1193,8 @@ public final class RoomListScreen extends GlueScreen {
 
         String hostName = this.findHostName(entry.getRoom());
         String mod = this.describeMod(entry);
-        String[][] summary = {{text.get("infoPane_players"), String.format(Locale.ROOT, PLAYERS_FORMAT, description.getMemberCount(), description.getCapacity())},
+        String[][] summary = {{text.get("infoPane_players"),
+                               String.format(Locale.ROOT, PLAYERS_FORMAT, description.getMemberCount(), description.getCapacity())},
                               {text.get("infoPane_gameCreator"), hostName.isEmpty() ? unknown : hostName},
                               {text.get("infoPane_size"),
                                data == null ? unknown : String.format(Locale.ROOT, SIZE_FORMAT, data.getMapWidth(), data.getMapHeight())},

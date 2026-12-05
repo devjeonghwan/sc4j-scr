@@ -183,6 +183,7 @@ final class PauseRuleTest {
 
                 live.start(0);
                 game.startSession(live.getGame(), live.getFrameTiming());
+
                 LiveSessionScenario.runIterations(game, live, 0, RUNNING_ITERATIONS);
 
                 int frame = live.getGame().getCurrentFrame();

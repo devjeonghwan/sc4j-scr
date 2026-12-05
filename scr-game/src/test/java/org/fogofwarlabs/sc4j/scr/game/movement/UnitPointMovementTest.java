@@ -209,7 +209,8 @@ final class UnitPointMovementTest {
         unit.setFixedPositionX((UNIT_POSITION << FIXED_POSITION_SHIFT) + HALF_PIXEL);
         unit.setFixedPositionY(UNIT_POSITION << FIXED_POSITION_SHIFT);
         unit.setMovementControl(ScrFlingyTypeView.MOVEMENT_CONTROL_FLINGY);
-        unit.setMovementFlags(FlingyMovementFlags.ACCELERATING | FlingyMovementFlags.MOVING | FlingyMovementFlags.PASSING_THROUGH | FlingyMovementFlags.BRAKE_ON_PATH_STEP);
+        unit.setMovementFlags(FlingyMovementFlags.ACCELERATING | FlingyMovementFlags.MOVING | FlingyMovementFlags.PASSING_THROUGH |
+                              FlingyMovementFlags.BRAKE_ON_PATH_STEP);
         unit.setPathCollisionFlags(UnitInitializer.ILLEGAL_POSITION_PATH_FLAG);
         unit.setNextSpeed(NEXT_SPEED);
         unit.setAcceleration(ACCELERATION);

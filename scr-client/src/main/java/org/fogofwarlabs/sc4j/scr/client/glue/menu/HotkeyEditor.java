@@ -69,37 +69,37 @@ final class HotkeyEditor {
         this.errorsByRace   = new EnumMap<>(HotkeyPanelModel.Race.class);
         this.unsavedChanges = false;
 
-        for (int identifier : HotkeyPanelModel.getActions().keySet()) {
-            int key = device.getOrDefault(identifier, NONE);
+        for (int id : HotkeyPanelModel.getActions().keySet()) {
+            int key = device.getOrDefault(id, NONE);
 
-            this.keys.put(identifier, key);
-            this.saved.put(identifier, key);
-            this.defaults.put(identifier, defaults.getOrDefault(identifier, NONE));
+            this.keys.put(id, key);
+            this.saved.put(id, key);
+            this.defaults.put(id, defaults.getOrDefault(id, NONE));
         }
     }
 
     /**
-     * @param identifier the action id
+     * @param id the action id
      * @return the action's key, {@link #NONE} or {@link #CLEARED}
      */
-    int getKey(int identifier) {
-        return this.keys.getOrDefault(identifier, NONE);
+    int getKey(int id) {
+        return this.keys.getOrDefault(id, NONE);
     }
 
     /**
-     * @param identifier the action id
+     * @param id the action id
      * @return the action's default key, or {@link #NONE}
      */
-    int getDefaultKey(int identifier) {
-        return this.defaults.getOrDefault(identifier, NONE);
+    int getDefaultKey(int id) {
+        return this.defaults.getOrDefault(id, NONE);
     }
 
     /**
-     * @param identifier the action id
+     * @param id the action id
      * @return {@code true} if the action has no positive key binding, {@code false} otherwise
      */
-    boolean isUnbound(int identifier) {
-        return this.getKey(identifier) <= NONE;
+    boolean isUnbound(int id) {
+        return this.getKey(id) <= NONE;
     }
 
     /**
@@ -133,15 +133,15 @@ final class HotkeyEditor {
     }
 
     /**
-     * Returns every action in identifier order with its key, using {@link #NONE} for an unbound action.
+     * Returns every action in ID order with its key, using {@link #NONE} for an unbound action.
      *
      * @return the keys by action id
      */
     @NotNull Map<Integer, Integer> getBindings() {
         Map<Integer, Integer> bindings = new LinkedHashMap<>();
 
-        for (int identifier : HotkeyPanelModel.getActions().keySet()) {
-            bindings.put(identifier, Math.max(NONE, this.getKey(identifier)));
+        for (int id : HotkeyPanelModel.getActions().keySet()) {
+            bindings.put(id, Math.max(NONE, this.getKey(id)));
         }
 
         return bindings;
@@ -156,7 +156,7 @@ final class HotkeyEditor {
      * @param key      the key, from {@link #acceptKey}
      */
     void rebind(HotkeyPanelModel.@NotNull Unit selected, HotkeyPanelModel.@NotNull Action action, int key) {
-        this.keys.put(action.getIdentifier(), key);
+        this.keys.put(action.getId(), key);
         this.checkCollisions(selected, action);
 
         this.errorUnits.clear();
@@ -180,7 +180,7 @@ final class HotkeyEditor {
      * @return {@code true} if the unit is in error, {@code false} otherwise
      */
     private boolean checkCollisions(HotkeyPanelModel.@NotNull Unit unit, HotkeyPanelModel.@NotNull Action rebound) {
-        int reboundKey = this.getKey(rebound.getIdentifier());
+        int reboundKey = this.getKey(rebound.getId());
         boolean changed = false;
         boolean collisions = false;
 
@@ -189,10 +189,10 @@ final class HotkeyEditor {
             boolean holdsRebound = false;
 
             for (HotkeyPanelModel.Action action : card.getActions()) {
-                int identifier = action.getIdentifier();
-                int key = this.getKey(identifier);
+                int id = action.getId();
+                int key = this.getKey(id);
 
-                if (identifier == rebound.getIdentifier()) {
+                if (id == rebound.getId()) {
                     holdsRebound = true;
                 } else if (key == reboundKey) {
                     collision = action;
@@ -200,14 +200,14 @@ final class HotkeyEditor {
                     collisions = true;
                 }
 
-                if (this.saved.getOrDefault(identifier, NONE) != key) {
+                if (this.saved.getOrDefault(id, NONE) != key) {
                     changed = true;
                 }
             }
 
             if (holdsRebound && collision != null) {
                 collisions = true;
-                this.keys.put(collision.getIdentifier(), CLEARED);
+                this.keys.put(collision.getId(), CLEARED);
             }
         }
 

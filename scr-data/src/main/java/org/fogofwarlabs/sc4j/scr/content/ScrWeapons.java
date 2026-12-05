@@ -572,8 +572,8 @@ public final class ScrWeapons {
         return TYPE_LIST;
     }
 
-    private static @NotNull WeaponType create(int nativeId, @NotNull String debugName) {
-        WeaponType type = new WeaponType(ScrContentIds.of(debugName));
+    private static @NotNull WeaponType create(int nativeId, @NotNull String displayName) {
+        WeaponType type = new WeaponType(ScrContentIds.of(displayName));
 
         TYPES[nativeId] = type;
 

@@ -27,7 +27,8 @@ final class ScrControlModTextTest {
     private static final int CONTROL_HEIGHT = 28;
 
     private static @NotNull ScrControl createButton(@NotNull String content, @Nullable String modTextKey) {
-        ControlDefinition definition = ScrDialogControlUtils.createControl(ScrControlKinds.of(ScrControlType.PUSHBUTTON), CONTROL_ID, 0, 0, CONTROL_WIDTH, CONTROL_HEIGHT,
+        ControlDefinition definition = ScrDialogControlUtils.createControl(ScrControlKinds.of(ScrControlType.PUSHBUTTON), CONTROL_ID,
+                                                                           0, 0, CONTROL_WIDTH, CONTROL_HEIGHT,
                                                                            HOTKEY_FLAGS, content, modTextKey, List.of());
 
         return new ScrControl(definition);

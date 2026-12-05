@@ -214,7 +214,7 @@ final class LanUseMapSettingsGameTest {
                                              @NotNull ChkFile scenario, byte @NotNull [] mapData,
                                              @NotNull Path mapPath, byte @NotNull [] mapFile) throws Exception {
         MeleeGameSetup setup = lobby.createGameSetup(mapData, GameSpeed.FASTEST, true);
-        LiveGame live = new LiveGame(setup, lobby.getSeed(), session.getLocalIdentifier());
+        LiveGame live = new LiveGame(setup, lobby.getSeed(), session.getLocalId());
 
         live.attachNetwork(new LanTurnTransport(session, network::deliver), TURNS_IN_TRANSIT, false);
 

@@ -402,10 +402,10 @@ final class ReplayLoaderUtilsTest {
             Assertions.assertTrue(upgrades.isExpansionEnabled());
 
             for (int playerIndex = 0; playerIndex < PlayerTable.PLAYER_SLOTS; playerIndex++) {
-                for (int upgradeIdentifier = 0; upgradeIdentifier < UpgradesDat.UPGRADE_COUNT; upgradeIdentifier++) {
-                    Assertions.assertEquals(0, upgrades.getLevel(playerIndex, upgradeIdentifier));
-                    Assertions.assertEquals(gameData.getUpgrades().get("Max Repeats", upgradeIdentifier),
-                                            upgrades.getMaximumLevel(playerIndex, upgradeIdentifier));
+                for (int upgradeId = 0; upgradeId < UpgradesDat.UPGRADE_COUNT; upgradeId++) {
+                    Assertions.assertEquals(0, upgrades.getLevel(playerIndex, upgradeId));
+                    Assertions.assertEquals(gameData.getUpgrades().get("Max Repeats", upgradeId),
+                                            upgrades.getMaximumLevel(playerIndex, upgradeId));
                 }
             }
 

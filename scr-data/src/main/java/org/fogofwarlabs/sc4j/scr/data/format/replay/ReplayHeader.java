@@ -313,7 +313,7 @@ public final class ReplayHeader {
 
 
     /**
-     * Finds the first header record with the given full identifier value.
+     * Finds the first header record with the given full ID value.
      * <p>
      * This metadata lookup does not implement slot eligibility or the extended runtime player records used by command dispatch.
      *

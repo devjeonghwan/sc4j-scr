@@ -78,8 +78,7 @@ final class GameScene extends ScrClientScene {
     }
 
     /**
-     * @return the minimap role of the HUD of the scene's game screen, which shows its pings on the console of the shown game, or {@code null}
-     *         while the scene has no game screen
+     * @return the minimap role of the HUD of the scene's game screen, which shows its pings on the console of the shown game, or {@code null} while the scene has no game screen
      */
     @Nullable MinimapDisplay findMinimapDisplay() {
         GameScreen built = this.screen;

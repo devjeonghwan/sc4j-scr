@@ -31,7 +31,7 @@ import org.fogofwarlabs.sc4j.scr.game.production.LarvaSpawner;
 import org.fogofwarlabs.sc4j.scr.game.production.UnitAddons;
 import org.fogofwarlabs.sc4j.scr.game.production.UnitResearch;
 import org.fogofwarlabs.sc4j.scr.game.production.UnitTerranConstruction;
-import org.fogofwarlabs.sc4j.scr.game.production.UnitTypeIdentifierUtils;
+import org.fogofwarlabs.sc4j.scr.game.production.UnitTypeIdUtils;
 import org.fogofwarlabs.sc4j.scr.game.resource.UnitHarvesting;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteEffect;
@@ -79,8 +79,7 @@ import java.util.stream.Stream;
  * ({@link org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle#announceSpawn}) and completed or put under construction by its completed status;
  * it follows its owner, type and completed status changes ({@link Unit#setOwnerIndex}, {@link Unit#setUnitId}, {@link Unit#setStatus}); when it
  * joins the dead list it is removed until released and its slot is retired, and recycling releases it. A unit the lifecycle does not hold stays
- * allocated until it is recycled. A retired slot counts as allocated here ({@link #isAllocated},
- * {@link #getAllocatedCount()}), as the native pool counts a dying unit.
+ * allocated until it is recycled. A retired slot counts as allocated here ({@link #isAllocated}, {@link #getAllocatedCount()}).
  */
 public final class UnitPool {
     /**
@@ -554,6 +553,7 @@ public final class UnitPool {
      * The native capacity, at most the slot capacity ({@link #establishCapacity}).
      */
     private int capacity;
+
     /**
      * The players of the game by slot index, the engine owners of the native owner BYTEs ({@link #getPlayer(int)}); empty until the game
      * attaches.
@@ -565,6 +565,7 @@ public final class UnitPool {
      */
     private final @NotNull UnitSlotPolicy slotPolicy;
     private @Nullable Slots slots;
+
     /**
      * The engine unit lifecycle of the game that announces its units and the unit types of the game's content that give them their engine types
      * ({@link #setLifecycle}), {@code null} outside a game with game data.
@@ -575,6 +576,7 @@ public final class UnitPool {
      * The retired slots: the dying units the engine lifecycle removed until their release.
      */
     private int retiredCount;
+
     private final int @NotNull [] creationTags;
 
     /**
@@ -634,13 +636,16 @@ public final class UnitPool {
 
         this.slotCapacity = slotCapacity;
         this.capacity     = capacity;
-        this.players      = new Player[0];
 
-        this.slotPolicy   = new UnitSlotPolicy();
-        this.slots        = null;
+        this.players = new Player[0];
+
+        this.slotPolicy = new UnitSlotPolicy();
+        this.slots      = null;
+
         this.lifecycle    = null;
         this.unitTypes    = null;
         this.retiredCount = 0;
+
         this.creationTags = new int[slotCapacity + 1];
 
         this.spriteLinkTargets         = new LinkTargetPool<>(Sprite.KIND);
@@ -780,7 +785,7 @@ public final class UnitPool {
 
     /**
      * Sets the engine unit lifecycle of the game, which announces the units committed from now on, and the unit types of the game's content,
-     * which give a unit the engine type of its native type WORD ({@link UnitTypeIdentifierUtils#findUnitType}): a {@code units.dat} entry or a
+     * which give a unit the engine type of its native type WORD ({@link UnitTypeIdUtils#findUnitType}): a {@code units.dat} entry or a
      * unit type added after them. The game sets both when it attaches, before any unit is allocated.
      *
      * @param lifecycle the unit lifecycle of the game
@@ -3123,7 +3128,7 @@ public final class UnitPool {
     }
 
     /**
-     * Finds the content type of a native type WORD ({@link UnitTypeIdentifierUtils#findUnitType}).
+     * Finds the content type of a native type WORD ({@link UnitTypeIdUtils#findUnitType}).
      *
      * @param unitId the native type WORD
      * @return the content type, or {@code null} for a WORD without one or a pool without content unit types
@@ -3131,7 +3136,7 @@ public final class UnitPool {
     private @Nullable UnitType findUnitType(int unitId) {
         TypeRegistry<UnitType> types = this.unitTypes;
 
-        return types != null ? UnitTypeIdentifierUtils.findUnitType(types, unitId) : null;
+        return types != null ? UnitTypeIdUtils.findUnitType(types, unitId) : null;
     }
 
     private org.fogofwarlabs.sc4j.engine.lifecycle.@NotNull UnitLifecycle requireLifecycle() {

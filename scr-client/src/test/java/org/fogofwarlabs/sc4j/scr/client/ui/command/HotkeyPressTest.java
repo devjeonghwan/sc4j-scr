@@ -220,6 +220,7 @@ final class HotkeyPressTest {
             }
 
             Assertions.assertNotNull(commandCenter);
+
             input.select(commandCenter);
             stepFrames(session, COMMAND_FRAMES);
             refresh(console, buttons, profile, player);

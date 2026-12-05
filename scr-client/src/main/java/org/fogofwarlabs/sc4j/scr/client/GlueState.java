@@ -239,16 +239,16 @@ final class GlueState implements ClientState {
     }
 
     /**
-     * @return the current or staged menu palette identifier, or {@code 0} before any palette is set
+     * @return the current or staged menu palette ID, or {@code 0} before any palette is set
      */
     int getGluePalette() {
         return this.glue == null ? this.gluePalette : this.glue.getGluePalette();
     }
 
     /**
-     * Sets the staged palette identifier and applies it to open menus.
+     * Sets the staged palette ID and applies it to open menus.
      *
-     * @param palette the palette identifier
+     * @param palette the palette ID
      */
     void setGluePalette(int palette) {
         this.gluePalette = palette;

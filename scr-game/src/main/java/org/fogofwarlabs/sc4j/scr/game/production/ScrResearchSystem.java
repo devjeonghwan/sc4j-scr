@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.action.ActionRequest;
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost;
+import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
 import org.fogofwarlabs.sc4j.engine.content.type.TechType;
 import org.fogofwarlabs.sc4j.engine.content.type.UpgradeType;
 import org.fogofwarlabs.sc4j.engine.production.ResearchSystem;
@@ -42,6 +43,16 @@ import org.jetbrains.annotations.Nullable;
  * verdict of the execution. A request without native command gets the forms of the engine.
  */
 public final class ScrResearchSystem implements ResearchSystem {
+    private static @NotNull ResourceCost createCost(int minerals, int gas) {
+        return new ResourceCost.Builder().add(ScrResources.MINERALS, minerals).add(ScrResources.GAS, gas).build();
+    }
+
+    private static boolean isBusy(@NotNull Unit unit) {
+        return UnitQueries.isProducing(unit) || unit.getResearchType() != UnitResearch.NO_TECHNOLOGY ||
+               unit.getUpgradeType() != UnitResearch.NO_UPGRADE;
+    }
+
+
     private @Nullable Game game;
 
     /**
@@ -169,12 +180,13 @@ public final class ScrResearchSystem implements ResearchSystem {
     @Override
     public @NotNull ResourceCost getCost(@NotNull UpgradeType upgrade, int level) {
         ScrUpgradeTypeView upgrades = this.requireGame().requireGameData().getUpgradeTypes();
-        int identifier = this.toNative(upgrade);
+        int upgradeId = this.toNative(upgrade);
         int previousLevels = level - 1;
 
-        return createCost(upgrades.getMineralCost(identifier) + upgrades.getMineralCostFactor(identifier) * previousLevels,
-                          upgrades.getGasCost(identifier) + upgrades.getGasCostFactor(identifier) * previousLevels);
+        return createCost(upgrades.getMineralCost(upgradeId) + upgrades.getMineralCostFactor(upgradeId) * previousLevels,
+                          upgrades.getGasCost(upgradeId) + upgrades.getGasCostFactor(upgradeId) * previousLevels);
     }
+
 
     /**
      * Checks whether a producer may start researching a tech now, by the rules {@link #startResearch} applies. The owner of the producer is the
@@ -219,9 +231,9 @@ public final class ScrResearchSystem implements ResearchSystem {
     public @NotNull ActionVerdict checkUpgrade(org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit producer, @NotNull UpgradeType upgrade) {
         Unit unit = Unit.of(producer);
         Game game = this.requireGame();
-        int identifier = this.toNative(upgrade);
+        int upgradeId = this.toNative(upgrade);
         int owner = unit.getOwnerIndex();
-        int requirement = game.getRequirements().checkUpgrade(unit, identifier, owner);
+        int requirement = game.getRequirements().checkUpgrade(unit, upgradeId, owner);
 
         if (requirement != 0) {
             return ActionVerdict.ofRequirement(ScrRequirementResult.of(requirement));
@@ -231,7 +243,7 @@ public final class ScrResearchSystem implements ResearchSystem {
             return ActionVerdict.BUSY;
         }
 
-        int level = game.getPlayerTable().requirePlayerUpgrades().getLevel(owner, identifier);
+        int level = game.getPlayerTable().requirePlayerUpgrades().getLevel(owner, upgradeId);
 
         return this.checkResources(unit, this.getCost(upgrade, level + 1));
     }
@@ -460,14 +472,6 @@ public final class ScrResearchSystem implements ResearchSystem {
         };
     }
 
-    private static @NotNull ResourceCost createCost(int minerals, int gas) {
-        return new ResourceCost.Builder().add(ScrResources.MINERALS, minerals).add(ScrResources.GAS, gas).build();
-    }
-
-    private static boolean isBusy(@NotNull Unit unit) {
-        return UnitQueries.isProducing(unit) || unit.getResearchType() != UnitResearch.NO_TECHNOLOGY ||
-               unit.getUpgradeType() != UnitResearch.NO_UPGRADE;
-    }
 
     /**
      * Cancels the tech of a producer in the form of the native Cancel Tech command
@@ -551,7 +555,7 @@ public final class ScrResearchSystem implements ResearchSystem {
         return ActionVerdict.ALLOWED;
     }
 
-    private int toNative(@NotNull org.fogofwarlabs.sc4j.engine.content.type.ContentType type) {
+    private int toNative(@NotNull ContentType type) {
         return ScrNativeIds.toNative(this.requireGame().getEngineGame().getContent().getDefinition(), type);
     }
 

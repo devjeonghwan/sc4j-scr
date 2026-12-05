@@ -55,8 +55,7 @@ final class ClassicTriggerWalkUtils {
             }
 
             if (cache.holds(recordIndex, link)) {
-                // The record that ran at this position from the same link, found without the lookup; the link DWORD after
-                // it lies in its region.
+                // The record that ran at this position from the same link, found without the lookup; the link DWORD after it lies in its region.
                 ClassicRegion region = cache.getRegion(recordIndex);
                 int linkOffset = cache.getLinkOffset(recordIndex);
                 ScrRunningTrigger node = cache.getNode(recordIndex);

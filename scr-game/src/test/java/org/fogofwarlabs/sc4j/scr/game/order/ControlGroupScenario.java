@@ -32,8 +32,7 @@ final class ControlGroupScenario {
      * @return the created {@link Game} instance
      */
     static @NotNull Game createState(@Nullable GameData gameData) {
-        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, MAP_TILESET, new int[MAP_TILE_COUNT]),
-                                RANDOM_SEED);
+        Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, MAP_TILESET, new int[MAP_TILE_COUNT]), RANDOM_SEED);
 
         game.getUnitSystem().initializeUnitPool(UNIT_POOL_CAPACITY);
 

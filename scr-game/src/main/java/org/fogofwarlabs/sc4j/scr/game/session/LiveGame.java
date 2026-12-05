@@ -137,7 +137,6 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      * The most players the waiting-for-players dialog lists.
      */
     private static final int WAITING_LIST_LIMIT = 8;
-
     /**
      * The milliseconds of one second of the waiting-for-players countdown.
      */
@@ -1766,13 +1765,12 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     }
 
     /**
-     * Checks a player's Sync command against the local record it names: the sync check of {@link #syncMonitor}, which
-     * reports a mismatch ({@link #logSyncMismatch}) without dropping the sender. An observer's turns are not checked, since its records take its
-     * own slot masks ({@link SyncChecksumUtils#calculateSlotMasks}).
+     * Checks a player's Sync command against the local record it names: the sync check of {@link #syncMonitor}, which reports a mismatch
+     * ({@link #logSyncMismatch}) without dropping the sender. An observer's turns are not checked, since its records take its own slot masks
+     * ({@link SyncChecksumUtils#calculateSlotMasks}).
      *
      * @param received the player's received turn, the peer its network id
-     * @return the mismatch of the Sync command ({@link SyncRing#findMismatch}), or {@code null} if the turn matches, has no leading Sync
-     *         command or comes from no record or an observer
+     * @return the mismatch of the Sync command ({@link SyncRing#findMismatch}), or {@code null} if the turn matches, has no leading Sync command or comes from no record or an observer
      */
     private @Nullable SyncMismatch checkSyncTurn(@NotNull PeerTurn received) {
         SyncRing ring = this.syncRing;
@@ -1793,9 +1791,8 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     }
 
     /**
-     * Logs a Sync mismatch: one by one up to {@link #MISMATCH_LOG_FIRST}, then one in {@link #MISMATCH_LOG_INTERVAL}, and
-     * the local record's hash inputs for the first {@link #MISMATCH_DETAIL_FIRST}. The first mismatch also writes the desync dump
-     * ({@link #setDesyncDumpTarget}).
+     * Logs a Sync mismatch: one by one up to {@link #MISMATCH_LOG_FIRST}, then one in {@link #MISMATCH_LOG_INTERVAL}, and the local record's hash
+     * inputs for the first {@link #MISMATCH_DETAIL_FIRST}. The first mismatch also writes the desync dump ({@link #setDesyncDumpTarget}).
      *
      * @param mismatch   the mismatch, the received payload the sent Sync command
      * @param frame      the frame about to execute

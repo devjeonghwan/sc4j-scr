@@ -474,8 +474,8 @@ public final class ScrDatBindingUtils {
         IntColumn gasCostFactors = getNativeColumn(ScrDatKind.UPGRADES, content, UpgradesDat.GAS_COST_FACTOR);
 
         return createDerivedColumn(ScrDatKind.UPGRADES, content, field, length, (type, value) -> {
-            LevelCost cost = ScrDerivedValueUtils.getUpgradeCost(mineralCosts.get(type), mineralCostFactors.get(type), gasCosts.get(type),
-                                                                 gasCostFactors.get(type));
+            LevelCost cost = ScrDerivedValueUtils.getUpgradeCost(mineralCosts.get(type), mineralCostFactors.get(type),
+                                                                 gasCosts.get(type), gasCostFactors.get(type));
 
             upgrades.set(UpgradeProperties.COST, upgradeTypes.get(type), cost);
         });

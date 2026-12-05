@@ -997,8 +997,8 @@ public final class ScrUnits {
         return TYPE_LIST;
     }
 
-    private static @NotNull UnitType create(int nativeId, @NotNull String debugName) {
-        UnitType type = new UnitType(ScrContentIds.of(debugName));
+    private static @NotNull UnitType create(int nativeId, @NotNull String displayName) {
+        UnitType type = new UnitType(ScrContentIds.of(displayName));
 
         TYPES[nativeId] = type;
 

@@ -378,10 +378,10 @@ public final class GlueCanvas implements AutoCloseable, Canvas, InterfaceTransfo
     private boolean originalAspectRatio;
 
     /**
-     * Creates a {@link GlueCanvas} instance.
+     * Creates a {@link GlueCanvas} instance. The assets, the web images, the videos and the files of the glue screens are read from the resource
+     * provider ({@link #getResources()}).
      *
-     * @param resources    the resource provider of the installation, which the assets, the web images, the videos and the files of the glue
-     *                     screens are read from ({@link #getResources()})
+     * @param resources    the resource provider of the installation
      * @param renderer     the interface renderer
      * @param videoDecoder the video decoder of the client platform
      * @param locale       the text locale, for example {@code enUS}

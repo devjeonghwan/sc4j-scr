@@ -28,10 +28,10 @@ import java.nio.ByteBuffer;
  * unsigned bytes. Pool storage retains object identity after recycling.
  * <p>
  * The visual type and the iscript state of the image live in the engine {@link VisualState} of its pool ({@link SpriteImagePool#getVisualState()}),
- * the iscript state raw as the native image holds it: the script identifier (the iscript header) is the raw program, the animation the raw
- * animation kind, the program counter the position as a WORD offset of {@code iscript.bin}, the return address the call entry
+ * the iscript state raw as the native image holds it: the script ID (the iscript header) is the raw program, the animation the raw animation
+ * kind, the program counter the position as a WORD offset of {@code iscript.bin}, the return address the call entry
  * ({@link IscriptRunner#getReturnAddress}) and the wait the wait timer. The header does not follow the running program (the warp texture runs
- * the Init script of another identifier).
+ * the Init script of another ID).
  * <p>
  * The image is an engine {@link Entity} of an SC:R image pool ({@link #KIND}, or the local pools of the selection nodes,
  * {@link #SELECTION_CIRCLE_KIND} and {@link #HEALTH_BAR_KIND}): its index is the pool index, the frame index is the frame index base (the
@@ -219,6 +219,7 @@ public final class SpriteImage extends Entity {
 
     private final @NotNull SpriteImagePool pool;
     private final @NotNull VisualState visualState;
+
     private @Nullable Sprite sprite;
     private int imageTypeId;
     private @Nullable GrpFile graphics;
@@ -248,6 +249,7 @@ public final class SpriteImage extends Entity {
 
         this.pool        = pool;
         this.visualState = pool.getVisualState();
+
         this.sprite      = null;
         this.imageTypeId = 0;
         this.graphics    = null;
@@ -403,9 +405,9 @@ public final class SpriteImage extends Entity {
     }
 
     /**
-     * @return the script identifier resolved for image storage, retained after recycling
+     * @return the script ID resolved for image storage, retained after recycling
      */
-    public int getScriptIdentifier() {
+    public int getScriptId() {
         return this.visualState.getRawProgram(this);
     }
 
@@ -557,12 +559,12 @@ public final class SpriteImage extends Entity {
     }
 
     /**
-     * Sets the iscript identifier the image runs.
+     * Sets the iscript ID the image runs.
      *
-     * @param scriptIdentifier the iscript identifier
+     * @param scriptId the iscript ID
      */
-    public void setScriptIdentifier(int scriptIdentifier) {
-        this.visualState.setRawProgram(this, scriptIdentifier);
+    public void setScriptId(int scriptId) {
+        this.visualState.setRawProgram(this, scriptId);
     }
 
     /**
@@ -665,7 +667,7 @@ public final class SpriteImage extends Entity {
      * @param gameData the game data, which gives the iscript header offset and the GRP table entry
      */
     public void writeSaveRecord(@NotNull ByteBuffer record, @NotNull GameData gameData) {
-        IscriptHeader header = gameData.getIscript().findHeader(this.getScriptIdentifier());
+        IscriptHeader header = gameData.getIscript().findHeader(this.getScriptId());
 
         record.putShort(RECORD_IMAGE_TYPE, (short) this.imageTypeId);
         record.put(RECORD_MODIFIER, (byte) this.modifier);
@@ -710,7 +712,7 @@ public final class SpriteImage extends Entity {
         this.flags            = record.getShort(RECORD_FLAGS) & WORD_MASK;
         this.setOffset(record.get(RECORD_OFFSET_X), record.get(RECORD_OFFSET_Y));
 
-        this.setScriptIdentifier(header.getId());
+        this.setScriptId(header.getId());
         this.setProgramCounter(record.getShort(RECORD_PROGRAM_COUNTER));
         this.setReturnAddress(record.getShort(RECORD_RETURN_ADDRESS));
         this.setAnimationType(record.get(RECORD_ANIMATION));
@@ -773,8 +775,9 @@ public final class SpriteImage extends Entity {
     }
 
     /**
-     * Reads this part of the simulation state back, replacing the current values. The visual type of the visual state stays as it is; the pool
-     * reads it with its columns.
+     * Reads this part of the simulation state back, replacing the current values.
+     * <p>
+     * The visual type of the visual state stays as it is; the pool reads it with its columns.
      *
      * @param reader the reader of the snapshot
      * @throws IOException if the snapshot ends early
@@ -825,11 +828,11 @@ public final class SpriteImage extends Entity {
     }
 
     /**
-     * Clears the iscript state of the image in its pool's visual state: script identifier, animation, program counter, return address and wait.
+     * Clears the iscript state of the image in its pool's visual state: script ID, animation, program counter, return address and wait.
      * The pool clears it when it adds the image's slot.
      */
     void clearScriptState() {
-        this.setScriptIdentifier(0);
+        this.setScriptId(0);
         this.setAnimationType(0);
         this.setProgramCounter(0);
         this.setReturnAddress(0);

@@ -313,9 +313,11 @@ public final class ArchonOrders {
         }
 
         if (distance <= (dark ? DARK_MIDPOINT_DISTANCE : MIDPOINT_DISTANCE)) {
-            this.game.getEngineGame().getSystem(MovementSystem.KEY).setDestination(unit,
-                                                                   ((short) sprite.getX() + (short) targetSprite.getX()) / MIDPOINT_DIVISOR,
-                                                                   ((short) sprite.getY() + (short) targetSprite.getY()) / MIDPOINT_DIVISOR);
+            this.game.getEngineGame().getSystem(MovementSystem.KEY).setDestination(
+                    unit,
+                    ((short) sprite.getX() + (short) targetSprite.getX()) / MIDPOINT_DIVISOR,
+                    ((short) sprite.getY() + (short) targetSprite.getY()) / MIDPOINT_DIVISOR
+            );
         } else {
             this.game.getEngineGame().getSystem(MovementSystem.KEY).setDestination(unit, (short) targetSprite.getX(), (short) targetSprite.getY());
         }

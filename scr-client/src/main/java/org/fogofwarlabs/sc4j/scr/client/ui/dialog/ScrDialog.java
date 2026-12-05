@@ -21,13 +21,14 @@ import java.util.function.Function;
 
 /**
  * Runs one SC:R dialog on the engine {@link UiLayer}: its widgets are {@link ScrControl}s, one per control record of the loaded dialog, built
- * by the engine dialog builder from the native control kinds ({@link ScrControlFactory}), that hold the native state, and the engine keeps the hovered, pressed and focused control. The native rules replace the engine's where they differ: pointer hit
- * tests select the last matching top-level control ({@link #findControlAt}: visible, enabled and pressable; {@link #findHoverAt}:
- * visible, disabled ones too), a press does not move the focus, keyboard tests select the first enabled matching control, and
- * Esc and Enter are offered to the dialog's procedure first ({@link #escape(Activator)}, {@link #enter(Activator)}). The dialog procedures
- * press and release the controls under the pointer events the layer stack hands the dialog ({@link #pressControl}, {@link #releaseControl}), take the
- * released control and activate by control id, as the native procedures switch on it; the layer's controller has no bindings. Coordinates are
- * relative to the loaded dialog and its current control shifts.
+ * by the engine dialog builder from the native control kinds ({@link ScrControlFactory}), that hold the native state, and the engine keeps the
+ * hovered, pressed and focused control. The native rules replace the engine's where they differ: pointer hit tests select the last matching
+ * top-level control ({@link #findControlAt}: visible, enabled and pressable; {@link #findHoverAt}: visible, disabled ones too), a press does
+ * not move the focus, keyboard tests select the first enabled matching control, and Esc and Enter are offered to the dialog's procedure first
+ * ({@link #escape(Activator)}, {@link #enter(Activator)}). The dialog procedures press and release the controls under the pointer events the
+ * layer stack hands the dialog ({@link #pressControl}, {@link #releaseControl}), take the released control and activate by control id, as the
+ * native procedures switch on it; the layer's controller has no bindings. Coordinates are relative to the loaded dialog and its current control
+ * shifts.
  * <p>
  * A screen turns a built control into a widget ({@link ListBox}, {@link ComboBox}, {@link Slider}, {@link EditControl}, a flic
  * button) with {@link #attach}, and draws the plain controls through its procedure painter ({@link #setPainter}).
@@ -299,8 +300,8 @@ public final class ScrDialog extends UiLayer {
      * Puts a widget in the place of the control the dialog built for the widget's definition (or for its id, as
      * {@link #requireControl(ControlDefinition)} finds it), keeping that control's native state ({@link UiLayer#replaceWidget}).
      *
-     * @param widget the widget, of a definition of this dialog and not in a dialog
      * @param <T>    the widget class
+     * @param widget the widget, of a definition of this dialog and not in a dialog
      * @return the widget, now the dialog's control of the definition
      * @throws IllegalArgumentException if the dialog has neither the definition nor a control with its id
      */
@@ -523,8 +524,8 @@ public final class ScrDialog extends UiLayer {
     /**
      * Finds the widget a press at a point goes to.
      *
-     * @param x the layer-relative x
-     * @param y the layer-relative y
+     * @param x the x relative to the layer
+     * @param y the y relative to the layer
      * @return the widget, or {@code null}
      * @implSpec Returns the native press target ({@link #findControlAt}); the presses and releases of the layer use it.
      */
@@ -576,7 +577,7 @@ public final class ScrDialog extends UiLayer {
     }
 
     /**
-     * Tells whether a press moves the focus to the pressed widget.
+     * Checks whether a press moves the focus to the pressed widget.
      *
      * @param widget the pressed widget
      * @return {@code false}: the native dialogs move the focus only through their procedures

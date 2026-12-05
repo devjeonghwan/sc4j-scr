@@ -13,7 +13,7 @@ import java.util.Objects;
  * Retains the path records of a game and their free list.
  * <p>
  * Game operations use the records {@code 0..1023}; each record retains {@code 48} route WORDs shared by its waypoints (two WORDs each) and the region
- * route after them. A free record keeps its one-based free-list link in the source position and its one-based identifier in the waypoint position;
+ * route after them. A free record keeps its one-based free-list link in the source position and its one-based ID in the waypoint position;
  * allocation and release keep the other fields, so a reused record starts with the stale values of its previous path.
  */
 public final class PathPool {
@@ -94,7 +94,7 @@ public final class PathPool {
     private static final int HASH_MULTIPLIER = 31;
 
     private final int @NotNull [] sourcePositionOrFreeLink;
-    private final int @NotNull [] waypointPositionOrIdentifier;
+    private final int @NotNull [] waypointPositionOrId;
     private final int @NotNull [] destinations;
     private final int @NotNull [] creationFrames;
 
@@ -119,7 +119,7 @@ public final class PathPool {
      */
     public PathPool() {
         this.sourcePositionOrFreeLink     = new int[RECORD_COUNT];
-        this.waypointPositionOrIdentifier = new int[RECORD_COUNT];
+        this.waypointPositionOrId = new int[RECORD_COUNT];
         this.destinations                 = new int[RECORD_COUNT];
         this.creationFrames               = new int[RECORD_COUNT];
 
@@ -141,9 +141,9 @@ public final class PathPool {
         for (int recordIndex = 0; recordIndex < RECORD_COUNT; recordIndex++) {
             int nextRecordIndex = recordIndex + 1;
 
-            // Links and identifiers are one-based; the last record ends the free list with 0.
+            // Links and IDs are one-based; the last record ends the free list with 0.
             this.sourcePositionOrFreeLink[recordIndex]     = recordIndex == RECORD_COUNT - 1 ? 0 : nextRecordIndex + 1;
-            this.waypointPositionOrIdentifier[recordIndex] = recordIndex + 1;
+            this.waypointPositionOrId[recordIndex] = recordIndex + 1;
         }
     }
 
@@ -179,7 +179,7 @@ public final class PathPool {
      * @return the packed current waypoint position of a path record
      */
     public int getWaypointPosition(int recordIndex) {
-        return this.waypointPositionOrIdentifier[recordIndex];
+        return this.waypointPositionOrId[recordIndex];
     }
 
     /**
@@ -189,7 +189,7 @@ public final class PathPool {
      * @param value       the packed waypoint position
      */
     public void setWaypointPosition(int recordIndex, int value) {
-        this.waypointPositionOrIdentifier[recordIndex] = value;
+        this.waypointPositionOrId[recordIndex] = value;
     }
 
     /**
@@ -535,7 +535,7 @@ public final class PathPool {
     public void release(int recordIndex) {
         Objects.checkIndex(recordIndex, RECORD_COUNT);
 
-        this.waypointPositionOrIdentifier[recordIndex] = recordIndex + 1;
+        this.waypointPositionOrId[recordIndex] = recordIndex + 1;
         this.sourcePositionOrFreeLink[recordIndex]     = this.firstFreeIndex + 1;
         this.firstFreeIndex                            = recordIndex;
     }
@@ -598,7 +598,7 @@ public final class PathPool {
 
     /**
      * Writes every {@link #SAVED_RECORD_SIZE}-byte path record, allocated or free, with its stale fields and route cells, in the saved record layout:
-     * the source position or free link, the waypoint position or identifier, the destination, the creation frame, the last collision unit handle and
+     * the source position or free link, the waypoint position or ID, the destination, the creation frame, the last collision unit handle and
      * the saved speed DWORDs, the flags, timer, slide direction, full region count, region count, region index, waypoint count and waypoint index
      * BYTEs and the {@code 48} route WORDs.
      *
@@ -609,7 +609,7 @@ public final class PathPool {
             int record = recordIndex * SAVED_RECORD_SIZE;
 
             data.putInt(record + SAVED_SOURCE, this.sourcePositionOrFreeLink[recordIndex]);
-            data.putInt(record + SAVED_WAYPOINT, this.waypointPositionOrIdentifier[recordIndex]);
+            data.putInt(record + SAVED_WAYPOINT, this.waypointPositionOrId[recordIndex]);
             data.putInt(record + SAVED_DESTINATION, this.destinations[recordIndex]);
             data.putInt(record + SAVED_CREATION_FRAME, this.creationFrames[recordIndex]);
             data.putInt(record + SAVED_LAST_COLLISION, this.lastCollisionHandles[recordIndex]);
@@ -641,7 +641,7 @@ public final class PathPool {
             int record = recordIndex * SAVED_RECORD_SIZE;
 
             this.sourcePositionOrFreeLink[recordIndex]     = data.getInt(record + SAVED_SOURCE);
-            this.waypointPositionOrIdentifier[recordIndex] = data.getInt(record + SAVED_WAYPOINT);
+            this.waypointPositionOrId[recordIndex] = data.getInt(record + SAVED_WAYPOINT);
             this.destinations[recordIndex]                 = data.getInt(record + SAVED_DESTINATION);
             this.creationFrames[recordIndex]               = data.getInt(record + SAVED_CREATION_FRAME);
             this.lastCollisionHandles[recordIndex]         = data.getInt(record + SAVED_LAST_COLLISION);
@@ -671,7 +671,7 @@ public final class PathPool {
      */
     public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
         writer.writeInts(this.sourcePositionOrFreeLink);
-        writer.writeInts(this.waypointPositionOrIdentifier);
+        writer.writeInts(this.waypointPositionOrId);
         writer.writeInts(this.destinations);
         writer.writeInts(this.creationFrames);
 
@@ -699,7 +699,7 @@ public final class PathPool {
      */
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
         reader.readInts(this.sourcePositionOrFreeLink);
-        reader.readInts(this.waypointPositionOrIdentifier);
+        reader.readInts(this.waypointPositionOrId);
         reader.readInts(this.destinations);
         reader.readInts(this.creationFrames);
 
@@ -730,7 +730,7 @@ public final class PathPool {
 
         for (int recordIndex = 0; recordIndex < RECORD_COUNT; recordIndex++) {
             hash = HASH_MULTIPLIER * hash + this.sourcePositionOrFreeLink[recordIndex];
-            hash = HASH_MULTIPLIER * hash + this.waypointPositionOrIdentifier[recordIndex];
+            hash = HASH_MULTIPLIER * hash + this.waypointPositionOrId[recordIndex];
             hash = HASH_MULTIPLIER * hash + this.destinations[recordIndex];
             hash = HASH_MULTIPLIER * hash + this.creationFrames[recordIndex];
             hash = HASH_MULTIPLIER * hash + this.savedSpeeds[recordIndex];

@@ -358,8 +358,7 @@ final class UnitHarvestingTest {
     @Test
     void gather_resources_should_carry_remaining_minerals_and_request_death_of_exhausted_field() {
         for (int available : MINERAL_AMOUNTS) {
-            Game game = Game.create(gameData, new GameMap(SMALL_MAP_DIMENSION, SMALL_MAP_DIMENSION, 0, new int[SMALL_MAP_TILE_COUNT]),
-                                    1);
+            Game game = Game.create(gameData, new GameMap(SMALL_MAP_DIMENSION, SMALL_MAP_DIMENSION, 0, new int[SMALL_MAP_TILE_COUNT]), 1);
 
             game.getSpriteSystem().initializeImagePool(LARGE_IMAGE_CAPACITY);
             game.initializeOrderPool(ORDER_CAPACITY);
@@ -429,8 +428,7 @@ final class UnitHarvestingTest {
         worker.setAutomaticTargetUnit(mineral);
 
         game.getOrders().queueFront(worker, ScrOrderIds.RESET_HARVEST_COLLISION, null, 0, 0, ScrUnitIds.NONE);
-        game.getOrders().queueFront(worker, ScrOrderIds.MOVE_TO_MINERALS, mineral, WORKER_POSITION, WORKER_POSITION,
-                                    ScrUnitIds.NONE);
+        game.getOrders().queueFront(worker, ScrOrderIds.MOVE_TO_MINERALS, mineral, WORKER_POSITION, WORKER_POSITION, ScrUnitIds.NONE);
 
         game.getUnitLifecycle().removeTargetReferences(worker, mineral);
 
@@ -459,8 +457,7 @@ final class UnitHarvestingTest {
     void gather_resources_should_use_stored_gas_amount_and_depleted_rate() {
         for (int refineryType : new int[]{ScrUnitIds.TERRAN_REFINERY, ScrUnitIds.ZERG_EXTRACTOR, ScrUnitIds.PROTOSS_ASSIMILATOR}) {
             for (int available : GAS_AMOUNTS) {
-                Game game = Game.create(gameData, new GameMap(SMALL_MAP_DIMENSION, SMALL_MAP_DIMENSION, 0, new int[SMALL_MAP_TILE_COUNT]),
-                                        1);
+                Game game = Game.create(gameData, new GameMap(SMALL_MAP_DIMENSION, SMALL_MAP_DIMENSION, 0, new int[SMALL_MAP_TILE_COUNT]), 1);
 
                 game.getSpriteSystem().initializeImagePool(IMAGE_CAPACITY);
 
@@ -756,8 +753,7 @@ final class UnitHarvestingTest {
 
         game.getOrders().queueFront(worker, ScrOrderIds.RESET_HARVEST_COLLISION, null, 0, 0, ScrUnitIds.NONE);
         game.getOrders().queueFront(worker, ScrOrderIds.RESET_HARVEST_COLLISION, null, 0, 0, ScrUnitIds.NONE);
-        game.getOrders().queueFront(worker, ScrOrderIds.MOVE_TO_MINERALS, null, WORKER_POSITION, WORKER_POSITION,
-                                    ScrUnitIds.NONE);
+        game.getOrders().queueFront(worker, ScrOrderIds.MOVE_TO_MINERALS, null, WORKER_POSITION, WORKER_POSITION, ScrUnitIds.NONE);
 
         game.getUnitHarvesting().resetHarvestCollision(worker, INSTRUCTION_LIMIT);
 

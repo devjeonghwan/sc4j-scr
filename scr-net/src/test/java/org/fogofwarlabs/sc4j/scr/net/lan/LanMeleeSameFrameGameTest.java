@@ -216,10 +216,10 @@ final class LanMeleeSameFrameGameTest {
                     continue;
                 }
 
-                int identifier = network.sessions[other].getLocalIdentifier();
-                boolean known = network.sessions[index].findPeer(identifier) != null;
+                int id = network.sessions[other].getLocalId();
+                boolean known = network.sessions[index].findPeer(id) != null;
 
-                Assertions.assertTrue(known, "client " + index + " knows player " + identifier);
+                Assertions.assertTrue(known, "client " + index + " knows player " + id);
             }
 
             for (int slot = 0; slot < players; slot++) {
@@ -275,7 +275,7 @@ final class LanMeleeSameFrameGameTest {
                 Assertions.assertNotNull(lobby);
 
                 MeleeGameSetup game = lobby.createGameSetup(mapData, GameSpeed.FASTEST, true);
-                LiveGame live = new LiveGame(game, lobby.getSeed(), network.sessions[index].getLocalIdentifier());
+                LiveGame live = new LiveGame(game, lobby.getSeed(), network.sessions[index].getLocalId());
 
                 live.attachNetwork(new LanTurnTransport(network.sessions[index], network::deliver), TURNS_IN_TRANSIT, false);
 

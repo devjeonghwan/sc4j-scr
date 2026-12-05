@@ -24,8 +24,7 @@ public interface WaitingTransport {
     void setWaitRule(@NotNull WaitRule rule);
 
     /**
-     * @return the seconds the waiting dialog shows by the transport's countdown rule, {@code 0} once the overdue participants may be dropped,
-     *         {@link WaitCountdown#CLOSED} while no dialog shows
+     * @return the seconds the waiting dialog shows by the transport's countdown rule, {@code 0} once the overdue participants may be dropped, {@link WaitCountdown#CLOSED} while no dialog shows
      */
     int getWaitCountdown();
 }

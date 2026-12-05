@@ -407,7 +407,11 @@ public final class UnitTerranConstruction {
                     builder.setStatus(builder.getStatus() & ~UnitStatusFlags.GROUND_UNIT);
                     builder.requireSprite().setElevationLevel(units.getElevationLevel(builder.getUnitId()) + 1);
                     this.game.getOrders().queueReplacingSameOrders(builder, ScrOrderIds.RESET_COLLISION, null, 0, 0, ScrUnitIds.NONE);
-                    this.game.getOrders().queueReplacingSameOrders(builder, units.getReturnToIdleOrder(builder.getUnitId()), null, 0, 0, ScrUnitIds.NONE);
+                    this.game.getOrders().queueReplacingSameOrders(builder,
+                                                                   units.getReturnToIdleOrder(builder.getUnitId()),
+                                                                   null,
+                                                                   0, 0,
+                                                                   ScrUnitIds.NONE);
                     this.game.getEngineGame().getSystem(MovementSystem.KEY).setDestination(builder, targetSprite.getX(), targetSprite.getY());
                     builder.setDirectionTargetX(targetSprite.getX());
                     builder.setDirectionTargetY(targetSprite.getY());

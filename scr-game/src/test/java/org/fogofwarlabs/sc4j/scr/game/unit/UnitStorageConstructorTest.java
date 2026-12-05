@@ -62,7 +62,7 @@ final class UnitStorageConstructorTest {
     private static final int SECONDARY_ORDER_STATE = 199;
     private static final int RETAINED_REFERENCE = 0x76543210;
     /**
-     * The button set of a unit under construction and the order target type identifier {@code None}.
+     * The button set of a unit under construction and the order target type ID {@code None}.
      */
     private static final int CANCEL_CONSTRUCTION_BUTTON_SET = 231;
     private static final int NO_UNIT_TYPE = 228;

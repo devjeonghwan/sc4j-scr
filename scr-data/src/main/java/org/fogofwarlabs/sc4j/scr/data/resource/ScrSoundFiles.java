@@ -48,9 +48,9 @@ public final class ScrSoundFiles {
      * Reads the file of a sound type.
      *
      * @param sounds  the sound types, which give the file name index of a sound
-     * @param soundId the sound type identifier
+     * @param soundId the sound type ID
      * @return the file contents
-     * @throws IOException if the identifier or its file name index is invalid, or the file cannot be read
+     * @throws IOException if the ID or its file name index is invalid, or the file cannot be read
      */
     public byte @NotNull [] read(@NotNull ScrSoundTypeView sounds, int soundId) throws IOException {
         if (soundId < 0 || soundId >= SfxdataDat.SOUND_COUNT) {

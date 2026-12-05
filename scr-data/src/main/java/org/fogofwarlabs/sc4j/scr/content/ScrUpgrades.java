@@ -296,8 +296,8 @@ public final class ScrUpgrades {
         return TYPE_LIST;
     }
 
-    private static @NotNull UpgradeType create(int nativeId, @NotNull String debugName) {
-        UpgradeType type = new UpgradeType(ScrContentIds.of(debugName));
+    private static @NotNull UpgradeType create(int nativeId, @NotNull String displayName) {
+        UpgradeType type = new UpgradeType(ScrContentIds.of(displayName));
 
         TYPES[nativeId] = type;
 

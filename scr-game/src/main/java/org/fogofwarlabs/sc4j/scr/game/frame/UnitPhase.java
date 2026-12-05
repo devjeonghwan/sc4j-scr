@@ -3,13 +3,13 @@ package org.fogofwarlabs.sc4j.scr.game.frame;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
-import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMovementFlags;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUpgradeIds;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitGroupFlags;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTypeFlags;
 import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMotionUtils;
+import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMovementFlags;
 import org.fogofwarlabs.sc4j.scr.game.movement.UnitMovement;
 import org.fogofwarlabs.sc4j.scr.game.order.UnitOrderEligibility;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
@@ -788,7 +788,8 @@ public final class UnitPhase {
         if (moving != walking) {
             subunit.setStatus(moving ? subunit.getStatus() | UnitStatusFlags.TURRET_WALKING : subunit.getStatus() & ~UnitStatusFlags.TURRET_WALKING);
 
-            if ((moving || (unit.getStatus() & UnitStatusFlags.CAN_MOVE) != 0) && (subunit.getMovementFlags() & FlingyMovementFlags.STARTING_ATTACK) == 0) {
+            if ((moving || (unit.getStatus() & UnitStatusFlags.CAN_MOVE) != 0) &&
+                (subunit.getMovementFlags() & FlingyMovementFlags.STARTING_ATTACK) == 0) {
                 this.game.getIscriptExecutor().runSpriteAnimation(sprite,
                                                                   subunit,
                                                                   moving ? IscriptExecutor.ANIMATION_WALKING

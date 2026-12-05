@@ -228,8 +228,8 @@ public final class ScrTechs {
         return TYPE_LIST;
     }
 
-    private static @NotNull TechType create(int nativeId, @NotNull String debugName) {
-        TechType type = new TechType(ScrContentIds.of(debugName));
+    private static @NotNull TechType create(int nativeId, @NotNull String displayName) {
+        TechType type = new TechType(ScrContentIds.of(displayName));
 
         TYPES[nativeId] = type;
 

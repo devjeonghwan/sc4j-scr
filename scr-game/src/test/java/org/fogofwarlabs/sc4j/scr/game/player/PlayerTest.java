@@ -41,6 +41,7 @@ final class PlayerTest {
         return player;
     }
 
+
     @Test
     void is_finished_should_accept_players_who_left_and_dropped_or_defeated_humans_and_computers() {
         Assertions.assertTrue(createPlayer(PlayerTypes.PLAYER_LEFT, Player.VICTORY_STATE_NONE).isFinished());

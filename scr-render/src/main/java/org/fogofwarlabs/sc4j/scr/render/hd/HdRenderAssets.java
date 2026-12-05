@@ -84,9 +84,9 @@ public final class HdRenderAssets {
     private static final int TEAM_COLOR_COUNT = 16;
 
     /**
-     * The largest tile identifier: a tile identifier is a WORD.
+     * The largest tile ID: a tile ID is a WORD.
      */
-    private static final int MAXIMUM_TILE_IDENTIFIER = 0xFFFF;
+    private static final int MAXIMUM_TILE_ID = 0xFFFF;
 
     /**
      * The image file names, which name the image-overlay files of the images.
@@ -227,12 +227,10 @@ public final class HdRenderAssets {
             // The HD frames cover the classic rectangle padded to texture blocks; keep them inside the tile.
             int tileSize = TerrainTileset.TILE_SIZE * quality.getScale();
 
-            creepOffsets[frame * CREEP_OFFSETS_PER_FRAME]     = Math.max(0,
-                                                                         Math.min(classicFrame.getX() * quality.getScale(),
-                                                                                  tileSize - creepEdges.getFrameWidth(frame)));
-            creepOffsets[frame * CREEP_OFFSETS_PER_FRAME + 1] = Math.max(0,
-                                                                         Math.min(classicFrame.getY() * quality.getScale(),
-                                                                                  tileSize - creepEdges.getFrameHeight(frame)));
+            creepOffsets[frame * CREEP_OFFSETS_PER_FRAME]     = Math.max(0, Math.min(classicFrame.getX() * quality.getScale(),
+                                                                                     tileSize - creepEdges.getFrameWidth(frame)));
+            creepOffsets[frame * CREEP_OFFSETS_PER_FRAME + 1] = Math.max(0, Math.min(classicFrame.getY() * quality.getScale(),
+                                                                                     tileSize - creepEdges.getFrameHeight(frame)));
         }
 
         byte[] palette = RenderAssets.copyPaletteEntries(resources.load(ResourceTypes.PALETTE, ScrResourceKeys.ofTilesetPalette(tileset)));
@@ -329,20 +327,20 @@ public final class HdRenderAssets {
     }
 
     /**
-     * Resolves a tile identifier to its VX4 megatile through the tileset CV5 group.
+     * Resolves a tile ID to its VX4 megatile through the tileset CV5 group.
      *
      * @param groups         the tileset CV5 records
-     * @param tileIdentifier the map tile value
+     * @param tileId the map tile value
      * @return the megatile index, or {@code -1} when the CV5 group is outside the tileset
      */
-    private static int findCv5Megatile(byte @NotNull [] groups, int tileIdentifier) {
-        int groupOffset = TerrainTileset.getGroupIndex(tileIdentifier) * TerrainTileset.CV5_RECORD_SIZE;
+    private static int findCv5Megatile(byte @NotNull [] groups, int tileId) {
+        int groupOffset = TerrainTileset.getGroupIndex(tileId) * TerrainTileset.CV5_RECORD_SIZE;
 
-        if (tileIdentifier < 0 || tileIdentifier > MAXIMUM_TILE_IDENTIFIER || groupOffset + TerrainTileset.CV5_RECORD_SIZE > groups.length) {
+        if (tileId < 0 || tileId > MAXIMUM_TILE_ID || groupOffset + TerrainTileset.CV5_RECORD_SIZE > groups.length) {
             return -1;
         }
 
-        return LittleEndianUtils.readUnsigned16(groups, TerrainTileset.getMegatileOffset(tileIdentifier));
+        return LittleEndianUtils.readUnsigned16(groups, TerrainTileset.getMegatileOffset(tileId));
     }
 
     private final @NotNull ScrResourceProvider resources;
@@ -470,7 +468,7 @@ public final class HdRenderAssets {
     }
 
     /**
-     * @param image the image identifier
+     * @param image the image ID
      * @return the lights of the anim that draws the image: the skin's {@code main.lit} for skinned images
      */
     @NotNull AnimLights getLights(int image) {
@@ -490,7 +488,7 @@ public final class HdRenderAssets {
      * Returns the installed Bunker fire overlay offset to subtract from an image position. The frame direction selects an attack-overlay position,
      * mirrored for flipped frames.
      *
-     * @param image   the image identifier
+     * @param image   the image ID
      * @param frame   the image frame
      * @param flipped whether the image is horizontally flipped
      * @return the packed offset to subtract (horizontal in the low {@code 16} bits, vertical in the high {@code 16} bits), or {@code 0}
@@ -507,7 +505,7 @@ public final class HdRenderAssets {
      * Returns the offset of {@link #getAnchoredOverlayOffset(int, int, boolean)} from the game's live overlay tables when given, or from the
      * installed resource otherwise.
      *
-     * @param image    the image identifier
+     * @param image    the image ID
      * @param frame    the image frame
      * @param flipped  whether the image is horizontally flipped
      * @param overlays the game's overlay offsets, or {@code null} for the installed resource
@@ -534,28 +532,28 @@ public final class HdRenderAssets {
     }
 
     /**
-     * Resolves a tile identifier to its VX4 megatile through the tileset CV5 group without the HD megatile range check, as the foliage placement
+     * Resolves a tile ID to its VX4 megatile through the tileset CV5 group without the HD megatile range check, as the foliage placement
      * does.
      *
-     * @param tileIdentifier the map tile value
+     * @param tileId the map tile value
      * @return the megatile index, or {@code -1} when the CV5 group is outside the tileset
      */
-    int getCv5Megatile(int tileIdentifier) {
-        return findCv5Megatile(this.groups, tileIdentifier);
+    int getCv5Megatile(int tileId) {
+        return findCv5Megatile(this.groups, tileId);
     }
 
     /**
-     * Resolves a tile identifier to its VX4 megatile through the tileset CV5 group.
+     * Resolves a tile ID to its VX4 megatile through the tileset CV5 group.
      *
-     * @param tileIdentifier the map tile value
+     * @param tileId the map tile value
      * @return the megatile index
      * @throws IOException if the group or megatile is outside the installed tileset
      */
-    public int getMegatile(int tileIdentifier) throws IOException {
-        int megatile = findCv5Megatile(this.groups, tileIdentifier);
+    public int getMegatile(int tileId) throws IOException {
+        int megatile = findCv5Megatile(this.groups, tileId);
 
         if (megatile < 0) {
-            throw Exceptions.newIOException("Tile group is out of bounds: {0}", tileIdentifier);
+            throw Exceptions.newIOException("Tile group is out of bounds: {0}", tileId);
         }
 
         if (megatile >= this.megatiles.getFrameCount()) {

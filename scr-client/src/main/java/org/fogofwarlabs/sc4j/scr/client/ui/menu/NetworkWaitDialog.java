@@ -97,7 +97,7 @@ public final class NetworkWaitDialog {
      * Runs the press of a dialog control: Drop Players presses the requester's drop ({@link ScrNetworkRequester#dropWaitingPlayers()}); any
      * other control goes to the game plugins in extension order until one consumes it ({@link ScrGamePlugin#onWaitDialogPress}).
      *
-     * @param control   the pressed control's identifier
+     * @param control   the pressed control's ID
      * @param plugins   the game's plugins
      * @param requester the network actions of the local player
      * @return {@code true} if Drop Players or a plugin took the press, {@code false} otherwise

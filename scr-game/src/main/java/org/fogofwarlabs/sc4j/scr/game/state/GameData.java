@@ -49,8 +49,8 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Holds the loaded game data: the DAT tables with their typed tables, the iscript, the string tables and the installed
- * resources the simulation and the presentation read.
+ * Holds the loaded game data: the DAT tables with their typed tables, the iscript, the string tables and the installed resources the simulation
+ * and the presentation read.
  * <p>
  * Loaded once from the CASC storage ({@link #load}) and shared by all simulations. Its DAT tables are what the content of its game definition is
  * imported from ({@link #registerContent}). A game works on its own copy ({@link #createGameCopy(GameContent)}): DAT tables with the installed
@@ -740,7 +740,7 @@ public final class GameData implements AutoCloseable, SnapshotContributor {
 
     /**
      * Returns the iscript as an animation library: one program with a position for every iscript offset ({@link #getIscriptOffsets()}), the 28
-     * animation kinds and one animation set per script identifier.
+     * animation kinds and one animation set per script ID.
      *
      * @return the iscript animation library
      */
@@ -888,10 +888,9 @@ public final class GameData implements AutoCloseable, SnapshotContributor {
     }
 
     /**
-     * Creates a {@link GameData} instance with the DAT memory of one game outside a running game: DAT tables over a new
-     * engine content of the game definition ({@link #getGameDefinition()}), which start with this instance's values and
-     * which EUD, map settings and saved games can write. This instance is not modified. A game creates its own copy over
-     * its engine content ({@link #createGameCopy(GameContent)}).
+     * Creates a {@link GameData} instance with the DAT memory of one game outside a running game: DAT tables over a new engine content of the
+     * game definition ({@link #getGameDefinition()}), which start with this instance's values and which EUD, map settings and saved games can
+     * write. This instance is not modified. A game creates its own copy over its engine content ({@link #createGameCopy(GameContent)}).
      *
      * @return the created {@link GameData} instance
      */
@@ -900,10 +899,10 @@ public final class GameData implements AutoCloseable, SnapshotContributor {
     }
 
     /**
-     * Creates a {@link GameData} instance with the DAT memory of one game: DAT tables over the game's engine content, which
-     * start with this instance's values. A copy of the installed data takes them from the content, whose definition holds the installed values;
-     * a copy of a game copy writes that game's values into the content. Storage, scripts, images and resource caches are shared with this
-     * instance, and this instance is not modified. Only the instance created by {@link #load(CascStorage)} owns the storage and may be closed.
+     * Creates a {@link GameData} instance with the DAT memory of one game: DAT tables over the game's engine content, which start with this
+     * instance's values. A copy of the installed data takes them from the content, whose definition holds the installed values; a copy of a game
+     * copy writes that game's values into the content. Storage, scripts, images and resource caches are shared with this instance, and this
+     * instance is not modified. Only the instance created by {@link #load(CascStorage)} owns the storage and may be closed.
      *
      * @param content the engine content of the game, created from {@link #getGameDefinition()}
      * @return the created {@link GameData} instance

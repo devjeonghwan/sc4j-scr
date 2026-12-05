@@ -107,7 +107,7 @@ public final class UnitMovement {
                                                        BYTE_MASK;
 
     /**
-     * Owns prospective motion (the engine {@link FlingyMotionStep} of the flingy algorithm), previous positions and reusable avoidance state.
+     * Owns prospective motion (the {@link FlingyMotionStep} of the flingy motion), previous positions and reusable avoidance state.
      * Coordinates are signed WORD pixels; exact positions and speed use signed fixed-point values with eight fraction bits.
      */
     public static final class Context implements FlingyMotionStep {

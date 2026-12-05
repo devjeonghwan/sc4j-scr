@@ -18,14 +18,13 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Holds the classic trigger lists of Remastered's EUD emulation: the eight list heads and one trigger node region per
- * running trigger, which the trigger loop walks instead of its own lists while the map's triggers use EUD operands.
+ * Holds the classic trigger lists of Remastered's EUD emulation: the eight list heads and one trigger node region per running trigger, which the
+ * trigger loop walks instead of its own lists while the map's triggers use EUD operands.
  * <p>
- * A head is a Storm list link of three DWORDs in the region's own storage: unused, the last node's link address and the
- * first node's link address; an empty list holds its own link address ({@code base + 4}) as the last link and its
- * inverse as the first. At map load every running trigger of every player gets a node region appended to its player's
- * list: the previous link (the head's link address for the first node), the next link (the inverse of the head's link
- * address for the last node, which ends the walk as a value that is not positive) and the node's trigger record
+ * A head is a Storm list link of three DWORDs in the region's own storage: unused, the last node's link address and the first node's link address;
+ * an empty list holds its own link address ({@code base + 4}) as the last link and its inverse as the first. At map load every running trigger of
+ * every player gets a node region appended to its player's list: the previous link (the head's link address for the first node), the next link
+ * (the inverse of the head's link address for the last node, which ends the walk as a value that is not positive) and the node's trigger record
  * ({@link ScrRunningTrigger#readByte}).
  * <p>
  * The state snapshot holds the heads, the allocation past the nodes and, for every node, its base, the position of its running trigger, the

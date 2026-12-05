@@ -20,7 +20,7 @@ import java.util.List;
  * Defines the C runtime random state payload and its sampling through the fiber local storage of the target threads.
  */
 public final class RuntimeRandomSampleDefinition extends SampleDefinition<RuntimeRandomSample> {
-    private static final int SAMPLE_IDENTIFIER = 16;
+    private static final int SAMPLE_ID = 16;
     private static final int MAXIMUM_THREAD_COUNT = 4096;
 
     private static final int MAXIMUM_UNSIGNED_SHORT = 0xFFFF;
@@ -283,7 +283,7 @@ public final class RuntimeRandomSampleDefinition extends SampleDefinition<Runtim
      * Creates a {@link RuntimeRandomSampleDefinition} instance.
      */
     public RuntimeRandomSampleDefinition() {
-        super(SAMPLE_IDENTIFIER, "runtime-random", RuntimeRandomSample.class, Integer.BYTES + MAXIMUM_THREAD_COUNT * ROW_BYTES);
+        super(SAMPLE_ID, "runtime-random", RuntimeRandomSample.class, Integer.BYTES + MAXIMUM_THREAD_COUNT * ROW_BYTES);
     }
 
 

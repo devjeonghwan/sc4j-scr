@@ -338,10 +338,10 @@ final class NativeCommandTable {
 
         ScrCommandType.RequestAction<ReplayTargetCommand> order = (game, request, command) ->
                 game.getUnitCommands().order(request,
-                                             command.getOrderIdentifier(),
+                                             command.getOrderId(),
                                              command.getX(), command.getY(),
                                              game.getUnitSystem().requireUnitPool().resolveHandle((int) command.getTargetHandle()),
-                                             command.getUnitTypeIdentifier(),
+                                             command.getUnitTypeId(),
                                              command.getQueueFlags() != 0,
                                              this.instructionLimit);
 
@@ -349,7 +349,7 @@ final class NativeCommandTable {
                 game.getUnitCommands().rightClick(commandPlayer,
                                                   command.getX(), command.getY(),
                                                   game.getUnitSystem().requireUnitPool().resolveHandle((int) command.getTargetHandle()),
-                                                  command.getUnitTypeIdentifier(),
+                                                  command.getUnitTypeId(),
                                                   command.getQueueFlags() != 0,
                                                   this.instructionLimit);
 

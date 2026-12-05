@@ -277,8 +277,7 @@ public final class MapStringSection {
      * does, so readers that keep what they derived from the bytes ({@link #findChangeSince}) see the change.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the snapshot ends early, holds a section of another size, more strings than the string indices allow or a string
-     *                     longer than a registered string can be
+     * @throws IOException if the snapshot ends early, holds a section of another size, more strings than the string indices allow or a string longer than a registered string can be
      */
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
         byte[] restored = new byte[this.bytes.length];

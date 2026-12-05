@@ -76,7 +76,7 @@ public final class ListBox extends ScrControl {
     private static final int DRAG_EXTRA = 3;
     private static final int TICK_MILLISECONDS = 100;
     /**
-     * The list scroll-repeat timer identifier.
+     * The list scroll-repeat timer ID.
      */
     private static final int REPEAT_TIMER = 0xC;
 

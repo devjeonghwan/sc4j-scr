@@ -52,6 +52,7 @@ final class ClassicAddressSpaceTest {
     private static final int ATTACK_ALERT_MARK = 100;
     private static final int FULL_ALERT_MARK = 255;
     private static final int IGNORED_WRITE_SAMPLE = 7;
+
     /**
      * The Terran console area table, a type-7 record region, and its size.
      */

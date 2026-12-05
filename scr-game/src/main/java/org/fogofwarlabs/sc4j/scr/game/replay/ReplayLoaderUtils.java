@@ -231,8 +231,9 @@ public final class ReplayLoaderUtils {
      * @param mapFile        the embedded map with retained section order
      * @throws UnsupportedOperationException if the game has no sight coverage
      */
-    public static void finishReplayWorld(@NotNull Game game, @NotNull ReplayInitialization initialization, @NotNull ReplayFile replay,
-                                         @NotNull ChkFile mapFile) {
+    public static void finishReplayWorld(@NotNull Game game,
+                                         @NotNull ReplayInitialization initialization,
+                                         @NotNull ReplayFile replay, @NotNull ChkFile mapFile) {
         ReplaySettings settings = replay.getHeader().getSettings();
         PlayerRelations relations = createPlayerRelations(replay.getHeader(), mapFile);
 
@@ -483,11 +484,11 @@ public final class ReplayLoaderUtils {
      * Creates the terrain of a map file with its borders and overlay tiles initialized.
      */
     private static @NotNull GameMap createMap(@NotNull ChkFile mapFile, @NotNull TerrainTileset terrain) {
-        int[] tileIdentifiers = mapFile.getTileIds(terrain.getGroupCount());
+        int[] tileIds = mapFile.getTileIds(terrain.getGroupCount());
         GameMap map = new GameMap(mapFile.getWidth(), mapFile.getHeight(),
                                   mapFile.getTileset(),
-                                  tileIdentifiers,
-                                  terrain.expandTileFlags(tileIdentifiers));
+                                  tileIds,
+                                  terrain.expandTileFlags(tileIds));
 
         map.initializeTerrainBorders();
         map.initializeOverlayTiles();

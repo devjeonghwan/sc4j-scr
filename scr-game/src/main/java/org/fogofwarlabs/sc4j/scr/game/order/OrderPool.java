@@ -59,7 +59,7 @@ public final class OrderPool {
      */
     private static final int RECORD_NEXT = 0x04;
     /**
-     * The offset of the order identifier BYTE in a saved order record.
+     * The offset of the order ID BYTE in a saved order record.
      */
     private static final int RECORD_ORDER = 0x08;
     /**
@@ -90,7 +90,7 @@ public final class OrderPool {
     private static final double NEARLY_FULL_RESERVE_FRACTION = 0.1;
 
     /**
-     * The mask of an unsigned BYTE: the stored order identifier and the highlighted order count.
+     * The mask of an unsigned BYTE: the stored order ID and the highlighted order count.
      */
     private static final int BYTE_MASK = 0xFF;
     /**
@@ -171,7 +171,7 @@ public final class OrderPool {
         }
 
         /**
-         * @return the unsigned BYTE order identifier
+         * @return the unsigned BYTE order ID
          */
         public int getOrderId() {
             return this.orderId;
@@ -289,7 +289,7 @@ public final class OrderPool {
         /**
          * Sets the native order BYTE and the order type of the entry ({@code null} outside {@code orders.dat}).
          *
-         * @param orderId the order identifier, truncated to a BYTE
+         * @param orderId the order ID, truncated to a BYTE
          */
         private void setOrderId(int orderId) {
             this.orderId = orderId & BYTE_MASK;
@@ -329,7 +329,9 @@ public final class OrderPool {
         }
 
         /**
-         * Reads this part of the simulation state back, replacing the current values; the order type follows the order BYTE.
+         * Reads this part of the simulation state back, replacing the current values.
+         * <p>
+         * Reads the order BYTE, the target unit type and the target point; the order type follows the order BYTE.
          *
          * @param reader the reader of the snapshot
          * @throws IOException if the snapshot ends early
@@ -387,7 +389,7 @@ public final class OrderPool {
     private int nativeCapacity;
 
     /**
-     * Creates a {@link OrderPool} instance outside an engine game, over a pool of its own, with zeroed orders, all free: each order after the first
+     * Creates an {@link OrderPool} instance outside an engine game, over a pool of its own, with zeroed orders, all free: each order after the first
      * is inserted after the free-list head, so the free list runs {@code 0, capacity - 1, ..., 1}.
      *
      * @param capacity the order limit, positive
@@ -401,7 +403,7 @@ public final class OrderPool {
     }
 
     /**
-     * Creates a {@link OrderPool} instance for an engine order pool that does not exist yet: the pool's factory ({@link #createFactory()}) and slot
+     * Creates an {@link OrderPool} instance for an engine order pool that does not exist yet: the pool's factory ({@link #createFactory()}) and slot
      * policy ({@link #getSlotPolicy()}) create its slots, then the pool is bound to its allocator ({@link #bind}).
      */
     OrderPool() {
@@ -515,7 +517,7 @@ public final class OrderPool {
      * Allocates the free-list head ({@link OrderSlotPolicy#unlink}) and copies the target fields of the order into it, masked to their stored
      * widths.
      *
-     * @param orderId    the BYTE order identifier
+     * @param orderId    the BYTE order ID
      * @param unitType   the WORD target unit type
      * @param positionX  the WORD target X coordinate
      * @param positionY  the WORD target Y coordinate

@@ -374,8 +374,8 @@ public final class ReplayPlayback {
     }
 
     /**
-     * Tests whether the seek bar sends its Replay Seek command: no seek is pending and the clamped replay target is more
-     * than one recorded-speed second away. The command's run requests the seek ({@link #requestSeek}).
+     * Tests whether the seek bar sends its Replay Seek command: no seek is pending and the clamped replay target is more than one recorded-speed
+     * second away. The command's run requests the seek ({@link #requestSeek}).
      *
      * @param targetFrame    the requested frame
      * @param completedFrame the currently completed frame

@@ -18,16 +18,19 @@ import java.util.Set;
 final class WebScrollBarTest {
     private static final int PANEL = 1;
     private static final int SCROLL = 2;
+
     private static final int PANEL_LEFT = 10;
     private static final int PANEL_TOP = 20;
     private static final int PANEL_WIDTH = 200;
     private static final int PANEL_HEIGHT = 100;
     private static final int DIALOG_SIZE = 300;
+
     private static final float CONTENT = 400;
     private static final float VIEW = 100;
 
     private static @NotNull ControlDefinition createPanel() {
-        return ScrDialogControlUtils.createControl(ScrControlKinds.of(ScrControlType.RECT), PANEL, PANEL_LEFT, PANEL_TOP, PANEL_WIDTH, PANEL_HEIGHT,
+        return ScrDialogControlUtils.createControl(ScrControlKinds.of(ScrControlType.RECT), PANEL,
+                                                   PANEL_LEFT, PANEL_TOP, PANEL_WIDTH, PANEL_HEIGHT,
                                                    Set.of("WS_VISIBLE"), "", List.of());
     }
 

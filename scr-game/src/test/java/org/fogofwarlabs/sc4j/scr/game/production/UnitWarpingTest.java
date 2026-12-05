@@ -256,7 +256,7 @@ final class UnitWarpingTest {
         Assertions.assertEquals(WARP_TEXTURE_MODIFIER, textureImage.getModifier());
         Assertions.assertNotNull(gameData);
 
-        Assertions.assertEquals(gameData.getImages().get("Iscript", textureImage.getImageTypeId()), textureImage.getScriptIdentifier());
+        Assertions.assertEquals(gameData.getImages().get("Iscript", textureImage.getImageTypeId()), textureImage.getScriptId());
 
         building.setOrderSignal(building.getOrderSignal() | WARP_SIGNAL);
 

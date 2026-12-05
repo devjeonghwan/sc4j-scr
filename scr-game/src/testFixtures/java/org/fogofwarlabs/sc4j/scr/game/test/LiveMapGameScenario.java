@@ -159,12 +159,12 @@ public final class LiveMapGameScenario {
             /**
              * Resolves a localized numbered text.
              *
-             * @param textIdentifier the 1-based {@code stat_txt} id
+             * @param textId the 1-based {@code stat_txt} id
              * @return the localized text bytes, or {@code null} when the id is unknown
              */
             @Override
-            public byte @Nullable [] resolveNumberedText(int textIdentifier) {
-                return textIdentifier >= 1 && textIdentifier <= numbered.size() ? numbered.get(textIdentifier - 1) : null;
+            public byte @Nullable [] resolveNumberedText(int textId) {
+                return textId >= 1 && textId <= numbered.size() ? numbered.get(textId - 1) : null;
             }
         });
     }

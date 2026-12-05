@@ -175,9 +175,7 @@ final class IscriptGasOverlayTest {
 
         for (int resources : new int[]{DEPLETED_RESOURCES, REMAINING_RESOURCES}) {
             for (boolean flipped : new boolean[]{false, true}) {
-                Game game = Game.create(gameData,
-                                        new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]),
-                                        RANDOM_SEED);
+                Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, TILESET, new int[MAP_TILE_COUNT]), RANDOM_SEED);
 
                 game.getSpriteSystem().initializeImagePool(IMAGE_POOL_CAPACITY);
 

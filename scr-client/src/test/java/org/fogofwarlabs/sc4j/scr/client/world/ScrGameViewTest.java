@@ -38,14 +38,15 @@ import java.util.function.IntUnaryOperator;
 
 /**
  * Tests the SC:R game view against the SC:R game it shows: in a replay the active units with their owners, sprite positions, bounds and hit
- * points, unit search, visibility, minerals and gas, the local player the console sets and the tile identifiers of its terrain; in a melee game
- * the placement rules against the placement preview; and the site grid of the placement rules and the tile identifiers of a replay that is not
+ * points, unit search, visibility, minerals and gas, the local player the console sets and the tile IDs of its terrain; in a melee game
+ * the placement rules against the placement preview; and the site grid of the placement rules and the tile IDs of a replay that is not
  * started yet.
  */
 @RequiresInstallation
 final class ScrGameViewTest {
     private static final int FRAME = 6000;
     private static final int PLAYER = 0;
+
     private static final int BLUE_COLOR_INDEX = 1;
     private static final int BLUE = 0x0C48CC;
 
@@ -55,6 +56,7 @@ final class ScrGameViewTest {
     private static final @NotNull String MAP = "(2)Bottleneck.scm";
     private static final int START_SLOT = 0;
     private static final int FRAMES = 2;
+
     private static final int CENTER_DIVISOR = 2;
     /**
      * The distance of the preview's pointer from the corner of the footprint's first tile.
@@ -83,7 +85,7 @@ final class ScrGameViewTest {
     }
 
     /**
-     * Reads every tile identifier of a game's map through the tile reader of its view and checks it against the map.
+     * Reads every tile ID of a game's map through the tile reader of its view and checks it against the map.
      *
      * @param game the game
      * @param view the view of the game
@@ -94,7 +96,7 @@ final class ScrGameViewTest {
         int[] actual = new int[expected.length];
 
         for (int tile = 0; tile < expected.length; tile++) {
-            expected[tile] = game.getMap().getTileIdentifier(tile);
+            expected[tile] = game.getMap().getTileId(tile);
             actual[tile]   = reader.applyAsInt(tile);
         }
 
@@ -150,7 +152,9 @@ final class ScrGameViewTest {
 
             Assertions.assertTrue(view.shows(game));
             Assertions.assertNull(view.getLocalPlayer());
+
             view.setLocalPlayerIndex(PLAYER);
+
             Assertions.assertSame(owner, view.getLocalPlayer());
             Assertions.assertEquals(game.getCurrentFrame(), view.getGameTime());
             Assertions.assertEquals(game.getEngineGame().getPlayerCount(), view.getPlayers().size());
@@ -171,6 +175,7 @@ final class ScrGameViewTest {
             List<org.fogofwarlabs.sc4j.engine.entity.Unit> found = new ArrayList<>();
 
             view.findUnits(workerView.getX(), workerView.getY(), workerView.getX(), workerView.getY(), found);
+
             Assertions.assertTrue(found.contains(worker));
             Assertions.assertNotNull(view.findUnitAt(workerView.getX(), workerView.getY()));
             Assertions.assertTrue(view.isVisible(owner, workerView.getX(), workerView.getY()));
@@ -183,7 +188,9 @@ final class ScrGameViewTest {
             org.fogofwarlabs.sc4j.scr.game.player.Player slot = game.getPlayerTable().getPlayer(PLAYER);
 
             Assertions.assertNotNull(slot);
+
             slot.setColor(BLUE_COLOR_INDEX);
+
             Assertions.assertEquals(BLUE, view.getPlayerView(owner).getColor(), "the colour chosen for the game");
             Assertions.assertEquals(BLUE_COLOR_INDEX, view.getPlayerView(owner).getColorIndex());
         }

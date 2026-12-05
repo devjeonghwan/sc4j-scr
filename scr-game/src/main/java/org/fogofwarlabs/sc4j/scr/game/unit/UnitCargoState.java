@@ -17,7 +17,8 @@ public final class UnitCargoState {
     /**
      * The extension bits WORD of the loaded unit handles, two bits per slot ({@link Unit#getLoadedUnitHandleExtensionBits()}).
      */
-    public static final @NotNull ColumnKey<IntColumn> LOADED_HANDLE_EXTENSION_BITS_COLUMN = ColumnKey.ofInt("loadedHandleExtensionBits", 0, ColumnReset.KEEP);
+    public static final @NotNull ColumnKey<IntColumn> LOADED_HANDLE_EXTENSION_BITS_COLUMN = ColumnKey.ofInt("loadedHandleExtensionBits", 0,
+                                                                                                            ColumnReset.KEEP);
     /**
      * The carrying flags BYTE of a worker ({@link Unit#getCarryingFlags()}).
      */
@@ -25,7 +26,8 @@ public final class UnitCargoState {
     /**
      * The base handle WORDs of the loaded unit slots, {@link Unit#LOADED_UNIT_SLOTS} values per unit ({@link Unit#getLoadedUnitHandle(int)}).
      */
-    public static final @NotNull ColumnKey<IntColumn> LOADED_HANDLES_COLUMN = ColumnKey.ofInts("loadedHandles", Unit.LOADED_UNIT_SLOTS, 0, ColumnReset.KEEP);
+    public static final @NotNull ColumnKey<IntColumn> LOADED_HANDLES_COLUMN = ColumnKey.ofInts("loadedHandles", Unit.LOADED_UNIT_SLOTS, 0,
+                                                                                               ColumnReset.KEEP);
     /**
      * The unit pool columns of the cargo, in the order the SC:R unit hash mixes them ({@link Unit#computeStateHash(long)}).
      */

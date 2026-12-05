@@ -80,6 +80,15 @@ final class TerminatedStringUtilsTest {
     }
 
     @Test
+    void get_text_length_should_count_from_an_offset_to_the_first_terminator_after_it() {
+        byte[] records = {'a', 'b', 'c', 'd', 'e', 0, 'f'};
+
+        Assertions.assertEquals(3, TerminatedStringUtils.getTextLength(records, 2));
+        Assertions.assertEquals(0, TerminatedStringUtils.getTextLength(records, 5));
+        Assertions.assertEquals(1, TerminatedStringUtils.getTextLength(records, 6));
+    }
+
+    @Test
     void cut_text_should_keep_the_first_bytes_of_a_character_split_at_the_buffer_end() {
         byte[] mixed = TerminatedStringUtils.cutText("a" + HANGUL.repeat(SAVED_GAME_SIZE / HANGUL_BYTES), SAVED_GAME_SIZE);
         byte[] single = TerminatedStringUtils.cutText("x".repeat(SAVED_GAME_SIZE - 2) + HANGUL, SAVED_GAME_SIZE);
@@ -154,15 +163,6 @@ final class TerminatedStringUtilsTest {
         // A text ending in bytes that start no character is cut by its bytes only.
         Assertions.assertArrayEquals(Arrays.copyOf(invalid, SHORT_SIZE - 1), TerminatedStringUtils.cutWholeCharacters(invalid, SHORT_SIZE));
         Assertions.assertArrayEquals(new byte[0], TerminatedStringUtils.cutWholeCharacters(invalid, 1));
-    }
-
-    @Test
-    void get_text_length_should_count_from_an_offset_to_the_first_terminator_after_it() {
-        byte[] records = {'a', 'b', 'c', 'd', 'e', 0, 'f'};
-
-        Assertions.assertEquals(3, TerminatedStringUtils.getTextLength(records, 2));
-        Assertions.assertEquals(0, TerminatedStringUtils.getTextLength(records, 5));
-        Assertions.assertEquals(1, TerminatedStringUtils.getTextLength(records, 6));
     }
 
     @Test

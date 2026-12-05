@@ -303,7 +303,8 @@ public final class CreateGameScreen extends FileBrowserScreen {
         return getSearchTop(pageHeight) - SEARCH_GAP - LIST_FRAME_TOP;
     }
 
-    private static @NotNull ControlDefinition createPageControl(@NotNull ScrControlType type, int id, int left, int top, int width, int height,
+    private static @NotNull ControlDefinition createPageControl(@NotNull ScrControlType type, int id,
+                                                                int left, int top, int width, int height,
                                                                 @NotNull String @NotNull ... flags) {
         Set<String> names = new HashSet<>(Set.of(flags));
 
@@ -319,9 +320,8 @@ public final class CreateGameScreen extends FileBrowserScreen {
         int[][] labels = {{NAME_LABEL, NAME_TOP, FIELD_HEIGHT}, {PRIVACY_LABEL, PRIVACY_TOP, RADIO_HEIGHT},
                           {PASSWORD_LABEL, PASSWORD_TOP, FIELD_HEIGHT}, {MAP_LABEL, MAP_TOP, CHOICE_BAR_HEIGHT},
                           {TYPE_LABEL, TYPE_TOP, CHOICE_BAR_HEIGHT}, {SUBTYPE_LABEL, SUBTYPE_TOP, CHOICE_BAR_HEIGHT},
-                          {SPEED_ROW_LABEL, SPEED_TOP, SPEED_ROW_HEIGHT},
-                          {TURN_RATE_ROW_LABEL, TURN_RATE_TOP, SPEED_ROW_HEIGHT}, {HOTKEYS_LABEL, HOTKEYS_TOP, RADIO_HEIGHT},
-                          {LIMITS_LABEL, LIMITS_TOP, RADIO_HEIGHT}};
+                          {SPEED_ROW_LABEL, SPEED_TOP, SPEED_ROW_HEIGHT}, {TURN_RATE_ROW_LABEL, TURN_RATE_TOP, SPEED_ROW_HEIGHT},
+                          {HOTKEYS_LABEL, HOTKEYS_TOP, RADIO_HEIGHT}, {LIMITS_LABEL, LIMITS_TOP, RADIO_HEIGHT}};
 
         for (int[] label : labels) {
             controls.add(createPageControl(ScrControlType.LTEXT, label[0], formLeft + LABEL_LEFT, formTop + label[1], LABEL_WIDTH, label[2],
@@ -368,8 +368,9 @@ public final class CreateGameScreen extends FileBrowserScreen {
      * @return a copy of a control with another id at another top
      */
     private static @NotNull ControlDefinition moveControl(@NotNull ControlDefinition control, int id, int top) {
-        return ScrDialogControlUtils.createControl(control.getKind(), id, control.getX(), top, control.getWidth(),
-                                                   control.getHeight(), ScrDialogControlUtils.getFlags(control),
+        return ScrDialogControlUtils.createControl(control.getKind(), id,
+                                                   control.getX(), top, control.getWidth(), control.getHeight(),
+                                                   ScrDialogControlUtils.getFlags(control),
                                                    ScrDialogControlUtils.getContent(control), ScrDialogControlUtils.getModTextKey(control),
                                                    control.getChildren());
     }
@@ -1481,7 +1482,8 @@ public final class CreateGameScreen extends FileBrowserScreen {
      * @param control the control
      * @param left    its left edge in interface pixels
      * @param top     its top edge in interface pixels
-     * @throws IOException if an image cannot be read
+     * @throws IOException           if an image cannot be read
+     * @throws IllegalStateException if the screen is not open
      */
     @Override
     protected void drawControl(@NotNull GlueCanvas canvas, @NotNull ControlDefinition control, float left, float top) throws IOException {

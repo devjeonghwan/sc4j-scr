@@ -561,7 +561,7 @@ final class LanEudSessionMapsTest {
 
         Assertions.assertTrue(ready, "the ready room ended");
 
-        LiveGame live = new LiveGame(lobby.createGameSetup(mapData, GameSpeed.FASTEST, true), lobby.getSeed(), session.getLocalIdentifier());
+        LiveGame live = new LiveGame(lobby.createGameSetup(mapData, GameSpeed.FASTEST, true), lobby.getSeed(), session.getLocalId());
 
         live.attachNetwork(new LanTurnTransport(session, deliver), TURNS_IN_TRANSIT, false);
 
@@ -662,12 +662,12 @@ final class LanEudSessionMapsTest {
             /**
              * Resolves a localized numbered text.
              *
-             * @param textIdentifier the 1-based {@code stat_txt} id
+             * @param textId the 1-based {@code stat_txt} id
              * @return the localized text bytes, or {@code null} when the id is unknown
              */
             @Override
-            public byte @Nullable [] resolveNumberedText(int textIdentifier) {
-                return textIdentifier >= 1 && textIdentifier <= numbered.size() ? numbered.get(textIdentifier - 1) : null;
+            public byte @Nullable [] resolveNumberedText(int textId) {
+                return textId >= 1 && textId <= numbered.size() ? numbered.get(textId - 1) : null;
             }
         });
     }

@@ -45,7 +45,7 @@ final class HdSceneRendererTest {
      */
     private static final int HD_FRAME_SCALE = 4;
     /**
-     * The Jungle tileset and a tile identifier of it (CV5 group {@code 2}, megatile {@code 0}).
+     * The Jungle tileset and a tile ID of it (CV5 group {@code 2}, megatile {@code 0}).
      */
     private static final int JUNGLE_TILESET = 4;
     private static final int TILE = 0x20;
@@ -97,8 +97,8 @@ final class HdSceneRendererTest {
             TblFile names = TblFile.parse(storage.readFile("arr/images.tbl"));
             int checked = 0;
 
-            for (int imageIdentifier = 0; imageIdentifier < ImagesDat.IMAGE_COUNT; imageIdentifier++) {
-                String path = String.format("anim/main_%03d.anim", imageIdentifier);
+            for (int imageId = 0; imageId < ImagesDat.IMAGE_COUNT; imageId++) {
+                String path = String.format("anim/main_%03d.anim", imageId);
 
                 if (!storage.hasFile(path)) {
                     continue;
@@ -111,7 +111,7 @@ final class HdSceneRendererTest {
                 }
 
                 GrpFile spriteFile = GrpFile.parse(
-                        storage.readFile("unit/" + names.getString(images.get(ImagesDat.GRAPHICS_FILE, imageIdentifier) - 1).replace('\\', '/'))
+                        storage.readFile("unit/" + names.getString(images.get(ImagesDat.GRAPHICS_FILE, imageId) - 1).replace('\\', '/'))
                 );
 
                 for (int frame = 0; frame < entry.getFrameCount(); frame++) {
@@ -121,7 +121,7 @@ final class HdSceneRendererTest {
 
                     // A frame without the flag is the SD frame scaled by 4, stored with the GRP offset: The renderer draws it from the
                     // image's classic map position.
-                    String label = "image " + imageIdentifier + " frame " + frame;
+                    String label = "image " + imageId + " frame " + frame;
 
                     Assertions.assertEquals(spriteFile.getFrameXOffset(frame), entry.getFrameXOffset(frame), label);
                     Assertions.assertEquals(spriteFile.getFrameYOffset(frame), entry.getFrameYOffset(frame), label);
@@ -154,23 +154,17 @@ final class HdSceneRendererTest {
                 try {
                     Assertions.assertThrows(IOException.class,
                                             () -> drawScene(world, scene,
-                                                            renderer -> renderer.drawImage(ZEALOT,
+                                                            renderer -> renderer.drawImage(ZEALOT, 0,
+                                                                                           SceneRenderer.DRAW_FUNCTION_SELECTION_CIRCLE, 0,
                                                                                            0,
-                                                                                           SceneRenderer.DRAW_FUNCTION_SELECTION_CIRCLE,
-                                                                                           0,
-                                                                                           0,
-                                                                                           SPRITE_X,
-                                                                                           SPRITE_Y,
+                                                                                           SPRITE_X, SPRITE_Y,
                                                                                            false)));
                     Assertions.assertThrows(IOException.class,
                                             () -> drawScene(world, scene,
-                                                            renderer -> renderer.drawImage(ZEALOT,
-                                                                                           MISSING_FRAME,
-                                                                                           SceneRenderer.DRAW_FUNCTION_NORMAL,
+                                                            renderer -> renderer.drawImage(ZEALOT, MISSING_FRAME,
+                                                                                           SceneRenderer.DRAW_FUNCTION_NORMAL, 0,
                                                                                            0,
-                                                                                           0,
-                                                                                           SPRITE_X,
-                                                                                           SPRITE_Y,
+                                                                                           SPRITE_X, SPRITE_Y,
                                                                                            false)));
                 } finally {
                     scene.close();
@@ -198,6 +192,7 @@ final class HdSceneRendererTest {
                 try {
                     scene.setStreaming(true);
                     scene.startPreload(index -> TILE);
+
                     Assertions.assertTrue(scene.isPreloading());
 
                     float progress = 0;
@@ -206,6 +201,7 @@ final class HdSceneRendererTest {
                         float next = scene.continuePreload(PRELOAD_BUDGET_NANOSECONDS);
 
                         Assertions.assertTrue(next >= progress, "the progress never goes back");
+
                         progress = next;
                     }
 

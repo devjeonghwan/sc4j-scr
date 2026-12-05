@@ -16,12 +16,11 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Retains one entry of the computer unit-record pools that a unit references: a guard, worker, building or military
- * record.
+ * Retains one entry of the computer unit-record pools that a unit references: a guard, worker, building or military record.
  * <p>
- * Every kind has a pool of {@code 1000} records linked as intrusive lists; the free and the active list of a pool share the
- * record's links. The kind distinguishes the records behind the shared unit reference: a unit holds the kind and the pool index of its record in
- * a unit pool column ({@link #UNIT_COLUMN}), resolved through the record pools of its game ({@link ComputerUnitRecordPools}).
+ * Every kind has a pool of {@code 1000} records linked as intrusive lists; the free and the active list of a pool share the record's links.
+ * The kind distinguishes the records behind the shared unit reference: a unit holds the kind and the pool index of its record in a unit pool
+ * column ({@link #UNIT_COLUMN}), resolved through the record pools of its game ({@link ComputerUnitRecordPools}).
  */
 public final class ComputerUnitRecord {
     /**

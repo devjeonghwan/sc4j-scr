@@ -56,8 +56,9 @@ final class DialogLayoutTest {
      */
     private static final float WIDE_INTERFACE = 854;
 
-    private static @NotNull ControlDefinition createButton(int identifier, int left) {
-        return ScrDialogControlUtils.createControl(ScrControlKinds.of(ScrControlType.PUSHBUTTON), identifier, left, CONTROL_TOP, CONTROL_SIZE, CONTROL_SIZE,
+    private static @NotNull ControlDefinition createButton(int id, int left) {
+        return ScrDialogControlUtils.createControl(ScrControlKinds.of(ScrControlType.PUSHBUTTON), id,
+                                                   left, CONTROL_TOP, CONTROL_SIZE, CONTROL_SIZE,
                                                    Set.of("WS_VISIBLE"), "", List.of());
     }
 
@@ -67,11 +68,16 @@ final class DialogLayoutTest {
     }
 
     private static @NotNull DialogLayout createMinimap() {
-        ControlDefinition area = ScrDialogControlUtils.createControl(ScrControlKinds.of(ScrControlType.RECT), ScrConsolePlacement.MINIMAP_AREA_CONTROL, AREA_LEFT, AREA_TOP,
-                                                                     ScrConsolePlacement.MINIMAP_SIZE, ScrConsolePlacement.MINIMAP_SIZE, Set.of(), "",
-                                                                     List.of());
-        ControlDefinition terrain = ScrDialogControlUtils.createControl(ScrControlKinds.of(ScrControlType.PUSHBUTTON), TERRAIN_BUTTON, TERRAIN_LEFT, TERRAIN_TOP,
-                                                                        TERRAIN_WIDTH, TERRAIN_HEIGHT, Set.of("WS_VISIBLE"), "", List.of());
+        ControlDefinition area = ScrDialogControlUtils.createControl(
+                ScrControlKinds.of(ScrControlType.RECT), ScrConsolePlacement.MINIMAP_AREA_CONTROL,
+                AREA_LEFT, AREA_TOP, ScrConsolePlacement.MINIMAP_SIZE, ScrConsolePlacement.MINIMAP_SIZE,
+                Set.of(), "", List.of()
+        );
+        ControlDefinition terrain = ScrDialogControlUtils.createControl(
+                ScrControlKinds.of(ScrControlType.PUSHBUTTON), TERRAIN_BUTTON,
+                TERRAIN_LEFT, TERRAIN_TOP, TERRAIN_WIDTH, TERRAIN_HEIGHT,
+                Set.of("WS_VISIBLE"), "", List.of()
+        );
 
         return DialogLayout.of(new DialogDefinition("minimap", 0, MINIMAP_TOP, MINIMAP_WIDTH, MINIMAP_HEIGHT, List.of(area, terrain)));
     }
@@ -79,7 +85,7 @@ final class DialogLayoutTest {
     @Test
     void a_placed_control_lies_at_its_place_and_the_others_move_with_the_dialog() {
         DialogLayout placed = createLayout().createPlacedLayout(MOVED_LEFT, MOVED_TOP,
-                                                                identifier -> identifier == FIRST ? new int[]{PLACED_FIRST_LEFT, PLACED_FIRST_TOP}
+                                                                id -> id == FIRST ? new int[]{PLACED_FIRST_LEFT, PLACED_FIRST_TOP}
                                                                                                   : null);
 
         Assertions.assertEquals(MOVED_LEFT, placed.getX());
@@ -95,7 +101,7 @@ final class DialogLayoutTest {
     @Test
     void the_runtime_state_of_a_placed_dialog_hits_the_controls_at_their_places() {
         DialogLayout placed = createLayout().createPlacedLayout(MOVED_LEFT, MOVED_TOP,
-                                                                identifier -> identifier == FIRST ? new int[]{PLACED_FIRST_LEFT, PLACED_FIRST_TOP}
+                                                                id -> id == FIRST ? new int[]{PLACED_FIRST_LEFT, PLACED_FIRST_TOP}
                                                                                                   : null);
         ScrDialog dialog = new ScrDialog(placed.getDefinition());
         ScrControl first = dialog.findControlAt(PLACED_FIRST_LEFT + 1 - placed.getX(), PLACED_FIRST_TOP + 1 - placed.getY());

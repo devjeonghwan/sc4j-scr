@@ -75,16 +75,20 @@ final class MapLocationsTest {
     }
 
     /**
+     * Creates an empty little-endian {@code MRGN} payload.
+     *
      * @param locations the number of records
-     * @return an empty little-endian {@code MRGN} payload of the records
+     * @return the created payload of the records
      */
     private static @NotNull ByteBuffer createPayload(int locations) {
         return ByteBuffer.allocate(locations * MapLocations.LOCATION_RECORD_SIZE).order(ByteOrder.LITTLE_ENDIAN);
     }
 
     /**
+     * Creates a CHK map of {@code MRGN} sections.
+     *
      * @param payloads the payloads of the {@code MRGN} sections, in file order
-     * @return the CHK map of the sections
+     * @return the created CHK map of the sections
      * @throws IOException if the map cannot be parsed
      */
     private static @NotNull ChkFile createMap(byte @NotNull [] @NotNull ... payloads) throws IOException {
@@ -104,6 +108,8 @@ final class MapLocationsTest {
     }
 
     /**
+     * Asserts the bounds, the string and the elevation flags of a location.
+     *
      * @param location       the location
      * @param left           the expected left bound DWORD
      * @param top            the expected top bound DWORD
@@ -112,9 +118,7 @@ final class MapLocationsTest {
      * @param stringIndex    the expected string WORD
      * @param elevationFlags the expected elevation flag WORD
      */
-    private static void assertRecord(@NotNull MapLocation location,
-                                     int left, int top, int right, int bottom,
-                                     int stringIndex, int elevationFlags) {
+    private static void assertRecord(@NotNull MapLocation location, int left, int top, int right, int bottom, int stringIndex, int elevationFlags) {
         Assertions.assertEquals(left, location.getLeft());
         Assertions.assertEquals(top, location.getTop());
         Assertions.assertEquals(right, location.getRight());

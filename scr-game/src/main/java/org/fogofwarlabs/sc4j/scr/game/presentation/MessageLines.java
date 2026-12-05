@@ -300,10 +300,10 @@ public final class MessageLines implements SnapshotContributor {
         /**
          * Resolves a localized numbered text.
          *
-         * @param textIdentifier the 1-based {@code stat_txt} id
+         * @param textId the 1-based {@code stat_txt} id
          * @return the localized text bytes, or {@code null} when the id is unknown
          */
-        byte @Nullable [] resolveNumberedText(int textIdentifier);
+        byte @Nullable [] resolveNumberedText(int textId);
     }
 
     /**
@@ -1166,11 +1166,11 @@ public final class MessageLines implements SnapshotContributor {
      * Writes a localized status text to the system line, marking missing local inputs unknown.
      *
      * @param key            the string key, or {@code null} for a numbered text
-     * @param textIdentifier the 1-based {@code stat_txt} id when {@code key} is {@code null}
+     * @param textId the 1-based {@code stat_txt} id when {@code key} is {@code null}
      */
-    public void writeStatus(@Nullable String key, int textIdentifier) {
+    public void writeStatus(@Nullable String key, int textId) {
         StatusTexts texts = this.statusTexts;
-        byte[] text = texts == null ? null : key != null ? texts.resolveKeyedText(key) : texts.resolveNumberedText(textIdentifier);
+        byte[] text = texts == null ? null : key != null ? texts.resolveKeyedText(key) : texts.resolveNumberedText(textId);
 
         if (text == null || this.hostClock == null) {
             this.markUnknown("the status line without the local display's localized texts");

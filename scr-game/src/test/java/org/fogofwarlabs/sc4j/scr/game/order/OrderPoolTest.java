@@ -76,7 +76,7 @@ final class OrderPoolTest {
     /**
      * An order id past the BYTE range, which the pool stores as {@code 2}.
      */
-    private static final int RAW_ORDER_IDENTIFIER = 258;
+    private static final int RAW_ORDER_ID = 258;
     /**
      * A target type past the WORD range, which the pool stores as {@code 1}.
      */
@@ -119,10 +119,10 @@ final class OrderPoolTest {
      */
     private static final @NotNull String HIGHLIGHT_COLUMN = "Highlight";
     /**
-     * The order id, target type and target position that the pool stores for {@link #RAW_ORDER_IDENTIFIER}, {@link #RAW_TARGET_TYPE},
+     * The order id, target type and target position that the pool stores for {@link #RAW_ORDER_ID}, {@link #RAW_TARGET_TYPE},
      * {@link #RAW_TARGET_POSITION_X} and {@link #RAW_TARGET_POSITION_Y}.
      */
-    private static final int STORED_ORDER_IDENTIFIER = 2;
+    private static final int STORED_ORDER_ID = 2;
     private static final int STORED_TARGET_TYPE = 1;
     private static final int STORED_TARGET_POSITION_X = 65535;
     private static final int STORED_TARGET_POSITION_Y = 2;
@@ -154,11 +154,11 @@ final class OrderPoolTest {
         Unit unit = units.getUnit(UNIT_POOL_INDEX);
         Unit target = units.getUnit(TARGET_POOL_INDEX);
         DatTable orders = new DatSchema().fieldU16(HIGHLIGHT_COLUMN, HIGHLIGHT_ORDER_COUNT).parse(new byte[HIGHLIGHT_ORDER_COUNT * Short.BYTES]);
-        Order first = pool.allocate(RAW_ORDER_IDENTIFIER, RAW_TARGET_TYPE, RAW_TARGET_POSITION_X, RAW_TARGET_POSITION_Y, target);
+        Order first = pool.allocate(RAW_ORDER_ID, RAW_TARGET_TYPE, RAW_TARGET_POSITION_X, RAW_TARGET_POSITION_Y, target);
 
         Assertions.assertNotNull(first);
         Assertions.assertEquals(0, first.getPoolIndex());
-        Assertions.assertEquals(STORED_ORDER_IDENTIFIER, first.getOrderId());
+        Assertions.assertEquals(STORED_ORDER_ID, first.getOrderId());
         Assertions.assertEquals(STORED_TARGET_TYPE, first.getUnitType());
         Assertions.assertEquals(STORED_TARGET_POSITION_X, first.getTargetX());
         Assertions.assertEquals(STORED_TARGET_POSITION_Y, first.getTargetY());

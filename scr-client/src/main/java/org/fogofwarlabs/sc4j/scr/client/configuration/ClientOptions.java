@@ -137,7 +137,7 @@ public final class ClientOptions {
         }
 
         /**
-         * @return the campaign identifier, or {@code null} when absent
+         * @return the campaign ID, or {@code null} when absent
          */
         public @Nullable String getCampaign() {
             return this.campaign;
@@ -243,7 +243,8 @@ public final class ClientOptions {
      * @return the created {@link ClientOptions} instance
      * @throws IllegalArgumentException if a launch option needs or excludes another one, or a value of a composite form is out of its range
      */
-    public static @NotNull ClientOptions create(@NotNull SettingValues launchOptions, @Nullable Path replay, @NotNull InstallLayout layout,
+    public static @NotNull ClientOptions create(@NotNull SettingValues launchOptions, @Nullable Path replay,
+                                                @NotNull InstallLayout layout,
                                                 @Nullable OptionStore run) {
         boolean hidden = isSet(launchOptions, ScrLaunchOptions.HIDDEN);
         boolean help = isSet(launchOptions, ScrLaunchOptions.HELP);
@@ -252,7 +253,8 @@ public final class ClientOptions {
         float contentScale = readScale(launchOptions, ScrLaunchOptions.CONTENT_SCALE, "--content-scale", 1);
 
         String data = launchOptions.find(ScrLaunchOptions.DATA.getKey());
-        InstallLayout.DataDirectory dataDirectory = data == null ? null : new InstallLayout.DataDirectory(layout.resolveUserPath(Path.of(data)), "--data");
+        InstallLayout.DataDirectory dataDirectory = data == null ? null
+                                                                 : new InstallLayout.DataDirectory(layout.resolveUserPath(Path.of(data)), "--data");
         Path replayPath = replay == null ? null : layout.resolveUserPath(replay);
         String screenshot = launchOptions.find(ScrLaunchOptions.SCREENSHOT.getKey());
         Path screenshotPath = screenshot == null ? null : layout.resolveUserPath(Path.of(screenshot));
@@ -513,6 +515,21 @@ public final class ClientOptions {
         return created;
     }
 
+    /**
+     * Returns the game frames a launch {@code /wait N} command ({@code --command}) holds the remaining launch commands for.
+     *
+     * @param command the launch command
+     * @return the frame count, or {@code -1} if the command is not a launch wait
+     * @throws IllegalArgumentException if the frame count is not a long integer
+     */
+    public static long getLaunchWaitFrames(@NotNull String command) {
+        if (!command.matches(LAUNCH_WAIT_PATTERN)) {
+            return NO_LAUNCH_WAIT;
+        }
+
+        return ClientValuesUtils.parseLong(COMMAND_OPTION, command.substring(LAUNCH_WAIT_PREFIX.length()));
+    }
+
 
     /**
      * Creates the options the client applies while it runs: the graphics, sound and interface values, the mouse confinement, the hotkeys and
@@ -609,6 +626,8 @@ public final class ClientOptions {
     }
 
     /**
+     * Converts a choice of {@link ScrOptions#HOTKEY_PROFILE} to its hotkey profile name.
+     *
      * @param choice the choice of {@link ScrOptions#HOTKEY_PROFILE}, in lower case
      * @return the profile name with its canonical spelling
      */
@@ -636,6 +655,13 @@ public final class ClientOptions {
 
     /**
      * Reads a positive finite scale of a launch option, as a {@code float}.
+     *
+     * @param launchOptions the values of the launch options
+     * @param option        the scale option
+     * @param name          the option name of the failure message
+     * @param absent        the scale without a value
+     * @return the scale, or {@code absent} without a value
+     * @throws IllegalArgumentException if the scale is not positive and finite
      */
     private static float readScale(@NotNull SettingValues launchOptions, @NotNull DecimalSetting option, @NotNull String name, float absent) {
         Double value = launchOptions.find(option.getKey());
@@ -651,21 +677,6 @@ public final class ClientOptions {
         }
 
         return scale;
-    }
-
-    /**
-     * Returns the game frames a launch {@code /wait N} command ({@code --command}) holds the remaining launch commands for.
-     *
-     * @param command the launch command
-     * @return the frame count, or {@code -1} if the command is not a launch wait
-     * @throws IllegalArgumentException if the frame count is not a long integer
-     */
-    public static long getLaunchWaitFrames(@NotNull String command) {
-        if (!command.matches(LAUNCH_WAIT_PATTERN)) {
-            return NO_LAUNCH_WAIT;
-        }
-
-        return ClientValuesUtils.parseLong(COMMAND_OPTION, command.substring(LAUNCH_WAIT_PREFIX.length()));
     }
 
     private final @NotNull InstallLayout installLayout;
@@ -745,10 +756,10 @@ public final class ClientOptions {
      * @param screenshotPath        the screenshot path, or {@code null} when absent
      * @param frameLimit            the simulation frame limit
      * @param previewSteps          the preview step count
-     * @param focusUnit             the focused unit identifier
+     * @param focusUnit             the focused unit ID
      * @param unitFrame             the unit preview frame
      * @param mirrorUnit            whether the unit preview is mirrored
-     * @param imageAnimation        the image animation identifier
+     * @param imageAnimation        the image animation ID
      * @param imageSteps            the image animation step count
      * @param hidden                whether the client runs without a visible window
      * @param inspectMap            whether map inspection is enabled
@@ -1143,7 +1154,7 @@ public final class ClientOptions {
     }
 
     /**
-     * @return the hotkey overrides of the options by {@code stat_txt} identifier ({@code input.hotkeys})
+     * @return the hotkey overrides of the options by {@code stat_txt} ID ({@code input.hotkeys})
      */
     public @NotNull Map<Integer, Integer> getHotkeys() {
         return this.hotkeys;
@@ -1233,8 +1244,9 @@ public final class ClientOptions {
     }
 
     /**
-     * @return the frame rate limit of the {@code --max-fps} option for this run only ({@code 0} turns the options' limit off), or {@code null}
-     *         for the options' limit
+     * Returns the frame rate limit of the {@code --max-fps} option for this run only; {@code 0} turns the options' limit off.
+     *
+     * @return the frame rate limit of the {@code --max-fps} option, or {@code null} for the options' limit
      */
     public @Nullable Integer getFrameRateLimitOverride() {
         return this.frameRateLimitOverride;
@@ -1254,8 +1266,10 @@ public final class ClientOptions {
     }
 
     /**
-     * @return the frame rate limit the run paces its frames with, {@code 0} for none: the {@code --max-fps} option's, otherwise the options'
-     *         ({@link GraphicsSettings#getEffectiveFrameRateLimit})
+     * Returns the frame rate limit the run paces its frames with: the {@code --max-fps} option's, otherwise the options'
+     * ({@link GraphicsSettings#getEffectiveFrameRateLimit}).
+     *
+     * @return the frame rate limit the run paces its frames with, {@code 0} for none
      */
     public int getEffectiveFrameRateLimit() {
         return this.frameRateLimitOverride != null ? this.frameRateLimitOverride : this.graphics.getEffectiveFrameRateLimit();
@@ -1273,6 +1287,43 @@ public final class ClientOptions {
      */
     public @NotNull InterfaceSettings getInterfaceSettings() {
         return this.interfaceSettings;
+    }
+
+
+    /**
+     * Applies the run's value of an option or engine setting to the live values: the display's vertical sync and window mode, and the options
+     * the client applies while it runs. The client applies every change of the run's values; a caller applies a value that did not change
+     * while the live value differs from it, as after a launch option. An option the client reads only at start, or one without a value, is
+     * left as it is.
+     *
+     * @param key the key of the option or engine setting
+     */
+    public void applyOption(@NotNull SettingKey<?> key) {
+        if (key.equals(EngineSettings.VSYNC)) {
+            this.graphics.setVsync(this.optionStore.getVsync());
+        } else if (key.equals(EngineSettings.WINDOW_MODE)) {
+            this.graphics.setWindowMode(this.optionStore.getWindowMode());
+        } else {
+            LiveOption<?> option = LIVE_OPTIONS.get(key);
+
+            if (option != null) {
+                option.apply(this, this.optionStore.getOptions());
+            }
+        }
+    }
+
+    /**
+     * Checks that the configured data pack is present and returns its directory.
+     *
+     * @return the data directory
+     * @throws IOException if the data directory holds no data pack; the message names the path tried and how to set it
+     */
+    public @NotNull Path requireGameDirectory() throws IOException {
+        if (!this.dataDirectory.isPresent()) {
+            throw Exceptions.newIOException(this.dataDirectory.describeMissing());
+        }
+
+        return this.dataDirectory.getPath();
     }
 
     /**
@@ -1327,41 +1378,5 @@ public final class ClientOptions {
         if (noGrab != null) {
             this.noGrab = noGrab;
         }
-    }
-
-    /**
-     * Applies the run's value of an option or engine setting to the live values: the display's vertical sync and window mode, and the options
-     * the client applies while it runs. The client applies every change of the run's values; a caller applies a value that did not change
-     * while the live value differs from it, as after a launch option. An option the client reads only at start, or one without a value, is
-     * left as it is.
-     *
-     * @param key the key of the option or engine setting
-     */
-    public void applyOption(@NotNull SettingKey<?> key) {
-        if (key.equals(EngineSettings.VSYNC)) {
-            this.graphics.setVsync(this.optionStore.getVsync());
-        } else if (key.equals(EngineSettings.WINDOW_MODE)) {
-            this.graphics.setWindowMode(this.optionStore.getWindowMode());
-        } else {
-            LiveOption<?> option = LIVE_OPTIONS.get(key);
-
-            if (option != null) {
-                option.apply(this, this.optionStore.getOptions());
-            }
-        }
-    }
-
-    /**
-     * Checks that the configured data pack is present and returns its directory.
-     *
-     * @return the data directory
-     * @throws IOException if the data directory holds no data pack; the message names the path tried and how to set it
-     */
-    public @NotNull Path requireGameDirectory() throws IOException {
-        if (!this.dataDirectory.isPresent()) {
-            throw Exceptions.newIOException(this.dataDirectory.describeMissing());
-        }
-
-        return this.dataDirectory.getPath();
     }
 }

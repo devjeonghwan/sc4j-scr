@@ -114,7 +114,8 @@ public final class TitleScreen extends GlueScreen {
      * The blinking loading string is drawn after the controls while it is visible and shown.
      *
      * @param canvas the glue canvas
-     * @throws IOException if an image cannot be read
+     * @throws IOException           if an image cannot be read
+     * @throws IllegalStateException if the screen is not open
      */
     @Override
     protected void drawControls(@NotNull GlueCanvas canvas) throws IOException {

@@ -54,8 +54,15 @@ import java.util.Map;
  * again, except texture sheets (their blocks are uploaded once and dropped) and storage files and assets.
  */
 public final class ScrResourceProvider implements ResourceProvider {
+    /**
+     * The folder of the tileset files.
+     */
     private static final @NotNull String TILESET_FOLDER = "tileset/";
+    /**
+     * The folder of the game fonts.
+     */
     private static final @NotNull String FONT_FOLDER = "font/";
+
     /**
      * The locale of the asset resolver of an unlocalized asset key, whose unlocalized candidates do not use it.
      */
@@ -64,6 +71,7 @@ public final class ScrResourceProvider implements ResourceProvider {
      * The skin folder of an asset key that names a skin ends with this separator.
      */
     private static final @NotNull String SKIN_FOLDER_SUFFIX = "/";
+
     /**
      * The segments of a texture sheet key after its prefix: quality, skin and image.
      */

@@ -10,10 +10,11 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Reads the flingy type values of SC:R units for the engine motion algorithm by the native flingy type WORD of the unit
+ * Reads the flingy type values of SC:R units for the flingy motion ({@link FlingyMotionUtils}) by the native flingy type WORD of the unit
  * ({@link Unit#getFlingyType()}): the speed values from the game's {@code flingy.dat} view, so an id outside the table reads the DAT memory
- * around it as the view does, and the accelerating turn from the engine {@link MotionProperties#ACCELERATING_TURN} column of the game's content (an id outside the
- * table has no accelerating turn). Data without a game content reads the importer's rule ({@link ScrFlingyTraits#isAcceleratingTurn}).
+ * around it as the view does, and the accelerating turn from the engine {@link MotionProperties#ACCELERATING_TURN} column of the game's
+ * content (an id outside the table has no accelerating turn). Data without a game content reads the importer's rule
+ * ({@link ScrFlingyTraits#isAcceleratingTurn}).
  */
 public final class ScrFlingyProperties implements FlingyMotionProperties<Unit> {
     private final @NotNull ScrFlingyTypeView flingyTypes;

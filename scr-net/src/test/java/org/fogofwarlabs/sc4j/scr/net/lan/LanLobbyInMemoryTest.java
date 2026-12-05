@@ -64,7 +64,7 @@ final class LanLobbyInMemoryTest {
     private static final int SECOND_TEAM_SLOT = 3;
     private static final int NO_SLOT = -1;
     /**
-     * The record index and the slot identifier of the first observer slot.
+     * The record index and the slot ID of the first observer slot.
      */
     private static final int FIRST_OBSERVER_RECORD = 8;
     private static final int FIRST_OBSERVER_SLOT = 0x80;
@@ -161,9 +161,9 @@ final class LanLobbyInMemoryTest {
     private static final int JOIN_COMMAND_MILLISECONDS = 3000;
 
     /**
-     * The saved game of the saved game lobby: its identifier and random state, and the lobby slots of its three players.
+     * The saved game of the saved game lobby: its ID and random state, and the lobby slots of its three players.
      */
-    private static final int SAVE_GAME_IDENTIFIER = 0x6A000190;
+    private static final int SAVE_GAME_ID = 0x6A000190;
     private static final int RANDOM_STATE = 0x12345678;
     private static final int HOST_LOBBY_SLOT = 0;
     private static final int FIRST_JOINER_LOBBY_SLOT = 2;
@@ -179,11 +179,11 @@ final class LanLobbyInMemoryTest {
     private static final @NotNull String FIRST_JOINER_NAME = "joiner1";
 
     /**
-     * The identifier of the host's refusal message {@code 0x4e}, which carries the refusal reason.
+     * The ID of the host's refusal message {@code 0x4e}, which carries the refusal reason.
      */
     private static final int REFUSAL_MESSAGE = 0x4E;
     /**
-     * The identifier of the host's slot table message {@code 0x5e}, which carries a player identifier and its block.
+     * The ID of the host's slot table message {@code 0x5e}, which carries a player ID and its block.
      */
     private static final int SLOT_TABLE_MESSAGE = 0x5E;
     /**
@@ -196,12 +196,12 @@ final class LanLobbyInMemoryTest {
      */
     private static final @NotNull String DEPARTED_NEW_NET_PLAYER = "3f02000000000000";
     /**
-     * A slot or player identifier byte after the player identifiers and before the observer identifiers {@code 0x80..0x83}: it
+     * A slot or player ID byte after the player IDs and before the observer IDs {@code 0x80..0x83}: it
      * names no one.
      */
-    private static final int UNNAMED_IDENTIFIER = 8;
+    private static final int UNNAMED_ID = 8;
     /**
-     * A slot byte above the observer slot identifiers: it names no slot and no record index.
+     * A slot byte above the observer slot IDs: it names no slot and no record index.
      */
     private static final int FOREIGN_SLOT_BYTE = 0x20;
     /**
@@ -213,7 +213,7 @@ final class LanLobbyInMemoryTest {
      */
     private static final byte MOVE_REQUEST_COMMAND = 0x38;
     /**
-     * The slot change command, which carries a slot, a player identifier, a type, a race and a force.
+     * The slot change command, which carries a slot, a player ID, a type, a race and a force.
      */
     private static final byte CHANGE_GAME_SLOT_COMMAND = 0x3E;
     /**
@@ -551,7 +551,7 @@ final class LanLobbyInMemoryTest {
                                                   records,
                                                   "saved.scm", 1, 1);
 
-        return setup.withSavedGame(new SaveGameInformation(SAVE_GAME_IDENTIFIER, RANDOM_STATE, HOST_LOBBY_SLOT, HOST_LOBBY_SLOT),
+        return setup.withSavedGame(new SaveGameInformation(SAVE_GAME_ID, RANDOM_STATE, HOST_LOBBY_SLOT, HOST_LOBBY_SLOT),
                                    savedSlots, savedRaces);
     }
 
@@ -596,7 +596,7 @@ final class LanLobbyInMemoryTest {
                                                   records,
                                                   "saved-team.scm", 1, 1);
 
-        return setup.withSavedGame(new SaveGameInformation(SAVE_GAME_IDENTIFIER, RANDOM_STATE, HOST_LOBBY_SLOT, HOST_LOBBY_SLOT),
+        return setup.withSavedGame(new SaveGameInformation(SAVE_GAME_ID, RANDOM_STATE, HOST_LOBBY_SLOT, HOST_LOBBY_SLOT),
                                    savedSlots, savedRaces);
     }
 
@@ -670,7 +670,7 @@ final class LanLobbyInMemoryTest {
      * @param network     the network
      * @param client      the client
      * @param firstPacket the index of the client's first packet looked at
-     * @param player      the player identifier the slot table names
+     * @param player      the player ID the slot table names
      * @return {@code true} if the client sent the player's slot table, {@code false} otherwise
      */
     private static boolean hasSentSlotTable(@NotNull InMemoryLanScenario network, int client, int firstPacket, int player) {
@@ -693,7 +693,7 @@ final class LanLobbyInMemoryTest {
      * Creates the bytes of a slot change command {@code 0x3e}.
      *
      * @param slot   the slot
-     * @param player the player identifier byte
+     * @param player the player ID byte
      * @param type   the type
      * @param race   the race
      * @param force  the force
@@ -1181,7 +1181,7 @@ final class LanLobbyInMemoryTest {
     }
 
     /**
-     * Checks that the race request check identifies the sender by its provider identifier and maps that identifier to its slot: a joiner with the
+     * Checks that the race request check identifies the sender by its provider ID and maps that ID to its slot: a joiner with the
      * host's name may change only its own slot in a game without teams, even in the host's force.
      */
     @Test
@@ -1433,9 +1433,9 @@ final class LanLobbyInMemoryTest {
      */
     @Test
     void saved_game_joiners_take_their_saved_lobby_races_in_any_join_order() {
-        SaveGameInformation zergPlayer = new SaveGameInformation(SAVE_GAME_IDENTIFIER, RANDOM_STATE,
+        SaveGameInformation zergPlayer = new SaveGameInformation(SAVE_GAME_ID, RANDOM_STATE,
                                                                  FIRST_JOINER_LOBBY_SLOT, FIRST_JOINER_LOBBY_SLOT);
-        SaveGameInformation terranPlayer = new SaveGameInformation(SAVE_GAME_IDENTIFIER, RANDOM_STATE,
+        SaveGameInformation terranPlayer = new SaveGameInformation(SAVE_GAME_ID, RANDOM_STATE,
                                                                    SECOND_JOINER_LOBBY_SLOT, SECOND_JOINER_LOBBY_SLOT);
 
         assertSavedLobbyRaces(zergPlayer, ZERG_RACE, terranPlayer, TERRAN_RACE);
@@ -1444,12 +1444,12 @@ final class LanLobbyInMemoryTest {
 
     /**
      * Checks that a joined-game command that comes again (a joiner answers every game settings message {@code 0x4a} with one) moves its player to the
-     * next open slot. The slot the player held becomes open and keeps the player's identifier, which its slot change {@code 0x3e} carries to every
-     * client; only the players' slots name the slot the player holds now. The lobby table of the game start keeps the identifier on the released
+     * next open slot. The slot the player held becomes open and keeps the player's ID, which its slot change {@code 0x3e} carries to every
+     * client; only the players' slots name the slot the player holds now. The lobby table of the game start keeps the ID on the released
      * slot too.
      */
     @Test
-    void repeated_join_leaves_the_player_identifier_on_the_released_slot() {
+    void repeated_join_leaves_the_player_id_on_the_released_slot() {
         InMemoryLanScenario network = new InMemoryLanScenario(TWO_CLIENTS);
         LanLobby.Setup setup = createMeleeSetup();
 
@@ -1499,7 +1499,7 @@ final class LanLobbyInMemoryTest {
         LanLobby.Setup setup = createSavedTeamSetup();
 
         network.host(setup, HexFormat.of().parseHex(TEAM_MELEE_OPTIONS), null);
-        network.openLobby(JOINER_CLIENT, new SaveGameInformation(SAVE_GAME_IDENTIFIER, RANDOM_STATE, JOINER_SLOT, JOINER_SLOT));
+        network.openLobby(JOINER_CLIENT, new SaveGameInformation(SAVE_GAME_ID, RANDOM_STATE, JOINER_SLOT, JOINER_SLOT));
         network.waitForSlot(JOINER_CLIENT);
         network.run(SETTLE_MILLISECONDS);
 
@@ -1523,12 +1523,12 @@ final class LanLobbyInMemoryTest {
     }
 
     /**
-     * Checks that only the host's slot change {@code 0x3e} runs, and only when its slot names a player or an observer slot and its player identifier
-     * a player, an observer or no one ({@code 0xff}): a host's command with the slot or the player identifier {@code 8} and a joiner's own command
+     * Checks that only the host's slot change {@code 0x3e} runs, and only when its slot names a player or an observer slot and its player ID
+     * a player, an observer or no one ({@code 0xff}): a host's command with the slot or the player ID {@code 8} and a joiner's own command
      * change no record; the host's valid command does.
      */
     @Test
-    void slot_change_runs_only_from_the_host_with_player_or_observer_identifiers() {
+    void slot_change_runs_only_from_the_host_with_player_or_observer_ids() {
         InMemoryLanScenario network = new InMemoryLanScenario(TWO_CLIENTS);
 
         network.host(createMeleeSetup(), LanGameOptions.MELEE.encode(), null);
@@ -1538,16 +1538,16 @@ final class LanLobbyInMemoryTest {
         LanLobby joiner = requireLobby(network, JOINER_CLIENT);
         int free = joiner.getPlayerSlot(JOINER_PLAYER) == JOINER_SLOT ? SECOND_OPEN_SLOT : JOINER_SLOT;
 
-        network.sessions[HOST_CLIENT].sendTurn(createSlotCommand(UNNAMED_IDENTIFIER, ProviderPeer.UNKNOWN_IDENTIFIER, PlayerTypes.CLOSED, 0, 0));
-        network.sessions[HOST_CLIENT].sendTurn(createSlotCommand(free, UNNAMED_IDENTIFIER, PlayerTypes.CLOSED, 0, 0));
-        network.sessions[JOINER_CLIENT].sendTurn(createSlotCommand(free, ProviderPeer.UNKNOWN_IDENTIFIER, PlayerTypes.CLOSED, 0, 0));
+        network.sessions[HOST_CLIENT].sendTurn(createSlotCommand(UNNAMED_ID, ProviderPeer.UNKNOWN_ID, PlayerTypes.CLOSED, 0, 0));
+        network.sessions[HOST_CLIENT].sendTurn(createSlotCommand(free, UNNAMED_ID, PlayerTypes.CLOSED, 0, 0));
+        network.sessions[JOINER_CLIENT].sendTurn(createSlotCommand(free, ProviderPeer.UNKNOWN_ID, PlayerTypes.CLOSED, 0, 0));
         network.run(SETTLE_MILLISECONDS);
 
         Assertions.assertEquals(OPEN_OBSERVER_TYPE, joiner.getRecord(FIRST_OBSERVER_RECORD).getType(), "slot 8 is no observer slot");
         Assertions.assertEquals(OPEN_TYPE, joiner.getRecord(free).getType(), "player id 8 and the joiner's command");
         Assertions.assertEquals(NO_PLAYER, joiner.getRecord(free).getPlayerId());
 
-        network.sessions[HOST_CLIENT].sendTurn(createSlotCommand(free, ProviderPeer.UNKNOWN_IDENTIFIER, PlayerTypes.CLOSED, 0, 0));
+        network.sessions[HOST_CLIENT].sendTurn(createSlotCommand(free, ProviderPeer.UNKNOWN_ID, PlayerTypes.CLOSED, 0, 0));
         network.run(SETTLE_MILLISECONDS);
 
         Assertions.assertEquals(CLOSED_TYPE, joiner.getRecord(free).getType(), "the host's valid command");
@@ -1578,11 +1578,11 @@ final class LanLobbyInMemoryTest {
     }
 
     /**
-     * Checks that the host's swap ({@code 0x45}) and slot state ({@code 0x44}) run only for slot bytes that are player or observer slot identifiers:
+     * Checks that the host's swap ({@code 0x45}) and slot state ({@code 0x44}) run only for slot bytes that are player or observer slot IDs:
      * slot byte {@code 8} names no slot, though its record index would be the first observer slot's.
      */
     @Test
-    void swap_and_slot_state_run_only_for_player_or_observer_slot_identifiers() {
+    void swap_and_slot_state_run_only_for_player_or_observer_slot_ids() {
         InMemoryLanScenario network = new InMemoryLanScenario(TWO_CLIENTS);
 
         network.host(createMeleeSetup(), LanGameOptions.MELEE.encode(), null);
@@ -1592,8 +1592,8 @@ final class LanLobbyInMemoryTest {
         LanLobby host = requireLobby(network, HOST_CLIENT);
         int joinerSlot = host.getPlayerSlot(JOINER_PLAYER);
 
-        network.sessions[HOST_CLIENT].sendTurn(new byte[]{SWAP_PLAYERS_COMMAND, (byte) UNNAMED_IDENTIFIER, (byte) joinerSlot});
-        network.sessions[HOST_CLIENT].sendTurn(new byte[]{SLOT_STATE_COMMAND, (byte) UNNAMED_IDENTIFIER, (byte) LanLobby.SLOT_CLOSED});
+        network.sessions[HOST_CLIENT].sendTurn(new byte[]{SWAP_PLAYERS_COMMAND, (byte) UNNAMED_ID, (byte) joinerSlot});
+        network.sessions[HOST_CLIENT].sendTurn(new byte[]{SLOT_STATE_COMMAND, (byte) UNNAMED_ID, (byte) LanLobby.SLOT_CLOSED});
         network.run(SETTLE_MILLISECONDS);
 
         for (LanLobby lobby : new LanLobby[]{host, requireLobby(network, JOINER_CLIENT)}) {
@@ -1628,11 +1628,11 @@ final class LanLobbyInMemoryTest {
     }
 
     /**
-     * Checks that the new net player command {@code 0x3f} names the player identifier, not the slot: in a team game whose slot {@code 2} the host
+     * Checks that the new net player command {@code 0x3f} names the player ID, not the slot: in a team game whose slot {@code 2} the host
      * closed, the joiner (player {@code 1}) lands in slot {@code 3} and the host's turn names player {@code 1}.
      */
     @Test
-    void new_net_player_command_names_the_player_identifier_of_a_joiner_in_another_slot() {
+    void new_net_player_command_names_the_player_id_of_a_joiner_in_another_slot() {
         InMemoryLanScenario network = new InMemoryLanScenario(TWO_CLIENTS);
 
         network.host(createTeamSetup(), HexFormat.of().parseHex(TEAM_MELEE_OPTIONS), null);
@@ -1653,7 +1653,7 @@ final class LanLobbyInMemoryTest {
     /**
      * Checks that a player that left is still named by the slot it released: the next join queues the player's new net player command {@code 0x3f}
      * with zero versions and sends no slot table {@code 0x5e} of it. In a team game the second joiner's repeated joined-game command moves it from
-     * slot {@code 3} to slot {@code 2}; it and the first joiner leave, then a third player joins with the free identifier {@code 1}.
+     * slot {@code 3} to slot {@code 2}; it and the first joiner leave, then a third player joins with the free ID {@code 1}.
      */
     @Test
     void departed_player_of_a_released_slot_gets_zero_versions_and_no_slot_table() {
@@ -1681,7 +1681,7 @@ final class LanLobbyInMemoryTest {
         network.join(THIRD_JOINER_CLIENT, null, null);
         network.run(SETTLE_MILLISECONDS);
 
-        Assertions.assertEquals(JOINER_PLAYER, network.sessions[THIRD_JOINER_CLIENT].getLocalIdentifier(), "the third joiner takes id 1");
+        Assertions.assertEquals(JOINER_PLAYER, network.sessions[THIRD_JOINER_CLIENT].getLocalId(), "the third joiner takes id 1");
         Assertions.assertEquals(SECOND_JOINER_PLAYER, host.getRecord(SECOND_TEAM_SLOT).getPlayerId(), "the released slot still names player 2");
         Assertions.assertTrue(hasSentTurnCommand(network, HOST_CLIENT, HexFormat.of().parseHex(DEPARTED_NEW_NET_PLAYER)),
                               "the host queues player 2's 0x3f with zero versions");
@@ -1740,7 +1740,7 @@ final class LanLobbyInMemoryTest {
                 Assertions.assertEquals(OVERRIDE_GAME_NAME, session.getGameName(), "client " + client);
 
                 MeleeGameSetup gameSetup = lobby.createGameSetup(mapData, GameSpeed.FASTEST, true);
-                LiveGame live = new LiveGame(gameSetup, lobby.getSeed(), session.getLocalIdentifier());
+                LiveGame live = new LiveGame(gameSetup, lobby.getSeed(), session.getLocalId());
                 LanTurnTransport transport = new LanTurnTransport(session, network::deliver);
 
                 live.attachNetwork(transport, TURNS_IN_TRANSIT, false);

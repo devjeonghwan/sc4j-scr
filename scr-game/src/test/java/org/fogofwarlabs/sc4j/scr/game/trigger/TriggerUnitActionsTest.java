@@ -113,7 +113,7 @@ final class TriggerUnitActionsTest {
     }
 
     private static boolean hasCreep(@NotNull GameMap map, int tileX, int tileY) {
-        return TerrainTileset.isCreepTile(map.getTileIdentifier(tileX, tileY));
+        return TerrainTileset.isCreepTile(map.getTileId(tileX, tileY));
     }
 
 

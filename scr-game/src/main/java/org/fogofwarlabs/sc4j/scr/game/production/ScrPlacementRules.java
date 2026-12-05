@@ -84,13 +84,13 @@ public final class ScrPlacementRules implements PlacementRules {
     private static final int FOOTPRINT_CENTER_DIVISOR = 2;
 
     /**
-     * Returns the engine verdict of a native placement code.
+     * Returns the engine verdict of a native placement code: {@link PlacementVerdict#PLACEABLE} for a valid placement,
+     * {@link PlacementVerdict#BLOCKED} for unbuildable terrain, an occupied tile or a unit on the site, the refusal of a native rule
+     * ({@link #NEAR_RESOURCES}, {@link #NO_CREEP}, {@link #NO_POWER}, {@link #UNREACHABLE}, {@link #NO_GEYSER}, {@link #NOT_VISIBLE},
+     * {@link #UNEXPLORED}) and {@link PlacementVerdict#NOT_BUILDABLE} for a footprint off the map and any other code.
      *
      * @param code the native placement code ({@link PlacementResult#getCode()} or a tile's code)
-     * @return {@link PlacementVerdict#PLACEABLE} for a valid placement, {@link PlacementVerdict#BLOCKED} for unbuildable terrain, an occupied
-     *         tile or a unit on the site, the refusal of a native rule ({@link #NEAR_RESOURCES}, {@link #NO_CREEP}, {@link #NO_POWER},
-     *         {@link #UNREACHABLE}, {@link #NO_GEYSER}, {@link #NOT_VISIBLE}, {@link #UNEXPLORED}) and {@link PlacementVerdict#NOT_BUILDABLE} for a
-     *         footprint off the map and any other code
+     * @return the engine verdict of the code
      */
     static @NotNull PlacementVerdict toVerdict(int code) {
         return switch (code) {
@@ -281,7 +281,7 @@ public final class ScrPlacementRules implements PlacementRules {
         }
 
         int parentType = Unit.of(builder).getUnitId();
-        UnitType parent = UnitTypeIdentifierUtils.findUnitType(this.game.getEngineGame().getContent().getDefinition().getTypes(UnitType.KIND),
+        UnitType parent = UnitTypeIdUtils.findUnitType(this.game.getEngineGame().getContent().getDefinition().getTypes(UnitType.KIND),
                                                                parentType);
 
         if (parent == null) {
@@ -432,7 +432,7 @@ public final class ScrPlacementRules implements PlacementRules {
     }
 
     private int toUnitType(@NotNull UnitType type) {
-        return UnitTypeIdentifierUtils.toUnitTypeIdentifier(this.game.getEngineGame().getContent().getDefinition(), type);
+        return UnitTypeIdUtils.toUnitTypeId(this.game.getEngineGame().getContent().getDefinition(), type);
     }
 
     private @NotNull ScrUnitTypeView getUnitTypes() {

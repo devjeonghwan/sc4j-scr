@@ -160,15 +160,11 @@ final class ComputerAdoptedUnitTest {
             Assertions.assertEquals(zergling.getPositionX(), record.guardX);
             Assertions.assertEquals(zergling.getPositionY(), record.guardY);
 
-            int unitTypeIdentifier = ScrUnitIds.PROTOSS_ZEALOT;
-
+            int unitTypeId = ScrUnitIds.PROTOSS_ZEALOT;
             int positionX = zergling.getPositionX();
             int positionY = zergling.getPositionY() - ZEALOT_DISTANCE;
-
             int owner = game.getLocalPlayer();
-
-            Unit zealot = CampaignMissionScenario.createUnit(simulation, unitTypeIdentifier, positionX, positionY, owner);
-
+            Unit zealot = CampaignMissionScenario.createUnit(simulation, unitTypeId, positionX, positionY, owner);
             boolean attacked = false;
 
             for (; frame < ATTACK_FRAME_LIMIT && !attacked; frame++) {

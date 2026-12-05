@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Checks the order identifier range of a game's order behaviors.
+ * Checks the order ID range of a game's order behaviors.
  */
 final class ScrOrderBehaviorsTest {
     /**

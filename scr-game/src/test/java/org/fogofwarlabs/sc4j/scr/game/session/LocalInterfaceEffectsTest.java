@@ -90,7 +90,7 @@ final class LocalInterfaceEffectsTest {
     /**
      * Tests whether a unit type is one of the native critter types.
      *
-     * @param unitType the unit type identifier
+     * @param unitType the unit type ID
      * @return {@code true} if the type is a critter, {@code false} otherwise
      */
     private static boolean isCritter(int unitType) {

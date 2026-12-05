@@ -46,8 +46,10 @@ final class HotkeyBindingsUtilsTest {
     private static final int TRAIN_SCV = 592;
     private static final int BURROW = 372;
     private static final int LAST_RECORD = 1293;
+
     private static final int NATIVE_RECORD_COUNT = 230;
     private static final int LETTER_COUNT = 26;
+
     /**
      * A key above the ASCII range ({@code U+00C9}), stored as it is.
      */
@@ -57,9 +59,11 @@ final class HotkeyBindingsUtilsTest {
     private static final int GAME_SPEED_SETTING = 4;
     private static final int REPLAY_SPEED = 1;
     private static final int TRAINING_MINERALS = 1000;
+
     private static final int COMMAND_FRAMES = 3;
     private static final int TRAINING_FRAMES = 2;
     private static final int SETTLE_FRAMES = 60;
+
     private static final int SCV_TYPE = 7;
     /**
      * The default hotkey of the SCV button, and the character the test binds instead.
@@ -89,9 +93,9 @@ final class HotkeyBindingsUtilsTest {
     @Test
     void binding_table_holds_native_names_in_order() {
         Assertions.assertEquals(NATIVE_RECORD_COUNT, HotkeyBindingsUtils.COUNT);
-        Assertions.assertEquals(RESEARCH_STIM, HotkeyBindingsUtils.getIdentifier(0));
+        Assertions.assertEquals(RESEARCH_STIM, HotkeyBindingsUtils.getId(0));
         Assertions.assertEquals("STR_RSRCH_STIM", HotkeyBindingsUtils.getName(0));
-        Assertions.assertEquals(LAST_RECORD, HotkeyBindingsUtils.getIdentifier(HotkeyBindingsUtils.COUNT - 1));
+        Assertions.assertEquals(LAST_RECORD, HotkeyBindingsUtils.getId(HotkeyBindingsUtils.COUNT - 1));
         Assertions.assertEquals("STR_MAKE_P_DTEMPLAR", HotkeyBindingsUtils.getName(HotkeyBindingsUtils.COUNT - 1));
     }
 
@@ -117,7 +121,7 @@ final class HotkeyBindingsUtilsTest {
         Map<Integer, Integer> keys = new HashMap<>();
 
         for (int index = 0; index < HotkeyBindingsUtils.COUNT; index++) {
-            keys.put(HotkeyBindingsUtils.getIdentifier(index), (int) 'a' + index % LETTER_COUNT);
+            keys.put(HotkeyBindingsUtils.getId(index), (int) 'a' + index % LETTER_COUNT);
         }
 
         keys.put(MOVE, (int) ';');
@@ -149,7 +153,7 @@ final class HotkeyBindingsUtilsTest {
 
     @Test
     void custom_binding_changes_command_card_hotkey_and_tooltip() throws IOException {
-        StatText text = StatTextScenario.createStatText(STOP, identifier -> switch (identifier) {
+        StatText text = StatTextScenario.createStatText(STOP, id -> switch (id) {
             case MOVE -> "m\\u0007\\u0003M\\u0001ove";
             case STOP -> "s\\u0007\\u0003S\\u0001top";
             default -> "";
@@ -187,7 +191,8 @@ final class HotkeyBindingsUtilsTest {
             WorldInterface world = new WorldInterface(console, sink, new ReplayCommandExecutor().getCommandTypes(), true, () -> 0L);
             CommandInput input = world.getCommandInput();
             CommandCardButtons buttons = world.getCommandButtons();
-            Map<Integer, Integer> overrides = HotkeyBindingsUtils.fromBindings(KeyBindings.of(Map.of("STR_MAKE_T_SCV", KeyStroke.ofCharacter(';', 0))));
+            KeyBindings bindings = KeyBindings.of(Map.of("STR_MAKE_T_SCV", KeyStroke.ofCharacter(';', 0)));
+            Map<Integer, Integer> overrides = HotkeyBindingsUtils.fromBindings(bindings);
             HotkeyProfile profile = new HotkeyProfile(StatText.load(session.getResources(), "enUS"), HotkeyProfile.DEVICE, overrides);
 
             console.update(player, CommandCard.Perspective.PLAYER, true, GAME_SPEED_SETTING, REPLAY_SPEED);
@@ -195,6 +200,7 @@ final class HotkeyBindingsUtilsTest {
             Unit commandCenter = findCommandCenter(game, player);
 
             Assertions.assertNotNull(commandCenter);
+
             input.select(commandCenter);
             stepFrames(session, COMMAND_FRAMES);
             console.update(player, CommandCard.Perspective.PLAYER, true, GAME_SPEED_SETTING, REPLAY_SPEED);
@@ -204,7 +210,9 @@ final class HotkeyBindingsUtilsTest {
             Assertions.assertNotEquals(CommandCardButtons.NO_SLOT, buttons.findSlot(BOUND_SCV_HOTKEY), "the bound key finds the SCV button");
             Assertions.assertTrue(profile.getString(TRAIN_SCV).endsWith(" [\u0003;\u0001]"), "the tooltip names the bound key");
             Assertions.assertEquals(CommandInput.Result.COMMAND, input.pressSlot(buttons.findSlot(BOUND_SCV_HOTKEY), false, true));
+
             stepFrames(session, TRAINING_FRAMES);
+
             Assertions.assertEquals(SCV_TYPE, commandCenter.getBuildQueueUnitType(commandCenter.getBuildQueueIndex()), "an SCV trains");
         }
     }

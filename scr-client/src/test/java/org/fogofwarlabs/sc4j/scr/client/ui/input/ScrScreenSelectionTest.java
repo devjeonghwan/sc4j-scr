@@ -34,15 +34,19 @@ import java.util.List;
 final class ScrScreenSelectionTest {
     private static final int COMMAND_CENTER = 106;
     private static final int INTERACTION_FRAME = 6000;
+
     private static final int GAME_SPEED_SETTING = 4;
     private static final int REPLAY_SPEED = 1;
+
     private static final int WINDOW_WIDTH = 1280;
     private static final int WINDOW_HEIGHT = 960;
+
     private static final int BYTE_MASK = 0xFF;
     /**
      * The offset of the first unit handle in a selection payload, after the unit count byte.
      */
     private static final int FIRST_HANDLE_OFFSET = 1;
+
     /**
      * The map pixels the test drag runs right and down from its start.
      */
@@ -170,6 +174,7 @@ final class ScrScreenSelectionTest {
             int startY = commandCenter.getPositionY();
 
             camera.centerOn(startX, startY);
+
             Assertions.assertFalse(drag.isDragging());
 
             world.handleLeftPress(startX, startY, false);

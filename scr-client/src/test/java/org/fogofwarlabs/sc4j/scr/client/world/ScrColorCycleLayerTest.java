@@ -113,12 +113,7 @@ final class ScrColorCycleLayerTest {
 
         PaletteAnimation palette = new PaletteAnimation(colors, 0);
 
-        palette.setCycle(ROTATING_CYCLE,
-                         CYCLE_ENABLED,
-                         ROTATION_PERIOD, ROTATION_PERIOD,
-                         FIRST_ROTATED_COLOR, LAST_ROTATED_COLOR,
-                         0,
-                         0, null);
+        palette.setCycle(ROTATING_CYCLE, CYCLE_ENABLED, ROTATION_PERIOD, ROTATION_PERIOD, FIRST_ROTATED_COLOR, LAST_ROTATED_COLOR, 0, 0, null);
 
         return palette;
     }

@@ -21,7 +21,7 @@ import java.util.Map;
 
 /**
  * Holds localized interface strings loaded from {@code stat_txt.json}.
- * String identifiers are one-based file positions. Escape sequences are decoded when the table is parsed;
+ * String IDs are one-based file positions. Escape sequences are decoded when the table is parsed;
  * button strings retain their hotkey, type and text color control characters.
  */
 public final class StatText {
@@ -44,12 +44,11 @@ public final class StatText {
     private static final @NotNull String REGISTERED_SIGN = "\u00AE";
     private static final @NotNull NameSubstitution REGISTERED_NAME_SUBSTITUTION = new NameSubstitution(SERVICE_NAME + REGISTERED_SIGN, PRODUCT_NAME);
     private static final @NotNull NameSubstitution NAME_SUBSTITUTION = new NameSubstitution(SERVICE_NAME, PRODUCT_NAME);
-
     /**
      * The substitution applied to every decoded interface string: the online service's name {@code Battle.net}, with or without its registered
      * sign, is shown as {@code Beacon.Link} (SC4J's own online service, not a registered name). It applies at the one decode step of the installed
      * string tables ({@link #decode}: {@code stat_txt}, {@code gluAll}, {@code network}, {@code RC3} and the campaign names), never to keys, file
-     * names, protocol identifiers or text that a map or a player wrote; the domain name {@code battle.net} is kept.
+     * names, protocol IDs or text that a map or a player wrote; the domain name {@code battle.net} is kept.
      */
     public static final @NotNull TextSubstitutionHook PRODUCT_NAME_SUBSTITUTION = text -> NAME_SUBSTITUTION.substitute(REGISTERED_NAME_SUBSTITUTION.substitute(text));
 
@@ -235,17 +234,17 @@ public final class StatText {
     }
 
     /**
-     * Reads an installed string by its one-based identifier.
+     * Reads an installed string by its one-based ID.
      *
-     * @param identifier the one-based string identifier
-     * @return the string, or an empty string for {@code 0} or an identifier outside the list
+     * @param id the one-based string ID
+     * @return the string, or an empty string for {@code 0} or an ID outside the list
      */
-    public @NotNull String getString(int identifier) {
-        if (identifier <= 0 || identifier > this.strings.size()) {
+    public @NotNull String getString(int id) {
+        if (id <= 0 || id > this.strings.size()) {
             return "";
         }
 
-        return this.strings.get(identifier - 1);
+        return this.strings.get(id - 1);
     }
 
     /**
@@ -258,34 +257,34 @@ public final class StatText {
      * ({@link ScrGameView#isStatTextChanged}). The hotkey and the type byte of a button string stay as they are.
      *
      * @param view       the game view whose overrides and committed table apply, or {@code null} outside a game
-     * @param identifier the one-based string identifier
+     * @param id the one-based string ID
      * @return the string
      */
-    public @NotNull String getString(@Nullable ScrGameView view, int identifier) {
+    public @NotNull String getString(@Nullable ScrGameView view, int id) {
         if (view == null) {
-            return this.getString(identifier);
+            return this.getString(id);
         }
 
-        String override = view.findStatTextOverride(identifier);
+        String override = view.findStatTextOverride(id);
 
         if (override != null) {
-            return view.presentsMapTexts() && !override.equals(this.getString(identifier)) ? presentMapString(view, override) : override;
+            return view.presentsMapTexts() && !override.equals(this.getString(id)) ? presentMapString(view, override) : override;
         }
 
-        byte[] head = view.getGameContext().getStatTextBytes(identifier, 0);
+        byte[] head = view.getGameContext().getStatTextBytes(id, 0);
 
         if (head == null) {
-            return this.getString(identifier);
+            return this.getString(id);
         }
 
         String value = LegacyTextUtils.decode(head, 0, head.length);
-        byte[] text = head.length == 1 ? view.getGameContext().getStatTextBytes(identifier, ButtonDefinition.TEXT_START) : null;
+        byte[] text = head.length == 1 ? view.getGameContext().getStatTextBytes(id, ButtonDefinition.TEXT_START) : null;
 
         if (text != null) {
             value = value + '\0' + LegacyTextUtils.decode(text, 0, text.length);
         }
 
-        return view.presentsMapTexts() && view.isStatTextChanged(identifier) ? presentMapString(view, value) : value;
+        return view.presentsMapTexts() && view.isStatTextChanged(id) ? presentMapString(view, value) : value;
     }
 
 
@@ -329,11 +328,11 @@ public final class StatText {
     /**
      * Reads the first character of a button string as its hotkey.
      *
-     * @param identifier the one-based string identifier of the button
+     * @param id the one-based string ID of the button
      * @return the hotkey character, or {@code 0} for an empty string
      */
-    public char getHotkey(int identifier) {
-        String value = this.getString(identifier);
+    public char getHotkey(int id) {
+        String value = this.getString(id);
 
         return value.isEmpty() ? 0 : value.charAt(0);
     }
@@ -342,11 +341,11 @@ public final class StatText {
      * Reads the button type byte of a button string: {@code 1} unit, {@code 2} upgrade, {@code 3} technology use,
      * {@code 4} research, {@code 7} plain.
      *
-     * @param identifier the one-based string identifier of the button
+     * @param id the one-based string ID of the button
      * @return the type byte, or {@code 0} when absent
      */
-    public int getButtonType(int identifier) {
-        String value = this.getString(identifier);
+    public int getButtonType(int id) {
+        String value = this.getString(id);
 
         return value.length() < ButtonDefinition.TEXT_START ? 0 : value.charAt(1);
     }
@@ -354,20 +353,20 @@ public final class StatText {
     /**
      * Reads the visible text of an enabled button string without its hotkey, type byte or control bytes.
      *
-     * @param identifier the one-based string identifier of the button
+     * @param id the one-based string ID of the button
      * @return the tooltip text; line breaks are kept
      */
-    public @NotNull String getButtonText(int identifier) {
-        return toButtonText(this.getString(identifier));
+    public @NotNull String getButtonText(int id) {
+        return toButtonText(this.getString(id));
     }
 
     /**
      * Reads a string without control bytes for a disabled button or label.
      *
-     * @param identifier the one-based string identifier
+     * @param id the one-based string ID
      * @return the visible text; line breaks are kept
      */
-    public @NotNull String getPlainText(int identifier) {
-        return stripColors(this.getString(identifier));
+    public @NotNull String getPlainText(int id) {
+        return stripColors(this.getString(id));
     }
 }

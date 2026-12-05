@@ -458,10 +458,10 @@ public final class TerrainContours {
 
         for (int tileY = 0; tileY < map.getHeight(); tileY++) {
             for (int tileX = 0; tileX < map.getWidth(); tileX++) {
-                int tileIdentifier = map.getTileIdentifier(tileY * map.getWidth() + tileX);
+                int tileId = map.getTileId(tileY * map.getWidth() + tileX);
 
                 for (int miniatureIndex = 0; miniatureIndex < MINI_TILES_PER_TILE; miniatureIndex++) {
-                    int miniature = tileset.getMiniatureFlags(tileIdentifier, miniatureIndex);
+                    int miniature = tileset.getMiniatureFlags(tileId, miniatureIndex);
                     int gridX = tileX * MINI_TILES_PER_ROW + miniatureIndex % MINI_TILES_PER_ROW;
                     int gridY = tileY * MINI_TILES_PER_ROW + miniatureIndex / MINI_TILES_PER_ROW;
                     byte cell = (byte) (((miniature & TerrainTileset.MINI_TILE_WALKABLE) ^ TerrainTileset.MINI_TILE_WALKABLE) << BLOCKED_SHIFT);

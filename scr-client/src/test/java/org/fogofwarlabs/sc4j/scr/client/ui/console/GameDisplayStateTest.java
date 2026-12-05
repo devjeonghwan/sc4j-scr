@@ -12,6 +12,7 @@ final class GameDisplayStateTest {
      * The preceding diagnostic hash of the compared state hashes.
      */
     private static final int PRECEDING_HASH = 1234;
+
     /**
      * A QWORD control value whose every byte differs.
      */
@@ -32,6 +33,7 @@ final class GameDisplayStateTest {
      * A visibility counter written into the supplied array after the initialization.
      */
     private static final int CHANGED_COUNTER = 100;
+
     /**
      * A display refresh control count one below the six controls.
      */
@@ -44,6 +46,7 @@ final class GameDisplayStateTest {
      * A visibility counter count one below the ten counters.
      */
     private static final int SHORT_VISIBILITY_COUNTER_COUNT = 9;
+
     /**
      * The display refresh control index of the panel redraw flag.
      */

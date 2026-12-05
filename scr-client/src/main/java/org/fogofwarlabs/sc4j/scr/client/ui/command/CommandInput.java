@@ -102,11 +102,11 @@ public final class CommandInput {
         /**
          * Shows an error: the status line text and the race sound (no unit, so no talking portrait and no alert).
          *
-         * @param statTextIdentifier the one-based {@code stat_txt} id
+         * @param statTextId the one-based {@code stat_txt} id
          * @param soundName          the sfx name of the Zerg sound
          * @param race               the race added to the sfx id, {@code 0} Zerg through {@code 2} Protoss
          */
-        void showError(int statTextIdentifier, @NotNull String soundName, int race);
+        void showError(int statTextId, @NotNull String soundName, int race);
     }
 
     /**
@@ -326,20 +326,20 @@ public final class CommandInput {
      * Activates production-queue, research/upgrade and egg/add-on status controls through command-card actions.
      * Replay input is ignored; queue slots choose their cancellation index and disabled eggs cannot cancel construction.
      *
-     * @param identifier the status panel control id
+     * @param id the status panel control id
      * @param statusMode the status view mode
      * @return the effect
      */
-    public @NotNull Result activateStatusControl(int identifier, int statusMode) {
+    public @NotNull Result activateStatusControl(int id, int statusMode) {
         if (this.console.getPerspective() == CommandCard.Perspective.NATIVE_REPLAY) {
             return Result.IGNORED;
         }
 
-        if (identifier >= FIRST_QUEUE_CONTROL && identifier <= LAST_QUEUE_CONTROL) {
-            return this.sendCommand(ButtonAction.CANCEL_LAST, identifier - FIRST_QUEUE_CONTROL, false);
+        if (id >= FIRST_QUEUE_CONTROL && id <= LAST_QUEUE_CONTROL) {
+            return this.sendCommand(ButtonAction.CANCEL_LAST, id - FIRST_QUEUE_CONTROL, false);
         }
 
-        if (identifier == RESEARCH_CONTROL) {
+        if (id == RESEARCH_CONTROL) {
             if (statusMode == RESEARCH_MODE) {
                 return this.sendCommand(ButtonAction.CANCEL_RESEARCH, 0, false);
             }
@@ -351,7 +351,7 @@ public final class CommandInput {
             return Result.IGNORED;
         }
 
-        if (identifier == EGG_ADDON_CONTROL) {
+        if (id == EGG_ADDON_CONTROL) {
             Unit active = this.console.getSelection().getActiveUnit();
 
             if (active == null) {
@@ -736,12 +736,12 @@ public final class CommandInput {
     /**
      * Reports a local placement error with the active unit race and the landing or build error sound.
      *
-     * @param statTextIdentifier the one-based {@code stat_txt} id
+     * @param statTextId the one-based {@code stat_txt} id
      * @param land               whether the placement is a landing
      * @return {@code true} if a local-player error was reported, {@code false} otherwise
      * @throws NullPointerException if the world was built without game data
      */
-    public boolean showPlacementError(int statTextIdentifier, boolean land) {
+    public boolean showPlacementError(int statTextId, boolean land) {
         Unit active = this.console.getSelection().getActiveUnit();
 
         if (this.errorOutput == null || active == null || active.getOwnerIndex() != this.console.getPlayer()) {
@@ -750,7 +750,7 @@ public final class CommandInput {
 
         int race = UnitRacesUtils.getDisplayRace(this.console.getView().requireGameData().getUnitTypes(), active.getUnitId());
 
-        this.errorOutput.showError(statTextIdentifier, land ? LAND_ERROR_SOUND : BUILD_ERROR_SOUND, race);
+        this.errorOutput.showError(statTextId, land ? LAND_ERROR_SOUND : BUILD_ERROR_SOUND, race);
 
         return true;
     }
@@ -773,7 +773,7 @@ public final class CommandInput {
         if (this.errorOutput != null && owner == this.console.getPlayer()) {
             int race = failure.getSoundRace(UnitRacesUtils.getSupplyRace(view.requireGameData().getUnitTypes(), unitType), this.console.getRace());
 
-            this.errorOutput.showError(failure.getTextIdentifier(race), failure.getSoundName(), race);
+            this.errorOutput.showError(failure.getTextId(race), failure.getSoundName(), race);
         }
 
         return false;
@@ -804,16 +804,11 @@ public final class CommandInput {
         }
 
         switch (action) {
-            case STOP,
-                 HOLD_POSITION,
-                 SIEGE,
-                 UNSIEGE,
-                 BURROW,
-                 UNBURROW,
-                 RETURN_CARGO,
-                 UNLOAD_ALL,
-                 CLOAK,
-                 DECLOAK -> this.submitValue(opcode, queued ? 1 : 0);
+            case STOP, HOLD_POSITION,
+                 SIEGE, UNSIEGE,
+                 BURROW, UNBURROW,
+                 RETURN_CARGO, UNLOAD_ALL,
+                 CLOAK, DECLOAK -> this.submitValue(opcode, queued ? 1 : 0);
             case TRAIN, UNIT_MORPH, BUILDING_MORPH, CANCEL_LAST, RESEARCH, UPGRADE -> this.submitValue(opcode, value);
             default -> this.issuer.submit(this.issuer.getCommandType(opcode, ReplayRawCommand.CODEC), ReplayRawCommand.EMPTY);
         }

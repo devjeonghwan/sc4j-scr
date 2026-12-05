@@ -8,7 +8,7 @@ import org.jetbrains.annotations.Nullable;
  * Describes one command button of a native button set.
  * <p>
  * The fields follow the 32-byte native button record: position, icon, condition, action, condition value, action value,
- * enabled string and disabled string. String identifiers are one-based {@code stat_txt} indices; zero means none. A button a mod adds
+ * enabled string and disabled string. String IDs are one-based {@code stat_txt} indices; zero means none. A button a mod adds
  * ({@link ScrAddedUnitType.TrainButton}) carries its texts instead, and so may a button of a table a game plugin changed: the enabled text in
  * the {@code stat_txt} button string format (hotkey, button kind, text) and the plain disabled text.
  */
@@ -55,8 +55,7 @@ public final class ButtonDefinition {
      * @param enabledString  the one-based {@code stat_txt} string of the enabled button
      * @param disabledString the one-based {@code stat_txt} string of the disabled button, or {@code 0}
      */
-    public ButtonDefinition(int position,
-                            int icon,
+    public ButtonDefinition(int position, int icon,
                             @NotNull ButtonCondition condition, int conditionValue,
                             @NotNull ButtonAction action, int actionValue,
                             int enabledString, int disabledString) {
@@ -78,8 +77,7 @@ public final class ButtonDefinition {
      * @param disabledText   the disabled text, or {@code null} for the disabled string
      * @param tableIndex     the index of the entry in its set's table
      */
-    public ButtonDefinition(int position,
-                            int icon,
+    public ButtonDefinition(int position, int icon,
                             @NotNull ButtonCondition condition, int conditionValue,
                             @NotNull ButtonAction action, int actionValue,
                             int enabledString, int disabledString,
@@ -100,8 +98,7 @@ public final class ButtonDefinition {
      * @param actionValue    the value passed to the action
      * @param addedButton    the added button, whose texts the tooltip shows
      */
-    public ButtonDefinition(int position,
-                            int icon,
+    public ButtonDefinition(int position, int icon,
                             @NotNull ButtonCondition condition, int conditionValue,
                             @NotNull ButtonAction action, int actionValue,
                             ScrAddedUnitType.@NotNull TrainButton addedButton) {
@@ -109,12 +106,11 @@ public final class ButtonDefinition {
              String.valueOf(addedButton.getHotkey()) + UNIT_PRODUCTION_KIND + addedButton.getText(), null, NO_TABLE_INDEX);
     }
 
-    private ButtonDefinition(int position,
-                             int icon,
+    private ButtonDefinition(int position, int icon,
                              @NotNull ButtonCondition condition, int conditionValue,
                              @NotNull ButtonAction action, int actionValue,
-                             int enabledString, int disabledString, ScrAddedUnitType.@Nullable TrainButton addedButton,
-                             @Nullable String enabledText, @Nullable String disabledText,
+                             int enabledString, int disabledString,
+                             ScrAddedUnitType.@Nullable TrainButton addedButton, @Nullable String enabledText, @Nullable String disabledText,
                              int tableIndex) {
         this.position = position;
         this.icon     = icon;

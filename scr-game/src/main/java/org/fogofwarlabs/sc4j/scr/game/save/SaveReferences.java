@@ -22,8 +22,7 @@ import java.io.UncheckedIOException;
  * <ul>
  *     <li>a unit is its handle (one-based slot and generation; decoded back without the generation check);</li>
  *     <li>a sprite, an order and a thingy of the first list are their one-based slots;</li>
- *     <li>a path is its byte offset in the path pool of the pathing data ({@link PathPool#SAVED_RECORD_SIZE}-byte
- *     paths);</li>
+ *     <li>a path is its byte offset in the path pool of the pathing data ({@link PathPool#SAVED_RECORD_SIZE}-byte paths);</li>
  *     <li>a computer unit record is its kind in the high WORD and its one-based pool index in the low WORD
  *     ({@link ComputerUnitRecord#encodeReference}).</li>
  * </ul>

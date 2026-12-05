@@ -12,8 +12,8 @@ import org.fogofwarlabs.sc4j.scr.game.frame.GameFrame;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.presentation.InterfaceLink;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
-import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerSystem;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
+import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerSystem;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
@@ -135,8 +135,9 @@ public final class ReplayFrameRunner implements SnapshotContributor {
     }
 
     /**
-     * @return {@code true} if the current or last tick completed its frame: it ran one, paused or not ({@link #prepareFrame}), and the game did
-     *         not end, {@code false} otherwise (a tick without a frame, {@link #skipFrame}, or a game that ended)
+     * Checks whether the current or last tick completed its frame: it ran one, paused or not ({@link #prepareFrame}), and the game did not end.
+     *
+     * @return {@code true} if the tick completed its frame, {@code false} otherwise (a tick without a frame, {@link #skipFrame}, or a game that ended)
      */
     public boolean isFrameCompleted() {
         return this.frameRuns && this.game.getEnd() == null;

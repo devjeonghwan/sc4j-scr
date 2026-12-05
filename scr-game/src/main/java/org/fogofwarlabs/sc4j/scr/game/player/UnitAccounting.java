@@ -591,8 +591,7 @@ public final class UnitAccounting {
      * Creates a {@link UnitAccounting} instance over the unit type player table with zeroed per-player state; game initialization establishes
      * the supply caps.
      *
-     * @param units the unit type player table of the game: type counts, completed type counts and, in {@link PlayerProgressColumns}, the death and
-     *              kill tables
+     * @param units the unit type player table: type counts, completed type counts and the death and kill tables ({@link PlayerProgressColumns})
      */
     public UnitAccounting(@NotNull org.fogofwarlabs.sc4j.engine.content.table.PlayerTable<UnitType> units) {
         this.unitCounts           = new int[PlayerTable.PLAYER_SLOTS];

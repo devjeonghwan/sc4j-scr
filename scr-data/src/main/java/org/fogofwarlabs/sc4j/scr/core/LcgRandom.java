@@ -123,8 +123,7 @@ public final class LcgRandom implements DeterministicRandom {
     }
 
     /**
-     * @return {@code true} inside the tick runner's active range, {@code false} otherwise; draws follow the enable flag
-     *         ({@link #getEnabled()}), not this flag
+     * @return {@code true} inside the tick runner's active range, {@code false} otherwise; draws follow the enable flag ({@link #getEnabled()}), not this flag
      */
     @Override
     public boolean isActive() {

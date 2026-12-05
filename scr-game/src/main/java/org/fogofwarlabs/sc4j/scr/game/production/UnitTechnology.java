@@ -18,7 +18,7 @@ import org.jetbrains.annotations.NotNull;
 /**
  * Decides technology use and applies the instant technology commands.
  * <p>
- * Technology identifiers are {@code techdata.dat} indices. Commands use the current selection and requirement scripts.
+ * Technology IDs are {@code techdata.dat} indices. Commands use the current selection and requirement scripts.
  */
 public final class UnitTechnology {
     /**
@@ -52,7 +52,7 @@ public final class UnitTechnology {
     /**
      * Applies the technology-use requirement script ({@link ScrRequirementSystem#checkTechnologyUse}) for the unit's owner.
      * <p>
-     * An out-of-range technology identifier returns {@code false} before any game-data read.
+     * An out-of-range technology ID returns {@code false} before any game-data read.
      *
      * @param unit       the unit
      * @param technology the {@code techdata.dat} index
@@ -231,6 +231,7 @@ public final class UnitTechnology {
         }
 
         int sound = this.game.getRandom().next(STIM_PACK_SOUND_RANDOM_SOURCE, SoundIds.MARINE_STIM_PACK, SoundIds.MARINE_STIM_PACK + 1);
+
         this.game.getUnitSounds().play(sound, unit);
         this.reportSelfCast(unit, ScrTechIds.STIM_PACKS);
         this.game.getUnitDamage().dealUnitDamage(unit, STIM_PACK_DAMAGE << FIXED_POINT_SHIFT, null, true, instructionLimit);

@@ -380,20 +380,21 @@ public final class GlueScoreScreen extends GlueScreen {
      * @param control the control
      * @param left    its left edge in interface pixels
      * @param top     its top edge in interface pixels
-     * @throws IOException if an image cannot be read
+     * @throws IOException           if an image cannot be read
+     * @throws IllegalStateException if the screen is not open
      */
     @Override
     protected void drawControl(@NotNull GlueCanvas canvas, @NotNull ControlDefinition control, float left, float top) throws IOException {
-        int identifier = control.getId();
+        int id = control.getId();
 
-        if (identifier == PANEL) {
+        if (id == PANEL) {
             // The panel control is anchored at its top right corner: place the panel image at the anchored left edge.
             GlueCanvas.Image main = canvas.getImage(this.score.getFolder() + PANEL_FILE);
 
             canvas.drawImage(main, getImageLeft(canvas, control, main, left), top);
-        } else if (isTabControl(identifier)) {
+        } else if (isTabControl(id)) {
             this.drawTab(canvas, control, left, top);
-        } else if (identifier >= FIRST_ROW_BOX && identifier <= LAST_ROW_CONTROL) {
+        } else if (id >= FIRST_ROW_BOX && id <= LAST_ROW_CONTROL) {
             this.drawRowControl(canvas, control, left, top);
         } else {
             super.drawControl(canvas, control, left, top);

@@ -66,7 +66,7 @@ final class RepairTest {
     private static final int REPAIR_STATE_FOLLOWING = 6;
     private static final int REPAIR_STATE_REPAIRING = 8;
     /**
-     * The order identifiers of the repair and of the transport pickup the SCV waits in.
+     * The order IDs of the repair and of the transport pickup the SCV waits in.
      */
     private static final int REPAIR_ORDER = 34;
     private static final int PICKUP4_ORDER = 96;

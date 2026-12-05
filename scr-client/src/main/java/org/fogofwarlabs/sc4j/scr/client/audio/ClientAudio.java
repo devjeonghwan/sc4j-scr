@@ -98,8 +98,7 @@ public final class ClientAudio {
     }
 
     /**
-     * @return the master bus: every sound, and alone the cinematic audio; the engine client sets its gain (the sound volume times the audio
-     *         fade)
+     * @return the master bus: every sound, and alone the cinematic audio; the engine client sets its gain (the sound volume times the audio fade)
      */
     public @NotNull AudioBus getMasterBus() {
         return this.mixer.getMasterBus();
@@ -127,8 +126,7 @@ public final class ClientAudio {
     }
 
     /**
-     * @return the sound effects volume, which the engine client binds the sound effects bus to
-     *         ({@link SceneClient#bindVolume(AudioBus, VolumeSource)})
+     * @return the sound effects volume, which the engine client binds the sound effects bus to ({@link SceneClient#bindVolume(AudioBus, VolumeSource)})
      */
     public @NotNull VolumeSource getEffectsVolume() {
         return this.effectsVolume;

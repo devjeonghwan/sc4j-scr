@@ -17,7 +17,6 @@ import java.nio.ByteOrder;
 import java.nio.FloatBuffer;
 import java.util.Arrays;
 
-
 /**
  * Draws animated water or heat distortion over masked HD terrain tiles.
  */
@@ -217,13 +216,15 @@ final class HdTerrainEffect implements AutoCloseable {
      * @return the created {@link HdTerrainEffect} instance
      * @throws IOException if a frame is invalid
      */
-    static @NotNull HdTerrainEffect createHeatDistortion(@NotNull GraphicsDevice device, @NotNull DdsGrpFile masks, @NotNull DdsFile noise,
+    static @NotNull HdTerrainEffect createHeatDistortion(@NotNull GraphicsDevice device,
+                                                         @NotNull DdsGrpFile masks,
+                                                         @NotNull DdsFile noise,
                                                          boolean compressed) throws IOException {
         return new HdTerrainEffect(device, masks, null, null, noise, compressed);
     }
 
-    private static @NotNull TextureArray uploadArray(@NotNull GraphicsDevice device, @NotNull DdsGrpFile frames, boolean compressed,
-                                                     @NotNull TextureWrap wrap) throws IOException {
+    private static @NotNull TextureArray uploadArray(@NotNull GraphicsDevice device, @NotNull DdsGrpFile frames,
+                                                     boolean compressed, @NotNull TextureWrap wrap) throws IOException {
         DdsFile firstFrame = frames.getFrame(0);
         boolean compressedUpload = compressed && firstFrame.getFormat() == DdsFile.Format.DXT1;
         int frameCount = frames.getFrameCount();
@@ -270,13 +271,14 @@ final class HdTerrainEffect implements AutoCloseable {
         return uploaded;
     }
 
+    private final @NotNull GraphicsDevice device;
     private final boolean heat;
 
-    private final @NotNull GraphicsDevice device;
     private final @NotNull ShaderProgram program;
     private final @NotNull Vector4Uniform dataUniform;
     private final @NotNull Vector4Uniform framesUniform;
     private final @NotNull Vector2Uniform inverseResolutionUniform;
+
     private final @NotNull VertexBuffer vertexBuffer;
     private @NotNull FloatBuffer vertices;
 
@@ -311,7 +313,7 @@ final class HdTerrainEffect implements AutoCloseable {
         try {
             ShaderSource source = new ShaderSource(ShaderLanguage.GLSL_330, VERTEX_SHADER, this.heat ? HEAT_SHADER : WATER_SHADER);
 
-            this.program = device.createShaderProgram(SHADER_PROGRAM_NAME, source);
+            this.program                  = device.createShaderProgram(SHADER_PROGRAM_NAME, source);
             this.program.getIntUniform("spriteTex").set(SOURCE_UNIT);
             this.program.getIntUniform("normalTex").set(NORMAL_UNIT);
             this.program.getIntUniform("detailTex").set(DETAIL_UNIT);
@@ -429,10 +431,8 @@ final class HdTerrainEffect implements AutoCloseable {
         if (this.heat) {
             this.inverseResolutionUniform.set(1.0f / framebufferWidth, 1.0f / framebufferHeight);
         } else {
-            this.framesUniform.set(this.frame % this.normalFrames,
-                                   (this.frame + 1) % this.normalFrames,
-                                   this.frame % this.detailFrames,
-                                   (this.frame + 1) % this.detailFrames);
+            this.framesUniform.set(this.frame % this.normalFrames, (this.frame + 1) % this.normalFrames,
+                                   this.frame % this.detailFrames, (this.frame + 1) % this.detailFrames);
         }
 
         float mapScale = TerrainTileset.TILE_SIZE * (this.heat ? HEAT_SCALE : WATER_SCALE);

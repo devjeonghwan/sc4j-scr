@@ -57,7 +57,7 @@ public final class WindowsProcess implements RecordingTarget, Closeable {
     private static final int SNAPSHOT_THREADS = 0x4;
     private static final long INVALID_HANDLE_VALUE = -1;
     private static final int THREAD_ENTRY_SIZE = 28;
-    private static final int THREAD_ENTRY_IDENTIFIER_OFFSET = 8;
+    private static final int THREAD_ENTRY_ID_OFFSET = 8;
     private static final int THREAD_ENTRY_OWNER_OFFSET = 12;
 
     private static final int THREAD_QUERY_LIMITED_INFORMATION = 0x800;
@@ -77,12 +77,12 @@ public final class WindowsProcess implements RecordingTarget, Closeable {
      */
     private static final class ListedThread {
         private final long creationTime;
-        private final long identifier;
+        private final long id;
         private final long environmentAddress;
 
-        private ListedThread(long creationTime, long identifier, long environmentAddress) {
+        private ListedThread(long creationTime, long id, long environmentAddress) {
             this.creationTime       = creationTime;
-            this.identifier         = identifier;
+            this.id         = id;
             this.environmentAddress = environmentAddress;
         }
     }
@@ -91,16 +91,16 @@ public final class WindowsProcess implements RecordingTarget, Closeable {
     /**
      * Creates a {@link WindowsProcess} instance with query and read access.
      *
-     * @param processIdentifier the process identifier
+     * @param processId the process ID
      * @return the created {@link WindowsProcess} instance
      * @throws IOException if the process cannot be opened or the platform is unsupported
      */
-    public static @NotNull WindowsProcess open(long processIdentifier) throws IOException {
+    public static @NotNull WindowsProcess open(long processId) throws IOException {
         if (!System.getProperty("os.name").toLowerCase(Locale.ROOT).contains("windows") || !System.getProperty("os.arch").equalsIgnoreCase("amd64")) {
             throw Exceptions.newIOException("Capture requires Windows x64");
         }
 
-        return new WindowsProcess(processIdentifier);
+        return new WindowsProcess(processId);
     }
 
     /**
@@ -187,7 +187,7 @@ public final class WindowsProcess implements RecordingTarget, Closeable {
     }
 
 
-    private final long processIdentifier;
+    private final long processId;
 
     private final @NotNull Arena arena;
     private final @NotNull MethodHandle readProcessMemory;
@@ -205,8 +205,8 @@ public final class WindowsProcess implements RecordingTarget, Closeable {
     private boolean closed;
     private final @NotNull MemorySegment process;
 
-    private WindowsProcess(long processIdentifier) throws IOException {
-        this.processIdentifier = processIdentifier;
+    private WindowsProcess(long processId) throws IOException {
+        this.processId = processId;
 
         this.arena = Arena.ofShared();
 
@@ -246,12 +246,12 @@ public final class WindowsProcess implements RecordingTarget, Closeable {
             this.closed    = false;
             this.process   = (MemorySegment) openProcess.invokeExact(this.callState,
                                                                      PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_VM_READ, 0,
-                                                                     Math.toIntExact(processIdentifier));
+                                                                     Math.toIntExact(processId));
 
             if (this.process.address() == 0) {
                 int error = this.callState.get(ValueLayout.JAVA_INT, this.errorOffset);
 
-                throw Exceptions.newIOException("Cannot open process {0}: Windows error {1}", processIdentifier, error);
+                throw Exceptions.newIOException("Cannot open process {0}: Windows error {1}", processId, error);
             }
         } catch (Throwable failure) {
             this.arena.close();
@@ -327,7 +327,7 @@ public final class WindowsProcess implements RecordingTarget, Closeable {
      * Lists the thread environment block addresses of the target's threads. An in-memory target has no threads and lists none.
      * <p>
      * The threads come from a system thread snapshot; a thread that exits before it can be opened is left out. Threads are
-     * ordered by creation time and then by thread identifier.
+     * ordered by creation time and then by thread ID.
      *
      * @return the immutable addresses in thread creation order, the initial thread first
      * @throws IOException if the handle is closed or the threads of the target cannot be listed
@@ -370,7 +370,7 @@ public final class WindowsProcess implements RecordingTarget, Closeable {
             MemorySegment snapshot = (MemorySegment) createSnapshot.invokeExact(SNAPSHOT_THREADS, 0);
 
             if (snapshot.address() == INVALID_HANDLE_VALUE) {
-                throw Exceptions.newIOException("Cannot list the threads of process {0}", this.processIdentifier);
+                throw Exceptions.newIOException("Cannot list the threads of process {0}", this.processId);
             }
 
             try {
@@ -379,12 +379,12 @@ public final class WindowsProcess implements RecordingTarget, Closeable {
                 int found = (int) findFirstThread.invokeExact(snapshot, entry);
 
                 for (; found != 0; found = (int) findNextThread.invokeExact(snapshot, entry)) {
-                    if (Integer.toUnsignedLong(entry.get(ValueLayout.JAVA_INT, THREAD_ENTRY_OWNER_OFFSET)) != this.processIdentifier) {
+                    if (Integer.toUnsignedLong(entry.get(ValueLayout.JAVA_INT, THREAD_ENTRY_OWNER_OFFSET)) != this.processId) {
                         continue;
                     }
 
-                    int threadIdentifier = entry.get(ValueLayout.JAVA_INT, THREAD_ENTRY_IDENTIFIER_OFFSET);
-                    MemorySegment thread = (MemorySegment) openThread.invokeExact(THREAD_QUERY_LIMITED_INFORMATION, 0, threadIdentifier);
+                    int threadId = entry.get(ValueLayout.JAVA_INT, THREAD_ENTRY_ID_OFFSET);
+                    MemorySegment thread = (MemorySegment) openThread.invokeExact(THREAD_QUERY_LIMITED_INFORMATION, 0, threadId);
 
                     if (thread.address() == 0) {
                         continue;
@@ -400,12 +400,12 @@ public final class WindowsProcess implements RecordingTarget, Closeable {
                                                                      times.asSlice(THREAD_USER_TIME_OFFSET));
 
                         if (status != 0 || timed == 0) {
-                            throw Exceptions.newIOException("Cannot query thread {0} of process {1}", Integer.toUnsignedLong(threadIdentifier),
-                                                            this.processIdentifier);
+                            throw Exceptions.newIOException("Cannot query thread {0} of process {1}", Integer.toUnsignedLong(threadId),
+                                                            this.processId);
                         }
 
                         threads.add(new ListedThread(times.get(ValueLayout.JAVA_LONG, THREAD_CREATION_TIME_OFFSET),
-                                                     Integer.toUnsignedLong(threadIdentifier),
+                                                     Integer.toUnsignedLong(threadId),
                                                      information.get(ValueLayout.ADDRESS, THREAD_INFORMATION_ENVIRONMENT_OFFSET).address()));
                     } finally {
                         this.closeOwnedHandle(thread);
@@ -415,7 +415,7 @@ public final class WindowsProcess implements RecordingTarget, Closeable {
                 this.closeOwnedHandle(snapshot);
             }
 
-            threads.sort(Comparator.comparingLong((ListedThread thread) -> thread.creationTime).thenComparingLong(thread -> thread.identifier));
+            threads.sort(Comparator.comparingLong((ListedThread thread) -> thread.creationTime).thenComparingLong(thread -> thread.id));
 
             return threads.stream().map(thread -> thread.environmentAddress).toList();
         } catch (Throwable failure) {

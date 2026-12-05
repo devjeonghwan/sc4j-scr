@@ -30,18 +30,19 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Checks the active-player walk of the trigger context and the classic trigger lists it fills in walk order, and the
- * game-context memory after the all-units type counts of the trigger count cache, which unit type 228 addresses.
+ * Checks the active-player walk of the trigger context and the classic trigger lists it fills in walk order, and the game-context memory after the
+ * all-units type counts of the trigger count cache, which unit type 228 addresses.
  * <p>
- * The layout of that memory is the contract: it is EUD-visible game-context state, where the count-cache state packs the
- * preparation flag and the prepared location ({@code flag | location << 8}), so the tests set and read those fields
- * directly. The list heads are EUD-visible as well, so the tests read their link DWORDs.
+ * The layout of that memory is the contract: it is EUD-visible game-context state, where the count-cache state packs the preparation flag and the
+ * prepared location ({@code flag | location << 8}), so the tests set and read those fields directly. The list heads are EUD-visible as well, so the
+ * tests read their link DWORDs.
  * <p>
  * Also checks the context as the engine trigger context: the engine timer terms on the native countdown and the CHK conditions as engine
  * conditions, and the load of the location records from an {@code MRGN} payload.
  */
 final class ScrTriggerContextTest {
     private static final int EMPTY_TYPE = ScrUnitIds.NONE;
+
     private static final int COUNTDOWN_SECONDS = 90;
 
     /**
@@ -250,11 +251,18 @@ final class ScrTriggerContextTest {
         TriggerCondition countdown = new TriggerDefinition.Condition(0, 0, COUNTDOWN_SECONDS, 0, TriggerModifiers.EXACTLY,
                                                                      TriggerConditionIds.COUNTDOWN_TIMER, 0, 0, 0);
         TriggerContext other = new TriggerContext() {
+            /**
+             * @return the game whose triggers run
+             * @throws UnsupportedOperationException if called, since this context has no game
+             */
             @Override
             public @NotNull Game getGame() {
                 throw Exceptions.newUnsupportedOperationException("A context without a game.");
             }
 
+            /**
+             * @return the player whose triggers run, or {@code null} outside the triggers of a player
+             */
             @Override
             public org.fogofwarlabs.sc4j.engine.player.@Nullable Player getCurrentPlayer() {
                 return null;
@@ -292,7 +300,6 @@ final class ScrTriggerContextTest {
         Assertions.assertEquals(LOCATION_BOTTOM, location.getBottom());
         Assertions.assertEquals(LOCATION_STRING, location.getStringIndex());
         Assertions.assertEquals(LOCATION_ELEVATION, location.getElevationFlags());
-        Assertions.assertThrows(UnsupportedOperationException.class,
-                                () -> context.loadLocations(new byte[MapLocations.LOCATION_RECORD_SIZE]));
+        Assertions.assertThrows(UnsupportedOperationException.class, () -> context.loadLocations(new byte[MapLocations.LOCATION_RECORD_SIZE]));
     }
 }

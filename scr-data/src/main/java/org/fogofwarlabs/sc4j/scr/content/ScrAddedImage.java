@@ -33,6 +33,16 @@ public final class ScrAddedImage {
                                                                       ImagesDat.LIFTOFF_DUST_OVERLAY);
 
     /**
+     * The number of overlay tables, attack through shield.
+     */
+    private static final int OVERLAY_TABLE_COUNT = ScrImageTypeView.OVERLAY_SHIELD + 1;
+    /**
+     * The values of one overlay position: x and y.
+     */
+    private static final int POSITION_VALUES = 2;
+    private static final int WORD_MASK = 0xFFFF;
+
+    /**
      * Builds {@link ScrAddedImage} instances.
      */
     public static final class Builder {
@@ -143,16 +153,6 @@ public final class ScrAddedImage {
             return new ScrAddedImage(this);
         }
     }
-
-    /**
-     * The number of overlay tables, attack through shield.
-     */
-    private static final int OVERLAY_TABLE_COUNT = ScrImageTypeView.OVERLAY_SHIELD + 1;
-    /**
-     * The values of one overlay position: x and y.
-     */
-    private static final int POSITION_VALUES = 2;
-    private static final int WORD_MASK = 0xFFFF;
 
     private final @NotNull VisualType type;
     private final int baseImage;

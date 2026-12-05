@@ -212,9 +212,9 @@ public final class WorldRenderer implements AutoCloseable {
      */
     private static final int SHADOW_LIGHTING_ROW = 18;
     /**
-     * The number of terrain tile identifiers, the unsigned WORD range.
+     * The number of terrain tile IDs, the unsigned WORD range.
      */
-    private static final int TILE_IDENTIFIER_COUNT = 0x10000;
+    private static final int TILE_ID_COUNT = 0x10000;
     /**
      * The largest GRP frame index, an unsigned WORD.
      */
@@ -798,7 +798,7 @@ public final class WorldRenderer implements AutoCloseable {
     private @Nullable SpriteSheet imageSheet;
 
     private @Nullable RenderAssets assets;
-    private final @NotNull IntUnaryOperator loadedTileIdentifiers;
+    private final @NotNull IntUnaryOperator loadedTileIds;
     private int @Nullable [] mapTiles;
     private int mapWidth;
     private int mapHeight;
@@ -1001,7 +1001,7 @@ public final class WorldRenderer implements AutoCloseable {
         this.atlasHorizontal  = 0;
         this.atlasVertical    = 0;
         this.atlasRowHeight   = 0;
-        this.terrainEntries   = new AtlasEntry[TILE_IDENTIFIER_COUNT];
+        this.terrainEntries   = new AtlasEntry[TILE_ID_COUNT];
         this.megatileEntries  = new HashMap<>();
         this.megatilePictures = new HashMap<>();
         this.spriteEntries    = new AtlasEntry[ScrAddedGraphics.LAST_ID + 1][];
@@ -1015,7 +1015,7 @@ public final class WorldRenderer implements AutoCloseable {
         this.imageSheet          = null;
 
         this.assets                = null;
-        this.loadedTileIdentifiers = tileIndex -> this.mapTiles[tileIndex];
+        this.loadedTileIds = tileIndex -> this.mapTiles[tileIndex];
         this.mapTiles              = null;
         this.mapWidth              = 0;
         this.mapHeight             = 0;
@@ -1155,7 +1155,7 @@ public final class WorldRenderer implements AutoCloseable {
     /**
      * Returns the canvas-center world coordinate that places a frame rectangle at its frozen top coordinate.
      *
-     * @param imageIndex the image identifier
+     * @param imageIndex the image ID
      * @param frameIndex the current frame
      * @param frozenMapY the frozen top map coordinate of the frame rectangle
      * @return the canvas-center world coordinate
@@ -1169,7 +1169,7 @@ public final class WorldRenderer implements AutoCloseable {
     /**
      * Returns the packed offset from the image canvas center to its classic frame rectangle's top-left corner.
      *
-     * @param imageIndex the image identifier
+     * @param imageIndex the image ID
      * @param frameIndex the current frame
      * @param flipped    whether the image is horizontally flipped
      * @return the packed offset (horizontal in the low {@code 16} bits, vertical in the high {@code 16} bits)
@@ -1181,7 +1181,7 @@ public final class WorldRenderer implements AutoCloseable {
     }
 
     /**
-     * @param imageIndex the image identifier
+     * @param imageIndex the image ID
      * @return the image's {@code images.rel} relation type ({@link RenderAssets#getImageRelationType})
      * @throws IOException           if {@code images.rel} is missing or malformed
      * @throws IllegalStateException if no map is loaded
@@ -1191,7 +1191,7 @@ public final class WorldRenderer implements AutoCloseable {
     }
 
     /**
-     * @param imageIndex the image identifier
+     * @param imageIndex the image ID
      * @return the image's {@code SD/mainSD.anim} entry ({@link RenderAssets#getSdEntry})
      * @throws IOException           if the anim is missing or malformed
      * @throws IllegalStateException if no map is loaded
@@ -1368,7 +1368,7 @@ public final class WorldRenderer implements AutoCloseable {
     /**
      * Returns whether an image's classic GRP frame repeats the frame before it (same line data).
      *
-     * @param imageIndex the image identifier
+     * @param imageIndex the image ID
      * @param frameIndex the current frame
      * @return {@code true} if the frame is not the first and shares the previous frame's data, {@code false} otherwise
      * @throws IOException           if the image or frame is unavailable
@@ -1381,7 +1381,7 @@ public final class WorldRenderer implements AutoCloseable {
     /**
      * Decodes a classic image frame on its full canvas.
      *
-     * @param imageIndex the image identifier
+     * @param imageIndex the image ID
      * @param frameIndex the GRP frame
      * @return the decoded classic frame (full canvas), or {@code null} before the map's assets are loaded
      * @throws IOException if the image or frame is unavailable
@@ -1408,7 +1408,7 @@ public final class WorldRenderer implements AutoCloseable {
     /**
      * Tests whether the loaded image's SD texture carries a baked remap.
      *
-     * @param imageIndex the image identifier
+     * @param imageIndex the image ID
      * @return {@code true} if the image has a baked remap, {@code false} otherwise or before the map's assets are loaded
      */
     boolean hasBakedRemap(int imageIndex) {
@@ -1418,7 +1418,7 @@ public final class WorldRenderer implements AutoCloseable {
     /**
      * Decodes the RGBA diffuse atlas of the image's {@code SD/mainSD.anim} entry ({@link RenderAssets#decodeSdDiffuse}).
      *
-     * @param imageIndex the image identifier
+     * @param imageIndex the image ID
      * @return the decoded RGBA diffuse atlas
      * @throws IOException           if the anim or its texture is missing or malformed
      * @throws IllegalStateException if no map is loaded
@@ -1448,12 +1448,12 @@ public final class WorldRenderer implements AutoCloseable {
      * @param tileset         the tileset index
      * @param width           the map width in terrain tiles
      * @param height          the map height in terrain tiles
-     * @param tileIdentifiers the row-major {@code MTXM} values
+     * @param tileIds the row-major {@code MTXM} values
      * @throws IOException if a required asset or tile reference is invalid
      */
     public void loadMap(@NotNull ScrResourceProvider resources, @NotNull ContentDefinition content,
-                        int tileset, int width, int height, int @NotNull [] tileIdentifiers) throws IOException {
-        if (width <= 0 || height <= 0 || (long) width * height > tileIdentifiers.length) {
+                        int tileset, int width, int height, int @NotNull [] tileIds) throws IOException {
+        if (width <= 0 || height <= 0 || (long) width * height > tileIds.length) {
             throw Exceptions.newIOException("Terrain dimensions exceed the supplied map tiles.");
         }
 
@@ -1467,14 +1467,14 @@ public final class WorldRenderer implements AutoCloseable {
             this.uploadLightingTables(loadedAssets);
 
             for (int tileIndex = 0; tileIndex < width * height; tileIndex++) {
-                int tileIdentifier = tileIdentifiers[tileIndex];
+                int tileId = tileIds[tileIndex];
 
-                if (tileIdentifier < 0 || tileIdentifier >= this.terrainEntries.length) {
-                    throw Exceptions.newIOException("Terrain tile value is outside the unsigned word range: {0}", tileIdentifier);
+                if (tileId < 0 || tileId >= this.terrainEntries.length) {
+                    throw Exceptions.newIOException("Terrain tile value is outside the unsigned word range: {0}", tileId);
                 }
 
-                if (this.terrainEntries[tileIdentifier] == null) {
-                    this.terrainEntries[tileIdentifier] = this.uploadFrame(loadedAssets.decodeTile(tileIdentifier),
+                if (this.terrainEntries[tileId] == null) {
+                    this.terrainEntries[tileId] = this.uploadFrame(loadedAssets.decodeTile(tileId),
                                                                            TerrainTileset.TILE_SIZE,
                                                                            TerrainTileset.TILE_SIZE);
                 }
@@ -1490,7 +1490,7 @@ public final class WorldRenderer implements AutoCloseable {
 
             this.creepEdgeEntries = loadedCreepEdges;
             this.assets           = loadedAssets;
-            this.mapTiles         = Arrays.copyOf(tileIdentifiers, width * height);
+            this.mapTiles         = Arrays.copyOf(tileIds, width * height);
             this.mapWidth         = width;
             this.mapHeight        = height;
         } catch (IOException | RuntimeException exception) {
@@ -1514,7 +1514,7 @@ public final class WorldRenderer implements AutoCloseable {
                          paletteColors, colorRows.length,
                          SceneRenderer.PLAYER_COLOR_ROWS * RenderAssets.PALETTE_BYTES);
 
-        this.basePaletteRow = Arrays.copyOf(colorRows, RenderAssets.PALETTE_BYTES);
+        this.basePaletteRow   = Arrays.copyOf(colorRows, RenderAssets.PALETTE_BYTES);
         // A new map's palette starts as loaded (a pause of the previous game does not carry over).
         this.paletteGrayscale = false;
 
@@ -1598,10 +1598,8 @@ public final class WorldRenderer implements AutoCloseable {
 
         int gameWidth = Math.max(1, (int) Math.ceil(Math.max(1, this.windowViewWidth) / scale));
         int gameHeight = Math.max(1, (int) Math.ceil(Math.max(1, this.windowViewHeight) / scale));
-        float renderScale = getRenderScale(Math.max(1, this.windowViewWidth),
-                                           Math.max(1, this.windowViewHeight),
-                                           gameWidth,
-                                           gameHeight,
+        float renderScale = getRenderScale(Math.max(1, this.windowViewWidth), Math.max(1, this.windowViewHeight),
+                                           gameWidth, gameHeight,
                                            this.renderScaleLimit);
 
         // Limits target dimensions when a zoomed-out view exceeds the device limits.
@@ -1786,33 +1784,33 @@ public final class WorldRenderer implements AutoCloseable {
         }
 
         try {
-            this.drawTerrain(this.loadedTileIdentifiers);
+            this.drawTerrain(this.loadedTileIds);
         } catch (IOException exception) {
             throw Exceptions.newUncheckedIOException(exception, "A loaded terrain tile could not be drawn.");
         }
     }
 
     /**
-     * Draws visible terrain with creep edges selected from current neighboring tile identifiers. Newly encountered tile identifiers are decoded on
+     * Draws visible terrain with creep edges selected from current neighboring tile IDs. Newly encountered tile IDs are decoded on
      * demand.
      *
-     * @param tileIdentifiers the current row-major tile identifier for each tile index of the loaded map extent
-     * @throws IOException if a newly encountered tile identifier is outside the installed assets
+     * @param tileIds the current row-major tile ID for each tile index of the loaded map extent
+     * @throws IOException if a newly encountered tile ID is outside the installed assets
      */
-    public void drawTerrain(@NotNull IntUnaryOperator tileIdentifiers) throws IOException {
-        this.drawTerrain(tileIdentifiers, null);
+    public void drawTerrain(@NotNull IntUnaryOperator tileIds) throws IOException {
+        this.drawTerrain(tileIds, null);
     }
 
     /**
-     * Draws visible terrain with creep edges selected from current neighboring tile identifiers, with megatile pictures that replace installed
-     * ones. A replaced megatile keeps one atlas entry, whose texels are replaced when the picture array changes. Newly encountered tile identifiers
+     * Draws visible terrain with creep edges selected from current neighboring tile IDs, with megatile pictures that replace installed
+     * ones. A replaced megatile keeps one atlas entry, whose texels are replaced when the picture array changes. Newly encountered tile IDs
      * are decoded on demand.
      *
-     * @param tileIdentifiers the current row-major tile identifier for each tile index of the loaded map extent
+     * @param tileIds the current row-major tile ID for each tile index of the loaded map extent
      * @param megatiles       the picture of a megatile index ({@code 32x32} palette indices, the same array while it is unchanged), or {@code null} for the installed picture; {@code null} for no replacements
-     * @throws IOException if a newly encountered tile identifier is outside the installed assets
+     * @throws IOException if a newly encountered tile ID is outside the installed assets
      */
-    public void drawTerrain(@NotNull IntUnaryOperator tileIdentifiers, @Nullable IntFunction<byte @Nullable []> megatiles) throws IOException {
+    public void drawTerrain(@NotNull IntUnaryOperator tileIds, @Nullable IntFunction<byte @Nullable []> megatiles) throws IOException {
         if (this.mapTiles == null || this.assets == null || this.creepEdgeEntries == null) {
             return;
         }
@@ -1826,22 +1824,22 @@ public final class WorldRenderer implements AutoCloseable {
 
         for (int row = firstRow; row < lastRow; row++) {
             for (int column = firstColumn; column < lastColumn; column++) {
-                int tileIdentifier = tileIdentifiers.applyAsInt(row * this.mapWidth + column);
+                int tileId = tileIds.applyAsInt(row * this.mapWidth + column);
 
-                if (tileIdentifier < 0 || tileIdentifier >= this.terrainEntries.length) {
-                    throw Exceptions.newIOException("Terrain tile value is outside the unsigned word range: {0}", tileIdentifier);
+                if (tileId < 0 || tileId >= this.terrainEntries.length) {
+                    throw Exceptions.newIOException("Terrain tile value is outside the unsigned word range: {0}", tileId);
                 }
 
-                AtlasEntry entry = this.terrainEntries[tileIdentifier];
+                AtlasEntry entry = this.terrainEntries[tileId];
 
                 if (entry == null) {
                     this.flush();
-                    entry                               = this.uploadFrame(this.assets.decodeTile(tileIdentifier), TerrainTileset.TILE_SIZE, TerrainTileset.TILE_SIZE);
-                    this.terrainEntries[tileIdentifier] = entry;
+                    entry                               = this.uploadFrame(this.assets.decodeTile(tileId), TerrainTileset.TILE_SIZE, TerrainTileset.TILE_SIZE);
+                    this.terrainEntries[tileId] = entry;
                 }
 
                 if (megatiles != null) {
-                    entry = this.findMegatileEntry(megatiles, this.assets.getMegatileIndex(tileIdentifier), entry);
+                    entry = this.findMegatileEntry(megatiles, this.assets.getMegatileIndex(tileId), entry);
                 }
 
                 float horizontal = (column * TerrainTileset.TILE_SIZE - this.cameraX) * this.scale;
@@ -1860,7 +1858,7 @@ public final class WorldRenderer implements AutoCloseable {
                                 terrainTextureRight, (float) (entry.vertical + entry.height) / ATLAS_SIZE,
                                 this.entryColor, PALETTE_ROW_OPAQUE);
 
-                if (TerrainTileset.isCreepTile(tileIdentifier)) {
+                if (TerrainTileset.isCreepTile(tileId)) {
                     continue;
                 }
 
@@ -1874,7 +1872,7 @@ public final class WorldRenderer implements AutoCloseable {
                         continue;
                     }
 
-                    if (TerrainTileset.isCreepTile(tileIdentifiers.applyAsInt(neighborRow * this.mapWidth + neighborColumn))) {
+                    if (TerrainTileset.isCreepTile(tileIds.applyAsInt(neighborRow * this.mapWidth + neighborColumn))) {
                         neighborMask |= 1 << direction;
                     }
                 }
@@ -2306,7 +2304,7 @@ public final class WorldRenderer implements AutoCloseable {
     /**
      * Draws an image mask filled with the actual warp texture frame.
      *
-     * @param imageIndex   the image identifier
+     * @param imageIndex   the image ID
      * @param frameIndex   the image frame
      * @param textureFrame the warp texture frame
      * @param worldX       the horizontal world coordinate
@@ -2369,7 +2367,7 @@ public final class WorldRenderer implements AutoCloseable {
     /**
      * Draws a white coverage-scaled warp flash using the modifier's brighten alpha.
      *
-     * @param imageIndex   the image identifier
+     * @param imageIndex   the image ID
      * @param frameIndex   the image frame
      * @param modifierData the image modifier data byte
      * @param worldX       the horizontal world coordinate
@@ -2401,7 +2399,7 @@ public final class WorldRenderer implements AutoCloseable {
     /**
      * Draws an image whose opaque palette indices select lighting-table rows that remap the destination index.
      *
-     * @param imageIndex the image identifier
+     * @param imageIndex the image ID
      * @param frameIndex the image frame
      * @param worldX     the horizontal world coordinate of the image center
      * @param worldY     the vertical world coordinate of the image center
@@ -2425,7 +2423,7 @@ public final class WorldRenderer implements AutoCloseable {
      * Draws a draw function {@code 9} image with a given color remapping: the image's own value, copied from the live {@code images.dat} when the
      * game created the image, rather than the installed table ({@link #drawGlowImage(int, int, float, float, boolean)}).
      *
-     * @param imageIndex the image identifier
+     * @param imageIndex the image ID
      * @param frameIndex the image frame
      * @param colorShift the color remapping, {@code 1} {@code ofire} through {@code 7} {@code green}
      * @param worldX     the horizontal world coordinate of the image center
@@ -2453,7 +2451,7 @@ public final class WorldRenderer implements AutoCloseable {
     /**
      * Draws a cloaked image with the player-colored frame index selecting a destination lighting remap.
      *
-     * @param imageIndex  the image identifier
+     * @param imageIndex  the image ID
      * @param frameIndex  the image frame
      * @param playerColor the owner color slot
      * @param worldX      the horizontal world coordinate of the image center
@@ -2473,7 +2471,7 @@ public final class WorldRenderer implements AutoCloseable {
     /**
      * Draws a player-colored image at the requested fixed opacity and restores the default vertex color.
      *
-     * @param imageIndex  the image identifier
+     * @param imageIndex  the image ID
      * @param frameIndex  the image frame
      * @param playerColor the owner color slot
      * @param worldX      the horizontal world coordinate of the image center
@@ -2495,7 +2493,7 @@ public final class WorldRenderer implements AutoCloseable {
     /**
      * Draws the cloaked pass followed by player-colored pixels whose brightness exceeds the fade value.
      *
-     * @param imageIndex  the image identifier
+     * @param imageIndex  the image ID
      * @param frameIndex  the image frame
      * @param playerColor the owner color slot
      * @param fadeValue   the image modifier data
@@ -2512,7 +2510,7 @@ public final class WorldRenderer implements AutoCloseable {
     /**
      * Draws cloak refraction by sampling destination palette indices to the right of opaque frame pixels.
      *
-     * @param imageIndex the image identifier
+     * @param imageIndex the image ID
      * @param frameIndex the image frame
      * @param worldX     the horizontal world coordinate of the image center
      * @param worldY     the vertical world coordinate of the image center
@@ -2531,7 +2529,7 @@ public final class WorldRenderer implements AutoCloseable {
     /**
      * Draws cloak refraction followed by player-colored pixels brighter than the fade value.
      *
-     * @param imageIndex  the image identifier
+     * @param imageIndex  the image ID
      * @param frameIndex  the image frame
      * @param playerColor the owner color slot
      * @param fadeValue   the image modifier data
@@ -2548,7 +2546,7 @@ public final class WorldRenderer implements AutoCloseable {
     /**
      * Draws opaque frame pixels by sampling the destination to their right by the unscaled palette-index distance.
      *
-     * @param imageIndex the image identifier
+     * @param imageIndex the image ID
      * @param frameIndex the image frame
      * @param worldX     the horizontal world coordinate of the image center
      * @param worldY     the vertical world coordinate of the image center
@@ -2567,7 +2565,7 @@ public final class WorldRenderer implements AutoCloseable {
     /**
      * Draws a player-colored image with the hallucination tint and clears the tint mode afterward.
      *
-     * @param imageIndex  the image identifier
+     * @param imageIndex  the image ID
      * @param frameIndex  the image frame
      * @param playerColor the owner color slot
      * @param worldX      the horizontal world coordinate of the image center
@@ -2625,6 +2623,7 @@ public final class WorldRenderer implements AutoCloseable {
         this.paletteUnitTexture = this.paletteTexture;
         this.worldClipped       = false;
         this.batchTexture       = NO_TEXTURE;
+
         // The external pass may have written any index.
         this.allIndicesChangedStamp = ++this.indexStamp;
     }
@@ -2771,7 +2770,9 @@ public final class WorldRenderer implements AutoCloseable {
         this.blending     = false;
         this.worldClipped = false;
         this.framebufferUniform.set(this.framebufferWidth, this.framebufferHeight);
+
         this.presentComposedClassicWorld();
+
         this.blending           = true;
         this.paletteUnitTexture = this.paletteTexture;
 
@@ -3141,6 +3142,7 @@ public final class WorldRenderer implements AutoCloseable {
         this.selectTexture(this.sdSourceSlot, MODE_COPY);
         this.appendQuad(0, 0, this.sdTargetWidth, this.sdTargetHeight, 0, 1, 1, 0, OPAQUE_WHITE, 0);
         this.flush();
+
         this.drawTarget = this.device.getWindowTarget();
         this.framebufferUniform.set(this.framebufferWidth, this.framebufferHeight);
     }
@@ -3176,9 +3178,11 @@ public final class WorldRenderer implements AutoCloseable {
     private void resolveClassicWorld() {
         this.bindSdSource(this.worldTargetWidth, this.worldTargetHeight);
         this.framebufferUniform.set(this.sdSourceWidth, this.sdSourceHeight);
+
         this.selectTexture(this.worldColorSlot, MODE_COMPOSITE);
         this.appendQuad(0, 0, this.sdSourceWidth, this.sdSourceHeight, 0, 1, 1, 0, OPAQUE_WHITE, 0);
         this.flush();
+
         this.drawTarget = this.device.getWindowTarget();
         this.framebufferUniform.set(this.framebufferWidth, this.framebufferHeight);
     }

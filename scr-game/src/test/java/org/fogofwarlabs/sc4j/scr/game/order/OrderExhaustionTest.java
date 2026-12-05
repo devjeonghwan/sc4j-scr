@@ -31,7 +31,7 @@ import java.io.IOException;
 @RequiresInstallation
 final class OrderExhaustionTest {
     /**
-     * The identifier of the status text of a failed order allocation.
+     * The ID of the status text of a failed order allocation.
      */
     private static final int TEXT_ORDER_ALLOCATION_FAILED = 872;
     /**
@@ -66,9 +66,9 @@ final class OrderExhaustionTest {
     private static final int ALLOCATION_ATTEMPTS = 2;
 
     /**
-     * The raw order identifier, target type and target position, of which a queued order keeps the low BYTE or WORD.
+     * The raw order ID, target type and target position, of which a queued order keeps the low BYTE or WORD.
      */
-    private static final int RAW_ORDER_IDENTIFIER = 0x198;
+    private static final int RAW_ORDER_ID = 0x198;
     private static final int RAW_TARGET_TYPE = 0x100E4;
     private static final int RAW_TARGET_POSITION_X = -1;
     private static final int RAW_TARGET_POSITION_Y = 0x10002;
@@ -178,7 +178,7 @@ final class OrderExhaustionTest {
 
     private static void assertAllocationFailure(@NotNull CommandErrorEvents.Event event, int owner) {
         Assertions.assertEquals(owner, event.getPlayer());
-        Assertions.assertEquals(TEXT_ORDER_ALLOCATION_FAILED, event.getTextIdentifier());
+        Assertions.assertEquals(TEXT_ORDER_ALLOCATION_FAILED, event.getTextId());
         Assertions.assertNull(event.getTextKey());
         Assertions.assertEquals(CommandErrorEvents.Sound.NONE, event.getSound());
         Assertions.assertEquals(NO_EVENT_RACE, event.getRace());
@@ -768,14 +768,14 @@ final class OrderExhaustionTest {
             Unit unit = createOrderUnit(game, ScrUnitIds.TERRAN_MARINE, RunningGameScenario.HUMAN);
             long randomCount = game.getRandom().getTotalRandomCounts();
 
-            game.getOrders().queueBack(unit, RAW_ORDER_IDENTIFIER, null, RAW_TARGET_POSITION_X, RAW_TARGET_POSITION_Y, RAW_TARGET_TYPE);
+            game.getOrders().queueBack(unit, RAW_ORDER_ID, null, RAW_TARGET_POSITION_X, RAW_TARGET_POSITION_Y, RAW_TARGET_TYPE);
 
             Order order = unit.getFirstOrder();
 
             Assertions.assertNotNull(order);
             Assertions.assertSame(order, unit.getLastOrder());
             Assertions.assertSame(unit, order.getOwner());
-            Assertions.assertEquals(RAW_ORDER_IDENTIFIER & BYTE_MASK, order.getOrderId());
+            Assertions.assertEquals(RAW_ORDER_ID & BYTE_MASK, order.getOrderId());
             Assertions.assertEquals(RAW_TARGET_TYPE & WORD_MASK, order.getUnitType());
             Assertions.assertEquals(RAW_TARGET_POSITION_X & WORD_MASK, order.getTargetX());
             Assertions.assertEquals(RAW_TARGET_POSITION_Y & WORD_MASK, order.getTargetY());

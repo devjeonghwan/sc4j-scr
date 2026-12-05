@@ -65,17 +65,17 @@ final class EudUnitUnionTest {
 
         ByteBuffer flags = ByteBuffer.allocate(UnitsDat.UNIT_COUNT * Integer.BYTES).order(ByteOrder.LITTLE_ENDIAN);
 
-        for (int unitTypeIdentifier = 0; unitTypeIdentifier < UnitsDat.UNIT_COUNT; unitTypeIdentifier++) {
+        for (int unitTypeId = 0; unitTypeId < UnitsDat.UNIT_COUNT; unitTypeId++) {
             int value = 0;
 
-            if (unitTypeIdentifier == ScrUnitIds.TERRAN_SCV) {
+            if (unitTypeId == ScrUnitIds.TERRAN_SCV) {
                 value = UnitTypeFlags.WORKER;
-            } else if (unitTypeIdentifier == ScrUnitIds.TERRAN_COMMAND_CENTER ||
-                       unitTypeIdentifier == ScrUnitIds.RESOURCE_VESPENE_GEYSER) {
+            } else if (unitTypeId == ScrUnitIds.TERRAN_COMMAND_CENTER ||
+                       unitTypeId == ScrUnitIds.RESOURCE_VESPENE_GEYSER) {
                 value = UnitTypeFlags.BUILDING;
             }
 
-            if (unitTypeIdentifier == ScrUnitIds.RESOURCE_MINERAL_FIELD || unitTypeIdentifier == ScrUnitIds.RESOURCE_VESPENE_GEYSER) {
+            if (unitTypeId == ScrUnitIds.RESOURCE_MINERAL_FIELD || unitTypeId == ScrUnitIds.RESOURCE_VESPENE_GEYSER) {
                 value |= UnitTypeFlags.RESOURCE_CONTAINER;
             }
 

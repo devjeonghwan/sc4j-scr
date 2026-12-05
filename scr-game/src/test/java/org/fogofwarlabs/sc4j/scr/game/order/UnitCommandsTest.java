@@ -1142,7 +1142,7 @@ final class UnitCommandsTest {
             Assertions.assertTrue(commands.build(request, ScrOrderIds.PLACE_BUILDING, ScrUnitIds.TERRAN_SUPPLY_DEPOT, EDGE_TILE_X, BUILD_TILE_Y,
                                                  INSTRUCTION_LIMIT));
             Assertions.assertEquals(primaryOrder, builder.getPrimaryOrder(), "a footprint that leaves the map gives no order");
-            Assertions.assertEquals(PlacementResult.getMessageId(PlacementResult.OFF_MAP), events.get(0).getTextIdentifier());
+            Assertions.assertEquals(PlacementResult.getMessageId(PlacementResult.OFF_MAP), events.get(0).getTextId());
 
             Assertions.assertTrue(commands.build(request, ScrOrderIds.PLACE_BUILDING, ScrUnitIds.TERRAN_SUPPLY_DEPOT, BUILD_TILE_X, BUILD_TILE_Y,
                                                  INSTRUCTION_LIMIT));

@@ -129,6 +129,7 @@ public final class BriefingSession {
      * The divisor of the text box height that gives its rounded-up half, the least scroll divisor.
      */
     private static final int HALF_BOX_DIVISOR = 2;
+
     /**
      * The handler of every briefing action type, the briefing action table: a frozen registry indexed by the type.
      */
@@ -400,8 +401,7 @@ public final class BriefingSession {
      */
     private static void registerRecord(byte @NotNull [] payload, int offset,
                                        @NotNull List<ScrRunningTrigger> records,
-                                       Player @NotNull [] players,
-                                       int localPlayer) {
+                                       Player @NotNull [] players, int localPlayer) {
         TriggerDefinition definition = null;
 
         for (int selector = 0; selector < TriggerPlayerSelectors.COUNT; selector++) {
@@ -435,7 +435,7 @@ public final class BriefingSession {
     }
 
     /**
-     * Creates the registry of the briefing actions, one execution per briefing action identifier.
+     * Creates the registry of the briefing actions, one execution per briefing action ID.
      *
      * @return the created, frozen {@link FrozenSlotTable} instance
      */

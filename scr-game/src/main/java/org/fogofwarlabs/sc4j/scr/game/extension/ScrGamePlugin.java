@@ -334,7 +334,7 @@ public interface ScrGamePlugin {
      * Called when the local player presses a control of the waiting-for-players dialog ({@code timeout}) other than its Drop Players button, for
      * example a button a mod adds to the dialog through its resources. The plugins see a press in extension order until one consumes it.
      *
-     * @param control   the control identifier
+     * @param control   the control ID
      * @param requester the network actions of the local player
      * @return {@code true} if the plugin consumed the press, which then reaches no later plugin, {@code false} otherwise
      */

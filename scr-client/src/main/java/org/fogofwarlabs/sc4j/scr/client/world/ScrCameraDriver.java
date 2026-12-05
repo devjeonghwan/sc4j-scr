@@ -39,6 +39,7 @@ public final class ScrCameraDriver implements CameraDriver {
     private static final int EDGE_WIDTH = 2;
     private static final int KEY_DIRECTION_X_INDEX = 0;
     private static final int KEY_DIRECTION_Y_INDEX = 1;
+
     /**
      * The alignment of a Center View target in pixels.
      */
@@ -58,14 +59,12 @@ public final class ScrCameraDriver implements CameraDriver {
         @NotNull ClientCamera getClientCamera();
 
         /**
-         * @return {@code true} if the scroll pauses and the edge direction clears, for example while a popup covers a live game, {@code false}
-         *         otherwise
+         * @return {@code true} if the scroll pauses and the edge direction clears, for example while a popup covers a live game, {@code false} otherwise
          */
         boolean isScrollPaused();
 
         /**
-         * @return {@code true} if the Center View scroll holds its steps, for example while a popup holds a live single-player game, {@code false}
-         *         otherwise
+         * @return {@code true} if the Center View scroll holds its steps, for example while a popup holds a live single-player game, {@code false} otherwise
          */
         boolean isCenterViewPaused();
 
@@ -192,6 +191,7 @@ public final class ScrCameraDriver implements CameraDriver {
 
         this.rate.setKeySpeed(this.host.getKeyScrollSpeed());
         this.rate.setEdgeSpeed(this.host.getEdgeScrollSpeed());
+
         // The stepped rate takes one step per interface tick, whatever the time.
         this.scroll.update(view,
                            keys[KEY_DIRECTION_X_INDEX], keys[KEY_DIRECTION_Y_INDEX],

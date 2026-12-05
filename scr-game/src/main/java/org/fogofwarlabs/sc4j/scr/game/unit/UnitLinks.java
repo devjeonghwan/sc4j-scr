@@ -43,7 +43,8 @@ public final class UnitLinks {
     /**
      * The slot index of the previous worker in the gathering queue ({@link Unit#getPreviousGatheringWorker()}).
      */
-    public static final @NotNull ColumnKey<IntColumn> PREVIOUS_GATHERING_WORKER_COLUMN = ColumnKey.ofInt("previousGatheringWorker", 0, ColumnReset.KEEP);
+    public static final @NotNull ColumnKey<IntColumn> PREVIOUS_GATHERING_WORKER_COLUMN = ColumnKey.ofInt("previousGatheringWorker", 0,
+                                                                                                         ColumnReset.KEEP);
     /**
      * The slot index of the next worker in the gathering queue ({@link Unit#getNextGatheringWorker()}).
      */
@@ -71,7 +72,8 @@ public final class UnitLinks {
     /**
      * The slot index of the first Interceptor or Scarab outside the hangar ({@link Unit#getFirstHangarUnit(boolean)}).
      */
-    public static final @NotNull ColumnKey<IntColumn> FIRST_OUTSIDE_HANGAR_UNIT_COLUMN = ColumnKey.ofInt("firstOutsideHangarUnit", 0, ColumnReset.KEEP);
+    public static final @NotNull ColumnKey<IntColumn> FIRST_OUTSIDE_HANGAR_UNIT_COLUMN = ColumnKey.ofInt("firstOutsideHangarUnit", 0,
+                                                                                                         ColumnReset.KEEP);
     /**
      * The slot index of the Carrier or Reaver of the Interceptor or Scarab ({@link Unit#getHangarParent()}).
      */

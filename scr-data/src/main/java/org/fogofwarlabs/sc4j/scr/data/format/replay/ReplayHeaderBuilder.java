@@ -313,7 +313,7 @@ public final class ReplayHeaderBuilder {
     }
 
     /**
-     * Sets the game options block at {@code 0x81}: the {@code 32} bytes of the game type template (type, league, subtype identifier,
+     * Sets the game options block at {@code 0x81}: the {@code 32} bytes of the game type template (type, league, subtype ID,
      * subtype value, the eleven option bytes, victory value, resources value and padding).
      *
      * @param options the {@code 32} option bytes

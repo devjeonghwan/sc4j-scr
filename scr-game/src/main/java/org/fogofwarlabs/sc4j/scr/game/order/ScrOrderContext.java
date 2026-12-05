@@ -35,7 +35,7 @@ public final class ScrOrderContext implements OrderContext {
     }
 
     /**
-     * @return the engine game of the SC:R game
+     * @return the game whose order system runs the behavior, the engine game of the SC:R game
      * @throws IllegalStateException if the SC:R game system is not attached yet
      */
     @Override
@@ -53,8 +53,7 @@ public final class ScrOrderContext implements OrderContext {
     }
 
     /**
-     * @return a target the behavior fills for an order it assigns or issues during the call; the order system copies what it keeps, so the same
-     *         instance serves every behavior of the dispatch without allocating
+     * @return a target the behavior fills for an order it assigns or issues during the call; the order system copies what it keeps, so the same instance serves every behavior of the dispatch without allocating
      */
     @Override
     public @NotNull MutableOrderTarget getScratchTarget() {

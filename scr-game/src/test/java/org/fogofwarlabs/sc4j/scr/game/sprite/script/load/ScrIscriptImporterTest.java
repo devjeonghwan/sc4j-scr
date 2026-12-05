@@ -223,14 +223,14 @@ final class ScrIscriptImporterTest {
 
             Assertions.assertEquals(AnimationKind.getEngineKinds().size() + IscriptHeader.ANIMATION_TYPE_NAMES.length, library.getKinds().getCount());
 
-            for (int scriptIdentifier = 0; scriptIdentifier < library.getSets().getCount(); scriptIdentifier++) {
-                AnimationSet set = library.getSets().get(scriptIdentifier);
-                IscriptHeader header = iscript.findHeader(scriptIdentifier);
+            for (int scriptId = 0; scriptId < library.getSets().getCount(); scriptId++) {
+                AnimationSet set = library.getSets().get(scriptId);
+                IscriptHeader header = iscript.findHeader(scriptId);
 
                 for (int nativeType = 0; nativeType < ScrAnimationKinds.COUNT; nativeType++) {
                     AnimationKind kind = ScrAnimationKinds.get(nativeType);
                     int offset = header == null || nativeType > header.getType() ? 0 : header.getAnimationOffset(nativeType);
-                    String context = "script " + scriptIdentifier + ", " + kind;
+                    String context = "script " + scriptId + ", " + kind;
 
                     if (offset == 0) {
                         Assertions.assertFalse(set.contains(kind), context);

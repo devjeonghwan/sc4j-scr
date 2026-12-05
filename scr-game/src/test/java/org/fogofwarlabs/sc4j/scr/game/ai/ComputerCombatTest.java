@@ -169,7 +169,6 @@ final class ComputerCombatTest {
             goliath.setDetectionFlags(0);
 
             boolean others = false;
-
             UnitPool ownerPool = game.getUnitSystem().getUnitPool();
 
             Assertions.assertNotNull(ownerPool);

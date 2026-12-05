@@ -44,7 +44,7 @@ public final class ImageScriptPreview {
     private final @NotNull Game game;
     private final @NotNull Sprite sprite;
     private final @NotNull SpriteImage image;
-    private final int scriptIdentifier;
+    private final int scriptId;
 
     private int invocationCount;
     private boolean ended;
@@ -75,7 +75,7 @@ public final class ImageScriptPreview {
 
         this.sprite           = this.game.getSpriteSystem().requireSpritePool().getSprite(0);
         this.image            = this.game.getSpriteSystem().requireImagePool().getImage(0);
-        this.scriptIdentifier = gameData.getImageTypes().getIscript(imageIndex);
+        this.scriptId = gameData.getImageTypes().getIscript(imageIndex);
 
         this.invocationCount = 1;
         this.ended           = false;
@@ -106,10 +106,10 @@ public final class ImageScriptPreview {
     }
 
     /**
-     * @return the preview image script identifier
+     * @return the preview image script ID
      */
-    public int getScriptIdentifier() {
-        return this.scriptIdentifier;
+    public int getScriptId() {
+        return this.scriptId;
     }
 
     /**
@@ -148,7 +148,7 @@ public final class ImageScriptPreview {
             this.game.getUnitSounds().clear();
             this.invocationCount++;
 
-            this.game.getIscriptExecutor().runImagePreviewAnimation(this.image, this.sprite, this.scriptIdentifier, animationType, INSTRUCTION_LIMIT);
+            this.game.getIscriptExecutor().runImagePreviewAnimation(this.image, this.sprite, this.scriptId, animationType, INSTRUCTION_LIMIT);
 
             this.ended = this.sprite.getImages().isEmpty();
         } catch (RuntimeException exception) {

@@ -79,8 +79,9 @@ final class ScrContentImporterTest {
     /**
      * The animation library of the empty DAT tables: one set without animations, which every image entry {@code 0} names.
      */
-    private static final @NotNull AnimationLibrary ANIMATIONS = new AnimationLibrary(List.of(), List.of(),
-                                                                                     List.of(new AnimationSet.Builder(ScrContentIds.of("empty")).build()));
+    private static final @NotNull AnimationLibrary ANIMATIONS = new AnimationLibrary(
+            List.of(), List.of(), List.of(new AnimationSet.Builder(ScrContentIds.of("empty")).build())
+    );
 
     private static @NotNull DatTable createTable(@NotNull DatSchema schema) throws IOException {
         return schema.parse(new byte[schema.getExpectedSize()]);
@@ -211,7 +212,8 @@ final class ScrContentImporterTest {
         Assertions.assertTrue(unitTable.has(UnitProperties.TAGS, marine, ScrUnitTags.ORGANIC));
         Assertions.assertFalse(unitTable.has(UnitProperties.TAGS, marine, UnitTag.STRUCTURE));
         Assertions.assertSame(MovementLayer.GROUND, unitTable.get(UnitProperties.MOVEMENT_LAYER, marine));
-        Assertions.assertEquals(UnitGroupFlags.TERRAN | UnitGroupFlags.MEN, getNativeColumn(game, ScrDatKind.UNITS, UnitsDat.GROUP_FLAGS).get(MARINE));
+        Assertions.assertEquals(UnitGroupFlags.TERRAN | UnitGroupFlags.MEN,
+                                getNativeColumn(game, ScrDatKind.UNITS, UnitsDat.GROUP_FLAGS).get(MARINE));
         Assertions.assertEquals(INFESTED_VALUE, getNativeColumn(game, ScrDatKind.UNITS, UnitsDat.INFESTED_TYPE).get(INFESTED_TYPE));
         Assertions.assertEquals(GAUSS_RIFLE_DAMAGE, weaponTable.get(WeaponProperties.DAMAGE, gaussRifle));
         Assertions.assertEquals(GAUSS_RIFLE_RANGE, weaponTable.get(WeaponProperties.MAXIMUM_RANGE, gaussRifle));
@@ -354,7 +356,9 @@ final class ScrContentImporterTest {
         VisualType imageType = new VisualType(ScrContentIds.of("added image"));
         ScrSpriteType spriteType = new ScrSpriteType(ScrContentIds.of("added sprite"));
         MotionProfile flingyType = new MotionProfile(ScrContentIds.of("added flingy"));
-        int imageId = graphics.addImage(new ScrAddedImage.Builder(imageType, 0, images).setValue(ImagesDat.DRAW_FUNCTION, ADDED_DRAW_FUNCTION).build());
+        int imageId = graphics.addImage(new ScrAddedImage.Builder(imageType, 0, images)
+                                                .setValue(ImagesDat.DRAW_FUNCTION, ADDED_DRAW_FUNCTION)
+                                                .build());
         int spriteId = graphics.addSprite(new ScrAddedSprite.Builder(spriteType, SELECTION_SPRITE, sprites)
                                                   .setValue(SpritesDat.IMAGE, imageId)
                                                   .setValue(SpritesDat.SELECTION_CIRCLE, ADDED_SELECTION_CIRCLE)
@@ -366,8 +370,8 @@ final class ScrContentImporterTest {
         ContentRegistry registry = new ContentRegistry();
 
         new ScrContentImporter(createTable(UnitsDat.createSchema()), createTable(WeaponsDat.createSchema()), flingy, sprites, images, createOrders(),
-                               createTable(UpgradesDat.createSchema()), createTable(TechdataDat.createSchema()), createTable(SfxdataDat.createSchema()),
-                               ANIMATIONS, createImageNames(), new ScrAddedUnitTypes(), graphics)
+                               createTable(UpgradesDat.createSchema()), createTable(TechdataDat.createSchema()),
+                               createTable(SfxdataDat.createSchema()), ANIMATIONS, createImageNames(), new ScrAddedUnitTypes(), graphics)
                 .register(registry);
 
         ContentDefinition content = registry.build();
@@ -398,10 +402,12 @@ final class ScrContentImporterTest {
         Assertions.assertEquals(ADDED_TOP_SPEED, flingyView.getTopSpeed(flingyId));
         Assertions.assertThrows(IllegalStateException.class,
                                 () -> graphics.addImage(new ScrAddedImage.Builder(new VisualType(ScrContentIds.of("late")), 0, images).build()));
-        Assertions.assertThrows(IllegalArgumentException.class, () -> new ScrAddedImage.Builder(new VisualType(ScrContentIds.of("overlay")), 0, images)
-                .setValue(ImagesDat.ATTACK_OVERLAY, 1));
         Assertions.assertThrows(IllegalArgumentException.class,
-                                () -> new ScrAddedSprite.Builder(new ScrSpriteType(ScrContentIds.of("outside")), ScrAddedGraphics.FIRST_SPRITE_ID, sprites));
+                                () -> new ScrAddedImage.Builder(new VisualType(ScrContentIds.of("overlay")), 0, images)
+                                        .setValue(ImagesDat.ATTACK_OVERLAY, 1));
+        Assertions.assertThrows(IllegalArgumentException.class,
+                                () -> new ScrAddedSprite.Builder(new ScrSpriteType(ScrContentIds.of("outside")),
+                                                                 ScrAddedGraphics.FIRST_SPRITE_ID, sprites));
     }
 
     @Test
@@ -467,7 +473,8 @@ final class ScrContentImporterTest {
         Assertions.assertEquals(OVERLAY_Y, packed >> Short.SIZE);
         Assertions.assertThrows(IllegalArgumentException.class, () -> image.getOverlayOffset(ScrImageTypeView.OVERLAY_ATTACK, 2, 0));
         Assertions.assertThrows(IllegalArgumentException.class, () -> image.getOverlayOffset(ScrImageTypeView.OVERLAY_SPECIAL, 0, 0));
-        Assertions.assertThrows(IllegalArgumentException.class, () -> new ScrAddedImage.Builder(new VisualType(ScrContentIds.of("odd")), 0, images)
-                .setOverlayOffsets(ScrImageTypeView.OVERLAY_ATTACK, new int[][]{{0, 0}, {1}}));
+        Assertions.assertThrows(IllegalArgumentException.class,
+                                () -> new ScrAddedImage.Builder(new VisualType(ScrContentIds.of("odd")), 0, images)
+                                        .setOverlayOffsets(ScrImageTypeView.OVERLAY_ATTACK, new int[][]{{0, 0}, {1}}));
     }
 }

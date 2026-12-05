@@ -233,7 +233,7 @@ public final class TriggerConditions {
      */
     static @NotNull FrozenSlotTable<ScrTriggerCondition> createRegistry() {
         FrozenSlotTable<ScrTriggerCondition> registry = new FrozenSlotTable<>(TriggerConditionIds.COUNT);
-        // Mission Briefing and Never share the return-zero handler.
+        // Mission Briefing and Never share the handler that never holds.
         ScrTriggerCondition never = (context, condition) -> false;
         ScrTriggerCondition superlative = TriggerConditions::compareWithActivePlayers;
 
@@ -260,6 +260,7 @@ public final class TriggerConditions {
         registry.set(TriggerConditionIds.SCORE, TriggerConditions::testScore);
         registry.set(TriggerConditionIds.ALWAYS, (context, condition) -> true);
         registry.set(TriggerConditionIds.NEVER, never);
+
         registry.freeze();
 
         return registry;
@@ -466,7 +467,8 @@ public final class TriggerConditions {
     static int sumPlayers(@NotNull ScrTriggerContext context, int selector, int value, int kind) {
         int total = 0;
 
-        for (int player = TriggerPlayersUtils.getNextSelectedPlayer(context, selector, ScrTriggerContext.WALK_START); player < PlayerTable.PLAYER_SLOTS;
+        for (int player = TriggerPlayersUtils.getNextSelectedPlayer(context, selector, ScrTriggerContext.WALK_START);
+             player < PlayerTable.PLAYER_SLOTS;
              player = TriggerPlayersUtils.getNextSelectedPlayer(context, selector, player)) {
             total += readPlayerCounter(context, player, value, kind);
         }
@@ -604,7 +606,8 @@ public final class TriggerConditions {
 
         int count = 0;
 
-        for (player = TriggerPlayersUtils.getNextSelectedPlayer(context, selector, ScrTriggerContext.WALK_START); player < PlayerTable.PLAYER_SLOTS;
+        for (player = TriggerPlayersUtils.getNextSelectedPlayer(context, selector, ScrTriggerContext.WALK_START);
+             player < PlayerTable.PLAYER_SLOTS;
              player = TriggerPlayersUtils.getNextSelectedPlayer(context, selector, player)) {
             count += countSelectedPlayerUnits(context, player, unitType, location, completed);
         }

@@ -62,6 +62,7 @@ public final class RunningGameScenario {
     public static final int VIEWPORT_HEIGHT = 480;
 
     private static final int START_FRAME = 200;
+
     private static final int CREATION_TAG_OWNER_SHIFT = 8;
 
     /**

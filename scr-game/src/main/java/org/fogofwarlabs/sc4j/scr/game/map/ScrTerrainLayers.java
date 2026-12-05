@@ -15,7 +15,7 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Puts layers of the engine terrain of an SC:R game into the tiles and tile flags of its map ({@link GameMap}), the game memory that creep,
- * building placement, terrain replacement and saved games write: the tile identifiers ({@link TerrainLayerKey#TILE}), the terrain bits of the tile
+ * building placement, terrain replacement and saved games write: the tile IDs ({@link TerrainLayerKey#TILE}), the terrain bits of the tile
  * flags ({@link #TILE_FLAGS}), the creep ({@link #CREEP}) and the buildability ({@link TerrainLayerKey#BUILDABILITY}), and over the walk cells
  * the ground passability ({@link TerrainLayerKey#ofPassability} of {@link MovementLayer#GROUND}) and the elevation
  * ({@link TerrainLayerKey#ELEVATION}) that the native terrain predicates give ({@link ScrTerrainGrid#isWalkable},
@@ -53,7 +53,7 @@ public final class ScrTerrainLayers {
     private static final int GRAPHICS_WALKABILITY_FLAGS = MapTileFlags.HAS_CREEP | MapTileFlags.PARTIALLY_WALKABLE;
 
     /**
-     * Reads and writes the tile identifiers of a game's map as the cells of a terrain layer: a cell is a tile, its row-major index on the tile
+     * Reads and writes the tile IDs of a game's map as the cells of a terrain layer: a cell is a tile, its row-major index on the tile
      * grid.
      */
     private static final class TileStorage implements TerrainStorage {
@@ -68,11 +68,11 @@ public final class ScrTerrainLayers {
          *
          * @param cell the cell index, inside the layer's grid
          * @return the value
-         * @implSpec The tile's identifier ({@link GameMap#getTileIdentifier(int)}).
+         * @implSpec The tile's ID ({@link GameMap#getTileId(int)}).
          */
         @Override
         public int read(int cell) {
-            return this.game.getMap().getTileIdentifier(cell);
+            return this.game.getMap().getTileId(cell);
         }
 
         /**
@@ -80,11 +80,11 @@ public final class ScrTerrainLayers {
          *
          * @param cell  the cell index, inside the layer's grid
          * @param value the value, {@code 0} up to the largest value of the layer
-         * @implSpec Replaces the tile's identifier ({@link GameMap#setTileIdentifier}).
+         * @implSpec Replaces the tile's ID ({@link GameMap#setTileId}).
          */
         @Override
         public void write(int cell, int value) {
-            this.game.getMap().setTileIdentifier(cell, value);
+            this.game.getMap().setTileId(cell, value);
         }
 
         /**
@@ -200,8 +200,7 @@ public final class ScrTerrainLayers {
         /**
          * Returns whether the storage belongs to the game's own state, which the game hashes and snapshots itself.
          *
-         * @return {@code true}: the terrain leaves the layer out of its state hash and snapshot, as the values follow the map; the game hashes the
-         *         tiles and tile flags they follow, but not the local creep graphics that the walkability of a partially walkable tile follows
+         * @return {@code true}: the terrain leaves the layer out of its state hash and snapshot, as the values follow the map; the game hashes the tiles and tile flags they follow, but not the local creep graphics that the walkability of a partially walkable tile follows
          */
         @Override
         public boolean isGameState() {
@@ -279,10 +278,10 @@ public final class ScrTerrainLayers {
      */
     public static GameDefinition.@NotNull Builder register(GameDefinition.@NotNull Builder definition) {
         return definition.setTerrainStorage(TerrainLayerKey.TILE, (context, grid) -> new TileStorage(context.require(Game.SYSTEM_KEY)))
-                         .setTerrainStorage(TILE_FLAGS, (context, grid) -> new FlagStorage(context.require(Game.SYSTEM_KEY),
-                                                                                           GameMap.TERRAIN_FLAGS, false))
-                         .setTerrainStorage(CREEP, (context, grid) -> new FlagStorage(context.require(Game.SYSTEM_KEY), MapTileFlags.HAS_CREEP,
-                                                                                      false))
+                         .setTerrainStorage(TILE_FLAGS,
+                                            (context, grid) -> new FlagStorage(context.require(Game.SYSTEM_KEY), GameMap.TERRAIN_FLAGS, false))
+                         .setTerrainStorage(CREEP,
+                                            (context, grid) -> new FlagStorage(context.require(Game.SYSTEM_KEY), MapTileFlags.HAS_CREEP, false))
                          .setTerrainStorage(TerrainLayerKey.BUILDABILITY,
                                             (context, grid) -> new FlagStorage(context.require(Game.SYSTEM_KEY), MapTileFlags.UNBUILDABLE, true))
                          .setTerrainStorage(GROUND_PASSABILITY,
@@ -293,7 +292,7 @@ public final class ScrTerrainLayers {
 
     /**
      * Reports the game's writes of its tiles, of the terrain bits of its tile flags and of the creep graphics to the engine terrain of its
-     * attached map ({@link GameTerrain#reportChange}): a changed tile identifier changes the {@link TerrainLayerKey#TILE} layer and the elevation
+     * attached map ({@link GameTerrain#reportChange}): a changed tile ID changes the {@link TerrainLayerKey#TILE} layer and the elevation
      * of the tile's walk cells, changed terrain bits change the {@link #TILE_FLAGS} layer, the {@link #CREEP} and buildability layers when their
      * bit changed and the ground passability of the tile's walk cells when a bit the walkability reads changed, and changed creep graphics of a
      * partially walkable tile without creep change the ground passability of its walk cells. The creep graphics are heard on the creep field the
@@ -326,7 +325,7 @@ public final class ScrTerrainLayers {
             }
         });
 
-        game.getMap().setTileListener((tileIndex, previousIdentifier, identifier) -> {
+        game.getMap().setTileListener((tileIndex, previousId, id) -> {
             int column = tileIndex % width;
             int row = tileIndex / width;
 

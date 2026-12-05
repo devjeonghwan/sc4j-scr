@@ -29,23 +29,23 @@ import java.nio.file.Path;
 import java.util.HexFormat;
 
 /**
- * Enters the StarCraft: Remastered mod: it checks the user's StarCraft: Remastered installation, the folder of its setting
- * {@value #GAME_FOLDER_SETTING}, and refuses every build other than {@value #SUPPORTED_BUILD}; then it opens the installation
- * ({@link ScrInstallation}) and registers the SC:R client as the mod's client ({@link ScrClientScene} on the engine client shell), the
- * installation's resources ({@link ScrResourceProvider}), the SC:R simulation ({@link Game#register}): its random generator ({@link LcgRandom}),
- * its pools and its game system, the content of the installation's data ({@link GameData#registerContent}), the games of its replays, which the
- * engine's {@code play-replay} task plays back ({@link ModRegistration#registerPlaybackGames}, {@link Game#FACTORY}: the SC:R game of the
- * setup a replay holds, {@link GameSetup#OPTION}), and its formats: the native replay format ({@link ScrReplayFormat}), in which the runtime
- * finds a {@code --replay} file and which plays it back over the installation's data, and the native saved games of every kind
- * ({@link ScrSaveFormat}). The games of the installation's data use the run's definition ({@link GameData#setGameDefinition}), which the
- * playback games and the replay format set.
+ * Represents the StarCraft: Remastered mod over the user's StarCraft: Remastered installation, the folder of its setting
+ * {@value #GAME_FOLDER_SETTING}. It checks the installation and refuses every build other than {@value #SUPPORTED_BUILD}; then it opens the
+ * installation ({@link ScrInstallation}) and registers the SC:R client as the mod's client ({@link ScrClientScene} on the engine client shell),
+ * the installation's resources ({@link ScrResourceProvider}) and the SC:R simulation ({@link Game#register}): its random generator
+ * ({@link LcgRandom}), its pools and its game system. It also registers the content of the installation's data ({@link GameData#registerContent}),
+ * the games of its replays, which the engine's {@code play-replay} task plays back ({@link ModRegistration#registerPlaybackGames},
+ * {@link Game#FACTORY}: the SC:R game of the setup a replay holds, {@link GameSetup#OPTION}), and its formats: the native replay format
+ * ({@link ScrReplayFormat}), in which the runtime finds a {@code --replay} file and which plays it back over the installation's data, and the
+ * native saved games of every kind ({@link ScrSaveFormat}). The games of the installation's data use the run's definition
+ * ({@link GameData#setGameDefinition}), which the playback games and the replay format set.
  * <p>
  * The client runs on the client platform of the run with the mod's storage folder as its root, so its maps (the only folder the map list shows),
  * replays, desync dumps ({@code desyncs}), saved games and single player IDs ({@code characters}) live in {@code <install>/userdata/mods/scr/},
  * while its in-game options are the run's options ({@link ScrOptions}) and the log is the runtime's. The installation's build version is added to
- * the mod identity. The text language is the setting {@value #LOCALE_SETTING}, whose default the mod host resolves to the option of the player's
- * locale ({@link ModContext#getLocale}), else English; the chosen locale when the installation has it, else English. The client shows map texts
- * and the texts of other players as the client extensions of the mod's jar choose ({@link ScrClientExtensionUtils}).
+ * the mod identity. The text language is the locale chosen in the setting {@value #LOCALE_SETTING} when the installation has it, else English;
+ * the mod host resolves the setting's default to the option of the player's locale ({@link ModContext#getLocale}), else English. The client
+ * shows map texts and the texts of other players as the client extensions of the mod's jar choose ({@link ScrClientExtensionUtils}).
  */
 public final class ScrMod implements Mod {
     /**
@@ -91,7 +91,8 @@ public final class ScrMod implements Mod {
      * @param locale        the installed text locale
      * @param textPresenter how the client shows map texts and the texts of other players
      */
-    private static void register(@NotNull ModRegistration registration, @NotNull ScrInstallation installation, @NotNull BuildInfo buildInfo,
+    private static void register(@NotNull ModRegistration registration,
+                                 @NotNull ScrInstallation installation, @NotNull BuildInfo buildInfo,
                                  @NotNull String locale, @NotNull ScrTextPresenter textPresenter) {
         GameData data = installation.getGameData();
 
@@ -151,7 +152,8 @@ public final class ScrMod implements Mod {
         SettingValues settings = context.getSettings();
 
         if (!settings.hasValue(GAME_FOLDER_KEY)) {
-            throw ModException.create("The mod {0} has no StarCraft: Remastered folder (setting {1}).", context.getManifest().getId(), GAME_FOLDER_SETTING);
+            throw ModException.create("The mod {0} has no StarCraft: Remastered folder (setting {1}).",
+                                      context.getManifest().getId(), GAME_FOLDER_SETTING);
         }
 
         Path installation = settings.get(GAME_FOLDER_KEY);

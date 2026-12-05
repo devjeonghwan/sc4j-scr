@@ -22,6 +22,7 @@ final class GameCheatsScenario {
      * The bytes of one fixture megatile: its minitile words.
      */
     private static final int TERRAIN_MEGATILE_BYTES = TerrainTileset.MINI_TILES_PER_ROW * TerrainTileset.MINI_TILES_PER_ROW * Short.BYTES;
+
     /**
      * The slots of the secondary sprite effect pool.
      */

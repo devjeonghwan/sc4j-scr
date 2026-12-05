@@ -46,7 +46,7 @@ public final class RememberedBuildings {
          * Creates a {@link Ghost} instance with the remembered identity, owner and position.
          *
          * @param unit      the displayed unit
-         * @param type      the unit type identifier
+         * @param type      the unit type ID
          * @param owner     the owning player
          * @param positionX the horizontal position
          * @param positionY the vertical position

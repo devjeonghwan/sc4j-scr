@@ -81,7 +81,7 @@ public final class GameMenu {
      */
     public static final int PREVIOUS_TIP_BUTTON = 3;
     /**
-     * The tip text control identifier.
+     * The tip text control ID.
      */
     public static final int TIP_TEXT = -10;
     /**
@@ -322,7 +322,6 @@ public final class GameMenu {
                     setVisible(dialog.findControl(RESTART_BUTTON), false);
 
                     ControlDefinition exitReplay = ScrDialogControlUtils.findControl(definition, EXIT_REPLAY_TEXT);
-
                     ScrControl quit = dialog.findControl(QUIT_BUTTON);
 
                     if (exitReplay != null && quit != null) {
@@ -358,9 +357,9 @@ public final class GameMenu {
         }
     }
 
-    private static boolean isEnabled(@NotNull ScrDialog dialog, int identifier) {
+    private static boolean isEnabled(@NotNull ScrDialog dialog, int id) {
         for (ControlDefinition control : dialog.getDefinition().getControls()) {
-            if (control.getId() == identifier && dialog.isEnabled(control)) {
+            if (control.getId() == id && dialog.isEnabled(control)) {
                 return true;
             }
         }
@@ -564,19 +563,19 @@ public final class GameMenu {
     /**
      * Activates a control of the open page, as the page functions switch on the pressed id.
      *
-     * @param identifier the control id
+     * @param id the control id
      * @return what the client must do
      */
-    public @NotNull Result press(int identifier) {
+    public @NotNull Result press(int id) {
         Page current = this.page;
 
-        if (current == null || !isEnabled(this.dialogs.get(current), identifier)) {
+        if (current == null || !isEnabled(this.dialogs.get(current), id)) {
             return Result.NONE;
         }
 
         switch (current) {
             case GAME -> {
-                switch (identifier) {
+                switch (id) {
                     case ScrDialog.ESCAPE_REQUEST -> {
                         this.close();
 
@@ -605,7 +604,7 @@ public final class GameMenu {
                 }
             }
             case END_MISSION -> {
-                switch (identifier) {
+                switch (id) {
                     case ScrDialog.ESCAPE_REQUEST -> {
                         return this.previous();
                     }
@@ -617,34 +616,34 @@ public final class GameMenu {
                 }
             }
             case QUIT_MISSION, QUIT_REPLAY -> {
-                if (identifier == ScrDialog.ENTER_REQUEST) {
+                if (id == ScrDialog.ENTER_REQUEST) {
                     this.close();
 
                     return Result.QUIT_MISSION;
                 }
 
-                if (identifier == ScrDialog.ESCAPE_REQUEST) {
+                if (id == ScrDialog.ESCAPE_REQUEST) {
                     return this.previous();
                 }
             }
             case EXIT_PROGRAM -> {
-                if (identifier == ScrDialog.ENTER_REQUEST) {
+                if (id == ScrDialog.ENTER_REQUEST) {
                     this.close();
 
                     return Result.EXIT_PROGRAM;
                 }
 
-                if (identifier == ScrDialog.ESCAPE_REQUEST) {
+                if (id == ScrDialog.ESCAPE_REQUEST) {
                     return this.previous();
                 }
             }
             case CHAT_HISTORY, KEYSTROKE_HELP -> {
-                if (identifier == ScrDialog.ENTER_REQUEST) {
+                if (id == ScrDialog.ENTER_REQUEST) {
                     return this.previous();
                 }
             }
             case HELP -> {
-                switch (identifier) {
+                switch (id) {
                     case ScrDialog.ESCAPE_REQUEST -> {
                         return this.previous();
                     }
@@ -663,7 +662,7 @@ public final class GameMenu {
                 }
             }
             case TIPS -> {
-                switch (identifier) {
+                switch (id) {
                     case ScrDialog.ENTER_REQUEST -> {
                         return this.previous();
                     }
@@ -681,18 +680,18 @@ public final class GameMenu {
                 }
             }
             case RESTART -> {
-                if (identifier == ScrDialog.ESCAPE_REQUEST) {
+                if (id == ScrDialog.ESCAPE_REQUEST) {
                     return this.previous();
                 }
 
-                if (identifier == ScrDialog.ENTER_REQUEST) {
+                if (id == ScrDialog.ENTER_REQUEST) {
                     this.close();
 
                     return Result.RESTART_MISSION;
                 }
             }
             case OBJECTIVES -> {
-                if (identifier == ScrDialog.ESCAPE_REQUEST || identifier == ScrDialog.ENTER_REQUEST) {
+                if (id == ScrDialog.ESCAPE_REQUEST || id == ScrDialog.ENTER_REQUEST) {
                     return this.previous();
                 }
             }

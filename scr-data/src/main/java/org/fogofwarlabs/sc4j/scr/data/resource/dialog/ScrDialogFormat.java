@@ -45,7 +45,6 @@ public final class ScrDialogFormat implements DialogFormat {
 
     private static final int HORIZONTAL_EXTENT_INDEX = 2;
     private static final int VERTICAL_EXTENT_INDEX = 3;
-
     private static final int RECTANGLE_SIZE = 4;
 
     /**
@@ -199,18 +198,18 @@ public final class ScrDialogFormat implements DialogFormat {
             String type = control.get("type") instanceof String text ? text : "";
             String content = control.get("content") instanceof String text ? text : "";
             String modTextKey = control.get(MOD_TEXT_FIELD) instanceof String text ? text : null;
-            int identifier = control.get("id") instanceof Number number ? number.intValue() : 0;
+            int id = control.get("id") instanceof Number number ? number.intValue() : 0;
             String kindName = ScrControlKinds.getName(ScrControlType.of(type));
             ControlKind kind = kinds.find(kindName);
 
             if (kind == null) {
-                throw Exceptions.newIOException("Control {0} names the control kind {1}, which the registry does not hold.", identifier, kindName);
+                throw Exceptions.newIOException("Control {0} names the control kind {1}, which the registry does not hold.", id, kindName);
             }
 
             try {
-                output.add(ScrDialogControlUtils.createControl(kind, identifier, left, top, width, height, flags, content, modTextKey, parts));
+                output.add(ScrDialogControlUtils.createControl(kind, id, left, top, width, height, flags, content, modTextKey, parts));
             } catch (IllegalArgumentException exception) {
-                throw Exceptions.newIOException(exception, "Invalid control {0}: {1}", identifier, exception.getMessage());
+                throw Exceptions.newIOException(exception, "Invalid control {0}: {1}", id, exception.getMessage());
             }
         }
     }

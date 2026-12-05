@@ -46,11 +46,11 @@ final class TriggerActionsUtils {
      */
     private static final int NON_INTERACTIVE_PLAYER_TYPES = 1 << PlayerTypes.COMPUTER | 1 << PlayerTypes.RESCUE_PASSIVE |
                                                             1 << PlayerTypes.RESCUE_ACTIVE | 1 << PlayerTypes.NEUTRAL;
-
     /**
      * The number of player types {@link #NON_INTERACTIVE_PLAYER_TYPES} covers; higher types are interactive.
      */
     private static final int PLAYER_TYPE_MASK_SIZE = Byte.SIZE;
+
     /**
      * The wait duration that does not expire.
      */
@@ -91,11 +91,11 @@ final class TriggerActionsUtils {
     private static final int STATUS_ALLIED_VICTORY = 2;
 
     /**
-     * The computer script identifier {@code Rscu} that a neutral player may run.
+     * The computer script ID {@code Rscu} that a neutral player may run.
      */
     private static final int RESCUE_SCRIPT = 0x75637352;
     /**
-     * The computer script identifiers {@code EnBk}, {@code EnTr}, {@code ExTr}, {@code DWHe} and {@code PB3F} that human
+     * The computer script IDs {@code EnBk}, {@code EnTr}, {@code ExTr}, {@code DWHe} and {@code PB3F} that human
      * players may start besides the shared vision scripts.
      */
     private static final int ENBK_SCRIPT = 0x6B426E45;
@@ -104,12 +104,12 @@ final class TriggerActionsUtils {
     private static final int DWHE_SCRIPT = 0x65485744;
     private static final int PB3F_SCRIPT = 0x46334250;
     /**
-     * The computer script identifiers {@code +Vi0} and {@code -Vi0} that turn shared vision on and off for player {@code 1}.
+     * The computer script IDs {@code +Vi0} and {@code -Vi0} that turn shared vision on and off for player {@code 1}.
      */
     private static final int SHARED_VISION_ON_SCRIPT = 0x3069562B;
     private static final int SHARED_VISION_OFF_SCRIPT = 0x3069562D;
     /**
-     * The mask that ignores the player digit {@code 0..7} of a shared vision script identifier.
+     * The mask that ignores the player digit {@code 0..7} of a shared vision script ID.
      */
     private static final int SCRIPT_PLAYER_DIGIT_MASK = 0xF8FFFFFF;
 
@@ -188,8 +188,7 @@ final class TriggerActionsUtils {
     }
 
     /**
-     * Creates the frozen action registry with one handler per supported action type. Types {@code 60} and above have no
-     * handler and succeed.
+     * Creates the frozen action registry with one handler per supported action type. Types {@code 60} and above have no handler and succeed.
      *
      * @return the created {@link FrozenSlotTable} instance
      */
@@ -1454,7 +1453,7 @@ final class TriggerActionsUtils {
      *
      * @param context the trigger context
      * @param player  the player that runs the script
-     * @param script  the script identifier
+     * @param script  the script ID
      * @param bounds  the left, top, right and bottom bounds of the location, or {@code null}
      * @return {@code true} if the script started, {@code false} if the player may not run it
      * @throws UnsupportedOperationException if the script runs without the shared computer script pool
@@ -1481,7 +1480,7 @@ final class TriggerActionsUtils {
      * record is read only for the other scripts ({@link ScrTriggerContext#getPlayerType}).
      *
      * @param context the trigger context
-     * @param script  the script identifier
+     * @param script  the script ID
      * @param player  the current player
      * @return {@code true} if the script runs for the player, {@code false} otherwise
      * @throws UnsupportedOperationException if the record of the player lies past the sixteen player records
@@ -1499,7 +1498,7 @@ final class TriggerActionsUtils {
     /**
      * Tests whether human players may start a computer script.
      *
-     * @param script the script identifier
+     * @param script the script ID
      * @return {@code true} if human players may start the script, {@code false} otherwise
      */
     private static boolean isHumanScript(int script) {

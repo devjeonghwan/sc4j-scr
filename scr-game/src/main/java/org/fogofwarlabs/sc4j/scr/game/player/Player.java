@@ -43,11 +43,13 @@ public final class Player {
 
     /**
      * Returns where a player with a victory state stands in the outcome of the game ({@link GameOutcome}).
+     * <p>
+     * No victory state is {@link PlayerOutcome#PLAYING}, {@link #VICTORY_STATE_DRAW} is {@link PlayerOutcome#DRAW}, {@link #VICTORY_STATE_VICTORY}
+     * and every higher state is {@link PlayerOutcome#VICTORY}, and every other state (a defeat, a departure or a dropped connection) is
+     * {@link PlayerOutcome#DEFEAT}.
      *
      * @param victoryState the victory state byte
-     * @return {@link PlayerOutcome#PLAYING} for no victory state, {@link PlayerOutcome#DRAW} for {@link #VICTORY_STATE_DRAW},
-     *         {@link PlayerOutcome#VICTORY} for {@link #VICTORY_STATE_VICTORY} and every higher state, else {@link PlayerOutcome#DEFEAT}: a defeat, a
-     *         departure or a dropped connection
+     * @return the outcome of the player
      */
     public static @NotNull PlayerOutcome toOutcome(int victoryState) {
         int state = victoryState & BYTE_MASK;
@@ -246,7 +248,7 @@ public final class Player {
     }
 
     /**
-     * Sets the identity fields used by classic player-table writes. Command index and identifier keep all bits; type, race and team use their low
+     * Sets the identity fields used by classic player-table writes. Command index and ID keep all bits; type, race and team use their low
      * bytes.
      *
      * @param commandPlayerIndex the stored command player index, independent of the record position

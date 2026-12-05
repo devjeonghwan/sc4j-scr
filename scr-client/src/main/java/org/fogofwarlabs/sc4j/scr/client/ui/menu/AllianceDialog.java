@@ -211,7 +211,7 @@ public final class AllianceDialog {
     /**
      * Applies an enabled ally, shared-vision or Allied Victory control to the pending state.
      *
-     * @param control the dialog control identifier
+     * @param control the dialog control ID
      */
     public void press(int control) {
         if (control >= FIRST_ALLY && control < FIRST_ALLY + this.rows.size()) {

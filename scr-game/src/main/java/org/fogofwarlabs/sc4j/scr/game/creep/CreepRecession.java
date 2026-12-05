@@ -93,12 +93,12 @@ public final class CreepRecession {
     private static final int HASH_MULTIPLIER = 31;
 
     /**
-     * Counts neighboring tiles whose tile identifiers belong to the creep group.
+     * Counts neighboring tiles whose tile IDs belong to the creep group.
      *
      * @param map        the terrain
      * @param horizontal the tile column
      * @param vertical   the tile row
-     * @return the number of the eight neighbors whose tile identifier belongs to the creep tile group
+     * @return the number of the eight neighbors whose tile ID belongs to the creep tile group
      */
     static int countNeighboringCreepTiles(@NotNull GameMap map, int horizontal, int vertical) {
         int count = 0;
@@ -108,7 +108,7 @@ public final class CreepRecession {
             int neighborY = vertical + NEIGHBOR_VERTICAL[direction];
 
             if (neighborX >= 0 && neighborX < map.getWidth() && neighborY >= 0 && neighborY < map.getHeight() &&
-                TerrainTileset.isCreepTile(map.getTileIdentifier(neighborX, neighborY))) {
+                TerrainTileset.isCreepTile(map.getTileId(neighborX, neighborY))) {
                 count++;
             }
         }
@@ -423,7 +423,7 @@ public final class CreepRecession {
                 continue;
             }
 
-            if (!TerrainTileset.isCreepTile(map.getTileIdentifier(neighborX, neighborY)) ||
+            if (!TerrainTileset.isCreepTile(map.getTileId(neighborX, neighborY)) ||
                 (map.getTileFlags(neighborX, neighborY) & MapTileFlags.CREEP_RECEDING) == 0) {
                 continue;
             }

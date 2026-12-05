@@ -284,7 +284,7 @@ public final class LanClient implements AutoCloseable {
      * @return the number of bars, {@code 0}..{@link #MAXIMUM_LATENCY_BARS}
      */
     public static int getLatencyBars(@Nullable ProviderSession session, int player, int turnRate) {
-        if (session == null || player < 0 || player == session.getLocalIdentifier()) {
+        if (session == null || player < 0 || player == session.getLocalId()) {
             return 0;
         }
 
@@ -777,7 +777,7 @@ public final class LanClient implements AutoCloseable {
         long mapFileSize = map == null ? 0 : map.getFileSize();
         long mapCrc = map == null ? 0 : map.getCrc();
         String mapMd5 = map == null ? "" : map.getMd5();
-        int saveGameIdentifier = saved.getInformation().getSaveGameId();
+        int saveGameId = saved.getInformation().getSaveGameId();
         LanLobby.Setup lobbySetup = saved.createLobbySetup(this.playerName, mapFileName, (int) mapFileSize, (int) mapCrc);
         GameProxySocket opened = this.network.openGameSocket(port);
         ProviderSession created = this.createSession(opened);
@@ -794,7 +794,7 @@ public final class LanClient implements AutoCloseable {
         }
 
         ChkFile scenario = setup.getMap();
-        LanGameStatistics statistics = new LanGameStatistics(saveGameIdentifier,
+        LanGameStatistics statistics = new LanGameStatistics(saveGameId,
                                                              scenario.getWidth(), scenario.getHeight(),
                                                              1, slots,
                                                              setup.getSpeed(), LanGameStatistics.HOST_MAP_STATUS,
@@ -812,7 +812,7 @@ public final class LanClient implements AutoCloseable {
         this.savedGame     = saved;
         this.advertisement = new LanGameAdvertisement(mapFileName, mapFileSize, mapCrc, mapMd5, flags);
 
-        LOGGER.info("LAN HOST SAVED GAME: " + saved.getFile().getFileName() + ", save id 0x" + Integer.toHexString(saveGameIdentifier) +
+        LOGGER.info("LAN HOST SAVED GAME: " + saved.getFile().getFileName() + ", save id 0x" + Integer.toHexString(saveGameId) +
                     ", options " + HexFormat.of().formatHex(options.encode()));
         this.advertise();
         this.network.setPresence(LanPresenceInformation.create(this.playerName, gameName, this.guid).toRecord(PRESENCE_REVISION_HOSTING));
@@ -1157,7 +1157,7 @@ public final class LanClient implements AutoCloseable {
 
         ProviderSession current = this.session;
 
-        if (current != null && current.getLocalIdentifier() != ProviderPeer.UNKNOWN_IDENTIFIER) {
+        if (current != null && current.getLocalId() != ProviderPeer.UNKNOWN_ID) {
             current.leave(LEAVE_REASON);
         }
 
@@ -1204,10 +1204,10 @@ public final class LanClient implements AutoCloseable {
         }
 
         for (ProviderPeer peer : current.getPeers()) {
-            if (address.equals(peer.getAddress()) && peer.getIdentifier() != ProviderPeer.UNKNOWN_IDENTIFIER &&
+            if (address.equals(peer.getAddress()) && peer.getId() != ProviderPeer.UNKNOWN_ID &&
                 (peer.getFlags() & ProviderPeer.FLAG_DEPARTED) == 0) {
-                LOGGER.info("LAN LOBBY DROP: player " + peer.getIdentifier() + " at " + address + " lost its connection");
-                current.dropPlayer(peer.getIdentifier(), LanLobby.DROP_REASON);
+                LOGGER.info("LAN LOBBY DROP: player " + peer.getId() + " at " + address + " lost its connection");
+                current.dropPlayer(peer.getId(), LanLobby.DROP_REASON);
 
                 return;
             }

@@ -105,7 +105,7 @@ public final class MeleeGameSetup {
         }
 
         /**
-         * @return the network player identifier, or {@code -1} when none is assigned
+         * @return the network player ID, or {@code -1} when none is assigned
          */
         public int getPlayerId() {
             return this.playerId;

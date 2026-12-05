@@ -185,7 +185,8 @@ final class ClientOptionsTest {
         Assertions.assertEquals(3, options.getFrameLimit());
         Assertions.assertEquals(0, ClientLaunchScenario.createOptions().getPreviewSteps());
         Assertions.assertThrows(IllegalArgumentException.class, () -> ClientLaunchScenario.createOptions("--preview-steps", "0"));
-        Assertions.assertThrows(SettingValuesException.class, () -> ClientLaunchScenario.createOptions("--replay", "test.rep", "--preview-steps", "-1"));
+        Assertions.assertThrows(SettingValuesException.class,
+                                () -> ClientLaunchScenario.createOptions("--replay", "test.rep", "--preview-steps", "-1"));
         Assertions.assertThrows(SettingValuesException.class,
                                 () -> ClientLaunchScenario.createOptions("--replay", "test.rep", "--preview-steps", "10001"));
     }
@@ -247,8 +248,8 @@ final class ClientOptionsTest {
     void create_should_resolve_map_and_save_paths_under_the_storage_folder(@TempDir @NotNull Path root) throws SettingValuesException {
         InstallLayout layout = ClientLaunchScenario.createLayout(root);
 
-        ClientOptions options = ClientLaunchScenario.createOptions(layout, null, "--data", "game data", "--ums", "maps/game.scx", "--save",
-                                                                   "replays/game.rep");
+        ClientOptions options = ClientLaunchScenario.createOptions(layout, null, "--data", "game data", "--ums", "maps/game.scx",
+                                                                   "--save", "replays/game.rep");
         ClientOptions.Melee melee = options.getMelee();
 
         Assertions.assertEquals(root.resolve("game data"), options.getGameDirectory());
@@ -292,7 +293,8 @@ final class ClientOptionsTest {
     void create_should_default_audio_to_remastered_independent_of_renderer() throws SettingValuesException {
         Assertions.assertEquals(SoundPathResolver.AudioSet.REMASTERED, ClientLaunchScenario.createOptions().getAudioSet());
         Assertions.assertEquals(SoundPathResolver.AudioSet.REMASTERED, ClientLaunchScenario.createOptions("--renderer", "classic").getAudioSet());
-        Assertions.assertEquals(SoundPathResolver.AudioSet.CLASSIC, ClientLaunchScenario.createOptions("--audio", "classic", "--renderer", "hd2").getAudioSet());
+        Assertions.assertEquals(SoundPathResolver.AudioSet.CLASSIC,
+                                ClientLaunchScenario.createOptions("--audio", "classic", "--renderer", "hd2").getAudioSet());
         Assertions.assertEquals(SoundPathResolver.AudioSet.REMASTERED, ClientLaunchScenario.createOptions("--audio", "remastered").getAudioSet());
     }
 
@@ -332,7 +334,8 @@ final class ClientOptionsTest {
 
     @Test
     void create_should_reject_negative_seek_targets() {
-        Assertions.assertThrows(SettingValuesException.class, () -> ClientLaunchScenario.createOptions("--replay", "a.rep", "--seek", "10", "--seek", "-1"));
+        Assertions.assertThrows(SettingValuesException.class,
+                                () -> ClientLaunchScenario.createOptions("--replay", "a.rep", "--seek", "10", "--seek", "-1"));
     }
 
     @Test
@@ -376,7 +379,8 @@ final class ClientOptionsTest {
 
         for (String[] arguments : invalidArguments) {
             String option = arguments[arguments.length - 2].substring(2);
-            SettingValuesException exception = Assertions.assertThrows(SettingValuesException.class, () -> ClientLaunchScenario.createOptions(arguments));
+            SettingValuesException exception = Assertions.assertThrows(SettingValuesException.class,
+                                                                       () -> ClientLaunchScenario.createOptions(arguments));
 
             Assertions.assertTrue(exception.getMessage().contains(option), () -> option + ": " + exception.getMessage());
         }

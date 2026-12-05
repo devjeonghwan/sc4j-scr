@@ -9,9 +9,9 @@ import org.jetbrains.annotations.NotNull;
  */
 public final class ObserverOverlay {
     /**
-     * The identifier of the parsed subscriber record.
+     * The ID of the parsed subscriber record.
      */
-    private static final int RECORD_IDENTIFIER = 1;
+    private static final int RECORD_ID = 1;
     /**
      * The record type of a web browser control.
      */
@@ -43,10 +43,10 @@ public final class ObserverOverlay {
     }
 
     /**
-     * @return the parsed record identifier
+     * @return the parsed record ID
      */
-    public int getRecordIdentifier() {
-        return RECORD_IDENTIFIER;
+    public int getRecordId() {
+        return RECORD_ID;
     }
 
     /**

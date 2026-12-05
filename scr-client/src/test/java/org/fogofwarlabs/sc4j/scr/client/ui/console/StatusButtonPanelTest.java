@@ -116,15 +116,15 @@ final class StatusButtonPanelTest {
      */
     private static final int INITIAL_ROOT_FLAGS = 0x40000802;
     /**
-     * The identifier of the first button node.
+     * The ID of the first button node.
      */
     private static final int FIRST_BUTTON = 1;
     /**
-     * The identifier of the first button node whose replay condition the capture records.
+     * The ID of the first button node whose replay condition the capture records.
      */
     private static final int FIRST_CONDITION_BUTTON = 7;
     /**
-     * The identifier of the last button node.
+     * The ID of the last button node.
      */
     private static final int LAST_BUTTON = 9;
     /**
@@ -279,7 +279,6 @@ final class StatusButtonPanelTest {
                                             "Unaudited status-button definition");
     }
 
-
     @RequiresInstallation
     @Test
     void matches_native_empty_panel_callback_cases() throws Exception {
@@ -310,11 +309,11 @@ final class StatusButtonPanelTest {
             Assertions.assertEquals(INITIAL_ROOT_FLAGS, panel.getFlags(DEFAULT_ROOT));
             Assertions.assertEquals(NO_FOCUS, panel.getFocusedChild());
 
-            for (int identifier = FIRST_BUTTON; identifier <= LAST_BUTTON; identifier++) {
-                Assertions.assertEquals(TAB_STOP_FLAG, panel.getFlags(identifier));
-                Assertions.assertEquals(NO_ICON, panel.getIcon(identifier));
-                Assertions.assertEquals(CLEARED_SLOT_VALUE, panel.getButtonData(identifier));
-                Assertions.assertEquals(CLEARED_SLOT_VALUE, panel.getReference(identifier - 1));
+            for (int id = FIRST_BUTTON; id <= LAST_BUTTON; id++) {
+                Assertions.assertEquals(TAB_STOP_FLAG, panel.getFlags(id));
+                Assertions.assertEquals(NO_ICON, panel.getIcon(id));
+                Assertions.assertEquals(CLEARED_SLOT_VALUE, panel.getButtonData(id));
+                Assertions.assertEquals(CLEARED_SLOT_VALUE, panel.getReference(id - 1));
             }
 
             Assertions.assertEquals(KEPT_REFERENCE_VALUE, panel.getReference(KEPT_REFERENCE));
@@ -339,13 +338,13 @@ final class StatusButtonPanelTest {
             int speedSetting = records.getInt();
             int replaySpeed = records.getInt();
 
-            for (int identifier = FIRST_CONDITION_BUTTON; identifier <= LAST_BUTTON; identifier++) {
+            for (int id = FIRST_CONDITION_BUTTON; id <= LAST_BUTTON; id++) {
                 Assertions.assertEquals(records.getInt(),
-                                        StatusButtonPanel.evaluateReplayButtonCondition(identifier,
+                                        StatusButtonPanel.evaluateReplayButtonCondition(id,
                                                                                         replayMode,
                                                                                         networkGame, localPlayer, participatingPlayerMask,
                                                                                         speedSetting, replaySpeed),
-                                        "Replay condition case " + index + ":" + identifier);
+                                        "Replay condition case " + index + ":" + id);
             }
         }
 
@@ -397,20 +396,20 @@ final class StatusButtonPanelTest {
                                            counters,
                                            OUTSIDE_POINTER_COORDINATE, OUTSIDE_POINTER_COORDINATE);
 
-                for (int identifier = 0; identifier < CAPTURE_REPLAY_NODE_COUNT; identifier++) {
-                    Assertions.assertEquals((int) records.getLong(), panel.getFlags(identifier), "Replay flags " + index + ":" + identifier);
+                for (int id = 0; id < CAPTURE_REPLAY_NODE_COUNT; id++) {
+                    Assertions.assertEquals((int) records.getLong(), panel.getFlags(id), "Replay flags " + index + ":" + id);
                 }
 
-                for (int identifier = 0; identifier < CAPTURE_REPLAY_NODE_COUNT; identifier++) {
-                    Assertions.assertEquals((int) records.getLong(), panel.getStyle(identifier), "Replay styles " + index + ":" + identifier);
+                for (int id = 0; id < CAPTURE_REPLAY_NODE_COUNT; id++) {
+                    Assertions.assertEquals((int) records.getLong(), panel.getStyle(id), "Replay styles " + index + ":" + id);
                 }
 
-                for (int identifier = 0; identifier < CAPTURE_REPLAY_ICON_COUNT; identifier++) {
-                    Assertions.assertEquals((int) records.getLong(), panel.getIcon(identifier), "Replay icons " + index + ":" + identifier);
+                for (int id = 0; id < CAPTURE_REPLAY_ICON_COUNT; id++) {
+                    Assertions.assertEquals((int) records.getLong(), panel.getIcon(id), "Replay icons " + index + ":" + id);
                 }
 
-                for (int identifier = 0; identifier < CAPTURE_REPLAY_ICON_COUNT; identifier++) {
-                    Assertions.assertEquals(records.getLong(), panel.getButtonData(identifier), "Replay data " + index + ":" + identifier);
+                for (int id = 0; id < CAPTURE_REPLAY_ICON_COUNT; id++) {
+                    Assertions.assertEquals(records.getLong(), panel.getButtonData(id), "Replay data " + index + ":" + id);
                 }
 
                 for (int position = 0; position < StatusButtonPanel.REFERENCE_COUNT; position++) {
@@ -617,16 +616,16 @@ final class StatusButtonPanelTest {
 
                 int hit = refreshedSelection[HOVER_IDENTITY_CONTROL] == NO_HOVER_IDENTITY ? NO_HIT : DEFAULT_ROOT;
 
-                for (int identifier = 0; identifier < CAPTURE_EMPTY_NODE_COUNT; identifier++) {
-                    Assertions.assertEquals((int) records.getLong(), panel.getFlags(identifier), "Flags case " + index + ":" + identifier);
+                for (int id = 0; id < CAPTURE_EMPTY_NODE_COUNT; id++) {
+                    Assertions.assertEquals((int) records.getLong(), panel.getFlags(id), "Flags case " + index + ":" + id);
                 }
 
-                for (int identifier = 0; identifier < StatusButtonPanel.BUTTON_SLOT_COUNT; identifier++) {
-                    Assertions.assertEquals((int) records.getLong(), panel.getIcon(identifier), "Icon case " + index + ":" + identifier);
+                for (int id = 0; id < StatusButtonPanel.BUTTON_SLOT_COUNT; id++) {
+                    Assertions.assertEquals((int) records.getLong(), panel.getIcon(id), "Icon case " + index + ":" + id);
                 }
 
-                for (int identifier = 0; identifier < StatusButtonPanel.BUTTON_SLOT_COUNT; identifier++) {
-                    Assertions.assertEquals(records.getLong(), panel.getButtonData(identifier), "Button data case " + index + ":" + identifier);
+                for (int id = 0; id < StatusButtonPanel.BUTTON_SLOT_COUNT; id++) {
+                    Assertions.assertEquals(records.getLong(), panel.getButtonData(id), "Button data case " + index + ":" + id);
                 }
 
                 Assertions.assertEquals((int) records.getLong(), panel.getFocusedChild(), "Focus case " + index);

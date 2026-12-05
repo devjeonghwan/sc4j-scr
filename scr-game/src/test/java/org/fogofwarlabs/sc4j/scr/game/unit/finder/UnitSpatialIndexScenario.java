@@ -24,9 +24,9 @@ public final class UnitSpatialIndexScenario {
     private static final int VERTICAL_AXIS = 1;
 
     /**
-     * Reads the captured edges of both axes, horizontal first, as pairs of one-based unit index and coordinate DWORDs. Each
-     * unit is inserted with a unit type whose extents span its captured box and a sprite at the matching position, and the
-     * index must then hold the captured edges in order. Afterwards every unit has its former unit type and sprite again.
+     * Reads the captured edges of both axes, horizontal first, as pairs of one-based unit index and coordinate DWORDs. Each unit is inserted with a
+     * unit type whose extents span its captured box and a sprite at the matching position, and the index must then hold the captured edges in order.
+     * Afterwards every unit has its former unit type and sprite again.
      *
      * @param game      the game whose sprites the units of the pool name
      * @param index     the empty spatial index

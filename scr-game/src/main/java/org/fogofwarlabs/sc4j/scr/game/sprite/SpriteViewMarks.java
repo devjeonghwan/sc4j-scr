@@ -36,9 +36,7 @@ public final class SpriteViewMarks {
     /**
      * The local sprite pool columns of the view marks, in declaration order: the selection flags, the flash timer and the selection index.
      */
-    public static final @NotNull List<@NotNull ColumnKey<?>> COLUMNS = List.of(
-            SELECTION_FLAGS_COLUMN, FLASH_TIMER_COLUMN, SELECTION_INDEX_COLUMN
-    );
+    public static final @NotNull List<@NotNull ColumnKey<?>> COLUMNS = List.of(SELECTION_FLAGS_COLUMN, FLASH_TIMER_COLUMN, SELECTION_INDEX_COLUMN);
 
     /**
      * Returns a column of the marks once they are bound to their pool.

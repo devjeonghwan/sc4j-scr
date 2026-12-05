@@ -34,6 +34,7 @@ public final class UnitRegistry {
      * The last unit type that {@link #SKIPPED_TYPES} covers.
      */
     private static final int SKIPPED_TYPES_LAST = 31;
+
     /**
      * The bus node of the replay subscriber.
      */
@@ -43,9 +44,10 @@ public final class UnitRegistry {
      */
     private static final int SUBSCRIBER_ENABLED_FLAG = 0x80;
     /**
-     * The mask of the decoded record identifier and type WORDs.
+     * The mask of the decoded record ID and type WORDs.
      */
     private static final int WORD_MASK = 0xFFFF;
+
     /**
      * The multiplier of the state hash.
      */
@@ -176,7 +178,7 @@ public final class UnitRegistry {
     }
 
     /**
-     * @param owner the player identifier
+     * @param owner the player ID
      * @return the number of pending production records
      */
     public int getPendingProductionCount(int owner) {
@@ -394,22 +396,22 @@ public final class UnitRegistry {
     /**
      * Binds the replay bus node to its decoded BroadcastObserver UI record.
      * <p>
-     * The binding registers node {@code 1}, matches the record identifier WORD and sets the record's enable flag.
+     * The binding registers node {@code 1}, matches the record ID WORD and sets the record's enable flag.
      * Callers must supply decoded resource metadata; this method does not load the resource or resolve localized
      * production-event names.
      *
-     * @param recordIdentifier the decoded record identifier WORD
+     * @param recordId the decoded record ID WORD
      * @param recordType       the decoded record type WORD
      * @param recordFlags      the decoded record flags DWORD
      * @throws IllegalStateException    if the owners are not populated or the bus node is already bound
      * @throws IllegalArgumentException if the record does not match bus node {@code 1}
      */
-    public void bindReplaySubscriber(int recordIdentifier, int recordType, int recordFlags) {
+    public void bindReplaySubscriber(int recordId, int recordType, int recordFlags) {
         if (!this.replayOwnersInitialized || this.replaySubscriberBound) {
             throw Exceptions.newIllegalStateException("Replay subscriber binding requires populated owners and an unbound bus node.");
         }
 
-        if ((recordIdentifier & WORD_MASK) != REPLAY_BUS_NODE) {
+        if ((recordId & WORD_MASK) != REPLAY_BUS_NODE) {
             throw Exceptions.newIllegalArgumentException("The decoded BroadcastObserver record does not match replay bus node {0}.", REPLAY_BUS_NODE);
         }
 

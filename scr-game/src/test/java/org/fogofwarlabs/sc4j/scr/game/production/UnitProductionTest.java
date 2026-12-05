@@ -61,7 +61,7 @@ final class UnitProductionTest {
      */
     private static final int PLAYER = 0;
     /**
-     * The player identifier of the test player.
+     * The player ID of the test player.
      */
     private static final int PLAYER_ID = 0;
     /**
@@ -196,6 +196,10 @@ final class UnitProductionTest {
 
     /**
      * Creates the frame of a game, prepared with the instruction limit of the tests, and sets it on the game.
+     *
+     * @param game the game
+     * @return the created frame
+     * @throws IOException if the tileset cannot be read
      */
     private static @NotNull GameFrame createFrame(@NotNull Game game) throws IOException {
         Assertions.assertNotNull(gameData);

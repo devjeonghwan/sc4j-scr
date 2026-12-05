@@ -35,7 +35,7 @@ final class ImageSlotPolicy extends NativeFreeListPolicy {
      * Links a freed slot into the free list: right after the head; into an empty list the slot becomes the head with its link unchanged.
      *
      * @param freeSlots the free list
-     * @param index     the freed slot
+     * @param index     the freed slot, not linked
      */
     @Override
     public void release(@NotNull SlotList freeSlots, int index) {
@@ -57,8 +57,8 @@ final class ImageSlotPolicy extends NativeFreeListPolicy {
      * unlinked from the head.
      *
      * @param freeSlots  the free list
-     * @param firstIndex the first added slot
-     * @param lastIndex  the last added slot
+     * @param firstIndex the first added slot, the previous capacity plus one
+     * @param lastIndex  the last added slot, the new capacity
      */
     @Override
     public void append(@NotNull SlotList freeSlots, int firstIndex, int lastIndex) {

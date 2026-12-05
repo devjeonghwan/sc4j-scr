@@ -91,6 +91,7 @@ public final class AsciiCaseUtils {
         return true;
     }
 
+
     private AsciiCaseUtils() {
     }
 }

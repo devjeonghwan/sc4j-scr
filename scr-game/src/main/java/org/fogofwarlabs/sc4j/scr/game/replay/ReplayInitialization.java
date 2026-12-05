@@ -15,8 +15,8 @@ import org.fogofwarlabs.sc4j.scr.game.presentation.MusicRotation;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.PlayerSlots;
 import org.fogofwarlabs.sc4j.scr.game.state.RuntimeRandom;
 import org.fogofwarlabs.sc4j.scr.game.state.VictoryCondition;
-import org.fogofwarlabs.sc4j.scr.game.trigger.TransmissionPortraitTimer;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
+import org.fogofwarlabs.sc4j.scr.game.trigger.TransmissionPortraitTimer;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitCreationContext;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.jetbrains.annotations.NotNull;
@@ -64,8 +64,8 @@ public final class ReplayInitialization {
      * @return the created {@link ReplayInitialization} instance
      * @throws IllegalArgumentException if the speed override selector lies outside the override table
      */
-    public static @NotNull ReplayInitialization createFreshReplay(@NotNull ReplayHeader header, int speedOverrideIndex,
-                                                                  @NotNull MusicRotation musicRotation) {
+    public static @NotNull ReplayInitialization createFreshReplay(@NotNull ReplayHeader header,
+                                                                  int speedOverrideIndex, @NotNull MusicRotation musicRotation) {
         return new ReplayInitialization(header, -1, 0, speedOverrideIndex, musicRotation);
     }
 
@@ -109,7 +109,7 @@ public final class ReplayInitialization {
      */
     public static @NotNull ReplayInitialization createLiveGame(@NotNull ReplayHeader header, int localPlayer, boolean networkGame,
                                                                int speedOverrideIndex, @NotNull MusicRotation musicRotation) {
-        if (!PlayerSlots.isPlayerIdentifier(localPlayer)) {
+        if (!PlayerSlots.isPlayerId(localPlayer)) {
             throw Exceptions.newIllegalArgumentException("A live local player is one of the eight game players or an observer, not {0}.",
                                                          localPlayer);
         }
@@ -204,8 +204,8 @@ public final class ReplayInitialization {
      * @throws UnsupportedOperationException if the replay setup is outside the represented scope
      * @throws IllegalArgumentException      if the header has fewer than eight player records or the speed override selector lies outside the override table
      */
-    private ReplayInitialization(@NotNull ReplayHeader header, int liveLocalPlayer, int multiplayerSession, int speedOverrideIndex,
-                                 @NotNull MusicRotation musicRotation) {
+    private ReplayInitialization(@NotNull ReplayHeader header, int liveLocalPlayer, int multiplayerSession,
+                                 int speedOverrideIndex, @NotNull MusicRotation musicRotation) {
         if (!isSupportedGameMode(header)) {
             throw Exceptions.newUnsupportedOperationException("Game start fails for victory {0} with subtype value {1}.",
                                                               header.getSettings().getVictoryCondition(),
@@ -264,7 +264,6 @@ public final class ReplayInitialization {
     public int getRandomSeed() {
         return (int) this.header.getRandomSeed();
     }
-
 
     /**
      * @return {@code true} if the game is live rather than replay playback, {@code false} otherwise
@@ -357,7 +356,7 @@ public final class ReplayInitialization {
             throw Exceptions.newIllegalStateException("Replay playback keeps the replay identity as its selection slot.");
         }
 
-        if (!PlayerSlots.isPlayerIdentifier(localSelectionSlot)) {
+        if (!PlayerSlots.isPlayerId(localSelectionSlot)) {
             throw Exceptions.newIllegalArgumentException("A local selection slot is one of the eight game players or an observer, not {0}.",
                                                          localSelectionSlot);
         }

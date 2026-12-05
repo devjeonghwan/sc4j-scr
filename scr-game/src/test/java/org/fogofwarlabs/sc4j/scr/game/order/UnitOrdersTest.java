@@ -42,7 +42,7 @@ final class UnitOrdersTest {
     private static final int MAP_TILE_COUNT = MAP_DIMENSION * MAP_DIMENSION;
     private static final int INSTRUCTION_LIMIT = 10000;
     /**
-     * The classic upgrades; an upgrade identifier from this count on takes effect only with the expansion enabled.
+     * The classic upgrades; an upgrade ID from this count on takes effect only with the expansion enabled.
      */
     private static final int CLASSIC_UPGRADE_COUNT = 46;
     /**
@@ -271,7 +271,7 @@ final class UnitOrdersTest {
                     ScrUnitIds.ZERG_HYDRALISK,
                     ScrUnitIds.PROTOSS_DRAGOON
             };
-            int[] upgradeIdentifiers = {
+            int[] upgradeIds = {
                     ScrUpgradeIds.U_238_SHELLS,
                     ScrUpgradeIds.CHARON_BOOSTERS,
                     ScrUpgradeIds.CHARON_BOOSTERS,
@@ -283,7 +283,7 @@ final class UnitOrdersTest {
                 int unitType = upgradedTypes[typeIndex];
 
                 unit.setUnitId(unitType);
-                upgrades.setLevel(0, upgradeIdentifiers[typeIndex], 0);
+                upgrades.setLevel(0, upgradeIds[typeIndex], 0);
 
                 Assertions.assertNotNull(gameData);
 
@@ -291,9 +291,9 @@ final class UnitOrdersTest {
 
                 Assertions.assertEquals(baseRange, game.getUnitOrders().getTargetAcquisitionRange(unit));
 
-                upgrades.setLevel(0, upgradeIdentifiers[typeIndex], 1);
+                upgrades.setLevel(0, upgradeIds[typeIndex], 1);
 
-                int bonus = expansionEnabled || upgradeIdentifiers[typeIndex] < CLASSIC_UPGRADE_COUNT ? UPGRADE_RANGE_BONUSES[typeIndex] : 0;
+                int bonus = expansionEnabled || upgradeIds[typeIndex] < CLASSIC_UPGRADE_COUNT ? UPGRADE_RANGE_BONUSES[typeIndex] : 0;
 
                 Assertions.assertEquals(baseRange + bonus, game.getUnitOrders().getTargetAcquisitionRange(unit));
             }
@@ -368,8 +368,7 @@ final class UnitOrdersTest {
     @Test
     void worker_guard_acquisition_checks_attack_angle_visibility_and_sprite_owner() {
         for (int workerType : new int[]{ScrUnitIds.TERRAN_SCV, ScrUnitIds.ZERG_DRONE, ScrUnitIds.PROTOSS_PROBE}) {
-            Game game = Game.create(gameData, new GameMap(WORKER_MAP_DIMENSION, WORKER_MAP_DIMENSION, 0, new int[WORKER_MAP_TILE_COUNT]),
-                                    0);
+            Game game = Game.create(gameData, new GameMap(WORKER_MAP_DIMENSION, WORKER_MAP_DIMENSION, 0, new int[WORKER_MAP_TILE_COUNT]), 0);
 
             game.getUnitSystem().initializeUnitPool(WORKER_TEST_UNIT_CAPACITY);
             game.initializeUnitSpatialIndex();

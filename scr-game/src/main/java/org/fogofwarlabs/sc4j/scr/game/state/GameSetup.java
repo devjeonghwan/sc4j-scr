@@ -256,12 +256,12 @@ public final class GameSetup {
         /**
          * Sets the player of a slot.
          *
-         * @param slotIdentifier the slot identifier
+         * @param slotId the slot ID
          * @param player         the player
          * @return this instance for chaining
          */
-        public @NotNull Builder setPlayer(int slotIdentifier, @NotNull Player player) {
-            this.players[slotIdentifier] = player;
+        public @NotNull Builder setPlayer(int slotId, @NotNull Player player) {
+            this.players[slotId] = player;
 
             return this;
         }
@@ -423,7 +423,9 @@ public final class GameSetup {
     }
 
     /**
-     * @return the game options recorded for the world initialization, or {@code null} when the game has none (tests and previews); the game constructor does not read them
+     * Returns the game options recorded for the world initialization; the game constructor does not read them.
+     *
+     * @return the game options, or {@code null} when the game has none (tests and previews)
      */
     public @Nullable GameSettings getSettings() {
         return this.settings;
@@ -451,20 +453,19 @@ public final class GameSetup {
     }
 
     /**
-     * @param slotIdentifier the slot identifier
+     * @param slotId the slot ID
      * @return the player of the slot, or {@code null} for an empty slot; the game installs and changes this same instance
      */
-    public @Nullable Player getPlayer(int slotIdentifier) {
-        return this.players[slotIdentifier];
+    public @Nullable Player getPlayer(int slotId) {
+        return this.players[slotId];
     }
 
 
     /**
-     * Creates an engine {@link org.fogofwarlabs.sc4j.engine.game.GameSetup} instance for the game created from this setup: a map
-     * reference without name or digest (the SC:R map is this setup's {@link GameMap}), a player slot for every player record whose type
-     * is neither none nor closed, the random seed as its seed, the
-     * {@link PlayerTable#PLAYER_SLOTS} player slots of the SC:R rules, the unit limit as the unit slots of the engine unit pool of a setup with
-     * limits and this setup as the value of {@link #OPTION}.
+     * Creates an engine {@link org.fogofwarlabs.sc4j.engine.game.GameSetup} instance for the game created from this setup: a map reference
+     * without name or digest (the SC:R map is this setup's {@link GameMap}), a player slot for every player record whose type is neither none
+     * nor closed, the random seed as its seed, the {@link PlayerTable#PLAYER_SLOTS} player slots of the SC:R rules, the unit limit as the unit
+     * slots of the engine unit pool of a setup with limits and this setup as the value of {@link #OPTION}.
      *
      * @return the created engine {@link org.fogofwarlabs.sc4j.engine.game.GameSetup} instance
      */
@@ -472,11 +473,11 @@ public final class GameSetup {
         MapReference map = new MapReference("", new byte[0]);
         org.fogofwarlabs.sc4j.engine.game.GameSetup.Builder setup = new org.fogofwarlabs.sc4j.engine.game.GameSetup.Builder(map);
 
-        for (int slotIdentifier = 0; slotIdentifier < this.players.length; slotIdentifier++) {
-            Player player = this.players[slotIdentifier];
+        for (int slotId = 0; slotId < this.players.length; slotId++) {
+            Player player = this.players[slotId];
 
             if (player != null && player.getType() != PlayerTypes.NONE && player.getType() != PlayerTypes.CLOSED) {
-                setup.addPlayer(new PlayerSlot(slotIdentifier, getControllerKind(player.getType()), player.getTeam() & BYTE_MASK,
+                setup.addPlayer(new PlayerSlot(slotId, getControllerKind(player.getType()), player.getTeam() & BYTE_MASK,
                                                player.getColor() & BYTE_MASK, ScrNativeIds.raceOf(player.getRace() & BYTE_MASK)));
             }
         }

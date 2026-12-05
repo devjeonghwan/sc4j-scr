@@ -117,12 +117,12 @@ public final class SelectedUnitScenario {
         GameMap map;
 
         try {
-            int[] tileIdentifiers = new int[TILE_COUNT];
+            int[] tileIds = new int[TILE_COUNT];
 
             map = new GameMap(MAP_SIZE, MAP_SIZE,
                               TILESET_INDEX,
-                              tileIdentifiers,
-                              gameData.getTerrainTileset(TILESET_INDEX).expandTileFlags(tileIdentifiers));
+                              tileIds,
+                              gameData.getTerrainTileset(TILESET_INDEX).expandTileFlags(tileIds));
         } catch (IOException exception) {
             throw Exceptions.newIllegalStateException(exception, "{0}", exception);
         }

@@ -78,16 +78,16 @@ final class MapSoundPlaybackTest {
     void play_data_should_not_replace_a_playing_map_sound_when_every_channel_plays() {
         byte[] wave = createWave();
         List<PlayingSound> sounds = new ArrayList<>();
-
-        // The clock stands still, so every started sound keeps playing.
         SoundDecoder decoder = new LwjglPlatform(VideoDecoder.NONE).getSoundDecoder();
 
+        // The clock stands still, so every started sound keeps playing.
         try (AudioMixer mixer = new AudioMixer(new SilentAudioDevice(() -> 0L));
              ClientSoundPlayback playback = new ClientSoundPlayback(decoder, createEmptySoundFiles(), FixedVolume.createFullAudio(mixer, decoder))) {
             for (int channel = 0; channel < ClientSoundPlayback.DATA_CHANNEL_COUNT; channel++) {
                 PlayingSound sound = playback.playData(wave, VOLUME);
 
                 Assertions.assertNotNull(sound, "Every map sound channel takes a sound.");
+
                 sounds.add(sound);
             }
 

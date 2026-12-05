@@ -30,6 +30,7 @@ import java.io.IOException;
 final class ScrStatModifiersTest {
     private static final int PLAYER = 0;
     private static final int TILESET = 0;
+
     /**
      * The sight range and the weapon damage the modifiers start from.
      */

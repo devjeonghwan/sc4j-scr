@@ -46,7 +46,7 @@ import java.util.HexFormat;
 final class UnitPositioningTest {
     private static final int TILE_VARIANTS_PER_GROUP = 16;
     private static final int MAXIMUM_TILE_GROUPS = 2048;
-    private static final int FIRST_TERRAIN_TILE_IDENTIFIER = 32;
+    private static final int FIRST_TERRAIN_TILE_ID = 32;
     private static final int FIRST_MINIATURE_INDEX = 0;
     private static final int LAST_MINIATURE_COLUMN = TerrainTileset.MINI_TILES_PER_ROW - 1;
     private static final int WORD_MASK = 0xFFFF;
@@ -321,7 +321,7 @@ final class UnitPositioningTest {
 
 
     @Test
-    void partial_walkability_should_use_the_cached_megatile_instead_of_the_tile_identifier() throws IOException {
+    void partial_walkability_should_use_the_cached_megatile_instead_of_the_tile_id() throws IOException {
         Path installationDirectory = ExternalInput.INSTALLATION.getPath();
 
         Assertions.assertNotNull(installationDirectory);
@@ -334,14 +334,14 @@ final class UnitPositioningTest {
             int blockedTile = -1;
             int limit = Math.min(terrain.getGroupCount(), MAXIMUM_TILE_GROUPS) * TILE_VARIANTS_PER_GROUP;
 
-            for (int tileIdentifier = FIRST_TERRAIN_TILE_IDENTIFIER; tileIdentifier < limit && (walkableTile < 0 || blockedTile < 0);
-                 tileIdentifier++) {
-                boolean walkable = (terrain.getMiniatureFlags(tileIdentifier, FIRST_MINIATURE_INDEX) & TerrainTileset.MINI_TILE_WALKABLE) != 0;
+            for (int tileId = FIRST_TERRAIN_TILE_ID; tileId < limit && (walkableTile < 0 || blockedTile < 0);
+                 tileId++) {
+                boolean walkable = (terrain.getMiniatureFlags(tileId, FIRST_MINIATURE_INDEX) & TerrainTileset.MINI_TILE_WALKABLE) != 0;
 
                 if (walkable && walkableTile < 0) {
-                    walkableTile = tileIdentifier;
+                    walkableTile = tileId;
                 } else if (!walkable && blockedTile < 0) {
-                    blockedTile = tileIdentifier;
+                    blockedTile = tileId;
                 }
             }
 
@@ -353,9 +353,9 @@ final class UnitPositioningTest {
             Assertions.assertNotNull(creep);
             Assertions.assertEquals(0, terrain.getMiniatureFlags(blockedTile, FIRST_MINIATURE_INDEX) & TerrainTileset.MINI_TILE_WALKABLE);
 
-            map.restoreTileIdentifier(0, blockedTile);
+            map.restoreTileId(0, blockedTile);
             map.restoreTileFlags(0, MapTileFlags.PARTIALLY_WALKABLE);
-            creep.restoreGraphicsCache(0, terrain.getMegatileIdentifier(walkableTile) | CreepField.GRAPHICS_REFRESH_FLAG);
+            creep.restoreGraphicsCache(0, terrain.getMegatileId(walkableTile) | CreepField.GRAPHICS_REFRESH_FLAG);
 
             int retainedCache = creep.getGraphicsCache(0);
 
@@ -377,12 +377,12 @@ final class UnitPositioningTest {
             int selectedTile = -1;
             int limit = Math.min(terrain.getGroupCount(), MAXIMUM_TILE_GROUPS) * TILE_VARIANTS_PER_GROUP;
 
-            for (int tileIdentifier = FIRST_TERRAIN_TILE_IDENTIFIER; tileIdentifier < limit && selectedTile < 0; tileIdentifier++) {
-                int firstFlags = terrain.getMiniatureFlags(tileIdentifier, FIRST_MINIATURE_INDEX);
-                int lastFlags = terrain.getMiniatureFlags(tileIdentifier, LAST_MINIATURE_COLUMN);
+            for (int tileId = FIRST_TERRAIN_TILE_ID; tileId < limit && selectedTile < 0; tileId++) {
+                int firstFlags = terrain.getMiniatureFlags(tileId, FIRST_MINIATURE_INDEX);
+                int lastFlags = terrain.getMiniatureFlags(tileId, LAST_MINIATURE_COLUMN);
 
                 if (((firstFlags ^ lastFlags) & TerrainTileset.MINI_TILE_WALKABLE) != 0) {
-                    selectedTile = tileIdentifier;
+                    selectedTile = tileId;
                 }
             }
 
@@ -393,9 +393,9 @@ final class UnitPositioningTest {
 
             Assertions.assertNotNull(creep);
 
-            map.restoreTileIdentifier(0, selectedTile);
+            map.restoreTileId(0, selectedTile);
             map.restoreTileFlags(0, MapTileFlags.PARTIALLY_WALKABLE);
-            creep.restoreGraphicsCache(0, terrain.getMegatileIdentifier(selectedTile));
+            creep.restoreGraphicsCache(0, terrain.getMegatileId(selectedTile));
 
             boolean firstWalkable = (terrain.getMiniatureFlags(selectedTile, FIRST_MINIATURE_INDEX) & TerrainTileset.MINI_TILE_WALKABLE) != 0;
             boolean lastWalkable = (terrain.getMiniatureFlags(selectedTile, LAST_MINIATURE_COLUMN) & TerrainTileset.MINI_TILE_WALKABLE) != 0;
@@ -658,7 +658,6 @@ final class UnitPositioningTest {
         Sprite sprite = unit.getSpriteOrNull();
 
         Assertions.assertNotNull(sprite);
-
         Assertions.assertEquals(MOVED_X, sprite.getX());
         Assertions.assertEquals(MOVED_Y, sprite.getY());
         Assertions.assertEquals(MOVED_X << FIXED_POINT_SHIFT, UnitMemoryScenario.of(unit).readMemoryInteger(FIXED_POSITION_X_OFFSET));
@@ -674,7 +673,6 @@ final class UnitPositioningTest {
         UnitSpatialIndex spatialIndex = game.getUnitSystem().getUnitSpatialIndex();
 
         Assertions.assertNotNull(spatialIndex);
-
         Assertions.assertEquals(0, spatialIndex.getCount());
         Assertions.assertFalse(game.hasInitializedWorldState());
     }

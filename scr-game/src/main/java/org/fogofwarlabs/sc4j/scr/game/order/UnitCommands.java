@@ -29,7 +29,7 @@ import org.fogofwarlabs.sc4j.scr.game.production.ScrPlacementRules;
 import org.fogofwarlabs.sc4j.scr.game.production.ScrRequirementResult;
 import org.fogofwarlabs.sc4j.scr.game.production.ScrRequirementSystem;
 import org.fogofwarlabs.sc4j.scr.game.production.UnitProduction;
-import org.fogofwarlabs.sc4j.scr.game.production.UnitTypeIdentifierUtils;
+import org.fogofwarlabs.sc4j.scr.game.production.UnitTypeIdUtils;
 import org.fogofwarlabs.sc4j.scr.game.replay.ScrCommandType;
 import org.fogofwarlabs.sc4j.scr.game.resource.CarryingFlags;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
@@ -76,6 +76,7 @@ public final class UnitCommands {
      * The RightClickAction order state of a unit moving to the fog target position.
      */
     private static final int RIGHT_CLICK_STATE_MOVING = 1;
+
     /**
      * The order animation budget of a rally command.
      */
@@ -149,8 +150,7 @@ public final class UnitCommands {
         }
 
         /**
-         * @return {@code true} if the requested order can be obstructed, so the group's destinations move off blocked terrain, {@code false}
-         *         otherwise
+         * @return {@code true} if the requested order can be obstructed, so the group's destinations move off blocked terrain, {@code false} otherwise
          */
         boolean canBeObstructed() {
             return this.canBeObstructed;
@@ -180,8 +180,7 @@ public final class UnitCommands {
         }
 
         /**
-         * @return the first rally producer of a rally on no unit, which every later unit of the command rallies to, or {@code null} until one
-         *         sets its rally point
+         * @return the first rally producer of a rally on no unit, which every later unit of the command rallies to, or {@code null} until one sets its rally point
          */
         @Nullable Unit getRallyTarget() {
             return this.rallyTarget;
@@ -501,7 +500,7 @@ public final class UnitCommands {
         }
 
         TypeRegistry<UnitType> types = this.game.getEngineGame().getContent().getDefinition().getTypes(UnitType.KIND);
-        UnitType type = UnitTypeIdentifierUtils.findUnitType(types, unitType);
+        UnitType type = UnitTypeIdUtils.findUnitType(types, unitType);
 
         if (type == null) {
             ScrConstructionSystem.of(this.game.getEngineGame()).orderConstruction(builder, orderId, unitType, tileX, tileY, instructionLimit);
@@ -766,7 +765,7 @@ public final class UnitCommands {
         }
 
         TypeRegistry<UnitType> unitTypes = this.game.getEngineGame().getContent().getDefinition().getTypes(UnitType.KIND);
-        UnitType operand = target == null ? UnitTypeIdentifierUtils.findUnitType(unitTypes, targetUnitType) : null;
+        UnitType operand = target == null ? UnitTypeIdUtils.findUnitType(unitTypes, targetUnitType) : null;
         boolean canBeObstructed = this.game.requireGameData().getOrderTypes().getCanBeObstructed(orderId) != 0;
 
         this.commandState.start(CommandForm.EXPLICIT, targetUnitType, canBeObstructed, instructionLimit);
@@ -1015,8 +1014,7 @@ public final class UnitCommands {
      * @param command the state of the command
      * @param unit    the unit, which the command tested when it chose the order
      * @param orderId the order the command chose for the unit
-     * @return {@link ActionVerdict#ALLOWED} if the unit took the order or its rally point, {@link ActionVerdict#UNSUPPORTED} for a rally point
-     *         order to a unit that is no rally producer, {@link ActionVerdict#QUEUE_FULL} if no queued order was left for the unit
+     * @return {@link ActionVerdict#ALLOWED} if the unit took the order or its rally point, {@link ActionVerdict#UNSUPPORTED} for a rally point order to a unit that is no rally producer, {@link ActionVerdict#QUEUE_FULL} if no queued order was left for the unit
      * @throws IllegalStateException         if the group order does not run or a unit target of a rally point has no sprite
      * @throws NullPointerException          if the world was built without game data
      * @throws UnsupportedOperationException if the order is unrepresented or the order pool is not initialized
@@ -1069,8 +1067,7 @@ public final class UnitCommands {
      *
      * @param orderId the requested order
      * @param target  what the order is aimed at
-     * @return {@link ActionVerdict#ALLOWED} if the command tests its units for the order, {@link ActionVerdict#INVALID_TARGET} for a target point
-     *         outside the map, {@link ActionVerdict#UNSUPPORTED} for an excluded order
+     * @return {@link ActionVerdict#ALLOWED} if the command tests its units for the order, {@link ActionVerdict#INVALID_TARGET} for a target point outside the map, {@link ActionVerdict#UNSUPPORTED} for an excluded order
      */
     @NotNull ActionVerdict checkCommandTarget(int orderId, @NotNull OrderTarget target) {
         if (target.hasPoint() && this.isOutsideMap(target.getX(), target.getY())) {
@@ -1085,9 +1082,7 @@ public final class UnitCommands {
      *
      * @param unit  the selected unit
      * @param owner the command player
-     * @return {@link ActionVerdict#ALLOWED} if the unit stops, {@link ActionVerdict#NOT_OWNED} for a unit of another player,
-     *         {@link ActionVerdict#UNSUPPORTED} for a destroyed, disabled or burrowed unit other than a Lurker, {@link ActionVerdict#NOT_COMPLETE}
-     *         for an incomplete unit, {@link ActionVerdict#BUSY} for a Ghost that tracks a nuke or an Archon that completes its summoning
+     * @return {@link ActionVerdict#ALLOWED} if the unit stops, {@link ActionVerdict#NOT_OWNED} for a unit of another player, {@link ActionVerdict#UNSUPPORTED} for a destroyed, disabled or burrowed unit other than a Lurker, {@link ActionVerdict#NOT_COMPLETE} for an incomplete unit, {@link ActionVerdict#BUSY} for a Ghost that tracks a nuke or an Archon that completes its summoning
      * @throws NullPointerException if the world was built without game data
      */
     @NotNull ActionVerdict checkStop(@NotNull Unit unit, int owner) {
@@ -1126,8 +1121,7 @@ public final class UnitCommands {
      *
      * @param unit  the selected unit
      * @param owner the command player
-     * @return {@link ActionVerdict#ALLOWED} if the unit holds its position, {@link ActionVerdict#UNSUPPORTED} for a destroyed unit, else the
-     *         requirement result of the failed script
+     * @return {@link ActionVerdict#ALLOWED} if the unit holds its position, {@link ActionVerdict#UNSUPPORTED} for a destroyed unit, else the requirement result of the failed script
      * @throws IllegalArgumentException if the base type is no unit type
      */
     @NotNull ActionVerdict checkHoldPosition(@NotNull Unit unit, int owner) {
@@ -1151,8 +1145,7 @@ public final class UnitCommands {
      *
      * @param unit  the selected unit
      * @param owner the command player
-     * @return {@link ActionVerdict#ALLOWED} if the unit returns its load, {@link ActionVerdict#UNSUPPORTED} for a destroyed unit or a unit that
-     *         carries no resource, else the requirement result of the failed script
+     * @return {@link ActionVerdict#ALLOWED} if the unit returns its load, {@link ActionVerdict#UNSUPPORTED} for a destroyed unit or a unit that carries no resource, else the requirement result of the failed script
      */
     @NotNull ActionVerdict checkReturnCargo(@NotNull Unit unit, int owner) {
         if (unit.isDestroyed()) {
@@ -1171,9 +1164,7 @@ public final class UnitCommands {
      * @param unit  the selected unit
      * @param owner the command player
      * @param siege {@code true} for Siege Mode, {@code false} for Tank Mode
-     * @return {@link ActionVerdict#ALLOWED} if the tank changes its mode, {@link ActionVerdict#UNSUPPORTED} for a destroyed unit or a unit that is
-     *         no tank in the other mode, {@link ActionVerdict#NOT_OWNED} for a unit of another player, {@link ActionVerdict#BUSY} for a tank whose
-     *         order is the requested one, else the requirement result of the failed technology-use script
+     * @return {@link ActionVerdict#ALLOWED} if the tank changes its mode, {@link ActionVerdict#UNSUPPORTED} for a destroyed unit or a unit that is no tank in the other mode, {@link ActionVerdict#NOT_OWNED} for a unit of another player, {@link ActionVerdict#BUSY} for a tank whose order is the requested one, else the requirement result of the failed technology-use script
      */
     @NotNull ActionVerdict checkSiege(@NotNull Unit unit, int owner, boolean siege) {
         if (unit.isDestroyed()) {
@@ -1206,9 +1197,7 @@ public final class UnitCommands {
      *
      * @param unit  the selected unit
      * @param owner the command player
-     * @return {@link ActionVerdict#ALLOWED} if the unit burrows, {@link ActionVerdict#UNSUPPORTED} for a destroyed unit,
-     *         {@link ActionVerdict#NOT_OWNED} for a unit of another player, {@link ActionVerdict#BUSY} for a burrowed or burrowing unit, else the
-     *         requirement result of the failed technology-use script
+     * @return {@link ActionVerdict#ALLOWED} if the unit burrows, {@link ActionVerdict#UNSUPPORTED} for a destroyed unit, {@link ActionVerdict#NOT_OWNED} for a unit of another player, {@link ActionVerdict#BUSY} for a burrowed or burrowing unit, else the requirement result of the failed technology-use script
      */
     @NotNull ActionVerdict checkBurrow(@NotNull Unit unit, int owner) {
         if (unit.isDestroyed()) {
@@ -1236,9 +1225,7 @@ public final class UnitCommands {
      *
      * @param unit  the selected unit
      * @param owner the command player
-     * @return {@link ActionVerdict#ALLOWED} if the unit unburrows, {@link ActionVerdict#UNSUPPORTED} for a destroyed unit, a unit whose type cannot
-     *         burrow or a unit other than a Lurker that is neither burrowing nor burrowed, {@link ActionVerdict#NOT_OWNED} for a unit of another
-     *         player, else the requirement result of the failed technology-use script
+     * @return {@link ActionVerdict#ALLOWED} if the unit unburrows, {@link ActionVerdict#UNSUPPORTED} for a destroyed unit, a unit whose type cannot burrow or a unit other than a Lurker that is neither burrowing nor burrowed, {@link ActionVerdict#NOT_OWNED} for a unit of another player, else the requirement result of the failed technology-use script
      * @throws NullPointerException if the world was built without game data
      */
     @NotNull ActionVerdict checkUnburrow(@NotNull Unit unit, int owner) {
@@ -1269,8 +1256,7 @@ public final class UnitCommands {
      *
      * @param unit  the selected unit
      * @param owner the command player
-     * @return {@link ActionVerdict#ALLOWED} if the transport unloads, {@link ActionVerdict#UNSUPPORTED} for a destroyed unit or a unit that holds
-     *         no unit, else the requirement result of the failed script
+     * @return {@link ActionVerdict#ALLOWED} if the transport unloads, {@link ActionVerdict#UNSUPPORTED} for a destroyed unit or a unit that holds no unit, else the requirement result of the failed script
      */
     @NotNull ActionVerdict checkUnloadAll(@NotNull Unit unit, int owner) {
         if (unit.isDestroyed()) {
@@ -1293,8 +1279,7 @@ public final class UnitCommands {
      * @param unit    the selected unit
      * @param owner   the command player
      * @param orderId {@link ScrOrderIds#CARRIER_STOP} or {@link ScrOrderIds#REAVER_STOP}
-     * @return {@link ActionVerdict#ALLOWED} if the unit stops, {@link ActionVerdict#UNSUPPORTED} for a destroyed unit, else the requirement result
-     *         of the failed script
+     * @return {@link ActionVerdict#ALLOWED} if the unit stops, {@link ActionVerdict#UNSUPPORTED} for a destroyed unit, else the requirement result of the failed script
      */
     @NotNull ActionVerdict checkStopHangar(@NotNull Unit unit, int owner, int orderId) {
         return unit.isDestroyed() ? ActionVerdict.UNSUPPORTED : this.checkRequirement(unit, orderId, owner);
@@ -1308,9 +1293,7 @@ public final class UnitCommands {
      * @param unit   the selected building
      * @param owner  the command player
      * @param target the command position
-     * @return {@link ActionVerdict#ALLOWED} if the building lifts off, {@link ActionVerdict#INVALID_TARGET} for a position outside the map,
-     *         {@link ActionVerdict#UNSUPPORTED} for a destroyed unit, {@link ActionVerdict#BUSY} for a building that produces, researches or
-     *         upgrades, else the requirement result of the failed script
+     * @return {@link ActionVerdict#ALLOWED} if the building lifts off, {@link ActionVerdict#INVALID_TARGET} for a position outside the map, {@link ActionVerdict#UNSUPPORTED} for a destroyed unit, {@link ActionVerdict#BUSY} for a building that produces, researches or upgrades, else the requirement result of the failed script
      */
     @NotNull ActionVerdict checkLiftOff(@NotNull Unit unit, int owner, @NotNull OrderTarget target) {
         if (target.hasPoint() && this.isOutsideMap(target.getX(), target.getY())) {
@@ -1333,8 +1316,7 @@ public final class UnitCommands {
      * @param orderId the requested order
      * @param owner   the command player
      * @param target  the target unit, or {@code null} for none
-     * @return {@link ActionVerdict#ALLOWED} if the unit takes an order for the requested one, {@link ActionVerdict#UNSUPPORTED} for a destroyed
-     *         unit or a unit type without attack order for {@code AttackDefault}, else the refusal of the order rules
+     * @return {@link ActionVerdict#ALLOWED} if the unit takes an order for the requested one, {@link ActionVerdict#UNSUPPORTED} for a destroyed unit or a unit type without attack order for {@code AttackDefault}, else the refusal of the order rules
      * @throws NullPointerException if the world was built without game data
      */
     @NotNull ActionVerdict checkExplicitOrder(@NotNull Unit unit, int orderId, int owner, org.fogofwarlabs.sc4j.engine.entity.@Nullable Unit target) {
@@ -1362,9 +1344,7 @@ public final class UnitCommands {
      * @param orderId the order
      * @param owner   the player the requirement scripts test, which refuse a unit of another player
      * @param target  the target unit, or {@code null} for none
-     * @return {@link ActionVerdict#ALLOWED} if the unit takes the order, the requirement result of a failed script,
-     *         {@link ActionVerdict#INVALID_TARGET} for a refused own unit target, {@link ActionVerdict#BUSY} for a unit that launches a nuke,
-     *         {@link ActionVerdict#UNSUPPORTED} for an order a unit without a right-click action does not take
+     * @return {@link ActionVerdict#ALLOWED} if the unit takes the order, the requirement result of a failed script, {@link ActionVerdict#INVALID_TARGET} for a refused own unit target, {@link ActionVerdict#BUSY} for a unit that launches a nuke, {@link ActionVerdict#UNSUPPORTED} for an order a unit without a right-click action does not take
      * @throws NullPointerException if the world was built without game data
      */
     @NotNull ActionVerdict checkOrderRules(@NotNull Unit unit, int orderId, int owner, org.fogofwarlabs.sc4j.engine.entity.@Nullable Unit target) {
@@ -1385,8 +1365,7 @@ public final class UnitCommands {
      * @param orderId the order the right click gives the unit
      * @param owner   the command player
      * @param target  the target unit, or {@code null} for none
-     * @return {@link ActionVerdict#ALLOWED} if the unit takes the order, {@link ActionVerdict#UNSUPPORTED} for a destroyed unit,
-     *         {@link ActionVerdict#INVALID_TARGET} for its own unit as the target, else the requirement result of the failed script
+     * @return {@link ActionVerdict#ALLOWED} if the unit takes the order, {@link ActionVerdict#UNSUPPORTED} for a destroyed unit, {@link ActionVerdict#INVALID_TARGET} for its own unit as the target, else the requirement result of the failed script
      */
     @NotNull ActionVerdict checkRightClickOrder(@NotNull Unit unit, int orderId, int owner,
                                                 org.fogofwarlabs.sc4j.engine.entity.@Nullable Unit target) {
@@ -1459,9 +1438,7 @@ public final class UnitCommands {
      * @param unit    the selected unit
      * @param orderId the requested order
      * @param target  the target unit, or {@code null} for none
-     * @return {@link ActionVerdict#ALLOWED} if the unit takes the order, {@link ActionVerdict#INVALID_TARGET} for a refused own unit target,
-     *         {@link ActionVerdict#BUSY} for a unit that launches a nuke, {@link ActionVerdict#UNSUPPORTED} for an order a unit without a
-     *         right-click action does not take
+     * @return {@link ActionVerdict#ALLOWED} if the unit takes the order, {@link ActionVerdict#INVALID_TARGET} for a refused own unit target, {@link ActionVerdict#BUSY} for a unit that launches a nuke, {@link ActionVerdict#UNSUPPORTED} for an order a unit without a right-click action does not take
      */
     private @NotNull ActionVerdict checkOrderState(@NotNull Unit unit, int orderId, org.fogofwarlabs.sc4j.engine.entity.@Nullable Unit target) {
         if (target == unit && !this.game.getUnitOrderEligibility().canTargetSelf(unit, orderId)) {
@@ -1493,7 +1470,7 @@ public final class UnitCommands {
      * Mode, Burrow and Unburrow test their units.
      *
      * @param unit       the selected unit
-     * @param technology the {@code techdata.dat} identifier
+     * @param technology the {@code techdata.dat} ID
      * @return {@link ActionVerdict#ALLOWED} if the unit may use the technology, else the requirement result of the failed script
      */
     private @NotNull ActionVerdict checkTechnologyUse(@NotNull Unit unit, int technology) {

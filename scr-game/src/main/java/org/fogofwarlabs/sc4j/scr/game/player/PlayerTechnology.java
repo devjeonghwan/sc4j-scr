@@ -80,11 +80,11 @@ public final class PlayerTechnology implements ContextDwordTable, GameContextByt
      */
     private static final int RESEARCHING_BYTES = 6;
     /**
-     * The mask of an unsigned technology table byte, and of the technology BYTE a researching bit access truncates a technology identifier to.
+     * The mask of an unsigned technology table byte, and of the technology BYTE a researching bit access truncates a technology ID to.
      */
     private static final int BYTE_MASK = 0xFF;
     /**
-     * The mask of the technology WORD an availability or researched access truncates a technology identifier to.
+     * The mask of the technology WORD an availability or researched access truncates a technology ID to.
      */
     private static final int WORD_MASK = 0xFFFF;
     /**
@@ -187,10 +187,10 @@ public final class PlayerTechnology implements ContextDwordTable, GameContextByt
     }
 
     /**
-     * Checks whether a player and truncated technology identifier address an entry of the retained tables.
+     * Checks whether a player and truncated technology ID address an entry of the retained tables.
      *
      * @param playerIndex the player DWORD
-     * @param technology  the truncated technology identifier
+     * @param technology  the truncated technology ID
      * @return {@code true} if the player lies in the player slots and the technology in the technology table, {@code false} otherwise
      */
     private static boolean isTableEntry(int playerIndex, int technology) {
@@ -226,10 +226,10 @@ public final class PlayerTechnology implements ContextDwordTable, GameContextByt
      *
      * @param techs     the tech player table of the game, with the SC:R per-player properties ({@link PlayerProgressColumns})
      * @param expansion the expansion BYTE of the game context, read at every gated store
-     * @param context   supplies the view of the whole game context as the world has it at the access, which serves the bytes outside the technology tables, or {@code null} when no game context exists
+     * @param context   supplies the game context at each access, for the bytes outside the technology tables, or {@code null} without one
      */
-    public PlayerTechnology(@NotNull org.fogofwarlabs.sc4j.engine.content.table.PlayerTable<TechType> techs, @NotNull ContextExpansion expansion,
-                            @Nullable Supplier<GameContextBytes> context) {
+    public PlayerTechnology(@NotNull org.fogofwarlabs.sc4j.engine.content.table.PlayerTable<TechType> techs,
+                            @NotNull ContextExpansion expansion, @Nullable Supplier<GameContextBytes> context) {
         this.expansion     = expansion;
         this.contextAccess = new ContextTableAccess(this, PlayerTechnology::hasContextOffset, context);
 
@@ -332,7 +332,7 @@ public final class PlayerTechnology implements ContextDwordTable, GameContextByt
      * technology table tests the bit of the game-context byte the researching bit layout addresses.
      *
      * @param playerIndex the original player DWORD, without truncation
-     * @param technology  the technology identifier, truncated to its BYTE
+     * @param technology  the technology ID, truncated to its BYTE
      * @return {@code true} if the researching bit is set, {@code false} otherwise
      * @throws UnsupportedOperationException if the addressed byte lies past the game context, or outside the technology tables without a game context
      */
@@ -353,7 +353,7 @@ public final class PlayerTechnology implements ContextDwordTable, GameContextByt
      * of the game-context byte the researching bit layout addresses.
      *
      * @param playerIndex the original player DWORD, without truncation
-     * @param technology  the technology identifier, truncated to its BYTE
+     * @param technology  the technology ID, truncated to its BYTE
      * @param researching whether the research is in progress
      * @throws UnsupportedOperationException if the addressed byte lies past the game context, or outside the technology tables without a game context
      */

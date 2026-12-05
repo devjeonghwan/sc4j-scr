@@ -87,13 +87,9 @@ final class ChatHistoryTest {
     }
 
     private static @NotNull ControlDefinition createListControl() {
-        return ScrDialogControlUtils.createControl(ScrControlKinds.of(ScrControlType.LISTBOX),
-                                                   LIST_CONTROL,
-                                                   LIST_LEFT, LIST_TOP,
-                                                   LIST_WIDTH, LIST_HEIGHT,
-                                                   Set.of("WS_VISIBLE"),
-                                                   "",
-                                                   List.of());
+        return ScrDialogControlUtils.createControl(ScrControlKinds.of(ScrControlType.LISTBOX), LIST_CONTROL,
+                                                   LIST_LEFT, LIST_TOP, LIST_WIDTH, LIST_HEIGHT,
+                                                   Set.of("WS_VISIBLE"), "", List.of());
     }
 
     @Test

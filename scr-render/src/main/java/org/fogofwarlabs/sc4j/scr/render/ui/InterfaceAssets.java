@@ -525,13 +525,13 @@ public final class InterfaceAssets {
     }
 
     /**
-     * Returns the VX4 megatile of a tile identifier: the CV5 megatile WORD of the identifier's group and variant.
+     * Returns the VX4 megatile of a tile ID: the CV5 megatile WORD of the ID's group and variant.
      *
-     * @param tileIdentifier the tile identifier
+     * @param tileId the tile ID
      * @return the megatile, or {@code 0} when the group is outside the tileset
      */
-    public int getMegatile(int tileIdentifier) {
-        int megatileOffset = TerrainTileset.getMegatileOffset(tileIdentifier);
+    public int getMegatile(int tileId) {
+        int megatileOffset = TerrainTileset.getMegatileOffset(tileId);
 
         if (megatileOffset + Short.BYTES > this.tileGroups.length) {
             return 0;

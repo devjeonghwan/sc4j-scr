@@ -1177,8 +1177,7 @@ public final class TrueTypeText implements AutoCloseable {
                 }
 
                 this.renderer.drawDistanceField(placed.getPage(),
-                                                left, top,
-                                                glyph.width * screenScale, glyph.height * screenScale,
+                                                left, top, glyph.width * screenScale, glyph.height * screenScale,
                                                 placed.getX() * texel, placed.getY() * texel,
                                                 (placed.getX() + placed.getWidth()) * texel, (placed.getY() + placed.getHeight()) * texel,
                                                 color,

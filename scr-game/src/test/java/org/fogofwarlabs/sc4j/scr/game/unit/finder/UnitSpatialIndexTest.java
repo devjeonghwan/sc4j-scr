@@ -31,7 +31,6 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
-import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.util.Arrays;
 import java.util.HexFormat;
@@ -50,7 +49,7 @@ final class UnitSpatialIndexTest {
     private static final int SMALL_TYPE_COUNT = 8;
     private static final int SINGLE_POOL_CAPACITY = 1;
     private static final int FIRST_UNIT_INDEX = 1;
-    private static final int FIRST_POPULATED_TYPE_IDENTIFIER = 2;
+    private static final int FIRST_POPULATED_TYPE_ID = 2;
     private static final int AXIS_COUNT = 2;
     private static final int EDGES_PER_UNIT = 2;
     private static final int SMALL_POOL_EDGE_CAPACITY = 16;
@@ -607,7 +606,7 @@ final class UnitSpatialIndexTest {
 
         contents.putInt(SUBUNIT_TYPE_INDEX * Integer.BYTES, SUBUNIT_FLAG_SAMPLE);
 
-        for (int unitIndex = FIRST_POPULATED_TYPE_IDENTIFIER; unitIndex < SMALL_POOL_CAPACITY; unitIndex++) {
+        for (int unitIndex = FIRST_POPULATED_TYPE_ID; unitIndex < SMALL_POOL_CAPACITY; unitIndex++) {
             putDimensions(contents, SMALL_TYPE_COUNT, unitIndex, 1, -1, -1, 1);
         }
 
@@ -734,11 +733,7 @@ final class UnitSpatialIndexTest {
 
         Assertions.assertEquals(NEARBY_MOTION_RESOURCE_DIGEST, formatDigest(resourceDigest));
 
-        Path installation = ExternalInput.INSTALLATION.getPath();
-
-        Assertions.assertNotNull(installation);
-
-        try (GameData data = GameData.loadFrom(installation)) {
+        try (GameData data = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
             Game game = Game.create(data, new GameMap(NEARBY_MAP_WIDTH, NEARBY_MAP_HEIGHT, 0, new int[NEARBY_MAP_TILE_COUNT]), 0);
 
             game.getUnitSystem().initializeUnitPool(NEARBY_UNIT_COUNT);

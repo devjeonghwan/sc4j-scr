@@ -233,6 +233,7 @@ final class GameTypeSetupTest {
                                                                   RunningGameScenario.INSTRUCTION_LIMIT);
 
                 live.start(0);
+
                 runConfiguredFrames(live);
 
                 Game state = live.getGame();

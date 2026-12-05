@@ -340,7 +340,6 @@ public final class EstablishingShotScreen extends GlueScreen {
         }
 
         ControlDefinition video = ScrDialogControlUtils.findControl(this.getDialog(), VIDEO_CONTROL);
-
         Texture frame = this.texture;
 
         if (video != null && frame != null && this.textureWidth > 0 && this.textureHeight > 0) {
