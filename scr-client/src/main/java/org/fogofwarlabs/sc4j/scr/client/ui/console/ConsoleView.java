@@ -1443,8 +1443,8 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     }
 
     /**
-     * Sets SC:R's {@code GameTimer} option: the game time shows on the race console ({@link #drawGameTimer}) and the observer console
-     * takes its timer frame ({@link #drawObserver}).
+     * Sets SC:R's {@code GameTimer} option: the game time shows on the race console ({@link #drawGameTimer}) unless the placement hides it, and
+     * the observer console takes its timer frame ({@link #drawObserver}).
      *
      * @param showTimer whether the game time is shown
      */
@@ -1494,12 +1494,23 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     /**
      * Sets how the game's plugins place the console: the dialogs and controls it moves, the text box included, are drawn and hit at their moved
      * places, and with a mask the console art and the console dialogs are drawn, and the console art hit, only where the mask shows them; the
-     * leaderboard, the resource display and the countdown over the game screen are drawn whole.
+     * leaderboard, the resource display and the countdown over the game screen are drawn whole. The readouts it hides are not drawn: the game
+     * timer and the APM of the race console and the message lines of both consoles.
      *
      * @param placement the placement, or {@code null} for the installed console
      */
     public void setPlacement(@Nullable ScrConsolePlacement placement) {
         this.placement = placement;
+    }
+
+    /**
+     * @param readout the readout
+     * @return {@code true} if the placement hides the readout, {@code false} otherwise
+     */
+    private boolean isReadoutHidden(ScrConsolePlacement.@NotNull Readout readout) {
+        ScrConsolePlacement shownPlacement = this.placement;
+
+        return shownPlacement != null && shownPlacement.isReadoutHidden(readout);
     }
 
     /**
@@ -1686,7 +1697,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     }
 
     /**
-     * Sets the console APM of a live game (the options' Display APM In Game).
+     * Sets the console APM of a live game (the options' Display APM In Game), drawn unless the placement hides it.
      *
      * @param shown     whether it shows ({@code apm_Showing}, a live game that is no observer view)
      * @param apm       the local player's APM
@@ -2591,12 +2602,13 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     }
 
     /**
-     * Draws the optional time plate and the game clock centered on the time pen ({@link GameTimerLayout#ofRaceConsole}).
+     * Draws the optional time plate and the game clock centered on the time pen ({@link GameTimerLayout#ofRaceConsole}), unless the placement
+     * hides the game timer ({@link ScrConsolePlacement.Readout#GAME_TIMER}).
      * The console class of the art ({@link ConsoleKind}) places the plate and the pen; the plate is drawn only when the
      * console art has it, and the clock does not depend on it.
      */
     private void drawGameTimer(@NotNull ConsoleModel model, @NotNull ConsoleLayout console, @NotNull InterfaceAssets loaded) throws IOException {
-        if (!this.showTimer) {
+        if (!this.showTimer || this.isReadoutHidden(ScrConsolePlacement.Readout.GAME_TIMER)) {
             return;
         }
 
@@ -2626,11 +2638,12 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     }
 
     /**
-     * Draws the optional APM plate, then the local APM value right aligned in its selected color ({@link ConsoleKind#calculateApmTextRight}).
+     * Draws the optional APM plate, then the local APM value right aligned in its selected color ({@link ConsoleKind#calculateApmTextRight}),
+     * unless the placement hides the APM ({@link ScrConsolePlacement.Readout#APM}).
      * The console class of the art ({@link ConsoleKind}) places the plate and the pen.
      */
     private void drawApm(@NotNull ConsoleLayout console, @NotNull InterfaceAssets loaded) throws IOException {
-        if (!this.showApm) {
+        if (!this.showApm || this.isReadoutHidden(ScrConsolePlacement.Readout.APM)) {
             return;
         }
 
@@ -4289,14 +4302,15 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     }
 
     /**
-     * Draws the message area ({@link MessageAreaUtils}) of the installed message lines (run from the interface loop).
+     * Draws the message area ({@link MessageAreaUtils}) of the installed message lines (run from the interface loop), unless the placement hides
+     * the message lines ({@link ScrConsolePlacement.Readout#MESSAGES}).
      */
     private void drawMessages(@NotNull ConsoleLayout console) {
         MessageLines lines = this.messageLines;
         MessageAreaTexts area = this.messageArea;
         InterfaceFont font = this.normalFont;
 
-        if (lines == null) {
+        if (lines == null || this.isReadoutHidden(ScrConsolePlacement.Readout.MESSAGES)) {
             return;
         }
 

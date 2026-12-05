@@ -21,12 +21,13 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Tests SC:R's HUD layout: the view insets of the session's camera, the console plate over the strip below the play view, the parts at the screen
  * rectangles of their console dialogs, the dialogs the console placement moves, the replay controls at the replay pane of the observer console,
  * the message display over the rows of the message lines, hidden parts while the console is not drawn or a dialog is hidden, the console plate
- * shown while the console is shown, and the native command grid.
+ * shown while the console is shown and the play view ends at it, and the native command grid.
  */
 final class ScrHudLayoutTest {
     private static final int MAP_SIZE = 128 * 32;
@@ -139,10 +140,14 @@ final class ScrHudLayoutTest {
     }
 
     private static @NotNull GameViewport createViewport() {
+        return createViewport(false);
+    }
+
+    private static @NotNull GameViewport createViewport(boolean fullHeightView) {
         GameViewport viewport = new GameViewport();
 
         viewport.setSurface(UiSurface.of(WINDOW_WIDTH, WINDOW_HEIGHT, DisplayScale.ONE));
-        viewport.setInterface(false, true, false);
+        viewport.setInterface(false, true, fullHeightView);
 
         return viewport;
     }
@@ -303,12 +308,34 @@ final class ScrHudLayoutTest {
         hud.layOut(WINDOW_WIDTH, WINDOW_HEIGHT);
 
         Assertions.assertFalse(hud.getQueueRegion().isVisible());
-        Assertions.assertTrue(requireWidget(hud.getConsolePlate()).isVisible(), "the plate keeps its hit while the game's plugins hide the console");
+        Assertions.assertTrue(requireWidget(hud.getConsolePlate()).isVisible(), "the plate keeps its hit above the hidden console");
 
         for (HudPart part : List.of(requirePart(hud.getResourceDisplay()), requirePart(hud.getSelectionDisplay()),
                                     requirePart(hud.getMessageDisplay()))) {
             Assertions.assertFalse(part.getWidget().isVisible());
         }
+    }
+
+    @Test
+    void lay_out_should_hide_the_plate_of_a_hidden_console_in_a_full_height_play_view() {
+        GameViewport viewport = createViewport(true);
+        ClientCamera camera = new ClientCamera(MAP_SIZE, MAP_SIZE);
+        AtomicBoolean drawn = new AtomicBoolean(false);
+        HudLayer hud = createHud(new ScrHudLayout(viewport, new TestConsole(false, Set.of()), () -> true, drawn::get));
+        ScrConsolePlate plate = new ScrConsolePlate((screenX, screenY) -> true);
+
+        hud.setConsolePlate(plate);
+        camera.setViewport(viewport);
+        hud.layOut(WINDOW_WIDTH, WINDOW_HEIGHT);
+
+        Assertions.assertFalse(plate.getWidget().isAt(0, WINDOW_HEIGHT - 1), "the hidden console's art takes no press");
+        Assertions.assertEquals(0, hud.getViewInsetBottom(), "the play view reaches the window bottom");
+        Assertions.assertEquals(camera.getCamera().getViewInsetBottom(), hud.getViewInsetBottom());
+
+        drawn.set(true);
+        hud.layOut(WINDOW_WIDTH, WINDOW_HEIGHT);
+
+        Assertions.assertTrue(plate.getWidget().isAt(0, WINDOW_HEIGHT - 1), "a drawn console's art keeps its hit");
     }
 
     @Test

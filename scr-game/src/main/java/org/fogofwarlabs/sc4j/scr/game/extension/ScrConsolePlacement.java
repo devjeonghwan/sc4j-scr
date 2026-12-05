@@ -10,17 +10,17 @@ import java.util.Map;
 
 /**
  * How a plugin places the console of a classic screen: the top-left corners of console dialogs and of their controls moved in the classic screen,
- * the dialogs and controls not shown, the mask of the pixels where the console and its dialogs are shown, and the pictures the dialogs show over it
- * ({@link #getSurfaces()}). A dialog or control that is neither moved nor hidden keeps its place in its dialog; a control is named by its
- * ID in the dialog's definition. Without a mask the whole console is shown.
+ * the dialogs and controls not shown, the console readouts not shown ({@link Readout}), the mask of the pixels where the console and its dialogs
+ * are shown, and the pictures the dialogs show over it ({@link #getSurfaces()}). A dialog or control that is neither moved nor hidden keeps its
+ * place in its dialog; a control is named by its ID in the dialog's definition. Without a mask the whole console is shown.
  * <p>
  * The classic screen of a dialog's positions stands centered in an interface wider than {@value #CLASSIC_WIDTH} units, or at its left or right
  * edge ({@link #setDialogAnchor}), so that a layout at an edge follows the interface width; the mask and the surfaces stay centered. The minimap
  * area, {@value #MINIMAP_SIZE} units on each side, may be drawn at another size from its top left ({@link #setMinimapSize}); the minimap dialog
  * grows or shrinks with it.
  * <p>
- * The change count grows with every move, every hidden or restored dialog, every hidden or restored control, every anchor and minimap size change
- * and every mask change.
+ * The change count grows with every move, every hidden or restored dialog, every hidden or restored control, every hidden or restored readout,
+ * every anchor and minimap size change and every mask change.
  */
 public final class ScrConsolePlacement {
     /**
@@ -68,6 +68,25 @@ public final class ScrConsolePlacement {
          * The text box of the chat.
          */
         TEXT_BOX
+    }
+
+    /**
+     * A text the console draws apart from its dialogs. A readout the placement hides is not drawn; a readout it does not hide is drawn as the
+     * client shows it, by the player's option where one turns it on.
+     */
+    public enum Readout {
+        /**
+         * The game time of the race console with its plate, shown by the player's game timer option.
+         */
+        GAME_TIMER,
+        /**
+         * The local player's actions per minute with their plate, shown by the player's APM option; while hidden they give no low APM alert.
+         */
+        APM,
+        /**
+         * The message lines: the game messages, the chat lines and the system line.
+         */
+        MESSAGES
     }
 
     /**
@@ -136,6 +155,8 @@ public final class ScrConsolePlacement {
     private final @NotNull Anchor @NotNull [] anchors;
     private final @NotNull Map<Dialog, Map<Integer, ControlPlace>> controls;
 
+    private final boolean @NotNull [] hiddenReadouts;
+
     private final boolean @NotNull [] mask;
     private boolean masked;
 
@@ -144,7 +165,7 @@ public final class ScrConsolePlacement {
     private long changeCount;
 
     /**
-     * Creates a {@link ScrConsolePlacement} instance with no moved dialog or control, no mask and no surface pixel.
+     * Creates a {@link ScrConsolePlacement} instance with no moved dialog or control, no hidden readout, no mask and no surface pixel.
      *
      * @param width  the screen width in pixels
      * @param height the screen height in pixels
@@ -162,6 +183,8 @@ public final class ScrConsolePlacement {
         this.tops     = new int[Dialog.values().length];
         this.anchors  = new Anchor[Dialog.values().length];
         this.controls = new EnumMap<>(Dialog.class);
+
+        this.hiddenReadouts = new boolean[Readout.values().length];
 
         this.mask   = new boolean[width * height];
         this.masked = false;
@@ -188,7 +211,7 @@ public final class ScrConsolePlacement {
     }
 
     /**
-     * @return the number of dialog and control moves, hidden and restored dialogs and controls, anchor and minimap size changes and mask changes so far
+     * @return the number of changes so far, each move, hidden or restored part, anchor, minimap size and mask change
      */
     public long getChangeCount() {
         return this.changeCount;
@@ -445,6 +468,46 @@ public final class ScrConsolePlacement {
      */
     public int getControlTop(@NotNull Dialog dialog, int control) {
         return this.requireMoved(dialog, control).top;
+    }
+
+    /**
+     * Hides a readout: it is not drawn, whatever the player's option for it.
+     *
+     * @param readout the readout
+     */
+    public void hideReadout(@NotNull Readout readout) {
+        int index = readout.ordinal();
+
+        if (this.hiddenReadouts[index]) {
+            return;
+        }
+
+        this.hiddenReadouts[index] = true;
+        this.changeCount++;
+    }
+
+    /**
+     * Restores a readout: it is drawn as the client shows it again.
+     *
+     * @param readout the readout
+     */
+    public void restoreReadout(@NotNull Readout readout) {
+        int index = readout.ordinal();
+
+        if (!this.hiddenReadouts[index]) {
+            return;
+        }
+
+        this.hiddenReadouts[index] = false;
+        this.changeCount++;
+    }
+
+    /**
+     * @param readout the readout
+     * @return {@code true} if the readout is hidden, {@code false} otherwise
+     */
+    public boolean isReadoutHidden(@NotNull Readout readout) {
+        return this.hiddenReadouts[readout.ordinal()];
     }
 
     /**

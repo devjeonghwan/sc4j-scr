@@ -29,6 +29,7 @@ final class ViewerCommandScenario implements CameraCommands.Target, ReplayComman
 
     boolean wheelZoom;
     boolean dragPan;
+    boolean zoomLocked;
     int zoomPercent;
 
     int consolePlayer;
@@ -41,7 +42,8 @@ final class ViewerCommandScenario implements CameraCommands.Target, ReplayComman
     private int animation;
 
     /**
-     * Creates a {@link ViewerCommandScenario} instance at the native zoom with a session, a selected placement and the replay controls shown.
+     * Creates a {@link ViewerCommandScenario} instance at the native zoom with a session, a selected placement, the replay controls shown and no
+     * zoom lock.
      */
     ViewerCommandScenario() {
         this.actions = new ArrayList<>();
@@ -52,6 +54,7 @@ final class ViewerCommandScenario implements CameraCommands.Target, ReplayComman
 
         this.wheelZoom   = false;
         this.dragPan     = false;
+        this.zoomLocked  = false;
         this.zoomPercent = CameraCommands.NATIVE_ZOOM_PERCENT;
 
         this.consolePlayer  = 0;
@@ -114,6 +117,14 @@ final class ViewerCommandScenario implements CameraCommands.Target, ReplayComman
     @Override
     public boolean hasGameView() {
         return this.session;
+    }
+
+    /**
+     * @return {@code true} if the game locks the zoom, {@code false} otherwise
+     */
+    @Override
+    public boolean isZoomLocked() {
+        return this.zoomLocked;
     }
 
     /**

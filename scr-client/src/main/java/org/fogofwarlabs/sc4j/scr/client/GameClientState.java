@@ -25,6 +25,7 @@ import org.fogofwarlabs.sc4j.scr.client.ui.observer.ReplaySideBar;
 import org.fogofwarlabs.sc4j.scr.client.world.ClientCamera;
 import org.fogofwarlabs.sc4j.scr.client.world.GameViewport;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
+import org.fogofwarlabs.sc4j.scr.game.extension.ScrCameraInput;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrGamePlugin;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrInputModifiers;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrMouseInput;
@@ -506,10 +507,11 @@ final class GameClientState implements ClientState {
     /**
      * Hands the pointer buttons no dialog took to the screen's HUD step while the console is shown, the console step of the input route: the HUD's
      * parts take the buttons on them ({@link ScrHudLayer}), the cover of a game popup every button, the replay side bar a left button, the console
-     * plate every button on the console art ({@link ScrConsolePlate}), also while the game's plugins hide the console, and the minimap the buttons
-     * on its bitmap; the other buttons go on to the map step. While no game popup is open, a press on the minimap goes on to the map step's
-     * minimap, and the middle button to the map step's camera pan, which starts anywhere in the window. Without a game screen there is no HUD: an
-     * open game popup takes every button, and the other buttons go on to the map step, which has no map view then ({@link Main#isOnMapView}).
+     * plate every button on the console art ({@link ScrConsolePlate}) while the play view ends at the console, also while the game's plugins hide
+     * the console, and the minimap of the drawn console the buttons on its bitmap ({@link Main#findMinimapGeometry}); the other buttons go on to
+     * the map step. While no game popup is open, a press on the minimap goes on to the map step's minimap, and the middle button to the map
+     * step's camera pan, which starts anywhere in the window. Without a game screen there is no HUD: an open game popup takes every button, and
+     * the other buttons go on to the map step, which has no map view then ({@link Main#isOnMapView}).
      *
      * @param event   the event
      * @param hudStep the HUD step of the game screen, or {@code null} without a game screen
@@ -528,7 +530,7 @@ final class GameClientState implements ClientState {
             return popupOpen;
         }
 
-        int[] minimap = this.main.requireConsoleView().getMinimapGeometry(this.main.pointerHorizontal, this.main.pointerVertical);
+        int[] minimap = this.main.findMinimapGeometry(this.main.pointerHorizontal, this.main.pointerVertical);
         boolean minimapPress = event.getType() == InputEvent.Type.BUTTON_PRESSED && ConsoleView.isInsideMinimap(minimap);
 
         if (!popupOpen && (button == PointerButton.MIDDLE || minimapPress)) {
@@ -566,17 +568,19 @@ final class GameClientState implements ClientState {
 
     /**
      * Starts a camera pan or selects at the pointer for a button the interface did not take: with {@code /pan} on, a middle press drags the camera
-     * (a client feature), and a right press too without the game console; otherwise a left press selects at the pointer, or seeks on the
-     * developer timeline.
+     * (a client feature), and a right press too without the game console, unless the game's plugins block the edge scroll; otherwise a left press
+     * selects at the pointer, or seeks on the developer timeline.
      *
      * @param button  the button
      * @param pressed whether the button went down, else up
      * @return {@code true} if the press started a camera pan, selected or seeked, {@code false} otherwise
      */
     private boolean handleViewButton(@NotNull PointerButton button, boolean pressed) {
+        boolean panning = this.dragPan && !this.main.isCameraInputBlocked(ScrCameraInput.EDGE_SCROLL);
+
         // With /pan on, the middle button drags the camera (a client feature); the right button only without the game console:
         // with the console, a right press the interface did not take has no action on the console panel.
-        if (this.dragPan && (button == PointerButton.MIDDLE || button == PointerButton.RIGHT && !this.main.isConsoleShown())) {
+        if (panning && (button == PointerButton.MIDDLE || button == PointerButton.RIGHT && !this.main.isConsoleShown())) {
             if (pressed && this.main.pointerHorizontal < this.main.gameViewport.getWindowWidth() &&
                 this.main.pointerVertical < this.main.gameViewport.getWindowHeight()) {
                 this.cameraPanDrag.start(button);
@@ -737,8 +741,8 @@ final class GameClientState implements ClientState {
             return true;
         }
 
-        // Enabled client wheel zoom animates about the pointer.
-        if (this.isWheelZoom() && this.main.session != null && this.isPointerInView()) {
+        // Enabled client wheel zoom animates about the pointer, unless the game's plugins block the zoom.
+        if (this.isWheelZoom() && !this.main.isCameraInputBlocked(ScrCameraInput.ZOOM) && this.main.session != null && this.isPointerInView()) {
             this.main.requireSession().getCamera().zoomToward((float) Math.pow(WHEEL_ZOOM_STEP, verticalOffset),
                                                               this.main.pointerHorizontal, this.main.pointerVertical);
 
@@ -1043,7 +1047,8 @@ final class GameClientState implements ClientState {
     }
 
     /**
-     * Moves the session's camera by a screen distance; nothing happens without a session.
+     * Moves the session's camera by a screen distance for the camera drag; nothing happens without a session, and the game's plugins that block
+     * the edge scroll end the camera drag.
      *
      * @param horizontal the horizontal distance in framebuffer pixels
      * @param vertical   the vertical distance in framebuffer pixels
@@ -1051,14 +1056,22 @@ final class GameClientState implements ClientState {
     private void panCamera(float horizontal, float vertical) {
         ClientSession session = this.main.session;
 
-        if (session != null) {
-            session.getCamera().pan(horizontal, vertical);
+        if (session == null) {
+            return;
         }
+
+        if (this.main.isCameraInputBlocked(ScrCameraInput.EDGE_SCROLL)) {
+            this.cancelDrag(this.cameraPanDrag);
+
+            return;
+        }
+
+        session.getCamera().pan(horizontal, vertical);
     }
 
     /**
-     * Returns the clip of the captured pointer: the minimap bitmap during a minimap drag, the play view of the game screen during a selection box,
-     * the game screen otherwise.
+     * Returns the clip of the captured pointer: the minimap bitmap of the drawn console during a minimap drag, the play view of the game screen
+     * during a selection box, the game screen otherwise.
      *
      * @param screenClip the game screen's clip
      * @return the clip in screen pixels
@@ -1066,7 +1079,8 @@ final class GameClientState implements ClientState {
     @NotNull PointerClip getPointerClip(@NotNull PointerClip screenClip) {
         PointerCapture capture = this.findCapture();
         PointerDrag drag = capture == null ? null : capture.getDrag();
-        PointerClip minimapClip = drag == this.minimapDrag && this.main.consoleView != null ? this.main.consoleView.getMinimapClip() : null;
+        ConsoleView console = this.main.consoleView;
+        PointerClip minimapClip = drag == this.minimapDrag && console != null && this.main.isConsoleDrawn() ? console.getMinimapClip() : null;
 
         if (minimapClip != null) {
             return minimapClip;
@@ -1076,17 +1090,17 @@ final class GameClientState implements ClientState {
     }
 
     /**
-     * Follows the minimap pointer with the camera, rounding view dimensions up and snapping its target to whole tiles; a Center View scroll ends
-     * the minimap drag.
+     * Follows the minimap pointer with the camera, rounding view dimensions up and snapping its target to whole tiles; a Center View scroll and
+     * the game's plugins that block the minimap camera moves end the minimap drag.
      */
     private void followMinimap() {
-        if (this.main.cameraDriver.isCenterViewActive()) {
+        if (this.main.cameraDriver.isCenterViewActive() || this.main.isCameraInputBlocked(ScrCameraInput.MINIMAP)) {
             this.cancelDrag(this.minimapDrag);
 
             return;
         }
 
-        int[] minimap = this.main.requireConsoleView().getMinimapGeometry(this.main.pointerHorizontal, this.main.pointerVertical);
+        int[] minimap = this.main.findMinimapGeometry(this.main.pointerHorizontal, this.main.pointerVertical);
 
         if (minimap == null) {
             return;
@@ -1252,7 +1266,7 @@ final class GameClientState implements ClientState {
         }
 
         boolean shift = KeyModifier.SHIFT.isIn(modifiers);
-        int[] minimapHit = this.main.requireConsoleView().getMinimapGeometry(this.main.pointerHorizontal, this.main.pointerVertical);
+        int[] minimapHit = this.main.findMinimapGeometry(this.main.pointerHorizontal, this.main.pointerVertical);
         boolean overMinimap = ConsoleView.isInsideMinimap(minimapHit);
 
         // The game's plugins see a press over the map view before the map interaction.
@@ -1267,7 +1281,7 @@ final class GameClientState implements ClientState {
         ClientCamera camera = this.main.requireSession().getCamera();
 
         // Handles a press over the minimap; the minimap drag takes its release (MinimapDrag).
-        int[] minimap = this.main.consoleView.getMinimapGeometry(this.main.pointerHorizontal, this.main.pointerVertical);
+        int[] minimap = this.main.findMinimapGeometry(this.main.pointerHorizontal, this.main.pointerVertical);
         boolean onMinimap = ConsoleView.isInsideMinimap(minimap);
 
         if (onMinimap && pressed && (button == PointerButton.LEFT || button == PointerButton.RIGHT)) {

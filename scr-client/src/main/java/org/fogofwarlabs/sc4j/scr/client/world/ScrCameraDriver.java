@@ -10,6 +10,7 @@ import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.scr.client.debug.CameraCommands;
+import org.fogofwarlabs.sc4j.scr.game.extension.ScrCameraInput;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -17,7 +18,8 @@ import org.jetbrains.annotations.NotNull;
  * scroll step table at every interface tick ({@link #updateTick}) while scroll keys are held or the pointer rests in an edge zone of the game view,
  * at the key and edge scroll speeds of the options. The scroll moves the game screen's top-left corner in whole map pixels
  * ({@link GameScreenCamera#ofPlayView}); the edge zones lie in interface pixels at the game view's edges ({@link GameViewport#toInterfaceX},
- * {@link GameViewport#toEdgeInterfaceY}). The scroll pauses while its {@link Host} says so, and runs on during a drag. The pointer comes from
+ * {@link GameViewport#toEdgeInterfaceY}). The scroll pauses while its {@link Host} says so, and runs on during a drag; the key scroll and the
+ * edge scroll do not move the camera while the host blocks them ({@link Host#isCameraInputBlocked}). The pointer comes from
  * the game screen's pointer ({@link #updateTick}), which the client gives as the system cursor inside the window; the keys come from the host's
  * key states, not from the screen's key events, and the camera's zoom animates on the client's frame time ({@link ClientCamera#advanceZoom}).
  * Its slash commands are the engine camera commands of the shown game's camera and the native scroll, and SC:R's own zoom and drag panning
@@ -39,6 +41,10 @@ public final class ScrCameraDriver implements CameraDriver {
     private static final int EDGE_WIDTH = 2;
     private static final int KEY_DIRECTION_X_INDEX = 0;
     private static final int KEY_DIRECTION_Y_INDEX = 1;
+    /**
+     * The key direction while the key scroll is blocked: none.
+     */
+    private static final int @NotNull [] NO_KEY_DIRECTION = {0, 0};
 
     /**
      * The alignment of a Center View target in pixels.
@@ -73,6 +79,12 @@ public final class ScrCameraDriver implements CameraDriver {
          * @return {@code true} if the key scrolls: it is held and the game lets it scroll, {@code false} otherwise
          */
         boolean isScrollKeyDown(@NotNull Key key);
+
+        /**
+         * @param input a kind of the local player's camera input
+         * @return {@code true} if the game blocks the input, so that it does not move the camera, {@code false} otherwise
+         */
+        boolean isCameraInputBlocked(@NotNull ScrCameraInput input);
 
         /**
          * @return the step table row of the key scroll
@@ -160,7 +172,8 @@ public final class ScrCameraDriver implements CameraDriver {
      * Moves the camera one step of the scroll that runs: a Center View scroll moves the whole view one step toward its target unless the host
      * holds it, while the edge direction clears. Otherwise the native scroll moves it by the held scroll keys, else toward the edge zone the
      * screen's pointer rests in while the camera can still move that way; while the host pauses the scroll, the edge direction clears and the
-     * camera stays.
+     * camera stays. A key scroll that the host blocks takes no key, and an edge scroll that it blocks takes no edge and clears the edge
+     * direction.
      *
      * @param pointerX the window column of the screen's pointer, {@link #NO_POINTER} without pointer in the window
      * @param pointerY the window row of the screen's pointer
@@ -184,10 +197,16 @@ public final class ScrCameraDriver implements CameraDriver {
             return;
         }
 
-        int[] keys = CameraScroll.getKeyboardDirection(this.host::isScrollKeyDown);
+        boolean edgeBlocked = this.host.isCameraInputBlocked(ScrCameraInput.EDGE_SCROLL);
+        int[] keys = this.host.isCameraInputBlocked(ScrCameraInput.KEY_SCROLL) ? NO_KEY_DIRECTION
+                                                                               : CameraScroll.getKeyboardDirection(this.host::isScrollKeyDown);
         GameScreenCamera view = GameScreenCamera.ofPlayView(this.host.getClientCamera(), this.viewport);
         int interfaceX = (int) Math.floor(this.viewport.toInterfaceX(pointerX));
         int interfaceY = (int) Math.floor(this.viewport.toEdgeInterfaceY(pointerY));
+
+        if (edgeBlocked) {
+            this.scroll.clearEdge();
+        }
 
         this.rate.setKeySpeed(this.host.getKeyScrollSpeed());
         this.rate.setEdgeSpeed(this.host.getEdgeScrollSpeed());
@@ -196,7 +215,7 @@ public final class ScrCameraDriver implements CameraDriver {
         this.scroll.update(view,
                            keys[KEY_DIRECTION_X_INDEX], keys[KEY_DIRECTION_Y_INDEX],
                            interfaceX, interfaceY,
-                           pointerX >= 0,
+                           pointerX >= 0 && !edgeBlocked,
                            this.viewport.getInterfaceWidth(), GameViewport.INTERFACE_HEIGHT,
                            0);
     }

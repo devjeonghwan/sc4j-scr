@@ -243,6 +243,13 @@ public final class GameViewport implements InterfaceTransform {
     }
 
     /**
+     * @return {@code true} if the play view is the whole window height: no console is shown, or the shown console covers no rows ({@link #setInterface}), {@code false} if it ends at the console
+     */
+    public boolean isFullHeightView() {
+        return !this.consoleShown || this.fullHeightView;
+    }
+
+    /**
      * Returns the right view inset of a screen: the columns right of the game screen, which the console covers.
      *
      * @param width the screen width in screen pixels
@@ -363,7 +370,7 @@ public final class GameViewport implements InterfaceTransform {
      *
      * @param widescreen     whether the interface may be wider than {@code 640} (remastered graphics without the original aspect ratio)
      * @param consoleShown   whether the console is shown, so that the game screen is the interface's columns and the play view ends at the console
-     * @param fullHeightView whether the play view is the full {@code 480} rows (the replay console)
+     * @param fullHeightView whether the play view is the full {@code 480} rows: the replay console, or a console that covers no rows of the game view
      */
     public void setInterface(boolean widescreen, boolean consoleShown, boolean fullHeightView) {
         this.widescreen     = widescreen;
