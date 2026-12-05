@@ -21,6 +21,7 @@ import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitCreationContext;
 import org.fogofwarlabs.sc4j.scr.game.visibility.LocalVision;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -30,11 +31,12 @@ import java.util.Map;
  * effects of an SC:R game, which the game registers as its system ({@link SoundEffects#KEY}), where the engine {@link SoundEffectListener} takes
  * them after each tick.
  * <p>
- * A unit sound and a sound at a position play only where the local view sees them; a sound without position ({@link #playWithoutPosition})
- * always plays. Each held sound keeps the entity that raised it (the {@link Unit} of a unit sound, the {@link Sprite} of a sound at a position),
- * its sound type, its position and its native values, taken when it is raised ({@link ScrSoundValues}): its sound id and its voice, the type of a
- * source unit then. A sound id of the sound table has the sound type of its entry ({@link ScrNativeIds#soundOf}); any other id, a sound of a game
- * plugin, has a sound type of its own in the game, the same for every sound of that id. The client applies channel, volume and timing rules.
+ * A unit sound and a sprite's sound at a position ({@link #playAt}) play only where the local view sees them; a sound at a position without a
+ * source ({@link #playAtPosition}) and a sound without position ({@link #playWithoutPosition}) always play. Each held sound keeps the entity
+ * that raised it, if it has one (the {@link Unit} of a unit sound, the {@link Sprite} of a sprite's sound at a position), its sound type, its
+ * position and its native values, taken when it is raised ({@link ScrSoundValues}): its sound id and its voice, the type of a source unit then.
+ * A sound id of the sound table has the sound type of its entry ({@link ScrNativeIds#soundOf}); any other id, a sound of a game plugin, has a
+ * sound type of its own in the game, the same for every sound of that id. The client applies channel, volume and timing rules.
  * Callers choose random sounds through the synchronized random source; this system draws no random number. The held sounds are output of the
  * tick, not game state: they are neither hashed nor snapshotted.
  * <p>
@@ -80,10 +82,10 @@ public final class UnitSounds implements SoundEffects {
     private static final @NotNull String PLUGIN_SOUND_NAME = "plugin sound ";
 
     /**
-     * One held sound: the entity that raised it, its sound type, its position and its native values.
+     * One held sound: the entity that raised it, if it has one, its sound type, its position and its native values.
      */
     private static final class HeldSound {
-        private final @NotNull Entity source;
+        private final @Nullable Entity source;
         private final @NotNull SoundType sound;
 
         private final int positionX;
@@ -94,13 +96,13 @@ public final class UnitSounds implements SoundEffects {
         /**
          * Creates a {@link HeldSound} instance.
          *
-         * @param source    the entity that raised the sound
+         * @param source    the entity that raised the sound, or {@code null} for a sound without a source
          * @param sound     the sound type
          * @param positionX the horizontal position of the sound
          * @param positionY the vertical position of the sound
          * @param values    the native values taken when the sound was raised
          */
-        private HeldSound(@NotNull Entity source, @NotNull SoundType sound, int positionX, int positionY, @NotNull ScrSoundValues values) {
+        private HeldSound(@Nullable Entity source, @NotNull SoundType sound, int positionX, int positionY, @NotNull ScrSoundValues values) {
             this.source = source;
             this.sound  = sound;
 
@@ -173,11 +175,11 @@ public final class UnitSounds implements SoundEffects {
      * Returns the entity a held sound plays at.
      *
      * @param index the index of the sound, {@code 0} up to {@link #getCount()} minus one
-     * @return the entity: the {@link Unit} of a unit sound, the entity that raised any other sound
+     * @return the entity: the {@link Unit} of a unit sound, the entity that raised any other sound, or {@code null} for a sound without a source
      * @throws IndexOutOfBoundsException if no sound has the index
      */
     @Override
-    public @NotNull Entity getSource(int index) {
+    public @Nullable Entity getSource(int index) {
         return this.sounds.get(index).source;
     }
 
@@ -194,7 +196,8 @@ public final class UnitSounds implements SoundEffects {
     }
 
     /**
-     * Returns the world x of a held sound in world units: the position its source had, {@code 0} for a source without position.
+     * Returns the world x of a held sound in world units: the position its source had, or the position the game played a sound without a
+     * source at, {@code 0} for a source without position.
      *
      * @param index the index of the sound, {@code 0} up to {@link #getCount()} minus one
      * @return the world x: the sprite's of a unit sound, the given one of a sound at a position, {@code 0} for a sound without position
@@ -206,7 +209,8 @@ public final class UnitSounds implements SoundEffects {
     }
 
     /**
-     * Returns the world y of a held sound in world units: the position its source had, {@code 0} for a source without position.
+     * Returns the world y of a held sound in world units: the position its source had, or the position the game played a sound without a
+     * source at, {@code 0} for a source without position.
      *
      * @param index the index of the sound, {@code 0} up to {@link #getCount()} minus one
      * @return the world y: the sprite's of a unit sound, the given one of a sound at a position, {@code 0} for a sound without position
@@ -275,6 +279,18 @@ public final class UnitSounds implements SoundEffects {
     }
 
     /**
+     * Plays a sound at a map position without a source, whatever the local view sees: any sound id, {@code 0} included, at any position, outside
+     * the map included. The sound has no voice.
+     *
+     * @param soundId   the sound id
+     * @param positionX the horizontal position in pixels
+     * @param positionY the vertical position in pixels
+     */
+    public void playAtPosition(int soundId, int positionX, int positionY) {
+        this.add(soundId, null, positionX, positionY);
+    }
+
+    /**
      * Plays a sound without position, at the map origin, whatever the local view sees. The type of a source unit is the voice of the sound.
      *
      * @param soundId the sound id
@@ -331,11 +347,11 @@ public final class UnitSounds implements SoundEffects {
      * Holds a sound with the native values taken now: its sound id and the type of a source unit as its voice.
      *
      * @param soundId   the sound id
-     * @param source    the entity that raised the sound
+     * @param source    the entity that raised the sound, or {@code null} for a sound without a source
      * @param positionX the horizontal position of the sound
      * @param positionY the vertical position of the sound
      */
-    private void add(int soundId, @NotNull Entity source, int positionX, int positionY) {
+    private void add(int soundId, @Nullable Entity source, int positionX, int positionY) {
         int voice = source instanceof Unit unit ? unit.getUnitId() : ScrUnitIds.NONE;
 
         this.sounds.add(new HeldSound(source, this.getSoundType(soundId), positionX, positionY, new ScrSoundValues(soundId, voice)));

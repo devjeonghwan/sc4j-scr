@@ -29,8 +29,8 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 
 /**
- * Checks that unit and position sounds play only where the local view sees them, and that the game's sound effects hold each raised sound with
- * its sound type and its native values until they are dropped.
+ * Checks that unit sounds and sprite sounds at a position play only where the local view sees them, that a sound at a position without a source
+ * always plays, and that the game's sound effects hold each raised sound with its sound type and its native values until they are dropped.
  */
 @RequiresInstallation
 final class UnitSoundsTest {
@@ -38,6 +38,10 @@ final class UnitSoundsTest {
      * The sound the tests play.
      */
     private static final int SOUND = SoundIds.NYDUS_CANAL_TRANSIT;
+    /**
+     * The sound id that plays nothing at a sprite's position.
+     */
+    private static final int SILENT_SOUND = 0;
     /**
      * The vision bit of the player who owns the units.
      */
@@ -202,6 +206,28 @@ final class UnitSoundsTest {
         Assertions.assertEquals(POSITION_Y, sounds.getY(0));
         Assertions.assertSame(source, sounds.getSource(0));
         Assertions.assertEquals(ScrUnitIds.NONE, sounds.getValues(0).getVoice());
+    }
+
+    @Test
+    void play_at_position_should_hold_any_sound_without_a_source_on_hidden_tiles_and_outside_the_map() {
+        Game game = TwoUnitGameScenario.createGame(gameData);
+        UnitSounds sounds = game.getUnitSounds();
+
+        game.getLocalVision().setComparisonMask(OTHER_BIT);
+        game.getMap().setTileVisibility(TILE_X, TILE_Y, OTHER_BIT);
+        sounds.playAtPosition(SOUND, POSITION_X, POSITION_Y);
+        sounds.playAtPosition(SILENT_SOUND, OUTSIDE_POSITION_X, POSITION_Y);
+
+        Assertions.assertEquals(2, sounds.getCount());
+        Assertions.assertNull(sounds.getSource(0));
+        Assertions.assertSame(ScrSounds.NYDUS_CANAL_TRANSIT, sounds.getSound(0));
+        Assertions.assertEquals(POSITION_X, sounds.getX(0));
+        Assertions.assertEquals(POSITION_Y, sounds.getY(0));
+        Assertions.assertEquals(SOUND, sounds.getValues(0).getSoundId());
+        Assertions.assertEquals(ScrUnitIds.NONE, sounds.getValues(0).getVoice());
+        Assertions.assertNull(sounds.getSource(1));
+        Assertions.assertEquals(SILENT_SOUND, sounds.getValues(1).getSoundId());
+        Assertions.assertEquals(OUTSIDE_POSITION_X, sounds.getX(1));
     }
 
     @Test
