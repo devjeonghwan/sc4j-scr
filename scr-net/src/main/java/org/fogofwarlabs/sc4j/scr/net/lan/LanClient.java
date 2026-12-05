@@ -764,6 +764,7 @@ public final class LanClient implements AutoCloseable {
         this.lobby = new LanLobby(created, LanClient::getCurrentTick, setup, this.playerName, new byte[LanLobby.PLAYER_BLOCK_SIZE]);
         this.lobby.setMapFolders(this.mapFolders);
         this.lobby.setMapDownloader(ScrNetworkExtensionUtils.createMapDownloader(this, this.lobby));
+        this.lobby.setComputersInHumanSlotsAllowed(ScrNetworkExtensionUtils.allowsComputersInHumanSlots());
         this.lobby.setTurnRate(this.getHostedTurnRate());
         this.lobby.shareMap(map.getPath());
         this.advertise();
@@ -835,6 +836,7 @@ public final class LanClient implements AutoCloseable {
         this.lobby = new LanLobby(created, LanClient::getCurrentTick, lobbySetup, this.playerName, new byte[LanLobby.PLAYER_BLOCK_SIZE]);
         this.lobby.setMapFolders(this.mapFolders);
         this.lobby.setMapDownloader(ScrNetworkExtensionUtils.createMapDownloader(this, this.lobby));
+        this.lobby.setComputersInHumanSlotsAllowed(ScrNetworkExtensionUtils.allowsComputersInHumanSlots());
         this.lobby.setTurnRate(this.getHostedTurnRate());
         this.advertise();
 
@@ -948,6 +950,7 @@ public final class LanClient implements AutoCloseable {
 
                 this.lobby.setMapFolders(this.mapFolders);
                 this.lobby.setMapDownloader(ScrNetworkExtensionUtils.createMapDownloader(this, this.lobby));
+                this.lobby.setComputersInHumanSlotsAllowed(ScrNetworkExtensionUtils.allowsComputersInHumanSlots());
 
                 LanGameInformation joined = this.getGameInformation();
 

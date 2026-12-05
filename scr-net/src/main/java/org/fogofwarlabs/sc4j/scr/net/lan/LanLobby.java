@@ -1654,6 +1654,10 @@ public final class LanLobby {
      * The game information's turns per second ({@code net_turn_rate}), {@code 0} when not given.
      */
     private int turnRate;
+    /**
+     * Whether the host may give a computer the player slots a Use Map Settings map leaves to humans.
+     */
+    private boolean computersInHumanSlots;
 
     private int state;
     private int refusal;
@@ -1780,7 +1784,8 @@ public final class LanLobby {
         this.left     = false;
         this.hostLeft = false;
 
-        this.turnRate = 0;
+        this.turnRate              = 0;
+        this.computersInHumanSlots = false;
 
         this.state   = setup != null ? STATE_LOBBY : STATE_JOINING;
         this.refusal = NO_REFUSAL;
@@ -1976,6 +1981,17 @@ public final class LanLobby {
     }
 
     /**
+     * Sets whether the host may give a computer the player slots a Use Map Settings map leaves to humans ({@link #isComputerSlotAllowed}).
+     * The host's slot command then gives such a slot a computer of the slot's map race, {@link ScrRaceIds#RANDOM} where the player chooses
+     * the race, and opens or closes it again with the slot's map race. Without it a Use Map Settings slot is only open or closed.
+     *
+     * @param allowed {@code true} to allow computers in those slots, {@code false} otherwise
+     */
+    public void setComputersInHumanSlotsAllowed(boolean allowed) {
+        this.computersInHumanSlots = allowed;
+    }
+
+    /**
      * @return the game options of the session's game data ({@link LanGameOptions#parse}); Melee when the data is short
      */
     public @NotNull LanGameOptions getOptions() {
@@ -2026,6 +2042,22 @@ public final class LanLobby {
      */
     public boolean isRaceSelectable(int slot) {
         return this.gameSettings.length == GAME_SETTINGS_SIZE && this.gameSettings[SETTINGS_SELECTABLE_RACES_OFFSET + slot] != 0;
+    }
+
+    /**
+     * Checks whether the host may set a player slot to a computer by the game type and the map: outside Use Map Settings every player slot;
+     * in Use Map Settings a slot the map leaves to humans (template type {@link #TYPE_OPEN}) while the lobby allows computers there
+     * ({@link #setComputersInHumanSlotsAllowed}). The force rule of a team game is not part of it.
+     *
+     * @param index the record index
+     * @return {@code true} if the slot may hold a computer, {@code false} otherwise
+     */
+    public boolean isComputerSlotAllowed(int index) {
+        if (index >= PlayerTable.PLAYABLE_PLAYER_SLOTS) {
+            return false;
+        }
+
+        return !this.getOptions().isUseMapSettings() || this.isHumanSlotOpenToComputers(index);
     }
 
     /**
@@ -3770,9 +3802,11 @@ public final class LanLobby {
      * byte that is a player or observer slot ID ({@link PlayerSlots#isPlayerId}): the state {@code 0}
      * computer (type {@code 5}, race Random), {@code 1} open (type {@code 6}, an observer slot {@code 0xC}) or {@code 2}
      * closed (type {@code 8}); a slot held by a player (type {@code 2} or {@code 9}) or the host's own slot is left; the
-     * slot returns to its template record keeping its race (a computer takes Random) and force. Then the slot change
-     * {@code 0x3e} and, while the slot's color is not locked, its color back to the default ({@code 0x68}
-     * {@code {slot, 0x16}}). In a team game the whole force changes (a computer only when no human is in it).
+     * slot returns to its template record keeping its race (a computer takes Random) and force. A Use Map Settings slot the map leaves to
+     * humans, while the lobby allows computers there ({@link #setComputersInHumanSlotsAllowed}), takes the slot's map race instead, and a
+     * computer Random only where the player chooses the race. Then the slot change {@code 0x3e} and, while the slot's color is not locked,
+     * its color back to the default ({@code 0x68} {@code {slot, 0x16}}). In a team game the whole force changes (a computer only when no
+     * human is in it).
      *
      * @param slot  the slot byte
      * @param state the slot state
@@ -3812,6 +3846,10 @@ public final class LanLobby {
             }
 
             int race = state == SLOT_COMPUTER ? ScrRaceIds.RANDOM : record.getRace();
+
+            if (this.isHumanSlotOpenToComputers(member) && !(state == SLOT_COMPUTER && this.isRaceSelectable(member))) {
+                race = this.gameSettings[SETTINGS_TEMPLATE_RACES_OFFSET + member] & BYTE_MASK;
+            }
 
             this.records[member]      = new MeleeGameSetup.PlayerRecord(-1, type, race, record.getTeam(), "");
             this.slotCommands[member] = createSlotCommand(member, this.records[member]);
@@ -3924,6 +3962,18 @@ public final class LanLobby {
         this.slotCommands[destinationIndex] = createSlotCommand(destinationIndex, this.records[destinationIndex]);
     }
 
+
+    /**
+     * Checks whether a slot is a Use Map Settings slot the map leaves to humans (template type {@link #TYPE_OPEN}) while the lobby allows
+     * computers there ({@link #setComputersInHumanSlotsAllowed}).
+     *
+     * @param index the record index
+     * @return {@code true} if the slot is such a slot, {@code false} otherwise
+     */
+    private boolean isHumanSlotOpenToComputers(int index) {
+        return this.computersInHumanSlots && index < PlayerTable.PLAYABLE_PLAYER_SLOTS && this.getOptions().isUseMapSettings() &&
+               (this.templateTypes[index] & BYTE_MASK) == TYPE_OPEN;
+    }
 
     /**
      * Checks whether a force has a computer slot of type {@code 5}.

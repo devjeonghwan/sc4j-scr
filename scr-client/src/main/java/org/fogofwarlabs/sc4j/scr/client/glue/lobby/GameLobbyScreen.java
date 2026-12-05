@@ -1033,13 +1033,14 @@ public final class GameLobbyScreen extends GlueScreen {
                     }
                 }
 
-                this.addSlotStates(text, !options.isTeamGame() && index < PlayerTable.PLAYABLE_PLAYER_SLOTS, texts, values);
+                this.addSlotStates(text, !options.isTeamGame() && lobby.isComputerSlotAllowed(index), texts, values);
                 texts.add(text.get("lobbyScreen_banPlayer"));
                 values.add(ACTION_BAN);
             } else if (index >= PlayerTable.PLAYABLE_PLAYER_SLOTS) {
                 this.addSlotStates(text, false, texts, values);
-            } else if (!(options.isUseMapSettings() && record.getType() == MeleeGameSetup.TYPE_COMPUTER)) {
-                boolean computer = !options.isUseMapSettings() && !(options.isTeamGame() && this.hasHumanOnTeam(lobby, record.getTeam()));
+            } else if (lobby.isComputerSlotAllowed(index) || !(options.isUseMapSettings() && record.getType() == MeleeGameSetup.TYPE_COMPUTER)) {
+                // A computer of a Use Map Settings map keeps its slot; a computer the host put in a human slot can leave it again.
+                boolean computer = lobby.isComputerSlotAllowed(index) && !(options.isTeamGame() && this.hasHumanOnTeam(lobby, record.getTeam()));
 
                 this.addSlotStates(text, computer, texts, values);
             }

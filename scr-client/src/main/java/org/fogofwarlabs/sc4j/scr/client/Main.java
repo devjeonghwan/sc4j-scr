@@ -4410,6 +4410,8 @@ public final class Main {
 
                 if (request.getKind() == GlueGameRequest.Kind.MELEE && template != null) {
                     setup.setTemplate(template);
+                } else if (request.getKind() == GlueGameRequest.Kind.USE_MAP_SETTINGS) {
+                    setup.setHumanSlotComputers(request.getComputerRaces());
                 }
 
                 setup.setClassicLimits(!this.options.isExtendedUnitLimits());
