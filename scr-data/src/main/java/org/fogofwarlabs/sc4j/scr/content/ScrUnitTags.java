@@ -179,8 +179,8 @@ public final class ScrUnitTags {
         return TYPE_LIST;
     }
 
-    private static @NotNull UnitTag create(int bit, @NotNull String displayName) {
-        UnitTag tag = new UnitTag(ScrContentIds.of(displayName));
+    private static @NotNull UnitTag create(int bit, @NotNull String identityName) {
+        UnitTag tag = new UnitTag(ScrContentIds.of(identityName));
 
         FLAG_TAGS[bit] = tag;
 

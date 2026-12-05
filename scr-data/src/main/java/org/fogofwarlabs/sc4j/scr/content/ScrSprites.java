@@ -162,8 +162,8 @@ public final class ScrSprites {
         return TYPE_LIST;
     }
 
-    private static @NotNull ScrSpriteType create(int nativeId, @NotNull String displayName) {
-        ScrSpriteType type = new ScrSpriteType(ScrContentIds.of(displayName));
+    private static @NotNull ScrSpriteType create(int nativeId, @NotNull String identityName) {
+        ScrSpriteType type = new ScrSpriteType(ScrContentIds.of(identityName));
 
         TYPES[nativeId] = type;
 

@@ -6,7 +6,7 @@ import org.jetbrains.annotations.NotNull;
 import java.util.Locale;
 
 /**
- * Creates the content ids of the SC:R identities: the {@link #NAMESPACE} namespace and a name made of the identity's display name in lower
+ * Creates the content ids of the SC:R identities: the {@link #NAMESPACE} namespace and a name made of the identity's name in lower
  * case, with every character that a content name does not allow replaced by {@code '-'}.
  */
 public final class ScrContentIds {
@@ -21,14 +21,14 @@ public final class ScrContentIds {
     private static final char SEPARATOR = '-';
 
     /**
-     * Creates the content id of an SC:R identity from its display name.
+     * Creates the content id of an SC:R identity from its identity name.
      *
-     * @param displayName the display name, for example {@code "Terran Marine"}
+     * @param identityName the identity name, for example {@code "Terran Marine"}
      * @return the created {@link ContentId} instance, for example {@code scr:terran-marine}
-     * @throws IllegalArgumentException if the display name gives an empty name
+     * @throws IllegalArgumentException if the identity name gives an empty name
      */
-    public static @NotNull ContentId of(@NotNull String displayName) {
-        String lowerCase = displayName.toLowerCase(Locale.ROOT);
+    public static @NotNull ContentId of(@NotNull String identityName) {
+        String lowerCase = identityName.toLowerCase(Locale.ROOT);
         StringBuilder name = new StringBuilder(lowerCase.length());
 
         for (int index = 0; index < lowerCase.length(); index++) {

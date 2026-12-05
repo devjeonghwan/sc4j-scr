@@ -22,6 +22,7 @@ public final class ScrOrders {
     public static final int NATIVE_NONE = 189;
 
     private static final @NotNull OrderType @NotNull [] TYPES = new OrderType[COUNT];
+    private static final @NotNull String @NotNull [] NAMES = new String[COUNT];
 
     /**
      * Die (orders.dat entry {@code 0}).
@@ -802,16 +803,33 @@ public final class ScrOrders {
     }
 
     /**
+     * Returns the identity name of an orders.dat entry: the name its content id is made from ({@link ScrContentIds#of}), such as
+     * {@code "Die"} of {@code scr:die}. It is not the name the interface shows.
+     *
+     * @param nativeId the orders.dat entry, from {@code 0} to {@code COUNT - 1}
+     * @return the identity name
+     * @throws IllegalArgumentException if the entry is outside the table
+     */
+    public static @NotNull String getIdentityName(int nativeId) {
+        if (nativeId < 0 || nativeId >= COUNT) {
+            throw Exceptions.newIllegalArgumentException("Invalid orders.dat entry: {0}", nativeId);
+        }
+
+        return NAMES[nativeId];
+    }
+
+    /**
      * @return every identity in orders.dat order, as the mod registers them
      */
     public static @NotNull List<@NotNull OrderType> getTypes() {
         return TYPE_LIST;
     }
 
-    private static @NotNull OrderType create(int nativeId, @NotNull String displayName) {
-        OrderType type = new OrderType(ScrContentIds.of(displayName));
+    private static @NotNull OrderType create(int nativeId, @NotNull String identityName) {
+        OrderType type = new OrderType(ScrContentIds.of(identityName));
 
         TYPES[nativeId] = type;
+        NAMES[nativeId] = identityName;
 
         return type;
     }
