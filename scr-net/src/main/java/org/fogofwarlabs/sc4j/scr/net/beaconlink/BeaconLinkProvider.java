@@ -446,6 +446,17 @@ public final class BeaconLinkProvider implements NetworkProvider {
     }
 
     /**
+     * Returns the Beacon.Link network over the provider's session. The provider owns the network: it polls it ({@link #update()}) and closes it
+     * ({@link #close()}). The network is used on the session's thread. A caller opens only free ports other than {@link #STORM_PORT} and
+     * {@link #ROOM_PORT}, which the game socket opens, and closes only the links of the ports it opened, never the network.
+     *
+     * @return the network
+     */
+    public @NotNull LinkNetwork getNetwork() {
+        return this.network;
+    }
+
+    /**
      * @return the Beacon.Link session the network runs on, whose community part (presence, channels, whispers) the multiplayer screens show, or {@code null} for a network without one
      * @implSpec Returns the provider's session.
      */
