@@ -27,6 +27,7 @@ public final class ChkThingy {
     private static final int NEUTRAL_OWNER = 11;
 
     private final int sourceOffset;
+
     private final int typeId;
     private final int horizontal;
     private final int vertical;
@@ -45,11 +46,12 @@ public final class ChkThingy {
      */
     ChkThingy(int sourceOffset, int typeId, int horizontal, int vertical, int owner, int flags) {
         this.sourceOffset = sourceOffset;
-        this.typeId       = typeId;
-        this.horizontal   = horizontal;
-        this.vertical     = vertical;
-        this.owner        = owner;
-        this.flags        = flags;
+
+        this.typeId     = typeId;
+        this.horizontal = horizontal;
+        this.vertical   = vertical;
+        this.owner      = owner;
+        this.flags      = flags;
     }
 
     /**

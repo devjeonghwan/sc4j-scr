@@ -153,6 +153,7 @@ public final class PlayerTable implements GameSystem, StateHashContributor, Snap
      * Whether the first use filled {@link #playerColorRows}, which stays {@code null} if a player's color lies outside the {@code tunit.pcx} rows.
      */
     private boolean playerColorRowsCreated;
+
     /**
      * The map's {@code COLR} sections that remap the player color rows when they are filled.
      */
@@ -184,8 +185,9 @@ public final class PlayerTable implements GameSystem, StateHashContributor, Snap
 
         this.playerColorRows        = null;
         this.playerColorRowsCreated = false;
-        this.mapColorSections       = List.of();
-        this.customColorTable       = null;
+
+        this.mapColorSections = List.of();
+        this.customColorTable = null;
     }
 
     /**

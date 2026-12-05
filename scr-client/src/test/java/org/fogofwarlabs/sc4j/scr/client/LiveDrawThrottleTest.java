@@ -127,6 +127,7 @@ final class LiveDrawThrottleTest {
     private static final class Client {
         private final @NotNull LiveGame game;
         private final @NotNull ReplayRuntime runtime;
+
         private final @NotNull ReplayPlayback playback;
         private final @NotNull PresentThrottle throttle;
         private final int drawMilliseconds;
@@ -135,6 +136,7 @@ final class LiveDrawThrottleTest {
 
         private int nextPass;
         private int lastPass;
+
         private int drawnFrames;
         private int lastDrawn;
         private int shortestDrawGap;
@@ -148,16 +150,18 @@ final class LiveDrawThrottleTest {
          * @param frameRateLimit   the user's frame rate limit, {@code 0} for none
          */
         private Client(@NotNull LiveGame game, @NotNull ReplayRuntime runtime, int drawMilliseconds, int frameRateLimit) {
-            this.game             = game;
-            this.runtime          = runtime;
+            this.game    = game;
+            this.runtime = runtime;
+
             this.playback         = new ReplayPlayback(ReplayPlayback.getNormalSpeedIndex());
             this.throttle         = new PresentThrottle(GameSpeed.THROTTLED_DRAW_INTERVAL);
             this.drawMilliseconds = drawMilliseconds;
 
             this.frameHashes = new ArrayList<>();
 
-            this.nextPass        = 0;
-            this.lastPass        = 0;
+            this.nextPass = 0;
+            this.lastPass = 0;
+
             this.drawnFrames     = 0;
             this.lastDrawn       = -1;
             this.shortestDrawGap = Integer.MAX_VALUE;

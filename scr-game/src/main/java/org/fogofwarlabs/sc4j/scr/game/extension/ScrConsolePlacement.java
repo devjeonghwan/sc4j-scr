@@ -126,17 +126,21 @@ public final class ScrConsolePlacement {
 
     private final int width;
     private final int height;
+
     private final @NotNull ScrScreenOverlay surfaces;
+
     private final boolean @NotNull [] moved;
     private final boolean @NotNull [] hidden;
     private final int @NotNull [] lefts;
     private final int @NotNull [] tops;
     private final @NotNull Anchor @NotNull [] anchors;
-    private final boolean @NotNull [] mask;
     private final @NotNull Map<Dialog, Map<Integer, ControlPlace>> controls;
 
+    private final boolean @NotNull [] mask;
     private boolean masked;
+
     private int minimapSize;
+
     private long changeCount;
 
     /**
@@ -147,19 +151,23 @@ public final class ScrConsolePlacement {
      * @throws IllegalArgumentException if a size is not positive
      */
     public ScrConsolePlacement(int width, int height) {
-        this.width    = width;
-        this.height   = height;
+        this.width  = width;
+        this.height = height;
+
         this.surfaces = new ScrScreenOverlay(width, height);
+
         this.moved    = new boolean[Dialog.values().length];
         this.hidden   = new boolean[Dialog.values().length];
         this.lefts    = new int[Dialog.values().length];
         this.tops     = new int[Dialog.values().length];
         this.anchors  = new Anchor[Dialog.values().length];
-        this.mask     = new boolean[width * height];
         this.controls = new EnumMap<>(Dialog.class);
 
-        this.masked      = false;
+        this.mask   = new boolean[width * height];
+        this.masked = false;
+
         this.minimapSize = MINIMAP_SIZE;
+
         this.changeCount = 0;
 
         Arrays.fill(this.anchors, Anchor.CENTER);

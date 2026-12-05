@@ -234,12 +234,14 @@ public final class GameAccelerators {
     public static final class Entry {
         private final int virtualKey;
         private final int modifiers;
+
         private final int id;
         private final boolean repeatable;
 
         private Entry(int virtualKey, int modifiers, int id, boolean repeatable) {
             this.virtualKey = virtualKey;
             this.modifiers  = modifiers;
+
             this.id         = id;
             this.repeatable = repeatable;
         }

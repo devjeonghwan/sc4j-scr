@@ -70,9 +70,10 @@ public final class LocalDisplay {
     private int interfaceHeight;
     private float scale;
     private AssetResolver.@NotNull AssetSet graphics;
+    private boolean known;
+
     private @Nullable TextMeasure textMeasure;
     private @Nullable ConsoleRectangles consoleRectangles;
-    private boolean known;
 
     private boolean pointerKnown;
     private float pointerX;
@@ -82,13 +83,14 @@ public final class LocalDisplay {
      * Creates a {@link LocalDisplay} instance with the classic screen, not yet supplied.
      */
     public LocalDisplay() {
-        this.interfaceWidth    = CLASSIC_WIDTH;
-        this.interfaceHeight   = CLASSIC_HEIGHT;
-        this.scale             = 1;
-        this.graphics          = AssetResolver.AssetSet.SD;
+        this.interfaceWidth  = CLASSIC_WIDTH;
+        this.interfaceHeight = CLASSIC_HEIGHT;
+        this.scale           = 1;
+        this.graphics        = AssetResolver.AssetSet.SD;
+        this.known           = false;
+
         this.textMeasure       = null;
         this.consoleRectangles = null;
-        this.known             = false;
 
         this.pointerKnown = false;
         this.pointerX     = 0;

@@ -58,6 +58,7 @@ final class ScrColorCycleLayerTest {
      */
     private static final class TestContext implements ScrColorCycleLayer.Context {
         private final @NotNull PaletteAnimation palette;
+
         private final @NotNull List<int @NotNull []> shownColors;
 
         private int hostTicks;
@@ -67,7 +68,8 @@ final class ScrColorCycleLayerTest {
         private boolean gamePaused;
 
         private TestContext(@NotNull PaletteAnimation palette) {
-            this.palette     = palette;
+            this.palette = palette;
+
             this.shownColors = new ArrayList<>();
 
             this.hostTicks      = 0;

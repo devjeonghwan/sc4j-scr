@@ -298,9 +298,11 @@ public final class GlueInterface implements AutoCloseable {
     private @Nullable RenderTarget target;
 
     private boolean overGame;
+
     private final @NotNull LoadingPanel loadingPanel;
     private @Nullable String loadingCaption;
     private float loadingProgress;
+    private boolean clientLoading;
 
     /**
      * The switch of the current screen, which the client applies through its scenes.
@@ -318,8 +320,10 @@ public final class GlueInterface implements AutoCloseable {
      * The open popups over the current screen, bottom first: each is updated and drawn after the screen.
      */
     private final @NotNull List<@NotNull GlueScreen> popups;
+
     private boolean exitRequested;
     private @Nullable GlueGameRequest gameRequest;
+
     private @Nullable String pendingError;
     /**
      * The {@code network.json} key of a message the next screen that becomes current shows over itself once it is open.
@@ -336,7 +340,6 @@ public final class GlueInterface implements AutoCloseable {
     private float pointerX;
     private float pointerY;
     private boolean pointerInside;
-    private boolean clientLoading;
 
     private GlueInterface(@NotNull ClientContext client,
                           @NotNull GlueCanvas canvas,
@@ -370,19 +373,23 @@ public final class GlueInterface implements AutoCloseable {
         this.originalAspectRatio = false;
         this.target              = null;
 
-        this.overGame        = false;
+        this.overGame = false;
+
         this.loadingPanel    = LoadingPanel.load(this.context);
         this.loadingCaption  = null;
         this.loadingProgress = NOT_LOADING;
+        this.clientLoading   = false;
 
-        this.screenSwitch  = screenSwitch;
-        this.screen        = null;
-        this.resume        = resume;
-        this.popups        = new ArrayList<>();
+        this.screenSwitch = screenSwitch;
+        this.screen       = null;
+        this.resume       = resume;
+        this.popups       = new ArrayList<>();
+
         this.exitRequested = false;
         this.gameRequest   = null;
-        this.pendingError  = null;
-        this.screenError   = null;
+
+        this.pendingError = null;
+        this.screenError  = null;
 
         this.titleScreen = new TitleScreen();
         this.gluePalette = 0;
@@ -391,7 +398,6 @@ public final class GlueInterface implements AutoCloseable {
         this.pointerX      = 0;
         this.pointerY      = 0;
         this.pointerInside = false;
-        this.clientLoading = false;
     }
 
     /**

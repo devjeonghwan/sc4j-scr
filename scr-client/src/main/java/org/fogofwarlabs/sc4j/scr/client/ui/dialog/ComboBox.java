@@ -67,12 +67,14 @@ public final class ComboBox extends ScrControl {
     private static final class Item {
         private final @NotNull String text;
         private final int value;
+
         private final int color;
         private final int hoverColor;
 
         private Item(@NotNull String text, int value, int color, int hoverColor) {
-            this.text       = text;
-            this.value      = value;
+            this.text  = text;
+            this.value = value;
+
             this.color      = color;
             this.hoverColor = hoverColor;
         }
@@ -124,6 +126,7 @@ public final class ComboBox extends ScrControl {
     private boolean arrowVisible;
     private boolean webPanelStyle;
     private boolean opensUpward;
+
     /**
      * The closed web control label shown without a selected option, or an empty string.
      */
@@ -145,8 +148,9 @@ public final class ComboBox extends ScrControl {
         this.arrowVisible  = true;
         this.webPanelStyle = false;
         this.opensUpward   = false;
-        this.label         = "";
-        this.placeholder   = "";
+
+        this.label       = "";
+        this.placeholder = "";
     }
 
     /**

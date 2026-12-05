@@ -126,6 +126,7 @@ final class AddedBuildingMorphTest {
         private final @NotNull LiveGame live;
         private final @NotNull ReplayRuntime runtime;
         private final @NotNull Game game;
+
         private final int player;
 
         private ZergGame() throws IOException {
@@ -138,7 +139,8 @@ final class AddedBuildingMorphTest {
                                                         RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
                                                         RunningGameScenario.INSTRUCTION_LIMIT);
             this.runtime.start(0);
-            this.game   = this.runtime.getGame();
+            this.game = this.runtime.getGame();
+
             this.player = this.live.getLocalPlayer();
 
             Assertions.assertNull(this.runtime.getFailure());

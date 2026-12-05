@@ -34,10 +34,12 @@ public final class DialogLayout {
     public static final class Control {
         private final @NotNull String type;
         private final int id;
+
         private final int x;
         private final int y;
         private final int width;
         private final int height;
+
         private final @NotNull Set<String> flags;
         private final @NotNull String content;
 
@@ -47,12 +49,14 @@ public final class DialogLayout {
                         int width, int height,
                         @NotNull Set<String> flags,
                         @NotNull String content) {
-            this.type    = type;
-            this.id      = id;
-            this.x       = x;
-            this.y       = y;
-            this.width   = width;
-            this.height  = height;
+            this.type = type;
+            this.id   = id;
+
+            this.x      = x;
+            this.y      = y;
+            this.width  = width;
+            this.height = height;
+
             this.flags   = flags;
             this.content = content;
         }
@@ -162,14 +166,16 @@ public final class DialogLayout {
 
     private final @NotNull DialogDefinition definition;
     private final @NotNull String name;
+
     private final int @NotNull [] rectangle;
     private final @NotNull List<Control> controls;
 
     private DialogLayout(@NotNull DialogDefinition definition, int @NotNull [] rectangle, @NotNull List<Control> controls) {
         this.definition = definition;
         this.name       = definition.getName();
-        this.rectangle  = rectangle;
-        this.controls   = List.copyOf(controls);
+
+        this.rectangle = rectangle;
+        this.controls  = List.copyOf(controls);
     }
 
     /**

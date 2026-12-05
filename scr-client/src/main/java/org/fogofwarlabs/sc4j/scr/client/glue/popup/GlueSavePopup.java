@@ -193,6 +193,7 @@ public final class GlueSavePopup extends GlueFramedPopup {
 
     private @Nullable ListBox list;
     private @NotNull List<String> names;
+
     /**
      * The characters the name box refuses: the localized {@link FileNameUtils#BAD_CHARACTERS_KEY} text.
      */
@@ -216,8 +217,9 @@ public final class GlueSavePopup extends GlueFramedPopup {
         this.target = target;
         this.result = result;
 
-        this.list     = null;
-        this.names    = List.of();
+        this.list  = null;
+        this.names = List.of();
+
         this.rejected = NO_REJECTED_CHARACTERS;
 
         this.saveButton   = null;

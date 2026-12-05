@@ -968,6 +968,7 @@ public final class ClientSession implements AutoCloseable {
      * The decoder of the sound files of the client platform, which the sound playback of the next start decodes with ({@link #setSoundDecoder}).
      */
     private @NotNull SoundDecoder soundDecoder;
+
     private @Nullable HostTiming hostTiming;
     /**
      * The client's watchdog of the simulation frames, or {@code null} when the frames are not watched.
@@ -990,6 +991,7 @@ public final class ClientSession implements AutoCloseable {
     private ReplayCommandExecutor.@Nullable PlaybackControl playbackControl;
 
     private @NotNull MusicRotation musicRotation;
+
     private int screenWidth;
     private int screenHeight;
 
@@ -1004,6 +1006,7 @@ public final class ClientSession implements AutoCloseable {
     private boolean loopPending;
     private int loopTick;
     private boolean loopCompleted;
+
     /**
      * Whether the game loops that run now are presented ({@link #stepFrame(boolean)}).
      */
@@ -1012,6 +1015,7 @@ public final class ClientSession implements AutoCloseable {
      * The presenter of the game loops that the frame steps run ({@link #setFramePresenter}), or {@code null} for none.
      */
     private @Nullable FramePresenter framePresenter;
+
     /**
      * The tick effect journal of the started game's simulation, which the session plays after each loop ({@link #followLoop}), and the player
      * of the game's sounds, which the session mutes for the loops it presents without sound ({@link #setLoopsAudible}); {@code null} before the
@@ -1049,8 +1053,10 @@ public final class ClientSession implements AutoCloseable {
     private final @NotNull ScrSoundFiles soundFiles;
 
     private @Nullable FrameTiming phaseTiming;
+
     private MessageLines.@Nullable TextLayout messageLayout;
     private @Nullable TextTables textTables;
+
     private @Nullable NativeCodeConstants codeConstants;
     /**
      * The display palette of the shown game's tileset, which the colour cycle cycles ({@link #findCyclingPalette}): created before a runtime
@@ -1099,6 +1105,7 @@ public final class ClientSession implements AutoCloseable {
     private @Nullable LanClient networkClient;
     private @Nullable GameCommunityChat communityChat;
     private int gameFlags;
+
     /**
      * The recipient slot, force or special chat target.
      */
@@ -1107,6 +1114,7 @@ public final class ClientSession implements AutoCloseable {
      * The formatted chat recipient label.
      */
     private @NotNull String chatLabel;
+
     private final @NotNull List<int[]> minimapPings;
 
     private @Nullable ReplayCommandIssuer pendingCommandIssuer;
@@ -1154,8 +1162,9 @@ public final class ClientSession implements AutoCloseable {
         this.hostTickClock  = new MonotonicHostTickClock();
         this.interfaceClock = () -> System.nanoTime() / NANOSECONDS_PER_MILLISECOND;
         this.soundDecoder   = SoundDecoder.WAVE;
-        this.hostTiming     = null;
-        this.watchdog       = null;
+
+        this.hostTiming = null;
+        this.watchdog   = null;
 
         this.playbackFailure = null;
         this.failureBoundary = null;
@@ -1167,20 +1176,23 @@ public final class ClientSession implements AutoCloseable {
         this.playbackControl    = null;
 
         this.musicRotation = new MusicRotation();
-        this.screenWidth   = StartScreenUtils.DEFAULT_SCREEN_WIDTH;
-        this.screenHeight  = StartScreenUtils.DEFAULT_SCREEN_HEIGHT;
+
+        this.screenWidth  = StartScreenUtils.DEFAULT_SCREEN_WIDTH;
+        this.screenHeight = StartScreenUtils.DEFAULT_SCREEN_HEIGHT;
 
         this.replayPaused    = false;
         this.pausedMode      = PLAYING_TIMING_MODE;
         this.waitingForTurns = false;
 
-        this.loopPending    = false;
-        this.loopTick       = 0;
-        this.loopCompleted  = false;
+        this.loopPending   = false;
+        this.loopTick      = 0;
+        this.loopCompleted = false;
+
         this.loopPresented  = false;
         this.framePresenter = null;
-        this.tickEffects    = null;
-        this.soundPlayer    = null;
+
+        this.tickEffects = null;
+        this.soundPlayer = null;
 
         this.pacingStatistics = new LivePacingStatistics(System.nanoTime());
         this.turnListener     = null;
@@ -1195,9 +1207,11 @@ public final class ClientSession implements AutoCloseable {
         this.soundPlayback = null;
         this.soundFiles    = new ScrSoundFiles(this.installation.getResources());
 
-        this.phaseTiming    = null;
-        this.messageLayout  = null;
-        this.textTables     = null;
+        this.phaseTiming = null;
+
+        this.messageLayout = null;
+        this.textTables    = null;
+
         this.codeConstants  = null;
         this.displayPalette = null;
 
@@ -1217,9 +1231,11 @@ public final class ClientSession implements AutoCloseable {
         this.networkClient = null;
         this.communityChat = null;
         this.gameFlags     = 0;
+
         this.chatRecipient = ChatPrompt.RECIPIENT_ALL;
         this.chatLabel     = "";
-        this.minimapPings  = new ArrayList<>();
+
+        this.minimapPings = new ArrayList<>();
 
         this.pendingCommandIssuer = null;
         this.pendingCommand       = null;

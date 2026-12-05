@@ -356,13 +356,14 @@ public final class ReplayRuntime {
     private int screenWidth;
     private int screenHeight;
     private @Nullable GameSourceFile sourceFile;
-    private @Nullable ReplayCommandObserver commandObserver;
-    private ReplayCommandExecutor.@Nullable PlaybackControl playbackControl;
-    private @Nullable HostTickSource hostTickSource;
     /**
      * Whether the replay player seeks back through the snapshots of its timeline ({@link #setSeekBack}); otherwise it plays forward only.
      */
     private boolean seekBack;
+
+    private @Nullable ReplayCommandObserver commandObserver;
+    private ReplayCommandExecutor.@Nullable PlaybackControl playbackControl;
+    private @Nullable HostTickSource hostTickSource;
 
     /**
      * Whether the engine's replay player runs the started session ({@link #createStart}) instead of a player of the runtime.
@@ -473,13 +474,14 @@ public final class ReplayRuntime {
         this.viewport         = new int[]{0, 0, viewportWidth, viewportHeight};
         this.instructionLimit = instructionLimit;
 
-        this.screenWidth     = StartScreenUtils.DEFAULT_SCREEN_WIDTH;
-        this.screenHeight    = StartScreenUtils.DEFAULT_SCREEN_HEIGHT;
-        this.sourceFile      = null;
+        this.screenWidth  = StartScreenUtils.DEFAULT_SCREEN_WIDTH;
+        this.screenHeight = StartScreenUtils.DEFAULT_SCREEN_HEIGHT;
+        this.sourceFile   = null;
+        this.seekBack     = false;
+
         this.commandObserver = null;
         this.playbackControl = null;
         this.hostTickSource  = null;
-        this.seekBack        = false;
 
         this.playback = game != null;
 

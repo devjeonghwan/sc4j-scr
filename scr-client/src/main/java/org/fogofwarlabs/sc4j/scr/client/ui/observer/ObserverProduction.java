@@ -49,6 +49,7 @@ public final class ObserverProduction {
         private final @Nullable String icon;
         private final int kind;
         private final int type;
+
         private final int count;
         private final float progress;
         private final int remaining;
@@ -64,9 +65,10 @@ public final class ObserverProduction {
          * @param remaining the remaining frames, for sorting
          */
         public Item(@Nullable String icon, int kind, int type, int count, float progress, int remaining) {
-            this.icon      = icon;
-            this.kind      = kind;
-            this.type      = type;
+            this.icon = icon;
+            this.kind = kind;
+            this.type = type;
+
             this.count     = count;
             this.progress  = progress;
             this.remaining = remaining;

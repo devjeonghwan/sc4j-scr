@@ -130,11 +130,13 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
      * The seven pool limits the game started with ({@code LMTS}), in native field order.
      */
     private int @Nullable [] limits;
+
     /**
      * The elapsed seconds and the frame the elapsed time counts from: the game start, or the saved game's values.
      */
     private int elapsedSecondsBase;
     private int elapsedFrameBase;
+
     /**
      * The lobby a network game started from, as the game start copies it into the game context: the local lobby slot and
      * the lobby types and races of players 0..7, or {@code null} for a game whose final player records are its lobby.
@@ -161,11 +163,14 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
      * Whether {@link #contextStorage} holds the game-start snapshots (taken once, or read from a saved game).
      */
     private boolean contextSnapshotsTaken;
+
     private byte @Nullable [] statTextTable;
+
     private byte @Nullable [] mapArchivePath;
     private byte @Nullable [] mapArchiveFile;
 
     private final @NotNull NativeCodeConstants codeConstants;
+
     private final @NotNull HostButtonSets hostButtonSets;
     /**
      * The minimap color BYTE of visible tiles; EUD writes change it.
@@ -185,22 +190,26 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
         this.contextTileset = MAP_TILESET;
         this.gameSeed       = 0;
 
-        this.gameHeaderSection  = null;
-        this.forceSnapshot      = null;
-        this.limits             = null;
+        this.gameHeaderSection = null;
+        this.forceSnapshot     = null;
+        this.limits            = null;
+
         this.elapsedSecondsBase = 0;
         this.elapsedFrameBase   = 0;
-        this.lobbyTypes         = null;
-        this.lobbyRaces         = null;
-        this.lobbySlot          = 0;
+
+        this.lobbyTypes = null;
+        this.lobbyRaces = null;
+        this.lobbySlot  = 0;
 
         this.contextLobbyColors    = new byte[PlayerTable.PLAYER_SLOTS];
         this.contextPauses         = new byte[PlayerTable.PLAYABLE_PLAYER_SLOTS];
         this.contextStorage        = new byte[CONTEXT_SIZE];
         this.contextSnapshotsTaken = false;
-        this.statTextTable         = null;
-        this.mapArchivePath        = null;
-        this.mapArchiveFile        = null;
+
+        this.statTextTable = null;
+
+        this.mapArchivePath = null;
+        this.mapArchiveFile = null;
 
         Arrays.fill(this.contextLobbyColors, (byte) CONTEXT_LOBBY_COLOR_NONE);
         Arrays.fill(this.contextPauses, (byte) INITIAL_PAUSES);
@@ -693,17 +702,20 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
 
         this.elapsedSecondsBase = reader.readInt();
         this.elapsedFrameBase   = reader.readInt();
-        this.lobbyTypes         = reader.readBoolean() ? reader.readByteArray() : null;
-        this.lobbyRaces         = reader.readBoolean() ? reader.readByteArray() : null;
-        this.lobbySlot          = reader.readInt();
+
+        this.lobbyTypes = reader.readBoolean() ? reader.readByteArray() : null;
+        this.lobbyRaces = reader.readBoolean() ? reader.readByteArray() : null;
+        this.lobbySlot  = reader.readInt();
 
         reader.readBytes(this.contextLobbyColors);
         reader.readBytes(this.contextPauses);
         reader.readBytes(this.contextStorage);
         this.contextSnapshotsTaken = reader.readBoolean();
-        this.statTextTable         = reader.readBoolean() ? reader.readByteArray() : null;
-        this.mapArchivePath        = reader.readBoolean() ? reader.readByteArray() : null;
-        this.mapArchiveFile        = reader.readBoolean() ? reader.readByteArray() : null;
+
+        this.statTextTable = reader.readBoolean() ? reader.readByteArray() : null;
+
+        this.mapArchivePath = reader.readBoolean() ? reader.readByteArray() : null;
+        this.mapArchiveFile = reader.readBoolean() ? reader.readByteArray() : null;
 
         this.hostButtonSets.readSnapshot(reader);
         this.visibleFogLevel = reader.readInt();

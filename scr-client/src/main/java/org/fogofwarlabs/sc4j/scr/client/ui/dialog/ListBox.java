@@ -103,12 +103,14 @@ public final class ListBox extends ScrControl {
      */
     private static final class Row {
         private final @NotNull String text;
+
         private final int code;
         private final int color;
         private final int icon;
 
         private Row(@NotNull String text, int code, int color, int icon) {
-            this.text  = text;
+            this.text = text;
+
             this.code  = code;
             this.color = color;
             this.icon  = icon;
@@ -241,6 +243,7 @@ public final class ListBox extends ScrControl {
 
     private @Nullable String iconSheet;
     private boolean transparent;
+
     private @Nullable InterfaceTimers timers;
 
     /**
@@ -258,7 +261,8 @@ public final class ListBox extends ScrControl {
 
         this.iconSheet   = null;
         this.transparent = false;
-        this.timers      = null;
+
+        this.timers = null;
     }
 
     /**

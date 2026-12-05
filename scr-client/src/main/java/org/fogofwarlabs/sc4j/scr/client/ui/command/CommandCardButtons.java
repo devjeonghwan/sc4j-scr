@@ -123,6 +123,7 @@ public final class CommandCardButtons {
 
     private final @NotNull ConsoleModel console;
     private final @NotNull CommandIssuer issuer;
+
     private final @NotNull SlotAction @NotNull [] actions;
 
     private final @Nullable ButtonDefinition @NotNull [] slotButtons;
@@ -143,6 +144,7 @@ public final class CommandCardButtons {
     public CommandCardButtons(@NotNull ConsoleModel console, @NotNull CommandIssuer issuer, @NotNull CommandInput input) {
         this.console = console;
         this.issuer  = issuer;
+
         this.actions = new SlotAction[CommandCard.SLOT_COUNT];
 
         this.slotButtons = new ButtonDefinition[CommandCard.SLOT_COUNT];

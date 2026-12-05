@@ -108,8 +108,10 @@ final class FlyerRepulsion {
     private static final int VERTICAL_ADJUSTMENT_OFFSET = 1;
 
     private final @NotNull FlyerRepulsionRules rules;
+
     private final int gridDimension;
     private final int cellSize;
+
     private final int randomSource;
 
     private byte @Nullable [] cellCounts;
@@ -129,10 +131,12 @@ final class FlyerRepulsion {
                                                          gridDimension, cellSize);
         }
 
-        this.rules         = rules;
+        this.rules = rules;
+
         this.gridDimension = gridDimension;
         this.cellSize      = cellSize;
-        this.randomSource  = randomSource;
+
+        this.randomSource = randomSource;
 
         this.cellCounts = null;
     }

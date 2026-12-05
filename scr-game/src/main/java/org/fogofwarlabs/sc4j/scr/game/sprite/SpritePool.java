@@ -182,6 +182,7 @@ public final class SpritePool {
 
     private final @NotNull BooleanColumn registered;
     private final @NotNull IntColumn registrationValues;
+
     private final @NotNull BooleanColumn fogMetadataPresent;
     private final @NotNull IntColumn fogMetadata;
 
@@ -241,6 +242,7 @@ public final class SpritePool {
 
         this.registered         = spritePool.getColumn(REGISTERED_COLUMN);
         this.registrationValues = spritePool.getColumn(REGISTRATION_VALUE_COLUMN);
+
         this.fogMetadataPresent = spritePool.getColumn(FOG_METADATA_PRESENT_COLUMN);
         this.fogMetadata        = spritePool.getColumn(FOG_METADATA_COLUMN);
 

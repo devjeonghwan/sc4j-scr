@@ -1075,19 +1075,23 @@ public final class ReplayFile {
     private final @NotNull ReplayHeader header;
     private final @NotNull ReplayLimits limits;
     private final @NotNull ReplayGameVersion gameVersion;
+
     private final @NotNull List<ReplayCommand> commands;
     /**
      * The command blocks of the parsed command section, or {@code null} for a recording created in memory, whose blocks
      * follow its growing command list ({@link ReplayWriter#splitBlocks}).
      */
     private final @Nullable List<ReplayCommandBlock> commandBlocks;
+
     private final byte @Nullable [] mapData;
+
     private final int unknownTypeCount;
 
     /**
      * The raw {@code 0x279}-byte header section, or {@code null} for a legacy file whose section has another size.
      */
     private byte @Nullable [] headerSection;
+
     /**
      * The game's name table: the name bytes of the replay's name section or of a live game, each without terminator, or
      * {@code null} when only the header records' names are known.
@@ -1105,6 +1109,7 @@ public final class ReplayFile {
      * The game's custom color table: the {@code CCLR} section's or a live game's, {@code null} for none.
      */
     private byte @Nullable [] customColors;
+
     /**
      * The archive of the map file a live game starts from, or {@code null} for a parsed file or a game started otherwise.
      */
@@ -1138,21 +1143,26 @@ public final class ReplayFile {
                        @NotNull List<ReplayCommand> commands, @Nullable List<ReplayCommandBlock> commandBlocks,
                        byte @Nullable [] mapData,
                        int unknownTypeCount) {
-        this.format           = format;
-        this.header           = header;
-        this.limits           = limits;
-        this.gameVersion      = gameVersion;
-        this.commands         = commands;
-        this.commandBlocks    = commandBlocks;
-        this.mapData          = mapData;
+        this.format      = format;
+        this.header      = header;
+        this.limits      = limits;
+        this.gameVersion = gameVersion;
+
+        this.commands      = commands;
+        this.commandBlocks = commandBlocks;
+
+        this.mapData = mapData;
+
         this.unknownTypeCount = unknownTypeCount;
 
-        this.headerSection      = null;
+        this.headerSection = null;
+
         this.playerNames        = null;
         this.savedGameStart     = false;
         this.speedOverrideIndex = 0;
         this.customColors       = null;
-        this.mapArchive         = null;
+
+        this.mapArchive = null;
 
         this.modSections    = Map.of();
         this.modSectionData = null;

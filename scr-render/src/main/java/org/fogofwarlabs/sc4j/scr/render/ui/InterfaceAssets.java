@@ -170,6 +170,7 @@ public final class InterfaceAssets {
     private final int tileset;
 
     private final byte @NotNull [] palette;
+
     private final byte @NotNull [] tileGroups;
     private final byte @NotNull [] megatiles;
     private final byte @NotNull [] minitiles;
@@ -180,6 +181,7 @@ public final class InterfaceAssets {
 
     private AssetResolver.@NotNull AssetSet assetSet;
     private @Nullable String skin;
+
     private final @NotNull Map<String, DdsGrpFile> sheets;
 
     private byte @Nullable [] wireframeColorTable;
@@ -196,7 +198,8 @@ public final class InterfaceAssets {
 
         this.tileset = tileset;
 
-        this.palette    = palette;
+        this.palette = palette;
+
         this.tileGroups = tileGroups;
         this.megatiles  = megatiles;
         this.minitiles  = minitiles;
@@ -207,7 +210,8 @@ public final class InterfaceAssets {
 
         this.assetSet = AssetResolver.AssetSet.SD;
         this.skin     = null;
-        this.sheets   = new HashMap<>();
+
+        this.sheets = new HashMap<>();
 
         this.wireframeColorTable = null;
         this.blinkColors         = null;

@@ -271,6 +271,7 @@ public final class TrueTypeText implements AutoCloseable {
         private final int descender;
         private final int lineGap;
         private final int unitsPerEm;
+
         /**
          * The {@code OS/2} Windows ascent and descent used for web line metrics.
          */
@@ -589,6 +590,7 @@ public final class TrueTypeText implements AutoCloseable {
     private final @NotNull InterfaceRenderer renderer;
 
     private final @NotNull GlyphAtlas atlas;
+
     private final @NotNull List<Face> faces;
     private final @NotNull List<Entry[]> chains;
 
@@ -658,7 +660,8 @@ public final class TrueTypeText implements AutoCloseable {
                         @NotNull List<Path> fontDirectories) throws IOException {
         this.renderer = renderer;
 
-        this.atlas  = new GlyphAtlas(renderer.getDevice());
+        this.atlas = new GlyphAtlas(renderer.getDevice());
+
         this.faces  = new ArrayList<>();
         this.chains = new ArrayList<>();
 

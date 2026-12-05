@@ -84,6 +84,7 @@ public final class ClientCamera {
 
     private final int mapWidth;
     private final int mapHeight;
+
     private final @NotNull Camera camera;
 
     /**
@@ -126,6 +127,7 @@ public final class ClientCamera {
 
         this.mapWidth  = mapWidth;
         this.mapHeight = mapHeight;
+
         // The engine camera needs a map of at least one pixel.
         this.camera = new Camera(new SquareProjection(), Math.max(1, mapWidth), Math.max(1, mapHeight));
 

@@ -243,12 +243,16 @@ public final class ClassicUnitTableRegion implements ClassicRegion {
 
     private final int @NotNull [] spriteShadowValues;
     private final boolean @NotNull [] spriteShadowSet;
+
     private final int @NotNull [] unionShadowValues;
     private final boolean @NotNull [] unionShadowSet;
+
     private final int @NotNull [] kindShadowValues;
     private final boolean @NotNull [] kindShadowSet;
+
     private final int @NotNull [] pointerShadowValues;
     private final boolean @NotNull [] pointerShadowSet;
+
     private final byte @NotNull [] paddingBytes;
 
 
@@ -273,15 +277,19 @@ public final class ClassicUnitTableRegion implements ClassicRegion {
         this.unitTypes = unitTypes;
         this.sprites   = sprites;
 
-        this.spriteShadowValues  = new int[ENTRY_COUNT];
-        this.spriteShadowSet     = new boolean[ENTRY_COUNT];
-        this.unionShadowValues   = new int[ENTRY_COUNT * UNION_MEMBERS];
-        this.unionShadowSet      = new boolean[ENTRY_COUNT * UNION_MEMBERS];
-        this.kindShadowValues    = new int[ENTRY_COUNT * KIND_SHADOWS];
-        this.kindShadowSet       = new boolean[ENTRY_COUNT * KIND_SHADOWS];
+        this.spriteShadowValues = new int[ENTRY_COUNT];
+        this.spriteShadowSet    = new boolean[ENTRY_COUNT];
+
+        this.unionShadowValues = new int[ENTRY_COUNT * UNION_MEMBERS];
+        this.unionShadowSet    = new boolean[ENTRY_COUNT * UNION_MEMBERS];
+
+        this.kindShadowValues = new int[ENTRY_COUNT * KIND_SHADOWS];
+        this.kindShadowSet    = new boolean[ENTRY_COUNT * KIND_SHADOWS];
+
         this.pointerShadowValues = new int[ENTRY_COUNT * POINTERS.length];
         this.pointerShadowSet    = new boolean[ENTRY_COUNT * POINTERS.length];
-        this.paddingBytes        = new byte[ENTRY_COUNT * NATIVE_PADDING.length];
+
+        this.paddingBytes = new byte[ENTRY_COUNT * NATIVE_PADDING.length];
     }
 
 

@@ -361,23 +361,26 @@ public final class MessageLines implements SnapshotContributor {
     private final int @NotNull [] styles;
     private final int @NotNull [] colors;
     private final byte @NotNull [] triggerFlags;
+
     private final byte @NotNull [] @NotNull [] playerNames;
     private byte @Nullable [] @NotNull [] mapStrings;
 
     private int nextLine;
 
-    private @Nullable StatusTexts statusTexts;
     private int localPlayer;
     private boolean multiplayerSession;
+    private boolean replayPlayback;
     private @Nullable IntUnaryOperator nameColors;
+    private @Nullable IntFunction<@Nullable String> teamForceNames;
+
     private @Nullable ChatListener chatListener;
     private @Nullable TextListener textListener;
-    private @Nullable IntFunction<@Nullable String> teamForceNames;
-    private boolean replayPlayback;
 
+    private @Nullable StatusTexts statusTexts;
     private @Nullable TextLayout layout;
     private @Nullable IntSupplier hostClock;
     private @Nullable Boolean subtitles;
+
     private int transmissionSounds;
 
     private @Nullable MapStringSection mapStringSection;
@@ -398,23 +401,26 @@ public final class MessageLines implements SnapshotContributor {
         this.styles       = new int[LINE_COUNT];
         this.colors       = new int[LINE_COUNT];
         this.triggerFlags = new byte[LINE_COUNT];
-        this.playerNames  = new byte[PlayerTable.PLAYER_SLOTS][0];
-        this.mapStrings   = new byte[0][];
+
+        this.playerNames = new byte[PlayerTable.PLAYER_SLOTS][0];
+        this.mapStrings  = new byte[0][];
 
         this.nextLine = INITIAL_NEXT_LINE;
 
-        this.statusTexts        = null;
         this.localPlayer        = -1;
         this.multiplayerSession = false;
-        this.nameColors         = null;
-        this.chatListener       = null;
-        this.textListener       = null;
-        this.teamForceNames     = null;
         this.replayPlayback     = false;
+        this.nameColors         = null;
+        this.teamForceNames     = null;
 
-        this.layout             = null;
-        this.hostClock          = null;
-        this.subtitles          = null;
+        this.chatListener = null;
+        this.textListener = null;
+
+        this.statusTexts = null;
+        this.layout      = null;
+        this.hostClock   = null;
+        this.subtitles   = null;
+
         this.transmissionSounds = 0;
 
         this.mapStringSection       = null;

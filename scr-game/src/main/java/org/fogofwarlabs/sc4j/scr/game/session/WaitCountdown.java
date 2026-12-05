@@ -32,6 +32,7 @@ public final class WaitCountdown {
     private volatile int count;
     private int lastCount;
     private long stepTime;
+
     private long closeTime;
     private boolean closedBefore;
 
@@ -55,9 +56,10 @@ public final class WaitCountdown {
         this.resumeMillis           = resumeMillis;
         this.resumeReductionSeconds = resumeReductionSeconds;
 
-        this.count        = CLOSED;
-        this.lastCount    = 0;
-        this.stepTime     = 0L;
+        this.count     = CLOSED;
+        this.lastCount = 0;
+        this.stepTime  = 0L;
+
         this.closeTime    = 0L;
         this.closedBefore = false;
     }

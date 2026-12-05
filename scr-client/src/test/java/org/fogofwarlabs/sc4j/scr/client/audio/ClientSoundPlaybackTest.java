@@ -173,8 +173,8 @@ final class ClientSoundPlaybackTest {
     private static final class TraceDevice implements AudioDevice {
         private final @NotNull SilentAudioDevice device;
         private final @NotNull StringBuilder trace;
-        private final @NotNull List<AudioBuffer> buffers;
 
+        private final @NotNull List<AudioBuffer> buffers;
         private int loop;
         private int voiceCount;
 
@@ -185,10 +185,10 @@ final class ClientSoundPlaybackTest {
          * @param trace  receives the trace lines of the device
          */
         private TraceDevice(@NotNull SilentAudioDevice device, @NotNull StringBuilder trace) {
-            this.device  = device;
-            this.trace   = trace;
-            this.buffers = new ArrayList<>();
+            this.device = device;
+            this.trace  = trace;
 
+            this.buffers    = new ArrayList<>();
             this.loop       = 0;
             this.voiceCount = 0;
         }

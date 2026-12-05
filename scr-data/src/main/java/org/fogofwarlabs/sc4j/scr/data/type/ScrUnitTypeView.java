@@ -353,9 +353,11 @@ public final class ScrUnitTypeView {
     }
 
     private final @NotNull DatColumn flingyType;
+
     private final @NotNull DatColumn firstSubunit;
     private final @NotNull DatColumn secondSubunit;
     private final @NotNull DatColumn infestedType;
+
     private final @NotNull DatColumn constructionImage;
     private final @NotNull DatColumn initialDirection;
 
@@ -380,6 +382,7 @@ public final class ScrUnitTypeView {
 
     private final @NotNull DatColumn computerInternalFlags;
     private final @NotNull DatColumn flags;
+
     private final @NotNull DatColumn targetAcquisitionRange;
     private final @NotNull DatColumn sightRange;
 
@@ -399,8 +402,10 @@ public final class ScrUnitTypeView {
 
     private final @NotNull DatColumn placementWidth;
     private final @NotNull DatColumn placementHeight;
+
     private final @NotNull DatColumn addonHorizontalOffset;
     private final @NotNull DatColumn addonVerticalOffset;
+
     private final @NotNull DatColumn dimensionLeft;
     private final @NotNull DatColumn dimensionUp;
     private final @NotNull DatColumn dimensionRight;
@@ -480,10 +485,12 @@ public final class ScrUnitTypeView {
                            @NotNull IntUnaryOperator addedBaseTypes,
                            @NotNull String requirementIndexName,
                            @NotNull ColumnOverrunReader<Column> overrunReader) {
-        this.flingyType        = columns.apply(Column.FLINGY_TYPE);
-        this.firstSubunit      = columns.apply(Column.FIRST_SUBUNIT);
-        this.secondSubunit     = columns.apply(Column.SECOND_SUBUNIT);
-        this.infestedType      = columns.apply(Column.INFESTED_TYPE);
+        this.flingyType = columns.apply(Column.FLINGY_TYPE);
+
+        this.firstSubunit  = columns.apply(Column.FIRST_SUBUNIT);
+        this.secondSubunit = columns.apply(Column.SECOND_SUBUNIT);
+        this.infestedType  = columns.apply(Column.INFESTED_TYPE);
+
         this.constructionImage = columns.apply(Column.CONSTRUCTION_IMAGE);
         this.initialDirection  = columns.apply(Column.INITIAL_DIRECTION);
 
@@ -506,8 +513,9 @@ public final class ScrUnitTypeView {
         this.airWeapon         = columns.apply(Column.AIR_WEAPON);
         this.maximumAirHits    = columns.apply(Column.MAXIMUM_AIR_HITS);
 
-        this.computerInternalFlags  = columns.apply(Column.COMPUTER_INTERNAL_FLAGS);
-        this.flags                  = columns.apply(Column.FLAGS);
+        this.computerInternalFlags = columns.apply(Column.COMPUTER_INTERNAL_FLAGS);
+        this.flags                 = columns.apply(Column.FLAGS);
+
         this.targetAcquisitionRange = columns.apply(Column.TARGET_ACQUISITION_RANGE);
         this.sightRange             = columns.apply(Column.SIGHT_RANGE);
 
@@ -525,14 +533,16 @@ public final class ScrUnitTypeView {
         this.yesSoundStart     = columns.apply(Column.YES_SOUND_START);
         this.yesSoundEnd       = columns.apply(Column.YES_SOUND_END);
 
-        this.placementWidth        = columns.apply(Column.PLACEMENT_WIDTH);
-        this.placementHeight       = columns.apply(Column.PLACEMENT_HEIGHT);
+        this.placementWidth  = columns.apply(Column.PLACEMENT_WIDTH);
+        this.placementHeight = columns.apply(Column.PLACEMENT_HEIGHT);
+
         this.addonHorizontalOffset = columns.apply(Column.ADDON_HORIZONTAL_OFFSET);
         this.addonVerticalOffset   = columns.apply(Column.ADDON_VERTICAL_OFFSET);
-        this.dimensionLeft         = columns.apply(Column.DIMENSION_LEFT);
-        this.dimensionUp           = columns.apply(Column.DIMENSION_UP);
-        this.dimensionRight        = columns.apply(Column.DIMENSION_RIGHT);
-        this.dimensionDown         = columns.apply(Column.DIMENSION_DOWN);
+
+        this.dimensionLeft  = columns.apply(Column.DIMENSION_LEFT);
+        this.dimensionUp    = columns.apply(Column.DIMENSION_UP);
+        this.dimensionRight = columns.apply(Column.DIMENSION_RIGHT);
+        this.dimensionDown  = columns.apply(Column.DIMENSION_DOWN);
 
         this.portrait = columns.apply(Column.PORTRAIT);
 

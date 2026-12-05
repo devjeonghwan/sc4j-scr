@@ -1154,9 +1154,11 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
     private long @NotNull [] sortedEnds;
 
     private @Nullable IntConsumer failureListener;
+
     private @Nullable ClassicStatTextRegion statText;
     private @Nullable ClassicButtonSets buttonSets;
     private @Nullable ClassicPoolHeads poolHeads;
+
     /**
      * Whether the map-dependent regions from {@link NativeRegionLayout#MAP_REGION_BASE} are all present (the trigger nodes,
      * and the Storm archive list, the last allocation, when the game has one): an address there that no region serves
@@ -1184,6 +1186,7 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
      * The index of the successful lookup before {@link #lastHitIndex}, tried second, or {@code -1}.
      */
     private int previousHitIndex;
+
     /**
      * Counts the region additions ({@link #getLayoutVersion}).
      */
@@ -1213,10 +1216,12 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
         this.sortedBases = new long[0];
         this.sortedEnds  = new long[0];
 
-        this.failureListener    = null;
-        this.statText           = null;
-        this.buttonSets         = null;
-        this.poolHeads          = null;
+        this.failureListener = null;
+
+        this.statText   = null;
+        this.buttonSets = null;
+        this.poolHeads  = null;
+
         this.mapRegionsComplete = false;
         this.archiveListAbsent  = false;
 
@@ -1226,7 +1231,8 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
 
         this.lastHitIndex     = -1;
         this.previousHitIndex = -1;
-        this.layoutVersion    = 0;
+
+        this.layoutVersion = 0;
 
         this.writeObservers = new ClassicWriteObserver[0];
         this.observedBases  = new long[0];

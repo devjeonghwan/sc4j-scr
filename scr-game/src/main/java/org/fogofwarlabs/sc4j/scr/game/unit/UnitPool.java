@@ -560,6 +560,7 @@ public final class UnitPool {
      */
     private org.fogofwarlabs.sc4j.engine.lifecycle.@Nullable UnitLifecycle lifecycle;
     private @Nullable TypeRegistry<UnitType> unitTypes;
+
     /**
      * The retired slots: the dying units the engine lifecycle removed until their release.
      */
@@ -630,8 +631,9 @@ public final class UnitPool {
         this.slotPolicy = new UnitSlotPolicy();
         this.slots      = null;
 
-        this.lifecycle    = null;
-        this.unitTypes    = null;
+        this.lifecycle = null;
+        this.unitTypes = null;
+
         this.retiredCount = 0;
 
         this.creationTags = new int[slotCapacity + 1];

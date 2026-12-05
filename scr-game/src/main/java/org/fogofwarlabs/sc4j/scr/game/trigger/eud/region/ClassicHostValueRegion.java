@@ -250,6 +250,7 @@ public final class ClassicHostValueRegion implements ClassicRegion {
 
     private final int base;
     private final int size;
+
     private final @NotNull IntSupplier getter;
     private final @NotNull IntConsumer setter;
     private final boolean writeIgnored;
@@ -279,8 +280,9 @@ public final class ClassicHostValueRegion implements ClassicRegion {
     }
 
     private ClassicHostValueRegion(int base, int size, @NotNull IntSupplier getter, @NotNull IntConsumer setter, boolean writeIgnored) {
-        this.base         = base;
-        this.size         = size;
+        this.base = base;
+        this.size = size;
+
         this.getter       = getter;
         this.setter       = setter;
         this.writeIgnored = writeIgnored;

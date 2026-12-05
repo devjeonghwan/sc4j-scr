@@ -35,6 +35,7 @@ public final class InterfaceTimers {
 
         private int start;
         private int interval;
+
         private @Nullable Timer next;
 
         private Timer(@NotNull Object owner, int id, @NotNull Callback callback) {
@@ -44,7 +45,8 @@ public final class InterfaceTimers {
 
             this.start    = 0;
             this.interval = 0;
-            this.next     = null;
+
+            this.next = null;
         }
     }
 

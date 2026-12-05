@@ -203,10 +203,12 @@ final class ComputerScripts {
     private final int @NotNull [] bottom;
     private final int @NotNull [] centerX;
     private final int @NotNull [] centerY;
+
     private final @Nullable ComputerTown @NotNull [] towns;
 
     private int firstFree;
     private int firstActive;
+
     /**
      * The single return address shared by opcodes {@code call} and {@code return} of every record.
      */
@@ -239,7 +241,8 @@ final class ComputerScripts {
         this.bottom  = new int[RECORD_COUNT];
         this.centerX = new int[RECORD_COUNT];
         this.centerY = new int[RECORD_COUNT];
-        this.towns   = new ComputerTown[RECORD_COUNT];
+
+        this.towns = new ComputerTown[RECORD_COUNT];
 
         for (int index = 0; index < RECORD_COUNT; index++) {
             this.next[index]     = index == RECORD_COUNT - 1 ? NONE : index + 1;
@@ -248,7 +251,8 @@ final class ComputerScripts {
 
         this.firstFree   = 0;
         this.firstActive = NONE;
-        this.callReturn  = 0;
+
+        this.callReturn = 0;
     }
 
     /**

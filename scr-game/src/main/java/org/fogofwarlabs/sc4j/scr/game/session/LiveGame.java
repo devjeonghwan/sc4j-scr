@@ -363,6 +363,12 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     private final int localSlot;
     private final int localPlayerId;
 
+    private final @NotNull OutgoingTurnBuffer outgoingTurn;
+    /**
+     * The single-player game's sent turns on their way back to the local player.
+     */
+    private final @NotNull LoopbackTurns loopbackTurns;
+
     /**
      * Guards the recorded commands and chat lines: the game thread appends them, and a replay write may copy them from another
      * thread ({@link #writeReplay}).
@@ -370,11 +376,6 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     private final @NotNull Object replayLock;
     private final @NotNull List<ReplayCommand> history;
     private final @NotNull List<ReplayCommand> chatRecords;
-    private final @NotNull OutgoingTurnBuffer outgoingTurn;
-    /**
-     * The single-player game's sent turns on their way back to the local player.
-     */
-    private final @NotNull LoopbackTurns loopbackTurns;
     private final @NotNull ReplayFile replay;
 
     private int localOutcome;
@@ -384,6 +385,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      * The game's speed configuration, whose turn-wait budget tells whether a frame exchanges a turn.
      */
     private @Nullable GameSpeed timing;
+
     /**
      * The rule of the Pause and Resume commands: a native rule until the session start takes the game's rule ({@link #startSession}).
      */
@@ -393,8 +395,10 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      * Whether a Pause command's pause is in effect, which the rule may end at a turn step ({@link PauseRule#shouldResume}).
      */
     private boolean commandPaused;
+
     private final @NotNull List<PauseNotice> pauseNotices;
     private final @NotNull List<int[]> latencyNotices;
+
     private @Nullable SavedGameHandler savedGameHandler;
 
     private @Nullable LockstepTransport transport;
@@ -411,9 +415,11 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      * it; {@code null} while it takes part.
      */
     private @Nullable PeerDeparture localDeparture;
+
     private int turnsInTransit;
     private int baseTurnsInTransit;
     private int latency;
+
     /**
      * The network game's turns per second, which the Turn Rate and Dynamic Turn Rate commands change.
      */
@@ -430,11 +436,13 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      * Whether the local player was the present player of the lowest network id below {@code 8} at the last completed turn step.
      */
     private boolean lowestPresentPlayer;
+
     private boolean networkStarted;
     /**
      * The number of commands the startup turn recorded, the first commands of the history.
      */
     private int startupTurnCommandCount;
+
     private @Nullable SyncRing syncRing;
     private @Nullable Game syncGame;
     private @Nullable IntSupplier cameraRow;
@@ -442,12 +450,14 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      * Checks the received Sync commands against the local records and counts the mismatches.
      */
     private final @NotNull DesyncMonitor syncMonitor;
+
     /**
      * The folder of the desync dump, written at the first Sync mismatch ({@link #setDesyncDumpTarget}), or {@code null} for none.
      */
     private @Nullable Path desyncFolder;
     private @NotNull String desyncMapName;
     private @NotNull String desyncBuild;
+
     private boolean localCheatsAllowed;
 
     /**
@@ -518,9 +528,6 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
         this.localSlot     = local < 0 ? observer : local;
         this.localPlayerId = localPlayerId;
 
-        this.replayLock    = new Object();
-        this.history       = new ArrayList<>();
-        this.chatRecords   = new ArrayList<>();
         this.outgoingTurn  = new OutgoingTurnBuffer(MAXIMUM_TURN_BYTES);
         this.loopbackTurns = new LoopbackTurns(this.outgoingTurn);
 
@@ -529,9 +536,13 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
         if (this.isLocalObserver()) {
             this.outgoingTurn.useObserverTurns();
         }
-        this.replay = ReplayFile.create(this.buildHeader(RUNNING_FRAMES, true), this.history, setup.getMapData(),
-                                        this.getLimits(), ReplayWriter.encodeVersionBlock(GameRulesVersion.CURRENT_BUILD, 0),
-                                        ReplayWriter.CURRENT_FIX_FLAGS);
+
+        this.replayLock  = new Object();
+        this.history     = new ArrayList<>();
+        this.chatRecords = new ArrayList<>();
+        this.replay      = ReplayFile.create(this.buildHeader(RUNNING_FRAMES, true), this.history, setup.getMapData(),
+                                             this.getLimits(), ReplayWriter.encodeVersionBlock(GameRulesVersion.CURRENT_BUILD, 0),
+                                             ReplayWriter.CURRENT_FIX_FLAGS);
 
         if (setup.getSavedHeader() != null) {
             this.replay.markSavedGameStart();
@@ -550,36 +561,45 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
 
         this.localOutcome = 0;
 
-        this.game             = null;
-        this.timing           = null;
-        this.pauseRule        = new NativePauseRule(new byte[PlayerTable.PLAYABLE_PLAYER_SLOTS]);
-        this.pauseState       = new LivePauseState();
-        this.commandPaused    = false;
-        this.pauseNotices     = new ArrayList<>();
-        this.latencyNotices   = new ArrayList<>();
+        this.game   = null;
+        this.timing = null;
+
+        this.pauseRule     = new NativePauseRule(new byte[PlayerTable.PLAYABLE_PLAYER_SLOTS]);
+        this.pauseState    = new LivePauseState();
+        this.commandPaused = false;
+
+        this.pauseNotices   = new ArrayList<>();
+        this.latencyNotices = new ArrayList<>();
+
         this.savedGameHandler = null;
 
-        this.transport               = null;
-        this.turnExchange            = null;
-        this.waitingTransport        = null;
-        this.localDeparture          = null;
-        this.turnsInTransit          = 0;
-        this.baseTurnsInTransit      = 0;
-        this.latency                 = 0;
-        this.turnRate                = 0;
-        this.gameFlags               = 0;
-        this.dynamicTurnRate         = null;
-        this.lowestPresentPlayer     = false;
+        this.transport        = null;
+        this.turnExchange     = null;
+        this.waitingTransport = null;
+        this.localDeparture   = null;
+
+        this.turnsInTransit     = 0;
+        this.baseTurnsInTransit = 0;
+        this.latency            = 0;
+
+        this.turnRate            = 0;
+        this.gameFlags           = 0;
+        this.dynamicTurnRate     = null;
+        this.lowestPresentPlayer = false;
+
         this.networkStarted          = false;
         this.startupTurnCommandCount = 0;
-        this.syncRing                = null;
-        this.syncGame                = null;
-        this.cameraRow               = null;
-        this.syncMonitor             = new DesyncMonitor(this::checkSyncTurn, this::logSyncMismatch);
-        this.desyncFolder            = null;
-        this.desyncMapName           = "";
-        this.desyncBuild             = "";
-        this.localCheatsAllowed      = false;
+
+        this.syncRing    = null;
+        this.syncGame    = null;
+        this.cameraRow   = null;
+        this.syncMonitor = new DesyncMonitor(this::checkSyncTurn, this::logSyncMismatch);
+
+        this.desyncFolder  = null;
+        this.desyncMapName = "";
+        this.desyncBuild   = "";
+
+        this.localCheatsAllowed = false;
 
         this.updatePauseState();
     }
@@ -1092,8 +1112,9 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
             game.getGameContext().setLobby(Math.max(this.setup.getLobbySlot(this.localPlayerId), 0), types, races);
         }
 
-        this.game      = game;
-        this.timing    = timing;
+        this.game   = game;
+        this.timing = timing;
+
         this.pauseRule = findPauseRule(game);
 
         // A single-player game makes its Sync records from the game state without drawing values.
@@ -1521,12 +1542,14 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      * @param keepAlive      whether turns carry Keep Alive instead of the Sync command ({@link OutgoingTurnBuffer#useKeepAlive()}), so that peers do not drop this player
      */
     public void attachNetwork(@NotNull LockstepTransport transport, int turnsInTransit, boolean keepAlive) {
-        this.transport          = transport;
-        this.turnExchange       = new TurnExchange(transport, this.outgoingTurn::send);
-        this.waitingTransport   = transport instanceof WaitingTransport waiting ? waiting : null;
-        this.baseTurnsInTransit = turnsInTransit;
+        this.transport        = transport;
+        this.turnExchange     = new TurnExchange(transport, this.outgoingTurn::send);
+        this.waitingTransport = transport instanceof WaitingTransport waiting ? waiting : null;
+
         this.turnsInTransit     = turnsInTransit + this.latency;
-        this.turnRate           = transport instanceof TurnRateTransport rated ? rated.getTurnRate().getTurnsPerSecond() : 0;
+        this.baseTurnsInTransit = turnsInTransit;
+
+        this.turnRate = transport instanceof TurnRateTransport rated ? rated.getTurnRate().getTurnsPerSecond() : 0;
 
         this.outgoingTurn.setTurnSender(new TransportTurnSender(transport), turnsInTransit);
 

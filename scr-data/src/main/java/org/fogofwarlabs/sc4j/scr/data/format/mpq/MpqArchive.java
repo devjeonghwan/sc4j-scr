@@ -180,6 +180,7 @@ public final class MpqArchive {
      */
     public static final class MpqEntry {
         private final @Nullable String fileName;
+
         private final long filePosition;
         private final long compressedSize;
         private final long fileSize;
@@ -195,7 +196,8 @@ public final class MpqArchive {
          * @param flags          the file flags as the map reader keeps them
          */
         private MpqEntry(@Nullable String fileName, long filePosition, long compressedSize, long fileSize, int flags) {
-            this.fileName       = fileName;
+            this.fileName = fileName;
+
             this.filePosition   = filePosition;
             this.compressedSize = compressedSize;
             this.fileSize       = fileSize;
@@ -245,8 +247,10 @@ public final class MpqArchive {
         private final int fileSize;
         private final int flags;
         private final int fileKey;
+
         private final long filePosition;
         private final int sectorCount;
+
         private final @NotNull String fileName;
 
         private int @Nullable [] sectorOffsets;
@@ -260,13 +264,15 @@ public final class MpqArchive {
          * @param flags      the block flags as the map reader keeps them
          */
         private SectorReader(int blockIndex, byte @NotNull [] fileName, int fileSize, int flags) {
-            this.fileSize     = fileSize;
-            this.flags        = flags;
-            this.fileKey      = MpqArchive.this.computeFileKey(blockIndex, fileName, fileSize, flags);
+            this.fileSize = fileSize;
+            this.flags    = flags;
+            this.fileKey  = MpqArchive.this.computeFileKey(blockIndex, fileName, fileSize, flags);
+
             this.filePosition = MpqArchive.this.getFilePosition(blockIndex);
             // Unsigned 32-bit arithmetic, so an empty file has no sector.
             this.sectorCount = Integer.divideUnsigned(fileSize - 1 + MpqArchive.this.sectorSize, MpqArchive.this.sectorSize);
-            this.fileName    = new String(fileName, StandardCharsets.ISO_8859_1);
+
+            this.fileName = new String(fileName, StandardCharsets.ISO_8859_1);
 
             this.sectorOffsets = null;
         }

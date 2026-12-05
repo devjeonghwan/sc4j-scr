@@ -249,6 +249,7 @@ public final class ComputerMilitary {
     private final @NotNull ComputerUnitRecord @NotNull [] militaryRecords;
     private final @NotNull ComputerUnitRecord @NotNull [] guardRecords;
     private final @Nullable ComputerUnitRecord @NotNull [] firstGuards;
+
     private @Nullable ComputerUnitRecord firstFreeMilitary;
     private @Nullable ComputerUnitRecord firstFreeGuard;
 

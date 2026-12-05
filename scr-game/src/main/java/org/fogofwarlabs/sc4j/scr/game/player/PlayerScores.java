@@ -112,11 +112,14 @@ public final class PlayerScores {
     private final int @NotNull [] unitsLost;
     private final int @NotNull [] unitsKilled;
     private final int @NotNull [] unitKillScore;
+
     private final int @NotNull [] buildingsLost;
     private final int @NotNull [] buildingsRazed;
     private final int @NotNull [] razingScore;
+
     private final int @NotNull [] factoriesLost;
     private final int @NotNull [] factoriesRazed;
+
     private final int @NotNull [] customScore;
 
     /**
@@ -128,15 +131,18 @@ public final class PlayerScores {
         this.deaths = PlayerUnitCounts.ofColumn(units.getColumn(PlayerProgressColumns.DEATHS));
         this.kills  = PlayerUnitCounts.ofColumn(units.getColumn(PlayerProgressColumns.KILLS));
 
-        this.unitsLost      = new int[PlayerTable.PLAYER_SLOTS];
-        this.unitsKilled    = new int[PlayerTable.PLAYER_SLOTS];
-        this.unitKillScore  = new int[PlayerTable.PLAYER_SLOTS];
+        this.unitsLost     = new int[PlayerTable.PLAYER_SLOTS];
+        this.unitsKilled   = new int[PlayerTable.PLAYER_SLOTS];
+        this.unitKillScore = new int[PlayerTable.PLAYER_SLOTS];
+
         this.buildingsLost  = new int[PlayerTable.PLAYER_SLOTS];
         this.buildingsRazed = new int[PlayerTable.PLAYER_SLOTS];
         this.razingScore    = new int[PlayerTable.PLAYER_SLOTS];
+
         this.factoriesLost  = new int[PlayerTable.PLAYER_SLOTS];
         this.factoriesRazed = new int[PlayerTable.PLAYER_SLOTS];
-        this.customScore    = new int[PlayerTable.PLAYER_SLOTS];
+
+        this.customScore = new int[PlayerTable.PLAYER_SLOTS];
 
         this.deaths.clear();
         this.kills.clear();

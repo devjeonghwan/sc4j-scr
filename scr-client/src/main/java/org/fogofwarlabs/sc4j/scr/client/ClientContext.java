@@ -165,18 +165,20 @@ public final class ClientContext implements AutoCloseable {
     private final @NotNull SheetFrameRecords sheetFrameRecords;
 
     private final @Nullable ClientAudio audio;
-    private final @NotNull BeaconLinkAccess beaconLink;
-    private final @NotNull ScrTextPresenter textPresenter;
-    private final @NotNull ReleaseStatus releaseStatus;
-    /**
-     * The player of the run: the run's account, else the local ID chosen on the ID screen or a guest before one is chosen.
-     */
-    private @NotNull ClientPlayer player;
     private final @NotNull Music music;
     /**
      * The game music rotation of this client process, which every non-campaign game start advances.
      */
     private final @NotNull MusicRotation musicRotation;
+
+    private final @NotNull BeaconLinkAccess beaconLink;
+    private final @NotNull ScrTextPresenter textPresenter;
+    private final @NotNull ReleaseStatus releaseStatus;
+
+    /**
+     * The player of the run: the run's account, else the local ID chosen on the ID screen or a guest before one is chosen.
+     */
+    private @NotNull ClientPlayer player;
 
     /**
      * Retains the final game state; lobby race resolution temporarily opens its gate.
@@ -268,12 +270,14 @@ public final class ClientContext implements AutoCloseable {
         this.sheetFrameRecords = new SheetFrameRecords(installation.getResources());
 
         this.audio         = audio;
+        this.music         = new Music(installation.getResources(), audio);
+        this.musicRotation = new MusicRotation();
+
         this.beaconLink    = beaconLink;
         this.textPresenter = textPresenter;
         this.releaseStatus = releaseStatus;
-        this.player        = ClientPlayer.of(beaconLink.getAccount());
-        this.music         = new Music(installation.getResources(), audio);
-        this.musicRotation = new MusicRotation();
+
+        this.player = ClientPlayer.of(beaconLink.getAccount());
 
         this.globalRandom = new LcgRandom(GLOBAL_RANDOM_SEED);
         this.globalRandom.setEnabled(GLOBAL_RANDOM_DISABLED);

@@ -49,9 +49,11 @@ public final class CustomGameScreen extends FileBrowserScreen {
     private static final int @NotNull [] RACE_VALUES = {ScrRaceIds.ZERG, ScrRaceIds.TERRAN, ScrRaceIds.PROTOSS, RACE_RANDOM};
 
     private @NotNull List<GameTemplates.Template> templates;
+
     private @Nullable ComboBox gameType;
     private final @NotNull List<ComboBox> slotTypes;
     private final @NotNull List<ComboBox> slotRaces;
+
     private int startSlots;
 
     /**
@@ -60,10 +62,12 @@ public final class CustomGameScreen extends FileBrowserScreen {
     public CustomGameScreen() {
         super(MAP_EXTENSIONS);
 
-        this.templates  = List.of();
-        this.gameType   = null;
-        this.slotTypes  = new ArrayList<>();
-        this.slotRaces  = new ArrayList<>();
+        this.templates = List.of();
+
+        this.gameType  = null;
+        this.slotTypes = new ArrayList<>();
+        this.slotRaces = new ArrayList<>();
+
         this.startSlots = 0;
     }
 

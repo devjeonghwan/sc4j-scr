@@ -455,6 +455,7 @@ public final class CreateGameScreen extends FileBrowserScreen {
     private @Nullable ComboBox subtype;
     private @Nullable Slider speed;
     private @Nullable Slider turnRate;
+
     private int startSlots;
     private int gameFlags;
 
@@ -470,13 +471,16 @@ public final class CreateGameScreen extends FileBrowserScreen {
     private @Nullable EditControl gameName;
     private boolean privateGame;
     private @Nullable EditControl password;
+
     private @Nullable ComboBox mapChoice;
     private @Nullable RecentMaps recentMaps;
     private @NotNull List<Path> mapFiles;
     private @Nullable EditControl mapSearch;
+
     private final @NotNull LobbyChatLog chatLog;
     private @Nullable ChannelChat chat;
     private @Nullable EditControl chatInput;
+
     private boolean browserShown;
     private @Nullable Path selectedFile;
     private @Nullable Path formFile;
@@ -492,10 +496,11 @@ public final class CreateGameScreen extends FileBrowserScreen {
         this.templates = List.of();
         this.typeIds   = new int[0];
 
-        this.gameType   = null;
-        this.subtype    = null;
-        this.speed      = null;
-        this.turnRate   = null;
+        this.gameType = null;
+        this.subtype  = null;
+        this.speed    = null;
+        this.turnRate = null;
+
         this.startSlots = 0;
         this.gameFlags  = 0;
 
@@ -503,16 +508,19 @@ public final class CreateGameScreen extends FileBrowserScreen {
         this.turnRateLabel = null;
         this.subtypeTitle  = null;
 
-        this.gameName     = null;
-        this.privateGame  = false;
-        this.password     = null;
-        this.mapChoice    = null;
-        this.recentMaps   = null;
-        this.mapFiles     = List.of();
-        this.mapSearch    = null;
-        this.chatLog      = LobbyChatLog.createChatPageLog(LobbyChatLog.Page.GLOBAL);
-        this.chat         = null;
-        this.chatInput    = null;
+        this.gameName    = null;
+        this.privateGame = false;
+        this.password    = null;
+
+        this.mapChoice  = null;
+        this.recentMaps = null;
+        this.mapFiles   = List.of();
+        this.mapSearch  = null;
+
+        this.chatLog   = LobbyChatLog.createChatPageLog(LobbyChatLog.Page.GLOBAL);
+        this.chat      = null;
+        this.chatInput = null;
+
         this.browserShown = false;
         this.selectedFile = null;
         this.formFile     = null;

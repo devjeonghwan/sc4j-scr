@@ -51,10 +51,13 @@ public final class HostButtonSets {
     public static final class Button {
         private final int position;
         private final int icon;
+
         private final long condition;
         private final int conditionValue;
+
         private final long action;
         private final int actionValue;
+
         private final int enabledString;
         private final int disabledString;
         private final @Nullable String enabledText;
@@ -98,12 +101,15 @@ public final class HostButtonSets {
                       long action, int actionValue,
                       int enabledString, int disabledString,
                       @Nullable String enabledText, @Nullable String disabledText) {
-            this.position       = position & WORD_MASK;
-            this.icon           = icon & WORD_MASK;
+            this.position = position & WORD_MASK;
+            this.icon     = icon & WORD_MASK;
+
             this.condition      = condition;
             this.conditionValue = conditionValue & BYTE_MASK;
-            this.action         = action;
-            this.actionValue    = actionValue & WORD_MASK;
+
+            this.action      = action;
+            this.actionValue = actionValue & WORD_MASK;
+
             this.enabledString  = enabledString & WORD_MASK;
             this.disabledString = disabledString & WORD_MASK;
             this.enabledText    = enabledText;

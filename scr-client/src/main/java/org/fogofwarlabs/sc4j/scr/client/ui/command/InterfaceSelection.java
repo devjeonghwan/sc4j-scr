@@ -30,11 +30,12 @@ public final class InterfaceSelection implements Selection {
     public static final int CAPACITY = UnitSelection.MAXIMUM_SELECTED;
 
     private final @NotNull ScrUnitTypeView unitTypes;
-    private final @Nullable Unit @NotNull [] units;
 
+    private final @Nullable Unit @NotNull [] units;
     private int count;
     private int player;
     private @Nullable Unit activeUnit;
+
     private int selectionCount;
     private int changeCount;
 
@@ -45,11 +46,12 @@ public final class InterfaceSelection implements Selection {
      */
     public InterfaceSelection(@NotNull ScrUnitTypeView unitTypes) {
         this.unitTypes = unitTypes;
-        this.units     = new Unit[CAPACITY];
 
-        this.count          = 0;
-        this.player         = 0;
-        this.activeUnit     = null;
+        this.units      = new Unit[CAPACITY];
+        this.count      = 0;
+        this.player     = 0;
+        this.activeUnit = null;
+
         this.selectionCount = 0;
         this.changeCount    = 0;
     }

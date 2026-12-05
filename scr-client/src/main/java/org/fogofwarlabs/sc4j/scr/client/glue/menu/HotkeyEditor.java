@@ -52,6 +52,7 @@ final class HotkeyEditor {
 
     private final @NotNull Set<HotkeyPanelModel.Unit> errorUnits;
     private final @NotNull Map<HotkeyPanelModel.Race, Integer> errorsByRace;
+
     private boolean unsavedChanges;
 
     /**
@@ -65,8 +66,9 @@ final class HotkeyEditor {
         this.defaults = new HashMap<>();
         this.saved    = new HashMap<>();
 
-        this.errorUnits     = new HashSet<>();
-        this.errorsByRace   = new EnumMap<>(HotkeyPanelModel.Race.class);
+        this.errorUnits   = new HashSet<>();
+        this.errorsByRace = new EnumMap<>(HotkeyPanelModel.Race.class);
+
         this.unsavedChanges = false;
 
         for (int id : HotkeyPanelModel.getActions().keySet()) {

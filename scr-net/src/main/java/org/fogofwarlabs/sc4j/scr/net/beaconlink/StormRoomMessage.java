@@ -221,6 +221,7 @@ final class StormRoomMessage {
 
 
     private final @NotNull Kind kind;
+
     private final @Nullable LanRecord record;
     private final @NotNull Map<@NotNull LinkParticipant, @NotNull InetSocketAddress> members;
     private final @NotNull List<@NotNull LinkParticipant> connected;
@@ -228,7 +229,8 @@ final class StormRoomMessage {
     private StormRoomMessage(@NotNull Kind kind, @Nullable LanRecord record,
                              @NotNull Map<@NotNull LinkParticipant, @NotNull InetSocketAddress> members,
                              @NotNull List<@NotNull LinkParticipant> connected) {
-        this.kind      = kind;
+        this.kind = kind;
+
         this.record    = record;
         this.members   = Collections.unmodifiableMap(new LinkedHashMap<>(members));
         this.connected = List.copyOf(connected);

@@ -254,11 +254,13 @@ final class ComputerRegions {
      * The slowest unit of the region's military, chosen as leader (campaign owners only).
      */
     private final @Nullable Unit @NotNull [] leaders;
+
     private final @Nullable ComputerUnitRecord @NotNull [] firstMilitaryRecords;
     /**
      * The number of non-flying units in the military list.
      */
     private final short @NotNull [] militaryCounts;
+
     private final int @NotNull [] scoutCandidates;
 
     /**
@@ -290,13 +292,15 @@ final class ComputerRegions {
         this.enemyAirStrength       = new short[count];
         this.enemyGroundStrength    = new short[count];
 
-        this.airTargets           = new Unit[count];
-        this.groundTargets        = new Unit[count];
-        this.patrolUnits          = new Unit[count];
-        this.leaders              = new Unit[count];
+        this.airTargets    = new Unit[count];
+        this.groundTargets = new Unit[count];
+        this.patrolUnits   = new Unit[count];
+        this.leaders       = new Unit[count];
+
         this.firstMilitaryRecords = new ComputerUnitRecord[count];
         this.militaryCounts       = new short[count];
-        this.scoutCandidates      = new int[SCOUT_CANDIDATE_CAPACITY];
+
+        this.scoutCandidates = new int[SCOUT_CANDIDATE_CAPACITY];
     }
 
     /**

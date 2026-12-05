@@ -78,8 +78,10 @@ public final class WorldStart {
 
     private final int @NotNull [] sharedVision;
     private final int comparisonMask;
+
     private final boolean replayFlag;
     private final boolean replayOrObserver;
+
     private final int @Nullable [] teamSlotRaces;
 
     private final int viewportWidth;
@@ -108,11 +110,13 @@ public final class WorldStart {
         this.replay  = replay;
         this.mapFile = mapFile;
 
-        this.sharedVision     = sharedVision;
-        this.comparisonMask   = comparisonMask;
+        this.sharedVision   = sharedVision;
+        this.comparisonMask = comparisonMask;
+
         this.replayFlag       = replayFlag;
         this.replayOrObserver = replayOrObserver;
-        this.teamSlotRaces    = teamSlotRaces;
+
+        this.teamSlotRaces = teamSlotRaces;
 
         this.viewportWidth    = viewportWidth;
         this.viewportHeight   = viewportHeight;

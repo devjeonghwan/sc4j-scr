@@ -159,6 +159,7 @@ public final class PathObstacleCollector {
     private final int @NotNull [] boundaryCounts;
     private final int @NotNull [] dimensions;
     private final int @NotNull [] bounds;
+    private final int @NotNull [] nearestBoundaries;
 
     private @Nullable Game game;
     private @Nullable Unit unit;
@@ -169,7 +170,6 @@ public final class PathObstacleCollector {
 
     private final long @NotNull [] candidates;
     private final long @NotNull [] segments;
-    private final int @NotNull [] nearestBoundaries;
     private int candidateCount;
     private int segmentCount;
     private boolean savedTerrainListsOverwritten;
@@ -187,10 +187,11 @@ public final class PathObstacleCollector {
      * Creates a {@link PathObstacleCollector} instance with empty storage and unknown movement collision controls.
      */
     public PathObstacleCollector() {
-        this.boundaries     = new long[DIRECTION_COUNT][BOUNDARY_CAPACITY];
-        this.boundaryCounts = new int[DIRECTION_COUNT];
-        this.dimensions     = new int[DIRECTION_COUNT];
-        this.bounds         = new int[DIRECTION_COUNT];
+        this.boundaries        = new long[DIRECTION_COUNT][BOUNDARY_CAPACITY];
+        this.boundaryCounts    = new int[DIRECTION_COUNT];
+        this.dimensions        = new int[DIRECTION_COUNT];
+        this.bounds            = new int[DIRECTION_COUNT];
+        this.nearestBoundaries = new int[DIRECTION_COUNT];
 
         this.game               = null;
         this.unit               = null;
@@ -201,7 +202,6 @@ public final class PathObstacleCollector {
 
         this.candidates                   = new long[CANDIDATE_CAPACITY + SAVED_TERRAIN_LIST_ENTRIES];
         this.segments                     = new long[SEGMENT_CAPACITY];
-        this.nearestBoundaries            = new int[DIRECTION_COUNT];
         this.candidateCount               = 0;
         this.segmentCount                 = 0;
         this.savedTerrainListsOverwritten = false;

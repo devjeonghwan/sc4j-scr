@@ -254,6 +254,7 @@ public final class GameSpeed implements SnapshotContributor {
     }
 
     private final int overrideIndex;
+
     private final int @NotNull [] durations;
     private final int @NotNull [] timeouts;
 
@@ -296,8 +297,9 @@ public final class GameSpeed implements SnapshotContributor {
         }
 
         this.overrideIndex = overrideIndex;
-        this.durations     = new int[BASE_DURATIONS.length];
-        this.timeouts      = new int[BASE_DURATIONS.length];
+
+        this.durations = new int[BASE_DURATIONS.length];
+        this.timeouts  = new int[BASE_DURATIONS.length];
 
         this.speedIndex      = 0;
         this.factor          = 0;

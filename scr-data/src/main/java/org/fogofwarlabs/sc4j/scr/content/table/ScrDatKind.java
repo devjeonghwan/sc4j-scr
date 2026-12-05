@@ -102,9 +102,11 @@ public enum ScrDatKind {
     private static final @NotNull String PROPERTY_NAME_PREFIX = "scr.";
 
     private final @NotNull ContentKind<?> contentKind;
+
     private final @NotNull List<@NotNull String> fields;
     private final int typeCount;
     private final @NotNull Map<String, Integer> firstTypes;
+
     private final @NotNull Map<String, @NotNull TypeProperty<?>> properties;
 
     ScrDatKind(@NotNull ContentKind<?> contentKind, @NotNull DatSchema schema, int typeCount, @NotNull Set<String> engineFields,
@@ -127,10 +129,12 @@ public enum ScrDatKind {
         }
 
         this.contentKind = contentKind;
-        this.fields      = List.copyOf(names);
-        this.typeCount   = typeCount;
-        this.firstTypes  = firstTypes;
-        this.properties  = properties;
+
+        this.fields     = List.copyOf(names);
+        this.typeCount  = typeCount;
+        this.firstTypes = firstTypes;
+
+        this.properties = properties;
     }
 
     /**

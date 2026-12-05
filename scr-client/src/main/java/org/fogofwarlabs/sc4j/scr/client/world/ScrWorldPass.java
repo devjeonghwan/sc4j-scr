@@ -179,6 +179,7 @@ public final class ScrWorldPass {
     }
 
     private final @NotNull Context context;
+
     private final @NotNull WorldSceneExtraction sceneExtraction;
     private final @NotNull IntUnaryOperator playerColors;
     private final @NotNull Consumer<String> warnings;
@@ -199,7 +200,8 @@ public final class ScrWorldPass {
 
         layers.addAll(clientLayers);
 
-        this.context         = context;
+        this.context = context;
+
         this.sceneExtraction = new WorldSceneExtraction();
         this.playerColors    = context::getPlayerColor;
         this.warnings        = context::setAssetWarning;

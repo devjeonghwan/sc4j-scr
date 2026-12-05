@@ -97,7 +97,6 @@ public final class SyncRing implements SnapshotContributor {
     private final @NotNull SyncState @NotNull [] states;
 
     private boolean @NotNull [] checkedSprites;
-    private int @NotNull [] sampledVisibility;
 
     /**
      * Whether a turn step ran since the last drawing values were taken, so that the next drawing takes them.
@@ -108,11 +107,14 @@ public final class SyncRing implements SnapshotContributor {
     private int @NotNull [] drawnVisibility;
 
     private int updates;
+
     private boolean sampled;
     private int sampledFold;
     private int sampledRow;
     private int sampledCount;
     private int sampledParity;
+    private int @NotNull [] sampledVisibility;
+
     private int previousCount;
     private int previousParity;
 
@@ -139,8 +141,7 @@ public final class SyncRing implements SnapshotContributor {
         this.rowHashes  = new int[RECORDS];
         this.states     = new SyncState[RECORDS];
 
-        this.checkedSprites    = new boolean[0];
-        this.sampledVisibility = new int[SyncChecksumUtils.SPRITE_ROWS];
+        this.checkedSprites = new boolean[0];
 
         for (int index = 0; index < RECORDS; index++) {
             this.visibility[index] = new int[SyncChecksumUtils.SPRITE_ROWS];
@@ -152,12 +153,15 @@ public final class SyncRing implements SnapshotContributor {
         this.drawnFold       = 0;
         this.drawnVisibility = new int[SyncChecksumUtils.SPRITE_ROWS];
 
-        this.updates        = 0;
-        this.sampled        = false;
-        this.sampledFold    = 0;
-        this.sampledRow     = 0;
-        this.sampledCount   = 0;
-        this.sampledParity  = 0;
+        this.updates = 0;
+
+        this.sampled           = false;
+        this.sampledFold       = 0;
+        this.sampledRow        = 0;
+        this.sampledCount      = 0;
+        this.sampledParity     = 0;
+        this.sampledVisibility = new int[SyncChecksumUtils.SPRITE_ROWS];
+
         this.previousCount  = 0;
         this.previousParity = 0;
     }

@@ -230,7 +230,9 @@ public final class ChannelChatScreen extends GlueScreen {
 
     private final @NotNull LobbyChatLog chatLog;
     private final @NotNull WebRowList users;
+
     private @Nullable ChannelChat chat;
+
     private @Nullable EditControl chatInput;
     private @Nullable ComboBox status;
 
@@ -241,6 +243,7 @@ public final class ChannelChatScreen extends GlueScreen {
     private boolean channelExpanded;
     private boolean onlineExpanded;
     private boolean offlineExpanded;
+
     /**
      * Whether the network failed and its error box shows.
      */
@@ -262,9 +265,11 @@ public final class ChannelChatScreen extends GlueScreen {
     public ChannelChatScreen() {
         super(DIALOG, PALETTE_FOLDER, BACKGROUND);
 
-        this.chatLog   = LobbyChatLog.createChatPageLog(LobbyChatLog.Page.CHANNEL);
-        this.users     = new WebRowList(ParticipantRowsUtils.ROW_HEIGHT);
-        this.chat      = null;
+        this.chatLog = LobbyChatLog.createChatPageLog(LobbyChatLog.Page.CHANNEL);
+        this.users   = new WebRowList(ParticipantRowsUtils.ROW_HEIGHT);
+
+        this.chat = null;
+
         this.chatInput = null;
         this.status    = null;
 
@@ -272,7 +277,8 @@ public final class ChannelChatScreen extends GlueScreen {
         this.channelExpanded = true;
         this.onlineExpanded  = true;
         this.offlineExpanded = true;
-        this.failed          = false;
+
+        this.failed = false;
 
         this.menuRow     = null;
         this.menuActions = List.of();

@@ -78,6 +78,7 @@ final class EudWallMapButtonTest {
         private final @NotNull ReplayRuntime runtime;
         private final @NotNull Game game;
         private final int player;
+
         private final @NotNull ConsoleModel console;
         private final @NotNull WorldInterface world;
 
@@ -91,9 +92,10 @@ final class EudWallMapButtonTest {
             this.runtime  = LiveMapGameScenario.startLive(this.gameData, this.live, mapPath);
             this.game     = this.runtime.getGame();
             this.player   = this.live.getLocalPlayer();
-            this.console  = new ConsoleModel(new ScrGameView(this.game), new ScrPresentation(this.game));
-            this.world    = new WorldInterface(this.console, new EncodedCommandSink((owner, opcode, payload) -> this.live.submit(opcode, payload)),
-                                               new ReplayCommandExecutor().getCommandTypes(), true, () -> 0L);
+
+            this.console = new ConsoleModel(new ScrGameView(this.game), new ScrPresentation(this.game));
+            this.world   = new WorldInterface(this.console, new EncodedCommandSink((owner, opcode, payload) -> this.live.submit(opcode, payload)),
+                                              new ReplayCommandExecutor().getCommandTypes(), true, () -> 0L);
 
             this.game.getInterfaceLink().setLocalSelection(this.world);
             this.console.setOwnLocalSelection(this.player);

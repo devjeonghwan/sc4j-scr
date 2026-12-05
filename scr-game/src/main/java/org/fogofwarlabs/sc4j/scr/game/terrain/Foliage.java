@@ -165,6 +165,7 @@ public final class Foliage {
     private final short @NotNull [] flags;
     private int gridWidth;
     private int gridHeight;
+
     /**
      * The renderer's part of each saved cell (animation frame WORDs, scaled float timers and a DWORD), which the simulation does not keep: kept from
      * a loaded saved game so that saving it again writes the same bytes, {@code null} before.
@@ -172,6 +173,7 @@ public final class Foliage {
     private byte @Nullable [] savedRenderState;
 
     private int randomState;
+
     private boolean gridPopulated;
     private boolean initializationActive;
 
@@ -195,14 +197,16 @@ public final class Foliage {
         this.frameWidths      = null;
         this.frameHeights     = null;
 
-        this.ids              = new short[CELL_COUNT];
-        this.anchors          = new short[CELL_COUNT];
-        this.flags            = new short[CELL_COUNT];
-        this.gridWidth        = 0;
-        this.gridHeight       = 0;
+        this.ids        = new short[CELL_COUNT];
+        this.anchors    = new short[CELL_COUNT];
+        this.flags      = new short[CELL_COUNT];
+        this.gridWidth  = 0;
+        this.gridHeight = 0;
+
         this.savedRenderState = null;
 
-        this.randomState          = 0;
+        this.randomState = 0;
+
         this.gridPopulated        = false;
         this.initializationActive = true;
     }
@@ -695,7 +699,8 @@ public final class Foliage {
         this.gridWidth  = reader.readInt();
         this.gridHeight = reader.readInt();
 
-        this.randomState          = reader.readInt();
+        this.randomState = reader.readInt();
+
         this.gridPopulated        = reader.readBoolean();
         this.initializationActive = reader.readBoolean();
     }

@@ -251,9 +251,11 @@ public final class BeaconLinkGlueScenario implements AutoCloseable {
     private final @NotNull RenderTarget target;
 
     private final @NotNull RecordingBeaconLink beaconLink;
+
     private final @NotNull ScrInstallation installation;
     private final @NotNull AudioMixer mixer;
     private final @NotNull ClientContext client;
+
     private final @NotNull DirectGlueScreenSwitch screenSwitch;
     private final @NotNull GlueInterface glue;
 

@@ -42,8 +42,8 @@ public final class SoundSettings {
     private boolean soundInBackground;
 
     private boolean gameSubtitles;
-
     private boolean cinematicSubtitles;
+
     private boolean originalUnitVoices;
     private boolean originalCampaign;
 
@@ -62,9 +62,9 @@ public final class SoundSettings {
         this.buildingSounds      = true;
         this.soundInBackground   = true;
 
-        this.gameSubtitles = true;
-
+        this.gameSubtitles      = true;
         this.cinematicSubtitles = true;
+
         this.originalUnitVoices = false;
         this.originalCampaign   = false;
     }

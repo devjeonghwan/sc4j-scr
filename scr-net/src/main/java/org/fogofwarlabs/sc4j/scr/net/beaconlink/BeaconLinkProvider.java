@@ -103,6 +103,7 @@ public final class BeaconLinkProvider implements NetworkProvider {
 
         private final @NotNull DatagramLink<@NotNull LinkParticipant> stormPort;
         private final @NotNull DatagramLink<@NotNull LinkParticipant> roomPort;
+
         /**
          * The datagrams taken from the Storm port before their senders left the game, which the game socket receives first.
          */
@@ -115,7 +116,8 @@ public final class BeaconLinkProvider implements NetworkProvider {
 
             this.stormPort = stormPort;
             this.roomPort  = roomPort;
-            this.held      = new ArrayDeque<>();
+
+            this.held = new ArrayDeque<>();
         }
 
         /**
@@ -359,6 +361,7 @@ public final class BeaconLinkProvider implements NetworkProvider {
      * The room list of the game list over {@link #roomDirectory}, created at the first search.
      */
     private @Nullable RoomList<LinkParticipant> roomList;
+
     private @NotNull List<@NotNull FoundRoom<LinkParticipant>> rooms;
     private @NotNull List<@NotNull FoundRoom<LinkParticipant>> otherRooms;
 
@@ -370,24 +373,28 @@ public final class BeaconLinkProvider implements NetworkProvider {
 
     private @Nullable HostedRoom hostedRoom;
     private @Nullable LanRecord hostedRecord;
+
     private final @NotNull List<@NotNull LinkParticipant> members;
     /**
      * The addresses of the members that left the hosted game, until the client takes them ({@link #pollDeparture()}).
      */
     private final @NotNull Deque<@NotNull InetSocketAddress> departures;
-    private long announceTime;
-    /**
-     * Whether the game of the open game socket started ({@link #onGameStarted()}): its participants are kept until it reports their departure.
-     */
-    private boolean gameRunning;
     /**
      * Whether the hosted room's admission took a new member since the last room messages.
      */
     private boolean membersAdmitted;
 
+    private long announceTime;
+
+    /**
+     * Whether the game of the open game socket started ({@link #onGameStarted()}): its participants are kept until it reports their departure.
+     */
+    private boolean gameRunning;
+
     private @Nullable FoundRoom<LinkParticipant> joinedRoom;
     private @Nullable LinkRoomJoin hostJoin;
     private @Nullable LanRecord hostRecord;
+
     private LanDiscovery.@Nullable Game connectedGame;
     private ProviderSession.@Nullable JoinState connectionFailure;
 
@@ -402,8 +409,9 @@ public final class BeaconLinkProvider implements NetworkProvider {
 
         this.roomDirectory = new LinkRoomDirectory(this.network);
         this.roomList      = null;
-        this.rooms         = List.of();
-        this.otherRooms    = List.of();
+
+        this.rooms      = List.of();
+        this.otherRooms = List.of();
 
         this.link       = null;
         this.book       = new StormAddressBook();
@@ -411,17 +419,21 @@ public final class BeaconLinkProvider implements NetworkProvider {
 
         this.password = "";
 
-        this.hostedRoom      = null;
-        this.hostedRecord    = null;
+        this.hostedRoom   = null;
+        this.hostedRecord = null;
+
         this.members         = new ArrayList<>();
         this.departures      = new ArrayDeque<>();
-        this.announceTime    = 0L;
-        this.gameRunning     = false;
         this.membersAdmitted = false;
 
-        this.joinedRoom        = null;
-        this.hostJoin          = null;
-        this.hostRecord        = null;
+        this.announceTime = 0L;
+
+        this.gameRunning = false;
+
+        this.joinedRoom = null;
+        this.hostJoin   = null;
+        this.hostRecord = null;
+
         this.connectedGame     = null;
         this.connectionFailure = null;
     }

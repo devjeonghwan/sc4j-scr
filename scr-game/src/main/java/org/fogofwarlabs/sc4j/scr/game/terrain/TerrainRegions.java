@@ -334,6 +334,7 @@ public final class TerrainRegions implements RegionGraph {
     private final byte @NotNull [] neighborCounts;
     private final byte @NotNull [] neighboringComponentCounts;
     private final byte @NotNull [] zeroNeighborCounts;
+
     private final short @NotNull [] inlineNeighborRegions;
     private final short @NotNull [] sharedNeighborRegions;
     /**
@@ -369,9 +370,10 @@ public final class TerrainRegions implements RegionGraph {
         this.neighborCounts             = new byte[REGION_COUNT];
         this.neighboringComponentCounts = new byte[REGION_COUNT];
         this.zeroNeighborCounts         = new byte[REGION_COUNT];
-        this.inlineNeighborRegions      = new short[REGION_COUNT * INLINE_NEIGHBOR_COUNT];
-        this.sharedNeighborRegions      = new short[SHARED_NEIGHBOR_CAPACITY];
-        this.neighborStarts             = new int[REGION_COUNT];
+
+        this.inlineNeighborRegions = new short[REGION_COUNT * INLINE_NEIGHBOR_COUNT];
+        this.sharedNeighborRegions = new short[SHARED_NEIGHBOR_CAPACITY];
+        this.neighborStarts        = new int[REGION_COUNT];
         Arrays.fill(this.neighborStarts, -1);
         this.sharedNeighborEnd = 0;
 

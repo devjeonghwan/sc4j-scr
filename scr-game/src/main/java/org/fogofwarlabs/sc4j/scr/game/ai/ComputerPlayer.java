@@ -274,11 +274,13 @@ public final class ComputerPlayer {
      */
     private final @Nullable ComputerUnitRecord @NotNull [] requestGuards;
     private int requestCount;
+
     private int pendingUnitRequest;
     private int lastBuildingHitClock;
 
     private final short @NotNull [] @NotNull [] defenseLists;
     private int defenseCountdown;
+
     private final byte @NotNull [] maximumCounts;
     private int strengthLimit;
     private int regionStrengthScale;
@@ -296,10 +298,12 @@ public final class ComputerPlayer {
      * The clock when the attack preparation started.
      */
     private int attackFrame;
+
     /**
      * The tracked Medic.
      */
     private @Nullable Unit medic;
+
     /**
      * The rectangle of the script opcode {@code set_gencmd}, read by {@code make_patrol}.
      */
@@ -341,27 +345,31 @@ public final class ComputerPlayer {
         this.gasBudget        = gas;
         this.supplyBudget     = 0;
 
-        this.requestPriorities    = new byte[REQUEST_CAPACITY];
-        this.requestKinds         = new byte[REQUEST_CAPACITY];
-        this.requestTypes         = new short[REQUEST_CAPACITY];
-        this.requestTowns         = new ComputerTown[REQUEST_CAPACITY];
-        this.requestRegions       = new int[REQUEST_CAPACITY];
-        this.requestGuards        = new ComputerUnitRecord[REQUEST_CAPACITY];
-        this.requestCount         = 0;
+        this.requestPriorities = new byte[REQUEST_CAPACITY];
+        this.requestKinds      = new byte[REQUEST_CAPACITY];
+        this.requestTypes      = new short[REQUEST_CAPACITY];
+        this.requestTowns      = new ComputerTown[REQUEST_CAPACITY];
+        this.requestRegions    = new int[REQUEST_CAPACITY];
+        this.requestGuards     = new ComputerUnitRecord[REQUEST_CAPACITY];
+        this.requestCount      = 0;
+
         this.pendingUnitRequest   = 0;
         this.lastBuildingHitClock = 0;
 
-        this.defenseLists        = new short[DEFENSE_LIST_COUNT][DEFENSE_LIST_CAPACITY];
-        this.defenseCountdown    = 0;
+        this.defenseLists     = new short[DEFENSE_LIST_COUNT][DEFENSE_LIST_CAPACITY];
+        this.defenseCountdown = 0;
+
         this.maximumCounts       = new byte[UnitsDat.UNIT_COUNT];
         this.strengthLimit       = 0;
         this.regionStrengthScale = DEFAULT_REGION_STRENGTH_SCALE;
 
-        this.attackPreparation       = 0;
-        this.attackTypes             = new short[ATTACK_GROUP_SIZE];
-        this.attackRegion            = 0;
-        this.attackFrame             = 0;
-        this.medic                   = null;
+        this.attackPreparation = 0;
+        this.attackTypes       = new short[ATTACK_GROUP_SIZE];
+        this.attackRegion      = 0;
+        this.attackFrame       = 0;
+
+        this.medic = null;
+
         this.generalCommandRectangle = new int[GENERAL_COMMAND_RECTANGLE_SIZE];
 
         this.nukeRate      = 0;

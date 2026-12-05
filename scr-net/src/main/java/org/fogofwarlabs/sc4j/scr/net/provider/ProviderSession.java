@@ -599,8 +599,10 @@ public final class ProviderSession {
 
     private final @NotNull ProviderPeer self;
     private final @NotNull List<ProviderPeer> peers;
+
     private final boolean @NotNull [] receivedSubtypes;
     private final @NotNull ArrayDeque<Event> events;
+
     private int localId;
     private boolean joiningAnyPeer;
 
@@ -610,6 +612,7 @@ public final class ProviderSession {
     private int acknowledgementDelay;
     private int requestInterval;
     private int keepAliveInterval;
+
     private int sendBudget;
 
     private @NotNull String gameName;
@@ -627,6 +630,7 @@ public final class ProviderSession {
     private @NotNull JoinState joinState;
     private @Nullable ProviderPeer joinPeer;
     private int joinPhaseTime;
+
     private @NotNull String joinName;
     private @NotNull String joinStatistics;
     private @NotNull String joinPassword;
@@ -641,16 +645,19 @@ public final class ProviderSession {
         this.transport = transport;
         this.clock     = clock;
 
-        this.self             = new ProviderPeer(null, clock.getAsInt());
-        this.peers            = new ArrayList<>();
+        this.self  = new ProviderPeer(null, clock.getAsInt());
+        this.peers = new ArrayList<>();
+
         this.receivedSubtypes = new boolean[SUBTYPE_COUNT];
         this.events           = new ArrayDeque<>();
-        this.localId          = ProviderPeer.UNKNOWN_ID;
-        this.joiningAnyPeer   = false;
+
+        this.localId        = ProviderPeer.UNKNOWN_ID;
+        this.joiningAnyPeer = false;
 
         this.setLatency(DEFAULT_LATENCY);
         this.keepAliveInterval = DEFAULT_KEEP_ALIVE_INTERVAL;
-        this.sendBudget        = 0;
+
+        this.sendBudget = 0;
 
         this.gameName         = "";
         this.gameStatistics   = "";
@@ -664,9 +671,10 @@ public final class ProviderSession {
         this.gameData         = new byte[0];
         this.startTime        = 0;
 
-        this.joinState      = JoinState.IDLE;
-        this.joinPeer       = null;
-        this.joinPhaseTime  = 0;
+        this.joinState     = JoinState.IDLE;
+        this.joinPeer      = null;
+        this.joinPhaseTime = 0;
+
         this.joinName       = "";
         this.joinStatistics = "";
         this.joinPassword   = "";
@@ -936,9 +944,10 @@ public final class ProviderSession {
         peer.getChannel(ProviderPacket.CONTROL).removeAcknowledged(JOIN_CONTROL_SEQUENCE, this.clock.getAsInt());
         Arrays.fill(this.receivedSubtypes, false);
 
-        this.joinState      = JoinState.CONNECTING;
-        this.joinPeer       = peer;
-        this.joinPhaseTime  = this.clock.getAsInt();
+        this.joinState     = JoinState.CONNECTING;
+        this.joinPeer      = peer;
+        this.joinPhaseTime = this.clock.getAsInt();
+
         this.joinName       = limitTextBytes(playerName);
         this.joinStatistics = limitTextBytes(playerStatistics);
         this.joinPassword   = limitTextBytes(gamePassword);

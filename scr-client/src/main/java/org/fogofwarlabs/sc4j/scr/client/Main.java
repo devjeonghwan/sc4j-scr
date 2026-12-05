@@ -988,7 +988,6 @@ public final class Main {
     private long pendingCommandFrame;
 
     private @Nullable Path pendingShot;
-
     /**
      * The frame file of {@code /graphics <quality> <file>}: the first loading frame is captured.
      */
@@ -1018,7 +1017,6 @@ public final class Main {
     private short @Nullable [] gammaRamp;
 
     private boolean blankCursorSet;
-
     /**
      * The platform pointer of the window: it shows the game cursor where the cursor is not drawn into the frame, and the blank pointer of a
      * captured game view; created on first use.
@@ -1039,19 +1037,16 @@ public final class Main {
     private boolean sessionEndsWithNotice;
 
     private @Nullable UnitSpeech unitSpeech;
-
     private UnitSpeech.@Nullable Output unitSpeechOutput;
 
     private long alertCooldownEnd;
 
     private @Nullable ApmTracker apmTracker;
-
     /**
      * The running local-player action counter.
      */
     private @Nullable ApmTracker liveApmTracker;
     private @Nullable ClientSession liveApmSession;
-
     private @Nullable ClientSession apmSession;
 
     private boolean automaticPlaybackStarted;
@@ -1067,6 +1062,7 @@ public final class Main {
      * before then and with the mod's installation.
      */
     private @Nullable ScrInstallation openedInstallation;
+
     /**
      * The Beacon.Link sessions of the multiplayer screens: the run's Beacon.Link at the nodes of the runtime's command line.
      */
@@ -1079,13 +1075,13 @@ public final class Main {
      * The run's build identity, which the desync dumps of network games name.
      */
     private final @NotNull String build;
+
     /**
      * The client resources for the whole run ({@link ClientContext}), opened on first use.
      */
     @Nullable ClientContext clientContext;
 
     @Nullable ConsoleView consoleView;
-
     @Nullable ConsoleModel consoleModel;
 
     @Nullable WorldInterface worldInterface;
@@ -1121,7 +1117,6 @@ public final class Main {
     private boolean sdInterfaceDrawn;
 
     boolean debugView;
-
     private int debugVisionPlayer;
 
     /**
@@ -1218,6 +1213,7 @@ public final class Main {
     private final @NotNull ScreenOverlayTexture screenOverlay;
     private final @NotNull ScreenOverlayTexture consoleSurfaces;
     private final int @NotNull [] screenOverlayCycled;
+
     /**
      * The painter of the plugins' draw lists ({@link #preparePluginPainter}), made with the interface renderer, and the minimap placement of
      * this frame.
@@ -1226,7 +1222,6 @@ public final class Main {
     private final float @NotNull [] minimapPlacement;
 
     private int seekSequenceIndex;
-
 
     private final @NotNull DebugOverlay debugOverlay;
 
@@ -1246,6 +1241,7 @@ public final class Main {
      * The running game accelerator handler.
      */
     final @NotNull GameAcceleratorHandler acceleratorHandler;
+
     /**
      * The client-wide input handlers of the engine client ({@link SceneClient#addInputHandler}), added when the client opens and removed when it
      * closes: the recorder of the pointer, the buttons and the native key states ({@link #recordInput}), the client-wide hotkeys
@@ -1255,6 +1251,7 @@ public final class Main {
     private final @NotNull InputHandler inputRecorder;
     private final @NotNull InputHandler clientKeys;
     private final @NotNull InputHandler leadingInput;
+
     /**
      * The input event of the engine client the recorder took last, in framebuffer pixels, until the active client state handles it: the open
      * dialog the layer stack hands the event to, or else the scene, routes it once ({@link #takePendingInput}).
@@ -1315,6 +1312,7 @@ public final class Main {
 
     int framebufferWidth;
     int framebufferHeight;
+
     int viewWidth;
     int viewHeight;
     /**
@@ -1328,6 +1326,7 @@ public final class Main {
      */
     private final @NotNull ScrWorldPass worldPass;
     private final @NotNull PlacementPreviewLayer placementLayer;
+
     final @NotNull ReplayPlayback playback;
 
     /**
@@ -1444,8 +1443,7 @@ public final class Main {
 
         this.pendingCommandFrame = 0;
 
-        this.pendingShot = null;
-
+        this.pendingShot        = null;
         this.pendingLoadingShot = null;
 
         this.mouseButtonsWord = 0;
@@ -1460,8 +1458,7 @@ public final class Main {
         this.gammaRamp = null;
 
         this.blankCursorSet = false;
-
-        this.cursorSurface = null;
+        this.cursorSurface  = null;
 
         this.musicDucked = false;
 
@@ -1469,18 +1466,15 @@ public final class Main {
 
         this.sessionEndsWithNotice = false;
 
-        this.unitSpeech = null;
-
+        this.unitSpeech       = null;
         this.unitSpeechOutput = null;
 
         this.alertCooldownEnd = 0;
 
-        this.apmTracker = null;
-
+        this.apmTracker     = null;
         this.liveApmTracker = null;
         this.liveApmSession = null;
-
-        this.apmSession = null;
+        this.apmSession     = null;
 
         this.automaticPlaybackStarted = false;
 
@@ -1488,13 +1482,14 @@ public final class Main {
 
         this.installation       = installation;
         this.openedInstallation = null;
-        this.beaconLink         = new BeaconLinkAccess(beaconLink);
-        this.textPresenter      = textPresenter;
-        this.build              = build;
-        this.clientContext      = null;
 
-        this.consoleView = null;
+        this.beaconLink    = new BeaconLinkAccess(beaconLink);
+        this.textPresenter = textPresenter;
+        this.build         = build;
 
+        this.clientContext = null;
+
+        this.consoleView  = null;
         this.consoleModel = null;
 
         this.worldInterface  = null;
@@ -1513,8 +1508,7 @@ public final class Main {
         this.sdInterfaceHeight = 0;
         this.sdInterfaceDrawn  = false;
 
-        this.debugView = false;
-
+        this.debugView         = false;
         this.debugVisionPlayer = 0;
 
         this.frameTiming = null;
@@ -1560,8 +1554,9 @@ public final class Main {
         this.screenOverlay       = new ScreenOverlayTexture(PaletteAnimation.COLOR_COUNT);
         this.consoleSurfaces     = new ScreenOverlayTexture(PaletteAnimation.COLOR_COUNT);
         this.screenOverlayCycled = new int[PaletteAnimation.COLOR_COUNT];
-        this.pluginPainter       = null;
-        this.minimapPlacement    = new float[ConsoleView.MINIMAP_PLACEMENT_VALUES];
+
+        this.pluginPainter    = null;
+        this.minimapPlacement = new float[ConsoleView.MINIMAP_PLACEMENT_VALUES];
 
         this.seekSequenceIndex = -1;
 
@@ -1599,11 +1594,13 @@ public final class Main {
         this.glueState.setLatencyAccess(this::getShownLatency, latency -> this.pendingLatency = latency);
 
         this.acceleratorHandler = new GameAcceleratorHandler(this);
-        this.inputRecorder      = this::recordInput;
-        this.clientKeys         = this::handleClientKey;
-        this.leadingInput       = this::routeLeadingInput;
-        this.pendingInput       = null;
-        this.pointerRouting     = false;
+
+        this.inputRecorder = this::recordInput;
+        this.clientKeys    = this::handleClientKey;
+        this.leadingInput  = this::routeLeadingInput;
+
+        this.pendingInput   = null;
+        this.pointerRouting = false;
 
         this.menuContext = this.createMenuContext();
 
@@ -1632,9 +1629,10 @@ public final class Main {
 
         this.framebufferWidth  = options.getWindowWidth();
         this.framebufferHeight = options.getWindowHeight();
-        this.viewWidth         = options.getWindowWidth();
-        this.viewHeight        = options.getWindowHeight();
-        this.viewSurface       = UiSurface.of(options.getWindowWidth(), options.getWindowHeight(), DisplayScale.ONE);
+
+        this.viewWidth   = options.getWindowWidth();
+        this.viewHeight  = options.getWindowHeight();
+        this.viewSurface = UiSurface.of(options.getWindowWidth(), options.getWindowHeight(), DisplayScale.ONE);
 
         ScrWorldPass.Context worldContext = new ScrWorldPass.Context() {
             /**
@@ -1709,7 +1707,8 @@ public final class Main {
 
         this.placementLayer = new PlacementPreviewLayer(() -> this.session, this.gameClientState.getInspection(), worldContext);
         this.worldPass      = new ScrWorldPass(worldContext, List.of(this.placementLayer));
-        this.playback       = new ReplayPlayback(options.getSpeedIndex());
+
+        this.playback = new ReplayPlayback(options.getSpeedIndex());
 
         this.pacedFrames     = 0;
         this.pacedResult     = FRAME_RAN;

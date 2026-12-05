@@ -51,6 +51,7 @@ public final class GlueSettings {
 
     private @NotNull Consumer<SettingKey<?>> application;
     private @NotNull Predicate<SettingKey<?>> availability;
+
     private @NotNull IntSupplier latencyAccess;
     private @NotNull IntConsumer latencyStage;
 
@@ -63,9 +64,10 @@ public final class GlueSettings {
         this.store          = store;
         this.unchosenValues = new HashMap<>();
 
-        this.application   = key -> {
+        this.application  = key -> {
         };
-        this.availability  = key -> true;
+        this.availability = key -> true;
+
         this.latencyAccess = () -> NO_LATENCY;
         this.latencyStage  = latency -> {
         };

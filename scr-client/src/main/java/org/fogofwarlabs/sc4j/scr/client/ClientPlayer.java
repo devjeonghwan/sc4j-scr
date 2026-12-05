@@ -52,6 +52,7 @@ public final class ClientPlayer {
     private final @NotNull String name;
     private final @NotNull String taggedName;
     private final @NotNull String folderName;
+
     private final boolean guest;
     private final boolean localId;
 
@@ -59,8 +60,9 @@ public final class ClientPlayer {
         this.name       = name;
         this.taggedName = taggedName;
         this.folderName = folderName;
-        this.guest      = guest;
-        this.localId    = localId;
+
+        this.guest   = guest;
+        this.localId = localId;
     }
 
     /**

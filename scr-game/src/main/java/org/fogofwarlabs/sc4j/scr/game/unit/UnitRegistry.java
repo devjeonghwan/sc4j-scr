@@ -121,6 +121,7 @@ public final class UnitRegistry {
 
 
     private final @NotNull UnitPool unitPool;
+
     private @Nullable ScrUnitTypeView units;
     private int frameDuration;
 
@@ -142,7 +143,8 @@ public final class UnitRegistry {
      * @param unitPool the persistent unit storage
      */
     public UnitRegistry(@NotNull UnitPool unitPool) {
-        this.unitPool      = unitPool;
+        this.unitPool = unitPool;
+
         this.units         = null;
         this.frameDuration = 0;
 

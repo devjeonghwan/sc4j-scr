@@ -86,8 +86,10 @@ public final class HdImageSet implements AutoCloseable {
     }
 
     private final @NotNull HdAnimations animations;
+
     private final long textureBudget;
     private final long sheetBudget;
+
     /**
      * The graphics device of the render thread, which uploads in {@link #continueLoad(long)}.
      */
@@ -103,7 +105,9 @@ public final class HdImageSet implements AutoCloseable {
      */
     private final @Nullable HdImageTextures @NotNull [] diffuseImages;
     private final boolean @NotNull [] missingImages;
+
     private final @NotNull HdImageLoader loader;
+
     /**
      * The textures of the override sheets, the one used least recently first.
      */
@@ -114,6 +118,7 @@ public final class HdImageSet implements AutoCloseable {
     private final @NotNull SequencedSet<TextureSheet> failedSheets;
 
     private boolean lighting;
+
     /**
      * The thread uploading a load in the shared context, or {@code null}; it owns the images while it runs.
      */
@@ -122,6 +127,7 @@ public final class HdImageSet implements AutoCloseable {
 
     private long textureBytes;
     private long sheetTextureBytes;
+
     private long uploadNanoseconds;
     /**
      * The time the running load spent uploading and waiting for prepared images, for its log line.
@@ -139,6 +145,7 @@ public final class HdImageSet implements AutoCloseable {
      */
     private int loadImageCount;
     private volatile int loadImage;
+
     private boolean closed;
 
     /**
@@ -167,25 +174,31 @@ public final class HdImageSet implements AutoCloseable {
                       @Nullable SharedGraphicsContext uploadContext) {
         boolean compressedTextures = device.getCapabilities().isSupported(TextureFormat.BC1);
 
-        this.animations    = animations;
+        this.animations = animations;
+
         this.textureBudget = animations.getQuality() == HdRenderAssets.Quality.HD ? HD_TEXTURE_BUDGET : HD2_TEXTURE_BUDGET;
         this.sheetBudget   = animations.getQuality() == HdRenderAssets.Quality.HD ? HD_SHEET_BUDGET : HD2_SHEET_BUDGET;
+
         this.device        = device;
         this.uploadContext = uploadContext;
 
         this.images        = new HdImageTextures[IMAGE_ID_COUNT];
         this.diffuseImages = new HdImageTextures[IMAGE_ID_COUNT];
         this.missingImages = new boolean[IMAGE_ID_COUNT];
-        this.loader        = new HdImageLoader(animations, compressedTextures);
-        this.sheetImages   = new LinkedHashMap<>();
-        this.failedSheets  = new LinkedHashSet<>();
 
-        this.lighting       = lighting;
+        this.loader = new HdImageLoader(animations, compressedTextures);
+
+        this.sheetImages  = new LinkedHashMap<>();
+        this.failedSheets = new LinkedHashSet<>();
+
+        this.lighting = lighting;
+
         this.uploadThread   = null;
         this.uploadCanceled = false;
 
-        this.textureBytes          = 0L;
-        this.sheetTextureBytes     = 0L;
+        this.textureBytes      = 0L;
+        this.sheetTextureBytes = 0L;
+
         this.uploadNanoseconds     = 0L;
         this.loadUploadNanoseconds = 0L;
         this.loadWaitNanoseconds   = 0L;
@@ -194,7 +207,8 @@ public final class HdImageSet implements AutoCloseable {
         this.loading        = false;
         this.loadImageCount = ImagesDat.IMAGE_COUNT;
         this.loadImage      = 0;
-        this.closed         = false;
+
+        this.closed = false;
     }
 
     /**

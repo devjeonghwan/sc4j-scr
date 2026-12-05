@@ -173,12 +173,13 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
     private final @NotNull Game game;
     private final @NotNull ReplayFile replay;
     private final @NotNull ReplayCommandHandler commandHandler;
-    private final @NotNull List<ReplayCommand> commands;
     private final @NotNull ReplayFrameRunner frameRunner;
     /**
      * The game's speed configuration, whose turn-wait budget schedules the turn steps.
      */
     private final @NotNull GameSpeed timing;
+
+    private final @NotNull List<ReplayCommand> commands;
     private final @NotNull ReplayCommandBuffer commandBuffer;
     /**
      * The commands of the current frame in dispatch order, of which those from {@link #dueIndex} on have not run.
@@ -189,6 +190,7 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
      * ended ({@link #getPendingCommand()}); empty until read.
      */
     private final @NotNull List<ReplayCommand> loadedCommands;
+
     /**
      * The command type of the recorded commands the session hands over and the command dispatch they run in.
      */
@@ -222,6 +224,7 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
      * The number of due commands the last step ran, the last of them before {@link #dueIndex}.
      */
     private int executedCount;
+
     /**
      * The loaded command block frame, or minus one when no block is loaded.
      */
@@ -234,10 +237,12 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
      * Whether the loaded block has not run yet.
      */
     private boolean blockPending;
+
     /**
      * The last completed frame; another thread (a client's stall watchdog) reads it while the game thread steps.
      */
     private volatile int lastCompletedFrame;
+
     private @Nullable Runnable commandsExecutedListener;
 
     /**
@@ -265,6 +270,7 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
      * game, whose session makes its own.
      */
     private final @Nullable SyncRing syncRing;
+
     /**
      * The latency setting of the last Latency command a received turn ran: the extra turns kept in transit.
      */
@@ -295,27 +301,32 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
         this.game           = game;
         this.replay         = replay;
         this.commandHandler = commandHandler;
-        this.commands       = replay.getCommands();
         this.frameRunner    = frameRunner;
         this.timing         = frameRunner.getFrameTiming();
+
+        this.commands       = replay.getCommands();
         this.commandBuffer  = new ReplayCommandBuffer(this.commands, replay.getCommandBlocks());
         this.dueCommands    = new ArrayList<>();
         this.loadedCommands = new ArrayList<>();
-        this.recordedType   = new RecordedCommandType(game, commandHandler);
-        this.dispatch       = new RecordedDispatch();
-        this.sink           = null;
+
+        this.recordedType = new RecordedCommandType(game, commandHandler);
+        this.dispatch     = new RecordedDispatch();
+        this.sink         = null;
 
         this.hostTickSource   = null;
         this.elapsedHostTicks = 0;
 
-        this.commandIndex             = 0;
-        this.dueIndex                 = 0;
-        this.dueEnd                   = 0;
-        this.executedCount            = 0;
-        this.blockFrame               = NO_BLOCK;
-        this.blockEnd                 = 0;
-        this.blockPending             = false;
-        this.lastCompletedFrame       = game.getCurrentFrame();
+        this.commandIndex  = 0;
+        this.dueIndex      = 0;
+        this.dueEnd        = 0;
+        this.executedCount = 0;
+
+        this.blockFrame   = NO_BLOCK;
+        this.blockEnd     = 0;
+        this.blockPending = false;
+
+        this.lastCompletedFrame = game.getCurrentFrame();
+
         this.commandsExecutedListener = null;
 
         this.startupTurnPending      = true;
@@ -328,8 +339,9 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
         this.loopbackTurns    = loopbackTurns;
         this.loopbackPlayerId = ReplayInitialization.findNativeReplayLocalPlayer(replay.getHeader());
         this.syncRing         = outgoingTurn == null ? null : new SyncRing(this.loopbackPlayerId, false);
-        this.latency          = 0;
-        this.playbackControl  = null;
+
+        this.latency         = 0;
+        this.playbackControl = null;
 
         // The session start is the game start, which stores the turn-wait budget.
         this.timing.resetTurnBudget();

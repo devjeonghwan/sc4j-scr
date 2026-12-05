@@ -72,6 +72,7 @@ public final class SightDescriptors {
      */
     private static final class Descriptor {
         private final int width;
+
         private final int @NotNull [] horizontal;
         private final int @NotNull [] vertical;
         private final int @NotNull [] offsets;
@@ -83,7 +84,8 @@ public final class SightDescriptors {
         private final int @NotNull [] cachedFlags;
 
         private Descriptor(int width, int count) {
-            this.width      = width;
+            this.width = width;
+
             this.horizontal = new int[count];
             this.vertical   = new int[count];
             this.offsets    = new int[count];
@@ -97,6 +99,7 @@ public final class SightDescriptors {
     }
 
     private final int mapWidth;
+
     private final @NotNull Descriptor @NotNull [] descriptors;
 
     /**
@@ -113,7 +116,8 @@ public final class SightDescriptors {
                                                          mapWidth, descriptorCount);
         }
 
-        this.mapWidth    = mapWidth;
+        this.mapWidth = mapWidth;
+
         this.descriptors = new Descriptor[descriptorCount];
 
         for (int radiusIndex = 0; radiusIndex < this.descriptors.length; radiusIndex++) {

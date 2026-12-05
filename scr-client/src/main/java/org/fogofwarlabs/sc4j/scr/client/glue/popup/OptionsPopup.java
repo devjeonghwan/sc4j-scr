@@ -277,6 +277,7 @@ public final class OptionsPopup extends GluePopup {
      */
     private final class Column {
         private final @NotNull Tab tab;
+
         private final int left;
         private final int width;
         private final int sliderWidth;
@@ -285,7 +286,8 @@ public final class OptionsPopup extends GluePopup {
         private boolean empty;
 
         private Column(@NotNull Tab tab, int left, int width) {
-            this.tab         = tab;
+            this.tab = tab;
+
             this.left        = left;
             this.width       = width;
             this.sliderWidth = Math.min(SLIDER_WIDTH, width - SLIDER_WIDTH_INSET);
@@ -610,6 +612,8 @@ public final class OptionsPopup extends GluePopup {
     private final @NotNull Map<Integer, Option> options;
     private final @NotNull Map<Integer, List<String>> comboBoxItems;
     private final @NotNull Map<Integer, Integer> valueTexts;
+    private int nextId;
+
     private final @NotNull Map<Integer, Slider> sliders;
     private final @NotNull Map<Integer, ComboBox> comboBoxes;
     /**
@@ -618,7 +622,6 @@ public final class OptionsPopup extends GluePopup {
     private final @NotNull Map<Integer, ScrControl> boundControls;
 
     private final @NotNull Set<Tab> shownTabs;
-    private int nextId;
     private @NotNull Tab tab;
 
     /**
@@ -635,12 +638,13 @@ public final class OptionsPopup extends GluePopup {
         this.options       = new HashMap<>();
         this.comboBoxItems = new HashMap<>();
         this.valueTexts    = new HashMap<>();
+        this.nextId        = FIRST_OPTION;
+
         this.sliders       = new HashMap<>();
         this.comboBoxes    = new HashMap<>();
         this.boundControls = new HashMap<>();
 
         this.shownTabs = EnumSet.noneOf(Tab.class);
-        this.nextId    = FIRST_OPTION;
         this.tab       = Tab.SPEED;
     }
 

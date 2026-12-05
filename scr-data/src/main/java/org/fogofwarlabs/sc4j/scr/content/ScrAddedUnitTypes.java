@@ -65,6 +65,7 @@ public final class ScrAddedUnitTypes {
 
     private final @NotNull List<@NotNull ScrAddedUnitType> types;
     private final @NotNull Map<@NotNull UnitType, @NotNull Integer> ids;
+
     private final @NotNull List<@NotNull ScrAddedWeapon> weapons;
     private final @NotNull Map<@NotNull WeaponType, @NotNull Integer> weaponIds;
 
@@ -74,8 +75,9 @@ public final class ScrAddedUnitTypes {
      * Creates a {@link ScrAddedUnitTypes} instance without added types, open for registration.
      */
     public ScrAddedUnitTypes() {
-        this.types     = new ArrayList<>();
-        this.ids       = new IdentityHashMap<>();
+        this.types = new ArrayList<>();
+        this.ids   = new IdentityHashMap<>();
+
         this.weapons   = new ArrayList<>();
         this.weaponIds = new IdentityHashMap<>();
 

@@ -413,6 +413,7 @@ public final class StatusButtonPanel {
     }
 
     private final int rootIdentity;
+
     private int hoverChild;
 
     private final int @NotNull [] flags;
@@ -429,6 +430,7 @@ public final class StatusButtonPanel {
     private @Nullable ReplayStatusText replayLabels;
     private byte @Nullable [] @NotNull [] labelText;
     private int @Nullable [] labelVisibilityCounters;
+
     private byte @Nullable [] @NotNull [] replayProgressResources;
     private int replayProgressResourceHash;
 
@@ -495,9 +497,10 @@ public final class StatusButtonPanel {
         this.references    = references.clone();
         this.tooltipValues = tooltipValues.clone();
 
-        this.replayLabels               = null;
-        this.labelText                  = null;
-        this.labelVisibilityCounters    = null;
+        this.replayLabels            = null;
+        this.labelText               = null;
+        this.labelVisibilityCounters = null;
+
         this.replayProgressResources    = null;
         this.replayProgressResourceHash = 0;
     }

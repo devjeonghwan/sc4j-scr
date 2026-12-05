@@ -102,11 +102,13 @@ public final class EstablishingShotScreen extends GlueScreen {
 
     private @Nullable VideoStream stream;
     private long clipStart;
+
     private @Nullable Texture texture;
     private int textureWidth;
     private int textureHeight;
 
     private final @NotNull Map<String, GluePalette> palettes;
+
     private boolean ended;
 
     /**
@@ -140,14 +142,16 @@ public final class EstablishingShotScreen extends GlueScreen {
         this.scrollSteps = 0;
         this.deadline    = 0;
 
-        this.stream        = null;
-        this.clipStart     = -1;
+        this.stream    = null;
+        this.clipStart = -1;
+
         this.texture       = null;
         this.textureWidth  = 0;
         this.textureHeight = 0;
 
         this.palettes = new HashMap<>();
-        this.ended    = false;
+
+        this.ended = false;
     }
 
     /**

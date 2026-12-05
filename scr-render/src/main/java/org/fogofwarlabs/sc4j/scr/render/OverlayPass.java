@@ -183,6 +183,7 @@ public final class OverlayPass implements AutoCloseable {
 
     private int batchMode;
     private @Nullable Texture batchTexture;
+
     private boolean active;
     private boolean closed;
 
@@ -215,8 +216,9 @@ public final class OverlayPass implements AutoCloseable {
 
         this.batchMode    = 0;
         this.batchTexture = null;
-        this.active       = false;
-        this.closed       = false;
+
+        this.active = false;
+        this.closed = false;
     }
 
     /**

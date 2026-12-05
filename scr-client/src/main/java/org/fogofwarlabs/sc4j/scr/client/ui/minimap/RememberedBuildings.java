@@ -37,6 +37,7 @@ public final class RememberedBuildings {
         private final @NotNull Unit unit;
         private final int type;
         private final int owner;
+
         private final int positionX;
         private final int positionY;
 
@@ -52,9 +53,10 @@ public final class RememberedBuildings {
          * @param positionY the vertical position
          */
         Ghost(@NotNull Unit unit, int type, int owner, int positionX, int positionY) {
-            this.unit      = unit;
-            this.type      = type;
-            this.owner     = owner;
+            this.unit  = unit;
+            this.type  = type;
+            this.owner = owner;
+
             this.positionX = positionX;
             this.positionY = positionY;
 

@@ -42,6 +42,7 @@ public final class ImageScriptPreview {
     }
 
     private final @NotNull Game game;
+
     private final @NotNull Sprite sprite;
     private final @NotNull SpriteImage image;
     private final int scriptId;

@@ -260,6 +260,7 @@ public final class MulticastDnsMessage {
         private final int type;
         private final int recordClass;
         private final long timeToLive;
+
         private final byte @NotNull [] data;
         private final @NotNull String target;
         private final int port;
@@ -269,9 +270,10 @@ public final class MulticastDnsMessage {
             this.type        = type;
             this.recordClass = recordClass;
             this.timeToLive  = timeToLive;
-            this.data        = data;
-            this.target      = target;
-            this.port        = port;
+
+            this.data   = data;
+            this.target = target;
+            this.port   = port;
         }
 
         /**
@@ -668,6 +670,7 @@ public final class MulticastDnsMessage {
 
     private final int id;
     private final int flags;
+
     private final @NotNull List<Question> questions;
     private final @NotNull List<Record> answers;
     private final @NotNull List<Record> authorities;
@@ -679,8 +682,9 @@ public final class MulticastDnsMessage {
                                 @NotNull List<Record> answers,
                                 @NotNull List<Record> authorities,
                                 @NotNull List<Record> additionals) {
-        this.id          = id;
-        this.flags       = flags;
+        this.id    = id;
+        this.flags = flags;
+
         this.questions   = questions;
         this.answers     = answers;
         this.authorities = authorities;

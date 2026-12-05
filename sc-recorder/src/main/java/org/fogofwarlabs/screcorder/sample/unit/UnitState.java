@@ -56,8 +56,8 @@ public final class UnitState {
     private final int movementState;
     private final int movementFlags;
     private final int heading;
-
     private final int currentSpeed;
+
     private final long status;
 
     private final int unionKind;
@@ -102,8 +102,8 @@ public final class UnitState {
                      int order, int orderState, int orderTimer,
                      int orderTargetId, int orderTargetX, int orderTargetY,
                      int secondaryOrder,
-                     int movementState, int movementFlags, int heading,
-                     int currentSpeed, long status,
+                     int movementState, int movementFlags, int heading, int currentSpeed,
+                     long status,
                      int unionKind, long unionValue, int carryingFlags, int remainingBuildTime) {
         this.id         = id;
         this.generation = generation;
@@ -132,9 +132,9 @@ public final class UnitState {
         this.movementState = movementState;
         this.movementFlags = movementFlags;
         this.heading       = heading;
+        this.currentSpeed  = currentSpeed;
 
-        this.currentSpeed = currentSpeed;
-        this.status       = status;
+        this.status = status;
 
         this.unionKind          = unionKind;
         this.unionValue         = unionValue;

@@ -286,6 +286,7 @@ final class HdTerrainEffect implements AutoCloseable {
     private final @Nullable TextureArray normalTexture;
     private final @Nullable TextureArray detailTexture;
     private final @Nullable Texture noiseTexture;
+
     private final int normalFrames;
     private final int detailFrames;
 
@@ -335,8 +336,9 @@ final class HdTerrainEffect implements AutoCloseable {
             this.normalTexture = normals != null ? uploadArray(device, normals, compressed, TextureWrap.REPEAT) : null;
             this.detailTexture = details != null ? uploadArray(device, details, compressed, TextureWrap.REPEAT) : null;
             this.noiseTexture  = noise != null ? uploadTexture(device, noise) : null;
-            this.normalFrames  = normals != null ? normals.getFrameCount() : 1;
-            this.detailFrames  = details != null ? details.getFrameCount() : 1;
+
+            this.normalFrames = normals != null ? normals.getFrameCount() : 1;
+            this.detailFrames = details != null ? details.getFrameCount() : 1;
 
             this.frame                   = 0;
             this.frameSwitchMilliseconds = 0L;

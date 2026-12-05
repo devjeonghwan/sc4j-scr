@@ -236,6 +236,7 @@ public final class ClassicStorageRegion implements ClassicRegion {
 
     private final int base;
     private final byte @NotNull [] storage;
+
     private final boolean writeIgnored;
     private final boolean emulatorStorage;
 
@@ -268,8 +269,9 @@ public final class ClassicStorageRegion implements ClassicRegion {
     }
 
     private ClassicStorageRegion(int base, byte @NotNull [] storage, boolean writeIgnored, boolean emulatorStorage, boolean hostBuffer) {
-        this.base            = base;
-        this.storage         = storage;
+        this.base    = base;
+        this.storage = storage;
+
         this.writeIgnored    = writeIgnored;
         this.emulatorStorage = emulatorStorage;
 

@@ -123,6 +123,7 @@ public final class ComputerTerrain {
 
     private final int @NotNull [] searchResults;
     private int searchStatus;
+
     private @Nullable RegionPathSearch pathSearch;
     private @Nullable TerrainRegions pathSearchRegions;
 
@@ -140,8 +141,9 @@ public final class ComputerTerrain {
         this.chokeRegions     = new int[CHOKE_REGION_CAPACITY];
         this.chokeRegionCount = 0;
 
-        this.searchResults     = new int[CHOKE_RESULT_CAPACITY];
-        this.searchStatus      = 0;
+        this.searchResults = new int[CHOKE_RESULT_CAPACITY];
+        this.searchStatus  = 0;
+
         this.pathSearch        = null;
         this.pathSearchRegions = null;
     }

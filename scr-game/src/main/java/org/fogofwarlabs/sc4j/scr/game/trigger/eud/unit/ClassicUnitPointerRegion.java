@@ -166,6 +166,7 @@ public final class ClassicUnitPointerRegion implements ClassicRegion {
 
 
     private final @NotNull UnitPool pool;
+
     private final int base;
     private final @NotNull IntUnaryOperator reader;
     private final @NotNull SlotWriter writer;
@@ -175,7 +176,8 @@ public final class ClassicUnitPointerRegion implements ClassicRegion {
 
 
     private ClassicUnitPointerRegion(@NotNull UnitPool pool, int base, int slotCount, @NotNull IntUnaryOperator reader, @NotNull SlotWriter writer) {
-        this.pool   = pool;
+        this.pool = pool;
+
         this.base   = base;
         this.reader = reader;
         this.writer = writer;

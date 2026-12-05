@@ -53,12 +53,15 @@ public class ScrControl extends Widget {
     private final @NotNull CheckModel check;
 
     private boolean hitTestable;
+
     private boolean highlighted;
     private @Nullable String replacedText;
     private @Nullable Integer textFormat;
     private @Nullable Integer fontSlot;
+
     private int shift;
     private int verticalShift;
+
     private int buttonFrame;
 
     /**
@@ -78,14 +81,17 @@ public class ScrControl extends Widget {
 
         this.check = new CheckModel(this.type == ScrControlType.RADIOBUTTON);
 
-        this.hitTestable   = false;
-        this.highlighted   = false;
-        this.replacedText  = null;
-        this.textFormat    = null;
-        this.fontSlot      = null;
+        this.hitTestable = false;
+
+        this.highlighted  = false;
+        this.replacedText = null;
+        this.textFormat   = null;
+        this.fontSlot     = null;
+
         this.shift         = 0;
         this.verticalShift = 0;
-        this.buttonFrame   = NO_BUTTON_STYLE;
+
+        this.buttonFrame = NO_BUTTON_STYLE;
 
         this.setId(definition.getId());
         this.setName(definition.getName());

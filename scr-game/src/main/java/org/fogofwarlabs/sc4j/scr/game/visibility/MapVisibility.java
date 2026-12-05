@@ -102,6 +102,7 @@ public final class MapVisibility {
     private final int visibilityOverride;
     private int cheatFlags;
     private int visibilityFlags;
+
     private int graphicsDirty;
     private int displayDirty;
 
@@ -122,8 +123,9 @@ public final class MapVisibility {
         this.visibilityOverride = controls[CONTROL_VISIBILITY_OVERRIDE] & BYTE_MASK;
         this.cheatFlags         = controls[CONTROL_CHEAT_FLAGS];
         this.visibilityFlags    = controls[CONTROL_VISIBILITY_FLAGS] & BYTE_MASK;
-        this.graphicsDirty      = controls[CONTROL_GRAPHICS_DIRTY] & BYTE_MASK;
-        this.displayDirty       = controls[CONTROL_DISPLAY_DIRTY];
+
+        this.graphicsDirty = controls[CONTROL_GRAPHICS_DIRTY] & BYTE_MASK;
+        this.displayDirty  = controls[CONTROL_DISPLAY_DIRTY];
     }
 
     /**

@@ -124,9 +124,11 @@ public final class OrderPool {
         private final @NotNull OrderPool pool;
 
         private @Nullable Unit owner;
+
         private int orderId;
         private int unitType;
         private @Nullable OrderType type;
+
         private int targetX;
         private int targetY;
         private @Nullable Unit targetUnit;
@@ -136,10 +138,12 @@ public final class OrderPool {
 
             this.pool = pool;
 
-            this.owner      = null;
-            this.orderId    = 0;
-            this.unitType   = 0;
-            this.type       = null;
+            this.owner = null;
+
+            this.orderId  = 0;
+            this.unitType = 0;
+            this.type     = null;
+
             this.targetX    = 0;
             this.targetY    = 0;
             this.targetUnit = null;

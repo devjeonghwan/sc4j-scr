@@ -139,6 +139,7 @@ abstract class BeaconLinkPopup extends GluePopup {
     private int pageTop;
     private int pageWidth;
     private int listHeight;
+
     private @Nullable EditControl input;
 
     /**
@@ -160,7 +161,8 @@ abstract class BeaconLinkPopup extends GluePopup {
         this.pageTop    = 0;
         this.pageWidth  = 0;
         this.listHeight = 0;
-        this.input      = null;
+
+        this.input = null;
     }
 
     /**

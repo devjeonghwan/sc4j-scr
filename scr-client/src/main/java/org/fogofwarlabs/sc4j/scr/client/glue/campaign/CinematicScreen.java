@@ -223,6 +223,7 @@ public final class CinematicScreen extends GlueScreen {
     private int textureHeight;
 
     private boolean subtitles;
+
     private boolean ended;
 
     /**
@@ -250,7 +251,8 @@ public final class CinematicScreen extends GlueScreen {
         this.textureHeight = 0;
 
         this.subtitles = true;
-        this.ended     = false;
+
+        this.ended = false;
     }
 
     /**

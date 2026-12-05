@@ -46,8 +46,10 @@ public final class SaveGameRoundTripScenario {
     static final class Result {
         private final @NotNull List<String> differingParts;
         private final boolean resavedIdentically;
+
         private final int firstHashMismatchFrame;
         private final int firstContinuationMismatchFrame;
+
         private final int savedBytes;
 
         /**
@@ -64,11 +66,13 @@ public final class SaveGameRoundTripScenario {
                        int firstHashMismatchFrame,
                        int firstContinuationMismatchFrame,
                        int savedBytes) {
-            this.differingParts                 = differingParts;
-            this.resavedIdentically             = resavedIdentically;
+            this.differingParts     = differingParts;
+            this.resavedIdentically = resavedIdentically;
+
             this.firstHashMismatchFrame         = firstHashMismatchFrame;
             this.firstContinuationMismatchFrame = firstContinuationMismatchFrame;
-            this.savedBytes                     = savedBytes;
+
+            this.savedBytes = savedBytes;
         }
 
         /**

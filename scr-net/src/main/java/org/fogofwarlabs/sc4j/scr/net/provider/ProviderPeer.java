@@ -40,6 +40,7 @@ public final class ProviderPeer {
     private boolean host;
     private boolean joining;
     private int joinTime;
+
     private int lastReceiveTime;
 
     private int pingTime;
@@ -49,8 +50,10 @@ public final class ProviderPeer {
 
     private int turnAcknowledgement;
     private int firstTurn;
+
     private int departureReason;
     private int departureTurn;
+
     private int stallTime;
 
     /**
@@ -82,9 +85,10 @@ public final class ProviderPeer {
         this.name       = "";
         this.statistics = "";
 
-        this.host            = false;
-        this.joining         = false;
-        this.joinTime        = 0;
+        this.host     = false;
+        this.joining  = false;
+        this.joinTime = 0;
+
         this.lastReceiveTime = creationTime;
 
         this.pingTime      = 0;
@@ -94,9 +98,11 @@ public final class ProviderPeer {
 
         this.turnAcknowledgement = 0;
         this.firstTurn           = 0;
-        this.departureReason     = 0;
-        this.departureTurn       = 0;
-        this.stallTime           = 0;
+
+        this.departureReason = 0;
+        this.departureTurn   = 0;
+
+        this.stallTime = 0;
 
         this.turnResendRequestsSent     = 0;
         this.turnResendRequestsReceived = 0;

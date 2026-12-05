@@ -191,6 +191,7 @@ public final class GameData implements AutoCloseable, SnapshotContributor {
      * The installed data this game copy is made from, or {@code null} for the installed data itself.
      */
     private final @Nullable GameData installed;
+
     /**
      * The definition of the games of the installed data: the run's definition ({@link #setGameDefinition}), or the one built on first use
      * ({@link #getGameDefinition()}); always {@code null} in a game copy.
@@ -200,6 +201,7 @@ public final class GameData implements AutoCloseable, SnapshotContributor {
      * Whether the content of the installed data is registered in a game definition ({@link #registerContent}).
      */
     private boolean contentRegistered;
+
     /**
      * The unit types a mod adds after the native ones, open until the content is registered; a game copy shares the installed data's.
      */
@@ -229,6 +231,7 @@ public final class GameData implements AutoCloseable, SnapshotContributor {
     private final @NotNull ScrUpgradeTypeView upgradeTypes;
     private final @NotNull ScrTechTypeView techTypes;
     private final @NotNull ScrSoundTypeView soundTypes;
+
     private final @NotNull ScrFlingyProperties flingyProperties;
 
     /* Scripts, strings and shared resources. */
@@ -242,8 +245,10 @@ public final class GameData implements AutoCloseable, SnapshotContributor {
     private @NotNull ScrIscriptOffsets iscriptOffsets;
     private @NotNull AnimationLibrary iscriptLibrary;
     private @NotNull AnimationProgram iscriptProgram;
+
     private final @NotNull TblFile imagesTbl;
     private final @NotNull Map<Integer, GrpFile> grpCache;
+
     /**
      * The files of this game copy that win over the installed and mod files of the same path ({@link #putGameFile}), by path; empty in the
      * installed data.
@@ -253,6 +258,7 @@ public final class GameData implements AutoCloseable, SnapshotContributor {
      * The GRPs of {@link #gameFiles} parsed so far, by path.
      */
     private final @NotNull Map<String, GrpFile> gameGrps;
+
     /**
      * The type-7 code constants, snapshot records and Storm archive records of the installed executable
      * ({@code x86_64/StarCraft.exe} next to the storage), read once; unknown when the executable is missing or another
@@ -267,6 +273,7 @@ public final class GameData implements AutoCloseable, SnapshotContributor {
      * itself.
      */
     private final @Nullable GameData imageDamageOverlayBase;
+
     /**
      * The overlay resources by image and overlay table, loaded on first use.
      */
@@ -296,6 +303,7 @@ public final class GameData implements AutoCloseable, SnapshotContributor {
      * The player color tables ({@link #getPlayerColorTables()}).
      */
     private int @Nullable [] @NotNull [] playerColorTables;
+
     private byte @Nullable [] foliageDefinitions;
     private byte @Nullable [] foliageAnimation;
     private final byte @NotNull [] @Nullable [] foliageDistributions;
@@ -329,12 +337,14 @@ public final class GameData implements AutoCloseable, SnapshotContributor {
                      @NotNull DatTable sfxdata,
                      @NotNull IscriptFile iscript,
                      @NotNull TblFile imagesTbl) {
-        this.storage           = storage;
-        this.installed         = null;
+        this.storage   = storage;
+        this.installed = null;
+
         this.gameDefinition    = null;
         this.contentRegistered = false;
-        this.addedUnitTypes    = new ScrAddedUnitTypes();
-        this.addedGraphics     = ScrAddedGraphics.create(iscript);
+
+        this.addedUnitTypes = new ScrAddedUnitTypes();
+        this.addedGraphics  = ScrAddedGraphics.create(iscript);
 
         this.units    = units;
         this.weapons  = weapons;
@@ -362,18 +372,22 @@ public final class GameData implements AutoCloseable, SnapshotContributor {
         this.iscriptOffsets = ScrIscriptOffsets.create(iscript);
         this.iscriptLibrary = new ScrIscriptImporter(iscript, this.iscriptOffsets).importLibrary();
         this.iscriptProgram = this.iscriptLibrary.getPrograms().get(ScrIscriptImporter.PROGRAM_ID);
-        this.imagesTbl      = imagesTbl;
-        this.grpCache       = new HashMap<>();
-        this.gameFiles      = new HashMap<>();
-        this.gameGrps       = new HashMap<>();
-        this.codeConstants  = new NativeCodeConstants();
+
+        this.imagesTbl = imagesTbl;
+        this.grpCache  = new HashMap<>();
+
+        this.gameFiles = new HashMap<>();
+        this.gameGrps  = new HashMap<>();
+
+        this.codeConstants = new NativeCodeConstants();
 
         this.codeConstants.loadExecutable(storage.getInstallRoot().resolve(EXECUTABLE_DIRECTORY).resolve(EXECUTABLE_FILE_NAME));
 
         this.imageDamageOverlayCounts = new int[ImagesDat.IMAGE_COUNT];
         this.imageDamageOverlayBase   = null;
-        this.imageOverlayResources    = new byte[ImagesDat.IMAGE_COUNT * OVERLAY_TABLE_COUNT][];
-        this.overlayResourceFiles     = new HashMap<>();
+
+        this.imageOverlayResources = new byte[ImagesDat.IMAGE_COUNT * OVERLAY_TABLE_COUNT][];
+        this.overlayResourceFiles  = new HashMap<>();
 
         Arrays.fill(this.imageDamageOverlayCounts, -1);
 
@@ -381,7 +395,8 @@ public final class GameData implements AutoCloseable, SnapshotContributor {
         this.soundPreloadLists       = new byte[1][][];
         this.unitFinderSearchCounter = new SearchCounter();
 
-        this.playerColorTables    = null;
+        this.playerColorTables = null;
+
         this.foliageDefinitions   = null;
         this.foliageAnimation     = null;
         this.foliageDistributions = new byte[TILESET_NAMES.length][];
@@ -399,12 +414,14 @@ public final class GameData implements AutoCloseable, SnapshotContributor {
     private GameData(@NotNull GameData base, @NotNull GameContent content) {
         GameData installedData = base.installed == null ? base : base.installed;
 
-        this.storage           = base.storage;
-        this.installed         = installedData;
+        this.storage   = base.storage;
+        this.installed = installedData;
+
         this.gameDefinition    = null;
         this.contentRegistered = false;
-        this.addedUnitTypes    = installedData.addedUnitTypes;
-        this.addedGraphics     = installedData.addedGraphics;
+
+        this.addedUnitTypes = installedData.addedUnitTypes;
+        this.addedGraphics  = installedData.addedGraphics;
 
         this.units    = ScrDatBindingUtils.bind(ScrDatKind.UNITS, content, installedData.units);
         this.weapons  = ScrDatBindingUtils.bind(ScrDatKind.WEAPONS, content, installedData.weapons);
@@ -446,17 +463,21 @@ public final class GameData implements AutoCloseable, SnapshotContributor {
         this.iscriptOffsets = base.iscriptOffsets;
         this.iscriptLibrary = base.iscriptLibrary;
         this.iscriptProgram = base.iscriptProgram;
-        this.imagesTbl      = base.imagesTbl;
-        this.grpCache       = base.grpCache;
-        this.gameFiles      = new HashMap<>();
-        this.gameGrps       = new HashMap<>();
-        this.codeConstants  = base.codeConstants;
+
+        this.imagesTbl = base.imagesTbl;
+        this.grpCache  = base.grpCache;
+
+        this.gameFiles = new HashMap<>();
+        this.gameGrps  = new HashMap<>();
+
+        this.codeConstants = base.codeConstants;
 
         // A game's own table for EUD writes, read through to the installed bytes until written.
         this.imageDamageOverlayCounts = new int[ImagesDat.IMAGE_COUNT];
         this.imageDamageOverlayBase   = base.imageDamageOverlayBase == null ? base : base.imageDamageOverlayBase;
-        this.imageOverlayResources    = base.imageOverlayResources;
-        this.overlayResourceFiles     = base.overlayResourceFiles;
+
+        this.imageOverlayResources = base.imageOverlayResources;
+        this.overlayResourceFiles  = base.overlayResourceFiles;
 
         Arrays.fill(this.imageDamageOverlayCounts, -1);
 
@@ -464,7 +485,8 @@ public final class GameData implements AutoCloseable, SnapshotContributor {
         this.soundPreloadLists       = base.soundPreloadLists;
         this.unitFinderSearchCounter = base.unitFinderSearchCounter;
 
-        this.playerColorTables    = null;
+        this.playerColorTables = null;
+
         this.foliageDefinitions   = null;
         this.foliageAnimation     = null;
         this.foliageDistributions = new byte[TILESET_NAMES.length][];

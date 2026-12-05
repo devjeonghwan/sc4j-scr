@@ -113,6 +113,7 @@ public final class ReplayRunScenario {
 
 
     private final @NotNull ReplayRuntime runtime;
+
     private final int hostTicksPerFrame;
     private final @Nullable IntConsumer beforeStep;
 
@@ -140,7 +141,8 @@ public final class ReplayRunScenario {
      * @param beforeStep        the hook called with the current frame before every step, or {@code null}
      */
     public ReplayRunScenario(@NotNull ReplayRuntime runtime, int hostTicksPerFrame, @Nullable IntConsumer beforeStep) {
-        this.runtime           = runtime;
+        this.runtime = runtime;
+
         this.hostTicksPerFrame = hostTicksPerFrame;
         this.beforeStep        = beforeStep;
 

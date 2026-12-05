@@ -37,6 +37,7 @@ public final class UnitCreationContext {
     private final boolean registryPresent;
     private final boolean foliageEnabled;
     private final boolean completionRefreshSuppressed;
+
     private final int localPlayer;
 
     /**
@@ -57,7 +58,8 @@ public final class UnitCreationContext {
         this.registryPresent             = registryPresent;
         this.foliageEnabled              = foliageEnabled;
         this.completionRefreshSuppressed = completionRefreshSuppressed;
-        this.localPlayer                 = localPlayer;
+
+        this.localPlayer = localPlayer;
     }
 
     /**

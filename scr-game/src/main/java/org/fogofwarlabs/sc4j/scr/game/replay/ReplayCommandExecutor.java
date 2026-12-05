@@ -91,6 +91,7 @@ public final class ReplayCommandExecutor implements ReplayCommandHandler {
     private final int replayFrames;
 
     private @Nullable PlaybackControl playbackControl;
+
     /**
      * The playback state retained by Pause and restored by Resume.
      */
@@ -137,7 +138,8 @@ public final class ReplayCommandExecutor implements ReplayCommandHandler {
 
         this.replayFrames = replayFrames;
 
-        this.playbackControl       = null;
+        this.playbackControl = null;
+
         this.playbackPausedAtPause = false;
         this.pauseNotices          = new ArrayList<>();
 

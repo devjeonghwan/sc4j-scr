@@ -63,6 +63,7 @@ public final class LoginScreen extends GlueScreen {
 
     private @Nullable ListBox list;
     private @NotNull List<CharacterFile> characters;
+
     private boolean newIdPending;
 
     private @Nullable ScrControl okButton;
@@ -78,8 +79,9 @@ public final class LoginScreen extends GlueScreen {
 
         this.next = next;
 
-        this.list         = null;
-        this.characters   = List.of();
+        this.list       = null;
+        this.characters = List.of();
+
         this.newIdPending = false;
 
         this.okButton     = null;

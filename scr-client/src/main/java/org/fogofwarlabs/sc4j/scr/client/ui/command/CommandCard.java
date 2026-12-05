@@ -127,6 +127,7 @@ public final class CommandCard {
 
     private final @NotNull ScrGameView view;
     private final @NotNull ButtonConditionEvaluator conditions;
+
     /**
      * Converted host button arrays cached by source array identity, for the host table's revision {@link #hostRevision}.
      */
@@ -140,6 +141,7 @@ public final class CommandCard {
     private final @Nullable ButtonDefinition @NotNull [] slotButtons;
     private final int @NotNull [] slotStates;
     private final int @NotNull [] slotDisabledStrings;
+
     /**
      * The icon each slot showed after the last refresh, {@code -1} for a hidden slot.
      */
@@ -166,17 +168,17 @@ public final class CommandCard {
     public CommandCard(@NotNull ScrGameView view) {
         this.view       = view;
         this.conditions = new ButtonConditionEvaluator(view);
-        this.hostSets   = new IdentityHashMap<>();
 
-        this.hostRevision = 0;
-
+        this.hostSets        = new IdentityHashMap<>();
+        this.hostRevision    = 0;
         this.trainButtonSets = new HashMap<>();
 
         this.slotButtons         = new ButtonDefinition[SLOT_COUNT];
         this.slotStates          = new int[SLOT_COUNT];
         this.slotDisabledStrings = new int[SLOT_COUNT];
-        this.shownIcons          = new int[SLOT_COUNT];
-        this.pressCancellations  = new int[SLOT_COUNT];
+
+        this.shownIcons         = new int[SLOT_COUNT];
+        this.pressCancellations = new int[SLOT_COUNT];
 
         this.interfaceSet      = ButtonSetTable.NO_SET;
         this.mixedSelectionSet = ButtonSetTable.NO_SET;

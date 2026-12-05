@@ -137,6 +137,7 @@ public final class GameMap implements SightGrid {
     private final int @Nullable [] tileFlags;
 
     private int @Nullable [] overlayTileIds;
+
     /**
      * The fixed {@link #MAXIMUM_DIMENSION} x {@link #MAXIMUM_DIMENSION} tile, graphics cache and flag arrays a saved game's reader filled, or
      * {@code null}: past the map's tiles the arrays keep the loaded bytes, which the next save writes again.
@@ -188,8 +189,9 @@ public final class GameMap implements SightGrid {
         this.tileFlags = tileFlags == null ? null : tileFlags.clone();
 
         this.overlayTileIds = null;
-        this.savedArrays    = null;
-        this.savedDecals    = null;
+
+        this.savedArrays = null;
+        this.savedDecals = null;
 
         this.terrainFlagsListener = null;
         this.tileListener         = null;

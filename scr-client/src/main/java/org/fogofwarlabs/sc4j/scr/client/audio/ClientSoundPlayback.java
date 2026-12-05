@@ -132,6 +132,7 @@ public final class ClientSoundPlayback implements AutoCloseable {
     private static final class ScrSoundCue implements SoundCue {
         private final int soundId;
         private final int unitType;
+
         private final int properties;
         private final int priority;
 
@@ -144,8 +145,9 @@ public final class ClientSoundPlayback implements AutoCloseable {
          * @param priority   the installed channel priority
          */
         private ScrSoundCue(int soundId, int unitType, int properties, int priority) {
-            this.soundId    = soundId;
-            this.unitType   = unitType;
+            this.soundId  = soundId;
+            this.unitType = unitType;
+
             this.properties = properties;
             this.priority   = priority;
         }
@@ -247,6 +249,7 @@ public final class ClientSoundPlayback implements AutoCloseable {
      * The installed sound files of the sound types.
      */
     private final @NotNull ScrSoundFiles files;
+
     private @Nullable FrameTiming phaseTiming;
 
     private final boolean @NotNull [] unavailable;
@@ -289,8 +292,9 @@ public final class ClientSoundPlayback implements AutoCloseable {
      * @param audio   the client audio, or {@code null} to play nothing (sound events are still observed)
      */
     public ClientSoundPlayback(@NotNull SoundDecoder decoder, @NotNull ScrSoundFiles files, @Nullable ClientAudio audio) {
-        this.decoder     = decoder;
-        this.files       = files;
+        this.decoder = decoder;
+        this.files   = files;
+
         this.phaseTiming = null;
 
         this.unavailable = new boolean[SfxdataDat.SOUND_COUNT];

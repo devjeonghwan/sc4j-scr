@@ -355,6 +355,7 @@ public final class IscriptRunner implements AnimationInterpreter {
     private final @NotNull ScrImageTarget target;
     private final @NotNull AnimationServices services;
     private final @NotNull DeterministicRandom random;
+
     private final int instructionLimit;
     private final @NotNull InstructionBudget unboundedBudget;
 
@@ -383,9 +384,10 @@ public final class IscriptRunner implements AnimationInterpreter {
         this.offsets = offsets;
         this.library = library;
 
-        this.target           = target;
-        this.services         = services;
-        this.random           = random;
+        this.target   = target;
+        this.services = services;
+        this.random   = random;
+
         this.instructionLimit = instructionLimit;
         this.unboundedBudget  = new InstructionBudget(Integer.MAX_VALUE);
 

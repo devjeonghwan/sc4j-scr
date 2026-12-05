@@ -251,10 +251,12 @@ final class HdFoliage {
     private final float @NotNull [] typeFloats;
     private final int @NotNull [] typeInts;
     private final int typeCount;
+
     private final float @NotNull [] chances;
     private final byte @NotNull [] bitSets;
     private final int bitSetBytes;
     private final int entryCount;
+
     private final @NotNull AnimFile animations;
 
     private int width;
@@ -277,14 +279,16 @@ final class HdFoliage {
     private HdFoliage(float @NotNull [] typeFloats, int @NotNull [] typeInts, int typeCount,
                       float @NotNull [] chances, byte @NotNull [] bitSets, int bitSetBytes,
                       @NotNull AnimFile animations) {
-        this.typeFloats  = typeFloats;
-        this.typeInts    = typeInts;
-        this.typeCount   = typeCount;
+        this.typeFloats = typeFloats;
+        this.typeInts   = typeInts;
+        this.typeCount  = typeCount;
+
         this.chances     = chances;
         this.bitSets     = bitSets;
         this.bitSetBytes = bitSetBytes;
         this.entryCount  = chances.length;
-        this.animations  = animations;
+
+        this.animations = animations;
 
         this.width  = 0;
         this.height = 0;

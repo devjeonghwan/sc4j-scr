@@ -877,20 +877,27 @@ public final class LanLobby {
 
 
         private final int tileset;
+
         private final int width;
         private final int height;
+
         private final byte @NotNull [] templateTypes;
         private final byte @NotNull [] templateRaces;
         private final byte @NotNull [] templateOwners;
+
         private final byte @NotNull [] forces;
         private final byte @NotNull [] settings;
+
         private final byte @NotNull [] lobbyData;
+
         private final @NotNull MeleeGameSetup.PlayerRecord @NotNull [] records;
+
         private final @NotNull String mapFileName;
         private final int mapFileSize;
         private final int mapChecksum;
 
         private byte @Nullable [] @NotNull [] forceNames;
+
         /**
          * The host's saved game identity of a lobby that loads a saved game, else {@code null}.
          */
@@ -928,21 +935,28 @@ public final class LanLobby {
                      byte @NotNull [] lobbyData,
                      @NotNull MeleeGameSetup.PlayerRecord @NotNull [] records,
                      @NotNull String mapFileName, int mapFileSize, int mapChecksum) {
-            this.tileset        = tileset;
-            this.width          = width;
-            this.height         = height;
+            this.tileset = tileset;
+
+            this.width  = width;
+            this.height = height;
+
             this.templateTypes  = templateTypes.clone();
             this.templateRaces  = templateRaces.clone();
             this.templateOwners = templateOwners.clone();
-            this.forces         = forces.clone();
-            this.settings       = settings.clone();
-            this.lobbyData      = lobbyData.clone();
-            this.records        = records.clone();
-            this.mapFileName    = mapFileName;
-            this.mapFileSize    = mapFileSize;
-            this.mapChecksum    = mapChecksum;
+
+            this.forces   = forces.clone();
+            this.settings = settings.clone();
+
+            this.lobbyData = lobbyData.clone();
+
+            this.records = records.clone();
+
+            this.mapFileName = mapFileName;
+            this.mapFileSize = mapFileSize;
+            this.mapChecksum = mapChecksum;
 
             this.forceNames = null;
+
             this.savedGame  = null;
             this.savedSlots = new byte[RECORDS];
             this.savedRaces = new byte[RECORDS];
@@ -980,6 +994,7 @@ public final class LanLobby {
                  base.mapFileName, base.mapFileSize, base.mapChecksum);
 
             this.forceNames = base.forceNames;
+
             this.savedGame  = savedGame;
             this.savedSlots = Arrays.copyOf(savedSlots, RECORDS);
             this.savedRaces = Arrays.copyOf(savedRaces, RECORDS);
@@ -1529,6 +1544,7 @@ public final class LanLobby {
 
     private final @NotNull ProviderSession session;
     private final @NotNull IntSupplier clock;
+
     private final boolean host;
     private final @NotNull String localName;
     private final byte @NotNull [] localBlock;
@@ -1542,12 +1558,14 @@ public final class LanLobby {
     private final @NotNull TurnExchange briefingTurns;
 
     private final @Nullable Setup setup;
+
     private final @NotNull MeleeGameSetup.PlayerRecord @NotNull [] records;
     /**
      * The slot of the record each player holds: rebuilt from the records after they changed ({@link PlayerSlots#update})
      * and removed for a player who left.
      */
     private final @NotNull PlayerSlots playerSlots;
+
     /**
      * The players' blocks of the joined-game command, by player index.
      */
@@ -1562,10 +1580,12 @@ public final class LanLobby {
      * {@link #VERSIONS_LEFT}.
      */
     private final int @NotNull [] playerVersionStates;
+
     private final byte @NotNull [] templateTypes;
     private byte @NotNull [] gameSettings;
     private final byte @NotNull [] lobbyData;
     private final @NotNull String @NotNull [] forceNames;
+
     /**
      * The players' map download percents, by player index.
      */
@@ -1606,6 +1626,7 @@ public final class LanLobby {
     private byte @Nullable [] colorCommand;
     private byte @Nullable [] lobbyDataCommand;
     private byte @Nullable [] joinCommand;
+
     /**
      * The host's request flags, by player index: set while a move request of the player is under way.
      */
@@ -1615,6 +1636,7 @@ public final class LanLobby {
      * the slot, clear once its slot change {@code 0x3e} executes.
      */
     private final boolean @NotNull [] pendingSlots;
+
     /**
      * A joiner's slot changes {@code 0x3e} of human players it does not know yet, by record index: each executes once its player is known,
      * unless another slot change of the record came first.
@@ -1623,18 +1645,23 @@ public final class LanLobby {
 
     private boolean started;
     private int lastCompletedStep;
+
     private boolean timedOut;
     private boolean left;
     private boolean hostLeft;
+
     /**
      * The game information's turns per second ({@code net_turn_rate}), {@code 0} when not given.
      */
     private int turnRate;
+
     private int state;
     private int refusal;
+
     private int countdown;
     private int seed;
     private @NotNull IntSupplier seedSource;
+
     /**
      * The per-slot bytes: the saved slot each slot's player plays.
      */
@@ -1648,6 +1675,7 @@ public final class LanLobby {
      * The host's saved lobby races by saved lobby slot: every player of the saved game takes its own.
      */
     private final byte @NotNull [] savedRaces;
+
     /**
      * Diagnostics: the lobby turns ended by an unknown command that were reported.
      */
@@ -1675,8 +1703,9 @@ public final class LanLobby {
     public LanLobby(@NotNull ProviderSession session, @NotNull IntSupplier clock,
                     @Nullable Setup setup,
                     @NotNull String name, byte @NotNull [] block) {
-        this.session    = session;
-        this.clock      = clock;
+        this.session = session;
+        this.clock   = clock;
+
         this.host       = setup != null;
         this.localName  = name;
         this.localBlock = Arrays.copyOf(block, PLAYER_BLOCK_SIZE);
@@ -1685,16 +1714,20 @@ public final class LanLobby {
         this.lobbyTurns    = new TurnExchange(this.turnTransport, this::takeLobbyTurn);
         this.briefingTurns = new TurnExchange(this.turnTransport, this::takeBriefingTurn);
 
-        this.setup               = setup;
-        this.records             = new MeleeGameSetup.PlayerRecord[RECORDS];
-        this.playerSlots         = new PlayerSlots();
+        this.setup = setup;
+
+        this.records     = new MeleeGameSetup.PlayerRecord[RECORDS];
+        this.playerSlots = new PlayerSlots();
+
         this.playerBlocks        = new byte[PlayerSlots.PLAYER_INDEXES][PLAYER_BLOCK_SIZE];
         this.playerVersions      = new int[PlayerSlots.PLAYER_INDEXES][PLAYER_VERSION_WORDS];
         this.playerVersionStates = new int[PlayerSlots.PLAYER_INDEXES];
-        this.templateTypes       = setup != null ? Arrays.copyOf(setup.templateTypes, RECORDS) : new byte[RECORDS];
-        this.gameSettings        = setup != null ? createGameSettings(setup) : new byte[0];
-        this.lobbyData           = setup != null ? Arrays.copyOf(setup.lobbyData, LOBBY_DATA_SIZE) : new byte[LOBBY_DATA_SIZE];
-        this.forceNames          = new String[]{"", "", "", ""};
+
+        this.templateTypes = setup != null ? Arrays.copyOf(setup.templateTypes, RECORDS) : new byte[RECORDS];
+        this.gameSettings  = setup != null ? createGameSettings(setup) : new byte[0];
+        this.lobbyData     = setup != null ? Arrays.copyOf(setup.lobbyData, LOBBY_DATA_SIZE) : new byte[LOBBY_DATA_SIZE];
+        this.forceNames    = new String[]{"", "", "", ""};
+
         this.downloadPercents    = new int[PlayerSlots.PLAYER_INDEXES];
         this.sentDownloadPercent = DOWNLOAD_UNKNOWN;
 
@@ -1734,25 +1767,32 @@ public final class LanLobby {
         this.colorCommand       = null;
         this.lobbyDataCommand   = null;
         this.joinCommand        = null;
-        this.pendingRequests    = new boolean[PlayerSlots.PLAYER_INDEXES];
-        this.pendingSlots       = new boolean[RECORDS];
+
+        this.pendingRequests = new boolean[PlayerSlots.PLAYER_INDEXES];
+        this.pendingSlots    = new boolean[RECORDS];
 
         this.deferredSlotCommands = new byte[RECORDS][];
 
-        this.started               = false;
-        this.lastCompletedStep     = 0;
-        this.timedOut              = false;
-        this.left                  = false;
-        this.hostLeft              = false;
-        this.turnRate              = 0;
-        this.state                 = setup != null ? STATE_LOBBY : STATE_JOINING;
-        this.refusal               = NO_REFUSAL;
-        this.countdown             = 0;
-        this.seed                  = 0;
-        this.seedSource            = () -> (int) (System.currentTimeMillis() / MILLISECONDS_PER_SECOND);
-        this.startBytes            = new byte[RECORDS];
-        this.savedGame             = setup == null ? null : setup.savedGame;
-        this.savedRaces            = setup == null ? new byte[RECORDS] : setup.savedRaces.clone();
+        this.started           = false;
+        this.lastCompletedStep = 0;
+
+        this.timedOut = false;
+        this.left     = false;
+        this.hostLeft = false;
+
+        this.turnRate = 0;
+
+        this.state   = setup != null ? STATE_LOBBY : STATE_JOINING;
+        this.refusal = NO_REFUSAL;
+
+        this.countdown  = 0;
+        this.seed       = 0;
+        this.seedSource = () -> (int) (System.currentTimeMillis() / MILLISECONDS_PER_SECOND);
+
+        this.startBytes = new byte[RECORDS];
+        this.savedGame  = setup == null ? null : setup.savedGame;
+        this.savedRaces = setup == null ? new byte[RECORDS] : setup.savedRaces.clone();
+
         this.unknownCommandReports = 0;
 
         Arrays.fill(this.startBytes, (byte) NO_SAVED_SLOT);

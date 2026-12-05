@@ -362,12 +362,14 @@ final class HdLighting implements AutoCloseable {
     private final @NotNull VertexBuffer tileVertexBuffer;
 
     private final @NotNull TextureBuffer lightTexture;
+
     private float @NotNull [] lights;
     private int lightCount;
     /**
      * The lights of each light tile in tile order ({@link #uploadLightTiles}), reused across frames.
      */
     private int @NotNull [] tileLightIndices;
+
     /**
      * The native memory of the light buffer and of the tile vertices, grown as needed.
      */
@@ -414,12 +416,14 @@ final class HdLighting implements AutoCloseable {
             this.tileVertexBuffer = device.createVertexBuffer(VertexLayout.of(VECTOR_COMPONENTS, VECTOR_COMPONENTS, VECTOR_COMPONENTS),
                                                               VertexBufferUsage.STREAM);
 
-            this.lightTexture     = device.createTextureBuffer(TextureFormat.RGBA32F);
+            this.lightTexture = device.createTextureBuffer(TextureFormat.RGBA32F);
+
             this.lights           = new float[INITIAL_LIGHT_CAPACITY * LIGHT_FLOATS];
             this.lightCount       = 0;
             this.tileLightIndices = new int[0];
-            this.lightTexels      = ByteBuffer.allocateDirect(0).order(ByteOrder.nativeOrder());
-            this.tileVertices     = ByteBuffer.allocateDirect(0).order(ByteOrder.nativeOrder()).asFloatBuffer();
+
+            this.lightTexels  = ByteBuffer.allocateDirect(0).order(ByteOrder.nativeOrder());
+            this.tileVertices = ByteBuffer.allocateDirect(0).order(ByteOrder.nativeOrder()).asFloatBuffer();
 
             this.debugView = 0;
 

@@ -71,6 +71,7 @@ public final class ScrContentImporter {
 
     private final @NotNull AnimationLibrary animations;
     private final @NotNull TblFile imageNames;
+
     private final @NotNull ScrAddedUnitTypes addedUnits;
     private final @NotNull ScrAddedGraphics addedGraphics;
 
@@ -119,8 +120,9 @@ public final class ScrContentImporter {
         this.techdata = techdata;
         this.sfxdata  = sfxdata;
 
-        this.animations    = animations;
-        this.imageNames    = imageNames;
+        this.animations = animations;
+        this.imageNames = imageNames;
+
         this.addedUnits    = addedUnits;
         this.addedGraphics = addedGraphics;
 

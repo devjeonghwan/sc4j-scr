@@ -62,8 +62,10 @@ public final class RuntimeRandomSampleDefinition extends SampleDefinition<Runtim
         private final byte @NotNull [] threadDataStorage;
 
         private boolean listingStale;
+
         private int chunkIndex;
         private int chunkPosition;
+
         private int @NotNull [] threadOrders;
         private long @NotNull [] environmentAddresses;
         private long @NotNull [] threadDataAddresses;
@@ -74,9 +76,11 @@ public final class RuntimeRandomSampleDefinition extends SampleDefinition<Runtim
             this.pointerStorage    = new byte[Long.BYTES];
             this.threadDataStorage = new byte[THREAD_DATA_BYTES];
 
-            this.listingStale         = true;
-            this.chunkIndex           = 0;
-            this.chunkPosition        = 0;
+            this.listingStale = true;
+
+            this.chunkIndex    = 0;
+            this.chunkPosition = 0;
+
             this.threadOrders         = new int[0];
             this.environmentAddresses = new long[0];
             this.threadDataAddresses  = new long[0];

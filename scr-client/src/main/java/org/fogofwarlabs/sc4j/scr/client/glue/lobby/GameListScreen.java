@@ -151,9 +151,11 @@ public final class GameListScreen extends GlueScreen {
 
     private @Nullable ListBox list;
     private long lastRefresh;
+
     private boolean joining;
 
     private @Nullable ScrControl okButton;
+
     private @Nullable ScrControl subtypeTitle;
     private @Nullable ScrControl nameValue;
     private @Nullable ScrControl typeValue;
@@ -174,9 +176,11 @@ public final class GameListScreen extends GlueScreen {
 
         this.list        = null;
         this.lastRefresh = INITIAL_REFRESH_TIME;
-        this.joining     = false;
 
-        this.okButton      = null;
+        this.joining = false;
+
+        this.okButton = null;
+
         this.subtypeTitle  = null;
         this.nameValue     = null;
         this.typeValue     = null;
@@ -209,7 +213,8 @@ public final class GameListScreen extends GlueScreen {
      */
     @Override
     protected void onOpen(@NotNull GlueContext glueContext) {
-        this.okButton      = this.bindControl(OK);
+        this.okButton = this.bindControl(OK);
+
         this.subtypeTitle  = this.bindControl(SUBTYPE_TITLE);
         this.nameValue     = this.bindControl(NAME);
         this.typeValue     = this.bindControl(TYPE);

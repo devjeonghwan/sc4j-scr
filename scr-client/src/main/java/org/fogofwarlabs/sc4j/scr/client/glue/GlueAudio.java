@@ -109,6 +109,7 @@ public final class GlueAudio implements AutoCloseable {
      * The glue sound channels, created by the first glue sound.
      */
     private @Nullable SoundChannels channels;
+
     private final @NotNull List<PlayingSound> sounds;
     /**
      * The open streams, closed with the glue audio.
@@ -128,8 +129,9 @@ public final class GlueAudio implements AutoCloseable {
 
         this.audio    = audio;
         this.channels = null;
-        this.sounds   = new ArrayList<>();
-        this.streams  = new ArrayList<>();
+
+        this.sounds  = new ArrayList<>();
+        this.streams = new ArrayList<>();
     }
 
     /**

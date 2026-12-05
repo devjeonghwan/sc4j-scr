@@ -126,22 +126,26 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
     public static final class ClickMarker {
         private final int mapX;
         private final int mapY;
+
         private final @Nullable Unit target;
         private final @Nullable SpriteEffect remembered;
         private final @NotNull MarkerKind kind;
+
         private final int order;
         private final int frame;
 
         private ClickMarker(int mapX, int mapY,
                             @Nullable Unit target, @Nullable SpriteEffect remembered, @NotNull MarkerKind kind,
                             int order, int frame) {
-            this.mapX       = mapX;
-            this.mapY       = mapY;
+            this.mapX = mapX;
+            this.mapY = mapY;
+
             this.target     = target;
             this.remembered = remembered;
             this.kind       = kind;
-            this.order      = order;
-            this.frame      = frame;
+
+            this.order = order;
+            this.frame = frame;
         }
 
         /**

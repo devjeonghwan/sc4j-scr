@@ -48,8 +48,10 @@ public final class SpriteSystem implements GameSystem, StateHashContributor, Sna
 
     private @Nullable SpriteImagePool imageStorage;
     private @Nullable SpriteImagePool imagePool;
+
     private @Nullable EntityAllocator<Sprite> spriteAllocator;
     private @Nullable SpritePool spritePool;
+
     private @Nullable EntityAllocator<SpriteEffect> spriteEffectAllocator;
     private @Nullable SpriteEffectPool spriteEffectPool;
 
@@ -66,10 +68,12 @@ public final class SpriteSystem implements GameSystem, StateHashContributor, Sna
     public SpriteSystem() {
         this.game = null;
 
-        this.imageStorage          = null;
-        this.imagePool             = null;
-        this.spriteAllocator       = null;
-        this.spritePool            = null;
+        this.imageStorage = null;
+        this.imagePool    = null;
+
+        this.spriteAllocator = null;
+        this.spritePool      = null;
+
         this.spriteEffectAllocator = null;
         this.spriteEffectPool      = null;
 

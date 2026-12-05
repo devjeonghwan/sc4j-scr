@@ -135,6 +135,7 @@ public final class GameProxySocket implements ProviderSession.Transport, AutoClo
     private final long key;
 
     private final @NotNull Map<InetSocketAddress, ProbeState> probes;
+
     private final @NotNull ByteBuffer receiveBuffer;
     private final @NotNull GameProxyProviderReceiver gate;
 
@@ -143,7 +144,8 @@ public final class GameProxySocket implements ProviderSession.Transport, AutoClo
         this.localPort = localPort;
         this.key       = key;
 
-        this.probes        = new HashMap<>();
+        this.probes = new HashMap<>();
+
         this.receiveBuffer = ByteBuffer.allocate(MAXIMUM_DATAGRAM);
         this.gate          = new GameProxyProviderReceiver(() -> key);
     }

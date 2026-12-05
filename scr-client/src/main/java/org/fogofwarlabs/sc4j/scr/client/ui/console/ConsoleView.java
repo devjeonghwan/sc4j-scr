@@ -794,18 +794,47 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
 
     private @Nullable InterfaceAssets assets;
     private @Nullable ConsoleLayout layout;
+    private @Nullable ConsoleLayout sdLayout;
+    private float layoutWidth;
+    private boolean layoutReplay;
+    private int layoutRace;
+
+    private @Nullable ConsoleLayout observerLayout;
+    private int observerWidth;
+
+    /**
+     * The trigger leaderboard ({@code statlb}); its layout loads on first use, and the game decides whether it exists.
+     */
+    private final @NotNull Leaderboard leaderboard;
     private @Nullable DialogLayout leaderboardLayout;
     private @Nullable Boolean leaderboardCreated;
+
+    /**
+     * The options' Portraits ({@code UnitPortraits}): {@code 2} animated, {@code 1} still, {@code 0} none.
+     */
+    private int portraitMode;
     private int @Nullable [] portraitNoiseColors;
     private @Nullable PortraitPlayer portraitPlayer;
+    /**
+     * Whether the last drawn frame showed a portrait (the portrait timers act only then).
+     */
+    private boolean portraitShown;
+
     /**
      * The clock a still portrait holds: the time its unit or portrait was first shown.
      */
     private long portraitStillClock;
     private @Nullable Object portraitStillUnit;
+    private int portraitStillPortrait;
+
+    private long transmissionEnd;
+    private boolean transmissionStart;
+    private int transmissionType;
+
     private @Nullable GluText controlText;
     private @Nullable GluText networkText;
     private @Nullable GluText gluText;
+
     private @Nullable ScrDialog visionPopup;
     /**
      * The list control of the open popup (the message history's), drawn by {@link #drawPopup}, or {@code null}.
@@ -814,13 +843,29 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     private @Nullable ScrDialog alliancePopup;
     private @Nullable ScrDialog messagingPopup;
     private @Nullable ComboBox messagingList;
+
+    private final @NotNull VisionDialog visionDialog;
+    private final @NotNull AllianceDialog allianceDialog;
+    private final @NotNull MessagingDialog messagingDialog;
+
+    private final @NotNull Map<ScrDialog, DialogLayout> popupLayouts;
+    private final @NotNull Map<String, DialogLayout> placedDialogs;
+
     /**
      * Whether the minimap shows Diplomacy and Message instead of the terrain button ({@link #setMultiplayerButtons}).
      */
     private boolean multiplayerButtons;
-    private @Nullable ConsoleLayout sdLayout;
-    private float layoutWidth;
+    /**
+     * Whether the game is a multiplayer game (byte, {@link #setMultiplayerGame}).
+     */
+    private boolean multiplayerGame;
+
     private int hdScale;
+    private @NotNull HdConsoleLayout.Variant hdVariant;
+    private @Nullable String skin;
+    private boolean originalAspectRatio;
+    private boolean windowed;
+
     private boolean showTimer;
     /**
      * The options' Display APM In Game in a live game ({@code apm_Showing}), the shown APM and its color code.
@@ -828,6 +873,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     private boolean showApm;
     private int apmValue;
     private int apmColorCode;
+
     private @Nullable String apmPlateKey;
     private boolean apmPlatePresent;
     /**
@@ -835,21 +881,31 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      */
     private @Nullable String timePlateKey;
     private boolean timePlatePresent;
+
     /**
      * The decoded console art of the laid out race and quality, whose alpha is the hit mask, or {@code null} while no art is loaded.
      */
     private @Nullable ConsoleArt consoleArt;
-    private boolean layoutReplay;
+    private @Nullable Texture consoleTexture;
+    private final @Nullable Texture @NotNull [] pieceTextures;
+
     private @Nullable ReplayPanel replayPanel;
+    private boolean pausedBlink;
+    private long pausedBlinkTime;
+
     private long replayFrame;
     private long replayEndFrame;
+    private int replayRecordedSpeed;
+    private int replaySpeedIndex;
+    private int replayMultiplier;
     private boolean replayPaused;
-    private @Nullable Texture consoleTexture;
+    private long replaySeekTarget;
 
     /**
      * The console placement of the game's plugins ({@link #setPlacement}), or {@code null} for the installed console.
      */
     private @Nullable ScrConsolePlacement placement;
+
     /**
      * The text box placed by the placement, the text box it was placed from, the interface width and the placement change count.
      */
@@ -857,12 +913,14 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     private @Nullable DialogLayout placedTextBoxBase;
     private float placedTextBoxWidth;
     private long placedTextBoxChange;
+
     /**
      * The layer that draws the console dialogs through the placement's mask, and what begins the drawing into the target again
      * ({@link #setTargetResumer}).
      */
     private final @NotNull ConsoleMaskLayer maskLayer;
     private @Nullable Runnable targetResumer;
+
     /**
      * The standard-definition console art drawn through the placement's mask, its race, its texture and the placement change count of its texels.
      */
@@ -871,6 +929,12 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     private @Nullable Texture maskedArtTexture;
     private long maskedArtChange;
 
+    private final @NotNull ResourceBar resourceBar;
+    /**
+     * The row layout of the resource counters and of the observer statistics rows.
+     */
+    private final @NotNull ResourceRowLayout resourceLayout;
+
     /**
      * The resource icons a plugin draws instead of the installed ones ({@link #setResourceIcons}), the palette of their textures and the textures
      * uploaded so far, one per frame.
@@ -878,6 +942,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     private @Nullable SpriteSheet resourceIcons;
     private final int @NotNull [] resourceIconPalette;
     private @Nullable Texture @NotNull [] resourceIconTextures;
+
     /**
      * The game view whose plugins give the pictures of the console art and the resource icons, and the textures of those pictures.
      */
@@ -892,104 +957,72 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     private @Nullable Texture minimapDotTexture;
     private int minimapCanvasWidth;
     private int minimapCanvasHeight;
-    /**
-     * Whether the game is a multiplayer game (byte, {@link #setMultiplayerGame}).
-     */
-    private boolean multiplayerGame;
+
     private int minimapWidth;
     private int minimapHeight;
+    private @Nullable MinimapImage minimapImage;
+    private @Nullable ScrGameView minimapState;
+
     private boolean minimapRefresh;
     /**
      * Whether the terrain texture missed an upload while the terrain was hidden.
      */
     private boolean minimapTerrainStale;
     private boolean minimapBlinked;
-    private @Nullable MinimapImage minimapImage;
-    private @Nullable ScrGameView minimapState;
-    private @Nullable ConsoleLayout observerLayout;
-    private int observerWidth;
-    private int minimapColorMode;
-    private @Nullable String skin;
-    private @Nullable DialogLayout chatLayout;
-    private @Nullable ConsoleDialog textBox;
-    private @Nullable MessageLines messageLines;
-    private @Nullable MessageAreaTexts messageArea;
-    private @NotNull ScrTextPresenter textPresenter;
-    private @NotNull Locale textTarget;
-    private boolean minimapBlinkPhase;
-    private long transmissionEnd;
-    private boolean transmissionStart;
-    private boolean originalAspectRatio;
-    private @Nullable ObserverProduction observerProduction;
-    /**
-     * Whether the side bar's tooltips are hidden ({@link #setSideBarTooltipsHidden}).
-     */
-    private boolean sideBarTooltipsHidden;
-    private boolean pausedBlink;
-    /**
-     * Whether the last drawn frame showed a portrait (the portrait timers act only then).
-     */
-    private boolean portraitShown;
-    /**
-     * The chat edit text whose caret timer is armed.
-     */
-    private @Nullable EditText chatEdit;
-    private long pausedBlinkTime;
-
-    private final @NotNull ResourceBar resourceBar;
-    /**
-     * The row layout of the resource counters and of the observer statistics rows.
-     */
-    private final @NotNull ResourceRowLayout resourceLayout;
-    /**
-     * The trigger leaderboard ({@code statlb}); its layout loads on first use, and the game decides whether it exists.
-     */
-    private final @NotNull Leaderboard leaderboard;
-    /**
-     * The options' Portraits ({@code UnitPortraits}): {@code 2} animated, {@code 1} still, {@code 0} none.
-     */
-    private int portraitMode;
-    private int portraitStillPortrait;
-    private final @NotNull Map<ScrDialog, DialogLayout> popupLayouts;
-    private final @NotNull Map<String, DialogLayout> placedDialogs;
-    private final @NotNull VisionDialog visionDialog;
-    private final @NotNull AllianceDialog allianceDialog;
-    private final @NotNull MessagingDialog messagingDialog;
-    private @NotNull HdConsoleLayout.Variant hdVariant;
-    private final @Nullable Texture @NotNull [] pieceTextures;
-    private int replayRecordedSpeed;
-    private int replaySpeedIndex;
-    private int replayMultiplier;
-    private long replaySeekTarget;
     /**
      * The turn count of the last refresh ({@link ScrGameView#getTurnCount()}), for the per-turn refresh of a multiplayer game.
      */
     private int minimapTurn;
+
+    private int minimapColorMode;
     private boolean minimapTerrain;
+
+    private final @NotNull RememberedBuildings rememberedBuildings;
+    private final @NotNull MinimapPings minimapPings;
+    private final @NotNull Map<Integer, int[]> minimapBlinks;
+    private boolean minimapBlinkPhase;
+
+    private @Nullable DialogLayout chatLayout;
+    private @NotNull String chatLayoutRace;
+    private @Nullable ConsoleDialog textBox;
     /**
      * The text-box dialog's label control of the open chat box's mode ({@link #setChatLabel}).
      */
     private int chatLabelControl;
+    /**
+     * The chat edit text whose caret timer is armed.
+     */
+    private @Nullable EditText chatEdit;
+
+    private @Nullable MessageLines messageLines;
+    private @Nullable MessageAreaTexts messageArea;
+    private @NotNull ScrTextPresenter textPresenter;
+    private @NotNull Locale textTarget;
+
+    private @Nullable ObserverProduction observerProduction;
     private final @NotNull ObserverStatistics observerStatistics;
     /**
      * The item lefts of each observer statistics row by {@code STATISTICS_*_ITEM} index, kept between the width and the drawing pass.
      */
     private final float @NotNull [] @NotNull [] statisticsItemLefts;
-    private final @NotNull RememberedBuildings rememberedBuildings;
-    private @NotNull String chatLayoutRace;
-    private final @NotNull MinimapPings minimapPings;
-    private final @NotNull Map<Integer, int[]> minimapBlinks;
-    private int transmissionType;
-    private float pointerX;
-    private float pointerY;
+
     /**
      * The replay side bar and the panes it shows ({@code ObserverPanel2}); a new console starts a new replay session.
      */
     private final @NotNull ReplaySideBar sideBar;
     /**
+     * Whether the side bar's tooltips are hidden ({@link #setSideBarTooltipsHidden}).
+     */
+    private boolean sideBarTooltipsHidden;
+    /**
      * The observer page's CSS scale of the last drawn frame ({@link ObserverConsoleUtils#getPageScale}).
      */
     private float observerPageScale;
+
+    private float pointerX;
+    private float pointerY;
+    private int hoveredSlot;
+    private @Nullable String tooltipHover;
 
     private final @NotNull ScrResourceProvider resources;
     private final @NotNull InterfaceRenderer renderer;
@@ -1008,12 +1041,13 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      */
     private final @NotNull LongSupplier sceneClock;
     private final @NotNull TilesetSource tilesetAssets;
+
     private @NotNull HotkeyProfile hotkeyProfile;
     private final @NotNull HotkeyPress hotkeyPress;
+
     private final @NotNull StatusPanel statusPanel;
     private final @NotNull Tooltip tooltip;
-    private boolean windowed;
-    private @Nullable String tooltipHover;
+
     /**
      * The one texture cache of the console (sheet frames, plain DDS, web images, portraits, dynamic images).
      */
@@ -1022,8 +1056,6 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      * The console's dialog painter: the dialog frame rules shared with the glue ({@link DialogPainter}).
      */
     private final @NotNull ConsoleDialogPainter painter;
-    private int layoutRace;
-    private int hoveredSlot;
 
     /**
      * Creates a {@link ConsoleView} instance.
@@ -1047,124 +1079,157 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
                        @NotNull LongSupplier sceneClock,
                        @NotNull SheetFrameRecords records,
                        @NotNull TilesetSource tilesets) {
-        this.assets              = null;
-        this.layout              = null;
-        this.leaderboardLayout   = null;
-        this.leaderboardCreated  = null;
+        this.assets       = null;
+        this.layout       = null;
+        this.sdLayout     = null;
+        this.layoutWidth  = 0.0f;
+        this.layoutReplay = false;
+        this.layoutRace   = -1;
+
+        this.observerLayout = null;
+        this.observerWidth  = 0;
+
+        this.leaderboard        = new Leaderboard();
+        this.leaderboardLayout  = null;
+        this.leaderboardCreated = null;
+
+        this.portraitMode        = PORTRAITS_ANIMATED;
         this.portraitNoiseColors = null;
         this.portraitPlayer      = null;
-        this.portraitStillClock  = 0L;
-        this.portraitStillUnit   = null;
-        this.controlText         = null;
-        this.networkText         = null;
-        this.gluText             = null;
-        this.visionPopup         = null;
-        this.popupList           = null;
-        this.alliancePopup       = null;
-        this.messagingPopup      = null;
-        this.messagingList       = null;
-        this.multiplayerButtons  = false;
-        this.sdLayout            = null;
-        this.layoutWidth         = 0.0f;
+        this.portraitShown       = false;
+
+        this.portraitStillClock    = 0L;
+        this.portraitStillUnit     = null;
+        this.portraitStillPortrait = -1;
+
+        this.transmissionEnd   = 0L;
+        this.transmissionStart = false;
+        this.transmissionType  = -1;
+
+        this.controlText = null;
+        this.networkText = null;
+        this.gluText     = null;
+
+        this.visionPopup    = null;
+        this.popupList      = null;
+        this.alliancePopup  = null;
+        this.messagingPopup = null;
+        this.messagingList  = null;
+
+        this.visionDialog    = new VisionDialog();
+        this.allianceDialog  = new AllianceDialog();
+        this.messagingDialog = new MessagingDialog();
+
+        this.popupLayouts  = new IdentityHashMap<>();
+        this.placedDialogs = new HashMap<>();
+
+        this.multiplayerButtons = false;
+        this.multiplayerGame    = false;
+
         this.hdScale             = 0;
-        this.showTimer           = false;
-        this.showApm             = false;
-        this.apmValue            = 0;
-        this.apmColorCode        = 0;
-        this.apmPlateKey         = null;
-        this.apmPlatePresent     = false;
-        this.timePlateKey        = null;
-        this.timePlatePresent    = false;
-        this.consoleArt          = null;
-        this.layoutReplay        = false;
-        this.replayPanel         = null;
+        this.hdVariant           = HdConsoleLayout.Variant.WIDE;
+        this.skin                = null;
+        this.originalAspectRatio = false;
+        this.windowed            = true;
+
+        this.showTimer    = false;
+        this.showApm      = false;
+        this.apmValue     = 0;
+        this.apmColorCode = 0;
+
+        this.apmPlateKey      = null;
+        this.apmPlatePresent  = false;
+        this.timePlateKey     = null;
+        this.timePlatePresent = false;
+
+        this.consoleArt     = null;
+        this.consoleTexture = null;
+        this.pieceTextures  = new Texture[ConsoleArt.PIECE_COUNT];
+
+        this.replayPanel     = null;
+        this.pausedBlink     = false;
+        this.pausedBlinkTime = 0L;
+
         this.replayFrame         = 0L;
         this.replayEndFrame      = 0L;
+        this.replayRecordedSpeed = DEFAULT_RECORDED_SPEED;
+        this.replaySpeedIndex    = DEFAULT_PLAYBACK_SPEED;
+        this.replayMultiplier    = 1;
         this.replayPaused        = false;
-        this.consoleTexture      = null;
+        this.replaySeekTarget    = -1;
 
-        this.placement           = null;
+        this.placement = null;
+
         this.placedTextBox       = null;
         this.placedTextBoxBase   = null;
         this.placedTextBoxWidth  = -1;
         this.placedTextBoxChange = -1;
-        this.maskLayer           = new ConsoleMaskLayer();
-        this.targetResumer       = null;
-        this.maskedArt           = null;
-        this.maskedArtRace       = -1;
-        this.maskedArtTexture    = null;
-        this.maskedArtChange     = -1;
+
+        this.maskLayer     = new ConsoleMaskLayer();
+        this.targetResumer = null;
+
+        this.maskedArt        = null;
+        this.maskedArtRace    = -1;
+        this.maskedArtTexture = null;
+        this.maskedArtChange  = -1;
+
+        this.resourceBar    = new ResourceBar();
+        this.resourceLayout = new ResourceRowLayout();
 
         this.resourceIcons        = null;
         this.resourceIconPalette  = new int[RESOURCE_ICON_COLORS];
         this.resourceIconTextures = new Texture[0];
-        this.pictureView          = null;
-        this.pictureTextures      = new PictureTextureCache();
+
+        this.pictureView     = null;
+        this.pictureTextures = new PictureTextureCache();
 
         this.minimapTerrainTexture = null;
         this.minimapFogTexture     = null;
         this.minimapDotTexture     = null;
         this.minimapCanvasWidth    = 0;
         this.minimapCanvasHeight   = 0;
-        this.multiplayerGame       = false;
-        this.minimapWidth          = 0;
-        this.minimapHeight         = 0;
-        this.minimapRefresh        = false;
-        this.minimapTerrainStale   = false;
-        this.minimapBlinked        = false;
-        this.minimapImage          = null;
-        this.minimapState          = null;
-        this.observerLayout        = null;
-        this.observerWidth         = 0;
-        this.minimapColorMode      = 0;
-        this.skin                  = null;
-        this.chatLayout            = null;
-        this.textBox               = null;
-        this.messageLines          = null;
-        this.messageArea           = null;
-        this.textPresenter         = ScrTextPresenter.UNCHANGED;
-        this.textTarget            = Locale.ROOT;
-        this.minimapBlinkPhase     = false;
-        this.transmissionEnd       = 0L;
-        this.transmissionStart     = false;
-        this.originalAspectRatio   = false;
-        this.observerProduction    = null;
-        this.sideBarTooltipsHidden = false;
-        this.pausedBlink           = false;
-        this.portraitShown         = false;
-        this.chatEdit              = null;
-        this.pausedBlinkTime       = 0L;
 
-        this.resourceBar           = new ResourceBar();
-        this.resourceLayout        = new ResourceRowLayout();
-        this.leaderboard           = new Leaderboard();
-        this.portraitMode          = PORTRAITS_ANIMATED;
-        this.portraitStillPortrait = -1;
-        this.popupLayouts          = new IdentityHashMap<>();
-        this.placedDialogs         = new HashMap<>();
-        this.visionDialog          = new VisionDialog();
-        this.allianceDialog        = new AllianceDialog();
-        this.messagingDialog       = new MessagingDialog();
-        this.hdVariant             = HdConsoleLayout.Variant.WIDE;
-        this.pieceTextures         = new Texture[ConsoleArt.PIECE_COUNT];
-        this.replayRecordedSpeed   = DEFAULT_RECORDED_SPEED;
-        this.replaySpeedIndex      = DEFAULT_PLAYBACK_SPEED;
-        this.replayMultiplier      = 1;
-        this.replaySeekTarget      = -1;
-        this.minimapTurn           = -1;
-        this.minimapTerrain        = true;
-        this.chatLabelControl      = CHAT_LABEL_CONTROL;
-        this.observerStatistics    = new ObserverStatistics();
-        this.statisticsItemLefts   = new float[PlayerTable.PLAYABLE_PLAYER_SLOTS][STATISTICS_ITEM_COUNT];
-        this.rememberedBuildings   = new RememberedBuildings();
-        this.chatLayoutRace        = "";
-        this.minimapPings          = new MinimapPings(MINIMAP_PING_SLOTS, MINIMAP_PING_FRAMES);
-        this.minimapBlinks         = new HashMap<>();
-        this.transmissionType      = -1;
-        this.pointerX              = -1;
-        this.pointerY              = -1;
+        this.minimapWidth  = 0;
+        this.minimapHeight = 0;
+        this.minimapImage  = null;
+        this.minimapState  = null;
+
+        this.minimapRefresh      = false;
+        this.minimapTerrainStale = false;
+        this.minimapBlinked      = false;
+        this.minimapTurn         = -1;
+
+        this.minimapColorMode = 0;
+        this.minimapTerrain   = true;
+
+        this.rememberedBuildings = new RememberedBuildings();
+        this.minimapPings        = new MinimapPings(MINIMAP_PING_SLOTS, MINIMAP_PING_FRAMES);
+        this.minimapBlinks       = new HashMap<>();
+        this.minimapBlinkPhase   = false;
+
+        this.chatLayout       = null;
+        this.chatLayoutRace   = "";
+        this.textBox          = null;
+        this.chatLabelControl = CHAT_LABEL_CONTROL;
+        this.chatEdit         = null;
+
+        this.messageLines  = null;
+        this.messageArea   = null;
+        this.textPresenter = ScrTextPresenter.UNCHANGED;
+        this.textTarget    = Locale.ROOT;
+
+        this.observerProduction  = null;
+        this.observerStatistics  = new ObserverStatistics();
+        this.statisticsItemLefts = new float[PlayerTable.PLAYABLE_PLAYER_SLOTS][STATISTICS_ITEM_COUNT];
+
         this.sideBar               = new ReplaySideBar();
+        this.sideBarTooltipsHidden = false;
         this.observerPageScale     = 1;
+
+        this.pointerX     = -1;
+        this.pointerY     = -1;
+        this.hoveredSlot  = -1;
+        this.tooltipHover = null;
 
         this.resources     = resources;
         this.renderer      = renderer;
@@ -1177,16 +1242,15 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         this.timers        = timers;
         this.sceneClock    = sceneClock;
         this.tilesetAssets = tilesets;
+
         this.hotkeyProfile = new HotkeyProfile(text, HotkeyProfile.DEVICE, Map.of());
         this.hotkeyPress   = new HotkeyPress();
-        this.statusPanel   = new StatusPanel(text);
-        this.tooltip       = new Tooltip(renderer);
-        this.windowed      = true;
-        this.tooltipHover  = null;
-        this.images        = new InterfaceImageCache(renderer);
-        this.painter       = new ConsoleDialogPainter(renderer, this.images, fonts, records);
-        this.layoutRace    = -1;
-        this.hoveredSlot   = -1;
+
+        this.statusPanel = new StatusPanel(text);
+        this.tooltip     = new Tooltip(renderer);
+
+        this.images  = new InterfaceImageCache(renderer);
+        this.painter = new ConsoleDialogPainter(renderer, this.images, fonts, records);
     }
 
     /**

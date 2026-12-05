@@ -258,6 +258,7 @@ public final class RoomListScreen extends GlueScreen {
     private final @NotNull LobbyChatLog chatLog;
     private final @NotNull WebRowList rows;
     private final @NotNull RoomFilter filter;
+
     private @NotNull List<GameTemplates.Template> templates;
 
     /**
@@ -269,6 +270,7 @@ public final class RoomListScreen extends GlueScreen {
     private long lastRefresh;
 
     private @Nullable ChannelChat chat;
+
     private @Nullable EditControl search;
     private @Nullable EditControl chatInput;
 
@@ -278,9 +280,10 @@ public final class RoomListScreen extends GlueScreen {
     public RoomListScreen() {
         super(DIALOG, SHARED_PALETTE_FOLDER, ChannelChatScreen.BACKGROUND);
 
-        this.chatLog   = LobbyChatLog.createChatPageLog(LobbyChatLog.Page.GLOBAL);
-        this.rows      = new WebRowList(ROW_HEIGHT);
-        this.filter    = new RoomFilter();
+        this.chatLog = LobbyChatLog.createChatPageLog(LobbyChatLog.Page.GLOBAL);
+        this.rows    = new WebRowList(ROW_HEIGHT);
+        this.filter  = new RoomFilter();
+
         this.templates = List.of();
 
         this.listed      = List.of();
@@ -288,7 +291,8 @@ public final class RoomListScreen extends GlueScreen {
         this.joining     = false;
         this.lastRefresh = INITIAL_REFRESH_TIME;
 
-        this.chat      = null;
+        this.chat = null;
+
         this.search    = null;
         this.chatInput = null;
     }

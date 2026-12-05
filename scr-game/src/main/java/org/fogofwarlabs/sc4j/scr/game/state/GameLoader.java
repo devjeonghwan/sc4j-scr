@@ -65,6 +65,7 @@ public final class GameLoader {
      */
     public static final class InitializationRequest {
         private final @NotNull InitializationRoute route;
+
         private final int sectionHeaderOffset;
         private final int recordOffset;
 
@@ -79,7 +80,8 @@ public final class GameLoader {
                                       int typeId, int owner,
                                       int horizontal, int vertical,
                                       int flags) {
-            this.route               = route;
+            this.route = route;
+
             this.sectionHeaderOffset = sectionHeaderOffset;
             this.recordOffset        = recordOffset;
 

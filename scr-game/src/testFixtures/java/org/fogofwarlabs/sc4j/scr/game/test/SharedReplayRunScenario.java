@@ -80,6 +80,7 @@ public final class SharedReplayRunScenario {
     }
 
     private final @NotNull GameData gameData;
+
     private final @NotNull GameSourceFile sourceFile;
     private final @NotNull ReplayFile replay;
     private final int lastFrame;
@@ -105,7 +106,8 @@ public final class SharedReplayRunScenario {
     SharedReplayRunScenario(@NotNull GameData gameData, @NotNull Path replay) throws IOException {
         byte[] contents = Files.readAllBytes(replay);
 
-        this.gameData   = gameData;
+        this.gameData = gameData;
+
         this.sourceFile = GameSourceFile.create(replay, contents);
         this.replay     = ReplayFile.parse(contents);
         this.lastFrame  = (int) Math.min(Integer.MAX_VALUE, this.replay.getHeader().getFrames());

@@ -107,11 +107,14 @@ public final class ScrHooks {
     private final @NotNull HookList<DisabledOrderHook> disabledOrderHooks;
     private final @NotNull HookList<OrderTimerHook> orderTimerHooks;
     private final @NotNull HookList<FollowTargetHook> followTargetHooks;
+
     private final @NotNull HookList<QueueSlotMovedHook> queueSlotMovedHooks;
     private final @NotNull HookList<QueueSlotClearedHook> queueSlotClearedHooks;
+
     private final @NotNull HookList<TransportLoadedHook> transportLoadedHooks;
     private final @NotNull HookList<BurrowedTimerHook> burrowedTimerHooks;
     private final @NotNull HookList<TransportCapacityHook> transportCapacityHooks;
+
     private final @NotNull UnitCollisionRules collisionRules;
 
     /**
@@ -129,17 +132,20 @@ public final class ScrHooks {
         this.terrainReleaseHooks    = game.getHooks(ScrHookPoints.TERRAIN_RELEASE);
         this.buildingDestroyedHooks = game.getHooks(ScrHookPoints.BUILDING_DESTROYED);
 
-        this.transportPickupHooks   = game.getHooks(ScrHookPoints.TRANSPORT_PICKUP);
-        this.disabledOrderHooks     = game.getHooks(ScrHookPoints.DISABLED_ORDER);
-        this.orderTimerHooks        = game.getHooks(ScrHookPoints.ORDER_TIMER);
-        this.followTargetHooks      = game.getHooks(OrderSystem.FOLLOW_TARGET);
-        this.queueSlotMovedHooks    = game.getHooks(ProductionSystem.QUEUE_SLOT_MOVED);
-        this.queueSlotClearedHooks  = game.getHooks(ProductionSystem.QUEUE_SLOT_CLEARED);
+        this.transportPickupHooks = game.getHooks(ScrHookPoints.TRANSPORT_PICKUP);
+        this.disabledOrderHooks   = game.getHooks(ScrHookPoints.DISABLED_ORDER);
+        this.orderTimerHooks      = game.getHooks(ScrHookPoints.ORDER_TIMER);
+        this.followTargetHooks    = game.getHooks(OrderSystem.FOLLOW_TARGET);
+
+        this.queueSlotMovedHooks   = game.getHooks(ProductionSystem.QUEUE_SLOT_MOVED);
+        this.queueSlotClearedHooks = game.getHooks(ProductionSystem.QUEUE_SLOT_CLEARED);
+
         this.transportLoadedHooks   = game.getHooks(TRANSPORT_LOADED);
         this.burrowedTimerHooks     = game.getHooks(BURROWED_TIMER);
         this.transportCapacityHooks = game.getHooks(TRANSPORT_CAPACITY);
-        this.collisionRules         = new UnitCollisionRules(game.getHooks(CollisionSystem.BLOCKING),
-                                                             game.getHooks(ScrHookPoints.PLACEMENT_EXEMPTION));
+
+        this.collisionRules = new UnitCollisionRules(game.getHooks(CollisionSystem.BLOCKING),
+                                                     game.getHooks(ScrHookPoints.PLACEMENT_EXEMPTION));
     }
 
     /**

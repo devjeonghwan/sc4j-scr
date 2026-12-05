@@ -168,12 +168,14 @@ final class LobbyChatLog {
     private static final class Line {
         private final @NotNull String prefix;
         private final @NotNull ShownChatText text;
+
         private final int prefixColor;
         private final int textColor;
 
         private Line(@NotNull String prefix, @NotNull ShownChatText text, int prefixColor, int textColor) {
-            this.prefix      = prefix;
-            this.text        = text;
+            this.prefix = prefix;
+            this.text   = text;
+
             this.prefixColor = prefixColor;
             this.textColor   = textColor;
         }
@@ -216,6 +218,7 @@ final class LobbyChatLog {
          */
         private final int start;
         private final @NotNull String text;
+
         private final float left;
         private final float top;
 
@@ -223,8 +226,9 @@ final class LobbyChatLog {
             this.line  = line;
             this.start = start;
             this.text  = text;
-            this.left  = left;
-            this.top   = top;
+
+            this.left = left;
+            this.top  = top;
         }
     }
 
@@ -445,6 +449,7 @@ final class LobbyChatLog {
 
     private final @NotNull List<Line> lines;
     private @Nullable WebScrollBar scroll;
+
     /**
      * The log the chat hands its entries to while this log listens ({@link #listen}), or {@code null}.
      */
@@ -484,8 +489,9 @@ final class LobbyChatLog {
         this.history = history;
         this.page    = page;
 
-        this.lines    = new ArrayList<>();
-        this.scroll   = null;
+        this.lines  = new ArrayList<>();
+        this.scroll = null;
+
         this.listener = null;
 
         this.selection = new LogSelectionModel();

@@ -100,6 +100,7 @@ public final class ConnectionScreen extends GlueScreen {
      * The provider row whose pane the pane panel holds, or {@link #NO_PANE}.
      */
     private int paneProvider;
+
     /**
      * The height of the heading line: the big glue font's line height, rounded up.
      */
@@ -119,7 +120,8 @@ public final class ConnectionScreen extends GlueScreen {
 
         this.providers    = null;
         this.paneProvider = NO_PANE;
-        this.headingLine  = 0;
+
+        this.headingLine = 0;
 
         this.okButton       = null;
         this.protocolTitle  = null;

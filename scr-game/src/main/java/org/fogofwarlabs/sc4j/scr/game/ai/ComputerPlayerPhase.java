@@ -397,10 +397,12 @@ public final class ComputerPlayerPhase implements ComputerUnitRecordPools {
 
     private final @Nullable ComputerPlayer @NotNull [] players;
     private final @NotNull ScrComputerController @NotNull [] controllers;
+
     private final @NotNull ComputerTown @NotNull [] towns;
     private final @Nullable ComputerTown @NotNull [] firstTowns;
     private final @NotNull ComputerUnitRecord @NotNull [] workerRecords;
     private final @NotNull ComputerUnitRecord @NotNull [] buildingRecords;
+
     private final @NotNull ComputerSaveMetadata saveMetadata;
 
     private int playerUpdateCountdown;
@@ -418,6 +420,7 @@ public final class ComputerPlayerPhase implements ComputerUnitRecordPools {
      * The elapsed trigger clock ticks of the running update, which the per-player update of a controller reads.
      */
     private int updateElapsedClockTicks;
+
     /**
      * Set while a released town's units move to another town, suppressing nested releases.
      */
@@ -478,14 +481,16 @@ public final class ComputerPlayerPhase implements ComputerUnitRecordPools {
         this.regionCount = regionCount;
         this.regions     = new ComputerRegions(game, regionCount);
 
-        this.players         = new ComputerPlayer[PlayerTable.PLAYABLE_PLAYER_SLOTS];
-        this.controllers     = new ScrComputerController[PlayerTable.PLAYABLE_PLAYER_SLOTS];
+        this.players     = new ComputerPlayer[PlayerTable.PLAYABLE_PLAYER_SLOTS];
+        this.controllers = new ScrComputerController[PlayerTable.PLAYABLE_PLAYER_SLOTS];
+
         this.towns           = new ComputerTown[TOWN_CAPACITY];
         this.firstTowns      = new ComputerTown[PlayerTable.PLAYABLE_PLAYER_SLOTS];
         this.workerRecords   = new ComputerUnitRecord[UNIT_RECORD_CAPACITY];
         this.buildingRecords = new ComputerUnitRecord[UNIT_RECORD_CAPACITY];
-        this.saveMetadata    = new ComputerSaveMetadata(this.towns.length, this.military.getMilitaryRecords().length,
-                                                        this.military.getGuardRecords().length, this.buildingRecords.length);
+
+        this.saveMetadata = new ComputerSaveMetadata(this.towns.length, this.military.getMilitaryRecords().length,
+                                                     this.military.getGuardRecords().length, this.buildingRecords.length);
 
         this.playerUpdateCountdown        = counters[COUNTER_PLAYER_UPDATE_COUNTDOWN];
         this.unitStatusRefreshCountdown   = counters[COUNTER_UNIT_STATUS_REFRESH_COUNTDOWN];
@@ -499,9 +504,10 @@ public final class ComputerPlayerPhase implements ComputerUnitRecordPools {
         this.hasComputerPlayers      = false;
         this.instructionLimit        = 0;
         this.updateElapsedClockTicks = 0;
-        this.mergingTown             = false;
-        this.interceptorAlertFrame   = -1;
-        this.spellSearchForced       = false;
+
+        this.mergingTown           = false;
+        this.interceptorAlertFrame = -1;
+        this.spellSearchForced     = false;
 
         this.lastError       = 0;
         this.failureGame     = null;
@@ -521,8 +527,6 @@ public final class ComputerPlayerPhase implements ComputerUnitRecordPools {
             this.towns[index].next     = index == TOWN_CAPACITY - 1 ? null : this.towns[index + 1];
         }
 
-        this.firstFreeTown = this.towns[0];
-
         for (int owner = 0; owner < PlayerTable.PLAYABLE_PLAYER_SLOTS; owner++) {
             this.controllers[owner] = new ScrComputerController(this, game.getEngineGame().getPlayer(owner));
         }
@@ -539,6 +543,7 @@ public final class ComputerPlayerPhase implements ComputerUnitRecordPools {
             this.buildingRecords[index].next     = index == UNIT_RECORD_CAPACITY - 1 ? null : this.buildingRecords[index + 1];
         }
 
+        this.firstFreeTown           = this.towns[0];
         this.firstFreeWorkerRecord   = this.workerRecords[0];
         this.firstFreeBuildingRecord = this.buildingRecords[0];
     }

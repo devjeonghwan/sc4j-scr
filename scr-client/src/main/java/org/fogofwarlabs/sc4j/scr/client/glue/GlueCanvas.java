@@ -357,6 +357,7 @@ public final class GlueCanvas implements AutoCloseable, Canvas, InterfaceTransfo
 
     private final @NotNull InterfaceFonts fonts;
     private final @NotNull InterfaceFonts gameFonts;
+
     private final @NotNull Map<String, Image> images;
     /**
      * The textures of the images, released when the asset set changes.
@@ -367,6 +368,7 @@ public final class GlueCanvas implements AutoCloseable, Canvas, InterfaceTransfo
      */
     private final @NotNull InterfaceImageCache dynamicTextures;
     private final @NotNull SheetFrameRecords frameRecords;
+
     private @Nullable GluePalette palette;
     private boolean gameFontsActive;
 
@@ -402,12 +404,14 @@ public final class GlueCanvas implements AutoCloseable, Canvas, InterfaceTransfo
         this.assets       = InterfaceAssets.load(resources, GLUE_TILESET);
         this.locale       = locale;
 
-        this.fonts           = fonts;
-        this.gameFonts       = gameFonts;
+        this.fonts     = fonts;
+        this.gameFonts = gameFonts;
+
         this.images          = new HashMap<>();
         this.textures        = new InterfaceImageCache(renderer);
         this.dynamicTextures = new InterfaceImageCache(renderer);
         this.frameRecords    = frameRecords;
+
         this.palette         = null;
         this.gameFontsActive = false;
 

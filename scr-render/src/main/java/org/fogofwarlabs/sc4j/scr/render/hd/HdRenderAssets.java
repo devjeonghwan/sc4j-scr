@@ -348,6 +348,7 @@ public final class HdRenderAssets {
 
     private final byte @NotNull [] groups;
     private final @NotNull DdsGrpFile megatiles;
+
     private final @NotNull DdsGrpFile creepEdges;
     private final int @NotNull [] creepOffsets;
 
@@ -370,6 +371,7 @@ public final class HdRenderAssets {
     private final @Nullable AnimLights skinLights;
 
     private final int @NotNull [] bunkerAttackOffsets;
+
     private final @NotNull String tilesetName;
 
     private HdRenderAssets(@NotNull ScrResourceProvider resources, @NotNull Quality quality,
@@ -384,8 +386,9 @@ public final class HdRenderAssets {
         this.resources = resources;
         this.quality   = quality;
 
-        this.groups       = groups;
-        this.megatiles    = megatiles;
+        this.groups    = groups;
+        this.megatiles = megatiles;
+
         this.creepEdges   = creepEdges;
         this.creepOffsets = creepOffsets;
 
@@ -405,7 +408,8 @@ public final class HdRenderAssets {
         this.skinLights = skinLights;
 
         this.bunkerAttackOffsets = bunkerAttackOffsets;
-        this.tilesetName         = tilesetName;
+
+        this.tilesetName = tilesetName;
     }
 
     /**

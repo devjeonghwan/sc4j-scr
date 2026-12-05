@@ -22,6 +22,7 @@ final class ViewerCommandScenario implements CameraCommands.Target, ReplayComman
     private static final int MAXIMUM_ZOOM_PERCENT = 400;
 
     final @NotNull List<String> actions;
+
     boolean live;
     boolean hidden;
     boolean session;
@@ -44,6 +45,7 @@ final class ViewerCommandScenario implements CameraCommands.Target, ReplayComman
      */
     ViewerCommandScenario() {
         this.actions = new ArrayList<>();
+
         this.live    = false;
         this.hidden  = false;
         this.session = true;

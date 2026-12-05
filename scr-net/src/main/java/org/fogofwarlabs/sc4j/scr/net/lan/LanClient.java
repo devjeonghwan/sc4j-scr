@@ -176,9 +176,11 @@ public final class LanClient implements AutoCloseable {
 
         private final @NotNull Path path;
         private final @NotNull ChkFile scenario;
+
         private final long fileSize;
         private final long crc;
         private final @NotNull String md5;
+
         private final @NotNull String name;
 
         /**
@@ -194,10 +196,12 @@ public final class LanClient implements AutoCloseable {
         public HostedMap(@NotNull Path path, @NotNull ChkFile scenario, long fileSize, long crc, @NotNull String md5, @NotNull String name) {
             this.path     = path;
             this.scenario = scenario;
+
             this.fileSize = fileSize;
             this.crc      = crc;
             this.md5      = md5;
-            this.name     = name;
+
+            this.name = name;
         }
 
         /**
@@ -371,10 +375,13 @@ public final class LanClient implements AutoCloseable {
     private @Nullable ProviderSession session;
     private @Nullable LanLobby lobby;
     private @Nullable LanGameAdvertisement advertisement;
+
     private LanDiscovery.@Nullable Game joinedGame;
     private boolean joinStarted;
+
     private @NotNull State state;
     private ProviderSession.@Nullable JoinState joinFailure;
+
     /**
      * The game flags a hosted game is created with ({@link #setGameFlags}).
      */
@@ -386,6 +393,7 @@ public final class LanClient implements AutoCloseable {
 
     private @Nullable Path mapPath;
     private final @NotNull MapFolders mapFolders;
+
     /**
      * The saved game the hosted or joined lobby loads, or {@code null} for a new game.
      */
@@ -406,6 +414,7 @@ public final class LanClient implements AutoCloseable {
     private @Nullable Thread networkThread;
     private volatile @Nullable LanTurnTransport transport;
     private volatile boolean networkRunning;
+
     private int packetsIn;
     private int packetsOut;
 
@@ -420,15 +429,19 @@ public final class LanClient implements AutoCloseable {
         this.session       = null;
         this.lobby         = null;
         this.advertisement = null;
-        this.joinedGame    = null;
-        this.joinStarted   = false;
-        this.state         = State.BROWSING;
-        this.joinFailure   = null;
-        this.gameFlags     = 0;
-        this.turnRate      = DEFAULT_TURN_RATE;
 
-        this.mapPath          = null;
-        this.mapFolders       = mapFolders;
+        this.joinedGame  = null;
+        this.joinStarted = false;
+
+        this.state       = State.BROWSING;
+        this.joinFailure = null;
+
+        this.gameFlags = 0;
+        this.turnRate  = DEFAULT_TURN_RATE;
+
+        this.mapPath    = null;
+        this.mapFolders = mapFolders;
+
         this.savedGame        = null;
         this.saveDirectory    = null;
         this.saveFormat       = new ScrSaveFormat(SaveGameKind.MULTIPLAYER);
@@ -437,8 +450,9 @@ public final class LanClient implements AutoCloseable {
         this.networkThread  = null;
         this.transport      = null;
         this.networkRunning = false;
-        this.packetsIn      = 0;
-        this.packetsOut     = 0;
+
+        this.packetsIn  = 0;
+        this.packetsOut = 0;
     }
 
     /**

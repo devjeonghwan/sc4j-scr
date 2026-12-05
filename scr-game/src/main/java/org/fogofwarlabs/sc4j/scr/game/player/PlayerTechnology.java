@@ -215,6 +215,7 @@ public final class PlayerTechnology implements ContextDwordTable, GameContextByt
      */
     private final @NotNull BooleanColumn techAvailable;
     private final @NotNull BooleanColumn techResearched;
+
     private final @NotNull IntColumn available;
     private final @NotNull IntColumn researched;
     private final @NotNull IntColumn legacyResearching;
@@ -233,9 +234,10 @@ public final class PlayerTechnology implements ContextDwordTable, GameContextByt
         this.expansion     = expansion;
         this.contextAccess = new ContextTableAccess(this, PlayerTechnology::hasContextOffset, context);
 
-        this.typeCount         = techs.getTypeCount();
-        this.techAvailable     = techs.getColumn(PlayerProperties.TECH_AVAILABLE);
-        this.techResearched    = techs.getColumn(PlayerProperties.TECH_RESEARCHED);
+        this.typeCount      = techs.getTypeCount();
+        this.techAvailable  = techs.getColumn(PlayerProperties.TECH_AVAILABLE);
+        this.techResearched = techs.getColumn(PlayerProperties.TECH_RESEARCHED);
+
         this.available         = techs.getColumn(PlayerProgressColumns.TECH_AVAILABLE);
         this.researched        = techs.getColumn(PlayerProgressColumns.TECH_RESEARCHED);
         this.legacyResearching = techs.getColumn(PlayerProgressColumns.LEGACY_RESEARCHING);

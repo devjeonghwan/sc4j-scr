@@ -514,15 +514,18 @@ public final class MinimapImage {
 
     private final int mapWidth;
     private final int mapHeight;
+
     private final int width;
     private final int height;
     private final int divisor;
     private final int zoom;
+
     private final int scale;
     private final int textureWidth;
     private final int textureHeight;
 
     private byte @Nullable [] rgba;
+
     private int @Nullable [] dotLayer;
     /**
      * The canvas rows this pass drew dots in ({@code dotTop > dotBottom}: none).
@@ -548,6 +551,7 @@ public final class MinimapImage {
      * Whether the terrain is drawn (Tab off clears it).
      */
     private boolean terrainShown;
+
     private int @Nullable [] baseTiles;
     private int @Nullable [] liveTiles;
     private @Nullable InterfaceAssets terrainAssets;
@@ -556,6 +560,7 @@ public final class MinimapImage {
     private @NotNull Map<Integer, int[]> blinks;
     private boolean blinkPhase;
     private int localPlayer;
+
     /**
      * The nearest palette colors of the own-unit and resource dots of the current pass.
      */
@@ -574,17 +579,20 @@ public final class MinimapImage {
      * @param scale     the renderer pixels per tile
      */
     private MinimapImage(int mapWidth, int mapHeight, int width, int height, int divisor, int zoom, int scale) {
-        this.mapWidth      = mapWidth;
-        this.mapHeight     = mapHeight;
-        this.width         = width;
-        this.height        = height;
-        this.divisor       = divisor;
-        this.zoom          = zoom;
+        this.mapWidth  = mapWidth;
+        this.mapHeight = mapHeight;
+
+        this.width   = width;
+        this.height  = height;
+        this.divisor = divisor;
+        this.zoom    = zoom;
+
         this.scale         = scale;
         this.textureWidth  = mapWidth * scale;
         this.textureHeight = mapHeight * scale;
 
-        this.rgba          = null;
+        this.rgba = null;
+
         this.dotLayer      = null;
         this.dotTop        = Integer.MAX_VALUE;
         this.dotBottom     = -1;
@@ -595,14 +603,16 @@ public final class MinimapImage {
         this.terrainChanged = false;
         this.fogLayer       = null;
         this.terrainShown   = false;
-        this.baseTiles      = null;
-        this.liveTiles      = null;
-        this.terrainAssets  = null;
 
-        this.colorMode     = PLAYER_COLOR_MODE;
-        this.blinks        = new HashMap<>();
-        this.blinkPhase    = false;
-        this.localPlayer   = 0;
+        this.baseTiles     = null;
+        this.liveTiles     = null;
+        this.terrainAssets = null;
+
+        this.colorMode   = PLAYER_COLOR_MODE;
+        this.blinks      = new HashMap<>();
+        this.blinkPhase  = false;
+        this.localPlayer = 0;
+
         this.ownUnitColor  = 0;
         this.resourceColor = 0;
     }

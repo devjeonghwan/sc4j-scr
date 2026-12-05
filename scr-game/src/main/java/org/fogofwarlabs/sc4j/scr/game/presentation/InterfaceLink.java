@@ -38,6 +38,7 @@ public final class InterfaceLink {
     private final @NotNull CommandErrorEvents commandErrorEvents;
     private final @NotNull NotificationEvents notificationEvents;
     private final @NotNull MessageLines messageLines;
+
     private final @NotNull StatTextOverrides statTextOverrides;
     private final @NotNull ScrButtonStates buttonStates;
 
@@ -86,8 +87,9 @@ public final class InterfaceLink {
         this.commandErrorEvents = new CommandErrorEvents();
         this.notificationEvents = new NotificationEvents();
         this.messageLines       = new MessageLines();
-        this.statTextOverrides  = new StatTextOverrides();
-        this.buttonStates       = new ScrButtonStates();
+
+        this.statTextOverrides = new StatTextOverrides();
+        this.buttonStates      = new ScrButtonStates();
 
         this.localKeyStates     = new LocalKeyStates();
         this.localInterface     = new LocalInterfaceState();

@@ -22,9 +22,11 @@ import org.jetbrains.annotations.Nullable;
 public final class PlacementPreview {
     private @Nullable PlacementResult result;
     private int type;
-    private int parentType;
+
     private boolean visible;
     private boolean psiFields;
+
+    private int parentType;
     private int parentPixelX;
     private int parentPixelY;
 
@@ -32,11 +34,13 @@ public final class PlacementPreview {
      * Creates a {@link PlacementPreview} instance.
      */
     public PlacementPreview() {
-        this.result       = null;
-        this.type         = -1;
+        this.result = null;
+        this.type   = -1;
+
+        this.visible   = false;
+        this.psiFields = false;
+
         this.parentType   = -1;
-        this.visible      = false;
-        this.psiFields    = false;
         this.parentPixelX = 0;
         this.parentPixelY = 0;
     }

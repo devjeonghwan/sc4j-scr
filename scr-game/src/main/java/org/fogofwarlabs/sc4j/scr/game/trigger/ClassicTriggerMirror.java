@@ -148,6 +148,7 @@ final class ClassicTriggerMirror {
      */
     private static final class NodeRegion implements ClassicRegion {
         private final int base;
+
         private final int player;
         private final int index;
         private final @NotNull ScrRunningTrigger trigger;
@@ -164,7 +165,8 @@ final class ClassicTriggerMirror {
          * @param trigger the running trigger whose record the node shows
          */
         NodeRegion(int base, int player, int index, @NotNull ScrRunningTrigger trigger) {
-            this.base    = base;
+            this.base = base;
+
             this.player  = player;
             this.index   = index;
             this.trigger = trigger;

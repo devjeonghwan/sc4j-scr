@@ -64,17 +64,20 @@ public final class RecordReader implements Closeable {
 
 
     private final @NotNull InputStream input;
+
     private final @NotNull Record record;
     private final @NotNull RecordQuality quality;
 
     private final @NotNull CRC32C checksum;
     private final byte @NotNull [] chunkHeader;
-
     private byte @NotNull [] payload;
+
     private long sequence;
+
     private boolean complete;
     private boolean faulted;
     private boolean closed;
+
     private @Nullable RecordSummary summary;
 
     /**
@@ -94,13 +97,15 @@ public final class RecordReader implements Closeable {
 
             this.checksum    = new CRC32C();
             this.chunkHeader = new byte[RecordFormatUtils.CHUNK_HEADER_BYTES];
+            this.payload     = new byte[INITIAL_BUFFER_BYTES];
 
-            this.payload  = new byte[INITIAL_BUFFER_BYTES];
             this.sequence = 0;
+
             this.complete = false;
             this.faulted  = false;
             this.closed   = false;
-            this.summary  = null;
+
+            this.summary = null;
         } catch (IOException | RuntimeException exception) {
             try {
                 input.close();

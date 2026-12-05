@@ -396,6 +396,7 @@ public final class ChkFile {
     private final @NotNull Map<String, ChkSection> sections;
     private final @NotNull List<String> sectionNames;
     private final @NotNull List<ChkSection> sectionEntries;
+
     private final byte @Nullable [] terrainData;
     private final @NotNull List<byte[]> terrainPayloads;
 
@@ -410,9 +411,10 @@ public final class ChkFile {
      */
     private ChkFile(@NotNull Map<String, ChkSection> sections, @NotNull List<String> sectionNames, @NotNull List<ChkSection> sectionEntries,
                     byte @Nullable [] terrainData, @NotNull List<byte[]> terrainPayloads) {
-        this.sections        = sections;
-        this.sectionNames    = sectionNames;
-        this.sectionEntries  = sectionEntries;
+        this.sections       = sections;
+        this.sectionNames   = sectionNames;
+        this.sectionEntries = sectionEntries;
+
         this.terrainData     = terrainData;
         this.terrainPayloads = terrainPayloads;
     }

@@ -86,12 +86,15 @@ public final class GameSetup {
     public static final class Builder {
         private final @Nullable GameData gameData;
         private final @NotNull GameMap map;
+
         private @Nullable ChkFile scenario;
         private @Nullable MpqArchive mapArchive;
         private @Nullable ReplayFile replay;
+
         private final int randomSeed;
         private @NotNull RuntimeRandom runtimeRandom;
         private int seed;
+
         private @Nullable WorldStart worldStart;
 
         private @Nullable GameSettings settings;
@@ -110,15 +113,18 @@ public final class GameSetup {
          * @param randomSeed the initial state of the game's random generator
          */
         public Builder(@Nullable GameData gameData, @NotNull GameMap map, int randomSeed) {
-            this.gameData      = gameData;
-            this.map           = map;
-            this.scenario      = null;
-            this.mapArchive    = null;
-            this.replay        = null;
+            this.gameData = gameData;
+            this.map      = map;
+
+            this.scenario   = null;
+            this.mapArchive = null;
+            this.replay     = null;
+
             this.randomSeed    = randomSeed;
             this.runtimeRandom = new RuntimeRandom(RuntimeRandom.DEFAULT_SEED);
             this.seed          = 0;
-            this.worldStart    = null;
+
+            this.worldStart = null;
 
             this.settings      = null;
             this.rulesVersion  = GameRulesVersion.newGame();
@@ -300,12 +306,15 @@ public final class GameSetup {
 
     private final @Nullable GameData gameData;
     private final @NotNull GameMap map;
+
     private final @Nullable ChkFile scenario;
     private final @Nullable MpqArchive mapArchive;
     private final @Nullable ReplayFile replay;
+
     private final int randomSeed;
     private final @NotNull RuntimeRandom runtimeRandom;
     private final int seed;
+
     private final @Nullable WorldStart worldStart;
 
     private final @Nullable GameSettings settings;
@@ -321,15 +330,18 @@ public final class GameSetup {
      * @param builder the established creation inputs
      */
     private GameSetup(@NotNull Builder builder) {
-        this.gameData      = builder.gameData;
-        this.map           = builder.map;
-        this.scenario      = builder.scenario;
-        this.mapArchive    = builder.mapArchive;
-        this.replay        = builder.replay;
+        this.gameData = builder.gameData;
+        this.map      = builder.map;
+
+        this.scenario   = builder.scenario;
+        this.mapArchive = builder.mapArchive;
+        this.replay     = builder.replay;
+
         this.randomSeed    = builder.randomSeed;
         this.runtimeRandom = builder.runtimeRandom;
         this.seed          = builder.seed;
-        this.worldStart    = builder.worldStart;
+
+        this.worldStart = builder.worldStart;
 
         this.settings      = builder.settings;
         this.rulesVersion  = builder.rulesVersion;

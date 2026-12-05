@@ -37,6 +37,7 @@ public final class ButtonDefinition {
 
     private final int enabledString;
     private final int disabledString;
+
     private final ScrAddedUnitType.@Nullable TrainButton addedButton;
     private final @Nullable String enabledText;
     private final @Nullable String disabledText;
@@ -123,9 +124,10 @@ public final class ButtonDefinition {
 
         this.enabledString  = enabledString;
         this.disabledString = disabledString;
-        this.addedButton    = addedButton;
-        this.enabledText    = enabledText;
-        this.disabledText   = disabledText;
+
+        this.addedButton  = addedButton;
+        this.enabledText  = enabledText;
+        this.disabledText = disabledText;
 
         this.tableIndex = tableIndex;
     }

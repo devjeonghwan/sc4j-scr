@@ -39,13 +39,17 @@ public final class GlueContext {
 
     private final @NotNull GlueCanvas canvas;
     private final @NotNull GlueAudio audio;
+
     private final @NotNull String locale;
     private final @NotNull GluText controlText;
     private final @NotNull GluText gluText;
     private final @NotNull GluText networkText;
     private final @NotNull CampaignMissionNames missionNames;
+
     private final @NotNull GlueNavigator navigator;
+
     private final @NotNull GlueFlicLayout flicLayout;
+
     private final @NotNull GlueFolders folders;
     private final @NotNull GlueSettings settings;
 
@@ -54,6 +58,7 @@ public final class GlueContext {
     private boolean expansion;
     private @Nullable Path lastMap;
     private boolean mapCompatibility;
+
     private @Nullable CharacterFile character;
 
     private boolean multiplayer;
@@ -91,24 +96,29 @@ public final class GlueContext {
                        @NotNull GlueSettings settings) {
         this.client = client;
 
-        this.canvas       = canvas;
-        this.audio        = audio;
+        this.canvas = canvas;
+        this.audio  = audio;
+
         this.locale       = locale;
         this.controlText  = controlText;
         this.gluText      = gluText;
         this.networkText  = networkText;
         this.missionNames = missionNames;
-        this.navigator    = navigator;
-        this.flicLayout   = flicLayout;
-        this.folders      = folders;
-        this.settings     = settings;
+
+        this.navigator = navigator;
+
+        this.flicLayout = flicLayout;
+
+        this.folders  = folders;
+        this.settings = settings;
 
         this.pointerInside = true;
 
         this.expansion        = false;
         this.lastMap          = null;
         this.mapCompatibility = false;
-        this.character        = null;
+
+        this.character = null;
 
         this.multiplayer        = false;
         this.beaconLinkSelected = false;

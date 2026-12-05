@@ -305,6 +305,7 @@ public final class ComputerSpells {
 
     private final @NotNull ComputerPlayerPhase phase;
     private final @NotNull Game game;
+
     private final @NotNull Unit caster;
     private final boolean forced;
 
@@ -317,8 +318,9 @@ public final class ComputerSpells {
     private int splashWeapon;
 
     private ComputerSpells(@NotNull ComputerPlayerPhase phase, @NotNull Game game, @NotNull Unit caster, boolean forced) {
-        this.phase  = phase;
-        this.game   = game;
+        this.phase = phase;
+        this.game  = game;
+
         this.caster = caster;
         this.forced = forced;
 

@@ -66,6 +66,7 @@ final class GlueState implements ClientState {
 
     private final @NotNull ClientOptions options;
     private final @NotNull GraphicsSelection selection;
+
     private final @NotNull GlueSettings settings;
     private @NotNull Predicate<SettingKey<?>> availability;
 
@@ -84,8 +85,9 @@ final class GlueState implements ClientState {
      * @param selection the client's graphics selection, which the options' HD graphics setting applies through
      */
     GlueState(@NotNull ClientOptions options, @NotNull GraphicsSelection selection) {
-        this.options      = options;
-        this.selection    = selection;
+        this.options   = options;
+        this.selection = selection;
+
         this.settings     = new GlueSettings(options.getOptionStore());
         this.availability = key -> true;
 

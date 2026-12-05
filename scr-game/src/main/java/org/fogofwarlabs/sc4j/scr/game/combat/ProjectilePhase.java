@@ -279,6 +279,7 @@ public final class ProjectilePhase {
          */
         private @Nullable Unit previousSource;
         private boolean previousClockwise;
+
         /**
          * The bullet whose image and order run now, the subject of the bullet script commands.
          */
@@ -338,7 +339,8 @@ public final class ProjectilePhase {
 
             this.previousSource    = null;
             this.previousClockwise = false;
-            this.currentBullet     = null;
+
+            this.currentBullet = null;
         }
 
         /**
@@ -598,7 +600,8 @@ public final class ProjectilePhase {
          * before restoring a saved game.
          */
         public void clear() {
-            this.currentBullet     = null;
+            this.currentBullet = null;
+
             this.previousClockwise = false;
             this.previousSource    = null;
 
@@ -764,7 +767,8 @@ public final class ProjectilePhase {
 
             this.previousSource    = ScrSnapshotUtils.readUnit(reader, units);
             this.previousClockwise = reader.readBoolean();
-            this.currentBullet     = null;
+
+            this.currentBullet = null;
 
             reader.readLength(capacity);
 

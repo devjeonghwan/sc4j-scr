@@ -23,9 +23,11 @@ import org.jetbrains.annotations.Nullable;
  */
 public final class OrderDecision extends SimulationDecision {
     private final @NotNull SimulationUnit unit;
+
     private final int requestedPositionX;
     private final int requestedPositionY;
     private final int targetUnitType;
+
     private final boolean queued;
     private final boolean inserted;
 
@@ -33,6 +35,7 @@ public final class OrderDecision extends SimulationDecision {
     private @Nullable Unit targetUnit;
     private int positionX;
     private int positionY;
+
     private boolean rejected;
 
     /**
@@ -57,18 +60,21 @@ public final class OrderDecision extends SimulationDecision {
                          int targetUnitType,
                          boolean queued,
                          boolean inserted) {
-        this.unit               = unit;
+        this.unit = unit;
+
         this.requestedPositionX = requestedPositionX;
         this.requestedPositionY = requestedPositionY;
         this.targetUnitType     = targetUnitType;
-        this.queued             = queued;
-        this.inserted           = inserted;
+
+        this.queued   = queued;
+        this.inserted = inserted;
 
         this.orderId    = orderId;
         this.targetUnit = targetUnit;
         this.positionX  = positionX;
         this.positionY  = positionY;
-        this.rejected   = false;
+
+        this.rejected = false;
     }
 
     /**

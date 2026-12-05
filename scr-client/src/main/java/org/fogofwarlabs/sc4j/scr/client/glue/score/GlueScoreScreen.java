@@ -126,10 +126,12 @@ public final class GlueScoreScreen extends GlueScreen {
 
     private final @NotNull ScoreScreen score;
     private final GlueResume.@NotNull ReplaySaver replaySaver;
+
     private final @NotNull Runnable closed;
     private final @NotNull Runnable replayWatcher;
 
     private final int @NotNull [] playerColors;
+
     private boolean tabSelected;
 
     private @Nullable ScrControl saveReplayButton;
@@ -150,13 +152,15 @@ public final class GlueScoreScreen extends GlueScreen {
                            @NotNull Runnable replayWatcher) {
         super(DIALOG, score.getPaletteFolder(), getPaletteBackground(score.getPaletteFolder()));
 
-        this.score         = score;
-        this.replaySaver   = replaySaver;
+        this.score       = score;
+        this.replaySaver = replaySaver;
+
         this.closed        = closed;
         this.replayWatcher = replayWatcher;
 
         this.playerColors = new int[MINIMAP_COLORS];
-        this.tabSelected  = false;
+
+        this.tabSelected = false;
 
         this.saveReplayButton = null;
         this.headers          = null;

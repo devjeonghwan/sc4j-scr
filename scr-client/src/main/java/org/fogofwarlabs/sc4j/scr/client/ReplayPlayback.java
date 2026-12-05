@@ -108,6 +108,7 @@ public final class ReplayPlayback {
      * The pacer of the game's replay player.
      */
     private @Nullable SimulationPacer pacer;
+
     /**
      * The owed time policy of the live frame schedule and its lag limit, or {@code null} before the first live pass.
      */
@@ -125,7 +126,8 @@ public final class ReplayPlayback {
     ReplayPlayback(int speedIndex) {
         this.speedIndex = Math.clamp(speedIndex, 0, SPEEDS.length - 1);
 
-        this.pacer        = null;
+        this.pacer = null;
+
         this.livePolicy   = null;
         this.liveLagLimit = 0;
 

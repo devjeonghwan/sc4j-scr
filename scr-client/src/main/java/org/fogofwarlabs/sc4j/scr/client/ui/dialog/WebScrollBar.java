@@ -72,6 +72,7 @@ public final class WebScrollBar extends ScrControl {
     private float top;
     private float height;
     private boolean shown;
+
     private int pressed;
     private float dragOffset;
 
@@ -85,10 +86,11 @@ public final class WebScrollBar extends ScrControl {
 
         this.model = new ViewScrollModel();
 
-        this.left       = 0;
-        this.top        = 0;
-        this.height     = 0;
-        this.shown      = false;
+        this.left   = 0;
+        this.top    = 0;
+        this.height = 0;
+        this.shown  = false;
+
         this.pressed    = NONE;
         this.dragOffset = 0;
     }

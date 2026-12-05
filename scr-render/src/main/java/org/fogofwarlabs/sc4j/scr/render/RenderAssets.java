@@ -382,8 +382,8 @@ public final class RenderAssets {
     private final int @NotNull [] drawFunctions;
     private final int @NotNull [] colorShifts;
     private final int @NotNull [] unitImages;
-    private final @Nullable SpriteSheet @NotNull [] imageSheets;
 
+    private final @Nullable SpriteSheet @NotNull [] imageSheets;
     /**
      * Decoded {@code mainSD} diffuse atlases by entry.
      */
@@ -425,9 +425,9 @@ public final class RenderAssets {
         this.drawFunctions = readImageValues(content, ImagesDat.DRAW_FUNCTION);
         this.colorShifts   = readImageValues(content, ImagesDat.COLOR_SHIFT);
         this.unitImages    = findUnitImages(content);
-        this.imageSheets   = new SpriteSheet[content.getTypes(VisualType.KIND).getCount()];
 
-        this.sdAtlases = new HashMap<>();
+        this.imageSheets = new SpriteSheet[content.getTypes(VisualType.KIND).getCount()];
+        this.sdAtlases   = new HashMap<>();
 
         this.sdAnimations   = null;
         this.imageRelations = null;

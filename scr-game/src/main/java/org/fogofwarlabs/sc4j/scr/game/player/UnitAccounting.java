@@ -210,6 +210,7 @@ public final class UnitAccounting {
          */
         private final @NotNull PlayerUnitCounts typeCounts;
         private final @NotNull PlayerUnitCounts completedTypeCounts;
+
         /**
          * The native indices of the type counters a location refill made nonzero since the last {@link #clear}; the first {@link #touchedCount} are
          * used.
@@ -258,8 +259,9 @@ public final class UnitAccounting {
 
             this.typeCounts          = PlayerUnitCounts.ofColumn(typeCountColumns.get(TYPE_COUNTS));
             this.completedTypeCounts = PlayerUnitCounts.ofColumn(typeCountColumns.get(COMPLETED_TYPE_COUNTS));
-            this.touchedIndices      = new int[PlayerUnitCounts.NATIVE_COUNT];
-            this.touchedCount        = 0;
+
+            this.touchedIndices = new int[PlayerUnitCounts.NATIVE_COUNT];
+            this.touchedCount   = 0;
 
             this.completedTypeCounts.setSuccessor(this.typeCounts);
 
@@ -582,6 +584,7 @@ public final class UnitAccounting {
 
     private final @NotNull PlayerUnitCounts typeCounts;
     private final @NotNull PlayerUnitCounts completedTypeCounts;
+
     private final @NotNull PlayerScores scores;
 
     private boolean supplyProvidedIgnored;
@@ -612,7 +615,8 @@ public final class UnitAccounting {
 
         this.typeCounts          = PlayerUnitCounts.ofUnitCounts(units);
         this.completedTypeCounts = PlayerUnitCounts.ofCompletedUnitCounts(units);
-        this.scores              = new PlayerScores(units);
+
+        this.scores = new PlayerScores(units);
 
         this.supplyProvidedIgnored = false;
 

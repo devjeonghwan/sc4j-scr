@@ -101,6 +101,7 @@ public final class LanTurnTransport implements LockstepTransport, WaitingTranspo
     private final @NotNull Runnable pump;
     private final @NotNull Object lock;
     private final @Nullable LanClient client;
+
     /**
      * The local participant's network id at the game start, which its own departure names.
      */
@@ -120,6 +121,7 @@ public final class LanTurnTransport implements LockstepTransport, WaitingTranspo
 
     private volatile long lastExchange;
     private int lastCompleted;
+
     /**
      * The session clock as a 64-bit time: the unsigned differences of its 32-bit ticks added up since the transport started.
      */
@@ -160,6 +162,7 @@ public final class LanTurnTransport implements LockstepTransport, WaitingTranspo
      * The departures reported by the receives since the last {@link #takeDepartures()}.
      */
     private final @NotNull List<@NotNull PeerDeparture> reportedDepartures;
+
     private final boolean @NotNull [] silent;
 
     /**
@@ -199,8 +202,9 @@ public final class LanTurnTransport implements LockstepTransport, WaitingTranspo
 
         this.lastExchange  = 0;
         this.lastCompleted = session.getTime();
-        this.time          = 0L;
-        this.lastTick      = this.lastCompleted;
+
+        this.time     = 0L;
+        this.lastTick = this.lastCompleted;
 
         this.countdown     = new WaitCountdown(WAIT_COUNTDOWN_SECONDS, WAIT_STEP_MILLISECONDS,
                                                WAIT_RESUME_MILLISECONDS, WAIT_RESUME_REDUCTION_SECONDS);
@@ -213,7 +217,8 @@ public final class LanTurnTransport implements LockstepTransport, WaitingTranspo
         this.localDeparture     = null;
         this.pendingDepartures  = new ArrayList<>();
         this.reportedDepartures = new ArrayList<>();
-        this.silent             = new boolean[LanLobby.PLAYER_ID_COUNT];
+
+        this.silent = new boolean[LanLobby.PLAYER_ID_COUNT];
 
         // The game's report counts the resend requests from its start, without the lobby's.
         synchronized (this.lock) {

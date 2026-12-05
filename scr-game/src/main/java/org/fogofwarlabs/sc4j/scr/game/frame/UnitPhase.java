@@ -103,6 +103,7 @@ public final class UnitPhase {
     public static final class Context {
         private int primaryRedistributionTimer;
         private int secondaryRedistributionTimer;
+
         private int interceptorStatusProcessed;
 
         private @Nullable Unit @Nullable [] lurkerHitSources;
@@ -120,7 +121,8 @@ public final class UnitPhase {
         public Context(int primaryRedistributionTimer, int secondaryRedistributionTimer) {
             this.primaryRedistributionTimer   = primaryRedistributionTimer;
             this.secondaryRedistributionTimer = secondaryRedistributionTimer;
-            this.interceptorStatusProcessed   = 0;
+
+            this.interceptorStatusProcessed = 0;
 
             this.lurkerHitSources     = null;
             this.lurkerHitTargets     = null;
@@ -250,7 +252,8 @@ public final class UnitPhase {
         public void readSnapshot(@NotNull StateSnapshotReader reader, @Nullable UnitPool unitPool) throws IOException {
             this.primaryRedistributionTimer   = reader.readInt();
             this.secondaryRedistributionTimer = reader.readInt();
-            this.interceptorStatusProcessed   = reader.readInt();
+
+            this.interceptorStatusProcessed = reader.readInt();
 
             if (reader.readBoolean()) {
                 Unit[] sources = new Unit[LURKER_HIT_WINDOWS * LURKER_HIT_WINDOW_SIZE];

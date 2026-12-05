@@ -117,6 +117,7 @@ final class GlueSwish {
 
         private int offsetX;
         private int offsetY;
+
         private int outStep;
         private @NotNull Motion motion;
 
@@ -126,6 +127,7 @@ final class GlueSwish {
 
             this.offsetX = 0;
             this.offsetY = 0;
+
             this.outStep = FIRST_OUT_STEP;
             this.motion  = Motion.ENTERING;
         }

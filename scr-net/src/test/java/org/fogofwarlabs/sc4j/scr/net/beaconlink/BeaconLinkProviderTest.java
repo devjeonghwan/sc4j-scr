@@ -133,6 +133,7 @@ final class BeaconLinkProviderTest {
     private static final class Player {
         private final @NotNull BeaconLinkClient session;
         private final @NotNull LanClient client;
+
         private final @NotNull List<@NotNull Integer> hashes;
 
         private @Nullable LiveGame live;
@@ -142,7 +143,8 @@ final class BeaconLinkProviderTest {
         private Player(@NotNull BeaconLinkClient session, @NotNull LanClient client) {
             this.session = session;
             this.client  = client;
-            this.hashes  = new ArrayList<>();
+
+            this.hashes = new ArrayList<>();
 
             this.live    = null;
             this.runtime = null;
@@ -225,12 +227,14 @@ final class BeaconLinkProviderTest {
     private static final class Driver {
         private final @NotNull ClientScenario link;
         private final @NotNull List<@NotNull Player> players;
+
         private final long realStart;
         private final long protocolStart;
 
         private Driver(@NotNull ClientScenario link, @NotNull List<@NotNull Player> players) {
-            this.link          = link;
-            this.players       = players;
+            this.link    = link;
+            this.players = players;
+
             this.realStart     = System.nanoTime();
             this.protocolStart = link.getClock().getEpochMillis();
         }

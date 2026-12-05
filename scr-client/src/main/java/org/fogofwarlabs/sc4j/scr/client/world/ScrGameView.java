@@ -336,6 +336,7 @@ public final class ScrGameView implements GameView {
     private final @NotNull List<org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit> unitList;
     private final @NotNull List<org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit> dyingUnits;
     private final @NotNull List<org.fogofwarlabs.sc4j.engine.entity.@NotNull Unit> dyingUnitList;
+
     private @Nullable ScrUnitView @NotNull [] unitViews;
     private @Nullable PlayerView @NotNull [] playerViews;
     /**
@@ -376,10 +377,11 @@ public final class ScrGameView implements GameView {
 
         this.localPlayer = NO_LOCAL_PLAYER;
 
-        this.units           = new ArrayList<>();
-        this.unitList        = Collections.unmodifiableList(this.units);
-        this.dyingUnits      = new ArrayList<>();
-        this.dyingUnitList   = Collections.unmodifiableList(this.dyingUnits);
+        this.units         = new ArrayList<>();
+        this.unitList      = Collections.unmodifiableList(this.units);
+        this.dyingUnits    = new ArrayList<>();
+        this.dyingUnitList = Collections.unmodifiableList(this.dyingUnits);
+
         this.unitViews       = new ScrUnitView[0];
         this.playerViews     = new PlayerView[0];
         this.terrainSnapshot = null;

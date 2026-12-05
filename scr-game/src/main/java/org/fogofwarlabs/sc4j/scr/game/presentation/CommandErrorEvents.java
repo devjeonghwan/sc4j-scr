@@ -137,8 +137,10 @@ public final class CommandErrorEvents {
      */
     public static final class Event {
         private final int player;
+
         private final int textId;
         private final @Nullable String textKey;
+
         private final @NotNull Sound sound;
         private final int race;
         private final int poolIndex;
@@ -167,9 +169,11 @@ public final class CommandErrorEvents {
          * @param poolIndex the source unit pool index, or {@code 0} for none
          */
         Event(int player, int textId, @Nullable String textKey, @NotNull Sound sound, int race, int poolIndex) {
-            this.player    = player;
-            this.textId    = textId;
-            this.textKey   = textKey;
+            this.player = player;
+
+            this.textId  = textId;
+            this.textKey = textKey;
+
             this.sound     = sound;
             this.race      = race;
             this.poolIndex = poolIndex;

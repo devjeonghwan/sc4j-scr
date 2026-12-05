@@ -20,6 +20,7 @@ public abstract class SampleDefinition<SampleValue extends Sample> {
     private final int id;
     private final @NotNull String name;
     private final @NotNull Class<SampleValue> sampleClass;
+
     private final int maximumPayloadBytes;
 
     /**
@@ -36,9 +37,10 @@ public abstract class SampleDefinition<SampleValue extends Sample> {
             throw Exceptions.newIllegalArgumentException("Invalid sample definition: {0}", name);
         }
 
-        this.id                  = id;
-        this.name                = name;
-        this.sampleClass         = sampleClass;
+        this.id          = id;
+        this.name        = name;
+        this.sampleClass = sampleClass;
+
         this.maximumPayloadBytes = maximumPayloadBytes;
     }
 

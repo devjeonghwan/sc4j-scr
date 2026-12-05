@@ -156,11 +156,13 @@ public final class TargetValidation {
     public static final class Outcome {
         private final int error;
         private final int race;
+
         private final boolean accepted;
 
         Outcome(int error, int race, boolean accepted) {
-            this.error    = error;
-            this.race     = race;
+            this.error = error;
+            this.race  = race;
+
             this.accepted = accepted;
         }
 
@@ -193,13 +195,15 @@ public final class TargetValidation {
         private final int error;
         private final @NotNull String sound;
         private final int race;
+
         private final boolean sent;
 
         Click(int error, @NotNull String sound, int race, boolean sent) {
             this.error = error;
             this.sound = sound;
             this.race  = race;
-            this.sent  = sent;
+
+            this.sent = sent;
         }
 
         /**

@@ -216,6 +216,7 @@ public final class UnitSelection implements SnapshotContributor {
 
     private int commandOwner;
     private int commandSlot;
+
     private @Nullable ProductionStatistics statistics;
 
     /**
@@ -243,7 +244,8 @@ public final class UnitSelection implements SnapshotContributor {
 
         this.commandOwner = NO_COMMAND;
         this.commandSlot  = NO_COMMAND;
-        this.statistics   = null;
+
+        this.statistics = null;
     }
 
     /**

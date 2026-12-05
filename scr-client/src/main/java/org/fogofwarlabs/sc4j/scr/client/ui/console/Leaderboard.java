@@ -122,12 +122,15 @@ public final class Leaderboard {
 
     private @NotNull Mode mode;
     private boolean allPlayersShown;
+
     private final int @NotNull [] rowPlayers;
     private final @NotNull String @NotNull [] values;
     private final @NotNull String @NotNull [] minerals;
     private final @NotNull String @NotNull [] gas;
+
     private @Nullable String label;
     private boolean mapLabel;
+
     private boolean due;
 
     /**
@@ -136,13 +139,16 @@ public final class Leaderboard {
     public Leaderboard() {
         this.mode            = Mode.NONE;
         this.allPlayersShown = true;
-        this.rowPlayers      = new int[ROWS];
-        this.values          = new String[ROWS];
-        this.minerals        = new String[ROWS];
-        this.gas             = new String[ROWS];
-        this.label           = null;
-        this.mapLabel        = false;
-        this.due             = false;
+
+        this.rowPlayers = new int[ROWS];
+        this.values     = new String[ROWS];
+        this.minerals   = new String[ROWS];
+        this.gas        = new String[ROWS];
+
+        this.label    = null;
+        this.mapLabel = false;
+
+        this.due = false;
 
         Arrays.fill(this.rowPlayers, NO_PLAYER);
         Arrays.fill(this.values, "");

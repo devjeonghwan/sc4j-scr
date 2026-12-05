@@ -273,6 +273,7 @@ final class DecodedRecordCache {
 
     private final @NotNull Map<ClassicRegion, OffsetTable> byRegion;
     private int size;
+
     /**
      * The region of the last lookup and its table, tried before {@link #byRegion}.
      */
@@ -283,6 +284,7 @@ final class DecodedRecordCache {
      * The bytes read from a region for a check against the last decode.
      */
     private final byte @NotNull [] readBytes;
+
     /**
      * The conditions, actions and owner selectors that {@link #markChanges} found changed.
      */
@@ -295,12 +297,14 @@ final class DecodedRecordCache {
      */
     DecodedRecordCache() {
         // Regions compare by identity; the insertion order keeps a saved game's order of the tables.
-        this.byRegion    = new LinkedHashMap<>();
-        this.size        = 0;
+        this.byRegion = new LinkedHashMap<>();
+        this.size     = 0;
+
         this.lastRegion  = null;
         this.lastRecords = null;
 
-        this.readBytes         = new byte[TriggerRecordCodec.RECORD_SIZE];
+        this.readBytes = new byte[TriggerRecordCodec.RECORD_SIZE];
+
         this.changedConditions = 0;
         this.changedActions    = 0;
         this.changedOwners     = false;

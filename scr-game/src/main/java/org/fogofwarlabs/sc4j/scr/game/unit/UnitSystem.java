@@ -71,6 +71,7 @@ public final class UnitSystem implements GameSystem, StateHashContributor, Snaps
      * The unit pool over the engine unit pool of the game, before its native capacity may be established; {@code null} outside an engine game.
      */
     private @Nullable UnitPool slotPool;
+
     private @Nullable UnitSpatialIndex unitSpatialIndex;
     /**
      * The unit finder search counter of the host process ({@link SearchCounter}): the one of the installed data the
@@ -79,6 +80,7 @@ public final class UnitSystem implements GameSystem, StateHashContributor, Snaps
     private @NotNull SearchCounter unitFinderSearchCounter;
 
     private @Nullable UnitCreationContext unitCreationContext;
+
     /**
      * The players of the game by slot index ({@link #setPlayers}), which the pool resolves the engine owners from.
      */
@@ -90,13 +92,15 @@ public final class UnitSystem implements GameSystem, StateHashContributor, Snaps
      * @param unitFinderSearchCounter the unit finder search counter of the host process
      */
     public UnitSystem(@NotNull SearchCounter unitFinderSearchCounter) {
-        this.unitPool                = null;
-        this.slotPool                = null;
+        this.unitPool = null;
+        this.slotPool = null;
+
         this.unitSpatialIndex        = null;
         this.unitFinderSearchCounter = unitFinderSearchCounter;
 
         this.unitCreationContext = null;
-        this.players             = new Player[0];
+
+        this.players = new Player[0];
     }
 
     /**

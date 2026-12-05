@@ -37,8 +37,10 @@ public final class ChatHistory {
     private static final class Entry {
         private final @NotNull String prefix;
         private final @NotNull ShownChatText text;
+
         private final int code;
         private final int color;
+
         private final int index;
 
         private @NotNull String wrappedText;
@@ -46,9 +48,11 @@ public final class ChatHistory {
         private Entry(@NotNull String prefix, @NotNull ShownChatText text, int code, int color, int index) {
             this.prefix = prefix;
             this.text   = text;
-            this.code   = code;
-            this.color  = color;
-            this.index  = index;
+
+            this.code  = code;
+            this.color = color;
+
+            this.index = index;
 
             this.wrappedText = text.getText();
         }

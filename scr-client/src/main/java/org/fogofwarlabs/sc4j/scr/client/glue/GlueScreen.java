@@ -260,8 +260,10 @@ public abstract class GlueScreen {
     private @Nullable GluePalette palette;
     private final @NotNull List<GlueFlicButton> flicButtons;
     private @Nullable ScrDialog runtime;
+
     private final @NotNull List<ListBox> lists;
     private final @NotNull List<Slider> sliders;
+
     private @Nullable ListBox focusedList;
     private @Nullable ComboBox openComboBox;
 
@@ -282,6 +284,7 @@ public abstract class GlueScreen {
      * The modifier mask ({@link KeyModifier#getMask()} bits) of the last key or button press handled ({@link #handleInput}).
      */
     private int modifiers;
+
     /**
      * The tooltip the controls ask for while they draw ({@link #getTooltip}).
      */
@@ -298,6 +301,7 @@ public abstract class GlueScreen {
      */
     private final @NotNull List<Integer> pendingHeldPanels;
     private @Nullable Consumer<GlueAudio.Sound> swishSounds;
+
     private @Nullable Runnable afterLeave;
     /**
      * What runs once a panel's slide out ends.
@@ -320,13 +324,15 @@ public abstract class GlueScreen {
         this.paletteFolder  = paletteFolder;
         this.backgroundPath = backgroundPath;
 
-        this.context      = null;
-        this.dialog       = null;
-        this.palette      = null;
-        this.flicButtons  = new ArrayList<>();
-        this.runtime      = null;
-        this.lists        = new ArrayList<>();
-        this.sliders      = new ArrayList<>();
+        this.context     = null;
+        this.dialog      = null;
+        this.palette     = null;
+        this.flicButtons = new ArrayList<>();
+        this.runtime     = null;
+
+        this.lists   = new ArrayList<>();
+        this.sliders = new ArrayList<>();
+
         this.focusedList  = null;
         this.openComboBox = null;
 
@@ -338,16 +344,18 @@ public abstract class GlueScreen {
         this.pointerY    = 0;
         this.doublePress = false;
         this.modifiers   = 0;
-        this.tooltip     = new GlueTooltip();
+
+        this.tooltip = new GlueTooltip();
 
         this.popup = null;
         this.owner = null;
 
-        this.swish                = new GlueSwish();
-        this.pendingSwish         = null;
-        this.pendingSwishDelay    = 0;
-        this.pendingHeldPanels    = new ArrayList<>();
-        this.swishSounds          = null;
+        this.swish             = new GlueSwish();
+        this.pendingSwish      = null;
+        this.pendingSwishDelay = 0;
+        this.pendingHeldPanels = new ArrayList<>();
+        this.swishSounds       = null;
+
         this.afterLeave           = null;
         this.afterPanelOut        = null;
         this.afterPanelOutControl = 0;

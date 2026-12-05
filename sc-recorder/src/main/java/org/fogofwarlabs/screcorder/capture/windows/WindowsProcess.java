@@ -190,18 +190,22 @@ public final class WindowsProcess implements RecordingTarget, Closeable {
     private final long processId;
 
     private final @NotNull Arena arena;
+
     private final @NotNull MethodHandle readProcessMemory;
     private final @NotNull MethodHandle closeHandle;
     private final @NotNull MethodHandle queryInformationProcess;
     private final @NotNull MethodHandle getExitCodeProcess;
+
     private final @NotNull MemorySegment exitStatus;
     private final @NotNull MemorySegment callState;
     private final long errorOffset;
+
     private final @NotNull MemorySegment transferred;
     private @NotNull MemorySegment transferBuffer;
     private final byte @NotNull [] scalarBuffer;
 
     private long bytesRead;
+
     private boolean closed;
     private final @NotNull MemorySegment process;
 
@@ -235,18 +239,21 @@ public final class WindowsProcess implements RecordingTarget, Closeable {
                                                                  FunctionDescriptor.of(ValueLayout.JAVA_INT,
                                                                                        ValueLayout.ADDRESS, ValueLayout.ADDRESS),
                                                                  Linker.Option.captureCallState("GetLastError"));
-            this.exitStatus              = this.arena.allocate(ValueLayout.JAVA_INT);
-            this.callState               = this.arena.allocate(Linker.Option.captureStateLayout());
-            this.errorOffset             = Linker.Option.captureStateLayout().byteOffset(MemoryLayout.PathElement.groupElement("GetLastError"));
-            this.transferred             = this.arena.allocate(ValueLayout.JAVA_LONG);
-            this.transferBuffer          = this.arena.allocate(INITIAL_BUFFER_SIZE);
-            this.scalarBuffer            = new byte[Long.BYTES];
+
+            this.exitStatus  = this.arena.allocate(ValueLayout.JAVA_INT);
+            this.callState   = this.arena.allocate(Linker.Option.captureStateLayout());
+            this.errorOffset = Linker.Option.captureStateLayout().byteOffset(MemoryLayout.PathElement.groupElement("GetLastError"));
+
+            this.transferred    = this.arena.allocate(ValueLayout.JAVA_LONG);
+            this.transferBuffer = this.arena.allocate(INITIAL_BUFFER_SIZE);
+            this.scalarBuffer   = new byte[Long.BYTES];
 
             this.bytesRead = 0;
-            this.closed    = false;
-            this.process   = (MemorySegment) openProcess.invokeExact(this.callState,
-                                                                     PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_VM_READ, 0,
-                                                                     Math.toIntExact(processId));
+
+            this.closed  = false;
+            this.process = (MemorySegment) openProcess.invokeExact(this.callState,
+                                                                   PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_VM_READ, 0,
+                                                                   Math.toIntExact(processId));
 
             if (this.process.address() == 0) {
                 int error = this.callState.get(ValueLayout.JAVA_INT, this.errorOffset);

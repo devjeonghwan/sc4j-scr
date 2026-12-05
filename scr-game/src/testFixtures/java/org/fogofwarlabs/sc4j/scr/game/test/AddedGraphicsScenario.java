@@ -540,6 +540,7 @@ public final class AddedGraphicsScenario {
 
 
     private final @NotNull GameData gameData;
+
     private final @NotNull ScrModFiles files;
     private final @NotNull AtomicInteger fileReads;
 
@@ -550,7 +551,8 @@ public final class AddedGraphicsScenario {
 
     private AddedGraphicsScenario(@NotNull GameData gameData, @NotNull ScrModFiles files, @NotNull AtomicInteger fileReads,
                                   int imageId, int shadowImageId, int spriteId, int unitTypeId) {
-        this.gameData  = gameData;
+        this.gameData = gameData;
+
         this.files     = files;
         this.fileReads = fileReads;
 

@@ -110,6 +110,7 @@ public final class PortraitPlayer {
 
     private final @NotNull Map<String, CompletableFuture<Loaded>> clips;
     private final @NotNull ExecutorService loader;
+
     private final @NotNull PortraitGenerator generator;
     private final @NotNull PortraitStatic noise;
 
@@ -120,11 +121,13 @@ public final class PortraitPlayer {
 
     private @Nullable Object shownUnit;
     private int shownPortrait;
+
     private int portrait;
     private @Nullable CompletableFuture<Loaded> pending;
     private @Nullable VideoClip clip;
     private @Nullable String clipPath;
     private long clipStart;
+
     private @Nullable VideoClip lastClip;
     private int lastIndex;
 
@@ -145,14 +148,15 @@ public final class PortraitPlayer {
         this.paths     = tables.getPaths();
         this.decoder   = decoder;
 
-        this.clips     = new HashMap<>();
-        this.loader    = Executors.newSingleThreadExecutor(task -> {
+        this.clips  = new HashMap<>();
+        this.loader = Executors.newSingleThreadExecutor(task -> {
             Thread thread = new Thread(task, LOADER_THREAD_NAME);
 
             thread.setDaemon(true);
 
             return thread;
         });
+
         this.generator = new PortraitGenerator();
         this.noise     = new PortraitStatic(this.generator);
 
@@ -163,13 +167,15 @@ public final class PortraitPlayer {
 
         this.shownUnit     = null;
         this.shownPortrait = -1;
-        this.portrait      = -1;
-        this.pending       = null;
-        this.clip          = null;
-        this.clipPath      = null;
-        this.clipStart     = 0;
-        this.lastClip      = null;
-        this.lastIndex     = -1;
+
+        this.portrait  = -1;
+        this.pending   = null;
+        this.clip      = null;
+        this.clipPath  = null;
+        this.clipStart = 0;
+
+        this.lastClip  = null;
+        this.lastIndex = -1;
 
         this.talking      = false;
         this.talkEnd      = 0;

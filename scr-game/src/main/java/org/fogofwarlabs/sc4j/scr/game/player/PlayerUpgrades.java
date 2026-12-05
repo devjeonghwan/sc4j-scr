@@ -162,6 +162,7 @@ public final class PlayerUpgrades implements GameContextBytes {
     private final int typeCount;
     private final @NotNull IntColumn levels;
     private final @NotNull IntColumn maximumLevels;
+
     private final @NotNull IntColumn upgrading;
     private final @NotNull IntColumn legacyUpgrading;
 
@@ -178,9 +179,10 @@ public final class PlayerUpgrades implements GameContextBytes {
         this.expansion     = expansion;
         this.contextAccess = new ContextTableAccess(this, PlayerUpgrades::hasContextOffset, context);
 
-        this.typeCount       = upgrades.getTypeCount();
-        this.levels          = upgrades.getColumn(PlayerProperties.UPGRADE_LEVEL);
-        this.maximumLevels   = upgrades.getColumn(PlayerProperties.MAXIMUM_UPGRADE_LEVEL);
+        this.typeCount     = upgrades.getTypeCount();
+        this.levels        = upgrades.getColumn(PlayerProperties.UPGRADE_LEVEL);
+        this.maximumLevels = upgrades.getColumn(PlayerProperties.MAXIMUM_UPGRADE_LEVEL);
+
         this.upgrading       = upgrades.getColumn(PlayerProgressColumns.UPGRADING);
         this.legacyUpgrading = upgrades.getColumn(PlayerProgressColumns.LEGACY_UPGRADING);
 

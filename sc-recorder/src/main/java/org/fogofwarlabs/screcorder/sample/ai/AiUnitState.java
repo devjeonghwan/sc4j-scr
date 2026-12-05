@@ -8,19 +8,24 @@ public final class AiUnitState {
     private final int type;
     private final int owner;
     private final long status;
+
     private final int autoTargetId;
     private final long recordAddress;
     private final int kind;
     private final int kindWord;
+
     private final int airStrength;
     private final int groundStrength;
+
     private final int order;
     private final int orderState;
     private final int orderTargetId;
     private final int targetX;
     private final int targetY;
+
     private final int positionX;
     private final int positionY;
+
     private final int secondaryOrder;
 
     /**
@@ -50,23 +55,28 @@ public final class AiUnitState {
                        int airStrength, int groundStrength,
                        int order, int orderState, int orderTargetId, int targetX, int targetY,
                        int positionX, int positionY, int secondaryOrder) {
-        this.id             = id;
-        this.type           = type;
-        this.owner          = owner;
-        this.status         = status;
-        this.autoTargetId   = autoTargetId;
-        this.recordAddress  = recordAddress;
-        this.kind           = kind;
-        this.kindWord       = kindWord;
+        this.id     = id;
+        this.type   = type;
+        this.owner  = owner;
+        this.status = status;
+
+        this.autoTargetId  = autoTargetId;
+        this.recordAddress = recordAddress;
+        this.kind          = kind;
+        this.kindWord      = kindWord;
+
         this.airStrength    = airStrength;
         this.groundStrength = groundStrength;
-        this.order          = order;
-        this.orderState     = orderState;
-        this.orderTargetId  = orderTargetId;
-        this.targetX        = targetX;
-        this.targetY        = targetY;
-        this.positionX      = positionX;
-        this.positionY      = positionY;
+
+        this.order         = order;
+        this.orderState    = orderState;
+        this.orderTargetId = orderTargetId;
+        this.targetX       = targetX;
+        this.targetY       = targetY;
+
+        this.positionX = positionX;
+        this.positionY = positionY;
+
         this.secondaryOrder = secondaryOrder;
     }
 

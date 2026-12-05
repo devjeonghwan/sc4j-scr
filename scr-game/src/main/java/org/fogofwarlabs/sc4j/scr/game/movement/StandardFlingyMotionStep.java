@@ -17,18 +17,22 @@ import org.jetbrains.annotations.NotNull;
 public final class StandardFlingyMotionStep implements FlingyMotionStep {
     private int positionX;
     private int positionY;
+
     private int fixedPositionX;
     private int fixedPositionY;
+
     private int postMovementFlags;
 
     /**
      * Creates a {@link StandardFlingyMotionStep} instance with every value {@code 0}.
      */
     public StandardFlingyMotionStep() {
-        this.positionX         = 0;
-        this.positionY         = 0;
-        this.fixedPositionX    = 0;
-        this.fixedPositionY    = 0;
+        this.positionX = 0;
+        this.positionY = 0;
+
+        this.fixedPositionX = 0;
+        this.fixedPositionY = 0;
+
         this.postMovementFlags = 0;
     }
 

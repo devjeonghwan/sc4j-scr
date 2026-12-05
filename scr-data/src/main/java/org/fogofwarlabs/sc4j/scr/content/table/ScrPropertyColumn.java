@@ -10,6 +10,7 @@ import org.jetbrains.annotations.NotNull;
  */
 final class ScrPropertyColumn extends DatColumn {
     private final @NotNull IntColumn column;
+
     private final int width;
     private final int position;
     private final int firstType;
@@ -37,7 +38,8 @@ final class ScrPropertyColumn extends DatColumn {
     ScrPropertyColumn(@NotNull IntColumn column, int width, int position, int firstType, int length) {
         super(length);
 
-        this.column    = column;
+        this.column = column;
+
         this.width     = width;
         this.position  = position;
         this.firstType = firstType;

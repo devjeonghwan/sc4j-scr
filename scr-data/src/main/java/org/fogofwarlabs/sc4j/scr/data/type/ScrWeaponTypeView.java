@@ -119,8 +119,8 @@ public final class ScrWeaponTypeView {
     private final @NotNull DatColumn label;
     private final @NotNull DatColumn flingyType;
     private final @NotNull DatColumn specialAttack;
-    private final @NotNull DatColumn targetFlags;
 
+    private final @NotNull DatColumn targetFlags;
     private final @NotNull DatColumn minimumRange;
     private final @NotNull DatColumn maximumRange;
 
@@ -160,8 +160,8 @@ public final class ScrWeaponTypeView {
         this.label         = columns.apply(Column.LABEL);
         this.flingyType    = columns.apply(Column.FLINGY_TYPE);
         this.specialAttack = columns.apply(Column.SPECIAL_ATTACK);
-        this.targetFlags   = columns.apply(Column.TARGET_FLAGS);
 
+        this.targetFlags  = columns.apply(Column.TARGET_FLAGS);
         this.minimumRange = columns.apply(Column.MINIMUM_RANGE);
         this.maximumRange = columns.apply(Column.MAXIMUM_RANGE);
 

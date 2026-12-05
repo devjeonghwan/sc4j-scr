@@ -101,12 +101,15 @@ public final class ScrImageTypeView {
     }
 
     private final @NotNull DatColumn graphicsFile;
+
     private final @NotNull DatColumn graphicTurns;
     private final @NotNull DatColumn clickable;
     private final @NotNull DatColumn fullIscript;
     private final @NotNull DatColumn drawIfCloaked;
+
     private final @NotNull DatColumn drawFunction;
     private final @NotNull DatColumn colorShift;
+
     private final @NotNull DatColumn iscript;
 
     private final @NotNull DatColumn shieldOverlay;
@@ -125,14 +128,17 @@ public final class ScrImageTypeView {
      * @param overrunReader the reader of an element outside a column
      */
     public ScrImageTypeView(@NotNull Function<Column, @NotNull DatColumn> columns, @NotNull ColumnOverrunReader<Column> overrunReader) {
-        this.graphicsFile  = columns.apply(Column.GRAPHICS_FILE);
+        this.graphicsFile = columns.apply(Column.GRAPHICS_FILE);
+
         this.graphicTurns  = columns.apply(Column.GRAPHIC_TURNS);
         this.clickable     = columns.apply(Column.CLICKABLE);
         this.fullIscript   = columns.apply(Column.FULL_ISCRIPT);
         this.drawIfCloaked = columns.apply(Column.DRAW_IF_CLOAKED);
-        this.drawFunction  = columns.apply(Column.DRAW_FUNCTION);
-        this.colorShift    = columns.apply(Column.COLOR_SHIFT);
-        this.iscript       = columns.apply(Column.ISCRIPT);
+
+        this.drawFunction = columns.apply(Column.DRAW_FUNCTION);
+        this.colorShift   = columns.apply(Column.COLOR_SHIFT);
+
+        this.iscript = columns.apply(Column.ISCRIPT);
 
         this.shieldOverlay      = columns.apply(Column.SHIELD_OVERLAY);
         this.attackOverlay      = columns.apply(Column.ATTACK_OVERLAY);

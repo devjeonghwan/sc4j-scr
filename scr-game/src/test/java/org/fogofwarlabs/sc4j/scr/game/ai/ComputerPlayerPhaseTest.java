@@ -227,24 +227,30 @@ final class ComputerPlayerPhaseTest {
     private static final class ComputerSaveBuffers {
         private final @NotNull ByteBuffer military;
         private final @NotNull ByteBuffer @NotNull [] regions;
+
         private final @NotNull ByteBuffer guards;
         private final @NotNull ByteBuffer guardHeads;
+
         private final @NotNull ByteBuffer workers;
         private final @NotNull ByteBuffer buildings;
         private final @NotNull ByteBuffer towns;
         private final @NotNull ByteBuffer townHeads;
+
         private final @NotNull ByteBuffer scripts;
         private final @NotNull ByteBuffer scriptHead;
 
         private ComputerSaveBuffers(boolean direct, byte fill) {
-            this.military   = createBuffer(ComputerPlayerPhase.SAVED_MILITARY_SIZE, direct, fill);
-            this.regions    = new ByteBuffer[PlayerTable.PLAYABLE_PLAYER_SLOTS];
+            this.military = createBuffer(ComputerPlayerPhase.SAVED_MILITARY_SIZE, direct, fill);
+            this.regions  = new ByteBuffer[PlayerTable.PLAYABLE_PLAYER_SLOTS];
+
             this.guards     = createBuffer(ComputerPlayerPhase.SAVED_GUARDS_SIZE, direct, fill);
             this.guardHeads = createBuffer(ComputerPlayerPhase.SAVED_GUARD_HEADS_SIZE, direct, fill);
-            this.workers    = createBuffer(ComputerPlayerPhase.SAVED_WORKERS_SIZE, direct, fill);
-            this.buildings  = createBuffer(ComputerPlayerPhase.SAVED_BUILDINGS_SIZE, direct, fill);
-            this.towns      = createBuffer(ComputerPlayerPhase.SAVED_TOWNS_SIZE, direct, fill);
-            this.townHeads  = createBuffer(ComputerPlayerPhase.SAVED_TOWN_HEADS_SIZE, direct, fill);
+
+            this.workers   = createBuffer(ComputerPlayerPhase.SAVED_WORKERS_SIZE, direct, fill);
+            this.buildings = createBuffer(ComputerPlayerPhase.SAVED_BUILDINGS_SIZE, direct, fill);
+            this.towns     = createBuffer(ComputerPlayerPhase.SAVED_TOWNS_SIZE, direct, fill);
+            this.townHeads = createBuffer(ComputerPlayerPhase.SAVED_TOWN_HEADS_SIZE, direct, fill);
+
             this.scripts    = createBuffer(ComputerPlayerPhase.SAVED_SCRIPTS_SIZE, direct, fill);
             this.scriptHead = createBuffer(ComputerPlayerPhase.SAVED_SCRIPT_HEAD_SIZE, direct, fill);
 

@@ -96,14 +96,17 @@ public final class InterfaceMode {
 
     private final @NotNull TargetingMode targeting;
     private final @NotNull ModeAction action;
+
     private @Nullable TargetHandler handler;
 
     private int unitTargetOrder;
     private int groundTargetOrder;
     private int alternateOrder;
+
     private int placementType;
     private int placementOwner;
     private @NotNull ButtonAction placementAction;
+
     private @Nullable ScrButtonInput pluginButton;
 
     /**
@@ -112,15 +115,18 @@ public final class InterfaceMode {
     public InterfaceMode() {
         this.targeting = new TargetingMode();
         this.action    = new ModeAction(this);
-        this.handler   = null;
+
+        this.handler = null;
 
         this.unitTargetOrder   = NONE;
         this.groundTargetOrder = NONE;
         this.alternateOrder    = NONE;
-        this.placementType     = NONE;
-        this.placementOwner    = NO_BUILDER_OWNER;
-        this.placementAction   = ButtonAction.TERRAN_BUILD;
-        this.pluginButton      = null;
+
+        this.placementType   = NONE;
+        this.placementOwner  = NO_BUILDER_OWNER;
+        this.placementAction = ButtonAction.TERRAN_BUILD;
+
+        this.pluginButton = null;
     }
 
     /**

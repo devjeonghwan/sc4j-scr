@@ -534,21 +534,25 @@ public final class HdSceneRenderer implements SceneRenderer {
     private int lightingDebugView;
     private boolean smoothTurning;
     private boolean environmentEffects;
+    private boolean streaming;
+
     /**
      * The scene time of the drawn frame in milliseconds, which the terrain effect animates by ({@link #setSceneTime}).
      */
     private long sceneTime;
-    private boolean streaming;
     private @Nullable ImageOverlayOffsets imageOverlayOffsets;
+
     private boolean preloading;
     private int @NotNull [] preloadMegatiles;
     private int preloadMegatile;
 
     private int megatileCount;
+
     private int @NotNull [] tileSlots;
     private int @NotNull [] tileWaterFrames;
     private boolean @NotNull [] tileCreep;
     private float @NotNull [] maskedTileRectangles;
+
     private final float @NotNull [] teamColor;
     /**
      * The team colors of the live player color rows.
@@ -562,35 +566,40 @@ public final class HdSceneRenderer implements SceneRenderer {
     private @Nullable Texture @Nullable [] foliageTextures;
     private float @Nullable [] foliageTextureSizes;
 
-    private @Nullable IntUnaryOperator fogTileFlags;
     /**
      * Images drawn after the fog of a scene (click markers), drawn over the fogged world: image, frame, modifier, data, color, x, y, flipped.
      */
     private final @NotNull List<int @NotNull []> postFogImages;
+
     /**
      * The RGBA textures of the override sheets' frames ({@link #drawImageSheet}) per one-frame sheet and palette selection, {@code 0} until drawn;
      * the frame drawn least recently first.
      */
     private final @NotNull SequencedMap<SpriteSheet, @Nullable Texture @NotNull []> sheetTextures;
+
     /**
      * The textures of the override anim drawn by {@link #drawImageAnimation} instead of the image's installed anim, and the override sheet that
      * places its frames without a canvas placement; {@code null} outside that draw.
      */
     private @Nullable HdImageTextures animationTextures;
     private @Nullable ScrImageSheet animationPlacement;
+
     /**
      * The RGBA textures of replaced megatile pictures ({@link #drawTerrain(IntUnaryOperator, IntFunction, IntFunction)}) by megatile index, and the
      * classic picture or the picture each one holds.
      */
     private final @NotNull Map<Integer, Texture> megatileTextures;
     private final @NotNull Map<Integer, Object> megatilePictures;
+
     /**
      * The classic megatile pictures and the megatile pictures of the last terrain draw, which the foliage of the frame leaves out, or {@code null}
      * for none.
      */
     private @Nullable IntFunction<byte @Nullable []> terrainMegatiles;
     private @Nullable IntFunction<@Nullable Picture> terrainPictures;
+
     private boolean fogRequested;
+    private @Nullable IntUnaryOperator fogTileFlags;
     private int fogVisionMask;
     private int fogVisibleLevel;
     private int fogExploredLevel;
@@ -600,19 +609,23 @@ public final class HdSceneRenderer implements SceneRenderer {
     private float cameraX;
     private float cameraY;
     private float scale;
+
     private int batchMode;
     private @Nullable SampledTexture batchTexture;
     private @Nullable Texture batchSecondTexture;
     private @Nullable Texture @Nullable [] batchLayers;
+
     private float vertexFlip;
     private float vertexLighting;
 
     private long vertexRingOffset;
+
     private long drawCalls;
     private final long @NotNull [] modeDrawCalls;
     private long frameCounter;
 
     private final @NotNull GraphicsDevice device;
+
     private final @NotNull ShaderProgram program;
     private final @NotNull IntUniform modeUniform;
     private final @NotNull IntUniform deferredUniform;
@@ -651,6 +664,7 @@ public final class HdSceneRenderer implements SceneRenderer {
      * Receives the rectangles of {@link #barLayout} for the bar placed at {@link #barLeft} and {@link #barTop} by {@link #drawHealthBar}.
      */
     private final HealthBarLayout.@NotNull RectangleSink barSink;
+
     private int barLeft;
     private int barTop;
 
@@ -659,13 +673,16 @@ public final class HdSceneRenderer implements SceneRenderer {
     private @Nullable RenderTarget sceneTarget;
     private @Nullable Texture sceneColorTexture;
     private @Nullable Texture sceneEffectTexture;
+
     /**
      * The target the flushes draw into: the scene target, or the world target for the images after the fog.
      */
     private @Nullable RenderTarget drawTarget;
     private boolean postFog;
+
     private int sceneWidth;
     private int sceneHeight;
+
     private boolean closed;
 
     /**
@@ -707,24 +724,28 @@ public final class HdSceneRenderer implements SceneRenderer {
 
         this.imageUploadPreparation = this::beforeImageUpload;
 
-        this.lightingEnabled     = imageSet.isLighting();
-        this.lightingDebugView   = 0;
-        this.smoothTurning       = true;
-        this.environmentEffects  = true;
-        this.sceneTime           = 0L;
-        this.streaming           = false;
-        this.imageOverlayOffsets = null;
-        this.preloading          = false;
-        this.preloadMegatiles    = new int[0];
-        this.preloadMegatile     = 0;
+        this.lightingEnabled    = imageSet.isLighting();
+        this.lightingDebugView  = 0;
+        this.smoothTurning      = true;
+        this.environmentEffects = true;
+        this.streaming          = false;
 
-        this.megatileCount        = 0;
+        this.sceneTime           = 0L;
+        this.imageOverlayOffsets = null;
+
+        this.preloading       = false;
+        this.preloadMegatiles = new int[0];
+        this.preloadMegatile  = 0;
+
+        this.megatileCount = 0;
+
         this.tileSlots            = new int[0];
         this.tileWaterFrames      = new int[0];
         this.tileCreep            = new boolean[0];
         this.maskedTileRectangles = new float[0];
-        this.teamColor            = new float[HdRenderAssets.COLOR_COMPONENTS];
-        this.playerTeamColors     = new float[PLAYER_COLOR_ROWS * HdRenderAssets.COLOR_COMPONENTS];
+
+        this.teamColor        = new float[HdRenderAssets.COLOR_COMPONENTS];
+        this.playerTeamColors = new float[PLAYER_COLOR_ROWS * HdRenderAssets.COLOR_COMPONENTS];
 
         this.foliageLoaded       = false;
         this.foliage             = null;
@@ -733,40 +754,49 @@ public final class HdSceneRenderer implements SceneRenderer {
         this.foliageTextures     = null;
         this.foliageTextureSizes = null;
 
-        this.fogTileFlags       = null;
-        this.postFogImages      = new ArrayList<>();
-        this.sheetTextures      = new LinkedHashMap<>();
+        this.postFogImages = new ArrayList<>();
+
+        this.sheetTextures = new LinkedHashMap<>();
+
         this.animationTextures  = null;
         this.animationPlacement = null;
-        this.megatileTextures   = new HashMap<>();
-        this.megatilePictures   = new HashMap<>();
-        this.terrainMegatiles   = null;
-        this.terrainPictures    = null;
-        this.fogRequested       = false;
-        this.fogVisionMask      = 0;
-        this.fogVisibleLevel    = OverlayPass.DEFAULT_VISIBLE_LEVEL;
-        this.fogExploredLevel   = OverlayPass.getNativeExploredLevel(OverlayPass.DEFAULT_VISIBLE_LEVEL);
-        this.fogObserver        = false;
 
-        this.sceneActive        = false;
-        this.cameraX            = 0;
-        this.cameraY            = 0;
-        this.scale              = 0;
+        this.megatileTextures = new HashMap<>();
+        this.megatilePictures = new HashMap<>();
+
+        this.terrainMegatiles = null;
+        this.terrainPictures  = null;
+
+        this.fogRequested     = false;
+        this.fogTileFlags     = null;
+        this.fogVisionMask    = 0;
+        this.fogVisibleLevel  = OverlayPass.DEFAULT_VISIBLE_LEVEL;
+        this.fogExploredLevel = OverlayPass.getNativeExploredLevel(OverlayPass.DEFAULT_VISIBLE_LEVEL);
+        this.fogObserver      = false;
+
+        this.sceneActive = false;
+        this.cameraX     = 0;
+        this.cameraY     = 0;
+        this.scale       = 0;
+
         this.batchMode          = 0;
         this.batchTexture       = null;
         this.batchSecondTexture = null;
         this.batchLayers        = null;
-        this.vertexFlip         = 0;
-        this.vertexLighting     = 0;
+
+        this.vertexFlip     = 0;
+        this.vertexLighting = 0;
 
         this.vertexRingOffset = 0L;
-        this.drawCalls        = 0L;
-        this.modeDrawCalls    = new long[MODE_COUNT];
-        this.frameCounter     = 0L;
+
+        this.drawCalls     = 0L;
+        this.modeDrawCalls = new long[MODE_COUNT];
+        this.frameCounter  = 0L;
 
         // A failing step closes the renderer, which releases what the steps before it created.
         try {
-            this.device             = world.getDevice();
+            this.device = world.getDevice();
+
             this.program            = compileProgram(this.device, FRAGMENT_SHADER);
             this.modeUniform        = this.program.getIntUniform("mode");
             this.deferredUniform    = this.program.getIntUniform("deferred");
@@ -811,8 +841,9 @@ public final class HdSceneRenderer implements SceneRenderer {
                                           width,
                                           height,
                                           this.assets.getOverlayAssets().getBarColor(colorIndex));
-            this.barLeft   = 0;
-            this.barTop    = 0;
+
+            this.barLeft = 0;
+            this.barTop  = 0;
 
             DdsGrpFile creepEdges = assets.getCreepEdges();
 
@@ -821,11 +852,14 @@ public final class HdSceneRenderer implements SceneRenderer {
             this.sceneTarget        = null;
             this.sceneColorTexture  = null;
             this.sceneEffectTexture = null;
-            this.drawTarget         = null;
-            this.postFog            = false;
-            this.sceneWidth         = 0;
-            this.sceneHeight        = 0;
-            this.closed             = false;
+
+            this.drawTarget = null;
+            this.postFog    = false;
+
+            this.sceneWidth  = 0;
+            this.sceneHeight = 0;
+
+            this.closed = false;
 
             for (int frame = 0; frame < this.creepEdgeTextures.length; frame++) {
                 this.creepEdgeTextures[frame] = this.uploadTexture(creepEdges.getFrame(frame));

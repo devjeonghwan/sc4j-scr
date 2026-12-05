@@ -483,12 +483,14 @@ public final class BriefingSession {
     private final @NotNull List<String> strings;
     private final @NotNull List<byte[]> stringBytes;
     private final @NotNull ScrUnitTypeView units;
+
     private final int campaignMission;
     private final @NotNull String campaignDirectory;
     private final boolean multiplayerSession;
-    private final @Nullable TextLayout textLayout;
 
+    private final @Nullable TextLayout textLayout;
     private final @NotNull SessionTimers timers;
+
     private int currentRecord;
     private boolean waiting;
 
@@ -506,6 +508,7 @@ public final class BriefingSession {
     private int missionObjectivesIndex;
     private @NotNull String missionObjectives;
     private boolean missionObjectivesVisible;
+
     private boolean skipTutorialEnabled;
 
     private final @NotNull List<SoundEvent> soundEvents;
@@ -518,16 +521,18 @@ public final class BriefingSession {
                             boolean multiplayerSession,
                             @Nullable TextLayout textLayout,
                             @NotNull InterfaceTimers timerList, boolean pumped) {
-        this.records            = records;
-        this.strings            = strings;
-        this.stringBytes        = stringBytes;
-        this.units              = units;
+        this.records     = records;
+        this.strings     = strings;
+        this.stringBytes = stringBytes;
+        this.units       = units;
+
         this.campaignMission    = campaignMission;
         this.campaignDirectory  = campaignDirectory;
         this.multiplayerSession = multiplayerSession;
-        this.textLayout         = textLayout;
 
-        this.timers        = new SessionTimers(timerList, pumped);
+        this.textLayout = textLayout;
+        this.timers     = new SessionTimers(timerList, pumped);
+
         this.currentRecord = -1;
         this.waiting       = false;
 
@@ -549,7 +554,8 @@ public final class BriefingSession {
         this.missionObjectivesIndex   = 0;
         this.missionObjectives        = "";
         this.missionObjectivesVisible = false;
-        this.skipTutorialEnabled      = false;
+
+        this.skipTutorialEnabled = false;
 
         this.soundEvents   = new ArrayList<>();
         this.portraitVideo = null;

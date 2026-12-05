@@ -65,6 +65,7 @@ public final class TextTables {
     }
 
     private final @NotNull String locale;
+
     private final @NotNull GluText network;
     private final @NotNull StatText statText;
     private final @NotNull GluText gluText;
@@ -81,7 +82,8 @@ public final class TextTables {
      */
     private TextTables(@NotNull String locale,
                        @NotNull GluText network, @NotNull StatText statText, @NotNull GluText gluText, @NotNull GluText control) {
-        this.locale   = locale;
+        this.locale = locale;
+
         this.network  = network;
         this.statText = statText;
         this.gluText  = gluText;

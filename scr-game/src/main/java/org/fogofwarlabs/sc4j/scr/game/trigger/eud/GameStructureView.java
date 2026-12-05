@@ -91,6 +91,7 @@ public final class GameStructureView implements GameContextBytes {
     private final @NotNull LocalView view;
     private final @NotNull ClassicAddressSpace.GameDataRegion gameData;
     private final @NotNull ClassicContextTailRegion tail;
+
     /**
      * The alert screen bytes a load stores until the whole position is known ({@link #writeContextByte}).
      */
@@ -128,7 +129,8 @@ public final class GameStructureView implements GameContextBytes {
         this.gameData.setMapAndView(world.getMap(), this.view);
         this.gameData.setFields(new GameContextFields(world, triggers == null ? -1 : triggers.getLocalPlayer()));
 
-        this.tail        = new ClassicContextTailRegion(world);
+        this.tail = new ClassicContextTailRegion(world);
+
         this.alertScreen = new byte[ALERT_SCREEN_END - ALERT_SCREEN_OFFSET];
     }
 

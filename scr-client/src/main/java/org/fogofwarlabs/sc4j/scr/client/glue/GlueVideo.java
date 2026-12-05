@@ -62,10 +62,12 @@ public final class GlueVideo implements AutoCloseable {
 
     private @Nullable VideoStream stream;
     private boolean failed;
+
     private @Nullable Texture texture;
     private long nextFrameTime;
     private float width;
     private float height;
+
     private int fadeLevel;
 
     /**
@@ -87,13 +89,15 @@ public final class GlueVideo implements AutoCloseable {
         this.faded     = ScrDialogControlUtils.hasFlag(element, FADED_FLAG);
         this.loop      = ScrDialogControlUtils.hasFlag(element, LOOP_FLAG);
 
-        this.stream        = null;
-        this.failed        = false;
+        this.stream = null;
+        this.failed = false;
+
         this.texture       = null;
         this.nextFrameTime = 0;
         this.width         = 0;
         this.height        = 0;
-        this.fadeLevel     = 0;
+
+        this.fadeLevel = 0;
     }
 
     /**

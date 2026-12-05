@@ -185,6 +185,7 @@ public final class LanMapTransfer {
         private final int size;
         private final int checksum;
         private final @NotNull Path path;
+
         private final @NotNull List<PlayerState> players;
 
         private SharedFile(int id, int size, int checksum, @NotNull Path path) {
@@ -192,7 +193,8 @@ public final class LanMapTransfer {
             this.size     = size;
             this.checksum = checksum;
             this.path     = path;
-            this.players  = new ArrayList<>();
+
+            this.players = new ArrayList<>();
         }
 
         /**
@@ -229,13 +231,15 @@ public final class LanMapTransfer {
      */
     private static final class PlayerState {
         private final int player;
+
         private int state;
         private int bytes;
 
         private PlayerState(int player) {
             this.player = player;
-            this.state  = STATE_INFORMED;
-            this.bytes  = 0;
+
+            this.state = STATE_INFORMED;
+            this.bytes = 0;
         }
     }
 
@@ -250,8 +254,10 @@ public final class LanMapTransfer {
         private @NotNull String name;
 
         private int flags;
+
         private int sendOffset;
         private int target;
+
         private int source;
         private int bytes;
 
@@ -266,11 +272,13 @@ public final class LanMapTransfer {
             this.checksum = checksum;
             this.name     = "";
 
-            this.flags      = FLAG_READY;
+            this.flags = FLAG_READY;
+
             this.sendOffset = 0;
             this.target     = 0;
-            this.source     = 0;
-            this.bytes      = 0;
+
+            this.source = 0;
+            this.bytes  = 0;
 
             this.data        = new byte[size];
             this.file        = null;
@@ -403,11 +411,13 @@ public final class LanMapTransfer {
 
 
     private final int localPlayer;
+
     private final @NotNull Sender sender;
     private final int chunkSize;
 
     private final @NotNull List<SharedFile> sharedFiles;
     private final @NotNull List<Transfer> transfers;
+
     private int nextId;
 
     private @NotNull MapFolders folders;
@@ -422,12 +432,14 @@ public final class LanMapTransfer {
      */
     public LanMapTransfer(int localPlayer, @NotNull Sender sender, int messageSize) {
         this.localPlayer = localPlayer;
-        this.sender      = sender;
-        this.chunkSize   = messageSize - CHUNK_HEADER;
+
+        this.sender    = sender;
+        this.chunkSize = messageSize - CHUNK_HEADER;
 
         this.sharedFiles = new ArrayList<>();
         this.transfers   = new ArrayList<>();
-        this.nextId      = 0;
+
+        this.nextId = 0;
 
         this.folders    = new MapFolders(List.of(), null);
         this.downloader = null;

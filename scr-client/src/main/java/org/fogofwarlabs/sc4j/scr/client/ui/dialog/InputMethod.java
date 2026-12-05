@@ -253,6 +253,7 @@ public final class InputMethod {
      * How far the caret was moved left last time.
      */
     private int caretMovedLeft;
+
     /**
      * Whether the characters of an update are being typed.
      */
@@ -261,6 +262,7 @@ public final class InputMethod {
      * Whether the focused edit refused a character during the current insertion.
      */
     private boolean rejected;
+
     /**
      * The target clause and the cursor within the shown composition, in characters.
      */
@@ -283,11 +285,13 @@ public final class InputMethod {
         this.compositionLength = 0;
         this.composing         = false;
         this.caretMovedLeft    = 0;
-        this.inserting         = false;
-        this.rejected          = false;
-        this.clauseStart       = 0;
-        this.clauseEnd         = 0;
-        this.clauseCursor      = 0;
+
+        this.inserting = false;
+        this.rejected  = false;
+
+        this.clauseStart  = 0;
+        this.clauseEnd    = 0;
+        this.clauseCursor = 0;
     }
 
 

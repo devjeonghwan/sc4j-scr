@@ -733,6 +733,7 @@ public final class WorldRenderer implements AutoCloseable {
 
 
     private final @NotNull GraphicsDevice device;
+
     private final @NotNull ShaderProgram program;
     private final @NotNull VertexBuffer vertexBuffer;
     private final @NotNull FloatBuffer vertices;
@@ -754,6 +755,7 @@ public final class WorldRenderer implements AutoCloseable {
     private final @NotNull Deque<Integer> freeTextureSlots;
 
     private final int whiteTexture;
+
     private @Nullable Texture paletteTexture;
     /**
      * Palette row {@code 0} (RGB, palette index in alpha), the base of the live player rows.
@@ -767,6 +769,7 @@ public final class WorldRenderer implements AutoCloseable {
      * Whether the paused game's gray palette ({@link PaletteGrayscaleUtils}) replaces palette row {@code 0} and the player rows.
      */
     private boolean paletteGrayscale;
+
     private @Nullable Texture lightingTexture;
     private final int @NotNull [] lightingRowOffsets;
     private final int @NotNull [] lightingRowCounts;
@@ -775,16 +778,19 @@ public final class WorldRenderer implements AutoCloseable {
     private int atlasHorizontal;
     private int atlasVertical;
     private int atlasRowHeight;
+
     private final @Nullable AtlasEntry @NotNull [] terrainEntries;
     /**
      * The atlas entries of replaced megatile pictures by megatile index, and the picture each one holds.
      */
     private final @NotNull Map<Integer, AtlasEntry> megatileEntries;
     private final @NotNull Map<Integer, byte[]> megatilePictures;
+
     private final @Nullable AtlasEntry @NotNull [] @Nullable [] spriteEntries;
     private @NotNull AtlasEntry @Nullable [] creepEdgeEntries;
     private final @NotNull SequencedMap<Long, AtlasEntry> warpFrames;
     private final @NotNull Map<Long, AtlasEntry> coverageMasks;
+
     /**
      * The atlas entries of the frames and of the coverage frames of the override sheets ({@link #setImageSheet}), the one drawn least recently
      * first, and the atlas places released by them, by size ({@link #getPlaceKey}).
@@ -825,10 +831,12 @@ public final class WorldRenderer implements AutoCloseable {
      * Per view tile, the stamp of the last destination index copy that covered it.
      */
     private int @NotNull [] copiedIndexTiles;
+
     private int indexTileColumns;
     private int indexTileRows;
     private int indexCellColumns;
     private int indexCellRows;
+
     /**
      * The counter of change and copy stamps.
      */
@@ -857,6 +865,7 @@ public final class WorldRenderer implements AutoCloseable {
      * The draw order of the held quads ({@link #drawHeldImages}).
      */
     private final @NotNull HeldImageOrder heldOrder;
+
     /**
      * Per view cell: {@code epoch << 16 | level} of the last held quad that wrote it, and the highest level that read it.
      */
@@ -866,6 +875,7 @@ public final class WorldRenderer implements AutoCloseable {
      * The epoch of the current held quads, so that the level arrays need no clearing.
      */
     private int levelEpoch;
+
     /**
      * Whether {@link #drawImage} draws with the hallucination tint ({@link #drawHallucinatedImage}).
      */
@@ -884,11 +894,13 @@ public final class WorldRenderer implements AutoCloseable {
      * The largest world target side the context allows (texture size and viewport), read on the first frame.
      */
     private int maximumTargetSize;
+
     private int windowFramebufferWidth;
     private int windowFramebufferHeight;
     private int windowViewWidth;
     private int windowViewHeight;
     private float windowScale;
+
     private int worldTargetWidth;
     private int worldTargetHeight;
 
@@ -900,6 +912,7 @@ public final class WorldRenderer implements AutoCloseable {
      * Whether {@link #finishWorld} leaves an SD frame's present for the caller's interface ({@link #setSdInterfaceDeferred}).
      */
     private boolean sdInterfaceDeferred;
+
     /**
      * The SD target at one pixel per game pixel, holding the world and the interface.
      */
@@ -908,7 +921,9 @@ public final class WorldRenderer implements AutoCloseable {
     private int sdSourceSlot;
     private int sdSourceWidth;
     private int sdSourceHeight;
+
     private int sdFilterMode;
+
     private @Nullable RenderTarget sdTarget;
     private @Nullable Texture sdTexture;
     private int sdSlot;
@@ -920,9 +935,12 @@ public final class WorldRenderer implements AutoCloseable {
     private @Nullable Texture worldColorTexture;
     private int worldColorSlot;
     private @Nullable Texture worldEffectTexture;
+
     private boolean worldFinished;
     private boolean worldClipped;
+
     private boolean shadowStacking;
+
     /**
      * The vertex color of classic frame quads: opaque white, or a translucency for the placement ghost.
      */
@@ -965,7 +983,8 @@ public final class WorldRenderer implements AutoCloseable {
      * @param device the graphics device of the window
      */
     public WorldRenderer(@NotNull GraphicsDevice device) {
-        this.device       = device;
+        this.device = device;
+
         this.program      = device.createShaderProgram(SHADER_PROGRAM_NAME, SHADER_SOURCE);
         this.vertexBuffer = createVertexBuffer(device, MAXIMUM_VERTICES);
         this.vertices     = allocateVertices(MAXIMUM_VERTICES);
@@ -988,22 +1007,26 @@ public final class WorldRenderer implements AutoCloseable {
 
         white.write(0, 0, 1, 1, ByteBuffer.wrap(OPAQUE_WHITE_TEXEL));
 
-        this.whiteTexture       = this.addTextureSlot(white);
-        this.paletteTexture     = null;
-        this.basePaletteRow     = null;
-        this.playerColorRows    = new byte[SceneRenderer.PLAYER_COLOR_ROWS * RenderAssets.REMAP_INDEX_COUNT];
-        this.paletteGrayscale   = false;
+        this.whiteTexture = this.addTextureSlot(white);
+
+        this.paletteTexture   = null;
+        this.basePaletteRow   = null;
+        this.playerColorRows  = new byte[SceneRenderer.PLAYER_COLOR_ROWS * RenderAssets.REMAP_INDEX_COUNT];
+        this.paletteGrayscale = false;
+
         this.lightingTexture    = null;
         this.lightingRowOffsets = new int[RenderAssets.LIGHTING_TABLE_NAMES.length];
         this.lightingRowCounts  = new int[RenderAssets.LIGHTING_TABLE_NAMES.length];
 
-        this.atlasTextures    = new ArrayList<>();
-        this.atlasHorizontal  = 0;
-        this.atlasVertical    = 0;
-        this.atlasRowHeight   = 0;
+        this.atlasTextures   = new ArrayList<>();
+        this.atlasHorizontal = 0;
+        this.atlasVertical   = 0;
+        this.atlasRowHeight  = 0;
+
         this.terrainEntries   = new AtlasEntry[TILE_ID_COUNT];
         this.megatileEntries  = new HashMap<>();
         this.megatilePictures = new HashMap<>();
+
         this.spriteEntries    = new AtlasEntry[ScrAddedGraphics.LAST_ID + 1][];
         this.creepEdgeEntries = null;
         this.warpFrames       = new LinkedHashMap<>();
@@ -1028,64 +1051,76 @@ public final class WorldRenderer implements AutoCloseable {
         this.cloakValueValue      = -1;
         this.distortionScaleValue = -1;
 
-        this.changedIndexTiles      = new int[0];
-        this.copiedIndexTiles       = new int[0];
-        this.indexTileColumns       = 0;
-        this.indexTileRows          = 0;
-        this.indexCellColumns       = 0;
-        this.indexCellRows          = 0;
+        this.changedIndexTiles = new int[0];
+        this.copiedIndexTiles  = new int[0];
+
+        this.indexTileColumns = 0;
+        this.indexTileRows    = 0;
+        this.indexCellColumns = 0;
+        this.indexCellRows    = 0;
+
         this.indexStamp             = 0;
         this.allIndicesChangedStamp = 0;
 
-        this.heldCount     = 0;
-        this.heldTextures  = new int[INITIAL_HELD_CAPACITY];
-        this.heldModes     = new int[INITIAL_HELD_CAPACITY];
-        this.heldUniforms  = new int[INITIAL_HELD_CAPACITY];
-        this.heldLevels    = new int[INITIAL_HELD_CAPACITY];
-        this.heldCells     = new int[INITIAL_HELD_CAPACITY * HELD_CELL_VALUES];
-        this.heldVertices  = new float[INITIAL_HELD_CAPACITY * QUAD_FLOATS];
-        this.heldOrder     = new HeldImageOrder(INITIAL_HELD_CAPACITY);
+        this.heldCount    = 0;
+        this.heldTextures = new int[INITIAL_HELD_CAPACITY];
+        this.heldModes    = new int[INITIAL_HELD_CAPACITY];
+        this.heldUniforms = new int[INITIAL_HELD_CAPACITY];
+        this.heldLevels   = new int[INITIAL_HELD_CAPACITY];
+        this.heldCells    = new int[INITIAL_HELD_CAPACITY * HELD_CELL_VALUES];
+        this.heldVertices = new float[INITIAL_HELD_CAPACITY * QUAD_FLOATS];
+        this.heldOrder    = new HeldImageOrder(INITIAL_HELD_CAPACITY);
+
         this.writtenLevels = new int[0];
         this.readLevels    = new int[0];
         this.levelEpoch    = 1;
+
         this.hallucinating = false;
 
         this.worldTarget = null;
 
-        this.renderScaleLimit        = CLASSIC_SCALE_LIMIT;
-        this.maximumTargetSize       = 0;
+        this.renderScaleLimit  = CLASSIC_SCALE_LIMIT;
+        this.maximumTargetSize = 0;
+
         this.windowFramebufferWidth  = 0;
         this.windowFramebufferHeight = 0;
         this.windowViewWidth         = 0;
         this.windowViewHeight        = 0;
         this.windowScale             = 0;
-        this.worldTargetWidth        = 0;
-        this.worldTargetHeight       = 0;
+
+        this.worldTargetWidth  = 0;
+        this.worldTargetHeight = 0;
 
         this.sdPresentPending    = false;
         this.sdInterfaceDeferred = false;
-        this.sdSourceTarget      = null;
-        this.sdSourceTexture     = null;
-        this.sdSourceSlot        = NO_TEXTURE;
-        this.sdSourceWidth       = 0;
-        this.sdSourceHeight      = 0;
-        this.sdFilterMode        = DEFAULT_SD_FILTER_MODE;
-        this.sdTarget            = null;
-        this.sdTexture           = null;
-        this.sdSlot              = NO_TEXTURE;
-        this.sdTargetWidth       = 0;
-        this.sdTargetHeight      = 0;
+
+        this.sdSourceTarget  = null;
+        this.sdSourceTexture = null;
+        this.sdSourceSlot    = NO_TEXTURE;
+        this.sdSourceWidth   = 0;
+        this.sdSourceHeight  = 0;
+
+        this.sdFilterMode = DEFAULT_SD_FILTER_MODE;
+
+        this.sdTarget       = null;
+        this.sdTexture      = null;
+        this.sdSlot         = NO_TEXTURE;
+        this.sdTargetWidth  = 0;
+        this.sdTargetHeight = 0;
 
         this.worldIndexTexture       = null;
         this.destinationIndexTexture = null;
         this.worldColorTexture       = null;
         this.worldColorSlot          = NO_TEXTURE;
         this.worldEffectTexture      = null;
-        this.worldFinished           = false;
-        this.worldClipped            = false;
-        this.shadowStacking          = false;
-        this.entryColor              = OPAQUE_WHITE;
-        this.entryOpacity            = 1;
+
+        this.worldFinished = false;
+        this.worldClipped  = false;
+
+        this.shadowStacking = false;
+
+        this.entryColor   = OPAQUE_WHITE;
+        this.entryOpacity = 1;
 
         this.framebufferWidth  = 0;
         this.framebufferHeight = 0;

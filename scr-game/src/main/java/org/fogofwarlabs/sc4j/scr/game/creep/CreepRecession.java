@@ -120,6 +120,7 @@ public final class CreepRecession {
     private final int @NotNull [] bucketCounts;
 
     private final boolean recordsRepresented;
+
     private final int @NotNull [] listHeads;
     /**
      * The next (older) record of each record's list, or {@code -1}.
@@ -129,6 +130,7 @@ public final class CreepRecession {
      * The previous (newer) record of each record's list, or {@code -1}.
      */
     private final int @NotNull [] previousRecords;
+
     /**
      * The next record of each record's tile hash bucket, or {@code -1}.
      */
@@ -137,6 +139,7 @@ public final class CreepRecession {
      * The previous record of each record's tile hash bucket, or {@code -1}.
      */
     private final int @NotNull [] previousHashRecords;
+
     /**
      * The tile column and row BYTEs of each record, kept after the record is freed.
      */
@@ -147,6 +150,7 @@ public final class CreepRecession {
      */
     private final int @NotNull [] recordNeighbors;
     private final int @NotNull [] recordTiles;
+
     /**
      * The tile hash buckets ({@code (row * BUCKET_ROW_FACTOR + column) & BUCKET_MASK}).
      */
@@ -174,18 +178,22 @@ public final class CreepRecession {
         this.countdown    = countdown;
         this.bucketCounts = bucketCounts.clone();
 
-        this.recordsRepresented  = Arrays.stream(bucketCounts).allMatch(count -> (count & WORD_MASK) == 0);
-        this.listHeads           = new int[LIST_COUNT];
-        this.nextRecords         = new int[RECORD_COUNT];
-        this.previousRecords     = new int[RECORD_COUNT];
+        this.recordsRepresented = Arrays.stream(bucketCounts).allMatch(count -> (count & WORD_MASK) == 0);
+
+        this.listHeads       = new int[LIST_COUNT];
+        this.nextRecords     = new int[RECORD_COUNT];
+        this.previousRecords = new int[RECORD_COUNT];
+
         this.nextHashRecords     = new int[RECORD_COUNT];
         this.previousHashRecords = new int[RECORD_COUNT];
-        this.recordColumns       = new int[RECORD_COUNT];
-        this.recordRows          = new int[RECORD_COUNT];
-        this.recordNeighbors     = new int[RECORD_COUNT];
-        this.recordTiles         = new int[RECORD_COUNT];
-        this.bucketHeads         = new int[BUCKET_COUNT];
-        this.tileRecords         = new int[0];
+
+        this.recordColumns   = new int[RECORD_COUNT];
+        this.recordRows      = new int[RECORD_COUNT];
+        this.recordNeighbors = new int[RECORD_COUNT];
+        this.recordTiles     = new int[RECORD_COUNT];
+
+        this.bucketHeads = new int[BUCKET_COUNT];
+        this.tileRecords = new int[0];
 
         this.freeHead  = -1;
         this.freeCount = 0;

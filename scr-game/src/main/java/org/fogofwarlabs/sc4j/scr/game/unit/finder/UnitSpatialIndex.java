@@ -166,6 +166,7 @@ public final class UnitSpatialIndex implements SnapshotContributor {
     private final @NotNull UnitPool pool;
     private final @NotNull ScrUnitBounds bounds;
     private final @NotNull SortedEdgeIndex<Unit> edges;
+
     private final @NotNull UnitCollisionSearch<Unit> collision;
     private final @NotNull PlacementTest placementTest;
 

@@ -380,11 +380,13 @@ public final class GameLobbyScreen extends GlueScreen {
     }
 
     private final @NotNull LobbyChatLog chatLog;
+
     private final @NotNull List<@Nullable ComboBox> headers;
     private final @NotNull List<@Nullable ComboBox> names;
     private final @NotNull List<@Nullable ComboBox> races;
     private final @NotNull List<@Nullable ComboBox> colors;
     private final @NotNull List<ComboBox> observers;
+
     /**
      * The record index shown on each observer list, or {@code -1}.
      */
@@ -401,10 +403,11 @@ public final class GameLobbyScreen extends GlueScreen {
      * The kind of each line built for the lobby's groups ({@link #LINE_HEADER}, {@link #LINE_SLOT}).
      */
     private final int @NotNull [] lineKinds;
-    private final @NotNull MapPreviewTexture preview;
-
-    private @Nullable MapInformation map;
     private int lineCount;
+
+    private final @NotNull MapPreviewTexture preview;
+    private @Nullable MapInformation map;
+
     private long countdownStart;
     /**
      * Whether Start has submitted a game-start request.
@@ -436,20 +439,23 @@ public final class GameLobbyScreen extends GlueScreen {
     private GameLobbyScreen(@NotNull LobbyChatLog chatLog) {
         super(DIALOG, SHARED_PALETTE_FOLDER, getPaletteBackground(SHARED_PALETTE_FOLDER));
 
-        this.chatLog       = chatLog;
-        this.headers       = new ArrayList<>();
-        this.names         = new ArrayList<>();
-        this.races         = new ArrayList<>();
-        this.colors        = new ArrayList<>();
-        this.observers     = new ArrayList<>();
+        this.chatLog = chatLog;
+
+        this.headers   = new ArrayList<>();
+        this.names     = new ArrayList<>();
+        this.races     = new ArrayList<>();
+        this.colors    = new ArrayList<>();
+        this.observers = new ArrayList<>();
+
         this.observerSlots = new int[PlayerTable.OBSERVER_SLOTS];
         this.lineSlots     = new int[TEAM_LINES];
         this.lineTeams     = new int[TEAM_LINES];
         this.lineKinds     = new int[TEAM_LINES];
-        this.preview       = new MapPreviewTexture();
+        this.lineCount     = 0;
 
-        this.map              = null;
-        this.lineCount        = 0;
+        this.preview = new MapPreviewTexture();
+        this.map     = null;
+
         this.countdownStart   = -1;
         this.startRequested   = false;
         this.countdownSounded = -1;

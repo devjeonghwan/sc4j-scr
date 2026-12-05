@@ -305,19 +305,23 @@ public final class HotkeysScreen extends GlueScreen {
     private static final class Region {
         private final @NotNull Kind kind;
         private final @Nullable Object value;
+
         private final float left;
         private final float top;
         private final float width;
         private final float height;
+
         private final boolean enabled;
 
         private Region(@NotNull Kind kind, @Nullable Object value, float left, float top, float width, float height, boolean enabled) {
-            this.kind    = kind;
-            this.value   = value;
-            this.left    = left;
-            this.top     = top;
-            this.width   = width;
-            this.height  = height;
+            this.kind  = kind;
+            this.value = value;
+
+            this.left   = left;
+            this.top    = top;
+            this.width  = width;
+            this.height = height;
+
             this.enabled = enabled;
         }
 
@@ -348,7 +352,6 @@ public final class HotkeysScreen extends GlueScreen {
         return key == KEY_ENTER || key == KEY_BACKSPACE || key == KEY_DELETE || key >= KEY_LEFT && key <= KEY_DOWN;
     }
 
-    private final @NotNull List<Region> regions;
     private final @NotNull Map<Integer, String> actionNames;
     private final @NotNull Map<Integer, Integer> deviceKeys;
 
@@ -358,9 +361,13 @@ public final class HotkeysScreen extends GlueScreen {
     private HotkeyPanelModel.@NotNull Race race;
     private HotkeyPanelModel.@Nullable Unit unit;
     private HotkeyPanelModel.@Nullable Action action;
+
     private @NotNull PageDialog pageDialog;
+
+    private final @NotNull List<Region> regions;
     private @Nullable Region hovered;
     private @Nullable Region pressed;
+
     private boolean ended;
 
     /**
@@ -369,20 +376,23 @@ public final class HotkeysScreen extends GlueScreen {
     public HotkeysScreen() {
         super(DIALOG, PALETTE_FOLDER, null);
 
-        this.regions     = new ArrayList<>();
         this.actionNames = new HashMap<>();
         this.deviceKeys  = new HashMap<>();
 
         this.editor   = null;
         this.statText = null;
 
-        this.race       = HotkeyPanelModel.Race.TERRAN;
-        this.unit       = null;
-        this.action     = null;
+        this.race   = HotkeyPanelModel.Race.TERRAN;
+        this.unit   = null;
+        this.action = null;
+
         this.pageDialog = PageDialog.NONE;
-        this.hovered    = null;
-        this.pressed    = null;
-        this.ended      = false;
+
+        this.regions = new ArrayList<>();
+        this.hovered = null;
+        this.pressed = null;
+
+        this.ended = false;
     }
 
 

@@ -84,6 +84,7 @@ final class SampleDefinitionsTest {
         private final byte @NotNull [] pool;
         private final byte @NotNull [] metadata;
         private final byte @NotNull [] random;
+
         private final @NotNull List<Long> requests;
 
         private PoolMemoryScenario() {
@@ -91,6 +92,7 @@ final class SampleDefinitionsTest {
             this.pool     = new byte[UNIT_POOL_SLOT_COUNT * StarCraftLayout.UNIT_STRIDE];
             this.metadata = new byte[2 * Long.BYTES];
             this.random   = new byte[RANDOM_BLOCK_BYTES];
+
             this.requests = new ArrayList<>();
 
             ByteBuffer.wrap(this.metadata).order(ByteOrder.LITTLE_ENDIAN).putLong(POOL_ADDRESS).putLong(UNIT_POOL_SLOT_COUNT);

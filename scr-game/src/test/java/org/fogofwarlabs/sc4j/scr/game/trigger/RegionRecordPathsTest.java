@@ -53,6 +53,7 @@ final class RegionRecordPathsTest {
     private static final class Run {
         private final @NotNull UnitAccounting accounting;
         private final @NotNull ScrTriggerContext context;
+
         private final @NotNull MapStringSection strings;
         private final @NotNull ClassicRegion region;
 

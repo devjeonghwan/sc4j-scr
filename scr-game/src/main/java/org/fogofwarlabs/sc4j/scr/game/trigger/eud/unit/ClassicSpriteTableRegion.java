@@ -73,9 +73,12 @@ public final class ClassicSpriteTableRegion implements ClassicRegion {
 
     private final int @NotNull [] linkShadows;
     private final boolean @NotNull [] linkShadowSet;
+
     private final int @NotNull [] storage;
+
     private final int @NotNull [] ownerShadows;
     private final boolean @NotNull [] ownerShadowSet;
+
     private final int @NotNull [] idShadows;
     private final boolean @NotNull [] idShadowSet;
 
@@ -88,13 +91,16 @@ public final class ClassicSpriteTableRegion implements ClassicRegion {
     public ClassicSpriteTableRegion(@NotNull SpritePool pool) {
         this.pool = pool;
 
-        this.linkShadows    = new int[ENTRY_COUNT * LINK_COUNT];
-        this.linkShadowSet  = new boolean[ENTRY_COUNT * LINK_COUNT];
-        this.storage        = new int[ENTRY_COUNT * DWORDS_PER_ENTRY];
+        this.linkShadows   = new int[ENTRY_COUNT * LINK_COUNT];
+        this.linkShadowSet = new boolean[ENTRY_COUNT * LINK_COUNT];
+
+        this.storage = new int[ENTRY_COUNT * DWORDS_PER_ENTRY];
+
         this.ownerShadows   = new int[ENTRY_COUNT];
         this.ownerShadowSet = new boolean[ENTRY_COUNT];
-        this.idShadows      = new int[ENTRY_COUNT];
-        this.idShadowSet    = new boolean[ENTRY_COUNT];
+
+        this.idShadows   = new int[ENTRY_COUNT];
+        this.idShadowSet = new boolean[ENTRY_COUNT];
     }
 
 

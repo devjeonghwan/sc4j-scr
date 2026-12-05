@@ -186,6 +186,7 @@ final class GameClientState implements ClientState {
     private final @NotNull Map<ScrDialog, ConsoleDialog> consoleDialogs;
 
     private final @NotNull Main main;
+
     private final @NotNull UnitInspection inspection;
     private final @NotNull ChatPrompt chatPrompt;
     /**
@@ -200,6 +201,7 @@ final class GameClientState implements ClientState {
     private final @NotNull MinimapDrag minimapDrag;
     private final @NotNull SelectionBoxDrag selectionBoxDrag;
     private final @NotNull CameraPanDrag cameraPanDrag;
+
     /**
      * The input route while no game screen is built: the key step, the console step without a HUD and the map step ({@link #getInputRoute}).
      */
@@ -233,7 +235,8 @@ final class GameClientState implements ClientState {
         this.gameDialogLayers = new ArrayList<>();
         this.consoleDialogs   = new IdentityHashMap<>();
 
-        this.main        = main;
+        this.main = main;
+
         this.inspection  = new UnitInspection();
         this.chatPrompt  = new ChatPrompt();
         this.pluginInput = new GamePluginInput();
@@ -241,7 +244,8 @@ final class GameClientState implements ClientState {
         this.minimapDrag      = new MinimapDrag(this::followMinimapDrag);
         this.selectionBoxDrag = new SelectionBoxDrag(this::selectWithBox, this::closeSelectionBox);
         this.cameraPanDrag    = new CameraPanDrag(this::panCamera, new ClientPointer(main));
-        this.route            = this.createRoute(null);
+
+        this.route = this.createRoute(null);
 
         this.pendingDoubleClick = false;
         this.lastPressDouble    = false;

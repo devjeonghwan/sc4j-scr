@@ -360,7 +360,9 @@ public final class CreepField {
 
     private final int @NotNull [] graphicsCache;
     private final byte @NotNull [] edges;
+
     private final int @NotNull [] creepFlags;
+
     private final int @NotNull [] candidates;
     private final int @NotNull [] candidateCounts;
     private final int @NotNull [] bounds;
@@ -408,7 +410,8 @@ public final class CreepField {
             variants[variant] = TerrainTileset.CREEP_TILE + variant;
         }
 
-        this.creepFlags      = terrain.expandTileFlags(variants);
+        this.creepFlags = terrain.expandTileFlags(variants);
+
         this.candidates      = new int[CANDIDATE_BUCKETS * BUCKET_CAPACITY];
         this.candidateCounts = new int[CANDIDATE_BUCKETS];
         this.bounds          = new int[BOUNDS_SIZE];

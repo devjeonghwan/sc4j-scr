@@ -92,6 +92,7 @@ public final class OutgoingTurnBuffer implements SnapshotContributor {
     private int baseTurnsInTransit;
 
     private int length;
+
     private boolean keepAlive;
     /**
      * Whether a send queues no Sync command for the next turn: an observer's game.
@@ -114,7 +115,8 @@ public final class OutgoingTurnBuffer implements SnapshotContributor {
         this.turnSender         = null;
         this.baseTurnsInTransit = 0;
 
-        this.length    = 0;
+        this.length = 0;
+
         this.keepAlive = false;
         this.observer  = false;
         this.syncRing  = null;

@@ -95,6 +95,7 @@ final class HdImageLoader implements AutoCloseable {
      */
     static final class Prepared {
         private final @Nullable TextureSheet sheet;
+
         private final @Nullable ByteBuffer @NotNull [] data;
         private final @Nullable TextureFormat @NotNull [] formats;
         private final int @NotNull [] widths;
@@ -116,7 +117,8 @@ final class HdImageLoader implements AutoCloseable {
                          float textureWidth, float textureHeight,
                          long byteSize,
                          boolean bright) {
-            this.sheet   = sheet;
+            this.sheet = sheet;
+
             this.data    = data;
             this.formats = formats;
             this.widths  = widths;
@@ -313,6 +315,7 @@ final class HdImageLoader implements AutoCloseable {
     private final boolean compressedTextures;
 
     private final @NotNull ExecutorService executor;
+
     private final @NotNull Map<Integer, Future<Prepared>> pending;
     private final @NotNull Map<Integer, HdFrameGeometry> geometries;
     /**
@@ -340,7 +343,7 @@ final class HdImageLoader implements AutoCloseable {
         this.animations         = animations;
         this.compressedTextures = compressedTextures;
 
-        this.executor      = Executors.newFixedThreadPool(WORKER_COUNT, runnable -> {
+        this.executor = Executors.newFixedThreadPool(WORKER_COUNT, runnable -> {
             Thread thread = new Thread(runnable, "HD image loader");
 
             thread.setDaemon(true);
@@ -348,6 +351,7 @@ final class HdImageLoader implements AutoCloseable {
 
             return thread;
         });
+
         this.pending       = new ConcurrentHashMap<>();
         this.geometries    = new ConcurrentHashMap<>();
         this.pendingSheets = new LinkedHashMap<>();

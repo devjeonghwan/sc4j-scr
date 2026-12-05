@@ -164,6 +164,7 @@ public final class ScrDialog extends UiLayer {
     private final @NotNull DialogDefinition definition;
 
     private boolean defaultButtonFocus;
+
     private @Nullable Painter painter;
     private @Nullable Anchor anchor;
 
@@ -195,8 +196,9 @@ public final class ScrDialog extends UiLayer {
         this.definition = definition;
 
         this.defaultButtonFocus = false;
-        this.painter            = null;
-        this.anchor             = null;
+
+        this.painter = null;
+        this.anchor  = null;
 
         this.inputProcedure = null;
         this.textInput      = null;

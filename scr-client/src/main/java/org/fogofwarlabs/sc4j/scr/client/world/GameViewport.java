@@ -105,6 +105,7 @@ public final class GameViewport implements InterfaceTransform {
     private float gameLeft;
     private float gameRight;
     private float playRows;
+
     private @NotNull PointerClip screenClip;
     private @NotNull PointerClip playClip;
 
@@ -126,9 +127,10 @@ public final class GameViewport implements InterfaceTransform {
         this.interfaceTop   = 0;
         this.extension      = 0;
 
-        this.gameLeft   = 0;
-        this.gameRight  = 0;
-        this.playRows   = 0;
+        this.gameLeft  = 0;
+        this.gameRight = 0;
+        this.playRows  = 0;
+
         this.screenClip = PointerClip.of(0, 0, 0, 0);
         this.playClip   = PointerClip.of(0, 0, 0, 0);
     }

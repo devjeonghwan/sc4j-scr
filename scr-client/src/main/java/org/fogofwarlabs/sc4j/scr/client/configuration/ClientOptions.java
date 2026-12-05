@@ -481,9 +481,8 @@ public final class ClientOptions {
                                                   meleeGame,
                                                   store);
 
-        created.contentScale       = contentScale;
-        created.mapCompatibility   = mapCompatibility;
-        created.audioSet           = audioSet;
+        created.audioSet = audioSet;
+
         created.extendedUnitLimits = extendedUnitLimits;
         created.customHotkeys      = customHotkeys;
 
@@ -492,6 +491,10 @@ public final class ClientOptions {
 
         created.logLevel = logLevel;
         created.logFile  = logFile;
+
+        created.contentScale = contentScale;
+
+        created.mapCompatibility = mapCompatibility;
 
         // The live values: the run's display settings and options first, then only the launch options actually given.
         created.graphics.setVsync(store.getVsync());
@@ -680,6 +683,7 @@ public final class ClientOptions {
     private @NotNull Map<Integer, Integer> hotkeys;
 
     private @NotNull SoundPathResolver.AudioSet audioSet;
+
     private boolean extendedUnitLimits;
     private boolean customHotkeys;
     private int gameSpeed;
@@ -687,6 +691,7 @@ public final class ClientOptions {
     private final @NotNull GraphicsSettings graphics;
     private GraphicsSettings.@Nullable Vsync vsyncOverride;
     private @Nullable Integer frameRateLimitOverride;
+
     private final @NotNull SoundSettings sound;
     private final @NotNull InterfaceSettings interfaceSettings;
 
@@ -704,17 +709,21 @@ public final class ClientOptions {
     private final int focusUnit;
     private final int unitFrame;
     private final boolean mirrorUnit;
+
     private final int imageAnimation;
     private final int imageSteps;
 
     private final boolean hidden;
     private float contentScale;
     private boolean noGrab;
+
     private boolean mapCompatibility;
+
     private final boolean inspectMap;
     private final boolean playRequested;
     private final int speedIndex;
     private final long @NotNull [] seekFrames;
+
     private final boolean help;
 
     private final float cameraX;
@@ -730,12 +739,14 @@ public final class ClientOptions {
 
     private final float pointerX;
     private final float pointerY;
+
     private final @Nullable String debugLayers;
 
     private final int windowWidth;
     private final int windowHeight;
 
     private final @Nullable String locale;
+
     private final @NotNull List<String> commands;
 
     private final @Nullable Melee melee;
@@ -811,7 +822,8 @@ public final class ClientOptions {
         this.hotkeyProfile = HotkeyProfile.DEVICE;
         this.hotkeys       = Map.of();
 
-        this.audioSet           = DEFAULT_AUDIO_SET;
+        this.audioSet = DEFAULT_AUDIO_SET;
+
         this.extendedUnitLimits = DEFAULT_EXTENDED_UNIT_LIMITS;
         this.customHotkeys      = DEFAULT_CUSTOM_HOTKEYS;
         this.gameSpeed          = DEFAULT_GAME_SPEED;
@@ -819,8 +831,9 @@ public final class ClientOptions {
         this.graphics               = new GraphicsSettings();
         this.vsyncOverride          = null;
         this.frameRateLimitOverride = null;
-        this.sound                  = new SoundSettings();
-        this.interfaceSettings      = new InterfaceSettings();
+
+        this.sound             = new SoundSettings();
+        this.interfaceSettings = new InterfaceSettings();
 
         this.logLevel = DEFAULT_LOG_LEVEL;
         this.logFile  = false;
@@ -833,21 +846,25 @@ public final class ClientOptions {
         this.frameLimit   = frameLimit;
         this.previewSteps = previewSteps;
 
-        this.focusUnit      = focusUnit;
-        this.unitFrame      = unitFrame;
-        this.mirrorUnit     = mirrorUnit;
+        this.focusUnit  = focusUnit;
+        this.unitFrame  = unitFrame;
+        this.mirrorUnit = mirrorUnit;
+
         this.imageAnimation = imageAnimation;
         this.imageSteps     = imageSteps;
 
-        this.hidden           = hidden;
-        this.contentScale     = 1;
-        this.noGrab           = !DEFAULT_MOUSE_CONFINE;
+        this.hidden       = hidden;
+        this.contentScale = 1;
+        this.noGrab       = !DEFAULT_MOUSE_CONFINE;
+
         this.mapCompatibility = DEFAULT_MAP_COMPATIBILITY;
-        this.inspectMap       = inspectMap;
-        this.playRequested    = playRequested;
-        this.speedIndex       = speedIndex;
-        this.seekFrames       = seekFrames.clone();
-        this.help             = help;
+
+        this.inspectMap    = inspectMap;
+        this.playRequested = playRequested;
+        this.speedIndex    = speedIndex;
+        this.seekFrames    = seekFrames.clone();
+
+        this.help = help;
 
         this.cameraX = cameraX;
         this.cameraY = cameraY;
@@ -860,14 +877,16 @@ public final class ClientOptions {
         this.consolePlayer         = consolePlayer;
         this.consoleReplayControls = consoleReplayControls;
 
-        this.pointerX    = pointerX;
-        this.pointerY    = pointerY;
+        this.pointerX = pointerX;
+        this.pointerY = pointerY;
+
         this.debugLayers = debugLayers;
 
         this.windowWidth  = windowWidth;
         this.windowHeight = windowHeight;
 
-        this.locale   = locale;
+        this.locale = locale;
+
         this.commands = List.copyOf(commands);
 
         this.melee = melee;

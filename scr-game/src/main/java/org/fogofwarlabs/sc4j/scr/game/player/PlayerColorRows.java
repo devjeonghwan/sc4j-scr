@@ -151,6 +151,7 @@ public final class PlayerColorRows {
      * The packed {@code 0xRRGGBBAA} custom color of each player slot.
      */
     private final int @NotNull [] customColors;
+
     /**
      * Whether the game keeps its custom colors.
      */

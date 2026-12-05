@@ -327,10 +327,11 @@ public final class StatusPanel {
     }
 
 
-    private final @NotNull Map<Integer, Control> controls;
     private final @NotNull StatText text;
 
+    private final @NotNull Map<Integer, Control> controls;
     private int mode;
+
     private @Nullable ScrGameView view;
     private @Nullable ScrPresentation presentation;
     private boolean replay;
@@ -342,10 +343,11 @@ public final class StatusPanel {
      * @param text the interface strings
      */
     public StatusPanel(@NotNull StatText text) {
-        this.controls = new HashMap<>();
-        this.text     = text;
+        this.text = text;
 
-        this.mode         = NO_MODE;
+        this.controls = new HashMap<>();
+        this.mode     = NO_MODE;
+
         this.view         = null;
         this.presentation = null;
         this.replay       = false;

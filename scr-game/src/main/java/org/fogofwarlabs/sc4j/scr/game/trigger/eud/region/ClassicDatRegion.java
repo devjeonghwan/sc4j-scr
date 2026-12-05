@@ -276,6 +276,7 @@ public final class ClassicDatRegion implements ClassicRegion {
 
     private final int base;
     private final int size;
+
     private final @NotNull DatTable table;
     private final int block;
     private final int kind;
@@ -285,8 +286,9 @@ public final class ClassicDatRegion implements ClassicRegion {
 
 
     private ClassicDatRegion(int base, int size, @NotNull DatTable table, int block, int kind) {
-        this.base  = base;
-        this.size  = size;
+        this.base = base;
+        this.size = size;
+
         this.table = table;
         this.block = block;
         this.kind  = kind;

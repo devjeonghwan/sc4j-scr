@@ -333,8 +333,10 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
     private @Nullable GameData gameData;
     private final @NotNull GameMap map;
     private final @NotNull ScrTerrainGrid terrain;
+
     private @Nullable LcgRandom random;
     private final @NotNull RuntimeRandom runtimeRandom;
+
     private @NotNull GameRulesVersion rulesVersion;
     private @Nullable GameSettings gameSettings;
     private boolean cheatsEnabled;
@@ -349,6 +351,7 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
     private @Nullable OrderPool orderStorage;
     private @Nullable ScrHooks hooks;
     private @Nullable ScrStatModifiers statModifiers;
+
     private @NotNull ScrGamePlugin @NotNull [] plugins;
     private @NotNull ClassicMemorySource @NotNull [] memorySources;
     private @Nullable ScrSimulationPlugins simulationPlugins;
@@ -358,9 +361,11 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
     private int currentFrame;
     private int turnCount;
     private int commandDispatchMarkerCount;
+
     private int requestedGameSpeed;
     private int updateTilesCountdown;
     private @Nullable Integer buildingPowerRefresh;
+
     private boolean worldInitialized;
     /**
      * The end a command gave the game, or {@code null} while the game runs.
@@ -531,23 +536,26 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
         GameMap map = setup.getMap();
         int[] limits = setup.getLimits();
 
-        this.setup          = setup;
-        this.gameData       = gameData;
-        this.map            = map;
-        this.terrain        = new ScrTerrainGrid(this);
-        this.random         = null;
-        this.runtimeRandom  = setup.getRuntimeRandom();
+        this.setup    = setup;
+        this.gameData = gameData;
+        this.map      = map;
+        this.terrain  = new ScrTerrainGrid(this);
+
+        this.random        = null;
+        this.runtimeRandom = setup.getRuntimeRandom();
+
         this.rulesVersion   = setup.getRulesVersion();
         this.gameSettings   = null;
         this.cheatsEnabled  = setup.getCheatsEnabled() == CHEATS_PERMITTED;
         this.replayPlayback = false;
         this.playerSlots    = null;
 
-        this.engineGame        = null;
-        this.bulletAllocator   = null;
-        this.orderStorage      = null;
-        this.hooks             = null;
-        this.statModifiers     = null;
+        this.engineGame      = null;
+        this.bulletAllocator = null;
+        this.orderStorage    = null;
+        this.hooks           = null;
+        this.statModifiers   = null;
+
         this.plugins           = new ScrGamePlugin[0];
         this.memorySources     = new ClassicMemorySource[0];
         this.simulationPlugins = null;
@@ -556,11 +564,13 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
         this.currentFrame               = 0;
         this.turnCount                  = 0;
         this.commandDispatchMarkerCount = 0;
-        this.requestedGameSpeed         = -1;
-        this.updateTilesCountdown       = 1;
-        this.buildingPowerRefresh       = null;
-        this.worldInitialized           = false;
-        this.end                        = null;
+
+        this.requestedGameSpeed   = -1;
+        this.updateTilesCountdown = 1;
+        this.buildingPowerRefresh = null;
+
+        this.worldInitialized = false;
+        this.end              = null;
 
         this.executionScope      = null;
         this.frame               = null;
