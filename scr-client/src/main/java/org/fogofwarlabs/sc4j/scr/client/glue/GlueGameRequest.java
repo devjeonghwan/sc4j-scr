@@ -134,9 +134,10 @@ public final class GlueGameRequest {
                                                          GlueNavigator.@NotNull Destination returnDestination) {
         GlueGameRequest request = new GlueGameRequest(Kind.NETWORK, map, playerName, expansion, 0, null, 0, new int[0]);
 
-        request.lanClient         = lanClient;
-        request.communityChat     = communityChat;
-        request.speed             = speed;
+        request.lanClient     = lanClient;
+        request.communityChat = communityChat;
+        request.speed         = speed;
+
         request.returnDestination = returnDestination;
 
         return request;
@@ -174,6 +175,7 @@ public final class GlueGameRequest {
     private @Nullable LanClient lanClient;
     private @Nullable GameCommunityChat communityChat;
     private int speed;
+
     private GlueNavigator.@Nullable Destination returnDestination;
 
     private GlueGameRequest(@NotNull Kind kind,
@@ -196,9 +198,10 @@ public final class GlueGameRequest {
         this.race          = race;
         this.computerRaces = computerRaces.clone();
 
-        this.lanClient         = null;
-        this.communityChat     = null;
-        this.speed             = 0;
+        this.lanClient     = null;
+        this.communityChat = null;
+        this.speed         = 0;
+
         this.returnDestination = null;
     }
 

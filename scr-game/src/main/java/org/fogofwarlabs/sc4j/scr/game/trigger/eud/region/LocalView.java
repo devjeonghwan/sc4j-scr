@@ -103,11 +103,13 @@ public final class LocalView {
 
     private int screenX;
     private int screenY;
+
     /**
      * The moved screen position: the screen position of the last camera move.
      */
     private int movedScreenX;
     private int movedScreenY;
+
     /**
      * The screen position the interface supplied last ({@link #setView}): a different one is an interface camera move.
      */
@@ -151,10 +153,12 @@ public final class LocalView {
         this.known   = false;
         this.written = false;
 
-        this.screenX         = 0;
-        this.screenY         = 0;
-        this.movedScreenX    = 0;
-        this.movedScreenY    = 0;
+        this.screenX = 0;
+        this.screenY = 0;
+
+        this.movedScreenX = 0;
+        this.movedScreenY = 0;
+
         this.suppliedScreenX = 0;
         this.suppliedScreenY = 0;
 

@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client.glue.lobby;
 
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.scr.client.configuration.ScrOptions;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueContext;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueGameRequest;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueMessagePopup;
@@ -48,9 +49,11 @@ public final class CustomGameScreen extends FileBrowserScreen {
     private static final int @NotNull [] RACE_VALUES = {ScrRaceIds.ZERG, ScrRaceIds.TERRAN, ScrRaceIds.PROTOSS, RACE_RANDOM};
 
     private @NotNull List<GameTemplates.Template> templates;
+
     private @Nullable ComboBox gameType;
     private final @NotNull List<ComboBox> slotTypes;
     private final @NotNull List<ComboBox> slotRaces;
+
     private int startSlots;
 
     /**
@@ -59,10 +62,12 @@ public final class CustomGameScreen extends FileBrowserScreen {
     public CustomGameScreen() {
         super(MAP_EXTENSIONS);
 
-        this.templates  = List.of();
-        this.gameType   = null;
-        this.slotTypes  = new ArrayList<>();
-        this.slotRaces  = new ArrayList<>();
+        this.templates = List.of();
+
+        this.gameType  = null;
+        this.slotTypes = new ArrayList<>();
+        this.slotRaces = new ArrayList<>();
+
         this.startSlots = 0;
     }
 
@@ -75,11 +80,11 @@ public final class CustomGameScreen extends FileBrowserScreen {
      */
     @Override
     protected void onOpen(@NotNull GlueContext glueContext) {
-        this.templates = GameTemplates.loadOrCreateDefaults(glueContext.getCanvas().getStorage(), LOGGER);
+        this.templates = GameTemplates.loadOrCreateDefaults(glueContext.getCanvas().getResources(), LOGGER);
 
         ComboBox types = this.addComboBox(GAME_TYPE);
         // Restore the selected game type when it is offered, otherwise select the first type.
-        int remembered = glueContext.getSettings().getCreateGameType();
+        int remembered = glueContext.getSettings().getCreateGameValue(ScrOptions.CREATE_GAME_TYPE);
         int[] typeIds = GameTemplates.getTypeIds(this.templates, template -> SINGLE_PLAYER_TYPES.contains(template.getTypeId()));
         int selected = 0;
 
@@ -172,7 +177,7 @@ public final class CustomGameScreen extends FileBrowserScreen {
 
         if (control == GAME_TYPE) {
             if (this.gameType != null) {
-                this.getContext().getSettings().setCreateGameType(this.gameType.getSelectedValue(GameTemplate.TYPE_MELEE));
+                this.getContext().getSettings().setOption(ScrOptions.CREATE_GAME_TYPE, this.gameType.getSelectedValue(GameTemplate.TYPE_MELEE));
             }
 
             this.updateSlots();

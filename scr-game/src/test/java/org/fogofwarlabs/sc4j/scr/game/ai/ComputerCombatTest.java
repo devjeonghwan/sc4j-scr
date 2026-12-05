@@ -109,32 +109,32 @@ final class ComputerCombatTest {
             Unit marine = RunningGameScenario.createUnit(game, ScrUnitIds.TERRAN_MARINE, STIM_MARINE_POSITION_X, STIM_MARINE_POSITION_Y, COMPUTER);
             Unit goliath = RunningGameScenario.createUnit(game, ScrUnitIds.TERRAN_GOLIATH, STIM_ATTACKER_POSITION_X, STIM_MARINE_POSITION_Y, HUMAN);
 
-            ComputerUnitRecordScenario.ensureMilitaryRecord(marine);
+            ComputerUnitRecordScenario.ensureMilitaryRecord(game, marine);
             marine.setOrderTargetUnit(goliath);
 
             int hitPoints = marine.getHitPoints();
 
-            game.getInterfaceLink().getSoundEvents().clear();
+            game.getUnitSounds().clear();
 
             Assertions.assertTrue(game.getComputerCombat().useStimPack(marine, RunningGameScenario.INSTRUCTION_LIMIT));
             Assertions.assertEquals(hitPoints - STIM_PACK_HIT_POINT_COST, marine.getHitPoints());
 
-            Assertions.assertEquals(1, game.getInterfaceLink().getSoundEvents().getCount());
-            Assertions.assertTrue(game.getInterfaceLink().getSoundEvents().getSoundId(0) == FIRST_STIM_PACK_SOUND ||
-                                  game.getInterfaceLink().getSoundEvents().getSoundId(0) == SECOND_STIM_PACK_SOUND);
+            Assertions.assertEquals(1, game.getUnitSounds().getCount());
+            Assertions.assertTrue(game.getUnitSounds().getValues(0).getSoundId() == FIRST_STIM_PACK_SOUND ||
+                                  game.getUnitSounds().getValues(0).getSoundId() == SECOND_STIM_PACK_SOUND);
 
             Sprite stimSprite = marine.getSpriteOrNull();
 
             Assertions.assertNotNull(stimSprite);
 
-            Assertions.assertEquals(stimSprite.getX(), game.getInterfaceLink().getSoundEvents().getPositionX(0));
+            Assertions.assertEquals(stimSprite.getX(), game.getUnitSounds().getX(0));
             Assertions.assertEquals(STIMMED_SPEED_INCREASE, marine.getSpeedIncreaseByte());
             Assertions.assertFalse(game.getComputerCombat().useStimPack(marine, RunningGameScenario.INSTRUCTION_LIMIT),
                                    "A stimmed Marine does not stim again.");
 
             Unit weak = RunningGameScenario.createUnit(game, ScrUnitIds.TERRAN_MARINE, STIM_MARINE_POSITION_X, WEAK_MARINE_POSITION_Y, COMPUTER);
 
-            ComputerUnitRecordScenario.ensureMilitaryRecord(weak);
+            ComputerUnitRecordScenario.ensureMilitaryRecord(game, weak);
             weak.setOrderTargetUnit(goliath);
             weak.setHitPoints(WEAK_MARINE_HIT_POINTS);
 
@@ -143,7 +143,7 @@ final class ComputerCombatTest {
 
             Unit zealot = RunningGameScenario.createUnit(game, ScrUnitIds.PROTOSS_ZEALOT, STIM_ZEALOT_POSITION_X, WEAK_MARINE_POSITION_Y, COMPUTER);
 
-            ComputerUnitRecordScenario.ensureMilitaryRecord(zealot);
+            ComputerUnitRecordScenario.ensureMilitaryRecord(game, zealot);
             zealot.setOrderTargetUnit(goliath);
 
             Assertions.assertFalse(game.getComputerCombat().useStimPack(zealot, RunningGameScenario.INSTRUCTION_LIMIT),
@@ -159,7 +159,7 @@ final class ComputerCombatTest {
             Game game = runtime.getGame();
             Unit tank = RunningGameScenario.createUnit(game, ScrUnitIds.TERRAN_SIEGE_TANK_SIEGE_MODE, TANK_POSITION_X, TANK_POSITION_Y, COMPUTER);
 
-            ComputerUnitRecordScenario.ensureMilitaryRecord(tank);
+            ComputerUnitRecordScenario.ensureMilitaryRecord(game, tank);
 
             Unit goliath = RunningGameScenario.createUnit(game, ScrUnitIds.TERRAN_GOLIATH, TANK_POSITION_X, SIEGE_ENEMY_POSITION_Y, HUMAN);
 
@@ -169,7 +169,6 @@ final class ComputerCombatTest {
             goliath.setDetectionFlags(0);
 
             boolean others = false;
-
             UnitPool ownerPool = game.getUnitSystem().getUnitPool();
 
             Assertions.assertNotNull(ownerPool);
@@ -196,7 +195,7 @@ final class ComputerCombatTest {
             Game game = runtime.getGame();
             Unit zealot = RunningGameScenario.createUnit(game, ScrUnitIds.PROTOSS_ZEALOT, PICKUP_ZEALOT_POSITION_X, PICKUP_POSITION_Y, COMPUTER);
 
-            ComputerUnitRecordScenario.ensureMilitaryRecord(zealot);
+            ComputerUnitRecordScenario.ensureMilitaryRecord(game, zealot);
             zealot.setPrimaryOrder(ScrOrderIds.PICKUP4);
 
             int destinationX = zealot.getMovementDestinationX();
@@ -219,7 +218,7 @@ final class ComputerCombatTest {
             Unit zealot = RunningGameScenario.createUnit(game, ScrUnitIds.PROTOSS_ZEALOT, ACQUIRE_ZEALOT_POSITION_X, ACQUIRE_POSITION_Y, COMPUTER);
             Unit worker = RunningGameScenario.createUnit(game, ScrUnitIds.TERRAN_SCV, ACQUIRE_WORKER_POSITION_X, ACQUIRE_POSITION_Y, HUMAN);
 
-            ComputerUnitRecordScenario.ensureMilitaryRecord(zealot);
+            ComputerUnitRecordScenario.ensureMilitaryRecord(game, zealot);
             worker.setLockdownTimer(LOCKDOWN_TIMER);
             zealot.setAutomaticTargetUnit(worker);
 

@@ -134,8 +134,8 @@ public final class WorldSceneExtraction {
      * Resolves a unit image through the current unit, flingy and sprite tables.
      *
      * @param gameView the game view
-     * @param unitType the unit type identifier
-     * @return the image identifier
+     * @param unitType the unit type ID
+     * @return the image ID
      * @throws NullPointerException if the world was built without game data
      */
     private static int getUnitImage(@NotNull ScrGameView gameView, int unitType) {
@@ -454,7 +454,7 @@ public final class WorldSceneExtraction {
         try {
             scene.drawFoliage(gameView.getMap(),
                               gameView.getGameContext().getGameSeed(), gameView.getCurrentFrame(),
-                              gameView.getMap()::getTileIdentifier,
+                              gameView.createTileReader(),
                               this.foliageResources, count);
         } catch (IOException exception) {
             warnings.accept("Foliage: " + exception.getMessage());

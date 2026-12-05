@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.content;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
+import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.content.type.WeaponType;
 import org.jetbrains.annotations.NotNull;
 
@@ -17,7 +17,7 @@ public final class ScrWeapons {
      */
     public static final int COUNT = 130;
     /**
-     * The weapons.dat entry that names no weapon type, stored as {@link ContentType#NO_INDEX} in the engine tables.
+     * The weapons.dat entry that names no weapon type, stored as {@link TypeRegistry#NO_INDEX} in the engine reference columns.
      */
     public static final int NATIVE_NONE = 130;
 
@@ -572,8 +572,8 @@ public final class ScrWeapons {
         return TYPE_LIST;
     }
 
-    private static @NotNull WeaponType create(int nativeId, @NotNull String debugName) {
-        WeaponType type = new WeaponType(debugName);
+    private static @NotNull WeaponType create(int nativeId, @NotNull String displayName) {
+        WeaponType type = new WeaponType(ScrContentIds.of(displayName));
 
         TYPES[nativeId] = type;
 

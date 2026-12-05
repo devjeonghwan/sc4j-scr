@@ -12,7 +12,7 @@ import java.util.Map;
  * How a plugin places the console of a classic screen: the top-left corners of console dialogs and of their controls moved in the classic screen,
  * the dialogs and controls not shown, the mask of the pixels where the console and its dialogs are shown, and the pictures the dialogs show over it
  * ({@link #getSurfaces()}). A dialog or control that is neither moved nor hidden keeps its place in its dialog; a control is named by its
- * identifier in the dialog's definition. Without a mask the whole console is shown.
+ * ID in the dialog's definition. Without a mask the whole console is shown.
  * <p>
  * The classic screen of a dialog's positions stands centered in an interface wider than {@value #CLASSIC_WIDTH} units, or at its left or right
  * edge ({@link #setDialogAnchor}), so that a layout at an edge follows the interface width; the mask and the surfaces stay centered. The minimap
@@ -32,7 +32,7 @@ public final class ScrConsolePlacement {
      */
     public static final int MINIMAP_SIZE = 128;
     /**
-     * The identifier of the minimap area control in the minimap dialog's definition.
+     * The ID of the minimap area control in the minimap dialog's definition.
      */
     public static final int MINIMAP_AREA_CONTROL = 1;
 
@@ -126,17 +126,21 @@ public final class ScrConsolePlacement {
 
     private final int width;
     private final int height;
+
     private final @NotNull ScrScreenOverlay surfaces;
+
     private final boolean @NotNull [] moved;
     private final boolean @NotNull [] hidden;
     private final int @NotNull [] lefts;
     private final int @NotNull [] tops;
     private final @NotNull Anchor @NotNull [] anchors;
-    private final boolean @NotNull [] mask;
     private final @NotNull Map<Dialog, Map<Integer, ControlPlace>> controls;
 
+    private final boolean @NotNull [] mask;
     private boolean masked;
+
     private int minimapSize;
+
     private long changeCount;
 
     /**
@@ -147,19 +151,23 @@ public final class ScrConsolePlacement {
      * @throws IllegalArgumentException if a size is not positive
      */
     public ScrConsolePlacement(int width, int height) {
-        this.width    = width;
-        this.height   = height;
+        this.width  = width;
+        this.height = height;
+
         this.surfaces = new ScrScreenOverlay(width, height);
+
         this.moved    = new boolean[Dialog.values().length];
         this.hidden   = new boolean[Dialog.values().length];
         this.lefts    = new int[Dialog.values().length];
         this.tops     = new int[Dialog.values().length];
         this.anchors  = new Anchor[Dialog.values().length];
-        this.mask     = new boolean[width * height];
         this.controls = new EnumMap<>(Dialog.class);
 
-        this.masked      = false;
+        this.mask   = new boolean[width * height];
+        this.masked = false;
+
         this.minimapSize = MINIMAP_SIZE;
+
         this.changeCount = 0;
 
         Arrays.fill(this.anchors, Anchor.CENTER);
@@ -338,7 +346,7 @@ public final class ScrConsolePlacement {
      * Moves a control of a dialog and shows it.
      *
      * @param dialog  the dialog
-     * @param control the control identifier
+     * @param control the control ID
      * @param left    the screen column of its left edge
      * @param top     the screen row of its top edge
      */
@@ -360,7 +368,7 @@ public final class ScrConsolePlacement {
      * Hides a control of a dialog: it is neither drawn nor hit.
      *
      * @param dialog  the dialog
-     * @param control the control identifier
+     * @param control the control ID
      */
     public void hideControl(@NotNull Dialog dialog, int control) {
         ControlPlace place = this.placeControl(dialog, control);
@@ -377,7 +385,7 @@ public final class ScrConsolePlacement {
      * Restores a control of a dialog to its place in its dialog: neither moved nor hidden, and no longer placed.
      *
      * @param dialog  the dialog
-     * @param control the control identifier
+     * @param control the control ID
      */
     public void restoreControl(@NotNull Dialog dialog, int control) {
         Map<Integer, ControlPlace> places = this.controls.get(dialog);
@@ -391,7 +399,7 @@ public final class ScrConsolePlacement {
 
     /**
      * @param dialog the dialog
-     * @return the identifiers of the dialog's moved or hidden controls, in the order they were first placed
+     * @return the IDs of the dialog's moved or hidden controls, in the order they were first placed
      */
     public int @NotNull [] getPlacedControls(@NotNull Dialog dialog) {
         return this.controls.getOrDefault(dialog, Map.of()).keySet().stream().mapToInt(Integer::intValue).toArray();
@@ -399,7 +407,7 @@ public final class ScrConsolePlacement {
 
     /**
      * @param dialog  the dialog
-     * @param control the control identifier
+     * @param control the control ID
      * @return {@code true} if the control is hidden, {@code false} otherwise
      */
     public boolean isControlHidden(@NotNull Dialog dialog, int control) {
@@ -410,7 +418,7 @@ public final class ScrConsolePlacement {
 
     /**
      * @param dialog  the dialog
-     * @param control the control identifier
+     * @param control the control ID
      * @return {@code true} if the control is moved, a hidden control included, {@code false} otherwise
      */
     public boolean isControlMoved(@NotNull Dialog dialog, int control) {
@@ -421,7 +429,7 @@ public final class ScrConsolePlacement {
 
     /**
      * @param dialog  the dialog
-     * @param control the identifier of a moved control
+     * @param control the ID of a moved control
      * @return the screen column of its left edge
      * @throws IllegalStateException if the control is not moved
      */
@@ -431,7 +439,7 @@ public final class ScrConsolePlacement {
 
     /**
      * @param dialog  the dialog
-     * @param control the identifier of a moved control
+     * @param control the ID of a moved control
      * @return the screen row of its top edge
      * @throws IllegalStateException if the control is not moved
      */
@@ -490,7 +498,7 @@ public final class ScrConsolePlacement {
     }
 
     private @NotNull ControlPlace placeControl(@NotNull Dialog dialog, int control) {
-        return this.controls.computeIfAbsent(dialog, key -> new LinkedHashMap<>()).computeIfAbsent(control, identifier -> new ControlPlace());
+        return this.controls.computeIfAbsent(dialog, key -> new LinkedHashMap<>()).computeIfAbsent(control, id -> new ControlPlace());
     }
 
     private @NotNull ControlPlace requireMoved(@NotNull Dialog dialog, int control) {

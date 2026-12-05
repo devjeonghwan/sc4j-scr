@@ -8,8 +8,8 @@ import org.fogofwarlabs.sc4j.scr.data.format.dat.ImagesDat;
 import org.fogofwarlabs.sc4j.scr.data.format.image.AnimFile;
 import org.fogofwarlabs.sc4j.scr.data.format.image.GrpFile;
 import org.fogofwarlabs.sc4j.scr.data.format.text.TblFile;
-import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.render.HiddenContextScenario;
+import org.fogofwarlabs.sc4j.scr.render.RenderInstallationTestUtils;
 import org.fogofwarlabs.sc4j.scr.render.SceneRenderer;
 import org.fogofwarlabs.sc4j.scr.render.WorldRenderer;
 import org.jetbrains.annotations.NotNull;
@@ -45,7 +45,7 @@ final class HdSceneRendererTest {
      */
     private static final int HD_FRAME_SCALE = 4;
     /**
-     * The Jungle tileset and a tile identifier of it (CV5 group {@code 2}, megatile {@code 0}).
+     * The Jungle tileset and a tile ID of it (CV5 group {@code 2}, megatile {@code 0}).
      */
     private static final int JUNGLE_TILESET = 4;
     private static final int TILE = 0x20;
@@ -97,8 +97,8 @@ final class HdSceneRendererTest {
             TblFile names = TblFile.parse(storage.readFile("arr/images.tbl"));
             int checked = 0;
 
-            for (int imageIdentifier = 0; imageIdentifier < ImagesDat.IMAGE_COUNT; imageIdentifier++) {
-                String path = String.format("anim/main_%03d.anim", imageIdentifier);
+            for (int imageId = 0; imageId < ImagesDat.IMAGE_COUNT; imageId++) {
+                String path = String.format("anim/main_%03d.anim", imageId);
 
                 if (!storage.hasFile(path)) {
                     continue;
@@ -111,7 +111,7 @@ final class HdSceneRendererTest {
                 }
 
                 GrpFile spriteFile = GrpFile.parse(
-                        storage.readFile("unit/" + names.getString(images.get(ImagesDat.GRAPHICS_FILE, imageIdentifier) - 1).replace('\\', '/'))
+                        storage.readFile("unit/" + names.getString(images.get(ImagesDat.GRAPHICS_FILE, imageId) - 1).replace('\\', '/'))
                 );
 
                 for (int frame = 0; frame < entry.getFrameCount(); frame++) {
@@ -121,7 +121,7 @@ final class HdSceneRendererTest {
 
                     // A frame without the flag is the SD frame scaled by 4, stored with the GRP offset: The renderer draws it from the
                     // image's classic map position.
-                    String label = "image " + imageIdentifier + " frame " + frame;
+                    String label = "image " + imageId + " frame " + frame;
 
                     Assertions.assertEquals(spriteFile.getFrameXOffset(frame), entry.getFrameXOffset(frame), label);
                     Assertions.assertEquals(spriteFile.getFrameYOffset(frame), entry.getFrameYOffset(frame), label);
@@ -139,38 +139,32 @@ final class HdSceneRendererTest {
     void draw_image_should_reject_selection_circle_draws_and_missing_frames() throws IOException {
         Assumptions.assumeTrue(Boolean.getBoolean(RENDER_SMOKE_PROPERTY), RENDER_SMOKE_MESSAGE);
 
-        HiddenContextScenario.run(SIZE, SIZE, "HD scene verification", () -> {
+        HiddenContextScenario.run(SIZE, SIZE, "HD scene verification", device -> {
             int[] tiles = new int[MAP_TILES * MAP_TILES];
 
             Arrays.fill(tiles, TILE);
 
-            try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath()); WorldRenderer world = new WorldRenderer()) {
-                world.loadMap(ScrResourceProvider.borrow(storage), JUNGLE_TILESET, MAP_TILES, MAP_TILES, tiles);
+            try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath()); WorldRenderer world = new WorldRenderer(device)) {
+                RenderInstallationTestUtils.loadMap(world, storage, JUNGLE_TILESET, MAP_TILES, MAP_TILES, tiles);
                 world.setRenderScaleLimit(HdRenderAssets.Quality.HD2.getScale());
 
-                HdSceneRenderer scene = new HdSceneRenderer(world, HdRenderAssets.load(ScrResourceProvider.borrow(storage), JUNGLE_TILESET,
-                                                                                       HdRenderAssets.Quality.HD2));
+                HdSceneRenderer scene = new HdSceneRenderer(world, RenderInstallationTestUtils.loadHdAssets(storage, JUNGLE_TILESET,
+                                                                                                            HdRenderAssets.Quality.HD2));
 
                 try {
                     Assertions.assertThrows(IOException.class,
                                             () -> drawScene(world, scene,
-                                                            renderer -> renderer.drawImage(ZEALOT,
+                                                            renderer -> renderer.drawImage(ZEALOT, 0,
+                                                                                           SceneRenderer.DRAW_FUNCTION_SELECTION_CIRCLE, 0,
                                                                                            0,
-                                                                                           SceneRenderer.DRAW_FUNCTION_SELECTION_CIRCLE,
-                                                                                           0,
-                                                                                           0,
-                                                                                           SPRITE_X,
-                                                                                           SPRITE_Y,
+                                                                                           SPRITE_X, SPRITE_Y,
                                                                                            false)));
                     Assertions.assertThrows(IOException.class,
                                             () -> drawScene(world, scene,
-                                                            renderer -> renderer.drawImage(ZEALOT,
-                                                                                           MISSING_FRAME,
-                                                                                           SceneRenderer.DRAW_FUNCTION_NORMAL,
+                                                            renderer -> renderer.drawImage(ZEALOT, MISSING_FRAME,
+                                                                                           SceneRenderer.DRAW_FUNCTION_NORMAL, 0,
                                                                                            0,
-                                                                                           0,
-                                                                                           SPRITE_X,
-                                                                                           SPRITE_Y,
+                                                                                           SPRITE_X, SPRITE_Y,
                                                                                            false)));
                 } finally {
                     scene.close();
@@ -183,21 +177,22 @@ final class HdSceneRendererTest {
     void continue_preload_should_make_every_image_resident() throws IOException {
         Assumptions.assumeTrue(Boolean.getBoolean(RENDER_SMOKE_PROPERTY), RENDER_SMOKE_MESSAGE);
 
-        HiddenContextScenario.run(SIZE, SIZE, "HD preload verification", () -> {
+        HiddenContextScenario.run(SIZE, SIZE, "HD preload verification", device -> {
             int[] tiles = new int[MAP_TILES * MAP_TILES];
 
             Arrays.fill(tiles, TILE);
 
-            try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath()); WorldRenderer world = new WorldRenderer()) {
-                world.loadMap(ScrResourceProvider.borrow(storage), JUNGLE_TILESET, MAP_TILES, MAP_TILES, tiles);
+            try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath()); WorldRenderer world = new WorldRenderer(device)) {
+                RenderInstallationTestUtils.loadMap(world, storage, JUNGLE_TILESET, MAP_TILES, MAP_TILES, tiles);
                 world.setRenderScaleLimit(HdRenderAssets.Quality.HD2.getScale());
 
-                HdSceneRenderer scene = new HdSceneRenderer(world, HdRenderAssets.load(ScrResourceProvider.borrow(storage), JUNGLE_TILESET,
-                                                                                       HdRenderAssets.Quality.HD2));
+                HdSceneRenderer scene = new HdSceneRenderer(world, RenderInstallationTestUtils.loadHdAssets(storage, JUNGLE_TILESET,
+                                                                                                            HdRenderAssets.Quality.HD2));
 
                 try {
                     scene.setStreaming(true);
                     scene.startPreload(index -> TILE);
+
                     Assertions.assertTrue(scene.isPreloading());
 
                     float progress = 0;
@@ -206,6 +201,7 @@ final class HdSceneRendererTest {
                         float next = scene.continuePreload(PRELOAD_BUDGET_NANOSECONDS);
 
                         Assertions.assertTrue(next >= progress, "the progress never goes back");
+
                         progress = next;
                     }
 
@@ -224,17 +220,17 @@ final class HdSceneRendererTest {
     void draw_shadow_image_should_reject_a_closed_renderer_like_the_other_draws() throws IOException {
         Assumptions.assumeTrue(Boolean.getBoolean(RENDER_SMOKE_PROPERTY), RENDER_SMOKE_MESSAGE);
 
-        HiddenContextScenario.run(SIZE, SIZE, "HD closed scene verification", () -> {
+        HiddenContextScenario.run(SIZE, SIZE, "HD closed scene verification", device -> {
             int[] tiles = new int[MAP_TILES * MAP_TILES];
 
             Arrays.fill(tiles, TILE);
 
-            try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath()); WorldRenderer world = new WorldRenderer()) {
-                world.loadMap(ScrResourceProvider.borrow(storage), JUNGLE_TILESET, MAP_TILES, MAP_TILES, tiles);
+            try (CascStorage storage = CascStorage.open(ExternalInput.INSTALLATION.getPath()); WorldRenderer world = new WorldRenderer(device)) {
+                RenderInstallationTestUtils.loadMap(world, storage, JUNGLE_TILESET, MAP_TILES, MAP_TILES, tiles);
                 world.setRenderScaleLimit(HdRenderAssets.Quality.HD2.getScale());
 
-                HdSceneRenderer scene = new HdSceneRenderer(world, HdRenderAssets.load(ScrResourceProvider.borrow(storage), JUNGLE_TILESET,
-                                                                                       HdRenderAssets.Quality.HD2));
+                HdSceneRenderer scene = new HdSceneRenderer(world, RenderInstallationTestUtils.loadHdAssets(storage, JUNGLE_TILESET,
+                                                                                                            HdRenderAssets.Quality.HD2));
 
                 scene.close();
 

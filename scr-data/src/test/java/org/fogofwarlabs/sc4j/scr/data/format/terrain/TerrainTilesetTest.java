@@ -217,8 +217,8 @@ final class TerrainTilesetTest {
 
                 Assertions.assertTrue(terrain.getGroupCount() >= MINIMUM_TERRAIN_GROUPS);
 
-                int tileIdentifier = (Math.min(terrain.getGroupCount(), MAXIMUM_TILE_GROUPS) - 1) * TILE_VARIANTS_PER_GROUP + LAST_RAW_VARIANT;
-                int[] flags = terrain.expandTileFlags(new int[]{0x20, 0x8020, tileIdentifier});
+                int tileId = (Math.min(terrain.getGroupCount(), MAXIMUM_TILE_GROUPS) - 1) * TILE_VARIANTS_PER_GROUP + LAST_RAW_VARIANT;
+                int[] flags = terrain.expandTileFlags(new int[]{0x20, 0x8020, tileId});
 
                 Assertions.assertEquals(flags[0] | CREEP_TILE_FLAG, flags[1]);
                 Assertions.assertEquals(0, (flags[0] | flags[1] | flags[2]) & WORD_MASK);

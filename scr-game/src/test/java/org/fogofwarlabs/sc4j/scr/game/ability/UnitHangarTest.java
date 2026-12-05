@@ -12,7 +12,6 @@ import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.test.RunningGameScenario;
-import org.fogofwarlabs.sc4j.scr.game.test.UnitTestUtils;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitCreationContext;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
@@ -46,6 +45,7 @@ final class UnitHangarTest {
     private static final int MARINE_X = 3200;
     private static final int MARINE_Y = 2600;
     private static final int PARENT_POOL_INDEX = 1;
+    private static final int FIGHTER_POOL_INDEX = PARENT_POOL_INDEX + 1;
     private static final int MAXIMUM_HANGAR_COUNT = 255;
     private static final int TARGET_DISTANCE = 20;
     private static final int DAMAGED_INTERCEPTOR_DIVISOR = 2;
@@ -340,8 +340,9 @@ final class UnitHangarTest {
     void destroy_should_wrap_zero_count_when_unlinking_fighter(boolean outside) {
         Assertions.assertNotNull(runtime);
 
-        Unit parent = UnitTestUtils.createUnit(PARENT_POOL_INDEX);
-        Unit fighter = UnitTestUtils.createUnit(parent.getIndex() + 1);
+        UnitPool units = new UnitPool(FIGHTER_POOL_INDEX);
+        Unit parent = units.getUnit(PARENT_POOL_INDEX);
+        Unit fighter = units.getUnit(FIGHTER_POOL_INDEX);
 
         parent.setUnitId(ScrUnitIds.HERO_GANTRITHOR);
         parent.setFirstHangarUnit(outside, fighter);
@@ -359,8 +360,9 @@ final class UnitHangarTest {
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
     void push_front_should_wrap_maximum_count(boolean outside) {
-        Unit parent = UnitTestUtils.createUnit(PARENT_POOL_INDEX);
-        Unit fighter = UnitTestUtils.createUnit(parent.getIndex() + 1);
+        UnitPool units = new UnitPool(FIGHTER_POOL_INDEX);
+        Unit parent = units.getUnit(PARENT_POOL_INDEX);
+        Unit fighter = units.getUnit(FIGHTER_POOL_INDEX);
 
         parent.setHangarCount(outside, MAXIMUM_HANGAR_COUNT);
 

@@ -2,9 +2,11 @@ package org.fogofwarlabs.sc4j.scr.game.replay;
 
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.content.table.PlayerProgressTable;
+import org.fogofwarlabs.sc4j.engine.content.table.GameContent;
+import org.fogofwarlabs.sc4j.engine.content.type.TechType;
+import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
+import org.fogofwarlabs.sc4j.engine.content.type.UpgradeType;
 import org.fogofwarlabs.sc4j.scr.core.GameSettings;
-import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkSection;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayContainerFormat;
@@ -17,6 +19,7 @@ import org.fogofwarlabs.sc4j.scr.game.creep.CreepField;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrContentExtensionUtils;
 import org.fogofwarlabs.sc4j.scr.game.map.MapSettingsLoaderUtils;
 import org.fogofwarlabs.sc4j.scr.game.map.ScrMapModelUtils;
+import org.fogofwarlabs.sc4j.scr.game.map.ScrTerrainLayers;
 import org.fogofwarlabs.sc4j.scr.game.map.StartingUnitLoader;
 import org.fogofwarlabs.sc4j.scr.game.path.LocalPathSearch;
 import org.fogofwarlabs.sc4j.scr.game.path.PathPool;
@@ -36,6 +39,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -97,7 +101,7 @@ public final class ReplayLoaderUtils {
                                                             @NotNull GameData gameData) throws IOException {
         TerrainTileset terrain = gameData.getTerrainTileset(mapFile.getTileset());
         GameMap map = createMap(mapFile, terrain);
-        GameSetup.Builder setup = createSetup(replay, mapFile, gameData, map, new LcgRandom((int) replay.getHeader().getRandomSeed()));
+        GameSetup.Builder setup = createSetup(replay, mapFile, gameData, map, (int) replay.getHeader().getRandomSeed());
         Game game = Game.create(setup.build());
 
         initializePlayerColors(game, replay, mapFile);
@@ -111,14 +115,14 @@ public final class ReplayLoaderUtils {
     /**
      * Creates normal-game units using explicit initialization inputs established by the caller.
      * <p>
-     * The random generator is the retained phase-entry state, including its call history. This method does not
-     * infer it from the replay header. Startup frame phases and subscriber initialization remain separate.
+     * The game's random generator starts from the given seed, not from the replay header, and draws the world start inside the game's
+     * creation ({@link WorldStart}). Startup frame phases and subscriber initialization remain separate.
      *
      * @param context          the established constructor and completion inputs
      * @param replay           the accepted expansion replay
      * @param mapFile          the ordered embedded map sections
      * @param gameData         the installed tables and assets
-     * @param random           the enabled game random state at map initialization
+     * @param randomSeed       the initial state of the game's random generator
      * @param runtimeRandom    the C runtime generator in its established state before map construction, which the game shares
      * @param sharedVision     the twelve established shared-vision masks
      * @param comparisonMask   the local comparison mask while the map objects are created; the replay's vision starts after them ({@link LocalVision#startReplayOrObserver})
@@ -131,27 +135,27 @@ public final class ReplayLoaderUtils {
     public static @NotNull Game createInitializedReplayWorld(@NotNull UnitCreationContext context,
                                                              @NotNull ReplayFile replay, @NotNull ChkFile mapFile,
                                                              @NotNull GameData gameData,
-                                                             @NotNull LcgRandom random,
+                                                             int randomSeed,
                                                              @NotNull RuntimeRandom runtimeRandom,
                                                              int @NotNull [] sharedVision, int comparisonMask,
                                                              int viewportWidth, int viewportHeight,
                                                              int instructionLimit) throws IOException {
-        return createInitializedWorld(context,
-                                      replay, mapFile,
-                                      gameData,
-                                      random,
-                                      runtimeRandom,
-                                      sharedVision, comparisonMask,
-                                      true, true,
-                                      null,
-                                      viewportWidth, viewportHeight,
-                                      instructionLimit);
+        return createWorld(createWorldSetup(context,
+                                            replay, mapFile,
+                                            gameData,
+                                            randomSeed,
+                                            runtimeRandom,
+                                            sharedVision, comparisonMask,
+                                            true, true,
+                                            null,
+                                            viewportWidth, viewportHeight,
+                                            instructionLimit));
     }
 
     /**
      * Creates a {@link Game} instance with the map storage for a fresh offline replay session, using the supplied
-     * initialization state. The returned world still requires the ordered startup phases and interface subscriber
-     * initialization.
+     * initialization state: the game of the session's setup ({@link #createReplaySetup}) with the session's player relations and settings
+     * ({@link #finishReplayWorld}). The returned world still requires the ordered startup phases and interface subscriber initialization.
      *
      * @param initialization   the fresh session input producers
      * @param replay           the accepted normal expansion replay
@@ -169,40 +173,69 @@ public final class ReplayLoaderUtils {
                                                              @NotNull GameData gameData,
                                                              int viewportWidth, int viewportHeight,
                                                              int instructionLimit) throws IOException {
+        Game game = createWorld(createReplaySetup(initialization, replay, mapFile, gameData, viewportWidth, viewportHeight, instructionLimit));
+
+        finishReplayWorld(game, initialization, replay, mapFile);
+
+        return game;
+    }
+
+    /**
+     * Creates the setup of the game of a fresh offline replay session, using the supplied initialization state: the replay's setup with the
+     * world start of the session ({@link WorldStart}), whose shared vision is the one of the session's player relations. The game created from
+     * it ({@link Game#create(GameSetup)}) gets the session's player relations and settings with {@link #finishReplayWorld}.
+     *
+     * @param initialization   the fresh session input producers
+     * @param replay           the accepted normal expansion replay
+     * @param mapFile          the embedded map with retained section order
+     * @param gameData         the installed game resources
+     * @param viewportWidth    the caller's viewport width
+     * @param viewportHeight   the caller's viewport height
+     * @param instructionLimit the script and movement execution bound
+     * @return the created {@link GameSetup} instance
+     * @throws IOException                   if a required installed resource cannot be read
+     * @throws UnsupportedOperationException if the replay's game mode is not represented
+     */
+    public static @NotNull GameSetup createReplaySetup(@NotNull ReplayInitialization initialization,
+                                                       @NotNull ReplayFile replay, @NotNull ChkFile mapFile,
+                                                       @NotNull GameData gameData,
+                                                       int viewportWidth, int viewportHeight,
+                                                       int instructionLimit) throws IOException {
         ReplayHeader header = replay.getHeader();
-        ReplaySettings settings = header.getSettings();
 
         if (!ReplayInitialization.isSupportedGameMode(header)) {
             throw Exceptions.newUnsupportedOperationException("Fresh replay setup requires a represented expansion game mode.");
         }
 
-        int[] playerTypes = new int[PlayerTable.PLAYER_SLOTS];
-        int[] playerForces = new int[PlayerTable.PLAYER_SLOTS];
+        PlayerRelations relations = createPlayerRelations(header, mapFile);
 
-        for (int playerIndex = 0; playerIndex < playerTypes.length; playerIndex++) {
-            playerTypes[playerIndex]  = header.getPlayers().get(playerIndex).getType();
-            playerForces[playerIndex] = header.getPlayers().get(playerIndex).getTeam();
-        }
+        return createWorldSetup(initialization.getCreationContext(),
+                                replay, mapFile,
+                                gameData,
+                                initialization.getRandomSeed(),
+                                initialization.getRuntimeRandom(),
+                                relations.getSharedVisionMasks(), initialization.getComparisonMask(),
+                                !initialization.isLive(), initialization.isReplayOrObserver(),
+                                initialization.getTeamSlotRaces(),
+                                viewportWidth, viewportHeight,
+                                instructionLimit);
+    }
 
-        boolean alliedComputers = PlayerRelations.areAlliancesAllowed(settings.getAlliesEnabled(), settings.getTournamentMode());
-        PlayerRelations relations = new PlayerRelations(playerTypes, playerForces,
-                                                        alliedComputers,
-                                                        settings.usesMapSettings() ? readForceFlags(mapFile) : null,
-                                                        ReplayInitialization.getNativeGameType(header) == GameTemplate.TYPE_TOP_VS_BOTTOM);
-        LcgRandom random = initialization.getRandom();
-        RuntimeRandom runtimeRandom = initialization.getRuntimeRandom();
-        UnitCreationContext creationContext = initialization.getCreationContext();
-
-        Game game = createInitializedWorld(creationContext,
-                                           replay, mapFile,
-                                           gameData,
-                                           random,
-                                           runtimeRandom,
-                                           relations.getSharedVisionMasks(), initialization.getComparisonMask(),
-                                           !initialization.isLive(), initialization.isReplayOrObserver(),
-                                           initialization.getTeamSlotRaces(),
-                                           viewportWidth, viewportHeight,
-                                           instructionLimit);
+    /**
+     * Gives the game created from the setup of a fresh offline replay session ({@link #createReplaySetup}) the session's player relations with
+     * their shared vision, the replay's settings, the map's force snapshot and, for a live game, the rules of a new game.
+     *
+     * @param game           the game created from the session's setup
+     * @param initialization the fresh session input producers the setup was created with
+     * @param replay         the accepted normal expansion replay
+     * @param mapFile        the embedded map with retained section order
+     * @throws UnsupportedOperationException if the game has no sight coverage
+     */
+    public static void finishReplayWorld(@NotNull Game game,
+                                         @NotNull ReplayInitialization initialization,
+                                         @NotNull ReplayFile replay, @NotNull ChkFile mapFile) {
+        ReplaySettings settings = replay.getHeader().getSettings();
+        PlayerRelations relations = createPlayerRelations(replay.getHeader(), mapFile);
 
         game.getPlayerTable().setPlayerRelations(relations);
         relations.shareVision(game.requireSightCoverage());
@@ -212,8 +245,28 @@ public final class ReplayLoaderUtils {
         if (initialization.isLive()) {
             game.setRulesVersion(GameRulesVersion.newGame());
         }
+    }
 
-        return game;
+    /**
+     * Creates the player relations of a replay's game: the slots' types and forces, the alliance rules of its settings and, in a map-settings
+     * game, the map's force flags.
+     */
+    private static @NotNull PlayerRelations createPlayerRelations(@NotNull ReplayHeader header, @NotNull ChkFile mapFile) {
+        ReplaySettings settings = header.getSettings();
+        int[] playerTypes = new int[PlayerTable.PLAYER_SLOTS];
+        int[] playerForces = new int[PlayerTable.PLAYER_SLOTS];
+
+        for (int playerIndex = 0; playerIndex < playerTypes.length; playerIndex++) {
+            playerTypes[playerIndex]  = header.getPlayers().get(playerIndex).getType();
+            playerForces[playerIndex] = header.getPlayers().get(playerIndex).getTeam();
+        }
+
+        boolean alliedComputers = PlayerRelations.areAlliancesAllowed(settings.getAlliesEnabled(), settings.getTournamentMode());
+
+        return new PlayerRelations(playerTypes, playerForces,
+                                   alliedComputers,
+                                   settings.usesMapSettings() ? readForceFlags(mapFile) : null,
+                                   ReplayInitialization.getNativeGameType(header) == GameTemplate.TYPE_TOP_VS_BOTTOM);
     }
 
     /**
@@ -252,42 +305,80 @@ public final class ReplayLoaderUtils {
     }
 
     /**
-     * Creates map objects with the session replay flag selecting their local visibility rules.
-     * The simulated tile state is identical in replay and live modes. The replay flag and the local comparison mask are set
-     * before the map objects are created; a replay or observer start starts its vision ({@link LocalVision#startReplayOrObserver})
-     * after them.
+     * Creates the setup of a replay or live start with its world: the setup of the replay with the world start of the given inputs
+     * ({@link WorldStart}), whose initialization the game's creation runs ({@link #initializeWorld}).
      *
-     * @throws UnsupportedOperationException if the unit spatial index or the unit pool is not initialized
+     * @throws IOException                   if an installed resource cannot be read
+     * @throws UnsupportedOperationException if the victory condition's game start does not accept the replay
      */
-    private static @NotNull Game createInitializedWorld(@NotNull UnitCreationContext context,
-                                                        @NotNull ReplayFile replay, @NotNull ChkFile mapFile,
-                                                        @NotNull GameData gameData,
-                                                        @NotNull LcgRandom random,
-                                                        @NotNull RuntimeRandom runtimeRandom,
-                                                        int @NotNull [] sharedVision, int comparisonMask,
-                                                        boolean replayFlag, boolean replayOrObserver,
-                                                        int @Nullable [] teamSlotRaces,
-                                                        int viewportWidth, int viewportHeight,
-                                                        int instructionLimit) throws IOException {
-        ReplayHeader header = replay.getHeader();
-
-        if (!ReplayInitialization.isSupportedGameMode(header)) {
+    private static @NotNull GameSetup createWorldSetup(@NotNull UnitCreationContext context,
+                                                       @NotNull ReplayFile replay, @NotNull ChkFile mapFile,
+                                                       @NotNull GameData gameData,
+                                                       int randomSeed,
+                                                       @NotNull RuntimeRandom runtimeRandom,
+                                                       int @NotNull [] sharedVision, int comparisonMask,
+                                                       boolean replayFlag, boolean replayOrObserver,
+                                                       int @Nullable [] teamSlotRaces,
+                                                       int viewportWidth, int viewportHeight,
+                                                       int instructionLimit) throws IOException {
+        if (!ReplayInitialization.isSupportedGameMode(replay.getHeader())) {
             throw Exceptions.newUnsupportedOperationException("World creation requires a game whose victory condition game start accepts.");
         }
 
-        if (random.getEnabled() == 0) {
-            throw Exceptions.newIllegalArgumentException("Native replay construction requires the established enabled random scope.");
-        }
+        GameMap map = createMap(mapFile, gameData.getTerrainTileset(mapFile.getTileset()));
+        WorldStart start = new WorldStart(context, replay, mapFile,
+                                          sharedVision, comparisonMask, replayFlag, replayOrObserver, teamSlotRaces,
+                                          viewportWidth, viewportHeight, instructionLimit);
 
-        TerrainTileset terrain = gameData.getTerrainTileset(mapFile.getTileset());
-        GameMap map = createMap(mapFile, terrain);
-        boolean useMapSettings = header.getSettings().usesMapSettings();
-
-        GameSetup setup = createSetup(replay, mapFile, gameData, map, random)
+        return createSetup(replay, mapFile, gameData, map, randomSeed)
                 .setRuntimeRandom(runtimeRandom)
                 .setLimits(replay.getLimits().getEffectiveValues())
+                .setWorldStart(start)
                 .build();
-        Game game = Game.create(setup);
+    }
+
+    /**
+     * Creates the game of a setup with a world start, whose initialization the game's creation runs ({@link #initializeWorld}).
+     *
+     * @throws IOException                   if an installed resource cannot be read
+     * @throws UnsupportedOperationException if the unit spatial index or the unit pool is not initialized
+     */
+    private static @NotNull Game createWorld(@NotNull GameSetup setup) throws IOException {
+        try {
+            return Game.create(setup);
+        } catch (UncheckedIOException exception) {
+            throw exception.getCause();
+        }
+    }
+
+    /**
+     * Initializes the world of a created game from its world start, inside the game's creation ({@link WorldStart#INITIALIZER}), up to its map
+     * objects, then attaches the engine map model of the map with its terrain ({@link ScrMapModelUtils#create}), whose layers in the tile flags
+     * hear the game's writes from then on ({@link ScrTerrainLayers#reportChanges}); the map populator creates the map objects next
+     * ({@link #populateWorld}). The replay flag and the local comparison mask are set before the map objects are created.
+     *
+     * @param game  the created game, whose setup holds the world start
+     * @param start the world start of the game's setup
+     * @throws IOException                   if an installed resource cannot be read
+     * @throws IllegalStateException         if the game's setup has no game data
+     * @throws UnsupportedOperationException if the unit spatial index or the unit pool is not initialized
+     */
+    static void initializeWorld(@NotNull Game game, @NotNull WorldStart start) throws IOException {
+        GameSetup setup = game.getSetup();
+        GameData gameData = setup.getGameData();
+
+        if (gameData == null) {
+            throw Exceptions.newIllegalStateException("A world start needs the installed game data.");
+        }
+
+        UnitCreationContext context = start.getContext();
+        ReplayFile replay = start.getReplay();
+        ChkFile mapFile = start.getMapFile();
+        ReplayHeader header = replay.getHeader();
+        GameMap map = game.getMap();
+        TerrainTileset terrain = gameData.getTerrainTileset(mapFile.getTileset());
+        boolean useMapSettings = header.getSettings().usesMapSettings();
+        int[] teamSlotRaces = start.getTeamSlotRaces();
 
         initializePlayerColors(game, replay, mapFile);
 
@@ -305,7 +396,7 @@ public final class ReplayLoaderUtils {
         game.getUnitSystem().requireUnitSpatialIndex().initializeFlyingUnits();
 
         if (context.isRegistryPresent()) {
-            game.getUnitSystem().setUnitRegistry(new UnitRegistry(game.getUnitSystem().requireUnitPool()));
+            game.getUnitRegistrySystem().setRegistry(new UnitRegistry(game.getUnitSystem().requireUnitPool()));
         }
 
         // A game started from a saved game reads its contours with the pathing part; its terrain may be the one EUD
@@ -321,7 +412,7 @@ public final class ReplayLoaderUtils {
         }
 
         StartingUnitLoader.TeamStart teamStart = createTeamStart(header, teamSlotRaces);
-        UnitAccounting accounting = new UnitAccounting(game.getEngineGame().getContent().getProgress());
+        UnitAccounting accounting = new UnitAccounting(game.getEngineGame().getContent().getPlayerTable(UnitType.KIND));
 
         accounting.initializeForGame(teamStart);
         game.getPlayerTable().setUnitAccounting(accounting);
@@ -335,29 +426,41 @@ public final class ReplayLoaderUtils {
         SightCoverage fog = new SightCoverage(map.getWidth());
         LocalVision vision = game.getLocalVision();
 
-        fog.setSharedVisionMasks(sharedVision);
+        fog.setSharedVisionMasks(start.getSharedVision());
         game.setSightCoverage(fog);
-        game.setReplayPlayback(replayFlag);
-        vision.setComparisonMask(comparisonMask);
+        game.setReplayPlayback(start.isReplayFlag());
+        vision.setComparisonMask(start.getComparisonMask());
         game.setCreepField(new CreepField(map, terrain, MapVisibility.createGraphicsCache(map, terrain)));
+        game.getEngineGame().attachMap(ScrMapModelUtils.create(mapFile, game.getTerrain()));
+        ScrTerrainLayers.reportChanges(game);
+    }
 
-        GameLoader.initializeMapObjects(context, game,
+    /**
+     * Creates the map objects of a created game from its world start, after its world initialization ({@link WorldStart#POPULATOR}), with the
+     * session replay flag selecting their local visibility rules. The simulated tile state is identical in replay and live modes. A replay or
+     * observer start starts its vision ({@link LocalVision#startReplayOrObserver}) after them.
+     *
+     * @param game  the created game, whose world the world start initialized
+     * @param start the world start of the game's setup
+     * @throws IllegalStateException if the game's world state was initialized already
+     */
+    static void populateWorld(@NotNull Game game, @NotNull WorldStart start) {
+        ReplayHeader header = start.getReplay().getHeader();
+        StartingUnitLoader.TeamStart teamStart = createTeamStart(header, start.getTeamSlotRaces());
+
+        GameLoader.initializeMapObjects(start.getContext(), game,
                                         header.getSettings(),
-                                        setup.getSeed(),
-                                        mapFile,
+                                        game.getSetup().getSeed(),
+                                        start.getMapFile(),
                                         isExpansion(header), header.getSettings().getCreateInitialUnits() != 0,
                                         teamStart,
                                         new int[]{INITIAL_MAP_OBJECT_COORDINATE, INITIAL_MAP_OBJECT_COORDINATE},
-                                        viewportWidth, viewportHeight,
-                                        instructionLimit);
+                                        start.getViewportWidth(), start.getViewportHeight(),
+                                        start.getInstructionLimit());
 
-        game.setMapModel(ScrMapModelUtils.create(mapFile, game.getTerrain()));
-
-        if (replayOrObserver) {
-            vision.startReplayOrObserver();
+        if (start.isReplayOrObserver()) {
+            game.getLocalVision().startReplayOrObserver();
         }
-
-        return game;
     }
 
     /**
@@ -381,11 +484,11 @@ public final class ReplayLoaderUtils {
      * Creates the terrain of a map file with its borders and overlay tiles initialized.
      */
     private static @NotNull GameMap createMap(@NotNull ChkFile mapFile, @NotNull TerrainTileset terrain) {
-        int[] tileIdentifiers = mapFile.getTileIds(terrain.getGroupCount());
+        int[] tileIds = mapFile.getTileIds(terrain.getGroupCount());
         GameMap map = new GameMap(mapFile.getWidth(), mapFile.getHeight(),
                                   mapFile.getTileset(),
-                                  tileIdentifiers,
-                                  terrain.expandTileFlags(tileIdentifiers));
+                                  tileIds,
+                                  terrain.expandTileFlags(tileIds));
 
         map.initializeTerrainBorders();
         map.initializeOverlayTiles();
@@ -447,12 +550,12 @@ public final class ReplayLoaderUtils {
         // An access outside the upgrade and technology tables uses the game context as the EUD game-data block serves it, from the owners the world
         // has then.
         Supplier<GameContextBytes> context = () -> new GameStructureView(game, game.getTriggerContext());
-        PlayerProgressTable progress = game.getEngineGame().getContent().getProgress();
-        PlayerUpgrades upgrades = new PlayerUpgrades(progress, contextExpansion, context);
+        GameContent content = game.getEngineGame().getContent();
+        PlayerUpgrades upgrades = new PlayerUpgrades(content.getPlayerTable(UpgradeType.KIND), contextExpansion, context);
 
         upgrades.initializeDefaults(game.requireGameData().getUpgradeTypes());
         game.getPlayerTable().setPlayerUpgrades(upgrades);
-        game.getPlayerTable().setPlayerTechnology(new PlayerTechnology(progress, contextExpansion, context));
+        game.getPlayerTable().setPlayerTechnology(new PlayerTechnology(content.getPlayerTable(TechType.KIND), contextExpansion, context));
     }
 
     /**
@@ -514,10 +617,10 @@ public final class ReplayLoaderUtils {
     private static GameSetup.@NotNull Builder createSetup(@NotNull ReplayFile replay, @NotNull ChkFile mapFile,
                                                           @NotNull GameData gameData,
                                                           @NotNull GameMap map,
-                                                          @NotNull LcgRandom random) {
+                                                          int randomSeed) {
         ReplayHeader header = replay.getHeader();
 
-        GameSetup.Builder setup = new GameSetup.Builder(gameData, map, random)
+        GameSetup.Builder setup = new GameSetup.Builder(gameData, map, randomSeed)
                 .setScenario(mapFile)
                 .setMapArchive(replay.getMapArchive())
                 .setReplay(replay)

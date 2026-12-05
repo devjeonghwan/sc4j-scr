@@ -105,6 +105,7 @@ public final class GameViewport implements InterfaceTransform {
     private float gameLeft;
     private float gameRight;
     private float playRows;
+
     private @NotNull PointerClip screenClip;
     private @NotNull PointerClip playClip;
 
@@ -126,9 +127,10 @@ public final class GameViewport implements InterfaceTransform {
         this.interfaceTop   = 0;
         this.extension      = 0;
 
-        this.gameLeft   = 0;
-        this.gameRight  = 0;
-        this.playRows   = 0;
+        this.gameLeft  = 0;
+        this.gameRight = 0;
+        this.playRows  = 0;
+
         this.screenClip = PointerClip.of(0, 0, 0, 0);
         this.playClip   = PointerClip.of(0, 0, 0, 0);
     }
@@ -241,6 +243,26 @@ public final class GameViewport implements InterfaceTransform {
     }
 
     /**
+     * Returns the right view inset of a screen: the columns right of the game screen, which the console covers.
+     *
+     * @param width the screen width in screen pixels
+     * @return the screen columns from the game screen's right edge to the screen's right edge, {@code 0} if the game screen reaches it
+     */
+    public float getViewInsetRight(float width) {
+        return Math.max(0, width - this.gameRight);
+    }
+
+    /**
+     * Returns the bottom view inset of a screen: the rows below the play view, which the console covers.
+     *
+     * @param height the screen height in screen rows
+     * @return the screen rows from the play view's bottom edge to the screen's bottom edge, {@code 0} if the play view reaches it
+     */
+    public float getViewInsetBottom(float height) {
+        return Math.max(0, height - this.playRows);
+    }
+
+    /**
      * @return the native camera scale: the interface scale, clamped to the camera's range
      */
     public float getNativeZoom() {
@@ -267,43 +289,6 @@ public final class GameViewport implements InterfaceTransform {
         float mapZoom = Math.max(this.getGameWidth() / mapWidth, (float) this.windowHeight / mapHeight);
 
         return Math.clamp(mapZoom, MINIMUM_ZOOM, this.getNativeZoom());
-    }
-
-    /**
-     * @param zoom the camera scale
-     * @return the smallest camera x: the map's left edge at the game screen's left edge
-     */
-    public float getMinimumCameraX(float zoom) {
-        return 0.0f - this.gameLeft / zoom;
-    }
-
-    /**
-     * @param zoom     the camera scale
-     * @param mapWidth the map width in pixels
-     * @return the largest camera x: the map's right edge at the game screen's right edge
-     */
-    public float getMaximumCameraX(float zoom, int mapWidth) {
-        float minimum = this.getMinimumCameraX(zoom);
-
-        return Math.max(minimum, mapWidth - this.gameRight / zoom);
-    }
-
-    /**
-     * @param zoom      the camera scale
-     * @param mapHeight the map height in pixels
-     * @return the largest camera y: the map's bottom edge at the play view's bottom
-     */
-    public float getMaximumCameraY(float zoom, int mapHeight) {
-        return Math.max(0, mapHeight - this.playRows / zoom);
-    }
-
-    /**
-     * @param zoom     the camera scale
-     * @param mapWidth the map width in pixels
-     * @return the largest map x of the game screen's left edge
-     */
-    public float getMaximumScreenX(float zoom, int mapWidth) {
-        return Math.max(0, mapWidth - this.getGameWidth() / zoom);
     }
 
     /**

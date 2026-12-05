@@ -1,18 +1,18 @@
 package org.fogofwarlabs.sc4j.scr.game.ability;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.entity.column.ColumnKey;
-import org.fogofwarlabs.sc4j.engine.entity.column.ColumnReset;
-import org.fogofwarlabs.sc4j.engine.entity.column.IntColumn;
-import org.fogofwarlabs.sc4j.engine.movement.MovementFlags;
+import org.fogofwarlabs.sc4j.engine.column.ColumnKey;
+import org.fogofwarlabs.sc4j.engine.column.ColumnReset;
+import org.fogofwarlabs.sc4j.engine.column.IntColumn;
+import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
-import org.fogofwarlabs.sc4j.scr.content.ScrUnits;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrFlingyTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.SoundIds;
 import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMotionUtils;
+import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMovementFlags;
 import org.fogofwarlabs.sc4j.scr.game.order.ScrOrderSystem;
 import org.fogofwarlabs.sc4j.scr.game.order.UnitSelection;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
@@ -426,54 +426,13 @@ public final class UnitHangar {
                 continue;
             }
 
-            if (this.game.getEngineGame().getProduction().enqueueUnit(unit, ScrUnits.get(buildType)) < 0) {
+            if (this.game.getUnitProduction().pushBuildQueue(unit, buildType) < 0) {
                 continue;
             }
 
             if (unit.getSecondaryOrderState() != TRAINING_STATE_BUILDING) {
                 ScrOrderSystem.restartSecondaryOrder(unit, ScrOrderIds.TRAIN_FIGHTER);
             }
-
-            accepted = true;
-        }
-
-        return accepted;
-    }
-
-    /**
-     * Issues {@link ScrOrderIds#CARRIER_STOP} or {@link ScrOrderIds#REAVER_STOP} to every selected unit that can receive it.
-     *
-     * @param owner            the command player
-     * @param orderIdentifier  {@link ScrOrderIds#CARRIER_STOP} for Carriers or {@link ScrOrderIds#REAVER_STOP} for Reavers
-     * @param instructionLimit the order activation budget
-     * @return {@code true} if any selected unit accepted the order, {@code false} otherwise
-     * @throws UnsupportedOperationException if selection storage is missing
-     */
-    public boolean stop(int owner, int orderIdentifier, int instructionLimit) {
-        UnitSelection selection = this.game.getSelection();
-
-        if (selection == null) {
-            throw Exceptions.newUnsupportedOperationException("Hangar stop requires initialized selection storage.");
-        }
-
-        boolean accepted = false;
-
-        for (int position = 0; position < UnitSelection.MAXIMUM_SELECTED; position++) {
-            Unit unit = selection.getSelectedUnit(owner, position);
-
-            if (unit == null) {
-                break;
-            }
-
-            if (unit.isDestroyed()) {
-                continue;
-            }
-
-            if (!this.game.getUnitOrderEligibility().canReceiveOrder(unit, orderIdentifier, owner)) {
-                continue;
-            }
-
-            this.game.getOrders().issueUntargeted(unit, orderIdentifier, instructionLimit);
 
             accepted = true;
         }
@@ -712,7 +671,7 @@ public final class UnitHangar {
             return;
         }
 
-        if (!this.game.getEngineGame().getCombat().canAttack(unit, target)) {
+        if (!this.game.getUnitTargeting().canAttackTarget(unit, target)) {
             this.game.getOrders().issue(unit,
                                         ScrOrderIds.MOVE,
                                         null,
@@ -860,7 +819,7 @@ public final class UnitHangar {
                 int positionX = (short) unit.getOrderTargetX();
                 int positionY = (short) unit.getOrderTargetY();
 
-                this.game.getEngineGame().getMovement().setDestination(unit, positionX, positionY);
+                this.game.getEngineGame().getSystem(MovementSystem.KEY).setDestination(unit, positionX, positionY);
                 unit.setDirectionTargetX(positionX);
                 unit.setDirectionTargetY(positionY);
             }
@@ -884,7 +843,7 @@ public final class UnitHangar {
                 int positionX = (short) unit.getOrderTargetX();
                 int positionY = (short) unit.getOrderTargetY();
 
-                this.game.getEngineGame().getMovement().setDestination(unit, positionX, positionY);
+                this.game.getEngineGame().getSystem(MovementSystem.KEY).setDestination(unit, positionX, positionY);
                 unit.setDirectionTargetX(positionX);
                 unit.setDirectionTargetY(positionY);
                 unit.setPrimaryOrderState(INTERCEPTOR_STATE_ATTACKING);
@@ -928,7 +887,7 @@ public final class UnitHangar {
                                                     this.game.getMap().getHeight() * TerrainTileset.TILE_SIZE,
                                                     UnitPositioning.MAP_BOTTOM_MARGIN);
 
-        this.game.getEngineGame().getMovement().setDestination(unit, positionX, positionY);
+        this.game.getEngineGame().getSystem(MovementSystem.KEY).setDestination(unit, positionX, positionY);
         unit.setDirectionTargetX(positionX);
         unit.setDirectionTargetY(positionY);
     }
@@ -978,7 +937,7 @@ public final class UnitHangar {
             this.game.getUnitLifecycle().hide(unit, true);
             this.game.getOrders().issueUntargeted(unit, ScrOrderIds.NOTHING, instructionLimit);
         } else {
-            this.game.getEngineGame().getMovement().setDestination(unit, parentSprite.getX(), parentSprite.getY());
+            this.game.getEngineGame().getSystem(MovementSystem.KEY).setDestination(unit, parentSprite.getX(), parentSprite.getY());
             unit.setDirectionTargetX(parentSprite.getX());
             unit.setDirectionTargetY(parentSprite.getY());
         }
@@ -1007,12 +966,12 @@ public final class UnitHangar {
             unit.setOrderTimer(SCARAB_COLLISION_DELAY);
 
             if (target != null) {
-                this.game.getEngineGame().getMovement().setTargetUnit(unit, target);
+                this.game.getEngineGame().getSystem(MovementSystem.KEY).setTargetUnit(unit, target);
             } else {
                 int positionX = (short) unit.getOrderTargetX();
                 int positionY = (short) unit.getOrderTargetY();
 
-                this.game.getEngineGame().getMovement().setDestination(unit, positionX, positionY);
+                this.game.getEngineGame().getSystem(MovementSystem.KEY).setDestination(unit, positionX, positionY);
                 unit.setDirectionTargetX(positionX);
                 unit.setDirectionTargetY(positionY);
             }
@@ -1028,10 +987,10 @@ public final class UnitHangar {
 
             if (target != null) {
                 if (this.game.getUnitTargeting().isInRange(unit, target, SCARAB_PREDICTION_RANGE) &&
-                    (target.getMovementFlags() & MovementFlags.ACCELERATING) != 0) {
+                    (target.getMovementFlags() & FlingyMovementFlags.ACCELERATING) != 0) {
                     this.moveAheadOfTarget(unit, target);
                 } else {
-                    this.game.getEngineGame().getCombat().pursueTarget(unit, target, instructionLimit);
+                    this.game.getUnitAttack().tryFollowTarget(unit, target, instructionLimit);
                 }
 
                 int weapon = this.game.requireGameData().getUnitTypes().getGroundWeapon(unit.getUnitId());
@@ -1041,7 +1000,7 @@ public final class UnitHangar {
                                                                   this.game.requireGameData().getWeaponTypes().getInnerSplashRadius(weapon) /
                                                                   SCARAB_SPLASH_RADIUS_DIVISOR);
             } else {
-                atTarget = this.game.getEngineGame().getMovement().isAtDestination(unit);
+                atTarget = this.game.getEngineGame().getSystem(MovementSystem.KEY).isAtDestination(unit);
             }
 
             if (atTarget) {
@@ -1107,7 +1066,7 @@ public final class UnitHangar {
         int speed = (unit.getTopSpeed() * SCARAB_PREDICTION_SPEED_MULTIPLIER) >> FIXED_POINT_FRACTION_BITS;
 
         if ((target.getPositionX() != target.getMovementDestinationX() || target.getPositionY() != target.getMovementDestinationY()) && speed != 0) {
-            if ((target.getMovementFlags() & MovementFlags.BRAKING) != 0) {
+            if ((target.getMovementFlags() & FlingyMovementFlags.BRAKING) != 0) {
                 targetX = (short) target.getMovementDestinationX();
                 targetY = (short) target.getMovementDestinationY();
             } else {
@@ -1134,7 +1093,7 @@ public final class UnitHangar {
             unit.setMovementTargetUnit(null);
             unit.setMovementWaypointX(targetX);
             unit.setMovementWaypointY(targetY);
-            unit.setMovementFlags(unit.getMovementFlags() & ~MovementFlags.BRAKING | MovementFlags.ORDERED);
+            unit.setMovementFlags(unit.getMovementFlags() & ~FlingyMovementFlags.BRAKING | FlingyMovementFlags.ORDERED);
         }
 
         unit.setDirectionTargetX(targetX);
@@ -1249,15 +1208,15 @@ public final class UnitHangar {
         int order = unit.getPrimaryOrder();
         boolean canMove = order != ScrOrderIds.CARRIER_HOLD_POSITION && order != ScrOrderIds.REAVER_HOLD_POSITION;
 
-        if (!canMove && (unit.getMovementFlags() & MovementFlags.ACCELERATING) != 0) {
-            this.game.getEngineGame().getMovement().stop(unit);
+        if (!canMove && (unit.getMovementFlags() & FlingyMovementFlags.ACCELERATING) != 0) {
+            this.game.getEngineGame().getSystem(MovementSystem.KEY).stop(unit);
         }
 
         boolean reaver = this.game.requireGameData().getUnitTypes().isReaver(unit.getUnitId());
         Unit target = unit.getOrderTargetUnit();
 
         if (target != null) {
-            if ((target.getStatus() & UnitStatusFlags.INVINCIBLE) != 0 || !this.game.getEngineGame().getCombat().canAttack(unit, target)) {
+            if ((target.getStatus() & UnitStatusFlags.INVINCIBLE) != 0 || !this.game.getUnitTargeting().canAttackTarget(unit, target)) {
                 if (unit.getAutomaticTargetUnit() == target) {
                     unit.setAutomaticTargetUnit(null);
                 }
@@ -1270,7 +1229,7 @@ public final class UnitHangar {
                 unit.setOrderTargetY(targetSprite.getY());
 
                 if (this.canAttackFromHere(unit, target, acquireRange, maximumGroundDistance)) {
-                    this.game.getEngineGame().getMovement().stop(unit);
+                    this.game.getEngineGame().getSystem(MovementSystem.KEY).stop(unit);
                 } else {
                     if (!canMove || (unit.getStatus() & UnitStatusFlags.READY_TO_ATTACK) != 0) {
                         if (unit.getAutomaticTargetUnit() == target) {
@@ -1282,7 +1241,7 @@ public final class UnitHangar {
                         return false;
                     }
 
-                    this.game.getEngineGame().getMovement().setDestination(unit, targetSprite.getX(), targetSprite.getY());
+                    this.game.getEngineGame().getSystem(MovementSystem.KEY).setDestination(unit, targetSprite.getX(), targetSprite.getY());
                     unit.setDirectionTargetX(targetSprite.getX());
                     unit.setDirectionTargetY(targetSprite.getY());
                 }
@@ -1291,7 +1250,7 @@ public final class UnitHangar {
 
         if (getInterceptorCount(this.game.requireGameData().getUnitTypes(), unit) == 0 &&
             (!reaver || unit.getHangarCount(false) + unit.getHangarCount(true) == 0)) {
-            this.game.getEngineGame().getMovement().stop(unit);
+            this.game.getEngineGame().getSystem(MovementSystem.KEY).stop(unit);
             this.game.getOrders().finishOrder(unit, instructionLimit);
 
             return false;

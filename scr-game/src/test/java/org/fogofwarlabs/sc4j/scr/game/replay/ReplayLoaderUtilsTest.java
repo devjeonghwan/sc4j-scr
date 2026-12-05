@@ -274,7 +274,8 @@ final class ReplayLoaderUtilsTest {
         Assertions.assertTrue(firstState.getPlayerTable().getStartLocations().isEmpty());
         Assertions.assertFalse(firstState.hasInitializedWorldState());
 
-        Assertions.assertEquals(firstState.computeStateHash(), secondState.computeStateHash(), "The initial state is not deterministic.");
+        Assertions.assertEquals(firstState.getEngineGame().computeStateHash(), secondState.getEngineGame().computeStateHash(),
+                                "The initial state is not deterministic.");
     }
 
     @Test
@@ -290,11 +291,11 @@ final class ReplayLoaderUtilsTest {
     void inspection_state_disables_random_generation_after_initialization() throws IOException {
         for (int initialUnits : new int[]{0, 1, 2}) {
             Game state = createFixtureInspectionGame(initialUnits, 1, 1, 0, 0, new byte[0], new byte[0]);
-            long initialHash = state.computeStateHash();
+            long initialHash = state.getEngineGame().computeStateHash();
 
             Assertions.assertEquals(0, state.getRandom().getEnabled());
             Assertions.assertEquals(0, state.getRandom().next(DRAWN_RANDOM_SOURCE));
-            Assertions.assertEquals(initialHash, state.computeStateHash());
+            Assertions.assertEquals(initialHash, state.getEngineGame().computeStateHash());
         }
     }
 
@@ -401,10 +402,10 @@ final class ReplayLoaderUtilsTest {
             Assertions.assertTrue(upgrades.isExpansionEnabled());
 
             for (int playerIndex = 0; playerIndex < PlayerTable.PLAYER_SLOTS; playerIndex++) {
-                for (int upgradeIdentifier = 0; upgradeIdentifier < UpgradesDat.UPGRADE_COUNT; upgradeIdentifier++) {
-                    Assertions.assertEquals(0, upgrades.getLevel(playerIndex, upgradeIdentifier));
-                    Assertions.assertEquals(gameData.getUpgrades().get("Max Repeats", upgradeIdentifier),
-                                            upgrades.getMaximumLevel(playerIndex, upgradeIdentifier));
+                for (int upgradeId = 0; upgradeId < UpgradesDat.UPGRADE_COUNT; upgradeId++) {
+                    Assertions.assertEquals(0, upgrades.getLevel(playerIndex, upgradeId));
+                    Assertions.assertEquals(gameData.getUpgrades().get("Max Repeats", upgradeId),
+                                            upgrades.getMaximumLevel(playerIndex, upgradeId));
                 }
             }
 

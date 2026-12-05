@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.content;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
+import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -20,7 +20,7 @@ public final class ScrUnits {
      */
     public static final int COUNT = 228;
     /**
-     * The units.dat entry that names no unit type, stored as {@link ContentType#NO_INDEX} in the engine tables.
+     * The units.dat entry that names no unit type, stored as {@link TypeRegistry#NO_INDEX} in the engine reference columns.
      */
     public static final int NATIVE_NONE = 228;
 
@@ -997,8 +997,8 @@ public final class ScrUnits {
         return TYPE_LIST;
     }
 
-    private static @NotNull UnitType create(int nativeId, @NotNull String debugName) {
-        UnitType type = new UnitType(debugName);
+    private static @NotNull UnitType create(int nativeId, @NotNull String displayName) {
+        UnitType type = new UnitType(ScrContentIds.of(displayName));
 
         TYPES[nativeId] = type;
 

@@ -53,8 +53,8 @@ public final class MapInformation {
             name        = "";
             description = "";
         } else {
-            name        = findString(strings, readStringIdentifier(properties, NAME_STRING_OFFSET));
-            description = findString(strings, readStringIdentifier(properties, DESCRIPTION_STRING_OFFSET));
+            name        = findString(strings, readStringId(properties, NAME_STRING_OFFSET));
+            description = findString(strings, readStringId(properties, DESCRIPTION_STRING_OFFSET));
         }
 
         byte[] owners = map.getSection(ChkFile.OWNER_SECTION);
@@ -76,11 +76,11 @@ public final class MapInformation {
         List<ChkUnit> previewUnits = new ArrayList<>();
 
         for (ChkUnit unit : map.getUnits()) {
-            int unitTypeIdentifier = unit.getUnitId();
+            int unitTypeId = unit.getUnitId();
 
-            if (unitTypeIdentifier == START_LOCATION ||
-                unitTypeIdentifier >= FIRST_MINERAL_FIELD && unitTypeIdentifier <= LAST_MINERAL_FIELD ||
-                unitTypeIdentifier == VESPENE_GEYSER) {
+            if (unitTypeId == START_LOCATION ||
+                unitTypeId >= FIRST_MINERAL_FIELD && unitTypeId <= LAST_MINERAL_FIELD ||
+                unitTypeId == VESPENE_GEYSER) {
                 previewUnits.add(unit);
             }
         }
@@ -95,19 +95,19 @@ public final class MapInformation {
      * @param offset     the offset of the little-endian string id
      * @return the unsigned string id
      */
-    private static int readStringIdentifier(byte @NotNull [] properties, int offset) {
+    private static int readStringId(byte @NotNull [] properties, int offset) {
         return Byte.toUnsignedInt(properties[offset]) | Byte.toUnsignedInt(properties[offset + 1]) << Byte.SIZE;
     }
 
     /**
      * Finds a map string by its one-based id.
      *
-     * @param strings    the map strings
-     * @param identifier the one-based string id
+     * @param strings the map strings
+     * @param id      the one-based string id
      * @return the string, or an empty string for an id outside the strings
      */
-    private static @NotNull String findString(@NotNull List<String> strings, int identifier) {
-        return identifier >= 1 && identifier <= strings.size() ? strings.get(identifier - 1) : "";
+    private static @NotNull String findString(@NotNull List<String> strings, int id) {
+        return id >= 1 && id <= strings.size() ? strings.get(id - 1) : "";
     }
 
     private final @NotNull ChkFile map;

@@ -2,18 +2,19 @@ package org.fogofwarlabs.sc4j.scr.client.glue.lobby;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.log.Logger;
-import org.fogofwarlabs.sc4j.engine.client.lobby.RecentMaps;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.ChatChannel;
-import org.fogofwarlabs.sc4j.engine.net.beaconlink.community.chat.ChannelChat;
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogControl;
-import org.fogofwarlabs.sc4j.engine.resource.dialog.DialogDefinition;
+import org.fogofwarlabs.sc4j.beaconlink.api.community.ChatChannel;
+import org.fogofwarlabs.sc4j.beaconlink.chat.ChannelChat;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
+import org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogDefinition;
+import org.fogofwarlabs.sc4j.engine.map.storage.RecentMaps;
+import org.fogofwarlabs.sc4j.scr.client.configuration.ScrOptions;
 import org.fogofwarlabs.sc4j.scr.client.glue.*;
 import org.fogofwarlabs.sc4j.scr.client.glue.popup.GlueEditPopup;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.*;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.GluText;
+import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlKinds;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlType;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogControlUtils;
-import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogImportUtils;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.save.SaveGameKind;
 import org.fogofwarlabs.sc4j.scr.game.save.ScrSaveFormat;
@@ -268,8 +269,6 @@ public final class CreateGameScreen extends FileBrowserScreen {
     private static final @NotNull String BIG_TEXT_FLAG = "RC_BIGTEXT";
     private static final @NotNull String HORIZONTAL_SLIDER_FLAG = "SBS_HORZ";
 
-    private static final @NotNull String CUSTOM_HOTKEYS_OPTION = "game.customHotkeys";
-    private static final @NotNull String EXTENDED_UNIT_LIMITS_OPTION = "game.extendedUnitLimits";
     private static final @NotNull String PASSWORD_KEY = "bnet118_legacyFlow_password";
     private static final @NotNull String NETWORK_ERROR_KEY = "gameNETWORKERROR";
     private static final @NotNull String CREATE_ERROR_KEY = "gameCREATEERROR";
@@ -282,8 +281,8 @@ public final class CreateGameScreen extends FileBrowserScreen {
      * @return the flags
      */
     static int readGameFlags(@NotNull GlueSettings settings) {
-        boolean customHotkeys = !(settings.getOption(CUSTOM_HOTKEYS_OPTION) instanceof Boolean value) || value;
-        boolean extendedLimits = !(settings.getOption(EXTENDED_UNIT_LIMITS_OPTION) instanceof Boolean value) || value;
+        boolean customHotkeys = !Boolean.FALSE.equals(settings.findOption(ScrOptions.CUSTOM_HOTKEYS));
+        boolean extendedLimits = !Boolean.FALSE.equals(settings.findOption(ScrOptions.EXTENDED_UNIT_LIMITS));
 
         return (customHotkeys ? 0 : HOTKEYS_DISABLED_FLAG) | (extendedLimits ? 0 : ORIGINAL_LIMITS_FLAG);
     }
@@ -304,25 +303,25 @@ public final class CreateGameScreen extends FileBrowserScreen {
         return getSearchTop(pageHeight) - SEARCH_GAP - LIST_FRAME_TOP;
     }
 
-    private static @NotNull DialogControl createPageControl(@NotNull ScrControlType type, int id, int left, int top, int width, int height,
-                                                            @NotNull String @NotNull ... flags) {
+    private static @NotNull ControlDefinition createPageControl(@NotNull ScrControlType type, int id,
+                                                                int left, int top, int width, int height,
+                                                                @NotNull String @NotNull ... flags) {
         Set<String> names = new HashSet<>(Set.of(flags));
 
         names.add(VISIBLE_FLAG);
 
-        return ScrDialogControlUtils.createControl(type, id, left, top, width, height, names, "", List.of());
+        return ScrDialogControlUtils.createControl(ScrControlKinds.of(type), id, left, top, width, height, names, "", List.of());
     }
 
     /**
      * Adds the create page's labels in the label column, each as high as its row, and the slider rows' ends and values.
      */
-    private static void addFormTexts(@NotNull List<DialogControl> controls, int formLeft, int formTop) {
+    private static void addFormTexts(@NotNull List<ControlDefinition> controls, int formLeft, int formTop) {
         int[][] labels = {{NAME_LABEL, NAME_TOP, FIELD_HEIGHT}, {PRIVACY_LABEL, PRIVACY_TOP, RADIO_HEIGHT},
                           {PASSWORD_LABEL, PASSWORD_TOP, FIELD_HEIGHT}, {MAP_LABEL, MAP_TOP, CHOICE_BAR_HEIGHT},
                           {TYPE_LABEL, TYPE_TOP, CHOICE_BAR_HEIGHT}, {SUBTYPE_LABEL, SUBTYPE_TOP, CHOICE_BAR_HEIGHT},
-                          {SPEED_ROW_LABEL, SPEED_TOP, SPEED_ROW_HEIGHT},
-                          {TURN_RATE_ROW_LABEL, TURN_RATE_TOP, SPEED_ROW_HEIGHT}, {HOTKEYS_LABEL, HOTKEYS_TOP, RADIO_HEIGHT},
-                          {LIMITS_LABEL, LIMITS_TOP, RADIO_HEIGHT}};
+                          {SPEED_ROW_LABEL, SPEED_TOP, SPEED_ROW_HEIGHT}, {TURN_RATE_ROW_LABEL, TURN_RATE_TOP, SPEED_ROW_HEIGHT},
+                          {HOTKEYS_LABEL, HOTKEYS_TOP, RADIO_HEIGHT}, {LIMITS_LABEL, LIMITS_TOP, RADIO_HEIGHT}};
 
         for (int[] label : labels) {
             controls.add(createPageControl(ScrControlType.LTEXT, label[0], formLeft + LABEL_LEFT, formTop + label[1], LABEL_WIDTH, label[2],
@@ -368,9 +367,10 @@ public final class CreateGameScreen extends FileBrowserScreen {
     /**
      * @return a copy of a control with another id at another top
      */
-    private static @NotNull DialogControl moveControl(@NotNull DialogControl control, int id, int top) {
-        return ScrDialogControlUtils.createControl(ScrDialogControlUtils.getType(control), id, control.getX(), top, control.getWidth(),
-                                                   control.getHeight(), ScrDialogControlUtils.getFlags(control),
+    private static @NotNull ControlDefinition moveControl(@NotNull ControlDefinition control, int id, int top) {
+        return ScrDialogControlUtils.createControl(control.getKind(), id,
+                                                   control.getX(), top, control.getWidth(), control.getHeight(),
+                                                   ScrDialogControlUtils.getFlags(control),
                                                    ScrDialogControlUtils.getContent(control), ScrDialogControlUtils.getModTextKey(control),
                                                    control.getChildren());
     }
@@ -384,8 +384,8 @@ public final class CreateGameScreen extends FileBrowserScreen {
      * @throws IOException if the dialog has no type or subtype drop-down
      */
     private static @NotNull DialogDefinition createLanDialog(@NotNull DialogDefinition file) throws IOException {
-        DialogControl typeChoice = ScrDialogControlUtils.findControl(file, GAME_TYPE);
-        DialogControl subtypeChoice = ScrDialogControlUtils.findControl(file, SUBTYPE);
+        ControlDefinition typeChoice = ScrDialogControlUtils.findControl(file, GAME_TYPE);
+        ControlDefinition subtypeChoice = ScrDialogControlUtils.findControl(file, SUBTYPE);
 
         if (typeChoice == null || subtypeChoice == null) {
             throw Exceptions.newIOException("{0} has no type or subtype drop-down.", file.getName());
@@ -394,9 +394,9 @@ public final class CreateGameScreen extends FileBrowserScreen {
         int fileTop = typeChoice.getY();
         int filePitch = subtypeChoice.getY() - fileTop;
         int top = fileTop + LAN_ROW_SHIFT;
-        List<DialogControl> controls = new ArrayList<>();
+        List<ControlDefinition> controls = new ArrayList<>();
 
-        for (DialogControl control : file.getControls()) {
+        for (ControlDefinition control : file.getControls()) {
             int row = findLanRow(control.getId());
 
             if (row < 0) {
@@ -455,6 +455,7 @@ public final class CreateGameScreen extends FileBrowserScreen {
     private @Nullable ComboBox subtype;
     private @Nullable Slider speed;
     private @Nullable Slider turnRate;
+
     private int startSlots;
     private int gameFlags;
 
@@ -470,13 +471,16 @@ public final class CreateGameScreen extends FileBrowserScreen {
     private @Nullable EditControl gameName;
     private boolean privateGame;
     private @Nullable EditControl password;
+
     private @Nullable ComboBox mapChoice;
     private @Nullable RecentMaps recentMaps;
     private @NotNull List<Path> mapFiles;
     private @Nullable EditControl mapSearch;
+
     private final @NotNull LobbyChatLog chatLog;
     private @Nullable ChannelChat chat;
     private @Nullable EditControl chatInput;
+
     private boolean browserShown;
     private @Nullable Path selectedFile;
     private @Nullable Path formFile;
@@ -492,10 +496,11 @@ public final class CreateGameScreen extends FileBrowserScreen {
         this.templates = List.of();
         this.typeIds   = new int[0];
 
-        this.gameType   = null;
-        this.subtype    = null;
-        this.speed      = null;
-        this.turnRate   = null;
+        this.gameType = null;
+        this.subtype  = null;
+        this.speed    = null;
+        this.turnRate = null;
+
         this.startSlots = 0;
         this.gameFlags  = 0;
 
@@ -503,16 +508,19 @@ public final class CreateGameScreen extends FileBrowserScreen {
         this.turnRateLabel = null;
         this.subtypeTitle  = null;
 
-        this.gameName     = null;
-        this.privateGame  = false;
-        this.password     = null;
-        this.mapChoice    = null;
-        this.recentMaps   = null;
-        this.mapFiles     = List.of();
-        this.mapSearch    = null;
-        this.chatLog      = LobbyChatLog.createChatPageLog(LobbyChatLog.Page.GLOBAL);
-        this.chat         = null;
-        this.chatInput    = null;
+        this.gameName    = null;
+        this.privateGame = false;
+        this.password    = null;
+
+        this.mapChoice  = null;
+        this.recentMaps = null;
+        this.mapFiles   = List.of();
+        this.mapSearch  = null;
+
+        this.chatLog   = LobbyChatLog.createChatPageLog(LobbyChatLog.Page.GLOBAL);
+        this.chat      = null;
+        this.chatInput = null;
+
         this.browserShown = false;
         this.selectedFile = null;
         this.formFile     = null;
@@ -535,10 +543,10 @@ public final class CreateGameScreen extends FileBrowserScreen {
             return createLanDialog(super.loadDialog(glueContext));
         }
 
-        DialogDefinition file = ScrDialogImportUtils.load(glueContext.getCanvas().getStorage(), BEACON_LINK_DIALOG);
-        DialogControl form = ScrDialogControlUtils.findControl(file, FORM_PAGE);
-        DialogControl browser = ScrDialogControlUtils.findControl(file, BROWSER_PAGE);
-        DialogControl chatPage = ScrDialogControlUtils.findControl(file, CHAT_PAGE);
+        DialogDefinition file = glueContext.getCanvas().getResources().readDialog(BEACON_LINK_DIALOG);
+        ControlDefinition form = ScrDialogControlUtils.findControl(file, FORM_PAGE);
+        ControlDefinition browser = ScrDialogControlUtils.findControl(file, BROWSER_PAGE);
+        ControlDefinition chatPage = ScrDialogControlUtils.findControl(file, CHAT_PAGE);
 
         if (form == null || browser == null || chatPage == null) {
             throw Exceptions.newIOException("{0} has no create, browser or chat page.", BEACON_LINK_DIALOG);
@@ -552,7 +560,7 @@ public final class CreateGameScreen extends FileBrowserScreen {
         int browserTop = browser.getY();
         int searchTop = getSearchTop(browser.getHeight());
         int listFrameHeight = getListFrameHeight(browser.getHeight());
-        List<DialogControl> controls = new ArrayList<>(file.getControls());
+        List<ControlDefinition> controls = new ArrayList<>(file.getControls());
 
         controls.add(createPageTitle(FORM_TITLE, form));
         addFormTexts(controls, formLeft, formTop);
@@ -624,13 +632,13 @@ public final class CreateGameScreen extends FileBrowserScreen {
         this.bindControl(SLOT_PANEL).setVisible(false);
         this.bindControl(CHAT_PANEL).setVisible(beaconLink);
 
-        this.templates = GameTemplates.loadOrCreateDefaults(glueContext.getCanvas().getStorage(), LOGGER);
+        this.templates = GameTemplates.loadOrCreateDefaults(glueContext.getCanvas().getResources(), LOGGER);
         this.typeIds   = GameTemplates.getTypeIds(this.templates, template -> true);
 
         // Restore game type, subtype, speed and turn rate choices before restoring the selected map.
         GlueSettings settings = glueContext.getSettings();
         ComboBox types = this.addComboBox(GAME_TYPE);
-        int rememberedType = settings.getCreateGameType();
+        int rememberedType = settings.getCreateGameValue(ScrOptions.CREATE_GAME_TYPE);
         int selectedType = 0;
 
         for (int index = 0; index < this.typeIds.length; index++) {
@@ -644,20 +652,20 @@ public final class CreateGameScreen extends FileBrowserScreen {
         types.select(selectedType);
         this.gameType          = types;
         this.subtype           = this.addComboBox(SUBTYPE);
-        this.rememberedSubtype = settings.getCreateGameValue(GlueSettings.SUBTYPE);
+        this.rememberedSubtype = settings.getCreateGameValue(ScrOptions.CREATE_GAME_SUBTYPE);
         this.gameFlags         = readGameFlags(settings);
 
         Slider slider = this.addSlider(SPEED);
 
         slider.setRange(0, GameSpeed.FASTEST);
 
-        int rememberedSpeed = settings.getCreateGameValue(GlueSettings.SPEED);
+        int rememberedSpeed = settings.getCreateGameValue(ScrOptions.CREATE_GAME_SPEED);
 
         slider.setValue(rememberedSpeed >= 0 && rememberedSpeed <= GameSpeed.FASTEST ? rememberedSpeed : GameSpeed.FASTEST);
         this.speed = slider;
 
         Slider rates = this.addSlider(TURN_RATE);
-        int rememberedRate = settings.getCreateGameValue(GlueSettings.TURN_RATE);
+        int rememberedRate = settings.getCreateGameValue(ScrOptions.CREATE_GAME_TURN_RATE);
 
         rates.setRange(0, LanClient.TURN_RATES.length);
         rates.setValue(findTurnRateStep(rememberedRate));
@@ -911,11 +919,10 @@ public final class CreateGameScreen extends FileBrowserScreen {
     }
 
     /**
-     * Sets a game flag from its radio buttons and stores it in the setting the options show.
+     * Sets a game flag from its radio buttons for the game being created; the options keep their own value.
      */
-    private void setGameFlag(int flag, boolean set, @NotNull String option) {
+    private void setGameFlag(int flag, boolean set) {
         this.gameFlags = set ? this.gameFlags | flag : this.gameFlags & ~flag;
-        this.getContext().getSettings().setOption(option, !set);
         this.updateRadioButtons();
     }
 
@@ -995,12 +1002,12 @@ public final class CreateGameScreen extends FileBrowserScreen {
         GlueSettings settings = this.getContext().getSettings();
 
         if (control == GAME_TYPE) {
-            settings.setCreateGameType(this.getGameType());
+            settings.setOption(ScrOptions.CREATE_GAME_TYPE, this.getGameType());
             this.updateSubtype();
         }
 
         if ((control == GAME_TYPE || control == SUBTYPE) && this.subtype != null && this.subtype.getItemCount() > 0) {
-            settings.setCreateGameValue(GlueSettings.SUBTYPE, this.subtype.getSelectedValue(DEFAULT_SUBTYPE_ID));
+            settings.setOption(ScrOptions.CREATE_GAME_SUBTYPE, this.subtype.getSelectedValue(DEFAULT_SUBTYPE_ID));
         }
 
         ComboBox maps = this.mapChoice;
@@ -1091,7 +1098,7 @@ public final class CreateGameScreen extends FileBrowserScreen {
         GlueContext glueContext = this.getContext();
 
         if (this.speed != null) {
-            glueContext.getSettings().setCreateGameValue(GlueSettings.SPEED, this.getSpeed());
+            glueContext.getSettings().setOption(ScrOptions.CREATE_GAME_SPEED, this.getSpeed());
         }
 
         requireBound(this.speedLabel).setReplacedText(formatRowLabel(glueContext.getGluText().get("gameSPEED"),
@@ -1106,7 +1113,7 @@ public final class CreateGameScreen extends FileBrowserScreen {
         ScrControl label = this.turnRateLabel;
 
         if (this.turnRate != null) {
-            glueContext.getSettings().setCreateGameValue(GlueSettings.TURN_RATE, this.getTurnRate());
+            glueContext.getSettings().setOption(ScrOptions.CREATE_GAME_TURN_RATE, this.getTurnRate());
         }
 
         if (label != null) {
@@ -1234,8 +1241,8 @@ public final class CreateGameScreen extends FileBrowserScreen {
                 this.showBrowser(true);
             }
             case PRIVACY_PUBLIC, PRIVACY_PRIVATE -> this.setPrivateGame(control == PRIVACY_PRIVATE);
-            case HOTKEYS_ENABLED, HOTKEYS_DISABLED -> this.setGameFlag(HOTKEYS_DISABLED_FLAG, control == HOTKEYS_DISABLED, CUSTOM_HOTKEYS_OPTION);
-            case LIMITS_EXTENDED, LIMITS_ORIGINAL -> this.setGameFlag(ORIGINAL_LIMITS_FLAG, control == LIMITS_ORIGINAL, EXTENDED_UNIT_LIMITS_OPTION);
+            case HOTKEYS_ENABLED, HOTKEYS_DISABLED -> this.setGameFlag(HOTKEYS_DISABLED_FLAG, control == HOTKEYS_DISABLED);
+            case LIMITS_EXTENDED, LIMITS_ORIGINAL -> this.setGameFlag(ORIGINAL_LIMITS_FLAG, control == LIMITS_ORIGINAL);
             case OK -> {
                 Path file = this.selectedFile;
 
@@ -1461,7 +1468,7 @@ public final class CreateGameScreen extends FileBrowserScreen {
      */
     @Override
     protected boolean onWheel(float x, float y, boolean down) {
-        DialogControl chatPage = this.chat == null ? null : ScrDialogControlUtils.findControl(this.getDialog(), CHAT_PAGE);
+        ControlDefinition chatPage = this.chat == null ? null : ScrDialogControlUtils.findControl(this.getDialog(), CHAT_PAGE);
 
         if (chatPage == null || !GlueCanvas.contains(x - this.getDialogLeft(), y - this.getDialogTop(),
                                                      chatPage.getX(), chatPage.getY(), chatPage.getWidth(), chatPage.getHeight())) {
@@ -1483,10 +1490,11 @@ public final class CreateGameScreen extends FileBrowserScreen {
      * @param control the control
      * @param left    its left edge in interface pixels
      * @param top     its top edge in interface pixels
-     * @throws IOException if an image cannot be read
+     * @throws IOException           if an image cannot be read
+     * @throws IllegalStateException if the screen is not open
      */
     @Override
-    protected void drawControl(@NotNull GlueCanvas canvas, @NotNull DialogControl control, float left, float top) throws IOException {
+    protected void drawControl(@NotNull GlueCanvas canvas, @NotNull ControlDefinition control, float left, float top) throws IOException {
         switch (control.getId()) {
             case BROWSER_PAGE -> {
                 if (this.browserShown) {
@@ -1514,7 +1522,7 @@ public final class CreateGameScreen extends FileBrowserScreen {
     /**
      * Draws the map browser's list frame; the title, the open folder, the list and the search field draw as controls.
      */
-    private void drawBrowserPage(@NotNull GlueCanvas canvas, @NotNull DialogControl page, float left, float top) {
+    private void drawBrowserPage(@NotNull GlueCanvas canvas, @NotNull ControlDefinition page, float left, float top) {
         WebPanelStyleUtils.drawBox(canvas,
                                    left + BROWSER_LEFT, top + LIST_FRAME_TOP,
                                    page.getWidth() - BROWSER_LEFT - BROWSER_RIGHT_PADDING, getListFrameHeight(page.getHeight()),
@@ -1543,7 +1551,7 @@ public final class CreateGameScreen extends FileBrowserScreen {
      * @return the control's selected font slot
      */
     @Override
-    protected int getEditFontSlot(@NotNull GlueCanvas canvas, @NotNull DialogControl control) {
+    protected int getEditFontSlot(@NotNull GlueCanvas canvas, @NotNull ControlDefinition control) {
         return control.getId() == CHAT_INPUT ? LobbyChatLog.TEXT : super.getEditFontSlot(canvas, control);
     }
 
@@ -1554,7 +1562,7 @@ public final class CreateGameScreen extends FileBrowserScreen {
      * @return the image the text field shows left of its text, or an empty string for none
      */
     @Override
-    protected @NotNull String getEditIcon(@NotNull DialogControl control) {
+    protected @NotNull String getEditIcon(@NotNull ControlDefinition control) {
         return control.getId() == MAP_SEARCH ? SEARCH_ICON : super.getEditIcon(control);
     }
 
@@ -1565,7 +1573,7 @@ public final class CreateGameScreen extends FileBrowserScreen {
      * @return the text the field shows before its text, or an empty string for none
      */
     @Override
-    protected @NotNull String getEditPrefix(@NotNull DialogControl control) {
+    protected @NotNull String getEditPrefix(@NotNull ControlDefinition control) {
         return control.getId() == CHAT_INPUT ? LobbyChatLog.getInputPrefix(this.chat) : super.getEditPrefix(control);
     }
 
@@ -1576,7 +1584,7 @@ public final class CreateGameScreen extends FileBrowserScreen {
      * @return the packed color of the field's prefix
      */
     @Override
-    protected int getEditPrefixColor(@NotNull DialogControl control) {
+    protected int getEditPrefixColor(@NotNull ControlDefinition control) {
         return control.getId() == CHAT_INPUT ? LobbyChatLog.getInputPrefixColor(this.chat) : super.getEditPrefixColor(control);
     }
 
@@ -1587,7 +1595,7 @@ public final class CreateGameScreen extends FileBrowserScreen {
      * @return the packed color of its text, or {@code 0} for the dialog's color code {@code 2}
      */
     @Override
-    protected int getEditColor(@NotNull DialogControl control) {
+    protected int getEditColor(@NotNull ControlDefinition control) {
         return control.getId() == CHAT_INPUT ? LobbyChatLog.MESSAGE_COLOR : super.getEditColor(control);
     }
 

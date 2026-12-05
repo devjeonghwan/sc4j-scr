@@ -7,7 +7,7 @@ import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrImageAnimation;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrImageSheet;
 import org.fogofwarlabs.sc4j.scr.game.presentation.InterfaceLink;
-import org.fogofwarlabs.sc4j.scr.game.presentation.SoundEvents;
+import org.fogofwarlabs.sc4j.scr.game.presentation.UnitSounds;
 import org.fogofwarlabs.sc4j.scr.game.session.NativeWaitRule;
 import org.fogofwarlabs.sc4j.scr.game.session.PauseNotice;
 import org.fogofwarlabs.sc4j.scr.game.session.WaitRule;
@@ -267,11 +267,11 @@ public interface ScrGamePlugin {
     }
 
     /**
-     * Finds the sound file a played sound event plays instead of its sound table entry ({@link SoundEvents}): a WAVE or Ogg Vorbis file on the
+     * Finds the sound file a played game sound plays instead of its sound table entry ({@link UnitSounds}): a WAVE or Ogg Vorbis file on the
      * map sound channels, at the volume of its position. The sound ids from {@value SfxdataDat#SOUND_COUNT} up have no table entry and are free
      * for plugins; they fade to silence outside the screen. The same array is returned while the sound is unchanged.
      *
-     * @param soundId the sound id of a played sound event
+     * @param soundId the sound id of a played game sound
      * @return the sound file, or {@code null} for the sound table entry
      */
     default byte @Nullable [] findSoundFile(int soundId) {
@@ -334,7 +334,7 @@ public interface ScrGamePlugin {
      * Called when the local player presses a control of the waiting-for-players dialog ({@code timeout}) other than its Drop Players button, for
      * example a button a mod adds to the dialog through its resources. The plugins see a press in extension order until one consumes it.
      *
-     * @param control   the control identifier
+     * @param control   the control ID
      * @param requester the network actions of the local player
      * @return {@code true} if the plugin consumed the press, which then reaches no later plugin, {@code false} otherwise
      */

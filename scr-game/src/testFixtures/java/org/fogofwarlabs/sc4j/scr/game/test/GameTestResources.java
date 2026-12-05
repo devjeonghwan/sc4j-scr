@@ -347,17 +347,13 @@ public final class GameTestResources {
     public static final @NotNull String CAPTURE_TRIGGER_EVALUATION = "native-capture/trigger/trigger-evaluation.bin.gz";
 
     /**
-     * The native timed indicator update cases.
+     * The native message line expiry cases.
      */
-    public static final @NotNull String CAPTURE_TIMED_INDICATORS = "native-capture/ui/frame-indicators.bin";
+    public static final @NotNull String CAPTURE_MESSAGE_LINE_EXPIRY = "native-capture/ui/message-line-expiry.bin";
     /**
      * The native frame timing cases.
      */
     public static final @NotNull String CAPTURE_FRAME_TIMING = "native-capture/ui/frame-timing.bin";
-    /**
-     * The native hidden statistics panel cases.
-     */
-    public static final @NotNull String CAPTURE_HIDDEN_STATISTICS_PANEL = "native-capture/ui/hidden-statistics-panel-cases.bin";
     /**
      * The native palette cycle update cases.
      */
@@ -370,30 +366,6 @@ public final class GameTestResources {
      * The native palette cycle initialization of empty descriptors.
      */
     public static final @NotNull String CAPTURE_PALETTE_EMPTY_INITIALIZATION = "native-capture/ui/palette-empty-initialization.bin";
-    /**
-     * The native replay button condition cases.
-     */
-    public static final @NotNull String CAPTURE_REPLAY_BUTTON_CONDITION = "native-capture/ui/replay-button-condition-cases.bin";
-    /**
-     * The native replay button presentation cases.
-     */
-    public static final @NotNull String CAPTURE_REPLAY_BUTTON_PRESENTATION = "native-capture/ui/replay-button-presentation-cases.bin";
-    /**
-     * The native replay display cases.
-     */
-    public static final @NotNull String CAPTURE_REPLAY_DISPLAY = "native-capture/ui/replay-display-cases.bin";
-    /**
-     * The native replay label cases.
-     */
-    public static final @NotNull String CAPTURE_REPLAY_LABEL = "native-capture/ui/replay-label-cases.bin";
-    /**
-     * The native empty status panel callback cases.
-     */
-    public static final @NotNull String CAPTURE_EMPTY_STATUS_PANEL = "native-capture/ui/status-panel-cases.bin";
-    /**
-     * The native installed status button callback cases.
-     */
-    public static final @NotNull String CAPTURE_INSTALLED_STATUS_PANEL_CALLBACK = "native-capture/ui/status-panel-installed-callback-cases.bin";
 
     /**
      * The native accounting cases of the replay frame advance.

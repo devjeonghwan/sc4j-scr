@@ -184,6 +184,7 @@ public final class LobbyResolution {
          * The records' names.
          */
         public final @NotNull String @NotNull [] name;
+
         /**
          * The template types a reset restores.
          */
@@ -200,6 +201,7 @@ public final class LobbyResolution {
          * The saved template types a team game restores.
          */
         public final int @NotNull [] savedType;
+
         /**
          * The Use Map Settings slots whose scenario race was selectable.
          */
@@ -208,6 +210,7 @@ public final class LobbyResolution {
          * The force flag bytes; bit {@code 0} selects random start locations.
          */
         public final int @NotNull [] forceFlags;
+
         /**
          * The lobby colors, {@link #COLOR_NONE} when none was chosen.
          */
@@ -224,6 +227,7 @@ public final class LobbyResolution {
          * The packed {@code 0xRRGGBB} map color of each slot whose {@code CRGB} section fixes its own color, {@code -1} for the others.
          */
         public final int @NotNull [] mapColor;
+
         /**
          * The observer records' player ids ({@code -1} none), the record of observer slot {@link PlayerTable#FIRST_OBSERVER_SLOT} first.
          * The observers take no part in the resolution.
@@ -247,23 +251,27 @@ public final class LobbyResolution {
          * Creates a {@link Table} instance that is empty: no players, colors {@link #COLOR_NONE}.
          */
         public Table() {
-            this.playerId       = new int[PlayerTable.PLAYER_SLOTS];
-            this.type           = new int[PlayerTable.PLAYER_SLOTS];
-            this.race           = new int[PlayerTable.PLAYER_SLOTS];
-            this.team           = new int[PlayerTable.PLAYER_SLOTS];
-            this.name           = new String[PlayerTable.PLAYER_SLOTS];
-            this.templateType   = new int[PlayerTable.PLAYER_SLOTS];
-            this.templateRace   = new int[PlayerTable.PLAYER_SLOTS];
-            this.templateTeam   = new int[PlayerTable.PLAYER_SLOTS];
-            this.savedType      = new int[PlayerTable.PLAYER_SLOTS];
+            this.playerId = new int[PlayerTable.PLAYER_SLOTS];
+            this.type     = new int[PlayerTable.PLAYER_SLOTS];
+            this.race     = new int[PlayerTable.PLAYER_SLOTS];
+            this.team     = new int[PlayerTable.PLAYER_SLOTS];
+            this.name     = new String[PlayerTable.PLAYER_SLOTS];
+
+            this.templateType = new int[PlayerTable.PLAYER_SLOTS];
+            this.templateRace = new int[PlayerTable.PLAYER_SLOTS];
+            this.templateTeam = new int[PlayerTable.PLAYER_SLOTS];
+            this.savedType    = new int[PlayerTable.PLAYER_SLOTS];
+
             this.selectableRace = new boolean[PlayerTable.PLAYABLE_PLAYER_SLOTS];
             this.forceFlags     = new int[PlayerTable.FORCE_COUNT];
-            this.lobbyColor     = new int[PlayerTable.PLAYABLE_PLAYER_SLOTS];
-            this.colorLock      = new boolean[PlayerTable.PLAYABLE_PLAYER_SLOTS];
-            this.colorKept      = new boolean[PlayerTable.PLAYABLE_PLAYER_SLOTS];
-            this.mapColor       = new int[PlayerTable.PLAYABLE_PLAYER_SLOTS];
-            this.observerId     = new int[PlayerTable.OBSERVER_SLOTS];
-            this.observerName   = new String[PlayerTable.OBSERVER_SLOTS];
+
+            this.lobbyColor = new int[PlayerTable.PLAYABLE_PLAYER_SLOTS];
+            this.colorLock  = new boolean[PlayerTable.PLAYABLE_PLAYER_SLOTS];
+            this.colorKept  = new boolean[PlayerTable.PLAYABLE_PLAYER_SLOTS];
+            this.mapColor   = new int[PlayerTable.PLAYABLE_PLAYER_SLOTS];
+
+            this.observerId   = new int[PlayerTable.OBSERVER_SLOTS];
+            this.observerName = new String[PlayerTable.OBSERVER_SLOTS];
 
             this.customColorFlag = false;
             this.tileset         = 0;
@@ -282,11 +290,14 @@ public final class LobbyResolution {
      */
     public static final class Result {
         private final MeleeGameSetup.@NotNull PlayerRecord @NotNull [] records;
+
         private final int @NotNull [] colors;
         private final int @NotNull [] colorIds;
         private final int @NotNull [] customColors;
         private final int @NotNull [] lobbyColors;
+
         private final int @NotNull [] commandSlots;
+
         private final int @NotNull [] slotRaces;
 
         /**
@@ -304,13 +315,16 @@ public final class LobbyResolution {
                       int @NotNull [] colors, int @NotNull [] colorIds, int @NotNull [] customColors, int @NotNull [] lobbyColors,
                       int @NotNull [] commandSlots,
                       int @NotNull [] slotRaces) {
-            this.records      = records;
+            this.records = records;
+
             this.colors       = colors;
             this.colorIds     = colorIds;
             this.customColors = customColors;
             this.lobbyColors  = lobbyColors;
+
             this.commandSlots = commandSlots;
-            this.slotRaces    = slotRaces;
+
+            this.slotRaces = slotRaces;
         }
 
         /**
@@ -378,6 +392,7 @@ public final class LobbyResolution {
         private static final int RECORD_LOBBY_COLOR = 5;
 
         private final @NotNull Table table;
+
         private final int @NotNull [] playerId;
         private final int @NotNull [] type;
         private final int @NotNull [] race;
@@ -396,7 +411,8 @@ public final class LobbyResolution {
               int @NotNull [] playerId, int @NotNull [] type, int @NotNull [] race, int @NotNull [] team,
               @NotNull String @NotNull [] name,
               int @NotNull [] lobbyColor, int @NotNull [] colorId) {
-            this.table      = table;
+            this.table = table;
+
             this.playerId   = playerId;
             this.type       = type;
             this.race       = race;

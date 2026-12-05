@@ -1,8 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.content;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
 import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
+import org.fogofwarlabs.sc4j.engine.content.type.TypeRegistry;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
@@ -17,7 +17,7 @@ public final class ScrOrders {
      */
     public static final int COUNT = 189;
     /**
-     * The orders.dat entry that names no order type, stored as {@link ContentType#NO_INDEX} in the engine tables.
+     * The orders.dat entry that names no order type, stored as {@link TypeRegistry#NO_INDEX} in the engine reference columns.
      */
     public static final int NATIVE_NONE = 189;
 
@@ -808,8 +808,8 @@ public final class ScrOrders {
         return TYPE_LIST;
     }
 
-    private static @NotNull OrderType create(int nativeId, @NotNull String debugName) {
-        OrderType type = new OrderType(debugName);
+    private static @NotNull OrderType create(int nativeId, @NotNull String displayName) {
+        OrderType type = new OrderType(ScrContentIds.of(displayName));
 
         TYPES[nativeId] = type;
 
