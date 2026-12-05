@@ -64,7 +64,7 @@ public final class ScrSoundPlayer implements SoundPlayer {
      * Plays nothing while the player is muted. Otherwise plays the sound at its world position by the native values the game took when it raised
      * it: its sound id and its voice.
      *
-     * @param effect the sound with its source entity, its sound type, its world position and the values the game took when it raised it
+     * @param effect the sound with its source entity or none, its sound type, its world position and the values the game took when it raised it
      * @throws IllegalStateException if the sound has no native values
      * @throws NullPointerException  if the game was built without game data
      */

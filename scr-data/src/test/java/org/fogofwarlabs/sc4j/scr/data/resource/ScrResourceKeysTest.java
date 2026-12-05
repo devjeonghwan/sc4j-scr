@@ -2,17 +2,20 @@ package org.fogofwarlabs.sc4j.scr.data.resource;
 
 import org.fogofwarlabs.sc4j.engine.resource.ResourceKey;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.AssetResolver;
+import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests the names of the SC:R resource keys: file and asset keys, the paths they hold as hexadecimal digits and the files of the image names.
+ * Tests the names of the SC:R resource keys: file and asset keys, the paths they hold as hexadecimal digits, the files of the image names and
+ * the palette files of the tilesets.
  */
 final class ScrResourceKeysTest {
     private static final @NotNull String CURSOR = "cursor/arrow.dds.grp";
     private static final @NotNull String CARBOT_SKIN = "Carbot";
     private static final @NotNull String KOREAN = "koKR";
+    private static final int JUNGLE_TILESET = 4;
 
     @Test
     void of_file_should_hold_a_path_that_is_not_a_valid_key_as_hexadecimal_digits() {
@@ -46,5 +49,13 @@ final class ScrResourceKeysTest {
     void to_image_file_path_should_place_the_image_name_below_the_unit_folder() {
         Assertions.assertEquals("unit/terran/marine.grp", ScrResourceKeys.toImageFilePath("terran\\marine.grp"));
         Assertions.assertEquals("unit/thingy/tbangs.lo", ScrResourceKeys.toImageFilePath("thingy/tbangs.lo"));
+    }
+
+    @Test
+    void get_tileset_palette_path_should_name_the_wpe_file_that_the_tileset_palette_key_holds() {
+        Assertions.assertEquals("tileset/jungle.wpe", ScrResourceKeys.getTilesetPalettePath(JUNGLE_TILESET));
+        Assertions.assertEquals("tileset/twilight.wpe", ScrResourceKeys.getTilesetPalettePath(TerrainTileset.TILESET_COUNT - 1));
+        Assertions.assertEquals(ScrResourceKeys.ofPalette("tileset/jungle.wpe"), ScrResourceKeys.ofTilesetPalette(JUNGLE_TILESET));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> ScrResourceKeys.getTilesetPalettePath(TerrainTileset.TILESET_COUNT));
     }
 }

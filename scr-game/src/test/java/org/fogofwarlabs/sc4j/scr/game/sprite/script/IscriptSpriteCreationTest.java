@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.scr.game.sprite.script;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteImage;
@@ -42,10 +43,6 @@ final class IscriptSpriteCreationTest {
      * The tile count of the test map.
      */
     private static final int MAP_TILE_COUNT = MAP_DIMENSION * MAP_DIMENSION;
-    /**
-     * The tileset count.
-     */
-    private static final int TILESET_COUNT = 8;
     /**
      * The tileset of the test maps outside the geyser test.
      */
@@ -674,7 +671,7 @@ final class IscriptSpriteCreationTest {
 
     @Test
     void geyser_sprite_uses_tileset_frames_through_construction_and_completion_animations() {
-        for (int tileset = 0; tileset < TILESET_COUNT; tileset++) {
+        for (int tileset = 0; tileset < TerrainTileset.TILESET_COUNT; tileset++) {
             Game game = Game.create(gameData, new GameMap(MAP_DIMENSION, MAP_DIMENSION, tileset, new int[MAP_TILE_COUNT]), RANDOM_SEED);
 
             game.getSpriteSystem().initializeSpritePool(SINGLE_SPRITE_POOL_CAPACITY);

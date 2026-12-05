@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.game.terrain;
 
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
 import org.junit.jupiter.api.Assertions;
@@ -45,9 +46,8 @@ final class FoliageTest {
     private static final int MUTATED_DEFINITION_COUNT = 2;
     private static final int STATE_HASH_SEED = 123;
     /**
-     * The tilesets, the map width and the blocked foliage flag of the installed foliage cases.
+     * The map width and the blocked foliage flag of the installed foliage cases.
      */
-    private static final int TILESET_COUNT = 8;
     private static final int FOLIAGE_MAP_WIDTH = 128;
     private static final int BLOCKED_FOLIAGE_FLAG = 0x4;
     private static final int FOLIAGE_POPULATION_CASES = 32;
@@ -142,7 +142,7 @@ final class FoliageTest {
     @Test
     void create_foliage_should_return_cleared_context_for_every_installed_tileset() throws IOException {
         try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
-            for (int tileset = 0; tileset < TILESET_COUNT; tileset++) {
+            for (int tileset = 0; tileset < TerrainTileset.TILESET_COUNT; tileset++) {
                 Foliage foliage = gameData.createFoliage(FOLIAGE_MAP_WIDTH, tileset);
 
                 Assertions.assertTrue(foliage.isInitializationActive());

@@ -223,8 +223,8 @@ public final class ScrImages {
         return TYPE_LIST;
     }
 
-    private static @NotNull VisualType create(int nativeId, @NotNull String displayName) {
-        VisualType type = new VisualType(ScrContentIds.of(displayName));
+    private static @NotNull VisualType create(int nativeId, @NotNull String identityName) {
+        VisualType type = new VisualType(ScrContentIds.of(identityName));
 
         TYPES[nativeId] = type;
 
