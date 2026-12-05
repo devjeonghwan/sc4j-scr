@@ -24,17 +24,17 @@ import org.jetbrains.annotations.Nullable;
 public final class OrderDecision extends SimulationDecision {
     private final @NotNull SimulationUnit unit;
 
+    private int orderId;
+    private @Nullable Unit targetUnit;
+    private int positionX;
+    private int positionY;
+
     private final int requestedPositionX;
     private final int requestedPositionY;
     private final int targetUnitType;
 
     private final boolean queued;
     private final boolean inserted;
-
-    private int orderId;
-    private @Nullable Unit targetUnit;
-    private int positionX;
-    private int positionY;
 
     private boolean rejected;
 
@@ -62,17 +62,17 @@ public final class OrderDecision extends SimulationDecision {
                          boolean inserted) {
         this.unit = unit;
 
+        this.orderId    = orderId;
+        this.targetUnit = targetUnit;
+        this.positionX  = positionX;
+        this.positionY  = positionY;
+
         this.requestedPositionX = requestedPositionX;
         this.requestedPositionY = requestedPositionY;
         this.targetUnitType     = targetUnitType;
 
         this.queued   = queued;
         this.inserted = inserted;
-
-        this.orderId    = orderId;
-        this.targetUnit = targetUnit;
-        this.positionX  = positionX;
-        this.positionY  = positionY;
 
         this.rejected = false;
     }
@@ -82,41 +82,6 @@ public final class OrderDecision extends SimulationDecision {
      */
     public @NotNull SimulationUnit getUnit() {
         return this.unit;
-    }
-
-    /**
-     * @return the X coordinate the order was asked for
-     */
-    public int getRequestedPositionX() {
-        return this.requestedPositionX;
-    }
-
-    /**
-     * @return the Y coordinate the order was asked for
-     */
-    public int getRequestedPositionY() {
-        return this.requestedPositionY;
-    }
-
-    /**
-     * @return the target unit type of a build or placement order, or {@link ScrUnitIds#NONE}
-     */
-    public int getTargetUnitType() {
-        return this.targetUnitType;
-    }
-
-    /**
-     * @return {@code true} if the order is requested as a queued order, {@code false} otherwise
-     */
-    public boolean isQueued() {
-        return this.queued;
-    }
-
-    /**
-     * @return {@code true} if a game routine inserts the order into the unit's queue, {@code false} if the order is issued
-     */
-    public boolean isInserted() {
-        return this.inserted;
     }
 
     /**
@@ -174,6 +139,41 @@ public final class OrderDecision extends SimulationDecision {
     public void setPosition(int positionX, int positionY) {
         this.positionX = positionX;
         this.positionY = positionY;
+    }
+
+    /**
+     * @return the X coordinate the order was asked for
+     */
+    public int getRequestedPositionX() {
+        return this.requestedPositionX;
+    }
+
+    /**
+     * @return the Y coordinate the order was asked for
+     */
+    public int getRequestedPositionY() {
+        return this.requestedPositionY;
+    }
+
+    /**
+     * @return the target unit type of a build or placement order, or {@link ScrUnitIds#NONE}
+     */
+    public int getTargetUnitType() {
+        return this.targetUnitType;
+    }
+
+    /**
+     * @return {@code true} if the order is requested as a queued order, {@code false} otherwise
+     */
+    public boolean isQueued() {
+        return this.queued;
+    }
+
+    /**
+     * @return {@code true} if a game routine inserts the order into the unit's queue, {@code false} if the order is issued
+     */
+    public boolean isInserted() {
+        return this.inserted;
     }
 
     /**

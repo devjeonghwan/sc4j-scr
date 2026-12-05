@@ -111,8 +111,9 @@ final class InMemoryLanScenario {
 
         this.sentPackets = new ArrayList<>();
 
-        this.queues = new HashMap<>();
-        this.silent = new boolean[clients];
+        this.queues        = new HashMap<>();
+        this.silent        = new boolean[clients];
+        this.sentDatagrams = 0L;
 
         this.now = CLOCK_BASE;
 

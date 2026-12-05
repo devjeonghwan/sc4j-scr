@@ -885,6 +885,13 @@ public final class WorldRenderer implements AutoCloseable {
      * The world target ({@link #COLOR_TARGET}, {@link #EFFECT_TARGET}, {@link #INDEX_TARGET}), or {@code null} before the first frame.
      */
     private @Nullable RenderTarget worldTarget;
+    private @Nullable Texture worldColorTexture;
+    private int worldColorSlot;
+    private @Nullable Texture worldEffectTexture;
+    private @Nullable Texture worldIndexTexture;
+    private @Nullable Texture destinationIndexTexture;
+    private int worldTargetWidth;
+    private int worldTargetHeight;
 
     /**
      * The largest world render scale: {@code 1} for classic graphics, {@code 2} for HD2 and {@code 4} for HD.
@@ -900,9 +907,6 @@ public final class WorldRenderer implements AutoCloseable {
     private int windowViewWidth;
     private int windowViewHeight;
     private float windowScale;
-
-    private int worldTargetWidth;
-    private int worldTargetHeight;
 
     /**
      * Whether the SD present to the window waits for the interface ({@link #beginSdInterface}, {@link #presentSd}).
@@ -929,12 +933,6 @@ public final class WorldRenderer implements AutoCloseable {
     private int sdSlot;
     private int sdTargetWidth;
     private int sdTargetHeight;
-
-    private @Nullable Texture worldIndexTexture;
-    private @Nullable Texture destinationIndexTexture;
-    private @Nullable Texture worldColorTexture;
-    private int worldColorSlot;
-    private @Nullable Texture worldEffectTexture;
 
     private boolean worldFinished;
     private boolean worldClipped;
@@ -1077,7 +1075,14 @@ public final class WorldRenderer implements AutoCloseable {
 
         this.hallucinating = false;
 
-        this.worldTarget = null;
+        this.worldTarget             = null;
+        this.worldColorTexture       = null;
+        this.worldColorSlot          = NO_TEXTURE;
+        this.worldEffectTexture      = null;
+        this.worldIndexTexture       = null;
+        this.destinationIndexTexture = null;
+        this.worldTargetWidth        = 0;
+        this.worldTargetHeight       = 0;
 
         this.renderScaleLimit  = CLASSIC_SCALE_LIMIT;
         this.maximumTargetSize = 0;
@@ -1087,9 +1092,6 @@ public final class WorldRenderer implements AutoCloseable {
         this.windowViewWidth         = 0;
         this.windowViewHeight        = 0;
         this.windowScale             = 0;
-
-        this.worldTargetWidth  = 0;
-        this.worldTargetHeight = 0;
 
         this.sdPresentPending    = false;
         this.sdInterfaceDeferred = false;
@@ -1107,12 +1109,6 @@ public final class WorldRenderer implements AutoCloseable {
         this.sdSlot         = NO_TEXTURE;
         this.sdTargetWidth  = 0;
         this.sdTargetHeight = 0;
-
-        this.worldIndexTexture       = null;
-        this.destinationIndexTexture = null;
-        this.worldColorTexture       = null;
-        this.worldColorSlot          = NO_TEXTURE;
-        this.worldEffectTexture      = null;
 
         this.worldFinished = false;
         this.worldClipped  = false;

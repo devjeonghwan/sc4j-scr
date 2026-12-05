@@ -86,6 +86,7 @@ public final class HdImageSet implements AutoCloseable {
     }
 
     private final @NotNull HdAnimations animations;
+    private boolean lighting;
 
     private final long textureBudget;
     private final long sheetBudget;
@@ -116,8 +117,6 @@ public final class HdImageSet implements AutoCloseable {
      * The override sheets whose preparation failed, in the order they failed.
      */
     private final @NotNull SequencedSet<TextureSheet> failedSheets;
-
-    private boolean lighting;
 
     /**
      * The thread uploading a load in the shared context, or {@code null}; it owns the images while it runs.
@@ -175,6 +174,7 @@ public final class HdImageSet implements AutoCloseable {
         boolean compressedTextures = device.getCapabilities().isSupported(TextureFormat.BC1);
 
         this.animations = animations;
+        this.lighting   = lighting;
 
         this.textureBudget = animations.getQuality() == HdRenderAssets.Quality.HD ? HD_TEXTURE_BUDGET : HD2_TEXTURE_BUDGET;
         this.sheetBudget   = animations.getQuality() == HdRenderAssets.Quality.HD ? HD_SHEET_BUDGET : HD2_SHEET_BUDGET;
@@ -190,8 +190,6 @@ public final class HdImageSet implements AutoCloseable {
 
         this.sheetImages  = new LinkedHashMap<>();
         this.failedSheets = new LinkedHashSet<>();
-
-        this.lighting = lighting;
 
         this.uploadThread   = null;
         this.uploadCanceled = false;
