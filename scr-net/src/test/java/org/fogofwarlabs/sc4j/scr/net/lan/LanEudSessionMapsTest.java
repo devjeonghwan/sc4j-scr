@@ -286,7 +286,7 @@ final class LanEudSessionMapsTest {
             int choices = 0;
             int squaresSince = -1;
 
-            view.setScreenGeometry(width, height,
+            view.setScreenGeometry(width, height, LocalView.calculatePlayViewRows(height),
                                    game.getMap().getWidth() * TerrainTileset.TILE_SIZE - width,
                                    game.getMap().getHeight() * TerrainTileset.TILE_SIZE - height);
 
@@ -388,7 +388,7 @@ final class LanEudSessionMapsTest {
             int titleY = -1;
             List<String> notices = new ArrayList<>();
 
-            view.setScreenGeometry(width, height,
+            view.setScreenGeometry(width, height, LocalView.calculatePlayViewRows(height),
                                    game.getMap().getWidth() * TerrainTileset.TILE_SIZE - width,
                                    game.getMap().getHeight() * TerrainTileset.TILE_SIZE - height);
 

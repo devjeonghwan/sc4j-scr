@@ -27,10 +27,11 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HexFormat;
+import java.util.List;
 
 /**
- * Checks resolved lobby records and header bytes against recorded replays, the single-player Use Map Settings slots with and without computers
- * in human slots, and the lobby race resolution with its global-generator gate.
+ * Checks resolved lobby records and header bytes against recorded replays, the command slots of a saved team game, the single-player Use Map
+ * Settings slots with and without computers in human slots, and the lobby race resolution with its global-generator gate.
  */
 final class MeleeGameSetupTest {
     private static final int TEMPLATE_OPTIONS_START = 0x40;
@@ -51,6 +52,12 @@ final class MeleeGameSetupTest {
     private static final int ZERG_RACE = 0;
     private static final int TERRAN_RACE = 1;
     private static final int PROTOSS_RACE = 2;
+
+    /**
+     * The slots of the first team of {@link GameTestResources#REPLAY_TEAM_MELEE}: its leader and the leader's teammate.
+     */
+    private static final int TEAM_LEADER_SLOT = 3;
+    private static final int TEAMMATE_SLOT = 0;
 
     /**
      * The map sections of the Use Map Settings map with human slots ({@link #createHumanSlotsMap}): human slots {@code 0} (Terran), {@code 1}
@@ -233,6 +240,31 @@ final class MeleeGameSetupTest {
         Assertions.assertThrows(IllegalArgumentException.class, () -> melee.setHumanSlotComputers(new int[]{MeleeGameSetup.NO_COMPUTER}));
         Assertions.assertThrows(IllegalArgumentException.class,
                                 () -> setup.setHumanSlotComputers(new int[]{MeleeGameSetup.NO_COMPUTER, ScrRaceIds.USER_SELECTABLE}));
+    }
+
+    @Test
+    void resolve_should_make_the_humans_of_a_saved_team_game_command_their_force_leader() throws IOException {
+        for (String resource : List.of(GameTestResources.REPLAY_TEAM_MELEE, GameTestResources.REPLAY_TEAM_MELEE_NATIVE_CLIENT)) {
+            byte[] file = Files.readAllBytes(GameTestResources.getPath(resource));
+            ReplayFile replay = ReplayFile.parse(file);
+            byte[] mapData = replay.getMapData();
+
+            Assertions.assertNotNull(mapData);
+
+            MeleeGameSetup setup = MeleeGameSetup.createSaved(mapData, ReplayFile.readHeaderSection(file),
+                                                              true,
+                                                              new byte[PlayerTable.PLAYER_SLOTS], new byte[PlayerTable.PLAYER_SLOTS],
+                                                              false,
+                                                              null);
+            LiveGame game = new LiveGame(setup, SEED, replay.getHeader().getPlayers().get(TEAMMATE_SLOT).getId());
+            int[] commandSlots = setup.getResolvedCommandSlots();
+
+            Assertions.assertEquals(TEAM_LEADER_SLOT, game.getLocalPlayer(), resource + ": the teammate commands the leader's units");
+
+            for (int slot = 0; slot < PlayerTable.PLAYABLE_PLAYER_SLOTS; slot++) {
+                Assertions.assertEquals(slot == TEAMMATE_SLOT ? TEAM_LEADER_SLOT : slot, commandSlots[slot], resource + " slot " + slot);
+            }
+        }
     }
 
     @Test

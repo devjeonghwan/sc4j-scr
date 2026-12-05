@@ -553,6 +553,12 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
         this.replay.setSpeedOverrideIndex(setup.getSpeedOverrideIndex());
         this.replay.setCustomColors(PlayerColorRows.encodeCustomColors(setup.getResolvedCustomColors()));
 
+        int[] teamSlotRaces = this.getTeamSlotRaces();
+
+        if (teamSlotRaces != null) {
+            this.replay.setTeamSlotRaces(teamSlotRaces);
+        }
+
         MpqArchive mapArchive = setup.getMapArchive();
 
         if (mapArchive != null) {
@@ -2035,8 +2041,9 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     /**
      * Writes the played game as a SC:R replay with chat records merged in frame order. The commands and chat lines are copied
      * under the lock their appends take, so the replay can be written from another thread while the game runs. A game with a speed override
-     * ({@link MeleeGameSetup#getSpeedOverrideIndex}) keeps it in the replay's {@code XSPD} section, which its playback takes. The replay sections
-     * of the started game ({@link Game#setReplaySection}) follow as mod sections ({@link ReplayWriter#addModSection}).
+     * ({@link MeleeGameSetup#getSpeedOverrideIndex}) keeps it in the replay's {@code XSPD} section, and a team game its lobby slot races in the
+     * {@code XTSR} section ({@link #getTeamSlotRaces}), which its playback takes. The replay sections of the started game
+     * ({@link Game#setReplaySection}) follow as mod sections ({@link ReplayWriter#addModSection}).
      *
      * @param frames      the number of completed frames
      * @param unixSeconds the save time for the {@code GCFG} block
@@ -2069,7 +2076,12 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
                                                PlayerColorRows.encodeCustomColors(this.setup.getResolvedCustomColors()),
                                                ReplayWriter.encodeVersionBlock(GameRulesVersion.CURRENT_BUILD, unixSeconds),
                                                this.setup.getSpeedOverrideIndex());
+        int[] teamSlotRaces = this.getTeamSlotRaces();
         Game running = this.game;
+
+        if (teamSlotRaces != null) {
+            writer.setTeamSlotRaces(teamSlotRaces);
+        }
 
         if (running != null) {
             for (Map.Entry<String, byte[]> section : running.getReplaySections().entrySet()) {
@@ -2107,7 +2119,8 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      * names are the single-byte conversion of a written replay's header, except that the header of the game's start holds
      * the game's player table, where a computer's record keeps its nation name's bytes
      * ({@link ReplayHeaderBuilder#setPlayerTableName}) and a human's record its UTF-8 network name cut on whole characters
-     * ({@link ReplayHeaderBuilder#setPlayerTableNetworkName}).
+     * ({@link ReplayHeaderBuilder#setPlayerTableNetworkName}). Every record names its own slot; the game start gives a team
+     * game's humans their force leader's slot.
      *
      * @param frames      the frame count the header stores
      * @param playerTable whether the header holds the game's player table (the header of the game's start)
@@ -2165,8 +2178,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
         for (int slot = 0; slot < PlayerTable.PLAYER_SLOTS; slot++) {
             MeleeGameSetup.PlayerRecord record = this.records[slot];
 
-            header.setPlayer(slot, slot < this.commandSlots.length ? this.commandSlots[slot] : slot, record.getPlayerId(), record.getType(),
-                             record.getRace(), record.getTeam(), record.getName());
+            header.setPlayer(slot, slot, record.getPlayerId(), record.getType(), record.getRace(), record.getTeam(), record.getName());
 
             if (playerTable && record.getType() == PlayerTypes.COMPUTER) {
                 header.setPlayerTableName(slot, record.getNameBytes());

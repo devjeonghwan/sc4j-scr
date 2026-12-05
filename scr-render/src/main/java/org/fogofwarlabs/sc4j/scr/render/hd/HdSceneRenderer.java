@@ -2407,10 +2407,9 @@ public final class HdSceneRenderer implements SceneRenderer {
         Texture[] lightingLayers = litSprite ? textures.lightingTextures : null;
 
         if (litSprite && (!textures.lightingData || (geometry.getFrameFlags(frameIndex) & HdImageLoader.FRAME_UNLIT) != 0)) {
-            // Uses the diffuse texture and default lighting layers when a frame has no complete lighting data. A native frame drops its team
-            // color mask there; an image a mod adds and an override anim keep it, so a mod unit without lighting layers keeps its team color.
+            // Uses the diffuse texture and default lighting layers when a frame has no complete lighting data; the draw's team color keeps the
+            // frame's team color mask.
             spriteTexture  = textures.unlitTexture;
-            secondTexture  = textures.keepsTeamColor ? secondTexture : this.blackTexture;
             lightingLayers = this.defaultLightingTextures;
         }
 

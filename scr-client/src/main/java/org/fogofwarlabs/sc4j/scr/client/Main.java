@@ -14,6 +14,7 @@ import org.fogofwarlabs.sc4j.engine.app.FrameContext;
 import org.fogofwarlabs.sc4j.engine.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.client.audio.MasterFade;
 import org.fogofwarlabs.sc4j.engine.client.audio.PlayingSound;
+import org.fogofwarlabs.sc4j.engine.client.camera.CameraControl;
 import org.fogofwarlabs.sc4j.engine.client.camera.ViewJumps;
 import org.fogofwarlabs.sc4j.engine.client.camera.ViewTransform;
 import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommand;
@@ -1967,6 +1968,15 @@ public final class Main {
             @Override
             public boolean isScrollKeyDown(@NotNull Key key) {
                 return (Main.this.requireSession().isLive() || key != Key.HOME) && Main.this.isWindowKeyDown(key);
+            }
+
+            /**
+             * @param input a kind of the local player's camera input
+             * @return {@code true} if the running game's plugins block the input ({@link ScrGameView#isCameraInputBlocked}), {@code false} otherwise
+             */
+            @Override
+            public boolean isCameraInputBlocked(@NotNull ScrCameraInput input) {
+                return Main.this.isCameraInputBlocked(input);
             }
 
             /**
@@ -5515,10 +5525,49 @@ public final class Main {
     /**
      * @return {@code true} if the console is drawn: shown, and not hidden by the game's plugins, {@code false} otherwise
      */
-    private boolean isConsoleDrawn() {
+    boolean isConsoleDrawn() {
+        if (!this.isConsoleShown()) {
+            return false;
+        }
+
         ScrGameView gameView = this.requireSession().getView();
 
-        return this.isConsoleShown() && (!gameView.hasPlugins() || !gameView.isConsoleHidden());
+        return !gameView.hasPlugins() || !gameView.isConsoleHidden();
+    }
+
+    /**
+     * @return {@code true} if the console is shown and the game's plugins make the play view the whole game screen height ({@link ScrGameView#isPlayViewFullHeight}), {@code false} otherwise
+     */
+    private boolean isPlayViewFullHeight() {
+        if (!this.isConsoleShown()) {
+            return false;
+        }
+
+        ScrGameView gameView = this.requireSession().getView();
+
+        return gameView.hasPlugins() && gameView.isPlayViewFullHeight();
+    }
+
+    /**
+     * @param input a kind of the local player's camera input
+     * @return {@code true} if a game runs whose plugins block the input ({@link ScrGameView#isCameraInputBlocked}), {@code false} otherwise
+     */
+    boolean isCameraInputBlocked(@NotNull ScrCameraInput input) {
+        return this.session != null && this.requireSession().getView().isCameraInputBlocked(input);
+    }
+
+    /**
+     * Finds the minimap of the drawn console at a window point ({@link ConsoleView#getMinimapGeometry}): while the console is not drawn, no
+     * minimap takes the pointer.
+     *
+     * @param screenX the window x
+     * @param screenY the window y
+     * @return the minimap geometry, or {@code null} while the console is not drawn or shows no minimap
+     */
+    int @Nullable [] findMinimapGeometry(float screenX, float screenY) {
+        ConsoleView console = this.consoleView;
+
+        return console != null && this.isConsoleDrawn() ? console.getMinimapGeometry(screenX, screenY) : null;
     }
 
     /**
@@ -5534,14 +5583,15 @@ public final class Main {
     }
 
     /**
-     * Updates game and interface geometry from the window, graphics mode, console and replay view.
+     * Updates game and interface geometry from the window, graphics mode, console and replay view: the play view is the whole height in the
+     * replay view and while the game's plugins make it so ({@link #isPlayViewFullHeight}).
      */
     void updateGameViewport() {
         boolean replayView = this.consoleReplayControls && this.session != null && !this.requireSession().isLive();
 
         this.gameViewport.setSurface(this.viewSurface);
         this.gameViewport.setInterface(this.worldSkin.getQuality() != null && !this.options.getGraphicsSettings().isOriginalAspectRatio(),
-                                       this.session != null && this.isConsoleShown(), replayView);
+                                       this.session != null && this.isConsoleShown(), replayView || this.isPlayViewFullHeight());
 
         if (this.session != null) {
             ClientCamera camera = this.requireSession().getCamera();
@@ -5592,8 +5642,12 @@ public final class Main {
             return;
         }
 
+        // The camera jumps of keys and clicks leave the camera where it is while the game's plugins block them.
+        CameraControl jumpCamera = new LockableCameraControl(this.createPlayViewCamera(this.requireSession()),
+                                                             () -> state.isCameraInputBlocked(ScrCameraInput.HOTKEYS));
+
         this.consoleModel = new ConsoleModel(state, this.requireSession().getPresentation());
-        this.viewJumps    = new ViewJumps(this.createPlayViewCamera(this.requireSession()),
+        this.viewJumps    = new ViewJumps(jumpCamera,
                                           new LocalViewAlertPosition(this.requireSession().getPresentation().getInterfaceLink().getLocalView()),
                                           CAMERA_SLOT_COUNT, VIEW_SNAP);
 
@@ -6191,8 +6245,7 @@ public final class Main {
              */
             @Override
             public boolean isOverMinimap() {
-                return ConsoleView.isInsideMinimap(Main.this.requireConsoleView().getMinimapGeometry(Main.this.pointerHorizontal,
-                                                                                                     Main.this.pointerVertical));
+                return ConsoleView.isInsideMinimap(Main.this.findMinimapGeometry(Main.this.pointerHorizontal, Main.this.pointerVertical));
             }
         });
     }
@@ -6451,15 +6504,17 @@ public final class Main {
     }
 
     /**
-     * Updates the live local-player APM display and its alert once per game frame. Replay views hide this display.
+     * Updates the live local-player APM display and its alert once per game frame. Replay views hide this display, and while the game's plugins
+     * hide the APM ({@link ScrGameView#isReadoutHidden}) it shows nothing and gives no alert, as with the option off.
      *
      * @param replayView whether a replay view is shown
      */
     private void updateApmDisplay(boolean replayView) {
         InterfaceSettings settings = this.options.getInterfaceSettings();
         LiveGame live = this.requireSession().getLiveGame();
+        boolean hidden = this.requireSession().getView().isReadoutHidden(ScrConsolePlacement.Readout.APM);
 
-        if (replayView || live == null || !settings.isActionsPerMinuteShown()) {
+        if (replayView || live == null || !settings.isActionsPerMinuteShown() || hidden) {
             this.requireConsoleView().setApmDisplay(false, 0, ApmAlert.NORMAL_CODE);
 
             return;
@@ -8235,10 +8290,10 @@ public final class Main {
     }
 
     /**
-     * Resets the camera zoom around the center of the game view.
+     * Resets the camera zoom around the center of the game view, unless the game's plugins block the zoom ({@link #isCameraInputBlocked}).
      */
     void resetZoom() {
-        if (this.session == null) {
+        if (this.session == null || this.isCameraInputBlocked(ScrCameraInput.ZOOM)) {
             return;
         }
 
@@ -8811,7 +8866,7 @@ public final class Main {
     }
 
     /**
-     * Draws the mode prompt or the open chat box above the console.
+     * Draws the mode prompt or the open chat box above the console, while the console is drawn ({@link #isConsoleDrawn}).
      */
     private void drawPrompt() {
         ChatPrompt prompt = this.gameClientState.getChatPrompt();
@@ -8819,7 +8874,7 @@ public final class Main {
         String modePrompt = this.getModePromptKey();
 
         if (line == null && this.chatModeByte == 0 && modePrompt != null && this.session != null && this.requireSession().isLive() &&
-            this.isConsoleShown()) {
+            this.isConsoleDrawn()) {
             // Targeting / placement: the text-box dialog's status control 6, shown while the chat box is closed.
             try {
                 this.requireConsoleView().drawModePrompt(modePrompt);
@@ -8828,7 +8883,7 @@ public final class Main {
             }
         }
 
-        if (line != null && this.session != null && this.isConsoleShown()) {
+        if (line != null && this.session != null && this.isConsoleDrawn()) {
             try {
                 // The caret string 04 A6 01 at the caret, blinking with the 500 ms edit timer.
                 this.requireConsoleView().drawChatBox(line, this.getSceneTime());
@@ -9062,10 +9117,13 @@ public final class Main {
         this.suppliedMouseY = mouseY;
 
         LocalView localView = this.requireSession().getPresentation().getInterfaceLink().getLocalView();
+        int screenHeight = this.gameViewport.getViewTileHeight(camera.getZoom());
+        int playViewRows = this.isPlayViewFullHeight() ? screenHeight : LocalView.calculatePlayViewRows(screenHeight);
 
         localView.setView(viewX, viewY, mouseX, mouseY);
-        // The game screen size at the current zoom, which the single-player Center View scroll target also reads (presentTriggerEvent).
-        localView.setScreenGeometry(this.gameViewport.getViewTileWidth(camera.getZoom()), this.gameViewport.getViewTileHeight(camera.getZoom()),
+        // The game screen size at the current zoom, which the single-player Center View scroll target also reads (presentTriggerEvent), and the
+        // play view rows the Center View centers in, the whole height while the console covers none.
+        localView.setScreenGeometry(this.gameViewport.getViewTileWidth(camera.getZoom()), screenHeight, playViewRows,
                                     Math.round(camera.getMaximumScreenX()), Math.round(camera.getMaximumScreenY()));
 
         ChatPrompt chatPrompt = this.gameClientState.getChatPrompt();

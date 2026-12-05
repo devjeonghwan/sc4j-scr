@@ -22,10 +22,11 @@ import java.util.function.BooleanSupplier;
  * (its command card dialog) through the queue region, and the message display the rows of the message lines. A part whose dialog is hidden, by
  * the placement or a closed pane of the observer console ({@link Console#findShownDialog}), is hidden, and so is every other part while the
  * console is not drawn; the observer console shows no resource display and no command display. The console plate is shown while the console is
- * shown, also while the game's plugins hide the console, so its hit, the console art's mask ({@link ScrConsolePlate}), does not depend on the
- * drawing. The view insets are the edges of the window outside the game view's columns and below the play view's rows
- * ({@link GameViewport#getViewInsetRight}, {@link GameViewport#getViewInsetBottom}). The command grid is the native card's columns and rows
- * ({@link CommandCard#COLUMNS}, {@link CommandCard#ROWS}).
+ * drawn, and while the game's plugins hide it and the play view still ends at it, so that its hit, the console art's mask
+ * ({@link ScrConsolePlate}), does not depend on the drawing; a hidden console under a play view of the whole window height
+ * ({@link GameViewport#isFullHeightView}) has no plate, and its art takes no press. The view insets are the edges of the window outside the
+ * game view's columns and below the play view's rows ({@link GameViewport#getViewInsetRight}, {@link GameViewport#getViewInsetBottom}). The
+ * command grid is the native card's columns and rows ({@link CommandCard#COLUMNS}, {@link CommandCard#ROWS}).
  */
 public final class ScrHudLayout implements HudLayout {
     /**
@@ -242,7 +243,7 @@ public final class ScrHudLayout implements HudLayout {
             Widget widget = plate.getWidget();
 
             widget.setBounds(0, Math.min(playRows, height), width, Math.max(0, height - playRows));
-            widget.setVisible(this.consoleShown.getAsBoolean());
+            widget.setVisible(this.consoleShown.getAsBoolean() && (drawn || !this.viewport.isFullHeightView()));
         }
 
         this.placePart(hud.getResourceDisplay(), placed, drawn && !observer, ScrConsolePlacement.Dialog.RESOURCES);

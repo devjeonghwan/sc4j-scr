@@ -30,6 +30,7 @@ import org.fogofwarlabs.sc4j.scr.game.state.GameLoader;
 import org.fogofwarlabs.sc4j.scr.game.test.*;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalInterfaceState;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalView;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.fogofwarlabs.sc4j.scr.game.visibility.LocalVision;
@@ -582,6 +583,7 @@ final class ClientSessionTest {
             local.setDisplayedButtonSet(ButtonSetIds.EMPTY);
             game.getInterfaceLink().getLocalKeyStates().setAllReleased();
             game.getInterfaceLink().getLocalView().setScreenGeometry(RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
+                                                                     LocalView.calculatePlayViewRows(RunningGameScenario.VIEWPORT_HEIGHT),
                                                                      game.getMap().getWidth() * TerrainTileset.TILE_SIZE -
                                                                      RunningGameScenario.VIEWPORT_WIDTH,
                                                                      game.getMap().getHeight() * TerrainTileset.TILE_SIZE -

@@ -35,7 +35,8 @@ import java.util.Locale;
  * ({@link InterfaceLink#getLocalView()}):the screen position of the last frame ({@link LocalView#getScreenX()}, {@link LocalView#getScreenY()})
  * and the centering of the network game's Center View trigger action ({@link LocalView#centerScreen}), which the client applies after the input
  * method or the frame that called it. It reads the game screen the client last drew, its size, scale, graphics and font measure, through the
- * game's local display ({@link InterfaceLink#getLocalDisplay()}).
+ * game's local display ({@link InterfaceLink#getLocalDisplay()}), and blocks kinds of the local player's camera input
+ * ({@link #isCameraInputBlocked}).
  */
 public interface ScrGamePlugin {
     /**
@@ -103,6 +104,18 @@ public interface ScrGamePlugin {
      * @return {@code true} if the plugin consumed the input, which then reaches neither the later plugins nor the game, {@code false} otherwise
      */
     default boolean onButtonInput(@NotNull ScrButtonInput input) {
+        return false;
+    }
+
+    /**
+     * Tells whether the plugin blocks a kind of the local player's camera input, which then does not move the camera; the trigger camera moves
+     * and the plugin's own moves ({@link LocalView#moveScreen}) still do. The client asks at every interface tick and at every input of the
+     * kind, live and in replays; an input is blocked while any plugin of the game blocks it. The player's own scroll settings stay as they are.
+     *
+     * @param input the kind of camera input
+     * @return {@code true} if the plugin blocks the input, {@code false} otherwise
+     */
+    default boolean isCameraInputBlocked(@NotNull ScrCameraInput input) {
         return false;
     }
 
@@ -218,6 +231,18 @@ public interface ScrGamePlugin {
      */
     default boolean isConsoleHidden() {
         return false;
+    }
+
+    /**
+     * Tells whether the console covers no rows of the game screen, so that the play view is the whole game screen height: the selection box,
+     * the captured pointer, the camera's scroll range and jumps and the Center View centering reach the bottom edge, and the art of a hidden
+     * console takes no press. The client asks every frame; by default the play view is the whole height while the console is hidden
+     * ({@link #isConsoleHidden}).
+     *
+     * @return {@code true} if the play view is the whole game screen height, {@code false} for the play view above the console
+     */
+    default boolean isPlayViewFullHeight() {
+        return this.isConsoleHidden();
     }
 
     /**

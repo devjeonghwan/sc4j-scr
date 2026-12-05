@@ -8,10 +8,10 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Fills the console plate role of SC:R's HUD: its area is the strip of the window below the play view ({@link ScrHudLayout}), where
- * {@link ConsoleView} draws the console art from its own layout. The area's hit shape ({@link HudHitShape}) is the art's alpha mask
- * ({@link ConsoleView#isConsoleHit}), the art that reaches above the play view included, so the HUD takes every press there from the map. The
- * areas of the panel roles take no point ({@link #PANEL_HIT_SHAPE}) and the minimap's area its bitmap ({@link ScrMinimapDisplay}): the plate's
- * mask is the console's hit.
+ * {@link ConsoleView} draws the console art from its own layout; the HUD hides the plate of a hidden console under a play view of the whole
+ * window height. The area's hit shape ({@link HudHitShape}) is the art's alpha mask ({@link ConsoleView#isConsoleHit}), the art that reaches
+ * above the play view included, so the HUD takes every press there from the map. The areas of the panel roles take no point
+ * ({@link #PANEL_HIT_SHAPE}) and the minimap's area its bitmap ({@link ScrMinimapDisplay}): the plate's mask is the console's hit.
  */
 public final class ScrConsolePlate implements HudPart {
     /**

@@ -140,6 +140,15 @@ public final class GameTestResources {
      */
     public static final @NotNull String REPLAY_EUD_WORM_GROWING = "replays/focused/internal/INTERNAL_00000010.rep";
     /**
+     * A LAN Team Melee game of four teams on The Hunters, recorded by the SC4J client: a Protoss and a Terran human share the first team,
+     * and a computer forms each other team.
+     */
+    public static final @NotNull String REPLAY_TEAM_MELEE = "replays/focused/internal/INTERNAL_00000011.rep";
+    /**
+     * The game of {@link #REPLAY_TEAM_MELEE} recorded by the native SC:R client that took part in it.
+     */
+    public static final @NotNull String REPLAY_TEAM_MELEE_NATIVE_CLIENT = "replays/focused/internal/INTERNAL_00000012.rep";
+    /**
      * A native SC:R 1v1 ladder game of {@code 34408} frames on Colorless Fate whose replay command buffer runs a stale Restart Game command at frame
      * {@code 14988}, where native replay playback ends.
      */

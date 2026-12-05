@@ -26,6 +26,7 @@ import org.fogofwarlabs.sc4j.scr.game.path.PathPool;
 import org.fogofwarlabs.sc4j.scr.game.path.UnitPath;
 import org.fogofwarlabs.sc4j.scr.game.player.*;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.GameTemplate;
+import org.fogofwarlabs.sc4j.scr.game.session.setup.LobbyResolution;
 import org.fogofwarlabs.sc4j.scr.game.state.*;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.game.terrain.TerrainContours;
@@ -270,30 +271,36 @@ public final class ReplayLoaderUtils {
     }
 
     /**
-     * Finds the leader slot of each force: the first human or computer slot of the force.
+     * Finds the leader slot of each force of a team game ({@link LobbyResolution#findTeamLeader}): the team placement keeps every
+     * force's leader, so the placed records name the leader the game start chose.
      *
      * @param header the game header
-     * @return the four leader slots, or {@code null} outside team games
+     * @return the four leader slots, {@code -1} for a force without one, or {@code null} outside team games
      */
     public static int @Nullable [] getTeamLeaders(@NotNull ReplayHeader header) {
         if (header.getSettings().getTeamsEnabled() == 0) {
             return null;
         }
 
-        int[] owners = {-1, -1, -1, -1};
+        int[] playerIds = new int[PlayerTable.PLAYABLE_PLAYER_SLOTS];
+        int[] types = new int[PlayerTable.PLAYABLE_PLAYER_SLOTS];
+        int[] teams = new int[PlayerTable.PLAYABLE_PLAYER_SLOTS];
 
         for (int slot = 0; slot < PlayerTable.PLAYABLE_PLAYER_SLOTS; slot++) {
             ReplayHeader.ReplayPlayer player = header.getPlayers().get(slot);
-            int force = player.getTeam();
 
-            if (force >= 1 && force <= PlayerTable.FORCE_COUNT &&
-                (player.getType() == PlayerTypes.HUMAN || player.getType() == PlayerTypes.COMPUTER) &&
-                owners[force - 1] < 0) {
-                owners[force - 1] = player.getSlotId();
-            }
+            playerIds[slot] = player.getId();
+            types[slot]     = player.getType();
+            teams[slot]     = player.getTeam();
         }
 
-        return owners;
+        int[] leaders = new int[PlayerTable.FORCE_COUNT];
+
+        for (int force = PlayerTable.FIRST_FORCE; force <= PlayerTable.FORCE_COUNT; force++) {
+            leaders[force - PlayerTable.FIRST_FORCE] = LobbyResolution.findTeamLeader(force, playerIds, types, teams);
+        }
+
+        return leaders;
     }
 
     /**
@@ -411,7 +418,7 @@ public final class ReplayLoaderUtils {
             game.setFoliage(gameData.createFoliage(map.getWidth(), map.getTileset()));
         }
 
-        StartingUnitLoader.TeamStart teamStart = createTeamStart(header, teamSlotRaces);
+        StartingUnitLoader.TeamStart teamStart = createTeamStart(replay, teamSlotRaces);
         UnitAccounting accounting = new UnitAccounting(game.getEngineGame().getContent().getPlayerTable(UnitType.KIND));
 
         accounting.initializeForGame(teamStart);
@@ -446,7 +453,7 @@ public final class ReplayLoaderUtils {
      */
     static void populateWorld(@NotNull Game game, @NotNull WorldStart start) {
         ReplayHeader header = start.getReplay().getHeader();
-        StartingUnitLoader.TeamStart teamStart = createTeamStart(header, start.getTeamSlotRaces());
+        StartingUnitLoader.TeamStart teamStart = createTeamStart(start.getReplay(), start.getTeamSlotRaces());
 
         GameLoader.initializeMapObjects(start.getContext(), game,
                                         header.getSettings(),
@@ -497,22 +504,71 @@ public final class ReplayLoaderUtils {
     }
 
     /**
-     * Creates team starting-unit inputs from lobby slot races or replay player records.
+     * Creates the team starting-unit inputs of a team game: the force leaders own the bases, whose workers take the lobby slot races of a live
+     * game, else those the replay keeps ({@link ReplayFile#getTeamSlotRaces}), else those rebuilt from the placed records
+     * ({@link #rebuildTeamSlotRaces}).
+     *
+     * @param replay        the replay or the live game's recording
+     * @param teamSlotRaces a live game's lobby slot races, or {@code null}
+     * @return the team start, or {@code null} outside team games
      */
-    private static StartingUnitLoader.@Nullable TeamStart createTeamStart(@NotNull ReplayHeader header, int @Nullable [] teamSlotRaces) {
+    private static StartingUnitLoader.@Nullable TeamStart createTeamStart(@NotNull ReplayFile replay, int @Nullable [] teamSlotRaces) {
+        ReplayHeader header = replay.getHeader();
         int[] owners = getTeamLeaders(header);
 
         if (owners == null) {
             return null;
         }
 
+        int teams = header.getSettings().getTeamsEnabled();
+        int[] races = teamSlotRaces != null ? teamSlotRaces.clone() : replay.getTeamSlotRaces();
+
+        return new StartingUnitLoader.TeamStart(teams, races != null ? races : rebuildTeamSlotRaces(header, teams), owners);
+    }
+
+    /**
+     * Rebuilds the lobby slot races of a team game from its placed records, for a replay that does not keep them: the lobby slots of force
+     * {@code f} start at {@code (f - 1) * size}, and the force's humans and computers fill them in ascending unsigned player id order, starting
+     * over from the first while slots remain. A force without players keeps its records' races.
+     *
+     * @param header the game header
+     * @param teams  the team count
+     * @return the eight lobby slot races
+     * @throws UnsupportedOperationException if the team count is outside two to four
+     */
+    private static int @NotNull [] rebuildTeamSlotRaces(@NotNull ReplayHeader header, int teams) {
+        int size = StartingUnitLoader.TeamStart.resolveTeamSize(teams);
         int[] races = new int[PlayerTable.PLAYABLE_PLAYER_SLOTS];
 
         for (int slot = 0; slot < PlayerTable.PLAYABLE_PLAYER_SLOTS; slot++) {
-            races[slot] = teamSlotRaces != null ? teamSlotRaces[slot] : header.getPlayers().get(slot).getRace();
+            races[slot] = header.getPlayers().get(slot).getRace();
         }
 
-        return new StartingUnitLoader.TeamStart(header.getSettings().getTeamsEnabled(), races, owners);
+        for (int force = PlayerTable.FIRST_FORCE; force <= teams; force++) {
+            List<ReplayHeader.ReplayPlayer> members = new ArrayList<>();
+
+            for (int slot = 0; slot < PlayerTable.PLAYABLE_PLAYER_SLOTS; slot++) {
+                ReplayHeader.ReplayPlayer player = header.getPlayers().get(slot);
+
+                if (player.getTeam() == force && (player.getType() == PlayerTypes.HUMAN || player.getType() == PlayerTypes.COMPUTER)) {
+                    members.add(player);
+                }
+            }
+
+            if (members.isEmpty()) {
+                continue;
+            }
+
+            members.sort((left, right) -> Integer.compareUnsigned(left.getId(), right.getId()));
+
+            int first = size * (force - PlayerTable.FIRST_FORCE);
+
+            for (int position = 0; position < size && first + position < PlayerTable.PLAYABLE_PLAYER_SLOTS; position++) {
+                races[first + position] = members.get(position % members.size()).getRace();
+            }
+        }
+
+        return races;
     }
 
     /**
@@ -635,15 +691,32 @@ public final class ReplayLoaderUtils {
     }
 
     /**
-     * Adds the header's players to the setup, with the fixed starting minerals and the recorded colors.
+     * Adds the header's players to the setup, with the fixed starting minerals and the recorded colors. Each player commands the slot of
+     * {@link LobbyResolution#findCommandSlots}: in a team game a human its force leader's slot, shared control; every other player the
+     * slot its record names.
      */
     private static void addPlayers(GameSetup.@NotNull Builder setup, @NotNull ReplayHeader header, @NotNull GameSettings settings) {
         List<ReplayHeader.ReplayPlayer> replayPlayers = header.getPlayers();
         int[] colors = header.getColors();
+        int[] ownSlot = new int[replayPlayers.size()];
+        int[] playerId = new int[replayPlayers.size()];
+        int[] type = new int[replayPlayers.size()];
+        int[] team = new int[replayPlayers.size()];
 
         for (int playerSlot = 0; playerSlot < replayPlayers.size(); playerSlot++) {
             ReplayHeader.ReplayPlayer replayPlayer = replayPlayers.get(playerSlot);
-            Player player = new Player(replayPlayer.getSlotId(),
+
+            ownSlot[playerSlot]  = replayPlayer.getSlotId();
+            playerId[playerSlot] = replayPlayer.getId();
+            type[playerSlot]     = replayPlayer.getType();
+            team[playerSlot]     = replayPlayer.getTeam();
+        }
+
+        int[] commandSlots = LobbyResolution.findCommandSlots(ownSlot, playerId, type, team, header.getSettings().getTeamsEnabled() != 0);
+
+        for (int playerSlot = 0; playerSlot < replayPlayers.size(); playerSlot++) {
+            ReplayHeader.ReplayPlayer replayPlayer = replayPlayers.get(playerSlot);
+            Player player = new Player(commandSlots[playerSlot],
                                        replayPlayer.getId(),
                                        replayPlayer.getType(),
                                        replayPlayer.getRace(),

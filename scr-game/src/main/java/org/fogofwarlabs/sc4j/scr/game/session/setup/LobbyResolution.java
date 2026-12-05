@@ -402,10 +402,6 @@ public final class LobbyResolution {
         private final int @NotNull [] colorId;
 
         private final int @NotNull [] templateType;
-        /**
-         * The slot in which each force's leader was placed.
-         */
-        private final int @NotNull [] leaderSlot;
 
         Slots(@NotNull Table table,
               int @NotNull [] playerId, int @NotNull [] type, int @NotNull [] race, int @NotNull [] team,
@@ -422,18 +418,15 @@ public final class LobbyResolution {
             this.colorId    = colorId;
 
             this.templateType = table.templateType.clone();
-            this.leaderSlot   = new int[PlayerTable.FORCE_COUNT];
-
-            Arrays.fill(this.leaderSlot, -1);
         }
 
 
         /**
          * Places the players of the masked slots at random masked slots: their records and names are taken out, every masked
          * slot is reset to the map template, and each player, the last first, takes a random masked slot whose type then lies
-         * in {@link PlayerTypes#RESCUE_PASSIVE} through {@link PlayerTypes#NEUTRAL}. Afterwards every slot without a player type
-         * becomes {@link PlayerTypes#NONE}, and slot {@code i} takes the lobby color of the {@code i}-th taken player, or
-         * {@link #COLOR_NONE} past the last one.
+         * in {@link PlayerTypes#RESCUE_PASSIVE} through {@link PlayerTypes#NEUTRAL}, its network color with it. Afterwards every
+         * slot without a player type becomes {@link PlayerTypes#NONE}, and slot {@code i} takes the lobby color of the
+         * {@code i}-th taken player, or {@link #COLOR_NONE} past the last one.
          *
          * @param random the game's random source
          * @param mask   the slots that take part
@@ -469,6 +462,7 @@ public final class LobbyResolution {
                 int slot = candidates[random.next(SOURCE_SLOT, 0, count - 1)];
 
                 this.writeSlotRecord(slot, players.get(index), names.get(index));
+                this.colorId[slot] = players.get(index)[RECORD_COLOR_ID];
             }
 
             for (int slot = 0; slot < PlayerTable.PLAYABLE_PLAYER_SLOTS; slot++) {
@@ -481,12 +475,12 @@ public final class LobbyResolution {
         }
 
         /**
-         * Places the players of a team game. The saved template types become the template; the leader of each force (its
-         * human or computer with the lowest unsigned player id, the lowest slot on a tie) is taken out, the remaining computer
-         * slots are dropped, the remaining player slots are taken out, and every slot is reset to the template. The leaders, in
-         * force order, then take the first slot, or a random one without fixed start positions, whose type lies in
-         * {@link PlayerTypes#RESCUE_PASSIVE} through {@link PlayerTypes#NEUTRAL}, while one is left; the other players take the
-         * first slots without a player type, and the slots left without one become {@link PlayerTypes#NONE}.
+         * Places the players of a team game. The saved template types become the template; the leader of each force
+         * ({@link #findTeamLeader}) is taken out, the remaining computer slots are dropped, the remaining player slots are taken
+         * out, and every slot is reset to the template. The leaders, in force order, then take the first slot, or a random one
+         * without fixed start positions, whose type lies in {@link PlayerTypes#RESCUE_PASSIVE} through
+         * {@link PlayerTypes#NEUTRAL}, while one is left; the other players take the first slots without a player type, and the
+         * slots left without one become {@link PlayerTypes#NONE}. The network colors stay with the slots.
          *
          * @param random  the game's random source
          * @param options the game options
@@ -498,14 +492,7 @@ public final class LobbyResolution {
             List<String> leaderNames = new ArrayList<>();
 
             for (int force = 1; force <= PlayerTable.FORCE_COUNT; force++) {
-                int leader = -1;
-
-                for (int slot = PlayerTable.PLAYABLE_PLAYER_SLOTS - 1; slot >= 0; slot--) {
-                    if (this.team[slot] == force && (this.type[slot] == PlayerTypes.HUMAN || this.type[slot] == PlayerTypes.COMPUTER) &&
-                        (leader < 0 || Integer.compareUnsigned(this.playerId[slot], this.playerId[leader]) <= 0)) {
-                        leader = slot;
-                    }
-                }
+                int leader = findTeamLeader(force, this.playerId, this.type, this.team);
 
                 if (leader >= 0) {
                     leaders.add(this.readSlotRecord(leader));
@@ -548,12 +535,6 @@ public final class LobbyResolution {
                            : candidates.get(random.next(SOURCE_TEAM_LEADER, 0, candidates.size() - 1));
 
                 this.writeSlotRecord(slot, leaders.get(index), leaderNames.get(index));
-
-                int force = leaders.get(index)[RECORD_TEAM];
-
-                if (force >= 1 && force <= PlayerTable.FORCE_COUNT) {
-                    this.leaderSlot[force - 1] = slot;
-                }
             }
 
             for (int index = 0; index < others.size(); index++) {
@@ -597,7 +578,7 @@ public final class LobbyResolution {
         }
 
         /**
-         * Restores the placement fields and name of one slot.
+         * Restores the player record fields and name of one slot; the slot keeps its network color.
          *
          * @param slot       the destination lobby slot
          * @param player     the copied placement fields
@@ -608,7 +589,6 @@ public final class LobbyResolution {
             this.type[slot]     = player[RECORD_TYPE];
             this.race[slot]     = player[RECORD_RACE];
             this.team[slot]     = player[RECORD_TEAM];
-            this.colorId[slot]  = player[RECORD_COLOR_ID];
             this.name[slot]     = playerName;
         }
     }
@@ -707,16 +687,11 @@ public final class LobbyResolution {
             records[slot] = new MeleeGameSetup.PlayerRecord(playerId[slot], type[slot], race[slot], team[slot], name[slot]);
         }
 
-        int[] commandSlots = new int[PlayerTable.PLAYER_SLOTS];
+        int[] ownSlot = new int[PlayerTable.PLAYER_SLOTS];
 
-        for (int slot = 0; slot < PlayerTable.PLAYER_SLOTS; slot++) {
-            int force = team[slot];
+        Arrays.setAll(ownSlot, slot -> slot);
 
-            commandSlots[slot] = options.isTeamGame() && slot < PlayerTable.PLAYABLE_PLAYER_SLOTS && type[slot] == PlayerTypes.HUMAN && force >= 1 &&
-                                 force <= PlayerTable.FORCE_COUNT && slots.leaderSlot[force - 1] >= 0
-                                 ? slots.leaderSlot[force - 1]
-                                 : slot;
-        }
+        int[] commandSlots = findCommandSlots(ownSlot, playerId, type, team, options.isTeamGame());
 
         int[] customColors = new int[PlayerTable.PLAYABLE_PLAYER_SLOTS];
 
@@ -741,6 +716,59 @@ public final class LobbyResolution {
         }
 
         return (gameType & GAME_TYPE_MASK) != GAME_TYPE_USE_MAP_SETTINGS || customColorFlag;
+    }
+
+    /**
+     * Finds the leader of a team game's force: its human or computer with the lowest unsigned player id, the lowest slot on a
+     * tie. The leader's slot owns the force's base, and the force's humans command it.
+     *
+     * @param force    the force, {@code 1..4}
+     * @param playerId the player ids of the playable slots
+     * @param type     the slot types ({@link PlayerTypes})
+     * @param team     the forces of the playable slots
+     * @return the leader's slot, or {@code -1} if the force has no human or computer
+     */
+    public static int findTeamLeader(int force, int @NotNull [] playerId, int @NotNull [] type, int @NotNull [] team) {
+        int leader = -1;
+
+        for (int slot = PlayerTable.PLAYABLE_PLAYER_SLOTS - 1; slot >= 0; slot--) {
+            if (team[slot] == force && (type[slot] == PlayerTypes.HUMAN || type[slot] == PlayerTypes.COMPUTER) &&
+                (leader < 0 || Integer.compareUnsigned(playerId[slot], playerId[leader]) <= 0)) {
+                leader = slot;
+            }
+        }
+
+        return leader;
+    }
+
+    /**
+     * Finds the slot whose units each record's commands act on: in a team game a human of a playable slot commands its force
+     * leader's slot ({@link #findTeamLeader}), shared control; every other record commands the slot it names as its own.
+     *
+     * @param ownSlot  the slot each record names as its own
+     * @param playerId the records' player ids
+     * @param type     the records' types ({@link PlayerTypes})
+     * @param team     the records' forces
+     * @param teamGame whether the game is a team game
+     * @return the command slots, one per record
+     */
+    public static int @NotNull [] findCommandSlots(int @NotNull [] ownSlot, int @NotNull [] playerId, int @NotNull [] type, int @NotNull [] team,
+                                                   boolean teamGame) {
+        int[] commandSlots = ownSlot.clone();
+
+        if (!teamGame) {
+            return commandSlots;
+        }
+
+        for (int slot = 0; slot < PlayerTable.PLAYABLE_PLAYER_SLOTS; slot++) {
+            int force = team[slot];
+
+            if (type[slot] == PlayerTypes.HUMAN && force >= PlayerTable.FIRST_FORCE && force <= PlayerTable.FORCE_COUNT) {
+                commandSlots[slot] = findTeamLeader(force, playerId, type, team);
+            }
+        }
+
+        return commandSlots;
     }
 
     /**
