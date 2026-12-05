@@ -44,6 +44,10 @@ public final class MeleeGameSetup {
      * The lobby type of a closed slot.
      */
     public static final int TYPE_CLOSED = LobbyResolution.TYPE_CLOSED;
+    /**
+     * The race entry of a human slot without a computer ({@link #setHumanSlotComputers}).
+     */
+    public static final int NO_COMPUTER = -1;
 
     private static final int MAXIMUM_GAME_SPEED = 6;
     private static final int SCENARIO_VERSION_MASK = 7;
@@ -291,7 +295,7 @@ public final class MeleeGameSetup {
      * Creates a {@link MeleeGameSetup} instance for a single-player Use Map Settings game: the map fixes the computer
      * slots ({@code OWNR} {@code 5}), their races ({@code SIDE}; a selectable race {@code 5} becomes random, inferred) and
      * the forces ({@code FORC}); the human takes one of the human slots ({@code OWNR} {@code 6}), the other human slots are
-     * closed.
+     * closed unless {@link #setHumanSlotComputers} gives them computers.
      *
      * @param mapData        the map's scenario bytes
      * @param humanName      the local player name
@@ -538,6 +542,12 @@ public final class MeleeGameSetup {
     private boolean classicLimits;
 
     /**
+     * The races of the computers in the human slots of a single-player Use Map Settings game, in the order of the human slots
+     * ({@link #setHumanSlotComputers}).
+     */
+    private int @NotNull [] humanSlotComputerRaces;
+
+    /**
      * A network game's lobby table, or {@code null} for single player.
      */
     private LobbyResolution.@Nullable Table networkTable;
@@ -615,6 +625,8 @@ public final class MeleeGameSetup {
 
         this.classicLimits = false;
 
+        this.humanSlotComputerRaces = new int[0];
+
         this.networkTable   = null;
         this.networkOptions = null;
 
@@ -673,6 +685,8 @@ public final class MeleeGameSetup {
         this.mapArchive = null;
 
         this.classicLimits = false;
+
+        this.humanSlotComputerRaces = new int[0];
 
         this.networkTable   = null;
         this.networkOptions = null;
@@ -1090,6 +1104,28 @@ public final class MeleeGameSetup {
     }
 
     /**
+     * Sets the computers in the map's other human slots ({@code OWNR} {@code 6}) of a single-player Use Map Settings game; a slot without one
+     * stays empty. A computer takes the slot's map race ({@code SIDE}), or its entry's race where the player chooses the race, and the slot's
+     * force.
+     *
+     * @param races the computer race of each human slot in their order, {@link #NO_COMPUTER} for none; the human's own entry is not read
+     * @throws IllegalArgumentException if the setup is not a single-player Use Map Settings one or an entry is not a race byte
+     */
+    public void setHumanSlotComputers(int @NotNull [] races) {
+        if (!this.useMapSettings || this.campaignMission > 0 || this.networkTable != null || this.savedHeader != null) {
+            throw Exceptions.newIllegalArgumentException("Only a single-player Use Map Settings setup takes computers in its human slots.");
+        }
+
+        for (int race : races) {
+            if (race != NO_COMPUTER) {
+                checkRace(race);
+            }
+        }
+
+        this.humanSlotComputerRaces = races.clone();
+    }
+
+    /**
      * Sets the archive of the map file the game starts from, which the game start offers to the mod's extensions
      * ({@link org.fogofwarlabs.sc4j.scr.game.state.GameSetup#getMapArchive()}).
      *
@@ -1292,6 +1328,11 @@ public final class MeleeGameSetup {
                     race[slot]     = templateRace[slot] == ScrRaceIds.USER_SELECTABLE ? this.humanRace : templateRace[slot];
                     team[slot]     = forces[slot] + 1;
                     name[slot]     = this.humanName;
+                } else if (index < this.humanSlotComputerRaces.length && this.humanSlotComputerRaces[index] != NO_COMPUTER) {
+                    type[slot] = TYPE_COMPUTER;
+                    race[slot] = templateRace[slot] == ScrRaceIds.USER_SELECTABLE ? this.humanSlotComputerRaces[index] : templateRace[slot];
+                    team[slot] = forces[slot] + 1;
+                    name[slot] = COMPUTER_NAME;
                 } else {
                     type[slot] = LobbyResolution.TYPE_OPEN;
                 }

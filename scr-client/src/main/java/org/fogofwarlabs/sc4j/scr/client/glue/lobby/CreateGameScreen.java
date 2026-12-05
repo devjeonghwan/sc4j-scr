@@ -6,7 +6,6 @@ import org.fogofwarlabs.sc4j.beaconlink.api.community.ChatChannel;
 import org.fogofwarlabs.sc4j.beaconlink.chat.ChannelChat;
 import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
 import org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogDefinition;
-import org.fogofwarlabs.sc4j.engine.map.storage.RecentMaps;
 import org.fogofwarlabs.sc4j.scr.client.configuration.ScrOptions;
 import org.fogofwarlabs.sc4j.scr.client.glue.*;
 import org.fogofwarlabs.sc4j.scr.client.glue.popup.GlueEditPopup;
@@ -27,8 +26,6 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.*;
 
@@ -344,27 +341,6 @@ public final class CreateGameScreen extends FileBrowserScreen {
     }
 
     /**
-     * Returns the recently hosted map files that still exist, newest first; the list keeps each file's absolute path.
-     */
-    private static @NotNull List<@NotNull Path> findRecentFiles(@NotNull RecentMaps recent) {
-        List<Path> files = new ArrayList<>();
-
-        for (String map : recent.getMaps()) {
-            try {
-                Path file = Path.of(map);
-
-                if (Files.isRegularFile(file)) {
-                    files.add(file);
-                }
-            } catch (InvalidPathException exception) {
-                LOGGER.warning("RECENT MAP SKIPPED: " + map + ": " + exception.getMessage());
-            }
-        }
-
-        return files;
-    }
-
-    /**
      * @return a copy of a control with another id at another top
      */
     private static @NotNull ControlDefinition moveControl(@NotNull ControlDefinition control, int id, int top) {
@@ -473,7 +449,7 @@ public final class CreateGameScreen extends FileBrowserScreen {
     private @Nullable EditControl password;
 
     private @Nullable ComboBox mapChoice;
-    private @Nullable RecentMaps recentMaps;
+    private @Nullable RecentMapFiles recentMaps;
     private @NotNull List<Path> mapFiles;
     private @Nullable EditControl mapSearch;
 
@@ -689,7 +665,7 @@ public final class CreateGameScreen extends FileBrowserScreen {
         GluText text = glueContext.getGluText();
 
         this.mapChoice  = this.addComboBox(MAP_CHOICE);
-        this.recentMaps = RecentMaps.read(glueContext.getFolders().getRecentMapsFile());
+        this.recentMaps = RecentMapFiles.read(glueContext.getFolders().getRecentMapsFile(), this.getRoot(glueContext));
         this.bindControl(PRIVACY_PUBLIC).setReplacedText(text.get("createGameScreen_public"));
         this.bindControl(PRIVACY_PRIVATE).setReplacedText(text.get("createGameScreen_private"));
         this.bindControl(HOTKEYS_ENABLED).setReplacedText(text.get("createGameScreen_enabled"));
@@ -873,22 +849,22 @@ public final class CreateGameScreen extends FileBrowserScreen {
     }
 
     /**
-     * Lists the recently hosted maps in the map drop-down, newest first, with the selected file first when it is not one of them, and selects
-     * the selected file.
+     * Lists the recently hosted map files of the map folder in the map drop-down ({@link RecentMapFiles#getFiles}), newest first, with the
+     * selected file first when it is not one of them, and selects the selected file.
      */
     private void updateMapChoice() {
         ComboBox maps = this.mapChoice;
-        RecentMaps recent = this.recentMaps;
+        RecentMapFiles recent = this.recentMaps;
         Path chosen = this.selectedFile;
 
         if (maps == null || recent == null) {
             return;
         }
 
-        List<Path> files = findRecentFiles(recent);
+        List<Path> files = recent.getFiles();
         int selected = NO_MAP;
 
-        if (chosen != null && !files.contains(chosen.toAbsolutePath().normalize())) {
+        if (chosen != null && !files.contains(chosen)) {
             files.addFirst(chosen);
         }
 
@@ -897,7 +873,7 @@ public final class CreateGameScreen extends FileBrowserScreen {
         for (int index = 0; index < files.size(); index++) {
             maps.addItem(String.valueOf(files.get(index).getFileName()), index);
 
-            if (chosen != null && files.get(index).toAbsolutePath().normalize().equals(chosen.toAbsolutePath().normalize())) {
+            if (files.get(index).equals(chosen)) {
                 selected = index;
             }
         }
@@ -907,6 +883,33 @@ public final class CreateGameScreen extends FileBrowserScreen {
         if (selected != NO_MAP) {
             maps.select(selected);
         }
+    }
+
+    /**
+     * Selects a map file in the map browser: a file of the map drop-down, or the create page's file again. A search that hides the file is
+     * cleared first; a file the browser cannot select lists the drop-down again, so that the drop-down, the browser's selection, the preview and
+     * the hosted map stay the same file.
+     */
+    private void showMapFile(@NotNull Path file) {
+        EditControl search = this.mapSearch;
+
+        if (this.showFile(file)) {
+            return;
+        }
+
+        if (search != null && !search.getEditText().getText().isEmpty()) {
+            EditControl focused = this.getFocusedEdit();
+
+            this.mapSearch = this.setEditText(MAP_SEARCH, "", MAP_SEARCH_LENGTH, "");
+            this.setFocusedEdit(focused);
+            this.setNameQuery("");
+
+            if (this.showFile(file)) {
+                return;
+            }
+        }
+
+        this.updateMapChoice();
     }
 
     private void updateRadioButtons() {
@@ -1016,7 +1019,7 @@ public final class CreateGameScreen extends FileBrowserScreen {
             int index = maps.getSelectedValue(NO_MAP);
 
             if (index >= 0 && index < this.mapFiles.size()) {
-                this.showFile(this.mapFiles.get(index));
+                this.showMapFile(this.mapFiles.get(index));
             }
         }
     }
@@ -1264,7 +1267,7 @@ public final class CreateGameScreen extends FileBrowserScreen {
                 }
 
                 if (file != null) {
-                    this.showFile(file);
+                    this.showMapFile(file);
                 }
 
                 this.showBrowser(false);
@@ -1340,7 +1343,7 @@ public final class CreateGameScreen extends FileBrowserScreen {
         }
 
         if (this.recentMaps != null) {
-            this.recentMaps.add(file.toAbsolutePath().normalize().toString());
+            this.recentMaps.add(file);
         }
 
         this.leave(() -> glueContext.getNavigator().show(GlueNavigator.Destination.GAME_LOBBY));

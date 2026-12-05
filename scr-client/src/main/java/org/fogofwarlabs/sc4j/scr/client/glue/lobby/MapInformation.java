@@ -58,8 +58,10 @@ public final class MapInformation {
         }
 
         byte[] owners = map.getSection(ChkFile.OWNER_SECTION);
+        byte[] sides = map.getSection(ChkFile.RACE_SECTION);
         int playableSlotCount = 0;
         int startSlotCount = 0;
+        List<Integer> humanSlotRaces = new ArrayList<>();
 
         for (int slot = 0; owners != null && slot < owners.length && slot < SLOT_COUNT; slot++) {
             int ownerType = Byte.toUnsignedInt(owners[slot]);
@@ -70,6 +72,10 @@ public final class MapInformation {
 
             if (ownerType == COMPUTER || ownerType == HUMAN) {
                 startSlotCount++;
+            }
+
+            if (ownerType == HUMAN) {
+                humanSlotRaces.add(sides != null && slot < sides.length ? Byte.toUnsignedInt(sides[slot]) : 0);
             }
         }
 
@@ -85,7 +91,10 @@ public final class MapInformation {
             }
         }
 
-        return new MapInformation(map, name, description, playableSlotCount, startSlotCount, previewUnits);
+        return new MapInformation(map,
+                                  name, description,
+                                  playableSlotCount, startSlotCount, humanSlotRaces.stream().mapToInt(Integer::intValue).toArray(),
+                                  previewUnits);
     }
 
     /**
@@ -117,20 +126,22 @@ public final class MapInformation {
 
     private final int playableSlots;
     private final int startSlots;
+    private final int @NotNull [] humanSlotRaces;
 
     private final @NotNull List<ChkUnit> previewUnits;
 
     private MapInformation(@NotNull ChkFile map,
                            @NotNull String name, @NotNull String description,
-                           int playableSlots, int startSlots,
+                           int playableSlots, int startSlots, int @NotNull [] humanSlotRaces,
                            @NotNull List<ChkUnit> previewUnits) {
         this.map = map;
 
         this.name        = name;
         this.description = description;
 
-        this.playableSlots = playableSlots;
-        this.startSlots    = startSlots;
+        this.playableSlots  = playableSlots;
+        this.startSlots     = startSlots;
+        this.humanSlotRaces = humanSlotRaces.clone();
 
         this.previewUnits = List.copyOf(previewUnits);
     }
@@ -189,6 +200,13 @@ public final class MapInformation {
      */
     public int getStartSlots() {
         return this.startSlots;
+    }
+
+    /**
+     * @return the map races ({@code SIDE}) of the human slots, players {@code 0..7} whose {@code OWNR} type is human ({@code 6}), in slot order
+     */
+    public int @NotNull [] getHumanSlotRaces() {
+        return this.humanSlotRaces.clone();
     }
 
     /**

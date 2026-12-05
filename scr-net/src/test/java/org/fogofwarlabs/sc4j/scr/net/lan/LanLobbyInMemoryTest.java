@@ -68,6 +68,15 @@ final class LanLobbyInMemoryTest {
      */
     private static final int FIRST_OBSERVER_RECORD = 8;
     private static final int FIRST_OBSERVER_SLOT = 0x80;
+    /**
+     * The slots of the Use Map Settings setup with human slots ({@link #createHumanSlotsSetup}): open with a fixed map race, open with a race
+     * the player chooses, a computer of the map, and the first slot of the second force, which the joiner takes.
+     */
+    private static final int FIXED_RACE_SLOT = 1;
+    private static final int SELECTABLE_RACE_SLOT = 2;
+    private static final int MAP_COMPUTER_SLOT = 3;
+    private static final int SECOND_FORCE_SLOT = 4;
+    private static final int SECOND_FORCE_END = 7;
 
     private static final int HOST_PLAYER = 0;
     private static final int JOINER_PLAYER = 1;
@@ -446,6 +455,45 @@ final class LanLobbyInMemoryTest {
                                   createDefaultLobbyData(),
                                   records,
                                   "forces.scx", 1, 1);
+    }
+
+    /**
+     * Creates a {@link LanLobby.Setup} instance of a Use Map Settings map: in force {@code 1} the host (Terran) in slot {@code 0}, slot
+     * {@code 1} open with the map race Protoss, slot {@code 2} open where the player chooses the race and slot {@code 3} a computer of the map
+     * (Zerg); slots {@code 4} to {@code 6} open (Terran) in force {@code 2}, the force with the most open slots, which the joiner takes.
+     * Observer slots {@code 0x80} and {@code 0x81} are open.
+     *
+     * @return the created {@link LanLobby.Setup} instance
+     */
+    private static @NotNull LanLobby.Setup createHumanSlotsSetup() {
+        MeleeGameSetup.PlayerRecord[] records = new MeleeGameSetup.PlayerRecord[LanLobby.RECORDS];
+        int selectableRace = LobbyResolution.SELECTABLE_RACE;
+        int computer = PlayerTypes.EITHER_PREFER_COMPUTER;
+
+        records[HOST_SLOT]            = new MeleeGameSetup.PlayerRecord(HOST_PLAYER, PlayerTypes.HUMAN, TERRAN_RACE, FIRST_FORCE, "host");
+        records[FIXED_RACE_SLOT]      = new MeleeGameSetup.PlayerRecord(NO_PLAYER, LanLobby.TYPE_OPEN, PROTOSS_RACE, FIRST_FORCE, "");
+        records[SELECTABLE_RACE_SLOT] = new MeleeGameSetup.PlayerRecord(NO_PLAYER, LanLobby.TYPE_OPEN, selectableRace, FIRST_FORCE, "");
+        records[MAP_COMPUTER_SLOT]    = new MeleeGameSetup.PlayerRecord(NO_PLAYER, computer, ZERG_RACE, FIRST_FORCE, "");
+
+        for (int slot = SECOND_FORCE_SLOT; slot < SECOND_FORCE_END; slot++) {
+            records[slot] = new MeleeGameSetup.PlayerRecord(NO_PLAYER, LanLobby.TYPE_OPEN, TERRAN_RACE, SECOND_FORCE, "");
+        }
+
+        for (int slot = SECOND_FORCE_END; slot < PlayerTable.PLAYABLE_PLAYER_SLOTS; slot++) {
+            records[slot] = new MeleeGameSetup.PlayerRecord(NO_PLAYER, PlayerTypes.NONE, 0, 0, "");
+        }
+
+        addObserverRecords(records);
+
+        return new LanLobby.Setup(TILESET,
+                                  MAP_SIZE, MAP_SIZE,
+                                  HexFormat.of().parseHex("060606050606060000000000"),
+                                  HexFormat.of().parseHex("010207000101010000000000"),
+                                  HexFormat.of().parseHex("060606050606060000000000"),
+                                  HexFormat.of().parseHex("010101010202020000000000"), HexFormat.of().parseHex("0000010000000000"),
+                                  createDefaultLobbyData(),
+                                  records,
+                                  "slots.scx", 1, 1);
     }
 
     /**
@@ -1263,6 +1311,105 @@ final class LanLobbyInMemoryTest {
         // The host's own slot and a joiner's own request are refused.
         Assertions.assertFalse(network.host.setSlotState(HOST_SLOT, LanLobby.SLOT_CLOSED));
         Assertions.assertFalse(network.requireJoinerLobby().setSlotState(free, LanLobby.SLOT_CLOSED));
+    }
+
+    /**
+     * Checks a Use Map Settings lobby that allows computers in the slots the map leaves to humans: the host gives such a slot a computer of
+     * the slot's map race, Random where the player chooses the race, which the host may change there only; every client takes the slots; the
+     * game start resolves them to computers of their force; opening or closing a slot again restores the map race. A computer of the map
+     * and an observer slot take no computer.
+     */
+    @Test
+    void host_gives_computers_the_human_slots_of_a_use_map_settings_map() {
+        InMemoryLanScenario network = new InMemoryLanScenario(TWO_CLIENTS);
+
+        network.host(createHumanSlotsSetup(), GAME_DATA, null);
+        network.join(JOINER_CLIENT, null, null);
+        network.run(SETTLE_MILLISECONDS);
+
+        LanLobby host = requireLobby(network, HOST_CLIENT);
+        LanLobby[] lobbies = {host, requireLobby(network, JOINER_CLIENT)};
+
+        host.setComputersInHumanSlotsAllowed(true);
+
+        Assertions.assertEquals(SECOND_FORCE_SLOT, host.getPlayerSlot(JOINER_PLAYER), "the force with the most open slots");
+        Assertions.assertTrue(host.isComputerSlotAllowed(FIXED_RACE_SLOT));
+        Assertions.assertTrue(host.isComputerSlotAllowed(SELECTABLE_RACE_SLOT));
+        Assertions.assertFalse(host.isComputerSlotAllowed(MAP_COMPUTER_SLOT), "a computer of the map");
+        Assertions.assertFalse(host.isComputerSlotAllowed(FIRST_OBSERVER_RECORD), "an observer slot");
+
+        Assertions.assertTrue(host.setSlotState(FIXED_RACE_SLOT, LanLobby.SLOT_COMPUTER));
+
+        network.run(SETTLE_MILLISECONDS);
+
+        Assertions.assertTrue(host.setSlotState(SELECTABLE_RACE_SLOT, LanLobby.SLOT_COMPUTER));
+
+        network.run(SETTLE_MILLISECONDS);
+
+        for (LanLobby lobby : lobbies) {
+            Assertions.assertEquals(EITHER_PREFER_COMPUTER_TYPE, lobby.getRecord(FIXED_RACE_SLOT).getType());
+            Assertions.assertEquals(PROTOSS_RACE, lobby.getRecord(FIXED_RACE_SLOT).getRace(), "the slot's map race");
+            Assertions.assertEquals(FIRST_FORCE, lobby.getRecord(FIXED_RACE_SLOT).getTeam());
+            Assertions.assertEquals(EITHER_PREFER_COMPUTER_TYPE, lobby.getRecord(SELECTABLE_RACE_SLOT).getType());
+            Assertions.assertEquals(RANDOM_RACE, lobby.getRecord(SELECTABLE_RACE_SLOT).getRace(), "the player chooses the slot's race");
+        }
+
+        host.changeRace(FIXED_RACE_SLOT, ScrRaceIds.ZERG);
+        network.run(SETTLE_MILLISECONDS);
+        host.changeRace(SELECTABLE_RACE_SLOT, ScrRaceIds.ZERG);
+        network.run(SETTLE_MILLISECONDS);
+
+        for (LanLobby lobby : lobbies) {
+            Assertions.assertEquals(PROTOSS_RACE, lobby.getRecord(FIXED_RACE_SLOT).getRace(), "the map fixes the slot's race");
+            Assertions.assertEquals(ZERG_RACE, lobby.getRecord(SELECTABLE_RACE_SLOT).getRace());
+        }
+
+        LobbyResolution.Result result = LobbyResolution.resolve(host.createResolutionTable(), host.createResolutionOptions(), RANDOM_STATE);
+        MeleeGameSetup.PlayerRecord[] records = result.getRecords();
+
+        Assertions.assertEquals(PlayerTypes.COMPUTER, records[FIXED_RACE_SLOT].getType());
+        Assertions.assertEquals(PROTOSS_RACE, records[FIXED_RACE_SLOT].getRace());
+        Assertions.assertEquals(FIRST_FORCE, records[FIXED_RACE_SLOT].getTeam());
+        Assertions.assertEquals(PlayerTypes.COMPUTER, records[SELECTABLE_RACE_SLOT].getType());
+        Assertions.assertEquals(ZERG_RACE, records[SELECTABLE_RACE_SLOT].getRace());
+        Assertions.assertEquals(FIRST_FORCE, records[SELECTABLE_RACE_SLOT].getTeam());
+
+        Assertions.assertTrue(host.setSlotState(FIXED_RACE_SLOT, LanLobby.SLOT_CLOSED));
+
+        network.run(SETTLE_MILLISECONDS);
+
+        Assertions.assertTrue(host.setSlotState(SELECTABLE_RACE_SLOT, LanLobby.SLOT_OPEN));
+
+        network.run(SETTLE_MILLISECONDS);
+
+        for (LanLobby lobby : lobbies) {
+            Assertions.assertEquals(CLOSED_TYPE, lobby.getRecord(FIXED_RACE_SLOT).getType());
+            Assertions.assertEquals(PROTOSS_RACE, lobby.getRecord(FIXED_RACE_SLOT).getRace());
+            Assertions.assertEquals(OPEN_TYPE, lobby.getRecord(SELECTABLE_RACE_SLOT).getType());
+            Assertions.assertEquals(LobbyResolution.SELECTABLE_RACE, lobby.getRecord(SELECTABLE_RACE_SLOT).getRace(), "the map race again");
+        }
+    }
+
+    /**
+     * Checks the slot rule of a lobby that does not allow computers in human slots: in Use Map Settings no slot takes a computer from the host,
+     * in Melee every player slot does.
+     */
+    @Test
+    void use_map_settings_keeps_open_and_closed_slots_without_computers_in_human_slots() {
+        InMemoryLanScenario network = new InMemoryLanScenario(TWO_CLIENTS);
+
+        network.host(createHumanSlotsSetup(), GAME_DATA, null);
+
+        for (int slot = 0; slot < PlayerTable.PLAYABLE_PLAYER_SLOTS; slot++) {
+            Assertions.assertFalse(requireLobby(network, HOST_CLIENT).isComputerSlotAllowed(slot), "Use Map Settings slot " + slot);
+        }
+
+        InMemoryLanScenario melee = new InMemoryLanScenario(TWO_CLIENTS);
+
+        melee.host(createMeleeSetup(), LanGameOptions.MELEE.encode(), null);
+
+        Assertions.assertTrue(requireLobby(melee, HOST_CLIENT).isComputerSlotAllowed(SECOND_OPEN_SLOT));
+        Assertions.assertFalse(requireLobby(melee, HOST_CLIENT).isComputerSlotAllowed(FIRST_OBSERVER_RECORD), "an observer slot");
     }
 
     @Test

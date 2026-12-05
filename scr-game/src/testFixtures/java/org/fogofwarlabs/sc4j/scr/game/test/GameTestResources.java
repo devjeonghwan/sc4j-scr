@@ -187,6 +187,10 @@ public final class GameTestResources {
      * A map of the classic map archive whose briefing shows a unit type without a portrait.
      */
     public static final @NotNull String MAP_ARCHIVE_DRAGON = "maps/archive/dragon.scx";
+    /**
+     * The scenario ({@code staredit\scenario.chk}) of a small Ashworld map with three start locations.
+     */
+    public static final @NotNull String MAP_ASHWORLD_SCENARIO = "maps/internal/render-test-ashworld-raw.chk";
 
     /**
      * The native computer-player phase scheduler cases, compressed.
