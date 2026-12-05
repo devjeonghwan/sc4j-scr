@@ -65,7 +65,7 @@ public final class ScrMaximumEnergyModifier extends ScrStatModifier {
         PlayerUpgrades upgrades = this.game.getPlayerTable().getPlayerUpgrades();
 
         if (upgrades == null) {
-            throw Exceptions.newIllegalStateException("The player upgrade tables are loaded before unit type {0} exists.", unitTypeIndex);
+            throw Exceptions.newIllegalStateException("The player upgrade tables are not loaded for unit type {0}.", unitTypeIndex);
         }
 
         return upgrades.getLevel(player, upgrade) != 0 ? UPGRADED_MAXIMUM_ENERGY : value;

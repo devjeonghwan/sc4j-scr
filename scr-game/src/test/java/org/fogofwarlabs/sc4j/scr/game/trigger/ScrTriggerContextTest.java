@@ -28,6 +28,7 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * Checks the active-player walk of the trigger context and the classic trigger lists it fills in walk order, and the game-context memory after the
@@ -38,7 +39,8 @@ import java.util.List;
  * tests read their link DWORDs.
  * <p>
  * Also checks the context as the engine trigger context: the engine timer terms on the native countdown and the CHK conditions as engine
- * conditions, and the load of the location records from an {@code MRGN} payload.
+ * conditions, the load of the location records from an {@code MRGN} payload, and the state hash, which covers the shared trigger state and
+ * leaves out the state of the local player.
  */
 final class ScrTriggerContextTest {
     private static final int EMPTY_TYPE = ScrUnitIds.NONE;
@@ -102,6 +104,17 @@ final class ScrTriggerContextTest {
     private static final int LOCATION_BOTTOM = 127;
     private static final int LOCATION_STRING = 3;
     private static final int LOCATION_ELEVATION = 0x8;
+
+    /*
+     * The state hash fixtures: a player of the upper mission objectives, a map string, gap bytes of the count cache, a classic address, the
+     * player whose pending result byte in the trigger globals is the initially active byte of player 0 and the local player of another peer.
+     */
+    private static final int UPPER_OBJECTIVES_PLAYER = 9;
+    private static final int MAP_STRING = 7;
+    private static final int COUNT_CACHE_GAP = 0x10000;
+    private static final int FAILURE_ADDRESS = 0x500000;
+    private static final int INITIALLY_ACTIVE_RESULT_PLAYER = 48;
+    private static final int OTHER_LOCAL_PLAYER = 3;
 
     private static @NotNull Player @NotNull [] createHumans() {
         int[] types = new int[PlayerTable.PLAYABLE_PLAYER_SLOTS];
@@ -301,5 +314,52 @@ final class ScrTriggerContextTest {
         Assertions.assertEquals(LOCATION_STRING, location.getStringIndex());
         Assertions.assertEquals(LOCATION_ELEVATION, location.getElevationFlags());
         Assertions.assertThrows(UnsupportedOperationException.class, () -> context.loadLocations(new byte[MapLocations.LOCATION_RECORD_SIZE]));
+    }
+
+    @Test
+    void compute_state_hash_should_change_with_the_shared_trigger_state() {
+        List<Consumer<ScrTriggerContext>> changes = List.of(
+                context -> context.leaderboardComputers = 0,
+                context -> context.setTeamLeaders(new int[]{FIRST_LEADER, SECOND_LEADER, NO_LEADER, FOURTH_LEADER}),
+                context -> context.preparedLocation = PREPARED_LOCATION,
+                context -> context.countCacheGap[0] = COUNT_CACHE_GAP,
+                context -> context.phaseGate = 1,
+                context -> context.triggersEnabledWhileGated = 1,
+                context -> context.setPlayerResult(INITIALLY_ACTIVE_RESULT_PLAYER, 1),
+                context -> context.setMissionObjectivesStringIndex(UPPER_OBJECTIVES_PLAYER, MAP_STRING),
+                context -> context.nextScenarioString = MAP_STRING,
+                context -> context.loadUnitProperties(new byte[ScrTriggerContext.UNIT_PROPERTIES_SIZE]),
+                context -> context.getLocation(0).setStringIndex(MAP_STRING),
+                context -> context.extendedDeathsMode = ScrTriggerContext.EXTENDED_DEATHS_CONDITION_MODE,
+                context -> context.eudFailed = true,
+                context -> context.eudFailureAddress = FAILURE_ADDRESS,
+                ScrTriggerContext::requireFallbackTrigger
+        );
+        int initial = new ScrTriggerContext().computeStateHash(0);
+
+        for (int index = 0; index < changes.size(); index++) {
+            ScrTriggerContext changed = new ScrTriggerContext();
+
+            changes.get(index).accept(changed);
+
+            Assertions.assertNotEquals(initial, changed.computeStateHash(0), "change " + index);
+        }
+    }
+
+    @Test
+    void compute_state_hash_should_leave_out_the_local_player_and_the_playback() {
+        ScrTriggerContext context = new ScrTriggerContext();
+
+        context.evaluationControlsInitialized = true;
+
+        int initial = context.computeStateHash(0);
+
+        context.localPlayer       = OTHER_LOCAL_PLAYER;
+        context.replayObservation = true;
+        context.victoryCountdown  = ScrTriggerContext.VICTORY_COUNTDOWN_RELOAD;
+        context.outcomeDisplay    = ScrTriggerContext.OUTCOME_DEFEAT_SCREEN;
+        context.centerViewPending = true;
+
+        Assertions.assertEquals(initial, context.computeStateHash(0), "Peers and replays with other local players hash equal trigger states.");
     }
 }

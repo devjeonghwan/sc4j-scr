@@ -271,7 +271,8 @@ public final class EstablishingShotScreen extends GlueScreen {
     /**
      * Called by {@link #update} for screen-specific timers.
      * <p>
-     * Updates the page video and advances when its clip or its display deadline completes.
+     * Updates the page video, closes a clip whose frames cannot be decoded as one that cannot be opened, and advances when its clip or its
+     * display deadline completes.
      *
      * @param time the time in milliseconds
      * @throws IllegalStateException if no establishing shot is loaded
@@ -289,7 +290,16 @@ public final class EstablishingShotScreen extends GlueScreen {
                 this.clipStart = time;
             }
 
-            byte[] pixels = clip.readFrameAt(time - this.clipStart);
+            byte[] pixels;
+
+            try {
+                pixels = clip.readFrameAt(time - this.clipStart);
+            } catch (RuntimeException exception) {
+                LOGGER.warning("ESTABLISHING SHOT CLIP UNAVAILABLE: " + this.requirePage().getVideo() + ": " + exception.getMessage());
+                this.closeClip();
+
+                return;
+            }
 
             if (pixels != null) {
                 GlueCanvas canvas = this.getContext().getCanvas();

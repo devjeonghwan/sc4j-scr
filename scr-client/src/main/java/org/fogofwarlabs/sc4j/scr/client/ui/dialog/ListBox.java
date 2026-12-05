@@ -443,9 +443,11 @@ public final class ListBox extends ScrControl {
     }
 
     /**
-     * Removes an item; a selection past the end moves to the last row.
+     * Removes an item; the selection stays on its item. A removed selected item passes the selection to the next item (the new last item when
+     * it was the last), and an empty list has none. The first shown row stays.
      *
      * @param index the index
+     * @throws IndexOutOfBoundsException if the index is not an item's
      */
     public void removeItem(int index) {
         this.model.removeItem(index);

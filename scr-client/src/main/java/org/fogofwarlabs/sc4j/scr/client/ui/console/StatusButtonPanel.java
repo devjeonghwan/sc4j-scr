@@ -680,7 +680,7 @@ public final class StatusButtonPanel {
                                        int hoverChild) {
         if (this.rootIdentity != REPLAY_ROOT_IDENTITY || text.length != TEXT_LABEL_COUNT ||
             visibilityCounters.length != LABEL_SLOT_COUNT || hoverChild < 0 || hoverChild > LAST_LABEL_SLOT) {
-            throw Exceptions.newIllegalArgumentException("Replay labels require the audited14-child panel and complete retained inputs.");
+            throw Exceptions.newIllegalArgumentException("Replay labels require the audited 14-child panel and complete retained inputs.");
         }
 
         byte[][] retainedText = new byte[TEXT_LABEL_COUNT][];

@@ -1,5 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger;
 
+import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.engine.trigger.RunningTrigger;
 import org.fogofwarlabs.sc4j.engine.trigger.StandardRunningTrigger;
 import org.fogofwarlabs.sc4j.engine.trigger.Trigger;
@@ -12,17 +15,19 @@ import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
+import org.fogofwarlabs.sc4j.scr.game.test.SystemSnapshotScenario;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.List;
 
 /**
  * Checks that the execution of a CHK trigger record is the engine running trigger of its record over the native execution state, with an engine
- * trigger whose records are the record's conditions and actions as the trigger walk reads them.
+ * trigger whose records are the record's conditions and actions as the trigger walk reads them, and whose snapshot keeps whole record bytes only.
  */
 final class ScrRunningTriggerTest {
     private static final int OWNER = 0;
@@ -44,6 +49,44 @@ final class ScrRunningTriggerTest {
     private static final int LISTED_SET_RESOURCES_ACTION = 1;
     private static final int LAST_ACTION = 2;
     private static final int UNLISTED_PRESERVE_ACTION = 3;
+
+    /**
+     * The snapshot part of one execution, whose written snapshot keeps record bytes of a given length.
+     */
+    private static final class KeptRecordBytesPart implements SnapshotContributor {
+        private final @NotNull ScrRunningTrigger running;
+        private final int keptLength;
+
+        private KeptRecordBytesPart(@NotNull ScrRunningTrigger running, int keptLength) {
+            this.running    = running;
+            this.keptLength = keptLength;
+        }
+
+        /**
+         * Writes this part of the simulation state.
+         *
+         * @param writer the writer of the snapshot
+         */
+        @Override
+        public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+            writer.writeBytes(TriggerRecordCodec.exportRecord(this.running));
+            writer.writeInt(OWNER);
+            writer.writeBoolean(true);
+            writer.writeBytes(new byte[this.keptLength]);
+            writer.writeBoolean(false);
+        }
+
+        /**
+         * Reads this part of the simulation state back, replacing the current values.
+         *
+         * @param reader the reader of the snapshot
+         * @throws IOException if the snapshot ends early or its values do not fit this part (another size, an unknown reference or a part one side lacks)
+         */
+        @Override
+        public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+            this.running.readSnapshot(reader);
+        }
+    }
 
     private static @NotNull Player @NotNull [] createPlayers() {
         Player[] players = new Player[PlayerTable.PLAYABLE_PLAYER_SLOTS];
@@ -345,5 +388,18 @@ final class ScrRunningTriggerTest {
         Assertions.assertTrue(setResources.execute(context, running));
         Assertions.assertEquals(MINERALS, players[OWNER].getMinerals());
         Assertions.assertThrows(IllegalArgumentException.class, () -> setResources.execute(context, other));
+    }
+
+    @Test
+    void read_snapshot_should_reject_kept_record_bytes_of_another_length() throws IOException {
+        ScrRunningTrigger running = createContext(createPlayers(), OWNER).playerRecords[OWNER][0];
+        KeptRecordBytesPart whole = new KeptRecordBytesPart(running, TriggerRecordCodec.RECORD_SIZE);
+        KeptRecordBytesPart shorter = new KeptRecordBytesPart(running, TriggerRecordCodec.RECORD_SIZE - 1);
+        KeptRecordBytesPart longer = new KeptRecordBytesPart(running, TriggerRecordCodec.RECORD_SIZE + 1);
+
+        SystemSnapshotScenario.copySnapshot(whole, whole);
+
+        Assertions.assertThrows(IOException.class, () -> SystemSnapshotScenario.copySnapshot(shorter, shorter));
+        Assertions.assertThrows(IOException.class, () -> SystemSnapshotScenario.copySnapshot(longer, longer));
     }
 }

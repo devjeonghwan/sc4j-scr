@@ -547,7 +547,7 @@ public final class ScrRunningTrigger implements RunningTrigger {
 
         byte[] restoredBytes = reader.readBoolean() ? reader.readByteArray() : null;
 
-        if (restoredBytes != null && restoredBytes.length > TriggerRecordCodec.RECORD_SIZE) {
+        if (restoredBytes != null && restoredBytes.length != TriggerRecordCodec.RECORD_SIZE) {
             throw Exceptions.newIOException("Invalid trigger record length {0} in the state snapshot.", restoredBytes.length);
         }
 

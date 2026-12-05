@@ -514,17 +514,15 @@ final class StatusButtonPanelTest {
             ReplayStatusText replacement = new ReplayStatusText(new byte[REPLAY_LABEL_COUNT][REPLACEMENT_LABEL_BYTES],
                                                                 new byte[REPLAY_LOCALIZED_TEXT_COUNT][REPLACEMENT_LABEL_BYTES]);
 
-            RuntimeException exception = Assertions.assertThrows(RuntimeException.class,
-                                                                 () -> panel.initializeReplayLabels(replacement,
-                                                                                                    incompleteText,
-                                                                                                    new int[REPLAY_LABEL_COUNTER_COUNT],
-                                                                                                    REPLAY_LABEL_HOVER_CHILD));
+            Assertions.assertThrows(IllegalArgumentException.class,
+                                    () -> panel.initializeReplayLabels(replacement,
+                                                                       incompleteText,
+                                                                       new int[REPLAY_LABEL_COUNTER_COUNT],
+                                                                       REPLAY_LABEL_HOVER_CHILD));
 
             for (int index = 0; index < REPLAY_LABEL_COUNT; index++) {
                 Assertions.assertArrayEquals(text[index], panel.getReplayLabelText(index), "Replay label " + index);
             }
-
-            Assertions.assertInstanceOf(IllegalArgumentException.class, exception);
         }
     }
 

@@ -130,7 +130,7 @@ public final class GlueVideo implements AutoCloseable {
     }
 
     /**
-     * Advances the clip to a time and draws its current frame.
+     * Advances the clip to a time and draws its current frame. A clip that cannot be opened or decoded draws nothing from then on.
      *
      * @param canvas the glue canvas
      * @param left   the button left in interface pixels
@@ -159,8 +159,18 @@ public final class GlueVideo implements AutoCloseable {
         VideoStream opened = this.stream;
 
         if (this.texture == null || now >= this.nextFrameTime) {
-            // A clip without FLC_LOOP keeps its last frame once the stream ends.
-            byte[] pixels = this.loop ? opened.readNextLoopedFrame() : opened.readNextFrame();
+            byte[] pixels;
+
+            try {
+                // A clip without FLC_LOOP keeps its last frame once the stream ends.
+                pixels = this.loop ? opened.readNextLoopedFrame() : opened.readNextFrame();
+            } catch (RuntimeException exception) {
+                LOGGER.warning("GLUE VIDEO UNAVAILABLE: " + this.path + ": " + exception.getMessage());
+                this.failed = true;
+                this.close();
+
+                return;
+            }
 
             if (pixels != null) {
                 this.texture = canvas.updateTexture(this.textureKey, opened.getWidth(), opened.getHeight(), pixels);

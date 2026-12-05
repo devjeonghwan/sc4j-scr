@@ -1318,10 +1318,11 @@ public final class BeaconLinkProvider implements NetworkProvider {
         this.members.clear();
         this.departures.clear();
 
-        this.joinedRoom    = null;
-        this.hostJoin      = null;
-        this.hostRecord    = null;
-        this.connectedGame = null;
+        this.joinedRoom        = null;
+        this.hostJoin          = null;
+        this.hostRecord        = null;
+        this.connectedGame     = null;
+        this.connectionFailure = null;
     }
 
 

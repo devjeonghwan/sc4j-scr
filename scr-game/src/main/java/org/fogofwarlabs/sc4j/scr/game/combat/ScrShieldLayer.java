@@ -16,9 +16,9 @@ import org.jetbrains.annotations.NotNull;
  * ({@link Unit#getShieldPoints()}), in units of {@code 1/256}; the full points are the shield amount of a unit type with shields enabled.
  * <p>
  * The shields take part of a hit only while the unit type has shields enabled and the unit holds at least one whole point. A hit whose damage
- * kind does not ignore armor first loses the shield armor ({@link ScrStats#SHIELD_ARMOR}) of the unit's owner and type, down to half a point at
- * the least; the shields absorb as much of the rest as they hold. The weapon damage of the SC:R game ({@link UnitDamage#dealWeaponDamage}) takes
- * the absorbed points off the shields after it dealt the rest to the hit points.
+ * kind does not ignore armor first loses the shield armor ({@link ScrStats#SHIELD_ARMOR}) of the unit's owner and type, and a hit no greater
+ * than the shield armor keeps half a point; the shields absorb as much of the rest as they hold. The weapon damage of the SC:R game
+ * ({@link UnitDamage#dealWeaponDamage}) takes the absorbed points off the shields after it dealt the rest to the hit points.
  */
 public final class ScrShieldLayer implements DamageLayer {
     /**
@@ -31,7 +31,7 @@ public final class ScrShieldLayer implements DamageLayer {
      */
     private static final @NotNull String NAME = "Shields";
     /**
-     * The smallest damage of a hit after the shield armor, half a point.
+     * The damage left of a hit no greater than the shield armor, half a point.
      */
     private static final int MINIMUM_DAMAGE = 128;
     /**
@@ -98,8 +98,8 @@ public final class ScrShieldLayer implements DamageLayer {
      * absorbs out of the hit's damage ({@link DamageHit#setDamage}). The layer's points do not change yet: the combat system takes the
      * returned part off them ({@link #setPoints}) when its rules say.
      * <p>
-     * The shields of a unit type with shields enabled that hold at least one whole point take the shield armor off the damage, down to half a
-     * point, unless the hit ignores armor, and absorb what they hold.
+     * The shields of a unit type with shields enabled that hold at least one whole point take the shield armor off the damage unless the hit
+     * ignores armor, leaving half a point of a hit no greater than the shield armor, and absorb what they hold.
      *
      * @param game the game of the hit
      * @param hit  the hit, whose damage is the part the layers before this one left

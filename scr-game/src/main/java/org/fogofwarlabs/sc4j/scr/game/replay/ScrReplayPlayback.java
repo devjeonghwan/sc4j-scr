@@ -50,6 +50,7 @@ public final class ScrReplayPlayback implements GamePlayback {
      * @param gameData the installed game data
      * @throws IOException                   if a required installed resource cannot be read
      * @throws UnsupportedOperationException if the replay's game mode is not represented
+     * @throws IllegalArgumentException      if the replay's speed override selector lies outside the override table
      */
     public ScrReplayPlayback(@NotNull ReplayFile replay, @NotNull ChkFile mapFile, @NotNull GameData gameData) throws IOException {
         this.replay   = replay;

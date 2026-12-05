@@ -1,12 +1,17 @@
 package org.fogofwarlabs.sc4j.scr.game.replay;
 
 import org.fogofwarlabs.sc4j.engine.file.GameFileSummary;
+import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayHeader;
+import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayWriter;
+import org.fogofwarlabs.sc4j.scr.game.test.GameResourcesExtension;
 import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
+import org.fogofwarlabs.sc4j.scr.game.test.InstallationTestResources;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -14,10 +19,15 @@ import java.util.Arrays;
 
 /**
  * Tests the SC:R mod's replay format: a {@code .rep} file is recognized and summarized from its header, content of another kind, an engine
- * replay's start included, is not taken for one, and a format without the installed data plays nothing back.
+ * replay's start included, is not taken for one, a format without the installed data plays nothing back, and a replay whose speed override
+ * lies outside the override table is no readable replay for playback.
  */
 final class ScrReplayFormatTest {
     private static final int TRUNCATED_LENGTH = 10;
+    /**
+     * The speed override selector one past the override table.
+     */
+    private static final int OUTSIDE_SPEED_OVERRIDE_INDEX = 6;
 
     private final @NotNull ScrReplayFormat format;
 
@@ -53,5 +63,32 @@ final class ScrReplayFormatTest {
         byte[] contents = GameTestResources.readAllBytes(GameTestResources.REPLAY_PVZ_JUDGEMENT_DAY);
 
         Assertions.assertNull(this.format.readPlayback(contents));
+    }
+
+    @RequiresInstallation
+    @ExtendWith(GameResourcesExtension.class)
+    @Test
+    void read_playback_should_reject_a_speed_override_outside_the_override_table(@NotNull InstallationTestResources resources) throws IOException {
+        ReplayFile original = ReplayFile.parse(GameTestResources.readAllBytes(GameTestResources.REPLAY_PVP_FORTRESS));
+        byte[] header = original.getHeaderSection();
+        byte[] mapData = original.getMapData();
+
+        Assertions.assertNotNull(header);
+        Assertions.assertNotNull(mapData);
+
+        byte[] contents = new ReplayWriter(header,
+                                           ReplayWriter.encodeCommands(original.getCommands()),
+                                           mapData,
+                                           ReplayWriter.encodeNames(original.getPlayerNameBytes()),
+                                           new byte[ReplayWriter.SKIN_SIZE],
+                                           original.getLimits().getRequestedValues(),
+                                           original.getGameVersion().getFlags(),
+                                           new byte[ReplayWriter.CUSTOM_COLORS_SIZE],
+                                           ReplayWriter.encodeVersionBlock(original.getGameVersion().getBuild(), 0),
+                                           OUTSIDE_SPEED_OVERRIDE_INDEX).write();
+        ScrReplayFormat installed = new ScrReplayFormat(resources.getGameData());
+
+        Assertions.assertEquals(OUTSIDE_SPEED_OVERRIDE_INDEX, ReplayFile.parse(contents).getSpeedOverrideIndex());
+        Assertions.assertThrows(IOException.class, () -> installed.readPlayback(contents));
     }
 }

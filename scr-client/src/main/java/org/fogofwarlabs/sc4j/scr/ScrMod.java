@@ -195,7 +195,12 @@ public final class ScrMod implements Mod {
             register(registration, opened, buildInfo, locale, textPresenter);
         } catch (RuntimeException | Error exception) {
             this.installation = null;
-            opened.close();
+
+            try {
+                opened.close();
+            } catch (RuntimeException | Error closeFailure) {
+                exception.addSuppressed(closeFailure);
+            }
 
             throw exception;
         }

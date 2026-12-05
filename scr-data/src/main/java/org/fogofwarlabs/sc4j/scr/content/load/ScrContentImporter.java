@@ -615,11 +615,18 @@ public final class ScrContentImporter {
     }
 
     private void registerUnits(@NotNull ContentRegistry content) {
+        ScrUnitTypeView.TraitColumn[] traitColumns = ScrUnitTypeView.TraitColumn.values();
+        int[][] traitValues = new int[traitColumns.length][];
+
+        for (ScrUnitTypeView.TraitColumn column : traitColumns) {
+            traitValues[column.ordinal()] = ScrUnitTraits.createValues(column);
+        }
+
         for (int type = 0; type < ScrUnits.COUNT; type++) {
             TypeDefinition.Builder<UnitType> definition = this.createUnitDefinition(getNativeValues(ScrDatKind.UNITS, this.units, type), type);
 
-            for (ScrUnitTypeView.TraitColumn column : ScrUnitTypeView.TraitColumn.values()) {
-                definition.set(ScrUnitTraits.getProperty(column), ScrUnitTraits.createValues(column)[type]);
+            for (ScrUnitTypeView.TraitColumn column : traitColumns) {
+                definition.set(ScrUnitTraits.getProperty(column), traitValues[column.ordinal()][type]);
             }
 
             setOffers(definition, type);

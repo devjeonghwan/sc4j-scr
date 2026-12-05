@@ -59,7 +59,8 @@ final class UnitSlotPolicy implements SlotPolicy {
     }
 
     /**
-     * Returns the generation that follows a generation; the pool keeps the low {@code 16} bits of the result.
+     * Returns the generation that follows a generation; the pool keeps all {@code 32} bits of the result, which an encoded reference holds
+     * ({@link org.fogofwarlabs.sc4j.engine.entity.EntityRef#encode()}). The unit generation counts up by one modulo {@code 32}.
      *
      * @param generation the current generation
      * @return the next generation, {@link UnitHandle#nextGeneration(int)}

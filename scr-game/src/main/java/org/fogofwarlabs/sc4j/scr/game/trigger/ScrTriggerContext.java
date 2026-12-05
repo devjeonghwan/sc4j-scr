@@ -630,6 +630,10 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
      * The seconds the countdown text shows, or {@link #COUNTDOWN_HIDDEN}; presentation state outside the hash.
      */
     int countdownDisplay;
+    /**
+     * The victory countdown WORD, at whose end the outcome screen of the local player is due; outside the hash, as a defeat of the local player
+     * reloads it and only a live game counts it down.
+     */
     int victoryCountdown;
     private @Nullable GameSpeed frameTiming;
 
@@ -655,7 +659,13 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
      * The Pause Game or Unpause Game a plugin requested for the next trigger step; outside the hash, as the trigger step takes it.
      */
     int pauseRequest;
+    /**
+     * Whether the trigger update runs a replay playback; outside the hash, as a live game and its replay differ in it.
+     */
     boolean replayObservation;
+    /**
+     * The order and animation script budget of the trigger actions; outside the hash, as the caller of each trigger update supplies it.
+     */
     int instructionLimit;
 
     @Nullable Game world;
@@ -664,6 +674,10 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     UnitAccounting.@Nullable TriggerSnapshot accountingSnapshot;
     @Nullable PlayerRelations relations;
     @Nullable ComputerPlayerPhase computerPhase;
+    /**
+     * The local player DWORD, whose triggers present text, sounds, transmissions and view changes; outside the hash, as it differs between peers
+     * and between a live game and its replay.
+     */
     int localPlayer;
     /**
      * The initially active bytes of players {@code 0}-{@code 7}, nonzero for a player the active-player walk visited when the
@@ -673,6 +687,9 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     private int decodedSessionState;
     int multiplayerSession;
     int resultFlags;
+    /**
+     * The outcome screen due for the local player ({@link #consumeOutcomeDisplay()}); outside the hash, as it follows the local player's result.
+     */
     int outcomeDisplay;
 
     final int @NotNull [] switches;
@@ -735,6 +752,10 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     final int @NotNull [] leaderboardValues;
     int leaderboardComputers;
 
+    /**
+     * Whether a waiting Center View of the local player's triggers waits for the camera ({@link #completeCenterView()}); outside the hash, as
+     * only the local player's triggers set it.
+     */
     boolean centerViewPending;
     final @NotNull TriggerEvents events;
 
@@ -3192,8 +3213,13 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     }
 
     /**
-     * Adds the retained scheduling, evaluation and map trigger state and the regions of the memory sources
-     * ({@link ClassicAddressSpace#computeProvidedStateHash}) to a diagnostic hash.
+     * Adds the retained scheduling, evaluation, map trigger and EUD state, the execution of the fallback record and the regions of the memory
+     * sources ({@link ClassicAddressSpace#computeProvidedStateHash}) to a diagnostic hash.
+     * <p>
+     * The hash leaves out the state that follows the local player or the playback, so peers and a replay of the game hash equal games: the local
+     * player, the replay observation, the victory countdown, the outcome display and the pending Center View. It also leaves out the wait frame
+     * duration and the instruction limit, which the caller of an update supplies, the pass flag, which is {@code false} between updates, the
+     * pause request, which an update takes, and the countdown display, which is presentation.
      *
      * @param hash the preceding diagnostic hash
      * @return the hash including retained scheduling effects
@@ -3211,6 +3237,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         hash = HASH_MULTIPLIER * hash + this.leaderboardUnitType;
         hash = HASH_MULTIPLIER * hash + this.leaderboardGoal;
         hash = HASH_MULTIPLIER * hash + this.leaderboardString;
+        hash = HASH_MULTIPLIER * hash + this.leaderboardComputers;
 
         for (int value : this.leaderboardPlayerIndices) {
             hash = HASH_MULTIPLIER * hash + value;
@@ -3232,6 +3259,14 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
 
         if (this.currentPlayerInitialized) {
             hash = HASH_MULTIPLIER * hash + this.currentPlayer;
+        }
+
+        hash = HASH_MULTIPLIER * hash + (this.teamLeaders == null ? 0 : 1);
+
+        if (this.teamLeaders != null) {
+            for (int leader : this.teamLeaders) {
+                hash = HASH_MULTIPLIER * hash + leader;
+            }
         }
 
         hash = HASH_MULTIPLIER * hash + (this.players == null ? 0 : 1);
@@ -3267,13 +3302,18 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
             hash = HASH_MULTIPLIER * hash + this.decodedSessionState;
             hash = HASH_MULTIPLIER * hash + this.multiplayerSession;
             hash = HASH_MULTIPLIER * hash + this.resultFlags;
-            hash = HASH_MULTIPLIER * hash + this.localPlayer;
         }
 
         hash = HASH_MULTIPLIER * hash + (this.accountingSnapshot == null ? 0 : 1);
 
         if (this.accountingSnapshot != null) {
             hash = this.accountingSnapshot.computeStateHash(hash);
+        }
+
+        hash = HASH_MULTIPLIER * hash + this.preparedLocation;
+
+        for (int value : this.countCacheGap) {
+            hash = HASH_MULTIPLIER * hash + value;
         }
 
         hash = HASH_MULTIPLIER * hash + (this.currentRecordInitialized ? 1 : 0);
@@ -3283,9 +3323,13 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
             hash = HASH_MULTIPLIER * hash + this.currentRecordIndex;
         }
 
+        hash = HASH_MULTIPLIER * hash + this.phaseGate;
+        hash = HASH_MULTIPLIER * hash + this.triggersEnabledWhileGated;
+
         for (int player = 0; player < PlayerTable.PLAYABLE_PLAYER_SLOTS; player++) {
             hash = HASH_MULTIPLIER * hash + (this.waitingPlayers[player] & BYTE_MASK);
             hash = HASH_MULTIPLIER * hash + this.waitTimers[player];
+            hash = HASH_MULTIPLIER * hash + (this.initiallyActive[player] & BYTE_MASK);
         }
 
         for (int value : this.switches) {
@@ -3296,6 +3340,17 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
             hash = HASH_MULTIPLIER * hash + value;
         }
 
+        for (int value : this.upperMissionObjectives) {
+            hash = HASH_MULTIPLIER * hash + value;
+        }
+
+        hash = HASH_MULTIPLIER * hash + this.nextScenarioString;
+        hash = HASH_MULTIPLIER * hash + (this.unitProperties == null ? 0 : 1);
+
+        if (this.unitProperties != null) {
+            hash = HASH_MULTIPLIER * hash + Arrays.hashCode(this.unitProperties);
+        }
+
         for (TriggerLocation location : this.locations) {
             hash = HASH_MULTIPLIER * hash + location.getLeft();
             hash = HASH_MULTIPLIER * hash + location.getTop();
@@ -3304,7 +3359,17 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         }
 
         for (TriggerLocation location : this.locations) {
+            hash = HASH_MULTIPLIER * hash + location.getStringIndex();
             hash = HASH_MULTIPLIER * hash + location.getElevationFlags();
+        }
+
+        hash = HASH_MULTIPLIER * hash + this.extendedDeathsMode;
+        hash = HASH_MULTIPLIER * hash + (this.eudFailed ? 1 : 0);
+        hash = HASH_MULTIPLIER * hash + this.eudFailureAddress;
+        hash = HASH_MULTIPLIER * hash + (this.emptyTrigger == null ? 0 : 1);
+
+        if (this.emptyTrigger != null) {
+            hash = this.emptyTrigger.computeStateHash(hash);
         }
 
         // The regions of the memory sources; nothing without them.

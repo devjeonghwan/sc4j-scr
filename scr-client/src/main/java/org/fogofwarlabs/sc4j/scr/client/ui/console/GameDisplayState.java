@@ -636,7 +636,7 @@ public final class GameDisplayState {
      */
     public void initializeEmptySelectionStatistics(long rootIdentity, int @NotNull [] childFlags, int secondaryDirty) {
         if (rootIdentity == 0 || childFlags.length != STATISTICS_CHILD_COUNT) {
-            throw Exceptions.newIllegalArgumentException("Native statistics panel requires a nonnull type-zero root and57 child flags.");
+            throw Exceptions.newIllegalArgumentException("Native statistics panel requires a nonnull type-zero root and 57 child flags.");
         }
 
         this.statisticsPanelIdentity  = rootIdentity;

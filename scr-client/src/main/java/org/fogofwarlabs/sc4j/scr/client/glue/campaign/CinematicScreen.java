@@ -310,7 +310,7 @@ public final class CinematicScreen extends GlueScreen {
     /**
      * Called by {@link #update} for screen-specific timers.
      * <p>
-     * Queues clip audio, updates the frame texture and advances finished clips.
+     * Queues clip audio, updates the frame texture and advances finished clips and clips whose frames cannot be decoded.
      *
      * @param time the time in milliseconds
      */
@@ -335,7 +335,16 @@ public final class CinematicScreen extends GlueScreen {
             this.getContext().getAudio().queueStream(audio, audioSamples, clip.getAudioChannels(), clip.getAudioSampleRate());
         }
 
-        byte[] pixels = clip.readFrameAt(elapsed);
+        byte[] pixels;
+
+        try {
+            pixels = clip.readFrameAt(elapsed);
+        } catch (RuntimeException exception) {
+            LOGGER.warning("CINEMATIC UNAVAILABLE: " + CLIPS[this.clips.get(this.clipIndex)] + ": " + exception.getMessage());
+            this.startNext();
+
+            return;
+        }
 
         if (pixels != null) {
             GlueCanvas canvas = this.getContext().getCanvas();

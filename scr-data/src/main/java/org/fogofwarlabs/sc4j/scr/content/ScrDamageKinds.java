@@ -45,7 +45,7 @@ public final class ScrDamageKinds {
      * Finds the damage kind of a native damage type value of weapons.dat.
      *
      * @param damageType the native damage type
-     * @return the damage kind, or {@code null} for a value past the native kinds
+     * @return the damage kind, or {@code null} for a value outside the native kinds
      */
     public static @Nullable DamageKind find(int damageType) {
         return damageType >= 0 && damageType < TYPE_LIST.size() ? TYPE_LIST.get(damageType) : null;

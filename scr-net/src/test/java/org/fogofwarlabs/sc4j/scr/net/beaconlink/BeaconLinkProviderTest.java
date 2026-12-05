@@ -63,7 +63,8 @@ import java.util.function.BooleanSupplier;
  * hashes at every frame, and the host's recorded replay plays back to the same hashes; every participant has one address of the games, the
  * joiners follow the host's member list when a member leaves, the host starts only when every member pair is connected, a private
  * room's host lets in only a joiner with its password, and a joiner that joins again from the lobby leaves the host's lobby at once. A
- * started game keeps a member whose channel closed and opens a new channel to it, until the game reports the member's departure.
+ * started game keeps a member whose channel closed and opens a new channel to it, until the game reports the member's departure. A closed
+ * game socket clears the failure of its connection.
  */
 final class BeaconLinkProviderTest {
     private static final @NotNull String GAME_NAME = "s4jbeacongame";
@@ -619,6 +620,28 @@ final class BeaconLinkProviderTest {
 
             Assertions.assertNotNull(friend.getConnectedGame(), () -> "the friend is refused: " + friend.getJoinRefusal());
             Assertions.assertNull(friend.getJoinRefusal());
+        }
+    }
+
+    @Test
+    void closed_game_socket_clears_the_failure_of_its_connection() throws Exception {
+        try (ClientScenario link = new ClientScenario()) {
+            PeerSocket node = link.openNode(ClientScenario.createNodeConfiguration());
+            BeaconLinkProvider joiner = openProvider(link, node, ClientScenario.createIdentity("1.0.0"), new ArrayList<>());
+            LanRecord record = createRecord(GAME_NAME);
+            LanGameInformation information = LanGameInformation.of(record);
+
+            Assertions.assertNotNull(information);
+
+            GameProxySocket socket = joiner.openGameSocket(GameProxySocket.GAME_PORT);
+
+            joiner.connect(new LanDiscovery.Game(information, UNKNOWN_ADDRESS, record.getRevision()));
+
+            Assertions.assertEquals(ProviderSession.JoinState.TIMED_OUT, joiner.getConnectionFailure(), "a game of no listed room");
+
+            socket.close();
+
+            Assertions.assertNull(joiner.getConnectionFailure());
         }
     }
 

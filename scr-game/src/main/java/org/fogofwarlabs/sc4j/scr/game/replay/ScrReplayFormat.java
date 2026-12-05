@@ -118,7 +118,7 @@ public final class ScrReplayFormat implements GameFileFormat<GameFileSummary> {
 
         try {
             return new ScrReplayPlayback(replay, ChkFile.parseTolerant(mapData), data);
-        } catch (UnsupportedOperationException exception) {
+        } catch (UnsupportedOperationException | IllegalArgumentException exception) {
             throw Exceptions.newIOException(exception, "The replay cannot be played back: {0}", exception.getMessage());
         }
     }

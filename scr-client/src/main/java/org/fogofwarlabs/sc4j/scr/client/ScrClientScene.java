@@ -161,7 +161,8 @@ public abstract class ScrClientScene implements ClientScene {
 
 
     /**
-     * Opens the scene: loads what it shows. Called once, before the first {@link #update}.
+     * Opens the scene: loads what it shows. Called each time a switcher switches to the scene or covers a scene with it, before its next
+     * {@link #update}, also while the scene is open: the retained scene that comes back or the current scene switched to again.
      *
      * @param context the client's shared services
      * @throws IOException if a resource of the scene cannot be read
@@ -217,8 +218,8 @@ public abstract class ScrClientScene implements ClientScene {
     }
 
     /**
-     * Handles an input event the scene's switcher hands to it ({@link SceneSwitcher#handleInput}) while it is the current scene and no layer over
-     * it took the event.
+     * Handles an input event the scene's switcher hands to it ({@link SceneSwitcher#handleInput}) while it is the current scene and no layer
+     * over it took the event. A scene that another scene covers ({@link SceneSwitcher#cover}) gets only the events the covering scene hands on.
      *
      * @param event the event
      * @return {@code true} if the scene used the event, {@code false} otherwise
@@ -336,7 +337,9 @@ public abstract class ScrClientScene implements ClientScene {
 
 
     /**
-     * Closes the scene: releases what it holds.
+     * Closes the scene: releases what it holds. A switcher closes a scene it opened when the scene is left or the switcher closes, and the
+     * retained scene ({@link SceneSwitcher#setRetainedScene}) only when the switcher closes, also if it never opened it. It closes no other
+     * scene it never opened, such as a requested scene it never switched to or a scene that failed to open.
      *
      * @implSpec Leaves what the scene shows ({@link #leave}). The last open scene, the scene the window shows, first finishes the SC:R client's
      *         run (the live game's replay, the end report, the final screenshot of its frame) and then releases the client's resources

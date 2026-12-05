@@ -471,7 +471,7 @@ public final class UnitInitializer implements UnitEnergyLimits {
         PlayerUpgrades upgrades = this.game.getPlayerTable().getPlayerUpgrades();
 
         if (!ScrSpeedModifier.isFixedSpeed(baseType) && upgrades == null) {
-            throw Exceptions.newIllegalStateException("The player upgrade tables are loaded before unit type {0} exists.", unitType);
+            throw Exceptions.newIllegalStateException("The player upgrade tables are not loaded for unit type {0}.", unitType);
         }
 
         boolean increased = this.game.applyModifiers(Stat.TOP_SPEED, unit.getOwnerIndex(), unitType, TypeRegistry.NO_INDEX, 0) > 0;

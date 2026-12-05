@@ -34,7 +34,8 @@ public final class DirectGlueScreenSwitch implements GlueScreenSwitch {
         }
 
         /**
-         * Opens the scene: loads what it shows. Called once, before the first {@link #update}.
+         * Opens the scene: loads what it shows. Called each time a switcher switches to the scene or covers a scene with it, before its next
+         * {@link #update}, also while the scene is open: the retained scene that comes back or the current scene switched to again.
          * <p>
          * Enters the screen into the glue.
          *
@@ -71,7 +72,9 @@ public final class DirectGlueScreenSwitch implements GlueScreenSwitch {
         }
 
         /**
-         * Closes the scene: releases what it holds. A scene that was never opened is closed only if the switcher opened it.
+         * Closes the scene: releases what it holds. A switcher closes a scene it opened when the scene is left or the switcher closes, and the
+         * retained scene ({@link SceneSwitcher#setRetainedScene}) only when the switcher closes, also if it never opened it. It closes no other
+         * scene it never opened, such as a requested scene it never switched to or a scene that failed to open.
          * <p>
          * Leaves the screen.
          */
@@ -92,7 +95,8 @@ public final class DirectGlueScreenSwitch implements GlueScreenSwitch {
      */
     private static final class GameScene implements Scene<GlueInterface, UiSurface> {
         /**
-         * Opens the scene: loads what it shows. Called once, before the first {@link #update}.
+         * Opens the scene: loads what it shows. Called each time a switcher switches to the scene or covers a scene with it, before its next
+         * {@link #update}, also while the scene is open: the retained scene that comes back or the current scene switched to again.
          * <p>
          * Does nothing: the game shows no screen.
          *
@@ -125,7 +129,9 @@ public final class DirectGlueScreenSwitch implements GlueScreenSwitch {
         }
 
         /**
-         * Closes the scene: releases what it holds. A scene that was never opened is closed only if the switcher opened it.
+         * Closes the scene: releases what it holds. A switcher closes a scene it opened when the scene is left or the switcher closes, and the
+         * retained scene ({@link SceneSwitcher#setRetainedScene}) only when the switcher closes, also if it never opened it. It closes no other
+         * scene it never opened, such as a requested scene it never switched to or a scene that failed to open.
          * <p>
          * Does nothing.
          */
