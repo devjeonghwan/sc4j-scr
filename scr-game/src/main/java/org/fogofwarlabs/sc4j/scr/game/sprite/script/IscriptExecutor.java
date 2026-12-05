@@ -10,6 +10,7 @@ import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrImageTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.ImageIds;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.SpriteIds;
+import org.fogofwarlabs.sc4j.scr.game.ability.UnitHallucination;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrSimulationPlugins;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameExecutionScope;
 import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMotionUtils;
@@ -22,7 +23,6 @@ import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
-import org.fogofwarlabs.sc4j.scr.game.unit.UnitCreationContext;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitStatusFlags;
 import org.fogofwarlabs.sc4j.scr.game.visibility.LocalVision;
 import org.fogofwarlabs.sc4j.scr.game.visibility.SpriteVisibility;
@@ -1621,10 +1621,10 @@ public final class IscriptExecutor {
      * Creates the image of an iscript image opcode next to the creating image and runs its Init script, then applies the state of the script's unit
      * to it.
      * <p>
-     * A new image with draw function {@code 0} of a hallucination takes the hallucination draw function when the view shows hallucinations as such
-     * ({@code isHallucinationShown}). Then, while the unit is cloaked or requires a detector, a new image that {@code images.dat} does not draw
-     * while cloaked is hidden, and a new image with draw function {@code 0} that is drawn while cloaked takes the cloak draw function and the fade
-     * data of the sprite's primary image when that image uses a cloak draw function.
+     * A new image with draw function {@code 0} of a hallucination takes the hallucination draw function when the local view draws the hallucination
+     * as one ({@link UnitHallucination#isDrawnAsHallucination}). Then, while the unit is cloaked or requires a detector, a new image that
+     * {@code images.dat} does not draw while cloaked is hidden, and a new image with draw function {@code 0} that is drawn while cloaked takes the
+     * cloak draw function and the fade data of the sprite's primary image when that image uses a cloak draw function.
      *
      * @param preview        the bounded invocation; {@code null} fails unless image storage is exhausted
      * @param referenceImage the creating image
@@ -1652,7 +1652,7 @@ public final class IscriptExecutor {
         }
 
         if (image.getModifier() == ORDINARY_IMAGE_MODIFIER && (unit.getStatus() & UnitStatusFlags.HALLUCINATION) != 0 &&
-            this.isHallucinationShown(unit)) {
+            this.game.getUnitHallucination().isDrawnAsHallucination(unit)) {
             image.setFlags(image.getFlags() | SpriteImage.FLAG_REDRAW);
             image.setModifier(SpriteImage.MODIFIER_HALLUCINATION);
             image.setModifierData1(0);
@@ -1688,16 +1688,6 @@ public final class IscriptExecutor {
         }
 
         return image;
-    }
-
-    /**
-     * @param unit the hallucination
-     * @return {@code true} if the view shows the hallucination as such: a replay or observer view, or a hallucination of the local player, {@code false} otherwise
-     */
-    private boolean isHallucinationShown(@NotNull Unit unit) {
-        UnitCreationContext creation = this.game.getUnitSystem().getUnitCreationContext();
-
-        return this.game.getLocalVision().isReplayOrObserver() || (creation != null && unit.getOwnerIndex() == creation.getLocalPlayer());
     }
 
     /**
