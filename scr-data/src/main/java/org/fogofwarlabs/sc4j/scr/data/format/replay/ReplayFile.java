@@ -97,7 +97,7 @@ public final class ReplayFile {
      * The tags of SC:R's own tagged sections, which no mod section takes.
      */
     private static final int @NotNull [] NATIVE_TAGS = {SKIN_TAG, LIMITS_TAG, FIX_FLAGS_TAG, CUSTOM_COLORS_TAG, VERSION_BLOCK_TAG, SPEED_OVERRIDE_TAG,
-                                                         TEAM_SLOT_RACES_TAG};
+                                                        TEAM_SLOT_RACES_TAG};
     /**
      * The number of characters of a section tag.
      */
