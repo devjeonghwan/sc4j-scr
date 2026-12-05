@@ -1943,7 +1943,7 @@ final class ComputerRegions {
 
                 Sprite sprite = unit.requireSprite();
 
-                this.game.getComputerOrders().moveTo(unit, (short) sprite.getX(), (short) sprite.getY());
+                this.game.getUnitPointMovement().moveToPoint(unit, (short) sprite.getX(), (short) sprite.getY());
 
                 return false;
             }
@@ -1956,7 +1956,7 @@ final class ComputerRegions {
             if (ComputerTargets.isNear(unit, PATROL_ARRIVAL_DISTANCE, centerX, centerY)) {
                 this.game.getUnitPointMovement().stopAndFaceDestination(unit);
             } else {
-                this.game.getComputerOrders().moveTo(unit, centerX, centerY);
+                this.game.getUnitPointMovement().moveToPoint(unit, centerX, centerY);
             }
 
             return true;
@@ -1990,9 +1990,9 @@ final class ComputerRegions {
 
             this.patrolUnits[index] = unit;
 
-            this.game.getComputerOrders().moveTo(unit,
-                                                 this.game.getComputerTerrain().getRegions().getCenterX(region),
-                                                 this.game.getComputerTerrain().getRegions().getCenterY(region));
+            this.game.getUnitPointMovement().moveToPoint(unit,
+                                                         this.game.getComputerTerrain().getRegions().getCenterX(region),
+                                                         this.game.getComputerTerrain().getRegions().getCenterY(region));
 
             return true;
         }

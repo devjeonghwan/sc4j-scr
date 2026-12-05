@@ -212,7 +212,7 @@ public final class ComputerDefense {
             }
         }
 
-        Unit attacker = this.resolveAttacker(unit, source);
+        Unit attacker = this.game.getComputerCombat().resolveCarrier(unit, source);
 
         if (attacker == null) {
             return;
@@ -723,26 +723,6 @@ public final class ComputerDefense {
         this.game.getComputerOrders().assignOrder(unit, ScrOrders.MOVE, null, position[0], position[1], limit);
 
         return true;
-    }
-
-    /**
-     * Returns the attacker to react to: an Interceptor resolves to its Carrier when the Carrier is in reach or the unit
-     * can move.
-     */
-    private @Nullable Unit resolveAttacker(@NotNull Unit unit, @Nullable Unit source) {
-        if (source == null) {
-            return null;
-        }
-
-        if (this.game.requireGameData().getBaseType(source) == ScrUnitIds.PROTOSS_INTERCEPTOR && source.getHangarParent() != null) {
-            Unit carrier = source.getHangarParent();
-
-            if (this.game.getUnitTargeting().isInWeaponMovementRange(unit, carrier) || (unit.getStatus() & UnitStatusFlags.CAN_MOVE) != 0) {
-                return carrier;
-            }
-        }
-
-        return source;
     }
 
     /**

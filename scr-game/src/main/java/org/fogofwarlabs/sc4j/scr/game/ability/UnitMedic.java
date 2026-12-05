@@ -238,6 +238,10 @@ public final class UnitMedic {
 
     /**
      * Moves to the target position, diverting to heal units found on the way.
+     * <p>
+     * A move that starts a computer transport pickup ends the update. A heal target found on the way gets the heal order
+     * with the previous order target, the move to the heal target, and then the heal target as the target of the current
+     * order, which is the pickup wait when that move starts a pickup.
      *
      * @param unit             the Medic
      * @param instructionLimit the order budget
@@ -260,8 +264,9 @@ public final class UnitMedic {
             unit.setOrderTargetY(targetSprite.getY());
         }
 
-        if (unit.getMovementDestinationCountdown() == 0) {
-            this.game.getEngineGame().getSystem(MovementSystem.KEY).setDestination(unit, unit.getOrderTargetX(), unit.getOrderTargetY());
+        if (unit.getMovementDestinationCountdown() == 0 &&
+            !this.game.getUnitPositioning().setMovementDestination(unit, (short) unit.getOrderTargetX(), (short) unit.getOrderTargetY())) {
+            return;
         }
 
         if (this.game.getEngineGame().getSystem(MovementSystem.KEY).isAtDestination(unit)) {
@@ -285,8 +290,14 @@ public final class UnitMedic {
         int previousX = unit.getOrderTargetX();
         int previousY = unit.getOrderTargetY();
 
-        this.game.getOrders().issue(unit, ScrOrderIds.MEDIC_HEAL, healTarget, 0, 0, ScrUnitIds.NONE, false, instructionLimit);
+        this.game.getOrders().issue(unit, ScrOrderIds.MEDIC_HEAL, target, previousX, previousY, ScrUnitIds.NONE, false, instructionLimit);
         this.game.getEngineGame().getSystem(MovementSystem.KEY).setTargetUnit(unit, healTarget);
+
+        Sprite healSprite = healTarget.requireSprite();
+
+        unit.setOrderTargetUnit(healTarget);
+        unit.setOrderTargetX(healSprite.getX());
+        unit.setOrderTargetY(healSprite.getY());
 
         if (target != null) {
             Sprite targetSprite = target.requireSprite();

@@ -16,6 +16,7 @@ import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMovementFlags;
 import org.fogofwarlabs.sc4j.scr.game.order.ScrOrderSystem;
 import org.fogofwarlabs.sc4j.scr.game.order.UnitSelection;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
+import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerUpgrades;
 import org.fogofwarlabs.sc4j.scr.game.player.UnitAccounting;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
@@ -1196,6 +1197,8 @@ public final class UnitHangar {
 
     /**
      * Validates or acquires the order target and reports whether the parent may launch a fighter at it from where it stands.
+     * <p>
+     * A target out of reach is followed; a move that starts a computer transport pickup ends the update.
      *
      * @param unit                  the Carrier or Reaver
      * @param acquireRange          the target acquisition range in pixels
@@ -1231,7 +1234,12 @@ public final class UnitHangar {
                 if (this.canAttackFromHere(unit, target, acquireRange, maximumGroundDistance)) {
                     this.game.getEngineGame().getSystem(MovementSystem.KEY).stop(unit);
                 } else {
-                    if (!canMove || (unit.getStatus() & UnitStatusFlags.READY_TO_ATTACK) != 0) {
+                    Player owner = this.game.getPlayerTable().getPlayer(unit.getOwnerIndex());
+
+                    // A computer player's unit that started an automatic attack follows its target even while held or ready to attack.
+                    if ((!canMove || (unit.getStatus() & UnitStatusFlags.READY_TO_ATTACK) != 0) &&
+                        (owner == null || owner.getType() != PlayerTypes.COMPUTER ||
+                         (unit.getStatus() & UnitStatusFlags.AUTOMATIC_ATTACK_STARTED) == 0)) {
                         if (unit.getAutomaticTargetUnit() == target) {
                             unit.setAutomaticTargetUnit(null);
                         }
@@ -1241,9 +1249,9 @@ public final class UnitHangar {
                         return false;
                     }
 
-                    this.game.getEngineGame().getSystem(MovementSystem.KEY).setDestination(unit, targetSprite.getX(), targetSprite.getY());
-                    unit.setDirectionTargetX(targetSprite.getX());
-                    unit.setDirectionTargetY(targetSprite.getY());
+                    if (!this.game.getUnitPointMovement().moveToPoint(unit, targetSprite.getX(), targetSprite.getY())) {
+                        return false;
+                    }
                 }
             }
         }
