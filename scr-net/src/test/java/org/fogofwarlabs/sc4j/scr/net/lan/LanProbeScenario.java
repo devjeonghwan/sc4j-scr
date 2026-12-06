@@ -105,7 +105,7 @@ public final class LanProbeScenario {
     private static final @NotNull String SAY_PREFIX = "say ";
     private static final @NotNull ConcurrentLinkedQueue<String> INPUT = new ConcurrentLinkedQueue<>();
 
-    private static int lastState = LanLobby.STATE_LOBBY;
+    private static int lastState = ScrGameRoom.STATE_LOBBY;
 
     /**
      * Runs the probe.
@@ -360,12 +360,12 @@ public final class LanProbeScenario {
 
         if (state != lastState) {
             System.out.println("STATE " + state +
-                               (state == LanLobby.STATE_GAME ? " game starts, seed 0x" + Integer.toHexString(lobby.getSeed()) : "") +
-                               (state == LanLobby.STATE_COUNTDOWN ? " countdown " + lobby.getCountdown() + " steps" : ""));
+                               (state == ScrGameRoom.STATE_GAME ? " game starts, seed 0x" + Integer.toHexString(lobby.getSeed()) : "") +
+                               (state == ScrGameRoom.STATE_COUNTDOWN ? " countdown " + lobby.getCountdown() + " steps" : ""));
             lastState = state;
         }
 
-        for (LanLobby.Chat chat = lobby.pollChat(); chat != null; chat = lobby.pollChat()) {
+        for (ScrGameRoom.Chat chat = lobby.pollChat(); chat != null; chat = lobby.pollChat()) {
             System.out.println("CHAT player " + chat.getPlayer() + ": " + escapeText(chat.getText()));
         }
 
@@ -411,12 +411,12 @@ public final class LanProbeScenario {
     private static @NotNull String printTable(@NotNull LanLobby lobby, @NotNull String previous) {
         StringBuilder table = new StringBuilder();
 
-        for (int index = 0; index < LanLobby.RECORDS; index++) {
+        for (int index = 0; index < LobbyTable.RECORDS; index++) {
             MeleeGameSetup.PlayerRecord record = lobby.getRecord(index);
             boolean player = index < PlayerTable.PLAYABLE_PLAYER_SLOTS;
 
-            if (record.getPlayerId() >= 0 || record.getType() == LanLobby.TYPE_OPEN) {
-                table.append("  slot ").append(player ? index : "0x" + Integer.toHexString(LanLobby.getSlotId(index)))
+            if (record.getPlayerId() >= 0 || record.getType() == LobbyTable.TYPE_OPEN) {
+                table.append("  slot ").append(player ? index : "0x" + Integer.toHexString(LobbyTable.getSlotId(index)))
                      .append(": player ").append(record.getPlayerId())
                      .append(" name=").append(escapeText(record.getName())).append(" type=").append(record.getType())
                      .append(" race=").append(record.getRace())

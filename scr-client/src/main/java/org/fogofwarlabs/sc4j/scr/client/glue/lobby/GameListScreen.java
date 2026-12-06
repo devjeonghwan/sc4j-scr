@@ -11,8 +11,10 @@ import org.fogofwarlabs.sc4j.scr.game.save.SaveGameKind;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.GameTemplate;
 import org.fogofwarlabs.sc4j.scr.net.discovery.LanDiscovery;
 import org.fogofwarlabs.sc4j.scr.net.discovery.LanGameInformation;
-import org.fogofwarlabs.sc4j.scr.net.lan.LanClient;
-import org.fogofwarlabs.sc4j.scr.net.lan.LanLobby;
+import org.fogofwarlabs.sc4j.scr.net.lan.LocalNetworkProvider;
+import org.fogofwarlabs.sc4j.scr.net.lan.ScrGameRoom;
+import org.fogofwarlabs.sc4j.scr.net.lan.ScrRoomClient;
+import org.fogofwarlabs.sc4j.scr.net.lan.ScrRoomClients;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderSession;
 import org.fogofwarlabs.sc4j.scr.net.proxy.GameProxySocket;
 import org.jetbrains.annotations.NotNull;
@@ -111,15 +113,15 @@ public final class GameListScreen extends GlueScreen {
 
     /**
      * Returns whether a joining client's lobby can be shown: the lobby screen lays its slot rows out for the lobby's groups, so it opens once
-     * the first slot record arrived ({@link LanLobby#STATE_LOBBY}).
+     * the first slot record arrived ({@link ScrGameRoom#STATE_LOBBY}).
      *
      * @param client the joining client
      * @return {@code true} if the client is in a lobby whose first slot record arrived, {@code false} otherwise
      */
-    static boolean isLobbyReady(@NotNull LanClient client) {
-        LanLobby lobby = client.getLobby();
+    static boolean isLobbyReady(@NotNull ScrRoomClient client) {
+        ScrGameRoom lobby = client.getRoom();
 
-        return client.getState() == LanClient.State.LOBBY && lobby != null && lobby.getState() >= LanLobby.STATE_LOBBY;
+        return client.getState() == ScrRoomClient.State.LOBBY && lobby != null && lobby.getState() >= ScrGameRoom.STATE_LOBBY;
     }
 
     /**
@@ -128,7 +130,7 @@ public final class GameListScreen extends GlueScreen {
      * @param glueContext the glue services
      * @param client      the client that joins
      */
-    static void setSaveDirectory(@NotNull GlueContext glueContext, @NotNull LanClient client) {
+    static void setSaveDirectory(@NotNull GlueContext glueContext, @NotNull ScrRoomClient client) {
         client.setSaveDirectory(glueContext.getSaveDirectory(), SaveGameKind.of(glueContext.isExpansion(), true));
     }
 
@@ -139,7 +141,7 @@ public final class GameListScreen extends GlueScreen {
      * @param client      the client whose join failed
      * @return the message
      */
-    static @NotNull String getJoinFailureText(@NotNull GlueContext glueContext, @NotNull LanClient client) {
+    static @NotNull String getJoinFailureText(@NotNull GlueContext glueContext, @NotNull ScrRoomClient client) {
         return client.isSavedGameMissing() ? glueContext.getNetworkText().get("strERROR_NO_SAVE_FILE")
                                            : client.getJoinFailure() == ProviderSession.JoinState.TIMED_OUT
                                              ? glueContext.getGluText().get("bnet_joinGame_error_timeOut")
@@ -245,25 +247,25 @@ public final class GameListScreen extends GlueScreen {
 
         this.templates = GameTemplates.loadOrCreateDefaults(glueContext.getCanvas().getResources(), LOGGER);
 
-        if (glueContext.getLanClient() == null) {
+        if (glueContext.getRoomClient() == null) {
             String playerName = glueContext.getPlayerName();
 
             try {
-                glueContext.setLanClient(LanClient.open(playerName, glueContext.getFolders().getLanMapFolders()));
+                glueContext.setRoomClient(ScrRoomClients.open(playerName, LocalNetworkProvider.open(), glueContext.getFolders().getLanMapFolders()));
             } catch (IOException | IllegalArgumentException exception) {
                 LOGGER.warning("NETWORK UNAVAILABLE: " + exception.getMessage());
                 this.showError(glueContext.getGluText().get("gameNETWORKERROR"));
             }
         }
 
-        LanClient client = glueContext.getLanClient();
+        ScrRoomClient client = glueContext.getRoomClient();
 
         if (client != null) {
             setSaveDirectory(glueContext, client);
         }
 
         // Back from a game or a lobby: the game's session is left (subtype 11) and its network thread stops.
-        if (client != null && client.getState() != LanClient.State.BROWSING) {
+        if (client != null && client.getState() != ScrRoomClient.State.BROWSING) {
             client.leave();
         }
 
@@ -273,13 +275,13 @@ public final class GameListScreen extends GlueScreen {
     /**
      * Called by {@link #update} for screen-specific timers.
      * <p>
-     * Polls the LAN client, follows a pending join and refreshes the discovered games once a second.
+     * Polls the room client, follows a pending join and refreshes the discovered games once a second.
      *
      * @param time the time in milliseconds
      */
     @Override
     protected void onUpdate(long time) {
-        LanClient client = this.getContext().getLanClient();
+        ScrRoomClient client = this.getContext().getRoomClient();
 
         if (client == null) {
             return;
@@ -297,7 +299,7 @@ public final class GameListScreen extends GlueScreen {
         }
     }
 
-    private void refreshGames(@NotNull LanClient client) {
+    private void refreshGames(@NotNull ScrRoomClient client) {
         ListBox rows = this.list;
 
         if (rows == null) {
@@ -390,7 +392,7 @@ public final class GameListScreen extends GlueScreen {
     /**
      * Called when a control is activated by a click, its hotkey, Esc or Enter.
      * <p>
-     * Ok joins the selected game, Cancel closes the LAN client and returns to the connection choice, Create opens the game creation.
+     * Ok joins the selected game, Cancel closes the room client and returns to the connection choice, Create opens the game creation.
      *
      * @param control the control id
      */
@@ -400,7 +402,7 @@ public final class GameListScreen extends GlueScreen {
 
         switch (control) {
             case OK -> {
-                LanClient client = glueContext.getLanClient();
+                ScrRoomClient client = glueContext.getRoomClient();
                 LanDiscovery.Game game = this.getSelectedGame();
 
                 if (client == null || game == null || this.joining) {
@@ -417,7 +419,7 @@ public final class GameListScreen extends GlueScreen {
                 }
             }
             case CANCEL -> {
-                glueContext.setLanClient(null);
+                glueContext.setRoomClient(null);
                 this.leave(() -> glueContext.getNavigator().show(GlueNavigator.Destination.CONNECTION));
             }
             case CREATE -> this.leave(() -> glueContext.getNavigator().show(GlueNavigator.Destination.CREATE_GAME));
@@ -426,13 +428,13 @@ public final class GameListScreen extends GlueScreen {
         }
     }
 
-    private void followJoin(@NotNull LanClient client) {
+    private void followJoin(@NotNull ScrRoomClient client) {
         GlueContext glueContext = this.getContext();
 
         // The join stays pending while the screen slides away, so that no second join starts.
         if (isLobbyReady(client)) {
             this.leave(() -> glueContext.getNavigator().show(GlueNavigator.Destination.GAME_LOBBY));
-        } else if (client.getState() == LanClient.State.FAILED) {
+        } else if (client.getState() == ScrRoomClient.State.FAILED) {
             this.joining = false;
             this.showGame(this.getSelectedGame());
             this.showError(getJoinFailureText(glueContext, client));

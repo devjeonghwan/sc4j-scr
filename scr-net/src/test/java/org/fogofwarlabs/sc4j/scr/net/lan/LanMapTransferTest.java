@@ -160,30 +160,30 @@ final class LanMapTransferTest {
      * @return the created {@link LanLobby.Setup} instance
      */
     static @NotNull LanLobby.Setup createOpenLobbySetup(int players, @NotNull String mapName, int mapSize, int mapChecksum) {
-        MeleeGameSetup.PlayerRecord[] records = new MeleeGameSetup.PlayerRecord[LanLobby.RECORDS];
-        byte[] types = new byte[LanLobby.RECORDS];
-        byte[] lobbyData = new byte[LanLobby.LOBBY_DATA_SIZE];
+        MeleeGameSetup.PlayerRecord[] records = new MeleeGameSetup.PlayerRecord[LobbyTable.RECORDS];
+        byte[] types = new byte[LobbyTable.RECORDS];
+        byte[] lobbyData = new byte[LobbyTable.LOBBY_DATA_SIZE];
 
         for (int slot = 0; slot < PlayerTable.PLAYABLE_PLAYER_SLOTS; slot++) {
             boolean open = slot < players;
 
-            types[slot]   = (byte) (open ? LanLobby.TYPE_OPEN : PlayerTypes.NONE);
+            types[slot]   = (byte) (open ? LobbyTable.TYPE_OPEN : PlayerTypes.NONE);
             records[slot] = slot == 0 ? new MeleeGameSetup.PlayerRecord(HOST_PLAYER, PlayerTypes.HUMAN, 0, 0, "host")
-                                      : new MeleeGameSetup.PlayerRecord(NO_PLAYER, open ? LanLobby.TYPE_OPEN : PlayerTypes.NONE, 0, 0, "");
+                                      : new MeleeGameSetup.PlayerRecord(NO_PLAYER, open ? LobbyTable.TYPE_OPEN : PlayerTypes.NONE, 0, 0, "");
         }
 
-        for (int slot = PlayerTable.PLAYABLE_PLAYER_SLOTS; slot < LanLobby.RECORDS; slot++) {
+        for (int slot = PlayerTable.PLAYABLE_PLAYER_SLOTS; slot < LobbyTable.RECORDS; slot++) {
             records[slot] = new MeleeGameSetup.PlayerRecord(NO_PLAYER, PlayerTypes.CLOSED, 0, 0, "");
         }
 
-        for (int index = LanLobby.LOBBY_DATA_COLORS; index < LanLobby.LOBBY_DATA_COLORS + PlayerTable.PLAYABLE_PLAYER_SLOTS; index++) {
-            lobbyData[index] = (byte) LanLobby.COLOR_DEFAULT;
+        for (int index = LobbyTable.LOBBY_DATA_COLORS; index < LobbyTable.LOBBY_DATA_COLORS + PlayerTable.PLAYABLE_PLAYER_SLOTS; index++) {
+            lobbyData[index] = (byte) LobbyTable.COLOR_DEFAULT;
         }
 
         return new LanLobby.Setup(TILESET,
                                   MAP_SIZE, MAP_SIZE,
-                                  types, new byte[LanLobby.RECORDS], types.clone(),
-                                  new byte[LanLobby.RECORDS], new byte[FORCE_FLAGS_SIZE],
+                                  types, new byte[LobbyTable.RECORDS], types.clone(),
+                                  new byte[LobbyTable.RECORDS], new byte[FORCE_FLAGS_SIZE],
                                   lobbyData,
                                   records,
                                   mapName, mapSize, mapChecksum);

@@ -3,9 +3,10 @@ package org.fogofwarlabs.sc4j.scr.client.glue.lobby;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
-import org.fogofwarlabs.sc4j.scr.net.lan.LanClient;
 import org.fogofwarlabs.sc4j.scr.net.lan.LanGameOptions;
-import org.fogofwarlabs.sc4j.scr.net.lan.LanLobby;
+import org.fogofwarlabs.sc4j.scr.net.lan.LobbyTable;
+import org.fogofwarlabs.sc4j.scr.net.lan.ScrGameRoom;
+import org.fogofwarlabs.sc4j.scr.net.lan.ScrRoomClient;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -61,12 +62,12 @@ public final class LanLaunch {
      * Hosts the launched map as a game of the launch on {@link #PORT}, named after the client's player, as the create game screen hosts a
      * chosen map: a map that cannot be read or has no start slots is refused before the game is created.
      *
-     * @param client           the LAN client that hosts the game
+     * @param client           the room client that hosts the game
      * @param mapCompatibility whether the map is read with the relaxed {@code 1.16}-era map rules
      * @return the message key of the create game screen's error ({@link CreateGameScreen#INVALID_MAP_KEY} for the map,
      *         {@link CreateGameScreen#CREATE_ERROR_KEY} if the game cannot be created), or {@code null} if the game is hosted
      */
-    @Nullable String host(@NotNull LanClient client, boolean mapCompatibility) {
+    @Nullable String host(@NotNull ScrRoomClient client, boolean mapCompatibility) {
         MapInformation information;
 
         try {
@@ -82,7 +83,7 @@ public final class LanLaunch {
         }
 
         try {
-            LanClient.HostedMap hostedMap = LanClient.HostedMap.read(this.map, information.getMap(), information.getName());
+            ScrRoomClient.HostedMap hostedMap = ScrRoomClient.HostedMap.read(this.map, information.getMap(), information.getName());
 
             client.host(client.getPlayerName(), hostedMap, this.getOptions(), this.speed, PORT);
         } catch (IOException | RuntimeException exception) {
@@ -103,11 +104,11 @@ public final class LanLaunch {
      * @param localSlot the record index of the local player
      * @return {@code true} if the lobby holds the whole setup, {@code false} if a request was asked
      */
-    boolean prepare(@NotNull LanLobby lobby, int localSlot) {
+    boolean prepare(@NotNull ScrGameRoom lobby, int localSlot) {
         boolean selectable = !this.usingMapSettings || lobby.isRaceSelectable(localSlot);
 
         if (selectable && lobby.getRecord(localSlot).getRace() != this.race) {
-            lobby.changeRace(this.race);
+            lobby.changeRace(localSlot, this.race);
 
             return false;
         }
@@ -125,8 +126,8 @@ public final class LanLaunch {
 
             MeleeGameSetup.PlayerRecord record = lobby.getRecord(slot);
 
-            if (record.getType() == LanLobby.TYPE_OPEN) {
-                lobby.setSlotState(slot, LanLobby.SLOT_COMPUTER);
+            if (record.getType() == LobbyTable.TYPE_OPEN) {
+                lobby.setSlotState(slot, LobbyTable.SLOT_COMPUTER);
 
                 return false;
             }

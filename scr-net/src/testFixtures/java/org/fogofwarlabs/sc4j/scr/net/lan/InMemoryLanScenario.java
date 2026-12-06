@@ -190,7 +190,7 @@ final class InMemoryLanScenario {
         for (int index = 0; index < this.lobbies.length; index++) {
             LanLobby lobby = this.lobbies[index];
 
-            if (lobby != null && !this.silent[index] && lobby.getState() != LanLobby.STATE_GAME) {
+            if (lobby != null && !this.silent[index] && lobby.getState() != ScrGameRoom.STATE_GAME) {
                 lobby.update();
             }
         }

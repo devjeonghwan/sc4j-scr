@@ -147,7 +147,7 @@ final class LanGameAdvertisementTest {
                                       LanTestResources.createCapturedHostBlock());
 
         advertisement.update(session);
-        changeSlot(clock, session, lobby, LanLobby.SLOT_COMPUTER, EITHER_PREFER_COMPUTER_TYPE);
+        changeSlot(clock, session, lobby, LobbyTable.SLOT_COMPUTER, EITHER_PREFER_COMPUTER_TYPE);
 
         // The computer slot counts as a player.
         Assertions.assertTrue(advertisement.update(session));
@@ -159,7 +159,7 @@ final class LanGameAdvertisementTest {
         Assertions.assertEquals(MAXIMUM_PLAYERS, computer.getPlayersMaximum());
         Assertions.assertEquals(0, computer.getClosedSlots());
 
-        changeSlot(clock, session, lobby, LanLobby.SLOT_CLOSED, CLOSED_TYPE);
+        changeSlot(clock, session, lobby, LobbyTable.SLOT_CLOSED, CLOSED_TYPE);
 
         Assertions.assertTrue(advertisement.update(session));
 

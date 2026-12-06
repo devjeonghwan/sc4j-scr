@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.scr.client.GameCommunityChat;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.GameTemplate;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
 import org.fogofwarlabs.sc4j.scr.net.lan.LanClient;
+import org.fogofwarlabs.sc4j.scr.net.lan.ScrRoomClient;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -34,7 +35,7 @@ public final class GlueGameRequest {
          */
         USE_MAP_SETTINGS,
         /**
-         * A LAN game whose lobby counted down ({@link GlueGameRequest#getLanClient()}).
+         * A network game whose room counted down ({@link GlueGameRequest#getRoomClient()}).
          */
         NETWORK,
         /**
@@ -115,12 +116,12 @@ public final class GlueGameRequest {
     }
 
     /**
-     * Creates a {@link GlueGameRequest} instance for a LAN game whose lobby reached the game start.
+     * Creates a {@link GlueGameRequest} instance for a network game whose room reached the game start.
      *
      * @param map               the local copy of the lobby's map
      * @param playerName        the local player's name
      * @param expansion         whether Brood War was chosen
-     * @param lanClient         the LAN client with the lobby and the session
+     * @param roomClient        the room client with the room and the session
      * @param communityChat     the Beacon.Link community part of the game, or {@code null} for a game without the channel chat
      * @param speed             the game speed, {@code 0..6}
      * @param returnDestination the screen to continue at after the game: the multiplayer screens' home
@@ -129,13 +130,13 @@ public final class GlueGameRequest {
     public static @NotNull GlueGameRequest createNetwork(@NotNull Path map,
                                                          @NotNull String playerName,
                                                          boolean expansion,
-                                                         @NotNull LanClient lanClient,
+                                                         @NotNull ScrRoomClient roomClient,
                                                          @Nullable GameCommunityChat communityChat,
                                                          int speed,
                                                          GlueNavigator.@NotNull Destination returnDestination) {
         GlueGameRequest request = new GlueGameRequest(Kind.NETWORK, map, playerName, expansion, 0, null, 0, new int[0]);
 
-        request.lanClient     = lanClient;
+        request.roomClient    = roomClient;
         request.communityChat = communityChat;
         request.speed         = speed;
 
@@ -173,7 +174,7 @@ public final class GlueGameRequest {
     private final int race;
     private final int @NotNull [] computerRaces;
 
-    private @Nullable LanClient lanClient;
+    private @Nullable ScrRoomClient roomClient;
     private @Nullable GameCommunityChat communityChat;
     private int speed;
 
@@ -199,7 +200,7 @@ public final class GlueGameRequest {
         this.race          = race;
         this.computerRaces = computerRaces.clone();
 
-        this.lanClient     = null;
+        this.roomClient    = null;
         this.communityChat = null;
         this.speed         = 0;
 
@@ -263,10 +264,17 @@ public final class GlueGameRequest {
     }
 
     /**
-     * @return the LAN client of a {@link Kind#NETWORK} game, or {@code null} for another kind
+     * @return the room client of a {@link Kind#NETWORK} game, or {@code null} for another kind
+     */
+    public @Nullable ScrRoomClient getRoomClient() {
+        return this.roomClient;
+    }
+
+    /**
+     * @return the room client of a {@link Kind#NETWORK} game when it is a {@link LanClient}, or {@code null} otherwise
      */
     public @Nullable LanClient getLanClient() {
-        return this.lanClient;
+        return this.roomClient instanceof LanClient lanClient ? lanClient : null;
     }
 
     /**

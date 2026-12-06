@@ -262,7 +262,7 @@ final class LanGameCaptureTest {
 
                 session.update();
 
-                if (lobby.getState() != LanLobby.STATE_GAME) {
+                if (lobby.getState() != ScrGameRoom.STATE_GAME) {
                     int nextLobbyTurn = session.getSelf().getChannel(ProviderPacket.TURN).getNextOutgoingSequence();
 
                     if (!raceRequested && nextLobbyTurn == HOST_RACE_TURN) {
@@ -272,7 +272,7 @@ final class LanGameCaptureTest {
                     }
 
                     // Start once at the recorded outgoing-turn boundary.
-                    if (!started && lobby.getState() == LanLobby.STATE_LOBBY && nextLobbyTurn == HOST_START_TURN) {
+                    if (!started && lobby.getState() == ScrGameRoom.STATE_LOBBY && nextLobbyTurn == HOST_START_TURN) {
                         Assertions.assertTrue(lobby.startGame());
 
                         started = true;

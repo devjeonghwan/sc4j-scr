@@ -209,7 +209,7 @@ public final class LanTurnTransport implements LockstepTransport, WaitingTranspo
         this.countdown     = new WaitCountdown(WAIT_COUNTDOWN_SECONDS, WAIT_STEP_MILLISECONDS,
                                                WAIT_RESUME_MILLISECONDS, WAIT_RESUME_REDUCTION_SECONDS);
         this.waitingPeers  = new WaitingPeers(WAIT_DELAY_MILLISECONDS, WAIT_DELAY_MILLISECONDS + WAIT_COUNTDOWN_SECONDS * WAIT_STEP_MILLISECONDS);
-        this.waitStatuses  = new int[LanLobby.RECORDS];
+        this.waitStatuses  = new int[LobbyTable.RECORDS];
         this.waitRule      = new NativeWaitRule();
         this.countdownHeld = false;
 
@@ -379,7 +379,7 @@ public final class LanTurnTransport implements LockstepTransport, WaitingTranspo
 
             this.processSessionEvents();
 
-            ProviderSession.TurnBatch batch = this.session.receiveTurns(0, LanLobby.RECORDS, PlayerTable.OBSERVER_SLOTS);
+            ProviderSession.TurnBatch batch = this.session.receiveTurns(0, LobbyTable.RECORDS, PlayerTable.OBSERVER_SLOTS);
 
             // The departures the receive applied (events dispatched before the barrier) take effect in this turn.
             this.processSessionEvents();
@@ -427,11 +427,11 @@ public final class LanTurnTransport implements LockstepTransport, WaitingTranspo
 
                 this.waitsInSecond++;
 
-                for (int slot = 0; slot < LanLobby.RECORDS; slot++) {
+                for (int slot = 0; slot < LobbyTable.RECORDS; slot++) {
                     int status = batch.getStatus(slot);
 
                     if ((status & ProviderSession.TURN_PRESENT) != 0 && (status & ProviderSession.TURN_READY) == 0) {
-                        int id = LanLobby.getSlotId(slot);
+                        int id = LobbyTable.getSlotId(slot);
 
                         awaited.add(NetworkPeerUtils.getPeer(id));
                         this.lateTurns.recordMissing(id, turn);
@@ -625,11 +625,11 @@ public final class LanTurnTransport implements LockstepTransport, WaitingTranspo
             return;
         }
 
-        for (int slot = 0; slot < LanLobby.RECORDS; slot++) {
+        for (int slot = 0; slot < LobbyTable.RECORDS; slot++) {
             int status = statuses[slot];
 
             if ((status & ProviderSession.TURN_PRESENT) != 0 && (status & ProviderSession.TURN_RESPONSIVE) == 0) {
-                int player = LanLobby.getSlotId(slot);
+                int player = LobbyTable.getSlotId(slot);
                 boolean dropped = this.session.dropPlayer(player, LanLobby.DROP_REASON);
 
                 LOGGER.info(String.format("LAN GAME DROP PLAYER: player %d, %s", player, dropped ? "dropped" : "not dropped"));
@@ -691,8 +691,8 @@ public final class LanTurnTransport implements LockstepTransport, WaitingTranspo
         List<LockstepPeer> awaited = this.waitingPeers.getAwaitedPeers();
         int waiting = 0;
 
-        for (int slot = 0; slot < LanLobby.RECORDS; slot++) {
-            if (awaited.contains(NetworkPeerUtils.getPeer(LanLobby.getSlotId(slot)))) {
+        for (int slot = 0; slot < LobbyTable.RECORDS; slot++) {
+            if (awaited.contains(NetworkPeerUtils.getPeer(LobbyTable.getSlotId(slot)))) {
                 waiting |= 1 << slot;
             }
         }

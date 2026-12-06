@@ -83,7 +83,7 @@ final class LanClientLiveTest {
              LanClient joiner = LanClient.open("joinplayer", MapFolders.of(List.of(joinerMaps), LanMapTransfer.DOWNLOAD_FOLDER))) {
             host.setTurnRate(HOST_TURN_RATE);
 
-            int hostPort = LanTestPortUtils.bindFreePort(port -> host.host(GAME_NAME, LanClient.HostedMap.read(mapPath, map, "Bottleneck"),
+            int hostPort = LanTestPortUtils.bindFreePort(port -> host.host(GAME_NAME, ScrRoomClient.HostedMap.read(mapPath, map, "Bottleneck"),
                                                                            LanGameOptions.TOP_VS_BOTTOM_1, GameSpeed.FASTEST, port));
             long deadline = System.currentTimeMillis() + LIMIT_MILLISECONDS;
             LanDiscovery.Game listed = null;
@@ -109,13 +109,13 @@ final class LanClientLiveTest {
 
             LanTestPortUtils.bindFreePort(port -> joiner.join(hostedGame, port));
 
-            while (joiner.getState() == LanClient.State.JOINING && System.currentTimeMillis() < deadline) {
+            while (joiner.getState() == ScrRoomClient.State.JOINING && System.currentTimeMillis() < deadline) {
                 host.update();
                 joiner.update();
                 Thread.sleep(LOBBY_POLL_MILLISECONDS);
             }
 
-            Assertions.assertEquals(LanClient.State.LOBBY, joiner.getState());
+            Assertions.assertEquals(ScrRoomClient.State.LOBBY, joiner.getState());
 
             LanLobby hostLobby = host.getLobby();
             LanLobby joinerLobby = joiner.getLobby();
@@ -207,14 +207,14 @@ final class LanClientLiveTest {
         try (LanClient host = LanClient.open("hostplayer", NO_MAP_FOLDERS)) {
             ChkFile eud = ChkFile.parseTolerant(MpqArchive.open(eudPath).readFile(SCENARIO));
 
-            LanTestPortUtils.bindFreePort(port -> host.host("s4jeudgame", LanClient.HostedMap.read(eudPath, eud, "eud_com"),
+            LanTestPortUtils.bindFreePort(port -> host.host("s4jeudgame", ScrRoomClient.HostedMap.read(eudPath, eud, "eud_com"),
                                                             LanGameOptions.USE_MAP_SETTINGS, GameSpeed.FASTEST, port));
 
             Assertions.assertEquals(ORIGINAL_LIMITS_FLAG | EUD_MAP_FLAG, host.getGameFlags());
 
             ChkFile melee = ChkFile.parseTolerant(MpqArchive.open(meleePath).readFile(SCENARIO));
 
-            LanTestPortUtils.bindFreePort(port -> host.host("s4jmeleegame", LanClient.HostedMap.read(meleePath, melee, "Bottleneck"),
+            LanTestPortUtils.bindFreePort(port -> host.host("s4jmeleegame", ScrRoomClient.HostedMap.read(meleePath, melee, "Bottleneck"),
                                                             LanGameOptions.MELEE, GameSpeed.FASTEST, port));
 
             Assertions.assertEquals(0, host.getGameFlags());
@@ -232,9 +232,9 @@ final class LanClientLiveTest {
         ChkFile map = ChkFile.parseTolerant(MpqArchive.open(mapPath).readFile(SCENARIO));
 
         try (LanClient host = LanClient.open("hostplayer", NO_MAP_FOLDERS)) {
-            host.setTurnRate(LanClient.DYNAMIC_TURN_RATE);
+            host.setTurnRate(ScrRoomClient.DYNAMIC_TURN_RATE);
 
-            LanTestPortUtils.bindFreePort(port -> host.host(GAME_NAME, LanClient.HostedMap.read(mapPath, map, "Bottleneck"),
+            LanTestPortUtils.bindFreePort(port -> host.host(GAME_NAME, ScrRoomClient.HostedMap.read(mapPath, map, "Bottleneck"),
                                                             LanGameOptions.MELEE, GameSpeed.FASTEST, port));
 
             LanGameInformation hosted = host.getGameInformation();
@@ -243,7 +243,7 @@ final class LanClientLiveTest {
             Assertions.assertNotNull(hosted);
             Assertions.assertNotNull(lobby);
             Assertions.assertEquals(DYNAMIC_TURN_RATE_FLAG, host.getGameFlags());
-            Assertions.assertEquals(LiveGame.DYNAMIC_TURN_RATE_FLAG, LanClient.DYNAMIC_TURN_RATE_FLAG);
+            Assertions.assertEquals(LiveGame.DYNAMIC_TURN_RATE_FLAG, ScrRoomClient.DYNAMIC_TURN_RATE_FLAG);
             Assertions.assertEquals(ProviderSession.DEFAULT_TURNS_PER_SECOND, hosted.getNetworkTurnRate());
             Assertions.assertEquals(ProviderSession.DEFAULT_TURNS_PER_SECOND, lobby.getTurnRate());
 
@@ -262,13 +262,13 @@ final class LanClientLiveTest {
         ChkFile map = ChkFile.parseTolerant(MpqArchive.open(mapPath).readFile(SCENARIO));
 
         try (LanClient host = LanClient.open("hostplayer", NO_MAP_FOLDERS)) {
-            LanTestPortUtils.bindFreePort(port -> host.host(GAME_NAME, LanClient.HostedMap.read(mapPath, map, "Bottleneck"),
+            LanTestPortUtils.bindFreePort(port -> host.host(GAME_NAME, ScrRoomClient.HostedMap.read(mapPath, map, "Bottleneck"),
                                                             LanGameOptions.MELEE, GameSpeed.FASTEST, port));
 
             LanLobby lobby = host.getLobby();
 
             Assertions.assertNotNull(lobby);
-            Assertions.assertTrue(lobby.setSlotState(JOINER_PLAYER, LanLobby.SLOT_CLOSED));
+            Assertions.assertTrue(lobby.setSlotState(JOINER_PLAYER, LobbyTable.SLOT_CLOSED));
 
             long deadline = System.currentTimeMillis() + LIMIT_MILLISECONDS;
 

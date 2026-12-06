@@ -20,7 +20,8 @@ import org.fogofwarlabs.sc4j.scr.client.ui.text.GluText;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlKinds;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlType;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogControlUtils;
-import org.fogofwarlabs.sc4j.scr.net.lan.LanClient;
+import org.fogofwarlabs.sc4j.scr.net.lan.ScrRoomClient;
+import org.fogofwarlabs.sc4j.scr.net.lan.ScrRoomClients;
 import org.fogofwarlabs.sc4j.scr.render.ui.TrueTypeText;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -372,11 +373,11 @@ public final class ChannelChatScreen extends GlueScreen {
         this.showTab(this.friendsShown);
         glueContext.setBeaconLinkSelected(true);
 
-        if (glueContext.getLanClient() == null) {
+        if (glueContext.getRoomClient() == null) {
             try {
                 MapFolders mapFolders = glueContext.getFolders().getLanMapFolders();
 
-                glueContext.setLanClient(LanClient.open(glueContext.getPlayerName(), glueContext.getBeaconLink().open(), mapFolders));
+                glueContext.setRoomClient(ScrRoomClients.open(glueContext.getPlayerName(), glueContext.getBeaconLink().open(), mapFolders));
             } catch (IOException | IllegalArgumentException exception) {
                 LOGGER.warning("BEACON.LINK UNAVAILABLE: " + exception.getMessage());
                 this.fail(text.get(NETWORK_ERROR_KEY));
@@ -385,10 +386,10 @@ public final class ChannelChatScreen extends GlueScreen {
             }
         }
 
-        LanClient client = glueContext.getLanClient();
+        ScrRoomClient client = glueContext.getRoomClient();
 
         // Back from a game list join, a lobby or a game: the game's session is left (subtype 11) and its network thread stops.
-        if (client != null && client.getState() != LanClient.State.BROWSING) {
+        if (client != null && client.getState() != ScrRoomClient.State.BROWSING) {
             client.leave();
         }
 
@@ -403,7 +404,7 @@ public final class ChannelChatScreen extends GlueScreen {
      * @return the Beacon.Link session of the multiplayer screens' network, or {@code null} without one
      */
     private @Nullable BeaconLinkSession getSession() {
-        LanClient client = this.getContext().getLanClient();
+        ScrRoomClient client = this.getContext().getRoomClient();
 
         return client == null ? null : client.getNetwork().getBeaconLinkSession();
     }
@@ -420,7 +421,7 @@ public final class ChannelChatScreen extends GlueScreen {
 
         this.failed = true;
         this.showError(message, () -> {
-            glueContext.setLanClient(null);
+            glueContext.setRoomClient(null);
             this.leave(() -> glueContext.getNavigator().show(GlueNavigator.Destination.CONNECTION));
         });
     }
@@ -445,7 +446,7 @@ public final class ChannelChatScreen extends GlueScreen {
      */
     @Override
     protected void onUpdate(long time) {
-        LanClient client = this.getContext().getLanClient();
+        ScrRoomClient client = this.getContext().getRoomClient();
 
         if (client == null) {
             return;
@@ -563,7 +564,7 @@ public final class ChannelChatScreen extends GlueScreen {
                 }
             }
             case LEAVE -> {
-                glueContext.setLanClient(null);
+                glueContext.setRoomClient(null);
                 this.leave(() -> glueContext.getNavigator().show(GlueNavigator.Destination.CONNECTION));
             }
             default -> {

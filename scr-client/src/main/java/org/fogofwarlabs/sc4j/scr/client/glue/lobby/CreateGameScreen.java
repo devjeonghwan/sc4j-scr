@@ -18,9 +18,9 @@ import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.save.SaveGameKind;
 import org.fogofwarlabs.sc4j.scr.game.save.ScrSaveFormat;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.GameTemplate;
-import org.fogofwarlabs.sc4j.scr.net.lan.LanClient;
 import org.fogofwarlabs.sc4j.scr.net.lan.LanGameOptions;
 import org.fogofwarlabs.sc4j.scr.net.lan.LanSavedGame;
+import org.fogofwarlabs.sc4j.scr.net.lan.ScrRoomClient;
 import org.fogofwarlabs.sc4j.scr.net.proxy.GameProxySocket;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -52,7 +52,7 @@ public final class CreateGameScreen extends FileBrowserScreen {
     /**
      * The created game's flag for original unit limits.
      */
-    public static final int ORIGINAL_LIMITS_FLAG = LanClient.ORIGINAL_LIMITS_FLAG;
+    public static final int ORIGINAL_LIMITS_FLAG = ScrRoomClient.ORIGINAL_LIMITS_FLAG;
 
     /**
      * The message key for a template unsupported by the selected map.
@@ -646,7 +646,7 @@ public final class CreateGameScreen extends FileBrowserScreen {
         Slider rates = this.addSlider(TURN_RATE);
         int rememberedRate = settings.getCreateGameValue(ScrOptions.CREATE_GAME_TURN_RATE);
 
-        rates.setRange(0, LanClient.TURN_RATES.length);
+        rates.setRange(0, ScrRoomClient.TURN_RATES.length);
         rates.setValue(findTurnRateStep(rememberedRate));
         this.turnRate = rates;
 
@@ -742,7 +742,7 @@ public final class CreateGameScreen extends FileBrowserScreen {
      */
     private @NotNull String getDefaultGameName() {
         GlueContext glueContext = this.getContext();
-        LanClient client = glueContext.getLanClient();
+        ScrRoomClient client = glueContext.getRoomClient();
         String playerName = client == null ? glueContext.getPlayerName() : client.getPlayerName();
 
         return OwnText.GAME_NAME_DEFAULT.format(glueContext.getLocale(), playerName);
@@ -751,7 +751,7 @@ public final class CreateGameScreen extends FileBrowserScreen {
     /**
      * @return the name of the hosted game: the typed name over Beacon.Link (the default name when it is blank), the player's name on the local network
      */
-    private @NotNull String getGameName(@NotNull LanClient client) {
+    private @NotNull String getGameName(@NotNull ScrRoomClient client) {
         EditControl input = this.gameName;
 
         if (input == null) {
@@ -764,15 +764,15 @@ public final class CreateGameScreen extends FileBrowserScreen {
     }
 
     /**
-     * Finds the turn rate slider's step of a turn rate: step {@code 0} is the dynamic turn rate ({@link LanClient#DYNAMIC_TURN_RATE}), the
-     * next steps are {@link LanClient#TURN_RATES} in order.
+     * Finds the turn rate slider's step of a turn rate: step {@code 0} is the dynamic turn rate ({@link ScrRoomClient#DYNAMIC_TURN_RATE}), the
+     * next steps are {@link ScrRoomClient#TURN_RATES} in order.
      *
-     * @param turnRate turns per second, {@link LanClient#DYNAMIC_TURN_RATE} or {@link GlueSettings#NONE}
+     * @param turnRate turns per second, {@link ScrRoomClient#DYNAMIC_TURN_RATE} or {@link GlueSettings#NONE}
      * @return the step of the turn rate, step {@code 0} for a turn rate the slider does not offer
      */
     private static int findTurnRateStep(int turnRate) {
-        for (int index = 0; index < LanClient.TURN_RATES.length; index++) {
-            if (LanClient.TURN_RATES[index] == turnRate) {
+        for (int index = 0; index < ScrRoomClient.TURN_RATES.length; index++) {
+            if (ScrRoomClient.TURN_RATES[index] == turnRate) {
                 return index + 1;
             }
         }
@@ -781,18 +781,18 @@ public final class CreateGameScreen extends FileBrowserScreen {
     }
 
     /**
-     * @return the turn rate the turn rate slider chooses ({@link LanClient#DYNAMIC_TURN_RATE} at its first step), the dynamic turn rate before the screen opened
+     * @return the turn rate the turn rate slider chooses ({@link ScrRoomClient#DYNAMIC_TURN_RATE} at its first step), the dynamic turn rate before the screen opened
      */
     private int getTurnRate() {
         Slider rates = this.turnRate;
 
         if (rates == null) {
-            return LanClient.DYNAMIC_TURN_RATE;
+            return ScrRoomClient.DYNAMIC_TURN_RATE;
         }
 
-        int step = Math.clamp(rates.getValue(), 0, LanClient.TURN_RATES.length);
+        int step = Math.clamp(rates.getValue(), 0, ScrRoomClient.TURN_RATES.length);
 
-        return step == 0 ? LanClient.DYNAMIC_TURN_RATE : LanClient.TURN_RATES[step - 1];
+        return step == 0 ? ScrRoomClient.DYNAMIC_TURN_RATE : ScrRoomClient.TURN_RATES[step - 1];
     }
 
     /**
@@ -801,7 +801,7 @@ public final class CreateGameScreen extends FileBrowserScreen {
     private @NotNull String getTurnRateName() {
         int rate = this.getTurnRate();
 
-        return rate == LanClient.DYNAMIC_TURN_RATE ? this.getContext().getGluText().get(DYNAMIC_TURN_RATE_KEY) : String.valueOf(rate);
+        return rate == ScrRoomClient.DYNAMIC_TURN_RATE ? this.getContext().getGluText().get(DYNAMIC_TURN_RATE_KEY) : String.valueOf(rate);
     }
 
     /**
@@ -1081,7 +1081,7 @@ public final class CreateGameScreen extends FileBrowserScreen {
      */
     @Override
     protected void onUpdate(long time) {
-        LanClient client = this.getContext().getLanClient();
+        ScrRoomClient client = this.getContext().getRoomClient();
 
         if (this.chat != null && client != null) {
             client.update();
@@ -1320,7 +1320,7 @@ public final class CreateGameScreen extends FileBrowserScreen {
             return;
         }
 
-        LanClient client = glueContext.getLanClient();
+        ScrRoomClient client = glueContext.getRoomClient();
 
         if (client == null) {
             this.showError(glueContext.getGluText().get(NETWORK_ERROR_KEY));
@@ -1333,7 +1333,7 @@ public final class CreateGameScreen extends FileBrowserScreen {
             client.setTurnRate(this.getTurnRate());
             client.getNetwork().setPassword(this.getPassword());
 
-            LanClient.HostedMap hostedMap = LanClient.HostedMap.read(file, map.getMap(), map.getName());
+            ScrRoomClient.HostedMap hostedMap = ScrRoomClient.HostedMap.read(file, map.getMap(), map.getName());
             GameTemplates.Template selectedTemplate = this.getSelectedTemplate();
 
             client.host(this.getGameName(client), hostedMap, selectedTemplate == null ? LanGameOptions.MELEE : selectedTemplate.getOptions(),
@@ -1359,7 +1359,7 @@ public final class CreateGameScreen extends FileBrowserScreen {
      */
     private void hostSavedGame(@NotNull Path file) {
         GlueContext glueContext = this.getContext();
-        LanClient client = glueContext.getLanClient();
+        ScrRoomClient client = glueContext.getRoomClient();
 
         if (client == null) {
             this.showError(glueContext.getGluText().get(NETWORK_ERROR_KEY));

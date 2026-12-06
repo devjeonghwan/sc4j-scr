@@ -314,7 +314,7 @@ final class LanLobbyTest {
             }
 
             // Start at the recorded outgoing-turn boundary.
-            if (lobby.getState() == LanLobby.STATE_LOBBY &&
+            if (lobby.getState() == ScrGameRoom.STATE_LOBBY &&
                 session.getSelf().getChannel(ProviderPacket.TURN).getNextOutgoingSequence() == HOST_START_TURN) {
                 Assertions.assertTrue(lobby.startGame());
             }
@@ -381,7 +381,7 @@ final class LanLobbyTest {
 
         // The captured lobby's observer records are closed: the observer limit becomes 0, as the captured statistics carry.
         Assertions.assertEquals(GAME_STATISTICS, session.getGameStatistics());
-        Assertions.assertTrue(lobby.setSlotState(JOINER_SLOT, LanLobby.SLOT_CLOSED));
+        Assertions.assertTrue(lobby.setSlotState(JOINER_SLOT, LobbyTable.SLOT_CLOSED));
 
         for (int time = 0; time < SLOT_CHANGE_MILLISECONDS && lobby.getRecord(JOINER_SLOT).getType() != CLOSED_TYPE; time++) {
             clock.now = CLOCK_BASE + time;

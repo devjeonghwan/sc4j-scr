@@ -234,7 +234,7 @@ final class LanSavedGameTest {
     private static void joinSavedGame(@NotNull InMemoryLanScenario network, int index, @NotNull SaveGameInformation information) {
         LanLobby lobby = network.openLobby(index, information);
 
-        network.runUntil(JOIN_LIMIT_MILLISECONDS, lan -> lobby.getRefusal() != LanLobby.NO_REFUSAL);
+        network.runUntil(JOIN_LIMIT_MILLISECONDS, lan -> lobby.getRefusal() != ScrGameRoom.NO_REFUSAL);
     }
 
     /**
@@ -276,9 +276,9 @@ final class LanSavedGameTest {
     }
 
     private static @NotNull LanLobby joinLobby(@NotNull LanClient host, @NotNull LanClient joiner, long deadline) throws InterruptedException {
-        runUntil(host, joiner, deadline, () -> joiner.getState() != LanClient.State.JOINING);
+        runUntil(host, joiner, deadline, () -> joiner.getState() != ScrRoomClient.State.JOINING);
 
-        Assertions.assertEquals(LanClient.State.LOBBY, joiner.getState(),
+        Assertions.assertEquals(ScrRoomClient.State.LOBBY, joiner.getState(),
                                 () -> "the join failed: " + joiner.getJoinFailure() + ", saved game missing " + joiner.isSavedGameMissing());
 
         LanLobby lobby = requireLobby(joiner);
@@ -458,7 +458,7 @@ final class LanSavedGameTest {
 
             // The original game: A hosts, B joins, two computers.
             int originalPort = LanTestPortUtils.bindFreePort(port -> clientA.host("s4joriginal",
-                                                                                  LanClient.HostedMap.read(mapPath, scenario, "Blood Bath"),
+                                                                                  ScrRoomClient.HostedMap.read(mapPath, scenario, "Blood Bath"),
                                                                                   LanGameOptions.MELEE, GameSpeed.FASTEST, port));
             LanDiscovery.Game listed = discover(clientA, clientB, "s4joriginal", originalPort, deadline);
 
@@ -469,8 +469,8 @@ final class LanSavedGameTest {
             LanLobby lobbyA = requireLobby(clientA);
             LanLobby lobbyB = joinLobby(clientA, clientB, deadline);
 
-            Assertions.assertTrue(lobbyA.setSlotState(FIRST_COMPUTER_SLOT, LanLobby.SLOT_COMPUTER));
-            Assertions.assertTrue(lobbyA.setSlotState(SECOND_COMPUTER_SLOT, LanLobby.SLOT_COMPUTER));
+            Assertions.assertTrue(lobbyA.setSlotState(FIRST_COMPUTER_SLOT, LobbyTable.SLOT_COMPUTER));
+            Assertions.assertTrue(lobbyA.setSlotState(SECOND_COMPUTER_SLOT, LobbyTable.SLOT_COMPUTER));
 
             runUntil(clientA, clientB,
                      deadline,

@@ -234,7 +234,7 @@ final class LanTeamMeleeGameTest {
             for (LanLobby lobby : lan.lobbies) {
                 Assertions.assertNotNull(lobby);
 
-                if (lobby.getState() != LanLobby.STATE_GAME) {
+                if (lobby.getState() != ScrGameRoom.STATE_GAME) {
                     return false;
                 }
             }

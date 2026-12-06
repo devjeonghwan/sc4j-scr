@@ -23,7 +23,7 @@ import org.fogofwarlabs.sc4j.scr.data.format.casc.GameLocaleUtils;
 import org.fogofwarlabs.sc4j.scr.game.presentation.InterfaceTimers;
 import org.fogofwarlabs.sc4j.scr.game.state.GameCheats;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
-import org.fogofwarlabs.sc4j.scr.net.lan.LanClient;
+import org.fogofwarlabs.sc4j.scr.net.lan.ScrRoomClient;
 import org.fogofwarlabs.sc4j.scr.render.ui.InterfaceAssets;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -65,7 +65,7 @@ public final class GlueContext {
 
     private boolean multiplayer;
     private boolean beaconLinkSelected;
-    private @Nullable LanClient lanClient;
+    private @Nullable ScrRoomClient roomClient;
     private @Nullable LanLaunch lanLaunch;
     private @Nullable ChannelChat channelChat;
     private @NotNull ChannelChatTexts channelChatTexts;
@@ -125,7 +125,7 @@ public final class GlueContext {
 
         this.multiplayer        = false;
         this.beaconLinkSelected = false;
-        this.lanClient          = null;
+        this.roomClient         = null;
         this.lanLaunch          = null;
         this.channelChat        = null;
         this.channelChatTexts   = new ChannelChatTexts(this.getTextPresenter(), this.getTextLocale());
@@ -506,37 +506,37 @@ public final class GlueContext {
     }
 
     /**
-     * @return the LAN client of the multiplayer screens, or {@code null} before the game list opened it
+     * @return the room client of the multiplayer screens, or {@code null} before the game list opened it
      */
-    public @Nullable LanClient getLanClient() {
-        return this.lanClient;
+    public @Nullable ScrRoomClient getRoomClient() {
+        return this.roomClient;
     }
 
     /**
-     * Sets the LAN client, closing the previous one unless it is the same; a new client ends the channel chat of the previous one and
+     * Sets the room client, closing the previous one unless it is the same; a new client ends the channel chat of the previous one and
      * clears the room list's filter.
      *
-     * @param lanClient the client, or {@code null} to close the LAN protocol
+     * @param roomClient the client, or {@code null} to close the multiplayer network
      */
-    public void setLanClient(@Nullable LanClient lanClient) {
-        LanClient previous = this.lanClient;
+    public void setRoomClient(@Nullable ScrRoomClient roomClient) {
+        ScrRoomClient previous = this.roomClient;
         ChannelChat chat = this.channelChat;
 
-        if (chat != null && previous != lanClient) {
+        if (chat != null && previous != roomClient) {
             chat.close();
             this.channelChat      = null;
             this.channelChatTexts = new ChannelChatTexts(this.getTextPresenter(), this.getTextLocale());
         }
 
-        if (previous != lanClient) {
+        if (previous != roomClient) {
             this.roomFilter = new RoomFilter();
         }
 
-        if (previous != null && previous != lanClient) {
+        if (previous != null && previous != roomClient) {
             previous.close();
         }
 
-        this.lanClient = lanClient;
+        this.roomClient = roomClient;
     }
 
     /**
@@ -557,17 +557,17 @@ public final class GlueContext {
     }
 
     /**
-     * Returns the Beacon.Link channel chat of the LAN client's network. It is kept while the client is open, so the chat screen shows its log
+     * Returns the Beacon.Link channel chat of the room client's network. It is kept while the client is open, so the chat screen shows its log
      * again on every visit.
      *
-     * @return the Beacon.Link channel chat of the LAN client's network, or {@code null} before the chat screen opened it
+     * @return the Beacon.Link channel chat of the room client's network, or {@code null} before the chat screen opened it
      */
     public @Nullable ChannelChat getChannelChat() {
         return this.channelChat;
     }
 
     /**
-     * Sets the Beacon.Link channel chat of the LAN client's network, with new shown texts for its entries; {@link #setLanClient} ends it
+     * Sets the Beacon.Link channel chat of the room client's network, with new shown texts for its entries; {@link #setRoomClient} ends it
      * with the client.
      *
      * @param channelChat the chat
@@ -585,7 +585,7 @@ public final class GlueContext {
     }
 
     /**
-     * @return the filter of the Beacon.Link room list, kept while the LAN client is open so that the list shows the same rooms on every visit
+     * @return the filter of the Beacon.Link room list, kept while the room client is open so that the list shows the same rooms on every visit
      */
     public @NotNull RoomFilter getRoomFilter() {
         return this.roomFilter;

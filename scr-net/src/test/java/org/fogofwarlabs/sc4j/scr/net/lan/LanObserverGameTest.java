@@ -203,11 +203,11 @@ final class LanObserverGameTest {
         LanLobby host = network.lobbies[HOST];
 
         Assertions.assertNotNull(host);
-        Assertions.assertTrue(host.setSlotState(COMPUTER_SLOT, LanLobby.SLOT_COMPUTER));
+        Assertions.assertTrue(host.setSlotState(COMPUTER_SLOT, LobbyTable.SLOT_COMPUTER));
 
         network.run(SETTLE_MILLISECONDS);
 
-        Assertions.assertTrue(host.setSlotState(FIRST_OBSERVER_RECORD, LanLobby.SLOT_OPEN));
+        Assertions.assertTrue(host.setSlotState(FIRST_OBSERVER_RECORD, LobbyTable.SLOT_OPEN));
 
         network.run(SETTLE_MILLISECONDS);
 
@@ -280,7 +280,7 @@ final class LanObserverGameTest {
         LanLobby host = network.lobbies[HOST];
 
         Assertions.assertNotNull(host);
-        Assertions.assertTrue(host.setSlotState(FIRST_OBSERVER_RECORD, LanLobby.SLOT_OPEN));
+        Assertions.assertTrue(host.setSlotState(FIRST_OBSERVER_RECORD, LobbyTable.SLOT_OPEN));
 
         network.run(SETTLE_MILLISECONDS);
         network.join(OBSERVER_CLIENT, mapPath.getParent(), null);
@@ -295,7 +295,7 @@ final class LanObserverGameTest {
         network.run(OBSERVER_MOVE_MILLISECONDS);
 
         Assertions.assertEquals(joinerPlayer, host.getRecord(FIRST_OBSERVER_RECORD).getPlayerId(), "the player moved to the first observer slot");
-        Assertions.assertTrue(host.setSlotState(COMPUTER_SLOT, LanLobby.SLOT_COMPUTER));
+        Assertions.assertTrue(host.setSlotState(COMPUTER_SLOT, LobbyTable.SLOT_COMPUTER));
 
         network.run(SETTLE_MILLISECONDS);
         network.runUntil(MAP_TRANSFER_LIMIT_MILLISECONDS, lan -> {

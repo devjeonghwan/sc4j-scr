@@ -152,20 +152,20 @@ final class LanUseMapSettingsEudTest {
         ChkFile scenario = ChkFile.parseTolerant(mapData);
         LanGameOptions options = LanGameOptions.parse(HexFormat.of().parseHex(OPTIONS));
         LanLobby.Setup setup = LanLobby.Setup.create(scenario, options, "host", "civ.scx", mapFile.length, 0);
-        MeleeGameSetup.PlayerRecord[] records = new MeleeGameSetup.PlayerRecord[LanLobby.RECORDS];
-        byte[] lobbyData = new byte[LanLobby.LOBBY_DATA_SIZE];
+        MeleeGameSetup.PlayerRecord[] records = new MeleeGameSetup.PlayerRecord[LobbyTable.RECORDS];
+        byte[] lobbyData = new byte[LobbyTable.LOBBY_DATA_SIZE];
 
-        for (int index = 0; index < LanLobby.RECORDS; index++) {
+        for (int index = 0; index < LobbyTable.RECORDS; index++) {
             records[index] = setup.getRecord(index);
         }
 
         for (int slot = 0; slot < PlayerTable.PLAYABLE_PLAYER_SLOTS; slot++) {
-            lobbyData[LanLobby.LOBBY_DATA_COLORS + slot] = (byte) LanLobby.COLOR_DEFAULT;
+            lobbyData[LobbyTable.LOBBY_DATA_COLORS + slot] = (byte) LobbyTable.COLOR_DEFAULT;
         }
 
-        LobbyResolution.Table table = LanLobby.createResolutionTable(options, LanLobby.createGameSettings(setup), records, lobbyData);
+        LobbyResolution.Table table = LobbyTable.createResolutionTable(options, setup.getGameSettings(), records, lobbyData);
         MeleeGameSetup gameSetup = MeleeGameSetup.createNetwork(mapData, "host",
-                                                                table, LanLobby.createResolutionOptions(options),
+                                                                table, LobbyTable.createResolutionOptions(options),
                                                                 options.createTemplate(),
                                                                 GameSpeed.FASTEST, true);
         LiveGame live = new LiveGame(gameSetup, SEED, HUMAN_PLAYER);

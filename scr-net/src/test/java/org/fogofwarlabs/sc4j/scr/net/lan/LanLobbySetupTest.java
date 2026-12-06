@@ -79,10 +79,10 @@ final class LanLobbySetupTest {
         LanLobby.Setup setup = createLobbySetup(LanGameOptions.TOP_VS_BOTTOM_1);
         LanLobby.Setup captured = LanTestResources.createCapturedLobbySetup(HOST_NAME);
 
-        Assertions.assertEquals(HexFormat.of().formatHex(LanLobby.createGameSettings(captured)),
-                                HexFormat.of().formatHex(LanLobby.createGameSettings(setup)));
+        Assertions.assertEquals(HexFormat.of().formatHex(captured.getGameSettings()),
+                                HexFormat.of().formatHex(setup.getGameSettings()));
 
-        for (int index = 0; index < LanLobby.RECORDS; index++) {
+        for (int index = 0; index < LobbyTable.RECORDS; index++) {
             MeleeGameSetup.PlayerRecord expected = captured.getRecord(index);
             MeleeGameSetup.PlayerRecord actual = setup.getRecord(index);
             String where = "record " + index;

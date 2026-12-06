@@ -21,9 +21,8 @@ import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.CampaignMissions;
 import org.fogofwarlabs.sc4j.scr.game.trigger.BriefingSession;
-import org.fogofwarlabs.sc4j.scr.net.lan.LanClient;
-import org.fogofwarlabs.sc4j.scr.net.lan.LanLobby;
-import org.fogofwarlabs.sc4j.scr.net.provider.ProviderSession;
+import org.fogofwarlabs.sc4j.scr.net.lan.ScrGameRoom;
+import org.fogofwarlabs.sc4j.scr.net.lan.ScrRoomClient;
 import org.fogofwarlabs.sc4j.scr.render.ui.InterfaceFont;
 import org.fogofwarlabs.sc4j.scr.render.ui.InterfaceText;
 import org.jetbrains.annotations.NotNull;
@@ -171,13 +170,12 @@ public final class ReadyRoomScreen extends GlueScreen {
             race = request.getRace();
         }
 
-        LanClient lanClient = request.getLanClient();
-        LanLobby lobby = lanClient == null ? null : lanClient.getLobby();
-        ProviderSession session = lanClient == null ? null : lanClient.getSession();
+        ScrRoomClient roomClient = request.getRoomClient();
+        ScrGameRoom lobby = roomClient == null ? null : roomClient.getRoom();
 
-        if (lobby != null && session != null) {
+        if (lobby != null) {
             // A network game: the local player's lobby record.
-            int localSlot = lobby.getPlayerSlot(session.getLocalId());
+            int localSlot = lobby.getLocalPlayerSlot();
 
             if (localSlot >= 0 && localSlot < PLAYER_SLOTS) {
                 race = lobby.getRecord(localSlot).getRace();
@@ -347,12 +345,12 @@ public final class ReadyRoomScreen extends GlueScreen {
     }
 
     /**
-     * @return the LAN client of a network game's room, {@code null} otherwise
+     * @return the room client of a network game, {@code null} otherwise
      */
-    private @Nullable LanClient getNetworkClient() {
+    private @Nullable ScrRoomClient getNetworkClient() {
         GlueGameRequest request = this.customGame;
 
-        return request == null || request.getKind() != GlueGameRequest.Kind.NETWORK ? null : request.getLanClient();
+        return request == null || request.getKind() != GlueGameRequest.Kind.NETWORK ? null : request.getRoomClient();
     }
 
     /**
@@ -510,9 +508,9 @@ public final class ReadyRoomScreen extends GlueScreen {
             this.startBriefing(time);
         }
 
-        LanClient lanClient = this.getNetworkClient();
+        ScrRoomClient roomClient = this.getNetworkClient();
 
-        if (lanClient != null && lanClient.updateBriefing()) {
+        if (roomClient != null && roomClient.updateBriefing()) {
             // Start the game once every player is ready.
             this.stopBriefing();
 
@@ -836,13 +834,13 @@ public final class ReadyRoomScreen extends GlueScreen {
 
         switch (control) {
             case START -> {
-                LanClient lanClient = this.getNetworkClient();
+                ScrRoomClient roomClient = this.getNetworkClient();
 
-                if (lanClient != null) {
+                if (roomClient != null) {
                     // Disable Start and show the waiting text before sending the ready command.
                     requireBound(this.startButton).setEnabled(false);
                     requireBound(this.waitingLabel).setVisible(true);
-                    lanClient.readyBriefing();
+                    roomClient.readyBriefing();
 
                     return;
                 }
@@ -872,11 +870,11 @@ public final class ReadyRoomScreen extends GlueScreen {
             case CANCEL -> {
                 this.stopBriefing();
 
-                LanClient lanClient = this.getNetworkClient();
+                ScrRoomClient roomClient = this.getNetworkClient();
 
-                if (lanClient != null) {
+                if (roomClient != null) {
                     // Leave the network game before returning to its game list.
-                    lanClient.leave();
+                    roomClient.leave();
                     this.leave(() -> glueContext.getNavigator().show(GlueNavigator.Destination.GAME_LIST));
 
                     return;

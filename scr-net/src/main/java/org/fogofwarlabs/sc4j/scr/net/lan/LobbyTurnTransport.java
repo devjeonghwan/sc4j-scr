@@ -87,7 +87,7 @@ final class LobbyTurnTransport implements LockstepTransport {
      */
     @Override
     public @Nullable List<@NotNull PeerTurn> receiveTurns() {
-        ProviderSession.TurnBatch batch = this.session.receiveTurns(0, LanLobby.RECORDS, PlayerTable.OBSERVER_SLOTS);
+        ProviderSession.TurnBatch batch = this.session.receiveTurns(0, LobbyTable.RECORDS, PlayerTable.OBSERVER_SLOTS);
 
         this.lastBatch = batch;
 
@@ -97,11 +97,11 @@ final class LobbyTurnTransport implements LockstepTransport {
 
         this.turns.clear();
 
-        for (int slot = 0; slot < LanLobby.RECORDS; slot++) {
+        for (int slot = 0; slot < LobbyTable.RECORDS; slot++) {
             byte[] turn = batch.getTurn(slot);
 
             if (turn != null) {
-                this.turns.add(new PeerTurn(NetworkPeerUtils.getPeer(LanLobby.getSlotId(slot)), turn));
+                this.turns.add(new PeerTurn(NetworkPeerUtils.getPeer(LobbyTable.getSlotId(slot)), turn));
             }
         }
 
