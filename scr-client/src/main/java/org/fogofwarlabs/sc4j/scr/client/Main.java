@@ -876,6 +876,23 @@ public final class Main {
     }
 
     /**
+     * Tells whether the pointer moves to the middle of the game screen when the triggers resume the game: unless a plugin of the game keeps it
+     * where it is ({@link ScrGamePlugin#isPointerRecentredAtUnpause}).
+     *
+     * @param plugins the game's plugins
+     * @return {@code true} if every plugin lets the pointer move, {@code false} otherwise
+     */
+    static boolean isPointerRecentredAtUnpause(@NotNull ScrGamePlugin @NotNull [] plugins) {
+        for (ScrGamePlugin plugin : plugins) {
+            if (!plugin.isPointerRecentredAtUnpause()) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
      * The client platform the run opens its host, window, audio and video on.
      */
     private final @NotNull ClientPlatform platform;
@@ -7250,8 +7267,8 @@ public final class Main {
     }
 
     /**
-     * Presents one trigger event for the local player: camera moves, minimap pings, sounds, transmissions, the EUD failure notice and the pause
-     * cursor; other kinds are normal no-ops.
+     * Presents one trigger event for the local player: camera moves, minimap pings, sounds, transmissions, the EUD failure notice and the pointer
+     * move to the middle of the game screen at a resume of the triggers ({@link #isPointerRecentredAtUnpause}); other kinds are normal no-ops.
      *
      * @param kind   the trigger event kind
      * @param first  the first event operand
@@ -7300,7 +7317,7 @@ public final class Main {
             }
             case TriggerEvents.EUD_FAILURE_NOTICE -> this.showEudFailureNotice(first != 0, second);
             case TriggerEvents.GAME_PAUSE -> {
-                if (first == 0) {
+                if (first == 0 && isPointerRecentredAtUnpause(this.requireSession().getView().getPlugins())) {
                     this.moveMouseToSurface(this.gameViewport.getInterfaceWidth() / CENTER_DIVISOR, GameViewport.INTERFACE_HEIGHT / CENTER_DIVISOR);
                 }
             }
