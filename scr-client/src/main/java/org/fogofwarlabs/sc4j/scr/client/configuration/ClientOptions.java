@@ -368,6 +368,15 @@ public final class ClientOptions {
             throw Exceptions.newIllegalArgumentException("--lan excludes --slot and --name.");
         }
 
+        // A LAN lobby applies its own start checks; a direct melee game needs a computer opponent.
+        if (melee != null && !lan && !help) {
+            int[] computerRaces = MeleeGameSetup.parseRaces(readText(launchOptions, ScrLaunchOptions.COMPUTER, DEFAULT_MELEE_COMPUTERS));
+
+            if (!MeleeGameSetup.hasComputerOpponent(computerRaces)) {
+                throw Exceptions.newIllegalArgumentException("--melee without --lan requires --computer.");
+            }
+        }
+
         if (hidden && frameLimit == 0 && !inputScripted && !help) {
             throw Exceptions.newIllegalArgumentException("--hidden requires --smoke, --frames or --input-script.");
         }

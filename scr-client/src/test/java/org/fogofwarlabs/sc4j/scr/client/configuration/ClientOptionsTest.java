@@ -227,7 +227,7 @@ final class ClientOptionsTest {
         ClientOptions.Melee melee = ClientLaunchScenario.createOptions("--melee", "a.scm", "--race", "zerg", "--computer", "protoss,random", "--lan")
                                                         .getMelee();
         ClientOptions.Melee ums = ClientLaunchScenario.createOptions("--ums", "b.scx", "--lan").getMelee();
-        ClientOptions.Melee direct = ClientLaunchScenario.createOptions("--melee", "a.scm").getMelee();
+        ClientOptions.Melee direct = ClientLaunchScenario.createOptions("--melee", "a.scm", "--computer", "zerg").getMelee();
 
         Assertions.assertNotNull(melee);
         Assertions.assertTrue(melee.isLan());
@@ -245,6 +245,17 @@ final class ClientOptionsTest {
         Assertions.assertThrows(IllegalArgumentException.class, () -> ClientLaunchScenario.createOptions("--melee", "a.scm", "--lan", "--name", "x"));
         Assertions.assertThrows(IllegalArgumentException.class,
                                 () -> ClientLaunchScenario.createOptions("--melee", "a.scm", "--lan", "--computer", "elf"));
+    }
+
+    @Test
+    void create_should_refuse_a_direct_melee_game_without_a_computer() throws SettingValuesException {
+        IllegalArgumentException refusal = Assertions.assertThrows(IllegalArgumentException.class,
+                                                                   () -> ClientLaunchScenario.createOptions("--melee", "a.scm"));
+
+        Assertions.assertEquals("--melee without --lan requires --computer.", refusal.getMessage());
+        Assertions.assertThrows(IllegalArgumentException.class, () -> ClientLaunchScenario.createOptions("--melee", "a.scm", "--computer", " "));
+        Assertions.assertNotNull(ClientLaunchScenario.createOptions("--melee", "a.scm", "--lan").getMelee(), "a LAN lobby applies its own start checks");
+        Assertions.assertNotNull(ClientLaunchScenario.createOptions("--ums", "b.scx").getMelee());
     }
 
     @Test
@@ -268,7 +279,8 @@ final class ClientOptionsTest {
     @Test
     void create_should_place_paths_under_a_given_root(@TempDir @NotNull Path root) throws SettingValuesException {
         InstallLayout layout = ClientLaunchScenario.createLayout(root.resolve("userdata").resolve("mods").resolve("scr"));
-        ClientOptions options = ClientLaunchScenario.createOptions(layout, null, "--data", "game data", "--melee", "maps/game.scm");
+        ClientOptions options = ClientLaunchScenario.createOptions(layout, null, "--data", "game data",
+                                                                   "--melee", "maps/game.scm", "--computer", "random");
         ClientOptions.Melee melee = options.getMelee();
 
         Assertions.assertSame(layout, options.getInstallLayout());
