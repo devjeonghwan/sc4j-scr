@@ -253,13 +253,14 @@ public final class ClientOptions {
      *
      * @param launchOptions the values of the launch options, of {@link ScrLaunchOptions#SCHEMA}
      * @param replay        the replay of the launch request, or {@code null} for none
+     * @param inputScripted whether an input script of the launch request feeds the client's input, which ends a hidden run as a player would
      * @param layout        the client root and its folders
      * @param run           the store of the run's options ({@link ScrOptions}) and engine settings (vertical sync, window mode) the client starts
      *                      from and keeps the menus' choices in, or {@code null} for a client without a run
      * @return the created {@link ClientOptions} instance
      * @throws IllegalArgumentException if a launch option needs or excludes another one, or a value of a composite form is out of its range
      */
-    public static @NotNull ClientOptions create(@NotNull SettingValues launchOptions, @Nullable Path replay,
+    public static @NotNull ClientOptions create(@NotNull SettingValues launchOptions, @Nullable Path replay, boolean inputScripted,
                                                 @NotNull InstallLayout layout,
                                                 @Nullable OptionStore run) {
         boolean hidden = isSet(launchOptions, ScrLaunchOptions.HIDDEN);
@@ -364,11 +365,11 @@ public final class ClientOptions {
         }
 
         if (lan && (isGiven(launchOptions, ScrLaunchOptions.SLOT) || isGiven(launchOptions, ScrLaunchOptions.NAME))) {
-            throw Exceptions.newIllegalArgumentException("--lan takes no --slot or --name: the LAN lobby seats and names the host.");
+            throw Exceptions.newIllegalArgumentException("--lan excludes --slot and --name.");
         }
 
-        if (hidden && frameLimit == 0 && !help) {
-            throw Exceptions.newIllegalArgumentException("--hidden requires --smoke or --frames to ensure the client exits.");
+        if (hidden && frameLimit == 0 && !inputScripted && !help) {
+            throw Exceptions.newIllegalArgumentException("--hidden requires --smoke, --frames or --input-script.");
         }
 
         if (isGiven(launchOptions, ScrLaunchOptions.CONTENT_SCALE) && !hidden && !help) {

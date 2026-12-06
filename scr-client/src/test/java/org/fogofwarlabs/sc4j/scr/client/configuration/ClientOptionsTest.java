@@ -20,7 +20,7 @@ import java.util.Map;
 
 /**
  * Verifies the launch options schema and the rules between launch options, the replay camera, audio set, renderer and seek options, the
- * startup tips of hidden runs, the LAN start of a melee or Use Map Settings game, and file paths under the mod's storage folder; and the run's options with synthetic saved values: the client
+ * startup tips and the end of hidden runs, the LAN start of a melee or Use Map Settings game, and file paths under the mod's storage folder; and the run's options with synthetic saved values: the client
  * starts with the values the options hold, applies the options changed later in the run, and launch options override the options for the run.
  */
 final class ClientOptionsTest {
@@ -87,6 +87,14 @@ final class ClientOptionsTest {
         Assertions.assertThrows(IllegalArgumentException.class, () -> ClientLaunchScenario.createOptions("--hidden"));
         Assertions.assertThrows(SettingValuesException.class, () -> ClientLaunchScenario.createOptions("--frames", "0"));
         Assertions.assertThrows(SettingValuesException.class, () -> ClientLaunchScenario.createOptions("--frames", "-1"));
+    }
+
+    @Test
+    void create_should_run_a_hidden_window_with_an_input_script_without_a_frame_limit() throws SettingValuesException {
+        ClientOptions options = ClientLaunchScenario.createOptions("--ums", "b.scx", "--hidden", "--input-script", "steps.txt");
+
+        Assertions.assertTrue(options.isHidden());
+        Assertions.assertEquals(0, options.getFrameLimit(), "the game's end and the score screen end the run, not a frame count");
     }
 
     @Test

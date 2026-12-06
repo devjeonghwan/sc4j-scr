@@ -635,15 +635,16 @@ public final class Main {
      * @param build         the run's build identity, which the desync dumps of network games name
      * @param launchOptions the values of the launch options ({@link ScrLaunchOptions#SCHEMA})
      * @param replay        the replay of the launch request, or {@code null} for none
+     * @param inputScripted whether an input script of the launch request feeds the client's input
      * @return the created {@link Main} instance
      */
     static @NotNull Main create(@NotNull ClientPlatform platform, @NotNull ModRun run, @NotNull InstallLayout layout,
                                 @NotNull ScrInstallation installation, @Nullable BeaconLink beaconLink, @NotNull ScrTextPresenter textPresenter,
-                                @NotNull String build, @NotNull SettingValues launchOptions, @Nullable Path replay) {
+                                @NotNull String build, @NotNull SettingValues launchOptions, @Nullable Path replay, boolean inputScripted) {
         ConsoleOutputUtils.install();
 
         OptionStore store = new OptionStore(run.getOptions(), run.getContext().getSettings());
-        ClientOptions options = ClientOptions.create(launchOptions, replay, layout, store);
+        ClientOptions options = ClientOptions.create(launchOptions, replay, inputScripted, layout, store);
         List<String> arguments = SettingArgumentsUtils.toArguments(ScrLaunchOptions.SCHEMA, launchOptions.toSavedValues());
 
         Logging.setLevel(options.getLogLevel());
