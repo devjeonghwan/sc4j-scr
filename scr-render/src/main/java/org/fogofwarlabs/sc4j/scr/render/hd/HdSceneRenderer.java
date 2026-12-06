@@ -951,8 +951,17 @@ public final class HdSceneRenderer implements SceneRenderer {
         }
     }
 
+    /**
+     * Sets the HD team color of a player to the color it is shown in (a custom color or a player color mode's color) instead of the palette entry
+     * of its row's first byte, until the next {@link #setPlayerColorRows}.
+     * <p>
+     * This backend draws the player's team-colored images and its placement ghosts with it.
+     *
+     * @param player the player slot
+     * @param color  the packed {@code 0xRRGGBBAA} color
+     */
     @Override
-    public void setCustomTeamColor(int player, int color) {
+    public void setTeamColor(int player, int color) {
         if (player < 0 || player >= PLAYER_COLOR_ROWS) {
             return;
         }

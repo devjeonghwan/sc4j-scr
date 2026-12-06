@@ -682,11 +682,11 @@ final class GameClientState implements ClientState {
         }
 
         if (key == Key.TAB) {
-            // Tab toggles terrain; Shift+Tab cycles minimap colors.
+            // Tab toggles terrain; Shift+Tab cycles the player color mode.
             if (this.main.consoleView != null && !KeyModifier.SHIFT.isIn(modifiers)) {
                 this.main.consoleView.toggleMinimapTerrain();
-            } else if (this.main.consoleView != null) {
-                this.main.consoleView.cycleMinimapColorMode();
+            } else if (this.main.consoleView != null && this.main.session != null) {
+                this.main.consoleView.cycleMinimapColorMode(this.main.requireSession().getView().getLocalVision().isReplayOrObserver());
             }
 
             return true;

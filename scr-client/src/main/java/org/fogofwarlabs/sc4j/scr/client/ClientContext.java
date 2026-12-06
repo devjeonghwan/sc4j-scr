@@ -18,6 +18,7 @@ import org.fogofwarlabs.sc4j.scr.client.audio.SoundTable;
 import org.fogofwarlabs.sc4j.scr.client.configuration.InstallLayout;
 import org.fogofwarlabs.sc4j.scr.client.cursor.GameCursor;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrTextPresenter;
+import org.fogofwarlabs.sc4j.scr.client.ui.PlayerColorMode;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.DialogSpaceUtils;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrDialog;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.SheetFrameRecords;
@@ -171,6 +172,11 @@ public final class ClientContext implements AutoCloseable {
      */
     private final @NotNull MusicRotation musicRotation;
 
+    /**
+     * The player color mode of this client process, which Shift+Tab cycles in every game.
+     */
+    private final @NotNull PlayerColorMode playerColorMode;
+
     private final @NotNull BeaconLinkAccess beaconLink;
     private final @NotNull ScrTextPresenter textPresenter;
     private final @NotNull ReleaseStatus releaseStatus;
@@ -272,6 +278,8 @@ public final class ClientContext implements AutoCloseable {
         this.audio         = audio;
         this.music         = new Music(installation.getResources(), audio);
         this.musicRotation = new MusicRotation();
+
+        this.playerColorMode = new PlayerColorMode();
 
         this.beaconLink    = beaconLink;
         this.textPresenter = textPresenter;
@@ -464,6 +472,13 @@ public final class ClientContext implements AutoCloseable {
      */
     public @NotNull MusicRotation getMusicRotation() {
         return this.musicRotation;
+    }
+
+    /**
+     * @return the player color mode of this client process, which Shift+Tab cycles in every game
+     */
+    public @NotNull PlayerColorMode getPlayerColorMode() {
+        return this.playerColorMode;
     }
 
     /**

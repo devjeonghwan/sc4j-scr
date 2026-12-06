@@ -56,6 +56,14 @@ public final class ScrWorldPass {
         int getPlayerColor(int owner);
 
         /**
+         * Reads the color a player slot is shown in under the client's player color mode.
+         *
+         * @param player the player slot
+         * @return the packed {@code 0xRRGGBBAA} color
+         */
+        int getShownColor(int player);
+
+        /**
          * Shows a rendering warning.
          *
          * @param warning the warning text
@@ -155,6 +163,7 @@ public final class ScrWorldPass {
                                                        client.getView(),
                                                        overlay,
                                                        ScrWorldPass.this.playerColors,
+                                                       ScrWorldPass.this.shownColors,
                                                        ScrWorldPass.this.warnings);
             }
 
@@ -182,6 +191,7 @@ public final class ScrWorldPass {
 
     private final @NotNull WorldSceneExtraction sceneExtraction;
     private final @NotNull IntUnaryOperator playerColors;
+    private final @NotNull IntUnaryOperator shownColors;
     private final @NotNull Consumer<String> warnings;
 
     private final @NotNull WorldView worldView;
@@ -204,6 +214,7 @@ public final class ScrWorldPass {
 
         this.sceneExtraction = new WorldSceneExtraction();
         this.playerColors    = context::getPlayerColor;
+        this.shownColors     = context::getShownColor;
         this.warnings        = context::setAssetWarning;
 
         this.worldView = new WorldView(layers);

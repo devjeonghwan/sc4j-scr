@@ -20,6 +20,7 @@ import org.fogofwarlabs.sc4j.scr.client.cursor.ScrCursorUtils;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrTextPresenter;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueCanvas;
 import org.fogofwarlabs.sc4j.scr.client.ui.PictureTextureCache;
+import org.fogofwarlabs.sc4j.scr.client.ui.PlayerColorMode;
 import org.fogofwarlabs.sc4j.scr.client.ui.PlayerColorUtils;
 import org.fogofwarlabs.sc4j.scr.client.ui.WebImageUtils;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.CommandCard;
@@ -257,8 +258,6 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      * The {@code tblink} row of {@link #ALLY_PING} pings.
      */
     private static final int ALLY_PING_ROW = 0x12;
-    private static final int MINIMAP_COLOR_MODES = 3;
-    private static final int TEAM_COLOR_MODE = 2;
     private static final int NO_PORTRAIT = 0xFFFF;
     private static final int MESSAGE_WIDTH_MARGIN = 2 * MessageAreaUtils.MARGIN;
     private static final int MAIN_WIREFRAME_SIZE = 64;
@@ -974,7 +973,6 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      */
     private int minimapTurn;
 
-    private int minimapColorMode;
     private boolean minimapTerrain;
 
     private final @NotNull RememberedBuildings rememberedBuildings;
@@ -1041,6 +1039,10 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      */
     private final @NotNull LongSupplier sceneClock;
     private final @NotNull TilesetSource tilesetAssets;
+    /**
+     * The client's player color mode, which Shift+Tab cycles and the minimap, the pings and the replay wireframes read.
+     */
+    private final @NotNull PlayerColorMode playerColorMode;
 
     private @NotNull HotkeyProfile hotkeyProfile;
     private final @NotNull HotkeyPress hotkeyPress;
@@ -1069,6 +1071,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      * @param sceneClock the scene clock of the client's frames in milliseconds
      * @param records    the client's classic frame records of the dialog sheets, shared with the glue
      * @param tilesets   the client's interface data per tileset, kept for the run
+     * @param colorMode  the client's player color mode, kept for the run
      */
     public ConsoleView(@NotNull ScrResourceProvider resources,
                        @NotNull InterfaceRenderer renderer,
@@ -1078,7 +1081,8 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
                        @NotNull InterfaceTimers timers,
                        @NotNull LongSupplier sceneClock,
                        @NotNull SheetFrameRecords records,
-                       @NotNull TilesetSource tilesets) {
+                       @NotNull TilesetSource tilesets,
+                       @NotNull PlayerColorMode colorMode) {
         this.assets       = null;
         this.layout       = null;
         this.sdLayout     = null;
@@ -1199,8 +1203,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         this.minimapBlinked      = false;
         this.minimapTurn         = -1;
 
-        this.minimapColorMode = 0;
-        this.minimapTerrain   = true;
+        this.minimapTerrain = true;
 
         this.rememberedBuildings = new RememberedBuildings();
         this.minimapPings        = new MinimapPings(MINIMAP_PING_SLOTS, MINIMAP_PING_FRAMES);
@@ -1231,17 +1234,18 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         this.hoveredSlot  = -1;
         this.tooltipHover = null;
 
-        this.resources     = resources;
-        this.renderer      = renderer;
-        this.fonts         = fonts;
-        this.smallFont     = fonts.getFont(InterfaceFonts.SMALL);
-        this.normalFont    = fonts.getFont(InterfaceFonts.NORMAL);
-        this.bigFont       = fonts.getFont(InterfaceFonts.BIG);
-        this.gameCursor    = cursor;
-        this.text          = text;
-        this.timers        = timers;
-        this.sceneClock    = sceneClock;
-        this.tilesetAssets = tilesets;
+        this.resources       = resources;
+        this.renderer        = renderer;
+        this.fonts           = fonts;
+        this.smallFont       = fonts.getFont(InterfaceFonts.SMALL);
+        this.normalFont      = fonts.getFont(InterfaceFonts.NORMAL);
+        this.bigFont         = fonts.getFont(InterfaceFonts.BIG);
+        this.gameCursor      = cursor;
+        this.text            = text;
+        this.timers          = timers;
+        this.sceneClock      = sceneClock;
+        this.tilesetAssets   = tilesets;
+        this.playerColorMode = colorMode;
 
         this.hotkeyProfile = new HotkeyProfile(text, HotkeyProfile.DEVICE, Map.of());
         this.hotkeyPress   = new HotkeyPress();
@@ -2990,7 +2994,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         } else if (replay) {
             frame = HERO_WIREFRAME_FRAME;
 
-            tint = PlayerColorUtils.getPlayerColor(model.getView().getPlayerTable(), loaded, unit.getOwnerIndex());
+            tint = PlayerColorUtils.getShownColor(model.getView(), loaded, this.playerColorMode.getMode(), unit.getOwnerIndex());
 
             if ((status & UnitStatusFlags.HALLUCINATION) != 0) {
                 int red = Math.round((tint >>> PACKED_HIGH_BYTE_SHIFT) * WIREFRAME_COLOR_FACTOR);
@@ -4856,7 +4860,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
                                                     model.getPlayer(),
                                                     this.minimapTerrain,
                                                     this.rememberedBuildings.getGhosts(),
-                                                    this.minimapColorMode,
+                                                    this.playerColorMode.getMode(),
                                                     this.minimapBlinks, this.minimapBlinkPhase,
                                                     this.minimapState == view ? this.minimapImage : null);
 
@@ -5078,7 +5082,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
                 float x = left + image.toBitmap(this.minimapPings.getX(slot) >>> TerrainTileset.TILE_SHIFT) * minimapScale - PING_ORIGIN_OFFSET;
                 float y = top + image.toBitmap(this.minimapPings.getY(slot) >>> TerrainTileset.TILE_SHIFT) * minimapScale - PING_ORIGIN_OFFSET;
                 int color = kind != null ? loaded.getBlinkColor(getPingRow(kind))
-                                         : MinimapImage.getPlayerColor(model.getView(), loaded, player.getIndex(), this.minimapColorMode);
+                                         : PlayerColorUtils.getShownColor(model.getView(), loaded, this.playerColorMode.getMode(), player.getIndex());
 
                 // The plain image draw: no classic frame offset (blink.grp's frames are offset).
                 this.painter.begin(console, loaded);
@@ -5259,14 +5263,14 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     }
 
     /**
-     * Cycles the minimap color mode (Shift+Tab): {@code (mode + 1) % 3}; in a replay a nonzero result is forced to {@code 2} (team
-     * colors). The minimap is redrawn at once.
+     * Cycles the client's player color mode (Shift+Tab, {@link PlayerColorMode#cycle}); the minimap is redrawn at once.
+     *
+     * @param replayOrObserver whether the local view is a replay or an observer's
      */
-    public void cycleMinimapColorMode() {
-        int mode = (this.minimapColorMode + 1) % MINIMAP_COLOR_MODES;
+    public void cycleMinimapColorMode(boolean replayOrObserver) {
+        this.playerColorMode.cycle(replayOrObserver);
 
-        this.minimapColorMode = this.layoutReplay && mode != 0 ? TEAM_COLOR_MODE : mode;
-        this.minimapRefresh   = true;
+        this.minimapRefresh = true;
 
         this.showTerrainTooltip();
     }

@@ -225,6 +225,8 @@ public final class WorldSceneExtraction {
      * @param gameView     the game view
      * @param overlay      the interface state, or {@code null} for no selection
      * @param playerColors the owner-to-player-color mapping
+     * @param shownColors  the packed {@code 0xRRGGBBAA} color each player slot is shown in, its HD team color, or {@code null} for the player
+     *                     colors
      * @param warnings     the receiver of asset warnings
      * @throws NullPointerException if the world was built without game data
      */
@@ -232,7 +234,7 @@ public final class WorldSceneExtraction {
                      @NotNull WorldRenderer renderer,
                      @NotNull ScrGameView gameView,
                      @Nullable WorldOverlayState overlay,
-                     @NotNull IntUnaryOperator playerColors,
+                     @NotNull IntUnaryOperator playerColors, @Nullable IntUnaryOperator shownColors,
                      @NotNull Consumer<String> warnings) {
         SpritePool sprites = gameView.getSpritePool();
         LocalVision vision = gameView.getLocalVision();
@@ -248,10 +250,12 @@ public final class WorldSceneExtraction {
             colorRows.copyUnitRows(this.colorRowBytes);
             scene.setPlayerColorRows(this.colorRowBytes);
 
-            // The HD team color is the color the player is shown in, a custom color included.
-            for (int player = 0; player < PlayerTable.PLAYABLE_PLAYER_SLOTS; player++) {
-                if (colorRows.hasCustomColor(player)) {
-                    scene.setCustomTeamColor(player, colorRows.getCustomColor(player));
+            // The HD team color is the color the player is shown in: under the player color mode, else its custom color if it has one.
+            for (int player = 0; player < PlayerTable.PLAYER_SLOTS; player++) {
+                if (shownColors != null) {
+                    scene.setTeamColor(player, shownColors.applyAsInt(player));
+                } else if (colorRows.hasCustomColor(player)) {
+                    scene.setTeamColor(player, colorRows.getCustomColor(player));
                 }
             }
         }

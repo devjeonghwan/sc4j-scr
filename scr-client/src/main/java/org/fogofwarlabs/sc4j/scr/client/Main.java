@@ -1674,6 +1674,17 @@ public final class Main {
             }
 
             /**
+             * Reads the color a player slot is shown in under the client's player color mode.
+             *
+             * @param player the player slot
+             * @return the packed {@code 0xRRGGBBAA} color
+             */
+            @Override
+            public int getShownColor(int player) {
+                return Main.this.requireSession().getShownColor(player);
+            }
+
+            /**
              * Shows a rendering warning.
              *
              * @param warning the warning text
@@ -4146,6 +4157,7 @@ public final class Main {
 
                 loadedSession.setTextTables(client.getTextTables(loadedSession.getLocale()));
                 loadedSession.setMusicRotation(client.getMusicRotation());
+                loadedSession.setPlayerColorMode(client.getPlayerColorMode());
                 loadedSession.setAudio(client.getAudio());
 
                 HostTickClock tickClock = this.platform.getExtras().findTickClock();
@@ -5285,7 +5297,8 @@ public final class Main {
                                                client.getTimers(),
                                                this::getSceneTime,
                                                client.getSheetFrameRecords(),
-                                               client::getTilesetAssets);
+                                               client::getTilesetAssets,
+                                               client.getPlayerColorMode());
             this.consoleView.setGluText(text.getGluText());
             this.consoleView.setTextLocale(this.getTextLocale());
             this.consoleView.setHotkeyProfile(HotkeyProfile.selectForGame(this.options.getHotkeyProfile(), loadedSession.getGameFlags()),
