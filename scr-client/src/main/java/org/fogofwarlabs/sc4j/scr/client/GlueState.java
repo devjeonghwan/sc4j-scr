@@ -36,15 +36,6 @@ final class GlueState implements ClientState {
     private static final @NotNull Logger LOGGER = Logger.of(GlueState.class);
 
     /**
-     * Developer path for text screenshots: {@code -Dsc4j.glueScreen=MAIN_MENU|CAMPAIGN|CUSTOM_GAME|REPLAY_LIST}.
-     */
-    private static final @NotNull String GLUE_SCREEN_PROPERTY = "sc4j.glueScreen";
-    /**
-     * Developer switch of {@link #GLUE_SCREEN_PROPERTY}: {@code -Dsc4j.glueExpansion=true} opens the screen as after choosing Brood War.
-     */
-    private static final @NotNull String GLUE_EXPANSION_PROPERTY = "sc4j.glueExpansion";
-
-    /**
      * The network text key of the replay-load error.
      */
     private static final @NotNull String REPLAY_LOAD_ERROR = "strERROR_LOAD_MAP";
@@ -367,7 +358,6 @@ final class GlueState implements ClientState {
             throw exception;
         }
 
-        String screen = System.getProperty(GLUE_SCREEN_PROPERTY);
         ClientOptions.Melee melee = this.options.getMelee();
 
         if (melee != null && melee.isLan() && !this.lanLaunched) {
@@ -376,12 +366,6 @@ final class GlueState implements ClientState {
             opened.startLanLaunch(new LanLaunch(melee.getMap(), melee.isUsingMapSettings(), MeleeGameSetup.parseRace(melee.getRace()),
                                                melee.parseComputerRaces(),
                                                melee.getSpeed()));
-        } else if (screen != null) {
-            if (Boolean.getBoolean(GLUE_EXPANSION_PROPERTY)) {
-                opened.setExpansion(true);
-            }
-
-            opened.showScreen(GlueNavigator.Destination.valueOf(screen));
         }
     }
 

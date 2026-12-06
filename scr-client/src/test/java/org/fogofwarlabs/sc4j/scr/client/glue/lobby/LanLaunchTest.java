@@ -1,24 +1,36 @@
 package org.fogofwarlabs.sc4j.scr.client.glue.lobby;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.beaconlink.api.LinkFailure;
+import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
+import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
+import org.fogofwarlabs.sc4j.scr.net.discovery.LanDiscovery;
+import org.fogofwarlabs.sc4j.scr.net.discovery.LanRecord;
+import org.fogofwarlabs.sc4j.scr.net.lan.LanClient;
 import org.fogofwarlabs.sc4j.scr.net.lan.LanGameOptions;
 import org.fogofwarlabs.sc4j.scr.net.lan.LanLobby;
+import org.fogofwarlabs.sc4j.scr.net.lan.NetworkProvider;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderSession;
 import org.fogofwarlabs.sc4j.scr.net.proxy.GameProxySocket;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
 import java.nio.file.Path;
 import java.util.HexFormat;
+import java.util.List;
 
 /**
  * Tests the setup a launched LAN game asks of a hosted melee lobby without a network peer: the local race and the computer slots with their
- * races, applied by the lobby's own commands; and the game type and port of a launched game.
+ * races, applied by the lobby's own commands; the create game errors of a launch whose host fails; and the game type and port of a launched
+ * game.
  */
 final class LanLaunchTest {
     private static final int CLOCK_BASE = 10_000_000;
@@ -47,6 +59,65 @@ final class LanLaunchTest {
      * The native player block of a lobby's local player.
      */
     private static final int PLAYER_BLOCK_SIZE = 350;
+
+    /**
+     * A network without other machines whose game port cannot be opened, as when another program holds it.
+     */
+    private static final class NoGamePortNetwork implements NetworkProvider {
+        @Override
+        public @NotNull List<LanDiscovery.Game> getGames() {
+            return List.of();
+        }
+
+        @Override
+        public LanDiscovery.@Nullable Game getConnectedGame() {
+            return null;
+        }
+
+        @Override
+        public ProviderSession.@Nullable JoinState getConnectionFailure() {
+            return null;
+        }
+
+        @Override
+        public boolean isReadyToStart() {
+            return false;
+        }
+
+        @Override
+        public @Nullable LinkFailure getFailure() {
+            return null;
+        }
+
+        @Override
+        public void setPresence(@NotNull LanRecord record) {
+        }
+
+        @Override
+        public void setGame(@NotNull LanRecord record, int port) {
+        }
+
+        @Override
+        public void withdraw(@NotNull String name) {
+        }
+
+        @Override
+        public @NotNull GameProxySocket openGameSocket(int port) throws IOException {
+            throw Exceptions.newIOException("The game port is taken.");
+        }
+
+        @Override
+        public void connect(LanDiscovery.@NotNull Game game) {
+        }
+
+        @Override
+        public void update() {
+        }
+
+        @Override
+        public void close() {
+        }
+    }
 
     private int now;
 
@@ -127,6 +198,19 @@ final class LanLaunchTest {
         Assertions.assertEquals(ScrRaceIds.TERRAN, lobby.getRecord(SECOND_OPEN_SLOT).getRace());
         Assertions.assertEquals(LanLobby.TYPE_OPEN, lobby.getRecord(LAST_OPEN_SLOT).getType(), "a slot no computer asked for stays open");
         Assertions.assertTrue(GameLobbyScreen.areRacesChosen(lobby::getRecord));
+    }
+
+    @Test
+    void host_should_answer_the_create_game_errors_of_an_unreadable_map_and_a_game_port_that_cannot_open() throws IOException {
+        Path melee = GameTestResources.getPath(GameTestResources.MAP_ARCHIVE_NEW_AVALON);
+        LanLaunch absent = new LanLaunch(melee.resolveSibling("absent.scm"), false, ScrRaceIds.TERRAN, new int[0], GameSpeed.FASTEST);
+        LanLaunch taken = new LanLaunch(melee, false, ScrRaceIds.TERRAN, new int[0], GameSpeed.FASTEST);
+
+        try (LanClient client = LanClient.open("host", new NoGamePortNetwork(), new MapFolders(List.of(), null))) {
+            Assertions.assertEquals(CreateGameScreen.INVALID_MAP_KEY, absent.host(client, true));
+            Assertions.assertEquals(CreateGameScreen.CREATE_ERROR_KEY, taken.host(client, true));
+            Assertions.assertNull(client.getLobby(), "no game was created");
+        }
     }
 
     @Test

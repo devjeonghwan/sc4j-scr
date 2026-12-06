@@ -463,16 +463,6 @@ public final class GlueInterface implements AutoCloseable {
     }
 
     /**
-     * Sets the game (Brood War or the original) as the main menu's choice does, for a screen the test harness opens
-     * directly ({@code -Dsc4j.glueScreen}).
-     *
-     * @param expansion {@code true} for Brood War
-     */
-    public void setExpansion(boolean expansion) {
-        this.context.setExpansion(expansion);
-    }
-
-    /**
      * Sets the asset set of the glue ({@link GlueCanvas#SD_PREFIX}, {@link GlueCanvas#HD2_PREFIX} or
      * {@link GlueCanvas#HD_PREFIX}), following the game's graphics mode.
      *
@@ -583,7 +573,7 @@ public final class GlueInterface implements AutoCloseable {
     }
 
     /**
-     * Shows a screen directly (developer path for screenshot runs; the menus normally reach it through the navigator).
+     * Shows a screen directly, without the navigator's way to it.
      *
      * @param destination the screen
      */

@@ -22,7 +22,6 @@ import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlKinds;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlType;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogControlUtils;
-import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
@@ -47,28 +46,13 @@ import java.util.stream.IntStream;
  * <p>
  * Hosts start games after player, race and map checks. Lobby updates drive countdowns and game requests; refusal, departure and timeout errors
  * return to the game list (the channel chat over Beacon.Link) after the message closes. A LAN game of the launch options
- * ({@link GlueContext#getLanLaunch}) is hosted here, set up as its launch asks and started once the start checks pass.
+ * ({@link GlueContext#getLanLaunch}) is hosted here, set up as its launch asks and started once the start checks pass; a failed host shows the
+ * create game screen's error and returns to the game list.
  */
 public final class GameLobbyScreen extends GlueScreen {
     private static final @NotNull Logger LOGGER = Logger.of(GameLobbyScreen.class);
 
     private static final @NotNull String DIALOG = "gluGameLobby";
-    /**
-     * Developer path for screenshots: host a lobby on this map ({@code -Dsc4j.lobbyMap=<file>}) on {@link LanLaunch#PORT}.
-     */
-    private static final @NotNull String LOBBY_MAP_PROPERTY = "sc4j.lobbyMap";
-    /**
-     * The developer lobby's game type: {@code melee} (default), {@code ffa}, {@code tvb}, {@code team} (Team Melee, two teams) or {@code ums}.
-     */
-    private static final @NotNull String LOBBY_TYPE_PROPERTY = "sc4j.lobbyType";
-    /**
-     * The developer lobby's UDP port ({@code -Dsc4j.lobbyPort=<port>}); defaults to {@link LanLaunch#PORT}, {@code 6112} hosts on the game port.
-     */
-    private static final @NotNull String LOBBY_PORT_PROPERTY = "sc4j.lobbyPort";
-    /**
-     * The developer lobby's Team Melee options with two teams.
-     */
-    private static final @NotNull String TEAM_MELEE_OPTIONS = "0b00010002000000010101020200010102010000000000320000000000000000";
 
     private static final int OBSERVERS_PER_ROW = 2;
     private static final int PLAYER_LIST_COUNT = 2;
@@ -422,6 +406,10 @@ public final class GameLobbyScreen extends GlueScreen {
      * The start check that last held back the LAN game of the launch options ({@link #advanceLaunch}), or {@code null}.
      */
     private @Nullable String launchRefusal;
+    /**
+     * The create game error of a launch options' game whose host failed ({@link #hostLaunch}), which the opened screen shows, or {@code null}.
+     */
+    private @Nullable String hostError;
 
     private @Nullable ScrControl startButton;
     private @Nullable ScrControl cancelButton;
@@ -465,6 +453,7 @@ public final class GameLobbyScreen extends GlueScreen {
         this.countdownSounded = -1;
         this.finished         = false;
         this.launchRefusal    = null;
+        this.hostError        = null;
 
         this.startButton  = null;
         this.cancelButton = null;
@@ -506,9 +495,7 @@ public final class GameLobbyScreen extends GlueScreen {
         LanLaunch launch = glueContext.getLanLaunch();
 
         if (glueContext.getLanClient() == null && launch != null) {
-            hostLobby(glueContext, launch.getMap(), launch.getOptions(), launch.getSpeed(), LanLaunch.PORT);
-        } else if (glueContext.getLanClient() == null && System.getProperty(LOBBY_MAP_PROPERTY) != null) {
-            this.hostDeveloperLobby(glueContext);
+            this.hostError = hostLaunch(glueContext, launch);
         }
 
         LanClient client = glueContext.getLanClient();
@@ -572,7 +559,8 @@ public final class GameLobbyScreen extends GlueScreen {
      * Called after the dialog is loaded: hide, disable or fill controls here.
      * <p>
      * Prepares the slot, race, color and observer lists and the chat input, reads the lobby's map and lays the slots out; over Beacon.Link
-     * the player's presence shows the player in a room.
+     * the player's presence shows the player in a room. A launch options' game whose host failed shows the create game error, then the game
+     * list.
      *
      * @param glueContext the shared services
      */
@@ -656,6 +644,11 @@ public final class GameLobbyScreen extends GlueScreen {
         this.chatLog.setScrollBar(this.requireDialogState().attach(new WebScrollBar(this.bindControl(CHAT_SCROLL).getDefinition())));
         this.loadMap(client);
         this.layoutSlots();
+
+        // A launch options' game whose host failed shows the create game error and returns to the game list.
+        if (this.hostError != null) {
+            this.fail(this.hostError);
+        }
     }
 
     /**
@@ -682,51 +675,37 @@ public final class GameLobbyScreen extends GlueScreen {
     }
 
     /**
-     * Hosts the developer lobby on the map of {@link #LOBBY_MAP_PROPERTY} on a port other than the game port, so that the screen can be seen
-     * without a second client.
-     *
-     * @param glueContext the shared services
-     */
-    private void hostDeveloperLobby(@NotNull GlueContext glueContext) {
-        Path file = glueContext.getInstallLayout().resolveUserPath(Path.of(System.getProperty(LOBBY_MAP_PROPERTY)));
-        LanGameOptions options = switch (System.getProperty(LOBBY_TYPE_PROPERTY, "melee")) {
-            case "ffa" -> LanGameOptions.FREE_FOR_ALL;
-            case "ums" -> LanGameOptions.USE_MAP_SETTINGS;
-            case "tvb" -> LanGameOptions.TOP_VS_BOTTOM_1;
-            case "team" -> LanGameOptions.parse(HexFormat.of().parseHex(TEAM_MELEE_OPTIONS));
-            default -> LanGameOptions.MELEE;
-        };
-
-        hostLobby(glueContext, file, options, GameSpeed.FASTEST, Integer.getInteger(LOBBY_PORT_PROPERTY, LanLaunch.PORT));
-    }
-
-    /**
-     * Opens a LAN client and hosts a game on a map, named after the run player, on a port; a failure leaves the context without a client and
-     * is logged.
+     * Opens a LAN client named after the run player and hosts the game of the launch options on it ({@link LanLaunch#host}); the context takes
+     * the client of a hosted game, a client whose game was not created is closed.
      *
      * @param glueContext the shared services, which take the client
-     * @param file        the map
-     * @param options     the game type
-     * @param speed       the game speed
-     * @param port        the UDP port of the game
+     * @param launch      the launched game
+     * @return the create game error the create game screen shows for the failure ({@code gameNETWORKERROR} if the network cannot be opened, the
+     *         error of {@link LanLaunch#host} otherwise), or {@code null} if the game is hosted
      */
-    private static void hostLobby(@NotNull GlueContext glueContext, @NotNull Path file, @NotNull LanGameOptions options, int speed, int port) {
-        String name = glueContext.getPlayerName();
-        LanClient client = null;
+    private static @Nullable String hostLaunch(@NotNull GlueContext glueContext, @NotNull LanLaunch launch) {
+        GluText text = glueContext.getGluText();
+        LanClient client;
 
         try {
-            MapInformation information = MapInformation.read(file, glueContext.isMapCompatibility());
+            client = LanClient.open(glueContext.getPlayerName(), glueContext.getFolders().getLanMapFolders());
+        } catch (IOException | IllegalArgumentException exception) {
+            LOGGER.warning("NETWORK UNAVAILABLE: " + exception.getMessage());
 
-            client = LanClient.open(name, glueContext.getFolders().getLanMapFolders());
-            client.host(name, LanClient.HostedMap.read(file, information.getMap(), information.getName()), options, speed, port);
-            glueContext.setLanClient(client);
-        } catch (IOException | RuntimeException exception) {
-            if (client != null) {
-                client.close();
-            }
-
-            LOGGER.warning("LAN LOBBY HOST FAILED: " + file.getFileName() + ": " + exception.getMessage());
+            return text.get(CreateGameScreen.NETWORK_ERROR_KEY);
         }
+
+        String error = launch.host(client, glueContext.isMapCompatibility());
+
+        if (error != null) {
+            client.close();
+
+            return text.get(error);
+        }
+
+        glueContext.setLanClient(client);
+
+        return null;
     }
 
     /**

@@ -1,16 +1,20 @@
 package org.fogofwarlabs.sc4j.scr.client.glue.lobby;
 
+import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
+import org.fogofwarlabs.sc4j.scr.net.lan.LanClient;
 import org.fogofwarlabs.sc4j.scr.net.lan.LanGameOptions;
 import org.fogofwarlabs.sc4j.scr.net.lan.LanLobby;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
+import java.io.IOException;
 import java.nio.file.Path;
 
 /**
  * A LAN game the launch options host and start without a person in the lobby ({@code --lan} with {@code --melee} or {@code --ums}): the lobby
- * screen hosts the map on {@link #PORT}, asks the lobby for the setup as the host's controls do ({@link #prepare}) and starts the game once
+ * screen hosts the map on {@link #PORT} ({@link #host}), asks the lobby for the setup as the host's controls do ({@link #prepare}) and starts the game once
  * its own start checks pass, so the game takes the network start of every LAN game.
  */
 public final class LanLaunch {
@@ -18,6 +22,8 @@ public final class LanLaunch {
      * The UDP port of a launched game: not the game port, so that another client on the same machine keeps it.
      */
     public static final int PORT = 6118;
+
+    private static final @NotNull Logger LOGGER = Logger.of(LanLaunch.class);
 
     private final @NotNull Path map;
     private final boolean usingMapSettings;
@@ -44,24 +50,48 @@ public final class LanLaunch {
     }
 
     /**
-     * @return the map to host
-     */
-    @NotNull Path getMap() {
-        return this.map;
-    }
-
-    /**
      * @return the game type of the hosted game: {@link LanGameOptions#USE_MAP_SETTINGS} or {@link LanGameOptions#MELEE}
      */
     @NotNull LanGameOptions getOptions() {
         return this.usingMapSettings ? LanGameOptions.USE_MAP_SETTINGS : LanGameOptions.MELEE;
     }
 
+
     /**
-     * @return the game speed
+     * Hosts the launched map as a game of the launch on {@link #PORT}, named after the client's player, as the create game screen hosts a
+     * chosen map: a map that cannot be read or has no start slots is refused before the game is created.
+     *
+     * @param client           the LAN client that hosts the game
+     * @param mapCompatibility whether the map is read with the relaxed {@code 1.16}-era map rules
+     * @return the message key of the create game screen's error ({@link CreateGameScreen#INVALID_MAP_KEY} for the map,
+     *         {@link CreateGameScreen#CREATE_ERROR_KEY} if the game cannot be created), or {@code null} if the game is hosted
      */
-    int getSpeed() {
-        return this.speed;
+    @Nullable String host(@NotNull LanClient client, boolean mapCompatibility) {
+        MapInformation information;
+
+        try {
+            information = MapInformation.read(this.map, mapCompatibility);
+        } catch (IOException | RuntimeException exception) {
+            LOGGER.warning("LAN LAUNCH MAP UNREADABLE: " + this.map.getFileName() + ": " + exception.getMessage());
+
+            return CreateGameScreen.INVALID_MAP_KEY;
+        }
+
+        if (information.getStartSlots() == 0) {
+            return CreateGameScreen.INVALID_MAP_KEY;
+        }
+
+        try {
+            LanClient.HostedMap hostedMap = LanClient.HostedMap.read(this.map, information.getMap(), information.getName());
+
+            client.host(client.getPlayerName(), hostedMap, this.getOptions(), this.speed, PORT);
+        } catch (IOException | RuntimeException exception) {
+            LOGGER.warning("LAN LAUNCH CREATE FAILED: " + exception.getMessage());
+
+            return CreateGameScreen.CREATE_ERROR_KEY;
+        }
+
+        return null;
     }
 
     /**
