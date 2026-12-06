@@ -69,6 +69,7 @@ import org.fogofwarlabs.sc4j.scr.client.extension.ScrChatSurface;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrTextPresenter;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueCanvas;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueGameRequest;
+import org.fogofwarlabs.sc4j.scr.client.glue.campaign.CampaignEpisodes;
 import org.fogofwarlabs.sc4j.scr.client.glue.lobby.CreateGameScreen;
 import org.fogofwarlabs.sc4j.scr.client.glue.popup.GlueLoadPopup;
 import org.fogofwarlabs.sc4j.scr.client.glue.popup.GlueSavePopup;
@@ -126,6 +127,7 @@ import org.fogofwarlabs.sc4j.scr.game.session.ShuffleUtils;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.GameTemplate;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteImage;
+import org.fogofwarlabs.sc4j.scr.game.state.GameCheats;
 import org.fogofwarlabs.sc4j.scr.game.state.GameEnd;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
@@ -873,6 +875,23 @@ public final class Main {
         }
 
         return null;
+    }
+
+    /**
+     * Tells whether the pointer moves to the middle of the game screen when the triggers resume the game: unless a plugin of the game keeps it
+     * where it is ({@link ScrGamePlugin#isPointerRecentredAtUnpause}).
+     *
+     * @param plugins the game's plugins
+     * @return {@code true} if every plugin lets the pointer move, {@code false} otherwise
+     */
+    static boolean isPointerRecentredAtUnpause(@NotNull ScrGamePlugin @NotNull [] plugins) {
+        for (ScrGamePlugin plugin : plugins) {
+            if (!plugin.isPointerRecentredAtUnpause()) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**
@@ -4169,6 +4188,8 @@ public final class Main {
 
                 loadedSession.setTextTables(client.getTextTables(loadedSession.getLocale()));
                 loadedSession.setMusicRotation(client.getMusicRotation());
+                // A game that replaces a running one (a restart) keeps cheat flags of that game, else of the last game that ended.
+                loadedSession.setPreviousCheatFlags(this.session != null ? this.session.getView().getCheatFlags() : client.getCheatFlags());
                 loadedSession.setPlayerColorMode(client.getPlayerColorMode());
                 loadedSession.setAudio(client.getAudio());
 
@@ -5558,6 +5579,19 @@ public final class Main {
         ScrGameView gameView = this.requireSession().getView();
 
         return !gameView.hasPlugins() || !gameView.isConsoleHidden();
+    }
+
+    /**
+     * @return {@code true} if the console is shown and the game's plugins hide its text box, the whole console or the text box dialog ({@link ScrGameView#isDialogHidden}), {@code false} otherwise
+     */
+    boolean isTextBoxHidden() {
+        if (!this.isConsoleShown()) {
+            return false;
+        }
+
+        ScrGameView gameView = this.requireSession().getView();
+
+        return gameView.hasPlugins() && gameView.isDialogHidden(ScrConsolePlacement.Dialog.TEXT_BOX);
     }
 
     /**
@@ -7275,8 +7309,8 @@ public final class Main {
     }
 
     /**
-     * Presents one trigger event for the local player: camera moves, minimap pings, sounds, transmissions, the EUD failure notice and the pause
-     * cursor; other kinds are normal no-ops.
+     * Presents one trigger event for the local player: camera moves, minimap pings, sounds, transmissions, the EUD failure notice and the pointer
+     * move to the middle of the game screen at a resume of the triggers ({@link #isPointerRecentredAtUnpause}); other kinds are normal no-ops.
      *
      * @param kind   the trigger event kind
      * @param first  the first event operand
@@ -7325,7 +7359,7 @@ public final class Main {
             }
             case TriggerEvents.EUD_FAILURE_NOTICE -> this.showEudFailureNotice(first != 0, second);
             case TriggerEvents.GAME_PAUSE -> {
-                if (first == 0) {
+                if (first == 0 && isPointerRecentredAtUnpause(this.requireSession().getView().getPlugins())) {
                     this.moveMouseToSurface(this.gameViewport.getInterfaceWidth() / CENTER_DIVISOR, GameViewport.INTERFACE_HEIGHT / CENTER_DIVISOR);
                 }
             }
@@ -8494,6 +8528,16 @@ public final class Main {
      * Saves and closes a single-player game and returns to the glue without a score screen.
      */
     private void endWithoutScore() {
+        this.endWithoutScore(null);
+    }
+
+    /**
+     * Saves and closes a single-player game and returns to the glue without a score screen, at the ready room of a campaign mission when one was
+     * chosen.
+     *
+     * @param chosenMission the campaign mission the glue opens ({@link GlueResume#withChosenMission}), or {@code null} for none
+     */
+    private void endWithoutScore(CampaignEpisodes.@Nullable Entry chosenMission) {
         if (this.session == null) {
             return;
         }
@@ -8506,7 +8550,37 @@ public final class Main {
 
         this.stopTriggerSounds();
         this.replayWriter.saveAtEnd(this.session);
-        this.returnToGlue(GlueResume.createAfterGame(this.sessionGlueRequest, false));
+        this.returnToGlue(GlueResume.createAfterGame(this.sessionGlueRequest, false).withChosenMission(chosenMission));
+    }
+
+    /**
+     * Applies a typed single-player line that is no cheat while {@link GameCheats#OPHELIA} is set: a line that chooses a campaign mission
+     * ({@link CampaignEpisodes#findTypedMission}) ends the game without a score screen, and the glue opens the mission's ready room.
+     *
+     * @param line the typed line
+     */
+    void chooseTypedMission(@NotNull String line) {
+        CampaignEpisodes.Entry mission = CampaignEpisodes.findTypedMission(line);
+
+        if (mission != null) {
+            this.endWithoutScore(mission);
+        }
+    }
+
+    /**
+     * Applies the music-only cheat in a game of a Zerg console: unless the Radio Free Zerg track is the current track, the cheat-on message and
+     * that track; otherwise the cheat-off message and the first Zerg track.
+     */
+    void switchRadioFreeZerg() {
+        if (this.clientContext == null || this.session == null || this.consoleModel == null || this.consoleModel.getRace() != ScrRaceIds.ZERG) {
+            return;
+        }
+
+        Music music = this.clientContext.getMusic();
+        boolean radio = music.getTrack() != Music.RADIO_FREE_ZERG_TRACK;
+
+        this.requireSession().getPresentation().getInterfaceLink().getMessageLines().writeCheatChange(MessageLines.NO_SENDER_SLOT, radio);
+        music.play(radio ? Music.RADIO_FREE_ZERG_TRACK : Music.FIRST_ZERG_TRACK);
     }
 
     /**
@@ -8868,6 +8942,7 @@ public final class Main {
     private void closeFinishedSession(@NotNull ClientSession finishedSession) {
         if (this.clientContext != null) {
             this.clientContext.getGlobalRandom().setState(finishedSession.getView().getRandomState());
+            this.clientContext.setCheatFlags(finishedSession.getView().getCheatFlags());
         }
 
         finishedSession.close();

@@ -20,6 +20,7 @@ import org.fogofwarlabs.sc4j.scr.client.ui.text.ShownTextUtils;
 import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.GameLocaleUtils;
 import org.fogofwarlabs.sc4j.scr.game.presentation.InterfaceTimers;
+import org.fogofwarlabs.sc4j.scr.game.state.GameCheats;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.net.lan.LanClient;
 import org.fogofwarlabs.sc4j.scr.render.ui.InterfaceAssets;
@@ -422,6 +423,13 @@ public final class GlueContext {
      */
     public boolean hasPlayer() {
         return !this.client.getPlayer().isGuest();
+    }
+
+    /**
+     * @return {@code true} if the last game of the client process ended with {@link GameCheats#NOGLUES} set (no establishing shots, a chosen mission starts at once), {@code false} otherwise
+     */
+    public boolean isNoGlues() {
+        return (this.client.getCheatFlags() & GameCheats.NOGLUES) != 0;
     }
 
     /**

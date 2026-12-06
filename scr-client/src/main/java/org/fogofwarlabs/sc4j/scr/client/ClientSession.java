@@ -65,10 +65,7 @@ import org.fogofwarlabs.sc4j.scr.game.session.setup.CampaignMissions;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.GameTemplate;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.SavedGamePlayers;
-import org.fogofwarlabs.sc4j.scr.game.state.Game;
-import org.fogofwarlabs.sc4j.scr.game.state.GameData;
-import org.fogofwarlabs.sc4j.scr.game.state.GameEnd;
-import org.fogofwarlabs.sc4j.scr.game.state.GameLoader;
+import org.fogofwarlabs.sc4j.scr.game.state.*;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.NativeCodeConstants;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalInterfaceState;
@@ -997,6 +994,10 @@ public final class ClientSession implements AutoCloseable {
 
     private @NotNull MusicRotation musicRotation;
     /**
+     * The cheat flags of the previous game of the client process, of which each start of the session keeps {@link GameCheats#KEPT_FLAGS}.
+     */
+    private int previousCheatFlags;
+    /**
      * The client's player color mode, which the chat names and the HD team colors follow.
      */
     private @NotNull PlayerColorMode playerColorMode;
@@ -1188,9 +1189,10 @@ public final class ClientSession implements AutoCloseable {
         this.replaySpeedSetting = GameSpeed.PRISTINE_SPEED;
         this.playbackControl    = null;
 
-        this.musicRotation   = new MusicRotation();
-        this.playerColorMode = new PlayerColorMode();
-        this.tilesetColors   = null;
+        this.musicRotation      = new MusicRotation();
+        this.previousCheatFlags = 0;
+        this.playerColorMode    = new PlayerColorMode();
+        this.tilesetColors      = null;
 
         this.screenWidth  = StartScreenUtils.DEFAULT_SCREEN_WIDTH;
         this.screenHeight = StartScreenUtils.DEFAULT_SCREEN_HEIGHT;
@@ -1817,6 +1819,17 @@ public final class ClientSession implements AutoCloseable {
      */
     public void setMusicRotation(@NotNull MusicRotation musicRotation) {
         this.musicRotation = musicRotation;
+    }
+
+    /**
+     * Sets the cheat flags of the previous game of the client process, of which the game keeps {@link GameCheats#KEPT_FLAGS}
+     * ({@link ReplayInitialization#setPreviousCheatFlags}). A session that is not given them starts as the first game of a process; a restart
+     * of the session keeps them from the game it restarts.
+     *
+     * @param previousCheatFlags the cheat flags at the end of the previous game
+     */
+    public void setPreviousCheatFlags(int previousCheatFlags) {
+        this.previousCheatFlags = previousCheatFlags;
     }
 
     /**
@@ -2640,6 +2653,7 @@ public final class ClientSession implements AutoCloseable {
 
         created.setScreenSize(this.screenWidth, this.screenHeight);
         created.setHostTickSource(timing);
+        created.getInitialization().setPreviousCheatFlags(this.previousCheatFlags);
 
         if (this.liveGame == null && this.interactiveReplay) {
             created.useNativeReplayLocalPlayer();
@@ -3509,6 +3523,9 @@ public final class ClientSession implements AutoCloseable {
         boolean restartPlayback = this.playbackRequested;
         LocalVision previousVision = this.state.getLocalVision();
         GameSpeed previousTiming = this.runtime == null ? null : this.runtime.getFrameTiming();
+
+        // The restarted game keeps cheat flags of the game it replaces.
+        this.previousCheatFlags = this.state.getCheatFlags();
 
         this.clearRestartState();
         this.useGame(initialState);

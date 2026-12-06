@@ -565,6 +565,14 @@ public final class MeleeGameSetup {
      * The speed override selector of the network game's name, {@code 0} for none.
      */
     private int speedOverrideIndex;
+    /**
+     * Whether the game was joined over the network rather than created here ({@link #setJoinedGame}).
+     */
+    private boolean joinedGame;
+    /**
+     * The game information's present player count: {@code 1} for a game created here, the advertised count for a joined game.
+     */
+    private int playersCurrent;
 
     private @Nullable BiFunction<String, Integer, String> nationNames;
 
@@ -633,6 +641,8 @@ public final class MeleeGameSetup {
         this.networkGameName    = null;
         this.networkTurnRate    = 0;
         this.speedOverrideIndex = 0;
+        this.joinedGame         = false;
+        this.playersCurrent     = 1;
 
         this.nationNames = null;
 
@@ -694,6 +704,8 @@ public final class MeleeGameSetup {
         this.networkGameName    = null;
         this.networkTurnRate    = 0;
         this.speedOverrideIndex = 0;
+        this.joinedGame         = false;
+        this.playersCurrent     = 1;
 
         this.nationNames = null;
 
@@ -787,6 +799,20 @@ public final class MeleeGameSetup {
      */
     public int getSpeedOverrideIndex() {
         return this.speedOverrideIndex;
+    }
+
+    /**
+     * @return {@code true} if the game was joined over the network ({@link #setJoinedGame}), {@code false} if it was created here
+     */
+    public boolean isJoinedGame() {
+        return this.joinedGame;
+    }
+
+    /**
+     * @return the game information's present player count: {@code 1} for a game created here, the advertised count for a joined game
+     */
+    public int getPlayersCurrent() {
+        return this.playersCurrent;
     }
 
     /**
@@ -1045,17 +1071,27 @@ public final class MeleeGameSetup {
     }
 
     /**
-     * @return the eight per-player melee unit flags, all {@code false} for a melee setup
+     * Lists the eight per-player melee unit flags the map gives in every game type: a slot whose map race ({@code SIDE}) lets the
+     * player choose the race.
+     *
+     * @return the eight per-player melee unit flags
      */
-    public boolean @NotNull [] getUseMapSettingsMeleeUnitPlayers() {
+    public boolean @NotNull [] getMeleeUnitPlayers() {
         boolean[] melee = new boolean[PlayerTable.PLAYABLE_PLAYER_SLOTS];
         byte[] sides = this.map.getSection(ChkFile.RACE_SECTION);
 
-        for (int slot = 0; this.useMapSettings && sides != null && slot < melee.length && slot < sides.length; slot++) {
+        for (int slot = 0; sides != null && slot < melee.length && slot < sides.length; slot++) {
             melee[slot] = Byte.toUnsignedInt(sides[slot]) == ScrRaceIds.USER_SELECTABLE;
         }
 
         return melee;
+    }
+
+    /**
+     * @return the melee unit flags ({@link #getMeleeUnitPlayers}) of a Use Map Settings setup, all {@code false} for a melee setup
+     */
+    public boolean @NotNull [] getUseMapSettingsMeleeUnitPlayers() {
+        return this.useMapSettings ? this.getMeleeUnitPlayers() : new boolean[PlayerTable.PLAYABLE_PLAYER_SLOTS];
     }
 
     /**
@@ -1092,6 +1128,17 @@ public final class MeleeGameSetup {
         this.networkGameName    = gameName;
         this.networkTurnRate    = turnRate;
         this.speedOverrideIndex = GameSpeed.parseOverrideIndex(gameName);
+    }
+
+    /**
+     * Marks the game as joined over the network: the game information takes the present player count the joined game advertised,
+     * where a game created here counts {@code 1}.
+     *
+     * @param playersCurrent the advertised present player count
+     */
+    public void setJoinedGame(int playersCurrent) {
+        this.joinedGame     = true;
+        this.playersCurrent = playersCurrent;
     }
 
     /**
@@ -1374,7 +1421,7 @@ public final class MeleeGameSetup {
             table.savedType[slot]    = templateType[slot];
         }
 
-        boolean[] selectable = this.getUseMapSettingsMeleeUnitPlayers();
+        boolean[] selectable = this.getMeleeUnitPlayers();
 
         System.arraycopy(selectable, 0, table.selectableRace, 0, PlayerTable.PLAYABLE_PLAYER_SLOTS);
 
