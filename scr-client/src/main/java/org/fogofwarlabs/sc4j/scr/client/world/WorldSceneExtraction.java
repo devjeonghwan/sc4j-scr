@@ -85,6 +85,28 @@ public final class WorldSceneExtraction {
     private static final @NotNull IntUnaryOperator REVEALED_TILE_FLAGS = tileIndex -> 0;
 
     /**
+     * Supplies the colors and the unit color rows the player slots are shown with under the client's player color mode.
+     */
+    public interface ShownColors {
+        /**
+         * Reads the color a player slot is shown in under the client's player color mode.
+         *
+         * @param player the player slot
+         * @return the packed {@code 0xRRGGBBAA} color
+         */
+        int getShownColor(int player);
+
+        /**
+         * Copies the unit color rows the player slots are shown with under the client's player color mode, the rows the classic graphics remap
+         * their units with.
+         *
+         * @param rows the array receiving the eight palette indices of every player slot, left unchanged without player color rows
+         * @throws IOException if the rows cannot be read
+         */
+        void copyShownRows(byte @NotNull [] rows) throws IOException;
+    }
+
+    /**
      * Returns the cloak view of a unit's sprite for this viewer: a turret takes the view of its base unit, every other unit the view of its own
      * status and detection ({@link #getCloakView(int, int, int)}).
      *
@@ -248,6 +270,7 @@ public final class WorldSceneExtraction {
      * @param gameView     the game view
      * @param overlay      the interface state, or {@code null} for no selection
      * @param playerColors the owner-to-player-color mapping
+     * @param shownColors  the colors and unit color rows the player slots are shown with, or {@code null} for the player colors
      * @param warnings     the receiver of asset warnings
      * @throws NullPointerException if the world was built without game data
      */
@@ -255,7 +278,7 @@ public final class WorldSceneExtraction {
                      @NotNull WorldRenderer renderer,
                      @NotNull ScrGameView gameView,
                      @Nullable WorldOverlayState overlay,
-                     @NotNull IntUnaryOperator playerColors,
+                     @NotNull IntUnaryOperator playerColors, @Nullable ShownColors shownColors,
                      @NotNull Consumer<String> warnings) {
         SpritePool sprites = gameView.getSpritePool();
         LocalVision vision = gameView.getLocalVision();
@@ -269,12 +292,24 @@ public final class WorldSceneExtraction {
 
         if (colorRows != null) {
             colorRows.copyUnitRows(this.colorRowBytes);
+
+            // The rows are the ones the players are shown with under the player color mode.
+            if (shownColors != null) {
+                try {
+                    shownColors.copyShownRows(this.colorRowBytes);
+                } catch (IOException exception) {
+                    warnings.accept("Player colors: " + exception.getMessage());
+                }
+            }
+
             scene.setPlayerColorRows(this.colorRowBytes);
 
-            // The HD team color is the color the player is shown in, a custom color included.
-            for (int player = 0; player < PlayerTable.PLAYABLE_PLAYER_SLOTS; player++) {
-                if (colorRows.hasCustomColor(player)) {
-                    scene.setCustomTeamColor(player, colorRows.getCustomColor(player));
+            // The HD team color is the color the player is shown in: under the player color mode, else its custom color if it has one.
+            for (int player = 0; player < PlayerTable.PLAYER_SLOTS; player++) {
+                if (shownColors != null) {
+                    scene.setTeamColor(player, shownColors.getShownColor(player));
+                } else if (colorRows.hasCustomColor(player)) {
+                    scene.setTeamColor(player, colorRows.getCustomColor(player));
                 }
             }
         }

@@ -1693,6 +1693,29 @@ public final class Main {
             }
 
             /**
+             * Reads the color a player slot is shown in under the client's player color mode.
+             *
+             * @param player the player slot
+             * @return the packed {@code 0xRRGGBBAA} color
+             */
+            @Override
+            public int getShownColor(int player) {
+                return Main.this.requireSession().getShownColor(player);
+            }
+
+            /**
+             * Copies the unit color rows the player slots are shown with under the client's player color mode, the rows the classic graphics
+             * remap their units with.
+             *
+             * @param rows the array receiving the eight palette indices of every player slot, left unchanged without player color rows
+             * @throws IOException if the rows cannot be read
+             */
+            @Override
+            public void copyShownRows(byte @NotNull [] rows) throws IOException {
+                Main.this.requireSession().copyShownRows(rows);
+            }
+
+            /**
              * Shows a rendering warning.
              *
              * @param warning the warning text
@@ -4167,6 +4190,7 @@ public final class Main {
                 loadedSession.setMusicRotation(client.getMusicRotation());
                 // A game that replaces a running one (a restart) keeps cheat flags of that game, else of the last game that ended.
                 loadedSession.setPreviousCheatFlags(this.session != null ? this.session.getView().getCheatFlags() : client.getCheatFlags());
+                loadedSession.setPlayerColorMode(client.getPlayerColorMode());
                 loadedSession.setAudio(client.getAudio());
 
                 HostTickClock tickClock = this.platform.getExtras().findTickClock();
@@ -5306,7 +5330,8 @@ public final class Main {
                                                client.getTimers(),
                                                this::getSceneTime,
                                                client.getSheetFrameRecords(),
-                                               client::getTilesetAssets);
+                                               client::getTilesetAssets,
+                                               client.getPlayerColorMode());
             this.consoleView.setGluText(text.getGluText());
             this.consoleView.setTextLocale(this.getTextLocale());
             this.consoleView.setHotkeyProfile(HotkeyProfile.selectForGame(this.options.getHotkeyProfile(), loadedSession.getGameFlags()),
