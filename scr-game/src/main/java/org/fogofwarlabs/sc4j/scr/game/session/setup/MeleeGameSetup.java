@@ -175,17 +175,40 @@ public final class MeleeGameSetup {
     }
 
     /**
+     * Parses comma-separated race names ({@link #parseRace}); a blank text names no race.
+     *
+     * @param names the race names, for example {@code zerg,random}
+     * @return the race bytes in the order of the names
+     * @throws IllegalArgumentException if a name is not a race
+     */
+    public static int @NotNull [] parseRaces(@NotNull String names) {
+        String text = names.trim();
+
+        return text.isEmpty() ? new int[0] : Arrays.stream(text.split(",")).mapToInt(MeleeGameSetup::parseRace).toArray();
+    }
+
+    /**
+     * Checks the opponent rule of a single-player melee game: at least one computer plays against the player.
+     *
+     * @param computerRaces the computer race bytes, in lobby order after the human
+     * @return {@code true} if at least one computer plays, {@code false} otherwise
+     */
+    public static boolean hasComputerOpponent(int @NotNull [] computerRaces) {
+        return computerRaces.length > 0;
+    }
+
+    /**
      * Creates a {@link MeleeGameSetup} instance from command-line style values.
      *
      * @param mapPath       a map archive or a raw {@code .chk} scenario
      * @param humanName     the local player name
      * @param humanRace     the human race name ({@link #parseRace})
-     * @param computerRaces the comma-separated computer race names, in lobby order
+     * @param computerRaces the comma-separated computer race names ({@link #parseRaces}), in lobby order
      * @param humanSlot     the human's index among the map's start slots
      * @param speed         the game speed, {@code 0} (Slowest) through {@code 6} (Fastest)
      * @return the created {@link MeleeGameSetup} instance
      * @throws IOException              if the map cannot be read
-     * @throws IllegalArgumentException if a value is invalid for the map
+     * @throws IllegalArgumentException if no computer plays ({@link #hasComputerOpponent}) or a value is invalid for the map
      */
     public static @NotNull MeleeGameSetup load(@NotNull Path mapPath,
                                                @NotNull String humanName, @NotNull String humanRace,
@@ -201,13 +224,13 @@ public final class MeleeGameSetup {
      * @param mapPath          a map archive or a raw {@code .chk} scenario
      * @param humanName        the local player name
      * @param humanRace        the human race name ({@link #parseRace})
-     * @param computerRaces    the comma-separated computer race names, in lobby order
+     * @param computerRaces    the comma-separated computer race names ({@link #parseRaces}), in lobby order
      * @param humanSlot        the human's index among the map's start slots
      * @param speed            the game speed, {@code 0} (Slowest) through {@code 6} (Fastest)
      * @param mapCompatibility whether the map loads with the 1.16-era relaxed rules ({@link ChkValidatorUtils#validate(ChkFile, boolean, boolean, boolean)}) instead of the strict rules
      * @return the created {@link MeleeGameSetup} instance
      * @throws IOException              if the map cannot be read or the rules reject it
-     * @throws IllegalArgumentException if a value is invalid for the map
+     * @throws IllegalArgumentException if no computer plays ({@link #hasComputerOpponent}) or a value is invalid for the map
      */
     public static @NotNull MeleeGameSetup load(@NotNull Path mapPath,
                                                @NotNull String humanName, @NotNull String humanRace,
@@ -217,16 +240,9 @@ public final class MeleeGameSetup {
                                                boolean mapCompatibility) throws IOException {
         MpqArchive mapArchive = openMapArchive(mapPath, mapCompatibility);
         byte[] mapData = readScenario(mapPath, mapArchive);
-        String[] names = computerRaces.split(",");
-        int[] races = new int[names.length];
-
-        for (int index = 0; index < names.length; index++) {
-            races[index] = parseRace(names[index]);
-        }
-
         MeleeGameSetup setup = new MeleeGameSetup(mapData,
                                                   humanName, parseRace(humanRace), humanSlot,
-                                                  races,
+                                                  parseRaces(computerRaces),
                                                   speed,
                                                   false,
                                                   0,
@@ -359,7 +375,7 @@ public final class MeleeGameSetup {
                                                         int speed, boolean expansion) throws IOException {
         MeleeGameSetup setup = new MeleeGameSetup(mapData,
                                                   hostName, ScrRaceIds.TERRAN, 0,
-                                                  new int[]{ScrRaceIds.TERRAN},
+                                                  new int[0],
                                                   speed,
                                                   options.isUseMapSettings(),
                                                   -1,
@@ -611,7 +627,7 @@ public final class MeleeGameSetup {
      * @param computerRaces  the computer race bytes, in lobby order after the human
      * @param speed          the game speed, {@code 0} (Slowest) through {@code 6} (Fastest)
      * @throws IOException              if the map data is not a valid scenario
-     * @throws IllegalArgumentException if the lobby does not fit the map
+     * @throws IllegalArgumentException if no computer plays ({@link #hasComputerOpponent}) or the lobby does not fit the map
      */
     public MeleeGameSetup(byte @NotNull [] mapData,
                           @NotNull String humanName, int humanRace, int humanLobbySlot,
@@ -753,11 +769,11 @@ public final class MeleeGameSetup {
             return;
         }
 
-        int startSlots = this.getStartSlots().size();
-
-        if (computerRaces.length == 0) {
+        if (!hasComputerOpponent(computerRaces)) {
             throw Exceptions.newIllegalArgumentException("A melee game needs at least one computer opponent.");
         }
+
+        int startSlots = this.getStartSlots().size();
 
         if (1 + computerRaces.length > startSlots) {
             throw Exceptions.newIllegalArgumentException("The map has {0} start slots; {1} players requested.", startSlots,

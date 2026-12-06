@@ -12,6 +12,7 @@ import org.fogofwarlabs.sc4j.scr.client.configuration.InstallLayout;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrTextPresenter;
 import org.fogofwarlabs.sc4j.scr.client.glue.campaign.CampaignMissionNames;
 import org.fogofwarlabs.sc4j.scr.client.glue.lobby.ChannelChatTexts;
+import org.fogofwarlabs.sc4j.scr.client.glue.lobby.LanLaunch;
 import org.fogofwarlabs.sc4j.scr.client.glue.lobby.RoomFilter;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrDialog;
 import org.fogofwarlabs.sc4j.scr.client.ui.portrait.PortraitTables;
@@ -65,6 +66,7 @@ public final class GlueContext {
     private boolean multiplayer;
     private boolean beaconLinkSelected;
     private @Nullable LanClient lanClient;
+    private @Nullable LanLaunch lanLaunch;
     private @Nullable ChannelChat channelChat;
     private @NotNull ChannelChatTexts channelChatTexts;
     private @NotNull RoomFilter roomFilter;
@@ -124,6 +126,7 @@ public final class GlueContext {
         this.multiplayer        = false;
         this.beaconLinkSelected = false;
         this.lanClient          = null;
+        this.lanLaunch          = null;
         this.channelChat        = null;
         this.channelChatTexts   = new ChannelChatTexts(this.getTextPresenter(), this.getTextLocale());
         this.roomFilter         = new RoomFilter();
@@ -534,6 +537,23 @@ public final class GlueContext {
         }
 
         this.lanClient = lanClient;
+    }
+
+    /**
+     * @return the LAN game of the launch options that the lobby screen hosts and starts, or {@code null} for none
+     */
+    public @Nullable LanLaunch getLanLaunch() {
+        return this.lanLaunch;
+    }
+
+    /**
+     * Sets the LAN game of the launch options that the lobby screen hosts and starts ({@code --lan}); the lobby screen clears it when the game
+     * starts or the lobby fails.
+     *
+     * @param lanLaunch the launched game, or {@code null} for none
+     */
+    public void setLanLaunch(@Nullable LanLaunch lanLaunch) {
+        this.lanLaunch = lanLaunch;
     }
 
     /**

@@ -637,15 +637,16 @@ public final class Main {
      * @param build         the run's build identity, which the desync dumps of network games name
      * @param launchOptions the values of the launch options ({@link ScrLaunchOptions#SCHEMA})
      * @param replay        the replay of the launch request, or {@code null} for none
+     * @param inputScripted whether an input script of the launch request feeds the client's input
      * @return the created {@link Main} instance
      */
     static @NotNull Main create(@NotNull ClientPlatform platform, @NotNull ModRun run, @NotNull InstallLayout layout,
                                 @NotNull ScrInstallation installation, @Nullable BeaconLink beaconLink, @NotNull ScrTextPresenter textPresenter,
-                                @NotNull String build, @NotNull SettingValues launchOptions, @Nullable Path replay) {
+                                @NotNull String build, @NotNull SettingValues launchOptions, @Nullable Path replay, boolean inputScripted) {
         ConsoleOutputUtils.install();
 
         OptionStore store = new OptionStore(run.getOptions(), run.getContext().getSettings());
-        ClientOptions options = ClientOptions.create(launchOptions, replay, layout, store);
+        ClientOptions options = ClientOptions.create(launchOptions, replay, inputScripted, layout, store);
         List<String> arguments = SettingArgumentsUtils.toArguments(ScrLaunchOptions.SCHEMA, launchOptions.toSavedValues());
 
         Logging.setLevel(options.getLogLevel());
@@ -1644,7 +1645,10 @@ public final class Main {
 
         this.appliedGameSpeedOption = options.getGameSpeed();
 
-        this.pendingReplay  = options.getMelee() != null ? options.getMelee().getMap() : options.getReplayPath();
+        // A LAN game of the launch options starts from the lobby the menus host (GlueState), not as a direct game.
+        ClientOptions.Melee melee = options.getMelee();
+
+        this.pendingReplay  = melee == null ? options.getReplayPath() : melee.isLan() ? null : melee.getMap();
         this.loadingCaption = null;
 
         this.framebufferWidth  = options.getWindowWidth();
@@ -3584,7 +3588,7 @@ public final class Main {
      * @return {@code true} if the pointer is over the window, {@code false} otherwise
      */
     private boolean showGlueCursor() {
-        boolean inside = (this.pointerFixed || this.requireHostWindow().isPointerInside()) &&
+        boolean inside = (this.pointerFixed || this.isInputScripted() || this.requireHostWindow().isPointerInside()) &&
                          this.pointerHorizontal >= 0 && this.pointerVertical >= 0 && this.pointerHorizontal < this.framebufferWidth &&
                          this.pointerVertical < this.framebufferHeight;
         boolean hardware = this.clientContext != null && this.updateCursorSurface(this.clientContext.getCursor());
@@ -3615,7 +3619,7 @@ public final class Main {
      */
     private boolean updateCursorSurface(@NotNull GameCursor cursor) {
         InterfaceSettings interfaceSettings = this.options.getInterfaceSettings();
-        boolean drawn = this.options.isHidden() || this.pointerFixed || this.options.getScreenshotPath() != null ||
+        boolean drawn = this.options.isHidden() || this.pointerFixed || this.isInputScripted() || this.options.getScreenshotPath() != null ||
                         !interfaceSettings.isHardwareCursor() || interfaceSettings.isMouseScaling();
 
         boolean hardware = !drawn && this.getCursorSurface().isAvailable();
@@ -5062,13 +5066,24 @@ public final class Main {
     }
 
     /**
+     * Tests whether a key is down: held in the client window or by the engine client's input script ({@link SceneClient#isKeyDown}).
+     *
      * @param key the key
-     * @return {@code true} if the client window exists and holds the key down, {@code false} otherwise
+     * @return {@code true} if the client window or the input script holds the key down, {@code false} otherwise
      */
     boolean isWindowKeyDown(@NotNull Key key) {
-        HostWindow current = this.hostWindow;
+        SceneClient current = this.sceneClient;
 
         return current != null && current.isKeyDown(key);
+    }
+
+    /**
+     * @return {@code true} if an input script of the engine client feeds the input ({@link SceneClient#isInputScripted}), {@code false} otherwise
+     */
+    private boolean isInputScripted() {
+        SceneClient current = this.sceneClient;
+
+        return current != null && current.isInputScripted();
     }
 
     /**
@@ -6217,7 +6232,7 @@ public final class Main {
             this.routeAtPointer(InputEvent.createPointerMoved(this.pointerHorizontal, this.pointerVertical));
         }
 
-        boolean inView = (this.pointerFixed || this.requireHostWindow().isPointerInside()) &&
+        boolean inView = (this.pointerFixed || this.isInputScripted() || this.requireHostWindow().isPointerInside()) &&
                          this.pointerHorizontal >= 0 && this.pointerVertical >= 0 && this.pointerHorizontal < this.viewWidth &&
                          this.pointerVertical < this.viewHeight;
 
@@ -8542,7 +8557,7 @@ public final class Main {
             return;
         }
 
-        if (this.options.isHidden()) {
+        if (this.options.isHidden() && !this.isInputScripted()) {
             this.endLiveGame();
 
             return;
@@ -8591,8 +8606,8 @@ public final class Main {
             return;
         }
 
-        // A hidden smoke run ends with its game.
-        if (this.options.isHidden()) {
+        // A hidden smoke run ends with its game; a scripted hidden run goes on to the score screen as a player would.
+        if (this.options.isHidden() && !this.isInputScripted()) {
             this.endLiveGame();
 
             return;
@@ -9326,7 +9341,7 @@ public final class Main {
      */
     private boolean isScrollPointerInWindow() {
         return (this.pointerFixed || this.pointerKnown) &&
-               (this.pointerFixed || this.isWindowFocused()) &&
+               (this.pointerFixed || this.isInputScripted() || this.isWindowFocused()) &&
                this.pointerHorizontal >= 0 && this.pointerVertical >= 0 &&
                this.pointerHorizontal < this.viewWidth && this.pointerVertical < this.viewHeight;
     }
