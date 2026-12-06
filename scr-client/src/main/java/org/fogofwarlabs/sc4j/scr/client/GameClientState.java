@@ -1267,11 +1267,11 @@ final class GameClientState implements ClientState {
         }
 
         boolean shift = KeyModifier.SHIFT.isIn(modifiers);
-        int[] minimapHit = this.main.findMinimapGeometry(this.main.pointerHorizontal, this.main.pointerVertical);
-        boolean overMinimap = ConsoleView.isInsideMinimap(minimapHit);
+        int[] minimap = this.main.findMinimapGeometry(this.main.pointerHorizontal, this.main.pointerVertical);
+        boolean onMinimap = ConsoleView.isInsideMinimap(minimap);
 
         // The game's plugins see a press over the map view before the map interaction.
-        if (pressed && !overMinimap && this.pressPluginButton(button, modifiers)) {
+        if (pressed && !onMinimap && this.pressPluginButton(button, modifiers)) {
             return true;
         }
 
@@ -1282,9 +1282,6 @@ final class GameClientState implements ClientState {
         ClientCamera camera = this.main.requireSession().getCamera();
 
         // Handles a press over the minimap; the minimap drag takes its release (MinimapDrag).
-        int[] minimap = this.main.findMinimapGeometry(this.main.pointerHorizontal, this.main.pointerVertical);
-        boolean onMinimap = ConsoleView.isInsideMinimap(minimap);
-
         if (onMinimap && pressed && (button == PointerButton.LEFT || button == PointerButton.RIGHT)) {
             if (this.main.isGamePopupOpen()) {
                 return true;
