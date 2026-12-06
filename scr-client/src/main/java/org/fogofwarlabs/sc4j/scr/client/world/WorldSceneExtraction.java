@@ -94,10 +94,22 @@ public final class WorldSceneExtraction {
      * @return the cloak view of the unit's sprite
      */
     static byte getCloakView(@NotNull ScrUnitTypeView units, @NotNull Unit unit, int viewMask) {
-        Unit parent = unit.getSubunit();
-        Unit baseUnit = parent != null && (units.getFlags(unit.getUnitId()) & UnitTypeFlags.SUBUNIT) != 0 ? parent : unit;
+        Unit baseUnit = getCloakBaseUnit(units, unit);
 
         return getCloakView(baseUnit.getStatus(), baseUnit.getDetectionFlags(), viewMask);
+    }
+
+    /**
+     * Returns the unit whose status and detection give a unit's sprite its cloak view: a turret's base unit, else the unit itself.
+     *
+     * @param units the unit types
+     * @param unit  the unit whose sprite is drawn
+     * @return the unit that gives the cloak view
+     */
+    private static @NotNull Unit getCloakBaseUnit(@NotNull ScrUnitTypeView units, @NotNull Unit unit) {
+        Unit parent = unit.getSubunit();
+
+        return parent != null && (units.getFlags(unit.getUnitId()) & UnitTypeFlags.SUBUNIT) != 0 ? parent : unit;
     }
 
     /**
@@ -118,14 +130,16 @@ public final class WorldSceneExtraction {
     }
 
     /**
-     * Maps shared cloak modifiers to their visible or hidden drawing variants for this viewer.
+     * Maps shared cloak modifiers to their visible or hidden drawing variants for this viewer. An image with the normal draw function takes the
+     * cloaked variant of the view only while it is remapped ({@link CloakRemaps#isRemapped}).
      *
      * @param modifier  the image's draw function in the game state
      * @param cloakView the sprite's view
      * @param burrowed  whether the sprite is burrowed
+     * @param remapped  whether the last remap of the unit turned the image into the cloaked variant
      * @return the draw function to draw with
      */
-    static int getViewModifier(int modifier, int cloakView, boolean burrowed) {
+    static int getViewModifier(int modifier, int cloakView, boolean burrowed, boolean remapped) {
         if (cloakView == CLOAK_VIEW_VISIBLE) {
             if (burrowed) {
                 return modifier >= SpriteImage.MODIFIER_FIRST_CLOAK && modifier <= SpriteImage.MODIFIER_LAST_CLOAK
@@ -137,7 +151,7 @@ public final class WorldSceneExtraction {
                 return modifier + CLOAK_MODIFIER_OFFSET;
             }
 
-            return modifier == SceneRenderer.DRAW_FUNCTION_NORMAL ? SpriteImage.MODIFIER_DETECTED_CLOAKED : modifier;
+            return modifier == SceneRenderer.DRAW_FUNCTION_NORMAL && remapped ? SpriteImage.MODIFIER_DETECTED_CLOAKED : modifier;
         }
 
         if (cloakView == CLOAK_VIEW_HIDDEN) {
@@ -149,9 +163,11 @@ public final class WorldSceneExtraction {
                        : modifier;
             }
 
-            return modifier >= SpriteImage.MODIFIER_DETECTED_CLOAKING && modifier <= SpriteImage.MODIFIER_DETECTED_DECLOAKING
-                   ? modifier - CLOAK_MODIFIER_OFFSET
-                   : modifier;
+            if (modifier >= SpriteImage.MODIFIER_DETECTED_CLOAKING && modifier <= SpriteImage.MODIFIER_DETECTED_DECLOAKING) {
+                return modifier - CLOAK_MODIFIER_OFFSET;
+            }
+
+            return modifier == SceneRenderer.DRAW_FUNCTION_NORMAL && remapped ? SpriteImage.MODIFIER_CLOAKED : modifier;
         }
 
         return modifier;
@@ -203,6 +219,11 @@ public final class WorldSceneExtraction {
      * Per sprite pool index: {@link #CLOAK_VIEW_NONE}, {@link #CLOAK_VIEW_VISIBLE} or {@link #CLOAK_VIEW_HIDDEN}.
      */
     private byte @NotNull [] cloakViews;
+    /**
+     * The cloak remaps of the units of {@link #cloakRemapUnits}, the unit pool of the game drawn last.
+     */
+    private @NotNull CloakRemaps cloakRemaps;
+    private @Nullable UnitPool cloakRemapUnits;
 
     private final @NotNull SpriteDrawOrder drawOrder;
 
@@ -213,6 +234,8 @@ public final class WorldSceneExtraction {
         this.colorRowBytes    = new byte[PlayerColorRows.UNIT_ROW * SceneRenderer.PLAYER_COLOR_ROWS];
         this.foliageResources = new int[INITIAL_FOLIAGE_CAPACITY];
         this.cloakViews       = new byte[0];
+        this.cloakRemaps      = new CloakRemaps();
+        this.cloakRemapUnits  = null;
 
         this.drawOrder = new SpriteDrawOrder();
     }
@@ -297,7 +320,8 @@ public final class WorldSceneExtraction {
 
                     try {
                         int drawFunction = plugins ? gameView.findImageDrawFunction(image) : -1;
-                        int modifier = getViewModifier(drawFunction >= 0 ? drawFunction : image.getModifier(), cloakView, burrowed);
+                        boolean remapped = cloakView != CLOAK_VIEW_NONE && this.cloakRemaps.isRemapped(image);
+                        int modifier = getViewModifier(drawFunction >= 0 ? drawFunction : image.getModifier(), cloakView, burrowed, remapped);
                         int pluginFrame = plugins ? gameView.findImageFrame(image) : -1;
                         int frame = pluginFrame >= 0 ? pluginFrame : image.getDrawnFrameIndex();
 
@@ -688,7 +712,8 @@ public final class WorldSceneExtraction {
 
     /**
      * Collects the detector visibility of the sprites for the viewing mask: the sprite of every unit takes the unit's cloak view
-     * ({@link #getCloakView(ScrUnitTypeView, Unit, int)}).
+     * ({@link #getCloakView(ScrUnitTypeView, Unit, int)}). The sprite of a unit with a cloak view takes a remap when its unit takes one
+     * ({@link CloakRemaps#checkRemap}), and the sprite of a unit that lost its cloak view drops its remaps.
      *
      * @param gameView the game view
      * @param sprites  the sprite pool
@@ -708,6 +733,11 @@ public final class WorldSceneExtraction {
             return;
         }
 
+        if (pool != this.cloakRemapUnits) {
+            this.cloakRemaps     = new CloakRemaps();
+            this.cloakRemapUnits = pool;
+        }
+
         ScrUnitTypeView units = gameView.requireGameData().getUnitTypes();
 
         for (int poolIndex = 1; poolIndex <= pool.getCapacity(); poolIndex++) {
@@ -716,15 +746,32 @@ public final class WorldSceneExtraction {
             }
 
             Unit unit = pool.getUnit(poolIndex);
-            byte view = getCloakView(units, unit, viewMask);
+            Unit baseUnit = getCloakBaseUnit(units, unit);
+            byte view = getCloakView(baseUnit.getStatus(), baseUnit.getDetectionFlags(), viewMask);
+            Sprite cloakedSprite = unit.getSpriteOrNull();
+            int generation = pool.getGeneration(poolIndex);
 
             if (view == CLOAK_VIEW_NONE) {
+                if (this.cloakRemaps.forget(poolIndex, generation) && cloakedSprite != null) {
+                    this.cloakRemaps.clear(cloakedSprite.getImages(), true);
+                }
+
                 continue;
             }
 
-            Sprite cloakedSprite = unit.getSpriteOrNull();
+            if (cloakedSprite == null) {
+                continue;
+            }
 
-            if (cloakedSprite != null && cloakedSprite.getPoolIndex() >= 0 && cloakedSprite.getPoolIndex() < this.cloakViews.length) {
+            boolean burrowed = (cloakedSprite.getFlags() & Sprite.FLAG_BURROWED) != 0;
+
+            if (this.cloakRemaps.checkRemap(poolIndex, generation, baseUnit.getDetectionFlags(), viewMask)) {
+                this.cloakRemaps.remap(cloakedSprite.getImages(), view == CLOAK_VIEW_VISIBLE, burrowed);
+            } else {
+                this.cloakRemaps.clear(cloakedSprite.getImages(), false);
+            }
+
+            if (cloakedSprite.getPoolIndex() >= 0 && cloakedSprite.getPoolIndex() < this.cloakViews.length) {
                 this.cloakViews[cloakedSprite.getPoolIndex()] = view;
             }
         }
