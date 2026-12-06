@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
 import org.fogofwarlabs.sc4j.scr.client.audio.SoundSettings;
 import org.fogofwarlabs.sc4j.scr.client.ui.input.HotkeyBindingsUtils;
 import org.fogofwarlabs.sc4j.scr.client.ui.input.HotkeyProfile;
+import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.SoundPathResolver;
 import org.fogofwarlabs.sc4j.scr.render.hd.HdRenderAssets;
 import org.jetbrains.annotations.NotNull;
@@ -19,7 +20,7 @@ import java.util.Map;
 
 /**
  * Verifies the launch options schema and the rules between launch options, the replay camera, audio set, renderer and seek options, the
- * startup tips of hidden runs, and file paths under the mod's storage folder; and the run's options with synthetic saved values: the client
+ * startup tips of hidden runs, the LAN start of a melee or Use Map Settings game, and file paths under the mod's storage folder; and the run's options with synthetic saved values: the client
  * starts with the values the options hold, applies the options changed later in the run, and launch options override the options for the run.
  */
 final class ClientOptionsTest {
@@ -211,6 +212,31 @@ final class ClientOptionsTest {
     void create_should_refuse_more_than_one_game_to_start() {
         Assertions.assertThrows(IllegalArgumentException.class, () -> ClientLaunchScenario.createOptions("--melee", "a.scm", "--ums", "b.scx"));
         Assertions.assertThrows(IllegalArgumentException.class, () -> ClientLaunchScenario.createOptions("--ums", "b.scx", "--campaign", "0"));
+    }
+
+    @Test
+    void create_should_host_a_melee_or_use_map_settings_game_as_a_lan_game_and_refuse_the_other_forms() throws SettingValuesException {
+        ClientOptions.Melee melee = ClientLaunchScenario.createOptions("--melee", "a.scm", "--race", "zerg", "--computer", "protoss,random", "--lan")
+                                                        .getMelee();
+        ClientOptions.Melee ums = ClientLaunchScenario.createOptions("--ums", "b.scx", "--lan").getMelee();
+        ClientOptions.Melee direct = ClientLaunchScenario.createOptions("--melee", "a.scm").getMelee();
+
+        Assertions.assertNotNull(melee);
+        Assertions.assertTrue(melee.isLan());
+        Assertions.assertArrayEquals(new int[]{ScrRaceIds.PROTOSS, ScrRaceIds.RANDOM}, melee.parseComputerRaces());
+        Assertions.assertNotNull(ums);
+        Assertions.assertTrue(ums.isLan());
+        Assertions.assertTrue(ums.isUsingMapSettings());
+        Assertions.assertEquals(0, ums.parseComputerRaces().length);
+        Assertions.assertNotNull(direct);
+        Assertions.assertFalse(direct.isLan());
+
+        Assertions.assertThrows(IllegalArgumentException.class, () -> ClientLaunchScenario.createOptions("--lan"));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> ClientLaunchScenario.createOptions("--campaign", "0", "--lan"));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> ClientLaunchScenario.createOptions("--ums", "b.scx", "--lan", "--slot", "1"));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> ClientLaunchScenario.createOptions("--melee", "a.scm", "--lan", "--name", "x"));
+        Assertions.assertThrows(IllegalArgumentException.class,
+                                () -> ClientLaunchScenario.createOptions("--melee", "a.scm", "--lan", "--computer", "elf"));
     }
 
     @Test

@@ -11,10 +11,12 @@ import org.fogofwarlabs.sc4j.manifest.settings.SettingKey;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.fogofwarlabs.sc4j.scr.client.configuration.*;
 import org.fogofwarlabs.sc4j.scr.client.glue.*;
+import org.fogofwarlabs.sc4j.scr.client.glue.lobby.LanLaunch;
 import org.fogofwarlabs.sc4j.scr.client.glue.popup.GlueLoadPopup;
 import org.fogofwarlabs.sc4j.scr.client.glue.popup.GlueSavePopup;
 import org.fogofwarlabs.sc4j.scr.client.glue.score.GlueResume;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrDialog;
+import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
 import org.fogofwarlabs.sc4j.scr.render.hd.HdRenderAssets;
 import org.fogofwarlabs.sc4j.scr.render.ui.InterfaceFonts;
 import org.jetbrains.annotations.NotNull;
@@ -72,6 +74,10 @@ final class GlueState implements ClientState {
 
     private @Nullable GlueInterface glue;
     private boolean unavailable;
+    /**
+     * Whether the menus opened the lobby of the launch options' LAN game ({@code --lan}), which they do once.
+     */
+    private boolean lanLaunched;
 
     private @Nullable String pendingError;
     private @Nullable GlueResume resume;
@@ -93,6 +99,7 @@ final class GlueState implements ClientState {
 
         this.glue        = null;
         this.unavailable = false;
+        this.lanLaunched = false;
 
         this.pendingError = null;
         this.resume       = null;
@@ -315,7 +322,7 @@ final class GlueState implements ClientState {
 
     /**
      * Opens the glue on the client's resources: at the resume screen when a game has ended, else at the title screen, or with its empty screen
-     * over a running game.
+     * over a running game. The first opening without a game shows the lobby of the launch options' LAN game ({@code --lan}).
      *
      * @param client       the client resources
      * @param locale       the text locale
@@ -361,8 +368,15 @@ final class GlueState implements ClientState {
         }
 
         String screen = System.getProperty(GLUE_SCREEN_PROPERTY);
+        ClientOptions.Melee melee = this.options.getMelee();
 
-        if (screen != null) {
+        if (melee != null && melee.isLan() && !this.lanLaunched) {
+            this.lanLaunched = true;
+
+            opened.startLanLaunch(new LanLaunch(melee.getMap(), melee.isUsingMapSettings(), MeleeGameSetup.parseRace(melee.getRace()),
+                                               melee.parseComputerRaces(),
+                                               melee.getSpeed()));
+        } else if (screen != null) {
             if (Boolean.getBoolean(GLUE_EXPANSION_PROPERTY)) {
                 opened.setExpansion(true);
             }

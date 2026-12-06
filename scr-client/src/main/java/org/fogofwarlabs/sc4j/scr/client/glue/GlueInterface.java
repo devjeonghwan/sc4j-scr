@@ -11,6 +11,7 @@ import org.fogofwarlabs.sc4j.scr.client.ClientContext;
 import org.fogofwarlabs.sc4j.scr.client.TextTables;
 import org.fogofwarlabs.sc4j.scr.client.cursor.GameCursor;
 import org.fogofwarlabs.sc4j.scr.client.glue.campaign.*;
+import org.fogofwarlabs.sc4j.scr.client.glue.lobby.LanLaunch;
 import org.fogofwarlabs.sc4j.scr.client.glue.menu.MainMenuScreen;
 import org.fogofwarlabs.sc4j.scr.client.glue.menu.NativeGlueScreensUtils;
 import org.fogofwarlabs.sc4j.scr.client.glue.menu.TitleScreen;
@@ -588,6 +589,19 @@ public final class GlueInterface implements AutoCloseable {
      */
     public void showScreen(GlueNavigator.@NotNull Destination destination) {
         this.screenSwitch.replace(this.registry.create(this.context, destination));
+    }
+
+    /**
+     * Opens the lobby of a LAN game of the launch options in the multiplayer flow of Brood War, as the direct games of the launch options are
+     * Brood War games; the lobby screen hosts the game and starts it ({@link GlueContext#getLanLaunch}).
+     *
+     * @param launch the launched game
+     */
+    public void startLanLaunch(@NotNull LanLaunch launch) {
+        this.context.setExpansion(true);
+        this.context.setMultiplayer(true);
+        this.context.setLanLaunch(launch);
+        this.showScreen(GlueNavigator.Destination.GAME_LOBBY);
     }
 
     /**
