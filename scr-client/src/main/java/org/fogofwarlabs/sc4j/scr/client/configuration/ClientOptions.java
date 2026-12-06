@@ -19,7 +19,6 @@ import org.jetbrains.annotations.Nullable;
 import java.io.IOException;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -186,15 +185,13 @@ public final class ClientOptions {
         }
 
         /**
-         * Reads the computer races of the computer-player specification ({@link MeleeGameSetup#parseRace}), none for an empty one.
+         * Reads the computer races of the computer-player specification ({@link MeleeGameSetup#parseRaces}), none for an empty one.
          *
          * @return the computer races in lobby order
          * @throws IllegalArgumentException if a name is not a race
          */
         public int @NotNull [] parseComputerRaces() {
-            String text = this.computers.trim();
-
-            return text.isEmpty() ? new int[0] : Arrays.stream(text.split(",")).mapToInt(MeleeGameSetup::parseRace).toArray();
+            return MeleeGameSetup.parseRaces(this.computers);
         }
 
         /**

@@ -31,7 +31,8 @@ import java.util.List;
 
 /**
  * Checks resolved lobby records and header bytes against recorded replays, the command slots of a saved team game, the single-player Use Map
- * Settings slots with and without computers in human slots, and the lobby race resolution with its global-generator gate.
+ * Settings slots with and without computers in human slots, a melee game without computers, and the lobby race resolution with its
+ * global-generator gate.
  */
 final class MeleeGameSetupTest {
     private static final int TEMPLATE_OPTIONS_START = 0x40;
@@ -265,6 +266,36 @@ final class MeleeGameSetupTest {
                 Assertions.assertEquals(slot == TEAMMATE_SLOT ? TEAM_LEADER_SLOT : slot, commandSlots[slot], resource + " slot " + slot);
             }
         }
+    }
+
+    /**
+     * Checks that a melee game without computer races starts with the player alone, as the single-player create game screen starts one whose
+     * other slots are all closed.
+     */
+    @Test
+    void load_should_start_a_melee_game_without_computers_for_blank_computer_races() throws IOException {
+        Path map = GameTestResources.getPath(GameTestResources.MAP_ARCHIVE_NEW_AVALON);
+        MeleeGameSetup setup = MeleeGameSetup.load(map, PLAYER_NAME, "terran", "", 0, GameSpeed.FASTEST);
+        MeleeGameSetup.PlayerRecord[] records = setup.resolve(SEED, new int[PlayerTable.PLAYABLE_PLAYER_SLOTS]);
+        int humans = 0;
+        int computers = 0;
+
+        for (int slot = 0; slot < PlayerTable.PLAYABLE_PLAYER_SLOTS; slot++) {
+            humans += records[slot].getType() == PlayerTypes.HUMAN ? 1 : 0;
+            computers += records[slot].getType() == PlayerTypes.COMPUTER ? 1 : 0;
+        }
+
+        Assertions.assertEquals(1, humans);
+        Assertions.assertEquals(0, computers);
+        Assertions.assertDoesNotThrow(() -> new LiveGame(setup, SEED).writeReplay(0, 0));
+    }
+
+    @Test
+    void parse_races_should_read_no_race_from_blank_text() {
+        Assertions.assertArrayEquals(new int[0], MeleeGameSetup.parseRaces(""));
+        Assertions.assertArrayEquals(new int[0], MeleeGameSetup.parseRaces(" "));
+        Assertions.assertArrayEquals(new int[]{ScrRaceIds.ZERG, ScrRaceIds.RANDOM}, MeleeGameSetup.parseRaces("zerg,random"));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> MeleeGameSetup.parseRaces("zerg,,terran"));
     }
 
     @Test
