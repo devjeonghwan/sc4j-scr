@@ -30,6 +30,7 @@ import org.fogofwarlabs.sc4j.scr.game.extension.ScrGamePlugin;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrInputModifiers;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrMouseInput;
 import org.fogofwarlabs.sc4j.scr.game.session.LiveGame;
+import org.fogofwarlabs.sc4j.scr.game.state.GameCheats;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.visibility.LocalVision;
 import org.jetbrains.annotations.NotNull;
@@ -832,7 +833,8 @@ final class GameClientState implements ClientState {
 
     /**
      * Submits live-game text and sends discarded network text through chat, unless one of the game's plugins consumes the line
-     * ({@link ScrGamePlugin#onChatInput}).
+     * ({@link ScrGamePlugin#onChatInput}). Discarded single-player text may choose a campaign mission while {@link GameCheats#OPHELIA} is set
+     * ({@link Main#chooseTypedMission}); the music-only cheat switches the music ({@link Main#switchRadioFreeZerg}).
      *
      * @param session the active session
      * @param line    the submitted text
@@ -858,6 +860,10 @@ final class GameClientState implements ClientState {
 
         if (result == LiveGame.TEXT_DISCARDED && session.isNetworkGame()) {
             session.sendNetworkChat(line, mode);
+        } else if (result == LiveGame.TEXT_DISCARDED && (session.getView().getCheatFlags() & GameCheats.OPHELIA) != 0) {
+            this.main.chooseTypedMission(line);
+        } else if (result == LiveGame.TEXT_CHEAT_UNCHANGED) {
+            this.main.switchRadioFreeZerg();
         }
 
         LOGGER.debug("CHAT: \"" + line + "\" -> " + result);
