@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.game.extension;
 
 import org.fogofwarlabs.sc4j.engine.resource.graphics.Picture;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.SfxdataDat;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrImageAnimation;
@@ -26,6 +27,13 @@ import java.util.Locale;
  * state, so the state hash, saves, replays and network games are the same with or without it. Its methods run on the thread that runs and draws
  * the game.
  * <p>
+ * A plugin whose state follows the game, such as state it keeps from the game's EUD writes, writes and reads it with the game snapshot by also
+ * being a {@link SnapshotContributor} ({@link ScrGamePluginSystem}), so a restore, a replay seek and a rollback leave it the state of the restored
+ * frame; the state hash covers none of it. It reads exactly what it wrote, into the plugin its extension created for the game the snapshot is
+ * restored into, after the rest of the game: a restore that creates the game's EUD address space has called {@link #onAddressSpaceCreated}
+ * before, and the memory holds its restored bytes. Every other plugin keeps its state over a restore, and a contributor whose state has no
+ * snapshot form ({@link SnapshotContributor#canSnapshot()}) makes the game unable to snapshot.
+ * <p>
  * A plugin turns local input into simulation input only through mod commands: it sees the local keyboard, mouse, chat lines and command card
  * buttons ({@link #onKeyInput}, {@link #onMouseInput}, {@link #onChatInput}, {@link #onButtonInput}) and queues mod commands of the local player
  * through the game's submitter ({@link InterfaceLink#getModCommandSubmitter()}), which a live session supplies after the plugin is created; the
@@ -40,8 +48,9 @@ import java.util.Locale;
  */
 public interface ScrGamePlugin {
     /**
-     * Called when the game's EUD address space is created, on the first EUD access of the game's triggers; the plugin may observe writes and
-     * read memory through the view from then on.
+     * Called when the game's EUD address space is created, on the first EUD access of the game's triggers, and again when a restore of the game
+     * drops the address space and a later access or restore creates a new one; the plugin may observe writes and read memory through the view
+     * from then on.
      *
      * @param memory the read-only view of the address space
      */

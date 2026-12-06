@@ -107,12 +107,25 @@ public final class RunningGameScenario {
      * @throws IOException if the replay or the installed text files cannot be read
      */
     public static @NotNull ReplayRuntime startClientReplay(@NotNull GameData gameData, @NotNull String replay, boolean seekBack) throws IOException {
-        Path path = GameTestResources.getPath(replay);
-        byte[] contents = Files.readAllBytes(path);
+        return startClientReplay(gameData, GameTestResources.getPath(replay), seekBack);
+    }
+
+    /**
+     * Starts a replay file as a client plays it back ({@link #startClientReplay(GameData, String, boolean)}), such as a replay of an external
+     * corpus.
+     *
+     * @param gameData the installed game data, which must stay open while the runtime is used
+     * @param replay   the replay file, a replay that contains its map
+     * @param seekBack whether the replay player seeks back
+     * @return the started replay runtime
+     * @throws IOException if the replay or the installed text files cannot be read
+     */
+    public static @NotNull ReplayRuntime startClientReplay(@NotNull GameData gameData, @NotNull Path replay, boolean seekBack) throws IOException {
+        byte[] contents = Files.readAllBytes(replay);
         ReplayRuntime runtime = createRuntime(ReplayFile.parse(contents), gameData);
 
         LiveMapGameScenario.prepareInterface(runtime.getGame());
-        runtime.setSourceFile(GameSourceFile.create(path, contents));
+        runtime.setSourceFile(GameSourceFile.create(replay, contents));
         runtime.setSeekBack(seekBack);
 
         return run(runtime);

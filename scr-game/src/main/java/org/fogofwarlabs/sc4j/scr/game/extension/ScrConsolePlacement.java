@@ -572,6 +572,20 @@ public final class ScrConsolePlacement {
     }
 
     /**
+     * Removes the mask: the console is shown at every pixel again, until the next mask pixel is set.
+     */
+    public void restoreMask() {
+        if (!this.masked) {
+            return;
+        }
+
+        Arrays.fill(this.mask, false);
+
+        this.masked = false;
+        this.changeCount++;
+    }
+
+    /**
      * @param column the screen column
      * @param row    the screen row
      * @return {@code true} if the console is shown at the pixel: inside the screen, and the console is not masked or the mask shows it

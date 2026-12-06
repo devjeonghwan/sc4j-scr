@@ -1,5 +1,9 @@
 package org.fogofwarlabs.sc4j.scr.game.extension;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.UnitTypeFlags;
@@ -13,6 +17,8 @@ import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.io.IOException;
+
 /**
  * The simulation plugins of one game ({@link ScrSimulationExtensionUtils#createPlugins}) as the simulation routines reach them: the routines report
  * their events and offer their decisions here, and this object creates the event and decision objects, captures the units they name
@@ -20,8 +26,20 @@ import org.jetbrains.annotations.Nullable;
  * routines create no event or decision object.
  * <p>
  * While the plugins decide a decision of one kind, an offer of the same kind is not passed on: the routine continues with its own values.
+ * <p>
+ * This object is the plugins' part of the game snapshot: it writes and reads the state of every plugin in extension order, and the game can
+ * snapshot only while every plugin can ({@link ScrSimulationPlugin}).
  */
-public final class ScrSimulationPlugins {
+public final class ScrSimulationPlugins implements SnapshotContributor {
+    private static @NotNull SnapshotContributor requireContributor(@NotNull ScrSimulationPlugin plugin) {
+        if (!(plugin instanceof SnapshotContributor contributor)) {
+            throw Exceptions.newIllegalStateException("The simulation plugin {0} cannot write or read its state in the game snapshot.", plugin);
+        }
+
+        return contributor;
+    }
+
+
     private final @NotNull Game game;
     private final @NotNull ScrSimulationPlugin @NotNull [] plugins;
 
@@ -86,6 +104,54 @@ public final class ScrSimulationPlugins {
     public void runModCommand(@NotNull Player player, byte @NotNull [] data) {
         for (ScrSimulationPlugin plugin : this.plugins) {
             plugin.onModCommand(player, data);
+        }
+    }
+
+
+    /**
+     * Tests whether this part can write and read its state in its game: every plugin is a {@link SnapshotContributor} that can.
+     *
+     * @return {@code true} if this part can write and read its state, {@code false} otherwise
+     */
+    @Override
+    public boolean canSnapshot() {
+        for (ScrSimulationPlugin plugin : this.plugins) {
+            if (!(plugin instanceof SnapshotContributor contributor) || !contributor.canSnapshot()) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Writes this part of the simulation state: the number of plugins, then the state of every plugin, in extension order.
+     *
+     * @param writer the writer of the snapshot
+     * @throws IllegalStateException if a plugin is not a {@link SnapshotContributor}
+     */
+    @Override
+    public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        writer.writeInt(this.plugins.length);
+
+        for (ScrSimulationPlugin plugin : this.plugins) {
+            requireContributor(plugin).writeSnapshot(writer);
+        }
+    }
+
+    /**
+     * Reads this part of the simulation state back, replacing the current values.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException           if the snapshot ends early, holds another number of plugins or its values do not fit a plugin
+     * @throws IllegalStateException if a plugin is not a {@link SnapshotContributor}
+     */
+    @Override
+    public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        reader.readLength(this.plugins.length);
+
+        for (ScrSimulationPlugin plugin : this.plugins) {
+            requireContributor(plugin).readSnapshot(reader);
         }
     }
 

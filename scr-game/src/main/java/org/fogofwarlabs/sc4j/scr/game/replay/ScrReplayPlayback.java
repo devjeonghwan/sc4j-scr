@@ -27,7 +27,8 @@ import java.io.UncheckedIOException;
  * A setup carries the session's start state (the random generators and the creation context), which the game created from it and the replay's
  * startup share, so every game starts from a setup of its own. An SC:R game takes snapshots: a seeking engine replay player seeks back by
  * restoring the nearest snapshot of its timeline, from which it runs the replay's own game loops without the ones the playback ran paused; a
- * forward-only player, which the engine's replay task asks for, keeps no timeline.
+ * forward-only player, which the engine's replay task asks for, keeps no timeline. A game with a simulation plugin that cannot write its state
+ * takes none ({@link org.fogofwarlabs.sc4j.engine.game.Game#canSnapshot()}): a seeking player seeks it back by a restart on a new game.
  */
 public final class ScrReplayPlayback implements GamePlayback {
     /**
@@ -145,8 +146,9 @@ public final class ScrReplayPlayback implements GamePlayback {
      *         runs the game loops as held paused ticks ({@link ReplayPlayer.PauseMode#PAUSED_TICKS}), as the session's viewer pauses; its pacer
      *         runs at the replay's frame duration ({@link ReplayInitialization#getFrameTiming()}). An SC:R game takes snapshots, so a seeking
      *         player's seek back restores the nearest snapshot of its timeline and runs only the replay's own game loops from there, without the
-     *         paused ones ({@link ReplayPlayer.SeekBackMode#DROP_HELD_TICKS}), as a restarted replay runs only its recorded frames; a forward-only
-     *         player has no timeline and captures no snapshot.
+     *         paused ones ({@link ReplayPlayer.SeekBackMode#DROP_HELD_TICKS}), as a restarted replay runs only its recorded frames; a game with a
+     *         simulation plugin that cannot write its state seeks back by a restart on a new start, and a forward-only player has no timeline and
+     *         captures no snapshot.
      */
     @Override
     public @NotNull ReplayPlayer createPlayer(@NotNull GameFactory games, int snapshotInterval) throws IOException {

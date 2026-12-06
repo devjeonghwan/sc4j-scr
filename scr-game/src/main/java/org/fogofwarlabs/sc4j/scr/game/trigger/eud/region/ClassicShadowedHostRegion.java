@@ -117,6 +117,20 @@ public final class ClassicShadowedHostRegion implements ClassicRegion {
     }
 
     /**
+     * Adds the region's own state, which {@link #writeSnapshot} writes, to a diagnostic hash.
+     * <p>
+     * Adds whether a write shadowed the host DWORD. The shadow is left out: it starts from the host DWORD, the local player, which differs between
+     * the peers and the replays of a game.
+     *
+     * @param hash the hash so far
+     * @return the hash with the region's own state mixed in
+     */
+    @Override
+    public int computeStateHash(int hash) {
+        return HASH_MULTIPLIER * hash + (this.shadowed ? 1 : 0);
+    }
+
+    /**
      * Writes this part of the simulation state.
      * <p>
      * Writes whether a write shadowed the host DWORD and the shadow.

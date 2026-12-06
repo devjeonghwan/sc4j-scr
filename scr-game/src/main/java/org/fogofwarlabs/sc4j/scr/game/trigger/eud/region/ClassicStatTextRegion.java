@@ -135,6 +135,21 @@ public final class ClassicStatTextRegion implements ClassicRegion {
     }
 
     /**
+     * Adds the region's own state, which {@link #writeSnapshot} writes, to a diagnostic hash.
+     * <p>
+     * Adds the buffer ({@link ClassicStorageChanges#computeStateHash}) and whether a write is not yet committed.
+     *
+     * @param hash the hash so far
+     * @return the hash with the region's own state mixed in
+     */
+    @Override
+    public int computeStateHash(int hash) {
+        hash = this.changes.computeStateHash(hash);
+
+        return HASH_MULTIPLIER * hash + (this.modified ? 1 : 0);
+    }
+
+    /**
      * Writes this part of the simulation state.
      * <p>
      * Writes the buffer ({@link ClassicStorageChanges#writeSnapshot}) and whether a write is not yet committed.

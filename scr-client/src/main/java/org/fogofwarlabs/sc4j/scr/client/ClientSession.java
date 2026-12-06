@@ -2536,8 +2536,8 @@ public final class ClientSession implements AutoCloseable {
     /**
      * Starts the common replay runtime with the measured host timing; a restart applies the viewer's choice of the vision before it to the new
      * world before it runs ({@link LocalVision#keepViewerChoice}). Retains startup failures for inspection without publishing an executable
-     * world. The replay player of replay playback seeks back through the snapshots of its timeline ({@link #requestSeek}); a live game's plays
-     * forward only.
+     * world. The replay player of replay playback seeks back through the snapshots of its timeline ({@link #requestSeek}), or by a restart for a
+     * game that cannot snapshot; a live game's plays forward only.
      *
      * @param previousVision the vision of the replay before a restart, or {@code null} for a first start
      * @throws IllegalStateException if the session is closed or startup was already requested
@@ -3084,6 +3084,10 @@ public final class ClientSession implements AutoCloseable {
      * restores a snapshot before the failed loop, which ends the failure, and the session drops the stopping reason. A seek forward of a session
      * that cannot step and any other seek after a failure start none; only a restart ({@link #reset()}) leaves such a failure. A failed restore is
      * retained as the stopping reason.
+     * <p>
+     * A replay whose game cannot snapshot ({@link ReplayRuntime#canSeekBack()}, a simulation plugin without a snapshot form) seeks back by a
+     * restart instead ({@link #reset()}): the restarted replay keeps what the viewer chose as every restart does, and the seek runs forward from
+     * the replay's start to the frame. A failed restart is retained as the stopping reason.
      *
      * @param frame the frame to reach
      */
@@ -3102,6 +3106,12 @@ public final class ClientSession implements AutoCloseable {
         }
 
         if (!back && !this.canStep()) {
+            return;
+        }
+
+        if (back && this.liveGame == null && !current.canSeekBack()) {
+            this.seekFromRestart(frame);
+
             return;
         }
 
@@ -3133,6 +3143,35 @@ public final class ClientSession implements AutoCloseable {
         if (back) {
             vision.keepViewerChoice(revealed, hiddenPlayers);
             this.resumeAfterSeekBack(speedSetting, speedFactor);
+        }
+    }
+
+    /**
+     * Seeks back a replay whose game cannot snapshot ({@link ReplayRuntime#canSeekBack()}): restarts the replay ({@link #reset()}) and seeks
+     * forward from its start to the frame.
+     *
+     * @param frame the frame to reach
+     */
+    private void seekFromRestart(long frame) {
+        try {
+            this.reset();
+        } catch (IOException exception) {
+            this.playbackFailure = "Seek restart: " + exception.getMessage();
+            this.failureBoundary = describeBoundary(exception);
+
+            return;
+        }
+
+        ReplayRuntime restarted = this.runtime;
+
+        if (restarted == null || !this.canStep()) {
+            return;
+        }
+
+        try {
+            restarted.requestSeek(frame);
+        } catch (IOException | RuntimeException exception) {
+            this.retainStepFailure(exception);
         }
     }
 

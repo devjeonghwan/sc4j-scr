@@ -11,7 +11,8 @@ import java.util.function.IntPredicate;
 
 /**
  * Writes and reads the sparse state of EUD regions in state snapshots: the shadows whose flags are set and the nonzero values of zero-initialized
- * storage, each as their indices followed by their values.
+ * storage, each as their indices followed by their values. The same values enter the state hash of a region
+ * ({@link ClassicRegion#computeStateHash}).
  */
 public final class ClassicSnapshotUtils {
     /**
@@ -113,6 +114,73 @@ public final class ClassicSnapshotUtils {
         for (int position = 0; position < indices.length; position++) {
             values[indices[position]] = restored[position];
         }
+    }
+
+    /**
+     * Adds the shadows whose flags are set, as {@link #writeShadows} writes them, to a diagnostic hash: the index and value of each, then their
+     * count.
+     *
+     * @param hash   the hash so far
+     * @param values the shadow values, read only where the flag is set
+     * @param set    the flags of the shadows, as long as the values
+     * @return the hash with the set shadows mixed in
+     */
+    public static int computeShadowsHash(int hash, int @NotNull [] values, boolean @NotNull [] set) {
+        int count = 0;
+
+        for (int index = 0; index < set.length; index++) {
+            if (set[index]) {
+                hash = ClassicRegion.HASH_MULTIPLIER * hash + index;
+                hash = ClassicRegion.HASH_MULTIPLIER * hash + values[index];
+                count++;
+            }
+        }
+
+        return ClassicRegion.HASH_MULTIPLIER * hash + count;
+    }
+
+    /**
+     * Adds the nonzero values of zero-initialized storage, as {@link #writeNonZero(StateSnapshotWriter, int[])} writes them, to a diagnostic hash:
+     * the index and value of each, then their count.
+     *
+     * @param hash   the hash so far
+     * @param values the storage
+     * @return the hash with the nonzero values mixed in
+     */
+    public static int computeNonZeroHash(int hash, int @NotNull [] values) {
+        int count = 0;
+
+        for (int index = 0; index < values.length; index++) {
+            if (values[index] != 0) {
+                hash = ClassicRegion.HASH_MULTIPLIER * hash + index;
+                hash = ClassicRegion.HASH_MULTIPLIER * hash + values[index];
+                count++;
+            }
+        }
+
+        return ClassicRegion.HASH_MULTIPLIER * hash + count;
+    }
+
+    /**
+     * Adds the nonzero bytes of zero-initialized storage, as {@link #writeNonZero(StateSnapshotWriter, byte[])} writes them, to a diagnostic hash:
+     * the index and byte of each, then their count.
+     *
+     * @param hash   the hash so far
+     * @param values the storage
+     * @return the hash with the nonzero bytes mixed in
+     */
+    public static int computeNonZeroHash(int hash, byte @NotNull [] values) {
+        int count = 0;
+
+        for (int index = 0; index < values.length; index++) {
+            if (values[index] != 0) {
+                hash = ClassicRegion.HASH_MULTIPLIER * hash + index;
+                hash = ClassicRegion.HASH_MULTIPLIER * hash + values[index];
+                count++;
+            }
+        }
+
+        return ClassicRegion.HASH_MULTIPLIER * hash + count;
     }
 
     /**

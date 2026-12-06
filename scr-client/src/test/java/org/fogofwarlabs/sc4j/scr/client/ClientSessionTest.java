@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.json.JsonReader;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.fogofwarlabs.sc4j.engine.session.SimulationPacer;
+import org.fogofwarlabs.sc4j.scr.client.extension.SnapshotlessSimulationExtension;
 import org.fogofwarlabs.sc4j.scr.client.world.ClientCamera;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
@@ -51,9 +52,10 @@ import java.util.*;
 
 /**
  * Verifies that a client session inspects synthetic replay inputs without executing them, retains startup and frame failures, ends a frame failure
- * by a seek back past it, restarts installed replays with their camera and vision, starts a replay at the first human start location and at the
- * viewer's speed setting, runs the paused viewer's held loops, plays alike whatever the audio set and seeks, reports command errors and
- * notifications of live games, writes the replay of a stopped live game, ends an EUD replay at its EUD failure and resumes saved games.
+ * by a seek back past it, seeks back by a restart a replay whose game cannot snapshot, restarts installed replays with their camera and vision,
+ * starts a replay at the first human start location and at the viewer's speed setting, runs the paused viewer's held loops, plays alike whatever
+ * the audio set and seeks, reports command errors and notifications of live games, writes the replay of a stopped live game, ends an EUD replay
+ * at its EUD failure and resumes saved games.
  */
 @RequiresInstallation
 final class ClientSessionTest {
@@ -1330,6 +1332,59 @@ final class ClientSessionTest {
             Assertions.assertEquals(straightTick, readTick(session), "The paused loops do not run again.");
             Assertions.assertEquals(straight, describeFinalState(session));
         }
+    }
+
+    /**
+     * A seek back of a replay whose game cannot snapshot (a simulation plugin without a snapshot form) restarts the replay on a new game, keeps the
+     * vision dialog's choice and runs forward from the replay's start, so the replay reaches a later frame at the tick and in the state of
+     * straight playback.
+     */
+    @Test
+    void request_seek_should_restart_a_replay_whose_game_cannot_snapshot_when_seeking_back() throws Throwable {
+        Path replay = GameTestResources.getPath(GameTestResources.REPLAY_PVP_FORTRESS);
+        int straightTick;
+        String straight;
+
+        try (ClientSession session = ClientSession.load(ExternalInput.INSTALLATION.getPath(), replay)) {
+            session.getCamera().setViewportSize(PLAYBACK_VIEWPORT_WIDTH, PLAYBACK_VIEWPORT_HEIGHT);
+            session.startReplay();
+            advanceToFrame(session, AFTER_PAUSE_FRAME, true);
+
+            straightTick = readTick(session);
+            straight     = describeFinalState(session);
+        }
+
+        SnapshotlessSimulationExtension.run(() -> {
+            try (ClientSession session = ClientSession.load(ExternalInput.INSTALLATION.getPath(), replay)) {
+                session.getCamera().setViewportSize(PLAYBACK_VIEWPORT_WIDTH, PLAYBACK_VIEWPORT_HEIGHT);
+                session.startReplay();
+                advanceToFrame(session, PAUSE_FRAME, true);
+
+                Game game = session.getGame();
+
+                Assertions.assertFalse(game.getEngineGame().canSnapshot());
+
+                game.getLocalVision().acceptDialog(FIRST_PLAYER, false);
+                session.requestSeek(SEEK_BACK_FRAME);
+
+                Assertions.assertNotSame(game, session.getGame(), "A seek back of a game that cannot snapshot restarts the replay.");
+
+                while (session.isSeeking() && session.updateSeek() > 0) {
+                }
+
+                LocalVision restarted = session.getGame().getLocalVision();
+
+                Assertions.assertFalse(session.isSeeking(), session.getStatus());
+                Assertions.assertEquals(SEEK_BACK_FRAME, session.getLastCompletedFrame(), session.getStatus());
+                Assertions.assertEquals(FIRST_PLAYER, restarted.getReplayMask(), "The players the dialog unchecked stay hidden.");
+                Assertions.assertTrue(session.canStep(), session.getStatus());
+
+                advanceToFrame(session, AFTER_PAUSE_FRAME, true);
+
+                Assertions.assertEquals(straightTick, readTick(session));
+                Assertions.assertEquals(straight, describeFinalState(session));
+            }
+        });
     }
 
     /**

@@ -116,6 +116,21 @@ public final class ClassicCodeConstantRegion implements ClassicRegion {
     }
 
     /**
+     * Adds the region's own state, which {@link #writeSnapshot} writes, to a diagnostic hash.
+     * <p>
+     * Adds whether a write replaced the constant and the stored DWORD.
+     *
+     * @param hash the hash so far
+     * @return the hash with the region's own state mixed in
+     */
+    @Override
+    public int computeStateHash(int hash) {
+        hash = HASH_MULTIPLIER * hash + (this.written ? 1 : 0);
+
+        return HASH_MULTIPLIER * hash + this.storedValue;
+    }
+
+    /**
      * Writes this part of the simulation state.
      * <p>
      * Writes whether a write replaced the constant and the stored DWORD.

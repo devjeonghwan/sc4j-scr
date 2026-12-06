@@ -215,6 +215,21 @@ public final class ClassicButtonSets {
         }
 
         /**
+         * Adds the region's own state, which {@link #writeSnapshot} writes, to a diagnostic hash.
+         * <p>
+         * Adds the table bytes ({@link ClassicStorageChanges#computeStateHash}) and whether a write marked the table for commit.
+         *
+         * @param hash the hash so far
+         * @return the hash with the region's own state mixed in
+         */
+        @Override
+        public int computeStateHash(int hash) {
+            hash = this.changes.computeStateHash(hash);
+
+            return HASH_MULTIPLIER * hash + (this.modified ? 1 : 0);
+        }
+
+        /**
          * Writes this part of the simulation state.
          * <p>
          * Writes the table bytes ({@link ClassicStorageChanges#writeSnapshot}) and whether a write marked the table for commit.
@@ -296,6 +311,19 @@ public final class ClassicButtonSets {
 
             this.bytes[offset]                    = (byte) value;
             ClassicButtonSets.this.table.modified = true;
+        }
+
+        /**
+         * Adds the region's own state, which {@link #writeSnapshot} writes, to a diagnostic hash.
+         * <p>
+         * Adds the array bytes ({@link ClassicStorageChanges#computeStateHash}).
+         *
+         * @param hash the hash so far
+         * @return the hash with the region's own state mixed in
+         */
+        @Override
+        public int computeStateHash(int hash) {
+            return this.changes.computeStateHash(hash);
         }
 
         /**

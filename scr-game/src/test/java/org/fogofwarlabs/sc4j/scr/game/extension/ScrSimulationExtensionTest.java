@@ -1,5 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.game.extension;
 
+import org.fogofwarlabs.sc4j.engine.file.GamePlayback;
+import org.fogofwarlabs.sc4j.engine.session.ReplayPlayer;
+import org.fogofwarlabs.sc4j.engine.timeline.Timeline;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
@@ -20,6 +23,7 @@ import org.fogofwarlabs.sc4j.scr.game.order.UnitSelection;
 import org.fogofwarlabs.sc4j.scr.game.replay.GameSourceFile;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayLoaderUtils;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
+import org.fogofwarlabs.sc4j.scr.game.replay.ReplaySession;
 import org.fogofwarlabs.sc4j.scr.game.save.*;
 import org.fogofwarlabs.sc4j.scr.game.session.LiveGame;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
@@ -49,8 +53,9 @@ import java.util.Random;
  * animation reports the sprite its iscript creates, a weapon damage decision and an order decision change what the routines do, an order
  * decision keeps the position a command asked for and offers the orders a routine inserts into a queue, the adjustments change a unit's weapon
  * range, speed and maximum hit points, a mod command reaches the plugins and is kept in the written replay, the mod command submitter a live
- * session supplies queues the local player's commands, a replay section a live game sets is
- * offered when its replay plays back, and a plugin that does not allow a save stops it.
+ * session supplies queues the local player's commands, a replay section a live game sets is offered when its replay plays back, a plugin that
+ * does not allow a save stops a save and a load, a seek back restores the state a plugin writes with the snapshot, and a plugin without a
+ * snapshot form makes a replay seek back by a restart or play forward only.
  */
 @RequiresInstallation
 @ExtendWith(GameResourcesExtension.class)
@@ -91,6 +96,11 @@ final class ScrSimulationExtensionTest {
      */
     private static final int REPLAY_SECTION_SIZE = 3 * 1024 * 1024 + 7;
     private static final byte @NotNull [] SAVED_GAME_NAME = "refused".getBytes(StandardCharsets.US_ASCII);
+    /**
+     * The tick of the replay the seek tests play to before they seek back, and the tick they seek back to.
+     */
+    private static final int SEEK_FROM_TICK = 1200;
+    private static final int SEEK_TO_TICK = 300;
 
     private static @NotNull Game createLiveGame(@NotNull GameData gameData, @NotNull LiveGame live, @NotNull ChkFile scenario) throws IOException {
         ReplayRuntime runtime = ReplayRuntime.createLiveGame(live.getReplay(), scenario, gameData,
@@ -145,6 +155,15 @@ final class ScrSimulationExtensionTest {
         }
 
         return Assertions.fail("The map has no unwalkable tile beside ground.");
+    }
+
+    private static RecordingSimulationPluginSource.@NotNull RecordingPlugin findRecordingPlugin(@NotNull ReplayPlayer player) {
+        Game game = player.getSimulation().getGame().getSystem(Game.SYSTEM_KEY);
+        ScrSimulationPlugins plugins = game.getSimulationPlugins();
+
+        Assertions.assertNotNull(plugins);
+
+        return (RecordingSimulationPluginSource.RecordingPlugin) plugins.getPlugins()[0];
     }
 
     private static void hit(@NotNull ReplayRuntime runtime, @NotNull Unit source, @NotNull Unit target) {
@@ -674,7 +693,7 @@ final class ScrSimulationExtensionTest {
     }
 
     @Test
-    void save_is_refused_while_a_simulation_plugin_does_not_allow_it(@NotNull InstallationTestResources resources) throws Throwable {
+    void save_and_load_are_refused_while_a_simulation_plugin_does_not_allow_a_save(@NotNull InstallationTestResources resources) throws Throwable {
         GameData gameData = resources.getGameData();
         Path map = GameTestResources.getPath(GameTestResources.MAP_EUD_COMPUTER);
         LiveGame live = new LiveGame(MeleeGameSetup.loadUseMapSettings(map, HUMAN_NAME, "terran", 0, GameSpeed.FASTEST), SEED);
@@ -699,7 +718,121 @@ final class ScrSimulationExtensionTest {
             live.requestSaveGame(0, SAVED_GAME_NAME);
 
             Assertions.assertTrue(live.getOutgoingTurn().getLength() > queued, "a Save Game command is queued once the plugin allows it");
-            Assertions.assertNotNull(SaveGameUtils.write(new SaveGameContext(runtime, live), description));
+
+            SaveGameFile file = SaveGameUtils.write(new SaveGameContext(runtime, live), description);
+            LiveGame loadedLive = SaveGameSession.read(file).createLiveGame();
+            ReplayRuntime loaded = LiveMapGameScenario.startLive(gameData, loadedLive, map);
+
+            recording.setSaveAllowed(false);
+
+            Assertions.assertThrows(IllegalStateException.class, () -> SaveGameUtils.read(file, new SaveGameContext(loaded, loadedLive)),
+                                    "a saved game holds no plugin state");
+        });
+    }
+
+    /**
+     * A plugin that writes its state with the game snapshot leaves its game able to snapshot: a seek back restores the plugin's state with the
+     * game, so it reaches the plugin state and the game state of a straight playback.
+     */
+    @Test
+    void seek_back_restores_the_state_a_simulation_plugin_writes_with_the_snapshot(@NotNull InstallationTestResources resources) throws Throwable {
+        RecordingSimulationPluginSource.Recording recording = new RecordingSimulationPluginSource.Recording();
+
+        recording.setSnapshotForm(true);
+
+        RecordingSimulationPluginSource.record(recording, () -> {
+            GamePlayback playback = RunningGameScenario.readPlayback(resources.getGameData(), GameTestResources.REPLAY_PVP_FORTRESS);
+            ReplayPlayer straight = playback.createPlayer(Game.FACTORY, ReplayPlayer.FORWARD_ONLY);
+            ReplayPlayer player = playback.createPlayer(Game.FACTORY, ReplayPlayer.DEFAULT_SNAPSHOT_INTERVAL);
+            Timeline timeline = player.findTimeline();
+
+            Assertions.assertNotNull(timeline, "a plugin that writes its state leaves its game able to snapshot");
+
+            player.seek(SEEK_FROM_TICK);
+
+            int laterFrames = findRecordingPlugin(player).getStartedFrames();
+
+            player.seek(SEEK_TO_TICK);
+            straight.seek(SEEK_TO_TICK);
+
+            Assertions.assertEquals(1, timeline.getRestoreCount());
+            Assertions.assertTrue(findRecordingPlugin(straight).getStartedFrames() < laterFrames);
+            Assertions.assertEquals(findRecordingPlugin(straight).getStartedFrames(), findRecordingPlugin(player).getStartedFrames());
+            Assertions.assertEquals(straight.getSimulation().getGame().computeStateHash(), player.getSimulation().getGame().computeStateHash());
+        });
+    }
+
+    /**
+     * A plugin without a snapshot form keeps its game from snapshots: an engine playback seeks it back by a restart on a new game, which reaches
+     * the plugin state and the game state of a straight playback.
+     */
+    @Test
+    void seek_back_restarts_a_replay_whose_simulation_plugin_has_no_snapshot_form(@NotNull InstallationTestResources resources) throws Throwable {
+        RecordingSimulationPluginSource.Recording recording = new RecordingSimulationPluginSource.Recording();
+
+        RecordingSimulationPluginSource.record(recording, () -> {
+            GamePlayback playback = RunningGameScenario.readPlayback(resources.getGameData(), GameTestResources.REPLAY_PVP_FORTRESS);
+            ReplayPlayer straight = playback.createPlayer(Game.FACTORY, ReplayPlayer.FORWARD_ONLY);
+            ReplayPlayer player = playback.createPlayer(Game.FACTORY, ReplayPlayer.DEFAULT_SNAPSHOT_INTERVAL);
+            List<org.fogofwarlabs.sc4j.engine.game.Game> previousGames = new ArrayList<>();
+
+            player.addListener(new ReplayPlayer.Listener() {
+                @Override
+                public void onRestarted(@NotNull ReplayPlayer restarted, org.fogofwarlabs.sc4j.engine.game.@NotNull Game previousGame) {
+                    previousGames.add(previousGame);
+                }
+            });
+
+            Assertions.assertFalse(player.getSimulation().getGame().canSnapshot());
+            Assertions.assertNull(player.findTimeline(), "a game that cannot snapshot has no timeline");
+            Assertions.assertTrue(player.canSeekBack(), "a playback seeks back by a restart");
+
+            player.seek(SEEK_FROM_TICK);
+
+            org.fogofwarlabs.sc4j.engine.game.Game game = player.getSimulation().getGame();
+
+            player.seek(SEEK_TO_TICK);
+            straight.seek(SEEK_TO_TICK);
+
+            Assertions.assertEquals(List.of(game), previousGames);
+            Assertions.assertNotSame(game, player.getSimulation().getGame());
+            Assertions.assertEquals(straight.getTick(), player.getTick());
+            Assertions.assertEquals(findRecordingPlugin(straight).getStartedFrames(), findRecordingPlugin(player).getStartedFrames());
+            Assertions.assertEquals(straight.getSimulation().getGame().computeStateHash(), player.getSimulation().getGame().computeStateHash());
+        });
+    }
+
+    /**
+     * The replay runtime of a game whose plugin has no snapshot form plays forward only, also when it is asked to seek back: it keeps no
+     * timeline and a seek back starts none, without a failure, so its owner seeks back by a restart.
+     */
+    @Test
+    void replay_runtime_plays_forward_only_while_a_simulation_plugin_has_no_snapshot_form(@NotNull InstallationTestResources resources) throws Throwable {
+        RecordingSimulationPluginSource.Recording recording = new RecordingSimulationPluginSource.Recording();
+
+        RecordingSimulationPluginSource.record(recording, () -> {
+            ReplayRuntime runtime = RunningGameScenario.startClientReplay(resources.getGameData(), GameTestResources.REPLAY_TERRAN_VS_COMPUTER, true);
+            ReplayPlayer player = runtime.getPlayer();
+            ReplaySession session = runtime.getSession();
+
+            Assertions.assertNotNull(player);
+            Assertions.assertNotNull(session);
+
+            for (int frame = 0; frame < STEPPED_FRAMES; frame++) {
+                Assertions.assertTrue(runtime.runTick(), runtime.getPhase());
+            }
+
+            long completed = session.getLastCompletedFrame();
+
+            Assertions.assertFalse(runtime.getGame().getEngineGame().canSnapshot());
+            Assertions.assertNull(player.findTimeline());
+            Assertions.assertFalse(runtime.canSeekBack());
+
+            runtime.requestSeek(completed / 2);
+
+            Assertions.assertFalse(runtime.isSeeking());
+            Assertions.assertNull(runtime.getFailure());
+            Assertions.assertEquals(completed, session.getLastCompletedFrame());
         });
     }
 }

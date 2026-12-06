@@ -1,6 +1,9 @@
 package org.fogofwarlabs.sc4j.scr.game.test;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqArchive;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrSimulationExtension;
@@ -27,9 +30,10 @@ import java.util.function.ToIntFunction;
  * A simulation extension of the tests, named by the service file of the tests, that creates a plugin only while a thread records with it
  * ({@link #record}): the plugin keeps the scenarios, map archives and replay sections its games were created with and the events, mod commands
  * and frame starts of the games the thread creates in a {@link Recording}, lets the recording's decider decide and its adjuster adjust, sets the
- * recording's replay section in its game, allows a save and supplies a pause rule as the recording says. It also creates the pause rule of a
- * live game without a plugin as the recording says, and creates no plugin when the recording says so. Without recording it creates neither
- * plugin nor rule, so the other tests run without one.
+ * recording's replay section in its game, allows a save and supplies a pause rule as the recording says. It counts its frame starts and writes
+ * the count with the game snapshot while the recording gives it a snapshot form; otherwise its game cannot snapshot. It also creates the pause
+ * rule of a live game without a plugin as the recording says, and creates no plugin when the recording says so. Without recording it creates
+ * neither plugin nor rule, so the other tests run without one.
  */
 public final class RecordingSimulationPluginSource implements ScrSimulationExtension {
     /**
@@ -60,6 +64,7 @@ public final class RecordingSimulationPluginSource implements ScrSimulationExten
         private byte @Nullable [] writtenReplaySection;
 
         private boolean saveAllowed;
+        private boolean snapshotForm;
 
         private @Nullable Supplier<@NotNull PauseRule> pauseRules;
         private @Nullable Supplier<@NotNull PauseRule> createdPauseRules;
@@ -68,7 +73,7 @@ public final class RecordingSimulationPluginSource implements ScrSimulationExten
 
         /**
          * Creates a {@link Recording} instance without a frame probe, a decider, an adjuster, a replay section tag or a pause rule, which creates
-         * plugins that allow a save.
+         * plugins that allow a save and have no snapshot form.
          */
         public Recording() {
             this.scenarios      = new ArrayList<>();
@@ -89,7 +94,8 @@ public final class RecordingSimulationPluginSource implements ScrSimulationExten
             this.replaySectionTag     = null;
             this.writtenReplaySection = null;
 
-            this.saveAllowed = true;
+            this.saveAllowed  = true;
+            this.snapshotForm = false;
 
             this.pauseRules        = null;
             this.createdPauseRules = null;
@@ -217,6 +223,16 @@ public final class RecordingSimulationPluginSource implements ScrSimulationExten
         }
 
         /**
+         * Sets whether the plugins write their state with the game snapshot ({@link SnapshotContributor#canSnapshot()}); set it before the
+         * games are created.
+         *
+         * @param snapshotForm whether the plugins' state has a snapshot form
+         */
+        public void setSnapshotForm(boolean snapshotForm) {
+            this.snapshotForm = snapshotForm;
+        }
+
+        /**
          * Sets where the plugins take their pause rule ({@link ScrSimulationPlugin#findPauseRule()}): one new rule per created plugin.
          *
          * @param pauseRules the rule source, or {@code null} for the native rule
@@ -242,6 +258,118 @@ public final class RecordingSimulationPluginSource implements ScrSimulationExten
          */
         public void setPluginCreated(boolean pluginCreated) {
             this.pluginCreated = pluginCreated;
+        }
+    }
+
+    /**
+     * The plugin of a recording's game: it records what it hears into the recording, decides, adjusts and answers as the recording says, and
+     * counts its frame starts, which it writes with the game snapshot while the recording gives it a snapshot form
+     * ({@link Recording#setSnapshotForm}).
+     */
+    public static final class RecordingPlugin implements ScrSimulationPlugin, SnapshotContributor {
+        private final @NotNull Recording recording;
+        private final @NotNull Game game;
+        private final @Nullable PauseRule pauseRule;
+
+        private int startedFrames;
+
+        private RecordingPlugin(@NotNull Recording recording, @NotNull Game game, @Nullable PauseRule pauseRule) {
+            this.recording = recording;
+            this.game      = game;
+            this.pauseRule = pauseRule;
+
+            this.startedFrames = 0;
+        }
+
+        /**
+         * @return the frame starts the plugin counted, which its snapshot state holds
+         */
+        public int getStartedFrames() {
+            return this.startedFrames;
+        }
+
+        @Override
+        public void onFrameStarted() {
+            this.startedFrames++;
+
+            ToIntFunction<Game> probe = this.recording.frameProbe;
+
+            if (probe != null) {
+                this.recording.frameValues.add(probe.applyAsInt(this.game));
+            }
+        }
+
+        @Override
+        public void onEvent(@NotNull SimulationEvent event) {
+            this.recording.events.add(event);
+        }
+
+        @Override
+        public void decide(@NotNull SimulationDecision decision) {
+            Consumer<SimulationDecision> decider = this.recording.decider;
+
+            if (decider != null) {
+                decider.accept(decision);
+            }
+        }
+
+        @Override
+        public int adjustWeaponRange(@NotNull Unit unit, int weapon, int range) {
+            ScrSimulationPlugin adjuster = this.recording.adjuster;
+
+            return adjuster != null ? adjuster.adjustWeaponRange(unit, weapon, range) : range;
+        }
+
+        @Override
+        public int adjustMovementSpeed(@NotNull Unit unit, int speed) {
+            ScrSimulationPlugin adjuster = this.recording.adjuster;
+
+            return adjuster != null ? adjuster.adjustMovementSpeed(unit, speed) : speed;
+        }
+
+        @Override
+        public int adjustAcceleration(@NotNull Unit unit, int acceleration) {
+            ScrSimulationPlugin adjuster = this.recording.adjuster;
+
+            return adjuster != null ? adjuster.adjustAcceleration(unit, acceleration) : acceleration;
+        }
+
+        @Override
+        public int adjustMaximumHitPoints(@NotNull Unit unit, int maximumHitPoints) {
+            ScrSimulationPlugin adjuster = this.recording.adjuster;
+
+            return adjuster != null ? adjuster.adjustMaximumHitPoints(unit, maximumHitPoints) : maximumHitPoints;
+        }
+
+        @Override
+        public void onModCommand(@NotNull Player player, byte @NotNull [] data) {
+            this.recording.modCommandPlayers.add(player);
+            this.recording.modCommandData.add(data);
+        }
+
+        @Override
+        public boolean allowsSave() {
+            return this.recording.saveAllowed;
+        }
+
+        @Override
+        public @Nullable PauseRule findPauseRule() {
+            return this.pauseRule;
+        }
+
+        @Override
+        public boolean canSnapshot() {
+            return this.recording.snapshotForm;
+        }
+
+        @Override
+        public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+            writer.writeInt(this.startedFrames);
+        }
+
+        @Override
+        public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+            this.startedFrames = reader.readInt();
         }
     }
 
@@ -297,74 +425,7 @@ public final class RecordingSimulationPluginSource implements ScrSimulationExten
             }
         }
 
-        return new ScrSimulationPlugin() {
-            @Override
-            public void onFrameStarted() {
-                ToIntFunction<Game> probe = recording.frameProbe;
-
-                if (probe != null) {
-                    recording.frameValues.add(probe.applyAsInt(game));
-                }
-            }
-
-            @Override
-            public void onEvent(@NotNull SimulationEvent event) {
-                recording.events.add(event);
-            }
-
-            @Override
-            public void decide(@NotNull SimulationDecision decision) {
-                Consumer<SimulationDecision> decider = recording.decider;
-
-                if (decider != null) {
-                    decider.accept(decision);
-                }
-            }
-
-            @Override
-            public int adjustWeaponRange(@NotNull Unit unit, int weapon, int range) {
-                ScrSimulationPlugin adjuster = recording.adjuster;
-
-                return adjuster != null ? adjuster.adjustWeaponRange(unit, weapon, range) : range;
-            }
-
-            @Override
-            public int adjustMovementSpeed(@NotNull Unit unit, int speed) {
-                ScrSimulationPlugin adjuster = recording.adjuster;
-
-                return adjuster != null ? adjuster.adjustMovementSpeed(unit, speed) : speed;
-            }
-
-            @Override
-            public int adjustAcceleration(@NotNull Unit unit, int acceleration) {
-                ScrSimulationPlugin adjuster = recording.adjuster;
-
-                return adjuster != null ? adjuster.adjustAcceleration(unit, acceleration) : acceleration;
-            }
-
-            @Override
-            public int adjustMaximumHitPoints(@NotNull Unit unit, int maximumHitPoints) {
-                ScrSimulationPlugin adjuster = recording.adjuster;
-
-                return adjuster != null ? adjuster.adjustMaximumHitPoints(unit, maximumHitPoints) : maximumHitPoints;
-            }
-
-            @Override
-            public void onModCommand(@NotNull Player player, byte @NotNull [] data) {
-                recording.modCommandPlayers.add(player);
-                recording.modCommandData.add(data);
-            }
-
-            @Override
-            public boolean allowsSave() {
-                return recording.saveAllowed;
-            }
-
-            @Override
-            public @Nullable PauseRule findPauseRule() {
-                return pauseRule;
-            }
-        };
+        return new RecordingPlugin(recording, game, pauseRule);
     }
 
     /**

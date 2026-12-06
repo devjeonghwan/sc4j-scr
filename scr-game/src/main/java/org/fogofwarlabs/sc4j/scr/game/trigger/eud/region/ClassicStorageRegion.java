@@ -18,8 +18,8 @@ import java.util.List;
  * Classic image, bullet, order and auxiliary regions backed by local byte storage. Table regions start at zero;
  * regions created over host buffers retain those buffers.
  * <p>
- * The state snapshot holds the region's own storage ({@link ClassicStorageChanges}); a region over a host buffer writes nothing, since the
- * buffer's owner writes it.
+ * The state snapshot and the state hash hold the region's own storage ({@link ClassicStorageChanges}); a region over a host buffer writes and
+ * hashes nothing, since the buffer's owner holds it.
  */
 public final class ClassicStorageRegion implements ClassicRegion {
     /**
@@ -340,6 +340,19 @@ public final class ClassicStorageRegion implements ClassicRegion {
         }
 
         this.storage[offset] = (byte) value;
+    }
+
+    /**
+     * Adds the region's own state, which {@link #writeSnapshot} writes, to a diagnostic hash.
+     * <p>
+     * Adds the region's own storage ({@link ClassicStorageChanges#computeStateHash}); a region over a host buffer adds nothing.
+     *
+     * @param hash the hash so far
+     * @return the hash with the region's own state mixed in
+     */
+    @Override
+    public int computeStateHash(int hash) {
+        return this.changes == null ? hash : this.changes.computeStateHash(hash);
     }
 
     /**

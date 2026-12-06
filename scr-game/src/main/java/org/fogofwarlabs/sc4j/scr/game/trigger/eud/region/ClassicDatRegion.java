@@ -386,6 +386,19 @@ public final class ClassicDatRegion implements ClassicRegion {
     }
 
     /**
+     * Adds the region's own state, which {@link #writeSnapshot} writes, to a diagnostic hash.
+     * <p>
+     * Adds the flagged shadows of a validated region ({@link ClassicSnapshotUtils#computeShadowsHash}); the DAT values are the game's.
+     *
+     * @param hash the hash so far
+     * @return the hash with the region's own state mixed in
+     */
+    @Override
+    public int computeStateHash(int hash) {
+        return ClassicSnapshotUtils.computeShadowsHash(hash, this.shadowValues, this.shadowSet);
+    }
+
+    /**
      * Writes this part of the simulation state.
      * <p>
      * Writes the flagged shadows of a validated region ({@link ClassicSnapshotUtils#writeShadows}); the DAT values are the game's.

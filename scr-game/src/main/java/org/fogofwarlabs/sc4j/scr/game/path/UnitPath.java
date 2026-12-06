@@ -1,6 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.game.path;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrFlingyTypeView;
 import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMotionUtils;
@@ -8,12 +10,16 @@ import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMovementFlags;
 import org.fogofwarlabs.sc4j.scr.game.movement.MovementStates;
 import org.fogofwarlabs.sc4j.scr.game.movement.ScrFlingyProperties;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
+import org.fogofwarlabs.sc4j.scr.game.state.ScrSnapshotUtils;
 import org.fogofwarlabs.sc4j.scr.game.terrain.RegionPathSearch;
 import org.fogofwarlabs.sc4j.scr.game.terrain.TerrainRegionLookupUtils;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
+import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitStatusFlags;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+
+import java.io.IOException;
 
 /**
  * Drives the paths of units: searches a route into the retained {@link PathRequest} with {@link LocalPathSearch}, stores it in a {@link PathPool}
@@ -65,6 +71,10 @@ public final class UnitPath {
      * The shift of the vertical WORD of a packed position.
      */
     private static final int WORD_BITS = 16;
+    /**
+     * The multiplier that combines the fields of {@link #computeStateHash(int)}.
+     */
+    private static final int HASH_MULTIPLIER = 31;
 
     /**
      * Applies the movement-state guard of the path states.
@@ -249,6 +259,45 @@ public final class UnitPath {
      */
     public void setConsideredCollisionUnit(@Nullable Unit unit) {
         this.consideredCollisionUnit = unit;
+    }
+
+
+    /**
+     * Writes the retained state of the workspace: the unit it considers for collision and the route request
+     * ({@link PathRequest#writeSnapshot}), whose fields a later search reads.
+     *
+     * @param writer the writer of the snapshot
+     */
+    void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        ScrSnapshotUtils.writeUnit(writer, this.consideredCollisionUnit);
+        this.request.writeSnapshot(writer);
+    }
+
+    /**
+     * Reads the state written by {@link #writeSnapshot} back, replacing the current values.
+     *
+     * @param reader the reader of the snapshot
+     * @param units  the unit pool of the game, or {@code null} if the game has none
+     * @throws IOException if the snapshot ends early, names a unit slot the game does not have or holds route slots of another capacity
+     */
+    void readSnapshot(@NotNull StateSnapshotReader reader, @Nullable UnitPool units) throws IOException {
+        this.consideredCollisionUnit = ScrSnapshotUtils.readUnit(reader, units);
+        this.request.readSnapshot(reader);
+    }
+
+    /**
+     * Adds the state written by {@link #writeSnapshot} to a diagnostic hash: the slot of the unit the workspace considers for collision
+     * ({@code 0} for none), then the route request ({@link PathRequest#computeStateHash}).
+     *
+     * @param hash the previous hash
+     * @return the updated hash
+     */
+    int computeStateHash(int hash) {
+        Unit unit = this.consideredCollisionUnit;
+
+        hash = HASH_MULTIPLIER * hash + (unit == null ? 0 : unit.getIndex());
+
+        return this.request.computeStateHash(hash);
     }
 
 

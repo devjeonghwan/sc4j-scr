@@ -11,13 +11,17 @@ import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.*;
 import org.jetbrains.annotations.NotNull;
 
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
 
 /**
  * Copies the state snapshot of one game system into another through an engine snapshot buffer, as the capture and the restore of a game do for
- * each of its systems.
+ * each of its systems, and captures the snapshot of a system as bytes that a later restore reads back into it. A system is any part that writes
+ * its state with the game snapshot, such as a plugin. The bytes of a snapshot are its wire form ({@link #writeSnapshot}), also for the snapshot
+ * of a whole game.
  */
 public final class SystemSnapshotScenario {
     /**
@@ -143,13 +147,38 @@ public final class SystemSnapshotScenario {
      * @throws IOException if the snapshot cannot be written
      */
     public static byte @NotNull [] captureSnapshot(@NotNull SnapshotContributor system) throws IOException {
-        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        return writeSnapshot(StateSnapshot.capture(new SystemSubject(system)));
+    }
+
+    /**
+     * Writes a snapshot in its wire form ({@link StateSnapshot#write}), whose bytes equal for two snapshots of equal state.
+     *
+     * @param snapshot the snapshot of a system or a game
+     * @return the bytes of the wire form
+     * @throws IOException if the snapshot cannot be written
+     */
+    public static byte @NotNull [] writeSnapshot(@NotNull StateSnapshot snapshot) throws IOException {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream(snapshot.getSize() + Long.BYTES + 2 * Integer.BYTES);
 
         try (DataOutputStream output = new DataOutputStream(bytes)) {
-            StateSnapshot.capture(new SystemSubject(system)).write(output);
+            snapshot.write(output);
         }
 
         return bytes.toByteArray();
+    }
+
+    /**
+     * Restores a system from the bytes of a snapshot captured earlier ({@link #captureSnapshot}), as the restore of a game does for each of its
+     * systems.
+     *
+     * @param snapshot the bytes of the captured snapshot
+     * @param system   the system whose state is replaced
+     * @throws IOException if the bytes are no snapshot, or the captured values do not fit the system or the system does not read every value
+     */
+    public static void restoreSnapshot(byte @NotNull [] snapshot, @NotNull SnapshotContributor system) throws IOException {
+        try (DataInputStream input = new DataInputStream(new ByteArrayInputStream(snapshot))) {
+            StateSnapshot.read(input).restore(new SystemSubject(system));
+        }
     }
 
 

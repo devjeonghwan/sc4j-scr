@@ -1,0 +1,334 @@
+package org.fogofwarlabs.sc4j.scr.game.state;
+
+import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
+import org.fogofwarlabs.sc4j.engine.game.system.SystemSet;
+import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
+import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer;
+import org.fogofwarlabs.sc4j.scr.core.test.CorpusTest;
+import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
+import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
+import org.fogofwarlabs.sc4j.scr.core.test.TestResourceUtils;
+import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
+import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
+import org.fogofwarlabs.sc4j.scr.game.test.*;
+import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.DynamicTest;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestFactory;
+import org.junit.jupiter.api.extension.ExtendWith;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.*;
+import java.util.stream.Stream;
+
+/**
+ * Checks that the state snapshot of a game holds its whole state: at many ticks of a replay, a capture, a run of further ticks, a restore of the
+ * capture and a run of the same ticks again give the state hash of the first run after every tick and its snapshot bytes at the end.
+ */
+final class GameSnapshotTest {
+    /**
+     * The checks of a replay, spread evenly over its recorded frames.
+     */
+    private static final int CHECK_COUNT = 12;
+    /**
+     * The checks of the EUD replay and the first frames they are spread over, fewer than for the other replays because its ticks take longer.
+     */
+    private static final int EUD_CHECK_COUNT = 4;
+    private static final long EUD_FRAMES = 2000;
+    /**
+     * The ticks a check runs after its capture, and again after the restore.
+     */
+    private static final int RERUN_TICKS = 96;
+
+    private static final @NotNull String REPLAY_SUFFIX = ".rep";
+    private static final char PATH_SEPARATOR = '/';
+
+    /**
+     * Plays a replay as a client plays it back, forward only, and checks the snapshot at {@link #CHECK_COUNT} ticks spread over the replay
+     * ({@link #checkRerun}) until the replay ends.
+     *
+     * @param gameData           the installed game data, which must stay open while the runtime is used
+     * @param replay             the replay file, a replay that contains its map
+     * @param skipFailedPlayback whether a playback failure skips the test instead of failing it, unless it comes in a run after a restore
+     * @throws IOException if the replay cannot be read or a snapshot does not fit the game
+     */
+    private static void checkReplay(@NotNull GameData gameData, @NotNull Path replay, boolean skipFailedPlayback) throws IOException {
+        checkReplay(gameData, replay, CHECK_COUNT, Long.MAX_VALUE, skipFailedPlayback);
+    }
+
+    /**
+     * Plays a replay as a client plays it back, forward only, and checks the snapshot at ticks spread over its first frames ({@link #checkRerun})
+     * until the replay ends or reaches the last of these frames.
+     *
+     * @param gameData           the installed game data, which must stay open while the runtime is used
+     * @param replay             the replay file, a replay that contains its map
+     * @param checkCount         the checks, spread evenly over the frames
+     * @param frameLimit         the frames to play at most
+     * @param skipFailedPlayback whether a playback failure skips the test instead of failing it, unless it comes in a run after a restore
+     * @throws IOException if the replay cannot be read or a snapshot does not fit the game
+     */
+    private static void checkReplay(@NotNull GameData gameData, @NotNull Path replay, int checkCount, long frameLimit, boolean skipFailedPlayback) throws IOException {
+        long frames = Math.min(frameLimit, ReplayFile.parse(Files.readAllBytes(replay)).getHeader().getFrames());
+        ReplayRuntime runtime = RunningGameScenario.startClientReplay(gameData, replay, false);
+        org.fogofwarlabs.sc4j.engine.game.Game game = runtime.getSimulation().getGame();
+        StateSnapshotBuffer capture = new StateSnapshotBuffer();
+        int interval = (int) Math.max(RERUN_TICKS, frames / checkCount);
+        int firstTick = game.getTick();
+        int checks = 0;
+        boolean running = true;
+
+        Assertions.assertTrue(game.canSnapshot());
+
+        while (running && game.getTick() < frames) {
+            if ((game.getTick() - firstTick) % interval == 0) {
+                running = checkRerun(runtime, capture, skipFailedPlayback);
+                checks++;
+            }
+
+            if (running) {
+                running = runTick(runtime, skipFailedPlayback);
+            }
+        }
+
+        Assertions.assertTrue(checks > 1, "The replay ended before its second check.");
+    }
+
+    /**
+     * Captures the game of a runtime, runs up to {@link #RERUN_TICKS} ticks, restores the capture through the runtime's simulation and runs the
+     * same ticks again. The restored game has the captured state hash and snapshot bytes, each tick of the second run has the tick and the state
+     * hash of the first run, and both runs end with equal snapshot bytes of every snapshot-contributing system and of the whole game.
+     *
+     * @param runtime            the runtime of a running replay
+     * @param capture            the buffer of the capture
+     * @param skipFailedPlayback whether a playback failure of the first run skips the test instead of failing it
+     * @return {@code true} if the replay goes on after the checked ticks, {@code false} if it ended
+     * @throws IOException if the snapshot does not fit the game
+     */
+    private static boolean checkRerun(@NotNull ReplayRuntime runtime, @NotNull StateSnapshotBuffer capture, boolean skipFailedPlayback) throws IOException {
+        Simulation simulation = runtime.getSimulation();
+        org.fogofwarlabs.sc4j.engine.game.Game game = simulation.getGame();
+        int tick = game.getTick();
+
+        capture.capture(game);
+
+        byte[] captured = SystemSnapshotScenario.writeSnapshot(capture.toSnapshot());
+        List<long[]> firstRun = runTicks(runtime, skipFailedPlayback);
+        Map<String, byte[]> firstParts = captureParts(game);
+        byte[] firstSnapshot = SystemSnapshotScenario.writeSnapshot(StateSnapshot.capture(game));
+
+        simulation.restore(capture);
+
+        Assertions.assertEquals(tick, game.getTick());
+        Assertions.assertEquals(capture.getStateHash(), game.computeStateHash(), "the restored game at tick " + tick);
+        assertSnapshotEquals(captured, SystemSnapshotScenario.writeSnapshot(StateSnapshot.capture(game)), "the restored game at tick " + tick);
+
+        List<long[]> secondRun = runTicks(runtime, false);
+
+        for (int index = 0; index < Math.min(firstRun.size(), secondRun.size()); index++) {
+            long[] first = firstRun.get(index);
+            long[] second = secondRun.get(index);
+
+            Assertions.assertEquals(first[0], second[0], "the tick of the run after the restore at tick " + tick);
+            Assertions.assertArrayEquals(first, second, () -> "the state hash at tick " + first[0] + " after the restore at tick " + tick +
+                                                              " in the systems " + findDifferentSystems(game, first, second));
+        }
+
+        Assertions.assertEquals(firstRun.size(), secondRun.size(), "the ticks of the run after the restore at tick " + tick);
+        Assertions.assertEquals(Set.of(), findDifferentParts(firstParts, captureParts(game)),
+                                "the systems whose snapshot differs after the run after the restore at tick " + tick);
+        assertSnapshotEquals(firstSnapshot, SystemSnapshotScenario.writeSnapshot(StateSnapshot.capture(game)),
+                             "the run after the restore at tick " + tick);
+
+        return firstRun.size() == RERUN_TICKS;
+    }
+
+    /**
+     * Runs up to {@link #RERUN_TICKS} ticks of a replay and notes after each of them the tick, the engine state hash and the hash each system of
+     * the game contributes.
+     *
+     * @param runtime            the runtime of a running replay
+     * @param skipFailedPlayback whether a playback failure skips the test instead of failing it
+     * @return the noted values of each tick that ran before the replay ended
+     */
+    private static @NotNull List<long[]> runTicks(@NotNull ReplayRuntime runtime, boolean skipFailedPlayback) {
+        org.fogofwarlabs.sc4j.engine.game.Game game = runtime.getSimulation().getGame();
+        SystemSet systems = game.getSystems();
+        List<long[]> run = new ArrayList<>();
+        boolean running = true;
+
+        while (running && run.size() < RERUN_TICKS) {
+            running = runTick(runtime, skipFailedPlayback);
+
+            long[] values = new long[systems.getCount() + 2];
+
+            values[0] = game.getTick();
+            values[1] = game.computeStateHash();
+
+            for (int index = 0; index < systems.getCount(); index++) {
+                if (systems.get(index) instanceof StateHashContributor contributor) {
+                    StateHash hash = new StateHash();
+
+                    contributor.contributeStateHash(hash);
+                    values[index + 2] = hash.getValue();
+                }
+            }
+
+            run.add(values);
+        }
+
+        return run;
+    }
+
+    /**
+     * @param game   the game
+     * @param first  the values a tick noted ({@link #runTicks})
+     * @param second the values the same tick noted in another run
+     * @return the systems whose hash differs, or the engine's own state if no system hash differs
+     */
+    private static @NotNull List<String> findDifferentSystems(org.fogofwarlabs.sc4j.engine.game.@NotNull Game game,
+                                                              long @NotNull [] first, long @NotNull [] second) {
+        List<String> systems = new ArrayList<>();
+
+        for (int index = 0; index < game.getSystems().getCount(); index++) {
+            if (first[index + 2] != second[index + 2]) {
+                systems.add(index + " " + game.getSystems().get(index).getClass().getSimpleName());
+            }
+        }
+
+        if (systems.isEmpty()) {
+            return List.of("the clock, the random generator, the content, the relations, the outcome, the terrain or the pools");
+        }
+
+        return systems;
+    }
+
+    /**
+     * Runs the next tick of a replay ({@link ReplayRuntime#runTick()}).
+     *
+     * @param runtime            the runtime of a running replay
+     * @param skipFailedPlayback whether a playback failure skips the test instead of failing it
+     * @return {@code true} if the replay goes on, {@code false} if it ended
+     */
+    private static boolean runTick(@NotNull ReplayRuntime runtime, boolean skipFailedPlayback) {
+        try {
+            return runtime.runTick();
+        } catch (RuntimeException exception) {
+            if (!skipFailedPlayback || exception != runtime.getFailure()) {
+                throw exception;
+            }
+
+            return Assumptions.abort("The playback fails at tick " + runtime.getSimulation().getTick() + ": " + exception);
+        }
+    }
+
+    /**
+     * Captures the snapshot of each system of a game that writes one, by its index and class.
+     *
+     * @param game the game
+     * @return the snapshot bytes of each system, in system order
+     * @throws IOException if a snapshot cannot be written
+     */
+    private static @NotNull Map<String, byte[]> captureParts(org.fogofwarlabs.sc4j.engine.game.@NotNull Game game) throws IOException {
+        SystemSet systems = game.getSystems();
+        Map<String, byte[]> parts = new LinkedHashMap<>();
+
+        for (int index = 0; index < systems.getCount(); index++) {
+            GameSystem system = systems.get(index);
+
+            if (system instanceof SnapshotContributor contributor) {
+                parts.put(index + " " + system.getClass().getSimpleName(), SystemSnapshotScenario.captureSnapshot(contributor));
+            }
+        }
+
+        return parts;
+    }
+
+    /**
+     * @param first  the snapshot bytes of the systems of a game
+     * @param second the snapshot bytes of the systems of a game
+     * @return the systems whose bytes differ, or that only one of the games has
+     */
+    private static @NotNull Set<String> findDifferentParts(@NotNull Map<String, byte[]> first, @NotNull Map<String, byte[]> second) {
+        Set<String> parts = new TreeSet<>(first.keySet());
+
+        parts.addAll(second.keySet());
+        parts.removeIf(part -> first.containsKey(part) && second.containsKey(part) && Arrays.equals(first.get(part), second.get(part)));
+
+        return parts;
+    }
+
+    /**
+     * Checks that two snapshots are equal, naming the first differing byte.
+     *
+     * @param expected the expected wire form
+     * @param actual   the actual wire form
+     * @param subject  the subject of the failure message
+     */
+    private static void assertSnapshotEquals(byte @NotNull [] expected, byte @NotNull [] actual, @NotNull String subject) {
+        int mismatch = Arrays.mismatch(expected, actual);
+
+        Assertions.assertEquals(-1, mismatch, () -> String.format("The snapshot of %s differs at byte %d of %d and %d.",
+                                                                  subject, mismatch, expected.length, actual.length));
+    }
+
+
+    @RequiresInstallation
+    @ExtendWith(GameResourcesExtension.class)
+    @Test
+    void restore_reruns_the_ticks_of_a_melee_game(@NotNull InstallationTestResources resources) throws IOException {
+        checkReplay(resources.getGameData(), GameTestResources.getPath(GameTestResources.REPLAY_PVP_FORTRESS), false);
+    }
+
+    @RequiresInstallation
+    @ExtendWith(GameResourcesExtension.class)
+    @Test
+    void restore_reruns_the_ticks_of_a_melee_game_against_computers(@NotNull InstallationTestResources resources) throws IOException {
+        checkReplay(resources.getGameData(), GameTestResources.getPath(GameTestResources.REPLAY_TERRAN_VS_COMPUTER), false);
+    }
+
+    @RequiresInstallation
+    @ExtendWith(GameResourcesExtension.class)
+    @Test
+    void restore_reruns_the_ticks_of_a_use_map_settings_game_with_triggers(@NotNull InstallationTestResources resources) throws IOException {
+        checkReplay(resources.getGameData(), GameTestResources.getPath(GameTestResources.REPLAY_UMS_SURVIVAL), false);
+    }
+
+    @RequiresInstallation
+    @ExtendWith(GameResourcesExtension.class)
+    @Test
+    void restore_reruns_the_ticks_of_an_eud_game(@NotNull InstallationTestResources resources) throws IOException {
+        Path replay = GameTestResources.getPath(GameTestResources.REPLAY_EUD_WORM_GROWING);
+
+        checkReplay(resources.getGameData(), replay, EUD_CHECK_COUNT, EUD_FRAMES, false);
+    }
+
+    /**
+     * Creates one test per replay below the corpus folder ({@link ExternalInput#CORPUS}). A replay whose playback fails is skipped from the
+     * failure on, unless the failure comes in a run after a restore; the corpus survey classifies such replays.
+     *
+     * @param resources the installed game resources
+     * @return one test per corpus replay
+     * @throws IOException if the corpus folder cannot be read
+     */
+    @CorpusTest({ExternalInput.INSTALLATION, ExternalInput.CORPUS})
+    @ExtendWith(GameResourcesExtension.class)
+    @TestFactory
+    @NotNull Stream<DynamicTest> restore_reruns_the_ticks_of_every_corpus_replay(@NotNull InstallationTestResources resources) throws IOException {
+        Path folder = ExternalInput.CORPUS.getPath();
+
+        return TestResourceUtils.listFiles(folder, REPLAY_SUFFIX).stream().map(replay -> {
+            String name = folder.relativize(replay).toString().replace(File.separatorChar, PATH_SEPARATOR);
+
+            return DynamicTest.dynamicTest(name, replay.toUri(), () -> checkReplay(resources.getGameData(), replay, true));
+        });
+    }
+}

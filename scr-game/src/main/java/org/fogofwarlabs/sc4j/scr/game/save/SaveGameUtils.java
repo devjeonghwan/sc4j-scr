@@ -113,14 +113,21 @@ public final class SaveGameUtils {
      * Replaces the state of a game started from the saved game ({@link SaveGameSession}) with the saved parts: the game
      * structure and the random state the pre-load took, the local relation table rebuilt from the restored relations
      * ({@link SelectionImages#updateLocalRelations}, while the selections are still empty), the game parts in file order,
-     * then the trailer; the completed Pylons then join the provider list ({@link UnitPsi#restoreProviders}).
+     * then the trailer; the completed Pylons then join the provider list ({@link UnitPsi#restoreProviders}). A game whose simulation plugins do
+     * not allow a save ({@link Game#isSaveAllowed()}) is not loaded: a saved game holds no plugin state.
      *
      * @param file    the saved game
      * @param context the started game
-     * @throws UncheckedIOException if a part is malformed or does not fit the started game
+     * @throws UncheckedIOException  if a part is malformed or does not fit the started game
+     * @throws IllegalStateException if a simulation plugin of the started game does not allow a save
      */
     public static void read(@NotNull SaveGameFile file, @NotNull SaveGameContext context) {
         Game game = context.getGame();
+
+        if (!game.isSaveAllowed()) {
+            throw Exceptions.newIllegalStateException("The saved game cannot be loaded: a simulation plugin does not allow a save.");
+        }
+
         SaveFileReader input = file.openBody();
 
         GameStructureSection.restore(context, file.getGameStructure());

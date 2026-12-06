@@ -166,7 +166,7 @@ public final class TriggerRecordCodec {
                                             read(source, position + ACTION_MODIFIER_FIELD, Byte.BYTES),
                                             read(source, position + ACTION_FLAGS_FIELD, Byte.BYTES),
                                             read(source, position + ACTION_EXTENSION_FIELD, Short.BYTES),
-                                            read(source, position + ACTION_MARKER_FIELD, Short.BYTES) == MASK_MARKER);
+                                            read(source, position + ACTION_MARKER_FIELD, Short.BYTES));
     }
 
     /**
@@ -367,7 +367,7 @@ public final class TriggerRecordCodec {
                 return getByte(action.getExtension(), field - ACTION_EXTENSION_FIELD);
             }
 
-            return 0;
+            return getByte(action.getMarker(), field - ACTION_MARKER_FIELD);
         }
 
         if (offset < OWNERS_OFFSET) {

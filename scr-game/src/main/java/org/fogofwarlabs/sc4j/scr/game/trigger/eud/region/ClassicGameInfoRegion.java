@@ -108,6 +108,19 @@ public final class ClassicGameInfoRegion implements ClassicRegion {
     }
 
     /**
+     * Adds the region's own state, which {@link #writeSnapshot} writes, to a diagnostic hash.
+     * <p>
+     * Adds the block's bytes.
+     *
+     * @param hash the hash so far
+     * @return the hash with the region's own state mixed in
+     */
+    @Override
+    public int computeStateHash(int hash) {
+        return HASH_MULTIPLIER * hash + Arrays.hashCode(this.bytes);
+    }
+
+    /**
      * Writes this part of the simulation state.
      * <p>
      * Writes the block's bytes.

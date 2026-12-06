@@ -150,6 +150,25 @@ public final class ClassicPoolHeads {
         }
 
         /**
+         * Adds the region's own state, which {@link #writeSnapshot} writes, to a diagnostic hash.
+         * <p>
+         * Adds the head; the first head of a list also adds whether a write marked the list for commit.
+         *
+         * @param hash the hash so far
+         * @return the hash with the region's own state mixed in
+         */
+        @Override
+        public int computeStateHash(int hash) {
+            hash = HASH_MULTIPLIER * hash + this.value;
+
+            if (this.list.first == this) {
+                hash = HASH_MULTIPLIER * hash + (this.list.modified ? 1 : 0);
+            }
+
+            return hash;
+        }
+
+        /**
          * Writes this part of the simulation state.
          * <p>
          * Writes the head; the first head of a list also writes whether a write marked the list for commit.

@@ -16,6 +16,7 @@ import org.fogofwarlabs.sc4j.scr.game.presentation.MessageLines;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicAddressSpace;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicRegion;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.ClassicShadowedHostRegion;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -3202,13 +3203,14 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     }
 
     /**
-     * Adds the retained scheduling, evaluation, map trigger and EUD state, the execution of the fallback record and the regions of the memory
-     * sources ({@link ClassicAddressSpace#computeProvidedStateHash}) to a diagnostic hash.
+     * Adds the retained scheduling, evaluation, map trigger and EUD state and the state of the EUD emulation ({@link #computeEmulationStateHash})
+     * to a diagnostic hash.
      * <p>
      * The hash leaves out the state that follows the local player or the playback, so peers and a replay of the game hash equal games: the local
-     * player, the replay observation, the victory countdown, the outcome display and the pending Center View. It also leaves out the wait frame
-     * duration and the instruction limit, which the caller of an update supplies, the pass flag, which is {@code false} between updates, the
-     * pause request, which an update takes, and the countdown display, which is presentation.
+     * player, the replay observation, the victory countdown, the outcome display, the pending Center View and the shadows of the local player's
+     * identity in the address space ({@link ClassicShadowedHostRegion#computeStateHash}). It also leaves out the wait frame duration and the
+     * instruction limit, which the caller of an update supplies, the pass flag, which is {@code false} between updates, the pause request, which an
+     * update takes, and the countdown display, which is presentation.
      *
      * @param hash the preceding diagnostic hash
      * @return the hash including retained scheduling effects
@@ -3355,15 +3357,37 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         hash = HASH_MULTIPLIER * hash + this.extendedDeathsMode;
         hash = HASH_MULTIPLIER * hash + (this.eudFailed ? 1 : 0);
         hash = HASH_MULTIPLIER * hash + this.eudFailureAddress;
+
+        return this.computeEmulationStateHash(hash);
+    }
+
+    /**
+     * Adds the state {@link #writeEmulationSnapshot} writes to a diagnostic hash: whether the context has the classic address space, then its
+     * trigger lists ({@link ClassicTriggerMirror#computeStateHash}) and its regions ({@link ClassicAddressSpace#computeStateHash}), then whether
+     * the fallback record of the classic trigger walk has an execution, and its state ({@link ScrRunningTrigger#computeStateHash}).
+     *
+     * @param hash the preceding diagnostic hash
+     * @return the hash including the EUD emulation
+     */
+    private int computeEmulationStateHash(int hash) {
+        ClassicAddressSpace space = this.extendedDeathsOperations instanceof ClassicAddressSpace classic ? classic : null;
+
+        hash = HASH_MULTIPLIER * hash + (space == null ? 0 : 1);
+
+        if (space != null) {
+            hash = HASH_MULTIPLIER * hash + (this.triggerMirror == null ? 0 : 1);
+
+            if (this.triggerMirror != null) {
+                hash = this.triggerMirror.computeStateHash(hash, this);
+            }
+
+            hash = space.computeStateHash(hash);
+        }
+
         hash = HASH_MULTIPLIER * hash + (this.emptyTrigger == null ? 0 : 1);
 
         if (this.emptyTrigger != null) {
             hash = this.emptyTrigger.computeStateHash(hash);
-        }
-
-        // The regions of the memory sources; nothing without them.
-        if (this.extendedDeathsOperations instanceof ClassicAddressSpace space) {
-            hash = space.computeProvidedStateHash(hash);
         }
 
         return hash;

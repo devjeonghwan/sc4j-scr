@@ -245,6 +245,19 @@ public final class ClassicDynamicRegionsUtils {
         }
 
         /**
+         * Adds the region's own state, which {@link #writeSnapshot} writes, to a diagnostic hash.
+         * <p>
+         * Adds the DWORD.
+         *
+         * @param hash the hash so far
+         * @return the hash with the region's own state mixed in
+         */
+        @Override
+        public int computeStateHash(int hash) {
+            return HASH_MULTIPLIER * hash + this.value;
+        }
+
+        /**
          * Writes this part of the simulation state.
          * <p>
          * Writes the DWORD.

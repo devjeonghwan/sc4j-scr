@@ -1,5 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger;
 
+import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
@@ -13,8 +16,12 @@ import org.fogofwarlabs.sc4j.scr.game.test.SystemSnapshotScenario;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicAddressSpace;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicRegion;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicStormArchives;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.ClassicKeyStateRegion;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.ClassicStatTextRegion;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.ClassicStorageRegion;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalInterfaceState;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalView;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.unit.ClassicSpriteTableRegion;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -25,7 +32,8 @@ import java.util.function.Function;
 
 /**
  * Checks that the state snapshot of the trigger context system restores the trigger scheduling, the running records and the EUD emulation of a
- * running game to equal ticks.
+ * running game to equal ticks, that the state hash follows the EUD emulation the snapshot holds, and that a restore of the game brings back what
+ * every EUD region shows apart from the state of the local machine.
  */
 @RequiresInstallation
 final class ScrTriggerContextSystemTest {
@@ -52,6 +60,29 @@ final class ScrTriggerContextSystemTest {
     private static final int INVALID_ISCRIPT = 0x19B;
 
     private static final int WRITTEN_VALUE = 0x5A5A5A5A;
+
+    /**
+     * The aligned DWORDs of each EUD region the region test writes at most, and the bits it flips in each before the capture and after it.
+     */
+    private static final int SAMPLED_DWORDS = 8;
+    private static final int CAPTURED_MASK = 0x01010101;
+    private static final int CHANGED_MASK = 0x02020202;
+    /**
+     * The regions that take writes and show state of the local machine, which stays out of the state snapshot: the key states, the mouse position
+     * of the view and the values of the local interface state.
+     */
+    private static final @NotNull Set<Integer> LOCAL_REGIONS = Set.of(
+            ClassicKeyStateRegion.BASE, LocalView.MOUSE_ADDRESS,
+            LocalInterfaceState.MOUSE_BUTTONS_ADDRESS, LocalInterfaceState.CHAT_MODE_ADDRESS, LocalInterfaceState.INTERFACE_TICK_ADDRESS,
+            LocalInterfaceState.DISPLAYED_BUTTON_SET_ADDRESS, LocalInterfaceState.GLUE_PALETTE_ADDRESS, LocalInterfaceState.SCROLL_STEPS_ADDRESS,
+            LocalInterfaceState.UNIT_SPEECH_MUTE_ADDRESS, LocalInterfaceState.SELECTION_REFRESH_ADDRESS, LocalInterfaceState.STALL_STAMP_ADDRESS,
+            LocalInterfaceState.STALL_COUNTDOWN_ADDRESS, LocalInterfaceState.PORTRAIT_REFRESH_ADDRESS, LocalInterfaceState.CHAT_LABEL_ADDRESS,
+            LocalInterfaceState.STATUS_PANEL_CACHE_ADDRESS
+    );
+    /**
+     * The offset of the selection index BYTE in an entry of the classic sprite table, a view mark of the local player.
+     */
+    private static final int SPRITE_SELECTION_INDEX = 11;
 
     /**
      * Creates a {@link SnapshotRoundTripScenario.GameStarter} instance that starts the worm EUD replay as a client plays it back
@@ -162,6 +193,52 @@ final class ScrTriggerContextSystemTest {
     }
 
     /**
+     * Reads the bytes of every region of an address space ({@link #readRegions}) without the state of the local machine, which stays out of the
+     * state snapshot: the regions of {@link #LOCAL_REGIONS} and the selection index of every sprite entry ({@link #SPRITE_SELECTION_INDEX}).
+     *
+     * @param space an address space
+     * @return the bytes of each region by its base, without the regions of the local state and with every sprite selection index zeroed
+     */
+    private static @NotNull Map<Integer, byte[]> readSharedRegions(@NotNull ClassicAddressSpace space) {
+        Map<Integer, byte[]> regions = readRegions(space);
+
+        regions.keySet().removeAll(LOCAL_REGIONS);
+
+        byte[] sprites = regions.get(ClassicSpriteTableRegion.BASE);
+
+        if (sprites != null) {
+            for (int offset = SPRITE_SELECTION_INDEX; offset < sprites.length; offset += ClassicSpriteTableRegion.ENTRY_SIZE) {
+                sprites[offset] = 0;
+            }
+        }
+
+        return regions;
+    }
+
+    /**
+     * @param bases region bases
+     * @return the bases as hexadecimal addresses, in order
+     */
+    private static @NotNull List<String> formatBases(@NotNull Set<Integer> bases) {
+        return bases.stream().map(base -> String.format("0x%06X", base)).toList();
+    }
+
+    /**
+     * Makes a change and checks that the state hash of the trigger context changes.
+     *
+     * @param context the trigger context of a running game
+     * @param change  the change of the context's state
+     * @param name    the name of the change in the failure message
+     */
+    private static void assertChangesStateHash(@NotNull ScrTriggerContext context, @NotNull Runnable change, @NotNull String name) {
+        int before = context.computeStateHash(0);
+
+        change.run();
+
+        Assertions.assertNotEquals(before, context.computeStateHash(0), name + " changes the state hash.");
+    }
+
+    /**
      * @param runtime the runtime of a running game
      * @return the trigger context of the game
      */
@@ -197,6 +274,35 @@ final class ScrTriggerContextSystemTest {
         Assertions.assertNotNull(mirror);
 
         return mirror;
+    }
+
+    /**
+     * Writes sampled DWORDs of every region of an address space that takes writes: up to {@link #SAMPLED_DWORDS} aligned DWORDs spread over the
+     * region, each the DWORD it reads with a mask applied. A DWORD the region rejects stays as it is.
+     *
+     * @param space an address space
+     * @param mask  the bits each written DWORD flips
+     */
+    private static void writeRegions(@NotNull ClassicAddressSpace space, int mask) {
+        for (ClassicRegion region : List.copyOf(space.getRegions())) {
+            if (region.isWriteIgnored()) {
+                continue;
+            }
+
+            int first = region.getBase() + ClassicRegion.DWORD_OFFSET_MASK & ~ClassicRegion.DWORD_OFFSET_MASK;
+            int dwords = Math.max(1, (region.getBase() + region.getSize() - first) / Integer.BYTES);
+            int step = Math.max(1, dwords / SAMPLED_DWORDS);
+
+            for (int dword = 0; dword < dwords; dword += step) {
+                int address = first + dword * Integer.BYTES;
+
+                try {
+                    space.writeDword(address, space.readDword(address) ^ mask);
+                } catch (UnsupportedOperationException exception) {
+                    // The region rejects writes to this DWORD.
+                }
+            }
+        }
     }
 
 
@@ -239,6 +345,28 @@ final class ScrTriggerContextSystemTest {
                     }
                 }
             });
+        }
+    }
+
+    @Test
+    void compute_state_hash_should_follow_the_eud_emulation_the_snapshot_holds() throws IOException {
+        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+            ReplayRuntime runtime = createWormStarter(gameData).start();
+            ScrTriggerContext context = requireContext(runtime);
+            ClassicAddressSpace space = requireAddressSpace(runtime);
+            ClassicTriggerMirror mirror = requireMirror(runtime);
+            int player = findTriggerList(mirror);
+
+            // The regions of the mirror are its head, then its nodes.
+            int firstNode = mirror.getRegions().get(1).getBase();
+
+            for (int address : WRITTEN_ADDRESSES) {
+                assertChangesStateHash(context, () -> space.writeDword(address, WRITTEN_VALUE), String.format("The write to 0x%08X", address));
+            }
+
+            assertChangesStateHash(context, () -> space.writeDword(IMAGES_ISCRIPT, INVALID_ISCRIPT), "The invalid iscript id");
+            assertChangesStateHash(context, () -> space.writeDword(firstNode + Integer.BYTES, WRITTEN_VALUE), "The node link");
+            assertChangesStateHash(context, () -> mirror.releaseList(player, space), "The release of the trigger list");
         }
     }
 
@@ -328,6 +456,42 @@ final class ScrTriggerContextSystemTest {
             Assertions.assertNull(context.extendedDeathsOperations, "The address space is made again at its next use.");
             Assertions.assertArrayEquals(SystemSnapshotScenario.captureSnapshot(PART.apply(source.getGame())),
                                          SystemSnapshotScenario.captureSnapshot(PART.apply(target.getGame())));
+        }
+    }
+
+    /**
+     * Writes sampled DWORDs of every EUD region, captures the game, writes the DWORDs again and restores the capture: the restored game has the
+     * captured state hash and snapshot, and every region shows the bytes of the capture apart from the state of the local machine
+     * ({@link #readSharedRegions}).
+     */
+    @Test
+    void game_snapshot_restores_what_every_eud_region_reads() throws IOException {
+        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+            ReplayRuntime runtime = createWormStarter(gameData).start();
+            ClassicAddressSpace space = requireAddressSpace(runtime);
+            Simulation simulation = runtime.getSimulation();
+            org.fogofwarlabs.sc4j.engine.game.Game game = simulation.getGame();
+            StateSnapshotBuffer capture = new StateSnapshotBuffer();
+
+            writeRegions(space, CAPTURED_MASK);
+
+            Map<Integer, byte[]> written = readSharedRegions(space);
+
+            capture.capture(game);
+
+            byte[] captured = SystemSnapshotScenario.writeSnapshot(capture.toSnapshot());
+
+            writeRegions(space, CHANGED_MASK);
+
+            Assertions.assertNotEquals(List.of(), formatBases(findDifferentRegions(written, readSharedRegions(space))),
+                                       "The second writes change regions.");
+
+            simulation.restore(capture);
+
+            Assertions.assertEquals(capture.getStateHash(), game.computeStateHash());
+            Assertions.assertArrayEquals(captured, SystemSnapshotScenario.writeSnapshot(StateSnapshot.capture(game)));
+            Assertions.assertEquals(List.of(), formatBases(findDifferentRegions(written, readSharedRegions(space))),
+                                    "The regions whose bytes differ from the capture after the restore.");
         }
     }
 }
