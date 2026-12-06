@@ -364,8 +364,8 @@ final class GlueState implements ClientState {
             this.lanLaunched = true;
 
             opened.startLanLaunch(new LanLaunch(melee.getMap(), melee.isUsingMapSettings(), MeleeGameSetup.parseRace(melee.getRace()),
-                                               melee.parseComputerRaces(),
-                                               melee.getSpeed()));
+                                                melee.parseComputerRaces(),
+                                                melee.getSpeed()));
         }
     }
 

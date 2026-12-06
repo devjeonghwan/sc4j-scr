@@ -5033,8 +5033,7 @@ public final class Main {
     }
 
     /**
-     * @return {@code true} if an input script of the engine client feeds the input ({@link SceneClient#isInputScripted}), {@code false}
-     * otherwise
+     * @return {@code true} if an input script of the engine client feeds the input ({@link SceneClient#isInputScripted}), {@code false} otherwise
      */
     private boolean isInputScripted() {
         SceneClient current = this.sceneClient;
