@@ -5536,6 +5536,19 @@ public final class Main {
     }
 
     /**
+     * @return {@code true} if the console is shown and the game's plugins hide its text box, the whole console or the text box dialog ({@link ScrGameView#isDialogHidden}), {@code false} otherwise
+     */
+    boolean isTextBoxHidden() {
+        if (!this.isConsoleShown()) {
+            return false;
+        }
+
+        ScrGameView gameView = this.requireSession().getView();
+
+        return gameView.hasPlugins() && gameView.isDialogHidden(ScrConsolePlacement.Dialog.TEXT_BOX);
+    }
+
+    /**
      * @return {@code true} if the console is shown and the game's plugins make the play view the whole game screen height ({@link ScrGameView#isPlayViewFullHeight}), {@code false} otherwise
      */
     private boolean isPlayViewFullHeight() {
