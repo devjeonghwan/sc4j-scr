@@ -1495,7 +1495,8 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      * Sets how the game's plugins place the console: the dialogs and controls it moves, the text box included, are drawn and hit at their moved
      * places, and with a mask the console art and the console dialogs are drawn, and the console art hit, only where the mask shows them; the
      * leaderboard, the resource display and the countdown over the game screen are drawn whole. The readouts it hides are not drawn: the game
-     * timer and the APM of the race console and the message lines of both consoles.
+     * timer and the APM of the race console and the message lines of both consoles. While it hides the art, the art files of the race console
+     * (the frame, the time and APM plates and the portrait overlay) are neither drawn nor hit.
      *
      * @param placement the placement, or {@code null} for the installed console
      */
@@ -1511,6 +1512,15 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         ScrConsolePlacement shownPlacement = this.placement;
 
         return shownPlacement != null && shownPlacement.isReadoutHidden(readout);
+    }
+
+    /**
+     * @return {@code true} if the placement hides the art of the shown race console, {@code false} otherwise
+     */
+    private boolean isArtHidden() {
+        ScrConsolePlacement shownPlacement = this.placement;
+
+        return !this.layoutReplay && shownPlacement != null && shownPlacement.isArtHidden();
     }
 
     /**
@@ -1894,7 +1904,8 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     /**
      * Tests the console alpha masks at the converted pointer position.
      * Replay panes do not claim console-art clicks; HD side and center masks retain their overlap precedence.
-     * No console is hit while its art is not loaded: before the first draw and after a graphics switch until the next draw.
+     * No console is hit while its art is not loaded, before the first draw and after a graphics switch until the next draw, or while the placement
+     * hides it.
      *
      * @param screenX the screen x
      * @param screenY the screen y
@@ -1904,7 +1915,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
         ConsoleLayout console = this.layout;
         ConsoleArt art = this.consoleArt;
 
-        if (console == null || art == null || this.layoutReplay) {
+        if (console == null || art == null || this.layoutReplay || this.isArtHidden()) {
             return false;
         }
 
@@ -2529,15 +2540,17 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
             art.setPicture(piece, model.getView().findConsoleArt(this.hdScale == 0 ? ScrConsoleArt.CONSOLE : HD_CONSOLE_ARTS[piece]));
         }
 
-        // A replaced piece shows the whole frame; the placement then limits only the dialogs.
-        if (shownPlacement != null && shownPlacement.isMasked() && !art.hasPicture()) {
-            this.drawMaskedArt(console, loaded, race, shownPlacement);
-        } else if (this.hdScale == 0) {
-            this.drawArtPiece(console, art, ConsoleArt.LEFT_PIECE, this.consoleTexture);
-        } else {
-            // Side pieces first; the center piece covers their overlapping filler art.
-            for (int piece : new int[]{ConsoleArt.LEFT_PIECE, ConsoleArt.RIGHT_PIECE, ConsoleArt.CENTER_PIECE}) {
-                this.drawArtPiece(console, art, piece, this.pieceTextures[piece]);
+        // A hidden art draws no piece; a replaced piece shows the whole frame, and the placement then limits only the dialogs.
+        if (!this.isArtHidden()) {
+            if (shownPlacement != null && shownPlacement.isMasked() && !art.hasPicture()) {
+                this.drawMaskedArt(console, loaded, race, shownPlacement);
+            } else if (this.hdScale == 0) {
+                this.drawArtPiece(console, art, ConsoleArt.LEFT_PIECE, this.consoleTexture);
+            } else {
+                // Side pieces first; the center piece covers their overlapping filler art.
+                for (int piece : new int[]{ConsoleArt.LEFT_PIECE, ConsoleArt.RIGHT_PIECE, ConsoleArt.CENTER_PIECE}) {
+                    this.drawArtPiece(console, art, piece, this.pieceTextures[piece]);
+                }
             }
         }
 
@@ -4604,7 +4617,8 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
 
     /**
      * Draws a plate or the portrait overlay of the console at an interface position: the picture a plugin draws instead of its art file
-     * ({@link ScrGameView#findConsoleArt}) stretched over the installed image's size, or else the installed image.
+     * ({@link ScrGameView#findConsoleArt}) stretched over the installed image's size, or else the installed image; nothing while the placement
+     * hides the art of the race console.
      *
      * @param console the console layout
      * @param image   the installed image
@@ -4614,6 +4628,10 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      */
     private void drawConsoleImage(@NotNull ConsoleLayout console, InterfaceImageCache.@NotNull Sprite image, @NotNull ScrConsoleArt art,
                                   float x, float y) {
+        if (this.isArtHidden()) {
+            return;
+        }
+
         ScrGameView view = this.pictureView;
         Picture picture = view == null ? null : view.findConsoleArt(art);
 

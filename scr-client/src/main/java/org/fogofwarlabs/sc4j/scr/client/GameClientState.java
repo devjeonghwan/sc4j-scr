@@ -761,7 +761,8 @@ final class GameClientState implements ClientState {
     }
 
     /**
-     * Opens, edits, submits or closes the typed line according to the current session and modifier keys.
+     * Opens, edits, submits or closes the typed line according to the current session and modifier keys; the line does not open while the game's
+     * plugins hide the text box ({@link Main#isTextBoxHidden}).
      *
      * @param key       the key
      * @param modifiers the modifier mask ({@link KeyModifier#getMask()} bits)
@@ -769,8 +770,8 @@ final class GameClientState implements ClientState {
      */
     private boolean handlePromptKey(@NotNull Key key, int modifiers) {
         if (!this.chatPrompt.isOpen()) {
-            // Both Enter keys open the typed line.
-            if (key != Key.ENTER && key != Key.KEYPAD_ENTER) {
+            // Both Enter keys open the typed line, unless the text box is hidden.
+            if ((key != Key.ENTER && key != Key.KEYPAD_ENTER) || this.main.isTextBoxHidden()) {
                 return false;
             }
 
@@ -1278,11 +1279,11 @@ final class GameClientState implements ClientState {
         }
 
         boolean shift = KeyModifier.SHIFT.isIn(modifiers);
-        int[] minimapHit = this.main.findMinimapGeometry(this.main.pointerHorizontal, this.main.pointerVertical);
-        boolean overMinimap = ConsoleView.isInsideMinimap(minimapHit);
+        int[] minimap = this.main.findMinimapGeometry(this.main.pointerHorizontal, this.main.pointerVertical);
+        boolean onMinimap = ConsoleView.isInsideMinimap(minimap);
 
         // The game's plugins see a press over the map view before the map interaction.
-        if (pressed && !overMinimap && this.pressPluginButton(button, modifiers)) {
+        if (pressed && !onMinimap && this.pressPluginButton(button, modifiers)) {
             return true;
         }
 
@@ -1293,9 +1294,6 @@ final class GameClientState implements ClientState {
         ClientCamera camera = this.main.requireSession().getCamera();
 
         // Handles a press over the minimap; the minimap drag takes its release (MinimapDrag).
-        int[] minimap = this.main.findMinimapGeometry(this.main.pointerHorizontal, this.main.pointerVertical);
-        boolean onMinimap = ConsoleView.isInsideMinimap(minimap);
-
         if (onMinimap && pressed && (button == PointerButton.LEFT || button == PointerButton.RIGHT)) {
             if (this.main.isGamePopupOpen()) {
                 return true;
