@@ -30,6 +30,7 @@ import org.fogofwarlabs.sc4j.scr.game.extension.ScrGamePlugin;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrInputModifiers;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrMouseInput;
 import org.fogofwarlabs.sc4j.scr.game.session.LiveGame;
+import org.fogofwarlabs.sc4j.scr.game.state.GameCheats;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.visibility.LocalVision;
 import org.jetbrains.annotations.NotNull;
@@ -833,7 +834,8 @@ final class GameClientState implements ClientState {
 
     /**
      * Submits live-game text and sends discarded network text through chat, unless one of the game's plugins consumes the line
-     * ({@link ScrGamePlugin#onChatInput}).
+     * ({@link ScrGamePlugin#onChatInput}). Discarded single-player text may choose a campaign mission while {@link GameCheats#OPHELIA} is set
+     * ({@link Main#chooseTypedMission}); the music-only cheat switches the music ({@link Main#switchRadioFreeZerg}).
      *
      * @param session the active session
      * @param line    the submitted text
@@ -859,6 +861,10 @@ final class GameClientState implements ClientState {
 
         if (result == LiveGame.TEXT_DISCARDED && session.isNetworkGame()) {
             session.sendNetworkChat(line, mode);
+        } else if (result == LiveGame.TEXT_DISCARDED && (session.getView().getCheatFlags() & GameCheats.OPHELIA) != 0) {
+            this.main.chooseTypedMission(line);
+        } else if (result == LiveGame.TEXT_CHEAT_UNCHANGED) {
+            this.main.switchRadioFreeZerg();
         }
 
         LOGGER.debug("CHAT: \"" + line + "\" -> " + result);
@@ -867,7 +873,9 @@ final class GameClientState implements ClientState {
     /**
      * Delivers a key press to the game's plugins while the game takes play keys ({@link GameAccelerators.Mode#PLAY}: the chat box closed, no game
      * menu, dialog or trigger pause) and no network wait holds the game; the keys that open the chat box and the game menu and the presses that
-     * run an interface accelerator ({@link GameAcceleratorHandler#isInterfaceAccelerator}) are not delivered.
+     * run an interface accelerator ({@link GameAcceleratorHandler#isInterfaceAccelerator}) are not delivered. While only the triggers pause the
+     * game ({@link GameAcceleratorHandler#isTriggerPauseOnly}) the press goes to the plugins that take keys then, except the presses that run a
+     * popup accelerator.
      *
      * @param key        the key
      * @param virtualKey the key's Windows virtual-key code, or a negative value for a key without one
@@ -876,19 +884,23 @@ final class GameClientState implements ClientState {
      */
     private boolean pressPluginKey(@NotNull Key key, int virtualKey, int modifiers) {
         ClientSession session = this.main.session;
+        GameAcceleratorHandler accelerators = this.main.acceleratorHandler;
+        boolean triggerPaused = accelerators.isTriggerPauseOnly();
 
         if (session == null || virtualKey < 0 || key == Key.ENTER || key == Key.KEYPAD_ENTER || key == Key.F10 || !this.main.isConsoleShown() ||
-            this.main.isNetworkWaitDialogOpen() || this.main.acceleratorHandler.getMode() != GameAccelerators.Mode.PLAY) {
+            this.main.isNetworkWaitDialogOpen() || accelerators.getMode() != GameAccelerators.Mode.PLAY && !triggerPaused) {
             return false;
         }
 
         ScrGamePlugin[] plugins = session.getView().getPlugins();
+        boolean accelerator = triggerPaused ? GameAccelerators.find(GameAccelerators.Mode.POPUP, key, modifiers, false) != null
+                                            : accelerators.isInterfaceAccelerator(key, modifiers);
 
-        if (plugins.length == 0 || this.main.acceleratorHandler.isInterfaceAccelerator(key, modifiers)) {
+        if (plugins.length == 0 || accelerator) {
             return false;
         }
 
-        boolean consumed = this.pluginInput.pressKey(plugins, virtualKey, toPluginModifiers(modifiers));
+        boolean consumed = this.pluginInput.pressKey(plugins, virtualKey, toPluginModifiers(modifiers), triggerPaused);
 
         this.main.applyLocalViewWrite();
 
