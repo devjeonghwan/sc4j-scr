@@ -286,7 +286,7 @@ public final class ClientContext implements AutoCloseable {
 
         this.globalRandom = new LcgRandom(GLOBAL_RANDOM_SEED);
         this.globalRandom.setEnabled(GLOBAL_RANDOM_DISABLED);
-        this.cheatFlags   = 0;
+        this.cheatFlags = 0;
 
         this.window    = null;
         this.clipboard = new WindowClipboard(() -> this.window);
