@@ -2113,6 +2113,28 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
+     * Copies the unit color rows the player slots are shown with under the client's player color mode ({@link PlayerColorUtils#copyShownRows}).
+     *
+     * @param destination the array receiving the eight palette indices of every player slot, left unchanged without player color rows
+     * @throws IOException if the {@code tunit.pcx} rows cannot be read
+     */
+    public void copyShownRows(byte @NotNull [] destination) throws IOException {
+        PlayerTable players = this.state.getPlayerTable();
+        PlayerColorRows rows = players.getPlayerColorRows();
+
+        if (rows == null) {
+            return;
+        }
+
+        UnitCreationContext creation = this.state.getUnitSystem().getUnitCreationContext();
+        int localPlayer = creation != null ? creation.getLocalPlayer() : -1;
+
+        PlayerColorUtils.copyShownRows(players, rows, this.gameData.getPlayerColorTables(),
+                                       this.playerColorMode.getMode(), this.state.getLocalVision().isReplayOrObserver(), localPlayer,
+                                       destination);
+    }
+
+    /**
      * @return {@code true} if a trigger phase gate pauses frame advancement, {@code false} otherwise
      */
     public boolean isGamePaused() {

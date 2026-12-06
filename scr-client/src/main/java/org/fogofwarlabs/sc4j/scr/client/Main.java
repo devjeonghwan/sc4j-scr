@@ -1685,6 +1685,18 @@ public final class Main {
             }
 
             /**
+             * Copies the unit color rows the player slots are shown with under the client's player color mode, the rows the classic graphics
+             * remap their units with.
+             *
+             * @param rows the array receiving the eight palette indices of every player slot, left unchanged without player color rows
+             * @throws IOException if the rows cannot be read
+             */
+            @Override
+            public void copyShownRows(byte @NotNull [] rows) throws IOException {
+                Main.this.requireSession().copyShownRows(rows);
+            }
+
+            /**
              * Shows a rendering warning.
              *
              * @param warning the warning text

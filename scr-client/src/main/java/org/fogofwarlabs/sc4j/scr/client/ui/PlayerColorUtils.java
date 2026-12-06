@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.scr.game.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerColorRows;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerRelations;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
+import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitCreationContext;
 import org.fogofwarlabs.sc4j.scr.render.ui.InterfaceAssets;
 import org.jetbrains.annotations.NotNull;
@@ -31,7 +32,7 @@ public final class PlayerColorUtils {
     private static final int NO_LOCAL_PLAYER = -1;
 
     /**
-     * Team colors indexed by team minus one, with the last entry used for team zero.
+     * Team colors indexed by team minus one, with the last entry used for team zero: the standard colors of color IDs {@code 0..7}.
      */
     private static final int @NotNull [] TEAM_COLORS = {0xF40404FF, 0x0C48CCFF, 0x2CB494FF, 0x88409CFF,
                                                         0xF88C14FF, 0x703014FF, 0xCCE0D0FF, 0xFCFC38FF};
@@ -132,23 +133,84 @@ public final class PlayerColorUtils {
             return getTeamColor(players.getPlayer(player));
         }
 
+        return palette.applyAsInt(rows.getUnitColor(findAllyColorRow(players, localPlayer, player), 0));
+    }
+
+    /**
+     * Copies the unit color rows the player slots are shown with under a player color mode: the rows the classic graphics remap a player's units
+     * with.
+     * <p>
+     * In {@link PlayerColorMode#ALLY_COLORS} in play each player takes the row whose first byte gives its color of {@link #getShownColor}; a replay
+     * or an observer shows each player with the {@code tunit.pcx} row of its team color ID ({@link #getTeamColorId}), whose standard color is the
+     * team color. The other modes, and a team color ID past the color tables, keep the player's own row.
+     *
+     * @param players          the player table
+     * @param rows             the player color rows of the table, which stay unchanged
+     * @param colorTables      the {@code tunit.pcx} rows by color ID ({@link GameData#getPlayerColorTables})
+     * @param colorMode        the player color mode ({@link PlayerColorMode#getMode})
+     * @param replayOrObserver whether the local view is a replay or an observer's
+     * @param localPlayer      the local player, or {@code -1} for none
+     * @param destination      the array receiving the {@link PlayerColorRows#UNIT_ROW} palette indices of every player slot
+     */
+    public static void copyShownRows(@NotNull PlayerTable players, @NotNull PlayerColorRows rows, int @NotNull [] @NotNull [] colorTables,
+                                     int colorMode, boolean replayOrObserver, int localPlayer,
+                                     byte @NotNull [] destination) {
+        rows.copyUnitRows(destination);
+
+        if (colorMode != PlayerColorMode.ALLY_COLORS) {
+            return;
+        }
+
+        for (int player = 0; player < PlayerTable.PLAYER_SLOTS; player++) {
+            int offset = player * PlayerColorRows.UNIT_ROW;
+
+            if (!replayOrObserver) {
+                int row = findAllyColorRow(players, localPlayer, player);
+
+                for (int index = 0; index < PlayerColorRows.UNIT_ROW; index++) {
+                    destination[offset + index] = (byte) rows.getUnitColor(row, index);
+                }
+
+                continue;
+            }
+
+            int colorId = getTeamColorId(players.getPlayer(player));
+
+            if (colorId >= colorTables.length) {
+                continue;
+            }
+
+            for (int index = 0; index < PlayerColorRows.UNIT_ROW; index++) {
+                destination[offset + index] = (byte) colorTables[colorId][index];
+            }
+        }
+    }
+
+    /**
+     * Finds the slot whose color row shows a player in {@link PlayerColorMode#ALLY_COLORS} in play: the local player takes color ID {@code 2}, a
+     * player its alliance byte from the local player marks as allied color ID {@code 7}, every other player color ID {@code 0}, and the row is the
+     * first playable slot whose color is that ID; with no such slot the color ID itself names the row.
+     *
+     * @param players     the player table
+     * @param localPlayer the local player, or {@code -1} for none
+     * @param player      the player slot
+     * @return the player slot of the row
+     */
+    private static int findAllyColorRow(@NotNull PlayerTable players, int localPlayer, int player) {
         PlayerRelations relations = players.getPlayerRelations();
         boolean allied = relations != null && localPlayer >= 0 && localPlayer < PlayerTable.PLAYER_SLOTS &&
                          relations.getAlliance(localPlayer, player) != 0;
         int colorId = player == localPlayer ? OWN_COLOR_ID : allied ? ALLY_COLOR_ID : ENEMY_COLOR_ID;
-        int row = colorId;
 
         for (int slot = 0; slot < PlayerTable.PLAYABLE_PLAYER_SLOTS; slot++) {
             Player record = players.getPlayer(slot);
 
             if (record != null && record.getColor() == colorId) {
-                row = slot;
-
-                break;
+                return slot;
             }
         }
 
-        return palette.applyAsInt(rows.getUnitColor(row, 0));
+        return colorId;
     }
 
     /**
@@ -158,9 +220,20 @@ public final class PlayerColorUtils {
      * @return the packed opaque {@code 0xRRGGBBAA} color
      */
     public static int getTeamColor(@Nullable Player player) {
+        return TEAM_COLORS[getTeamColorId(player)];
+    }
+
+    /**
+     * Returns the color ID whose standard color is a player's team color: its team minus one, or the last team color ID for team {@code 0} and a
+     * missing player.
+     *
+     * @param player the player, or {@code null}
+     * @return the color ID {@code 0..7}
+     */
+    public static int getTeamColorId(@Nullable Player player) {
         int team = player != null ? player.getTeam() : 0;
 
-        return TEAM_COLORS[team == 0 ? TEAM_COLORS.length - 1 : Math.clamp(team - 1, 0, TEAM_COLORS.length - 1)];
+        return team == 0 ? TEAM_COLORS.length - 1 : Math.clamp(team - 1, 0, TEAM_COLORS.length - 1);
     }
 
     private PlayerColorUtils() {

@@ -53,6 +53,11 @@ final class PlayerColorUtilsTest {
     private static final int @NotNull [] SLOT_TEAM_COLORS = {0xF40404FF, 0xF40404FF, 0x0C48CCFF, 0x0C48CCFF,
                                                              0x2CB494FF, 0x2CB494FF, 0x88409CFF, 0xFCFC38FF};
     private static final int NO_TEAM_COLOR = 0xFCFC38FF;
+    /**
+     * The team color IDs of {@link #SLOT_TEAMS}: red, red, blue, blue, teal, teal, purple and yellow for team zero.
+     */
+    private static final int @NotNull [] SLOT_TEAM_COLOR_IDS = {0, 0, 1, 1, 2, 2, 3, 7};
+    private static final int NO_TEAM_COLOR_ID = 7;
 
     /**
      * The palette of the checks, which maps each palette index to itself.
@@ -90,6 +95,22 @@ final class PlayerColorUtilsTest {
         Assertions.assertNotNull(rows);
 
         return rows;
+    }
+
+    private static byte @NotNull [] copyShownRows(@NotNull PlayerTable players, int @NotNull [] @NotNull [] tables,
+                                                  int colorMode, boolean replayOrObserver) {
+        byte[] shown = new byte[PlayerColorRows.UNIT_ROW * PlayerTable.PLAYER_SLOTS];
+
+        PlayerColorUtils.copyShownRows(players, requireRows(players), tables, colorMode, replayOrObserver, LOCAL_PLAYER, shown);
+
+        return shown;
+    }
+
+    private static void assertRow(int @NotNull [] expected, byte @NotNull [] shown, int player) {
+        for (int index = 0; index < PlayerColorRows.UNIT_ROW; index++) {
+            Assertions.assertEquals(expected[index], Byte.toUnsignedInt(shown[player * PlayerColorRows.UNIT_ROW + index]),
+                                    "player " + player + ", index " + index);
+        }
     }
 
     private static int getAllyColor(@NotNull PlayerTable players, int player) {
@@ -166,6 +187,88 @@ final class PlayerColorUtilsTest {
                                             "mode " + mode + " in a replay, slot " + slot);
                 }
             }
+        }
+    }
+
+    @Test
+    void ally_color_rows_show_the_local_player_teal_its_allies_yellow_and_the_other_players_red() throws IOException {
+        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+            PlayerTable players = createPlayers(gameData, SLOT_COLORS);
+            int[][] tables = gameData.getPlayerColorTables();
+            byte[] shown = copyShownRows(players, tables, PlayerColorMode.ALLY_COLORS, false);
+
+            assertRow(tables[TEAL], shown, LOCAL_PLAYER);
+            assertRow(tables[YELLOW], shown, ALLY_PLAYER);
+            assertRow(tables[YELLOW], shown, RESCUABLE_PLAYER);
+            assertRow(tables[YELLOW], shown, PlayerTable.NEUTRAL_PLAYER_ID);
+            assertRow(tables[RED], shown, ENEMY_PLAYER);
+            assertRow(tables[RED], shown, LAST_PLAYABLE_PLAYER);
+
+            // The first byte of every shown row gives the color the player is shown in.
+            for (int slot = 0; slot < PlayerTable.PLAYER_SLOTS; slot++) {
+                Assertions.assertEquals(getAllyColor(players, slot), Byte.toUnsignedInt(shown[slot * PlayerColorRows.UNIT_ROW]), "slot " + slot);
+            }
+        }
+    }
+
+    @Test
+    void ally_color_rows_take_the_row_the_color_id_names_when_no_slot_has_that_color() throws IOException {
+        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+            PlayerTable players = createPlayers(gameData, SLOT_COLORS_WITHOUT_YELLOW);
+            int[][] tables = gameData.getPlayerColorTables();
+            byte[] shown = copyShownRows(players, tables, PlayerColorMode.ALLY_COLORS, false);
+
+            // Yellow is the color ID 7, so the ally takes the row of slot 7, which is white.
+            assertRow(tables[WHITE], shown, ALLY_PLAYER);
+            assertRow(tables[TEAL], shown, LOCAL_PLAYER);
+        }
+    }
+
+    @Test
+    void ally_color_rows_show_team_color_rows_in_a_replay_or_for_an_observer() throws IOException {
+        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+            PlayerTable players = createPlayers(gameData, SLOT_COLORS);
+            int[][] tables = gameData.getPlayerColorTables();
+            byte[] shown = copyShownRows(players, tables, PlayerColorMode.ALLY_COLORS, true);
+
+            for (int slot = 0; slot < PlayerTable.PLAYABLE_PLAYER_SLOTS; slot++) {
+                assertRow(tables[SLOT_TEAM_COLOR_IDS[slot]], shown, slot);
+            }
+
+            assertRow(tables[NO_TEAM_COLOR_ID], shown, PlayerTable.NEUTRAL_PLAYER_ID);
+        }
+    }
+
+    @Test
+    void player_colors_and_minimap_ally_colors_keep_the_player_color_rows() throws IOException {
+        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+            PlayerTable players = createPlayers(gameData, SLOT_COLORS);
+            int[][] tables = gameData.getPlayerColorTables();
+            byte[] own = new byte[PlayerColorRows.UNIT_ROW * PlayerTable.PLAYER_SLOTS];
+
+            requireRows(players).copyUnitRows(own);
+
+            for (int mode : new int[]{PlayerColorMode.PLAYER_COLORS, PlayerColorMode.MINIMAP_ALLY_COLORS}) {
+                Assertions.assertArrayEquals(own, copyShownRows(players, tables, mode, false), "mode " + mode);
+                Assertions.assertArrayEquals(own, copyShownRows(players, tables, mode, true), "mode " + mode + " in a replay");
+            }
+        }
+    }
+
+    @Test
+    void ally_color_rows_leave_the_player_color_rows_unchanged() throws IOException {
+        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+            PlayerTable players = createPlayers(gameData, SLOT_COLORS);
+            int[][] tables = gameData.getPlayerColorTables();
+            byte[] before = new byte[PlayerColorRows.UNIT_ROW * PlayerTable.PLAYER_SLOTS];
+            byte[] after = new byte[before.length];
+
+            requireRows(players).copyUnitRows(before);
+            copyShownRows(players, tables, PlayerColorMode.ALLY_COLORS, false);
+            copyShownRows(players, tables, PlayerColorMode.ALLY_COLORS, true);
+            requireRows(players).copyUnitRows(after);
+
+            Assertions.assertArrayEquals(before, after);
         }
     }
 }

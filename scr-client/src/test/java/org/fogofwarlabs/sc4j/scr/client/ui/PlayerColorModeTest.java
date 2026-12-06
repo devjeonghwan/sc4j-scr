@@ -7,6 +7,7 @@ import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
+import org.fogofwarlabs.sc4j.scr.game.player.PlayerColorRows;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
@@ -105,6 +106,16 @@ final class PlayerColorModeTest {
                 Assertions.assertEquals(PlayerColorUtils.getShownColor(view, assets, PlayerColorMode.ALLY_COLORS, computer), computerColor,
                                         "game " + game + ": the computer");
                 Assertions.assertNotEquals(localColor, computerColor, "game " + game + ": own teal and enemy red");
+
+                // The classic graphics take the rows whose first byte gives the shown colors.
+                byte[] rows = new byte[PlayerColorRows.UNIT_ROW * PlayerTable.PLAYER_SLOTS];
+
+                session.copyShownRows(rows);
+
+                Assertions.assertEquals(localColor, assets.getPaletteColor(Byte.toUnsignedInt(rows[local * PlayerColorRows.UNIT_ROW])),
+                                        "game " + game + ": the local player's row");
+                Assertions.assertEquals(computerColor, assets.getPaletteColor(Byte.toUnsignedInt(rows[computer * PlayerColorRows.UNIT_ROW])),
+                                        "game " + game + ": the computer's row");
             }
         }
     }
