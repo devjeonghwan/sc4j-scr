@@ -18,11 +18,7 @@ import org.fogofwarlabs.sc4j.scr.game.session.setup.SavedGamePlayers;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderSession;
-import org.fogofwarlabs.sc4j.scr.net.room.RoomGameOptions;
-import org.fogofwarlabs.sc4j.scr.net.room.ListedGame;
-import org.fogofwarlabs.sc4j.scr.net.room.SavedGame;
-import org.fogofwarlabs.sc4j.scr.net.room.ScrGameRoom;
-import org.fogofwarlabs.sc4j.scr.net.room.ScrRoomClient;
+import org.fogofwarlabs.sc4j.scr.net.room.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -248,9 +244,9 @@ final class LanSavedGameTest {
     }
 
     private static @Nullable ListedGame discover(@NotNull LanClient host,
-                                                        @NotNull LanClient joiner,
-                                                        @NotNull String name, int port,
-                                                        long deadline) throws InterruptedException {
+                                                 @NotNull LanClient joiner,
+                                                 @NotNull String name, int port,
+                                                 long deadline) throws InterruptedException {
         while (System.currentTimeMillis() < deadline) {
             host.update();
 

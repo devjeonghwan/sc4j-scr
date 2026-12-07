@@ -12,11 +12,7 @@ import org.fogofwarlabs.sc4j.scr.game.session.setup.GameTemplate;
 import org.fogofwarlabs.sc4j.scr.net.lan.LocalNetworkProvider;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderSession;
 import org.fogofwarlabs.sc4j.scr.net.proxy.GameProxySocket;
-import org.fogofwarlabs.sc4j.scr.net.room.GameInformation;
-import org.fogofwarlabs.sc4j.scr.net.room.ListedGame;
-import org.fogofwarlabs.sc4j.scr.net.room.ScrGameRoom;
-import org.fogofwarlabs.sc4j.scr.net.room.ScrRoomClient;
-import org.fogofwarlabs.sc4j.scr.net.room.ScrRoomClients;
+import org.fogofwarlabs.sc4j.scr.net.room.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 

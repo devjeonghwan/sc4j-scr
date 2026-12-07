@@ -95,20 +95,20 @@ public final class LanGameAdvertisement {
         int playersCurrent = session.getCurrentPlayers();
         int playersMaximum = Integer.compareUnsigned(session.getMaximumPlayers(), playersCurrent) > 0 ? session.getMaximumPlayers() : playersCurrent;
         GameInformation created = new GameInformation(session.getGameName(), statistics.getHostName(),
-                                                            statistics.getGameType(), statistics.getSubtype(),
-                                                            statistics.getSpeed(), statistics.getTurnRate(),
-                                                            playersCurrent, playersMaximum, 0,
-                                                            session.getObservers(), session.getMaximumObservers(),
-                                                            statistics.getClosedSlots(),
-                                                            RANK,
-                                                            this.flags, 0,
-                                                            false, statistics.isReplay(),
-                                                            Integer.toUnsignedLong(statistics.getSaveGameId()),
-                                                            statistics.getMapName(), this.mapFileName,
-                                                            this.mapFileSize, this.mapCrc,
-                                                            this.mapMd5,
-                                                            statistics.getTileset(),
-                                                            statistics.getMapWidth(), statistics.getMapHeight());
+                                                      statistics.getGameType(), statistics.getSubtype(),
+                                                      statistics.getSpeed(), statistics.getTurnRate(),
+                                                      playersCurrent, playersMaximum, 0,
+                                                      session.getObservers(), session.getMaximumObservers(),
+                                                      statistics.getClosedSlots(),
+                                                      RANK,
+                                                      this.flags, 0,
+                                                      false, statistics.isReplay(),
+                                                      Integer.toUnsignedLong(statistics.getSaveGameId()),
+                                                      statistics.getMapName(), this.mapFileName,
+                                                      this.mapFileSize, this.mapCrc,
+                                                      this.mapMd5,
+                                                      statistics.getTileset(),
+                                                      statistics.getMapWidth(), statistics.getMapHeight());
 
         byte[] encoded = created.toRecord(this.revision).encode();
 

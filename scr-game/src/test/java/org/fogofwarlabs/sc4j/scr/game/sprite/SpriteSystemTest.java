@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.sprite;
 
-import org.fogofwarlabs.sc4j.engine.game.PoolScope;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
+import org.fogofwarlabs.sc4j.engine.game.PoolScope;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;

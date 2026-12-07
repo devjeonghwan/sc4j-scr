@@ -168,20 +168,20 @@ public final class GameInformation {
      * @param mapHeight        the map height in tiles
      */
     public GameInformation(@NotNull String name, @NotNull String hostName,
-                              int gameType, int subtype,
-                              int gameSpeed, int networkTurnRate,
-                              int playersCurrent, int playersMaximum, int playersComputer,
-                              int observersCurrent, int observersMaximum,
-                              int closedSlots,
-                              int rank,
-                              int flags, int sdkFlags,
-                              boolean proxy, boolean replay,
-                              long saveGameId,
-                              @NotNull String mapName, @NotNull String mapFileName,
-                              long mapFileSize, long mapCrc,
-                              @NotNull String mapMd5,
-                              int mapTileSet,
-                              int mapWidth, int mapHeight) {
+                           int gameType, int subtype,
+                           int gameSpeed, int networkTurnRate,
+                           int playersCurrent, int playersMaximum, int playersComputer,
+                           int observersCurrent, int observersMaximum,
+                           int closedSlots,
+                           int rank,
+                           int flags, int sdkFlags,
+                           boolean proxy, boolean replay,
+                           long saveGameId,
+                           @NotNull String mapName, @NotNull String mapFileName,
+                           long mapFileSize, long mapCrc,
+                           @NotNull String mapMd5,
+                           int mapTileSet,
+                           int mapWidth, int mapHeight) {
         this.name     = name;
         this.hostName = hostName;
 

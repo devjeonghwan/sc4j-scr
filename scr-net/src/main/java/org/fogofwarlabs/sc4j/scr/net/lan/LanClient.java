@@ -17,13 +17,7 @@ import org.fogofwarlabs.sc4j.scr.net.extension.ScrNetworkExtensionUtils;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderPeer;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderSession;
 import org.fogofwarlabs.sc4j.scr.net.proxy.GameProxySocket;
-import org.fogofwarlabs.sc4j.scr.net.room.GameInformation;
-import org.fogofwarlabs.sc4j.scr.net.room.RoomGameOptions;
-import org.fogofwarlabs.sc4j.scr.net.room.ListedGame;
-import org.fogofwarlabs.sc4j.scr.net.room.SavedGame;
-import org.fogofwarlabs.sc4j.scr.net.room.ScrGameRoom;
-import org.fogofwarlabs.sc4j.scr.net.room.ScrRoomClient;
-import org.fogofwarlabs.sc4j.scr.net.room.ScrRoomClients;
+import org.fogofwarlabs.sc4j.scr.net.room.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 

@@ -118,7 +118,7 @@ public final class SavedGame {
     private final MeleeGameSetup.@NotNull PlayerRecord @NotNull [] records;
 
     private SavedGame(@NotNull Path file, @NotNull SaveGameInformation information,
-                         @NotNull MeleeGameSetup setup, MeleeGameSetup.@NotNull PlayerRecord @NotNull [] records) {
+                      @NotNull MeleeGameSetup setup, MeleeGameSetup.@NotNull PlayerRecord @NotNull [] records) {
         this.file        = file;
         this.information = information;
 

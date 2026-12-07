@@ -327,20 +327,20 @@ public final class BeaconLinkProvider implements NetworkProvider {
         ScrRoomData data = ScrRoomData.decode(description.getModData());
         ScrRoomData shown = data == null ? NO_ROOM_DATA : data;
         GameInformation information = new GameInformation(description.getRoomName(), "",
-                                                                shown.getGameType(), shown.getSubtype(),
-                                                                shown.getSpeed(), 0,
-                                                                description.getMemberCount(), description.getCapacity(), 0,
-                                                                0, 0,
-                                                                0,
-                                                                0,
-                                                                0, 0,
-                                                                false, false,
-                                                                0L,
-                                                                description.getMapName(), "",
-                                                                0L, 0L,
-                                                                "",
-                                                                0,
-                                                                shown.getMapWidth(), shown.getMapHeight());
+                                                          shown.getGameType(), shown.getSubtype(),
+                                                          shown.getSpeed(), 0,
+                                                          description.getMemberCount(), description.getCapacity(), 0,
+                                                          0, 0,
+                                                          0,
+                                                          0,
+                                                          0, 0,
+                                                          false, false,
+                                                          0L,
+                                                          description.getMapName(), "",
+                                                          0L, 0L,
+                                                          "",
+                                                          0,
+                                                          shown.getMapWidth(), shown.getMapHeight());
 
         return new ListedGame(information, getAddress(room.getHost()), room.getNumber());
     }
