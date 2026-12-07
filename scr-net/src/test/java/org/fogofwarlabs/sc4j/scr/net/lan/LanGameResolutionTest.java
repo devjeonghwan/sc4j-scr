@@ -8,6 +8,7 @@ import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.LobbyResolution;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
+import org.fogofwarlabs.sc4j.scr.net.room.GameOptions;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -54,9 +55,9 @@ final class LanGameResolutionTest {
             lobbyData[LobbyTable.LOBBY_DATA_COLORS + slot] = (byte) LobbyResolution.COLOR_NONE;
         }
 
-        LobbyResolution.Table table = LobbyTable.createResolutionTable(LanGameOptions.TOP_VS_BOTTOM_1, setup.getGameSettings(), records, lobbyData);
+        LobbyResolution.Table table = LobbyTable.createResolutionTable(GameOptions.TOP_VS_BOTTOM_1, setup.getGameSettings(), records, lobbyData);
 
-        return LobbyResolution.resolve(table, LobbyTable.createResolutionOptions(LanGameOptions.TOP_VS_BOTTOM_1), seed);
+        return LobbyResolution.resolve(table, LobbyTable.createResolutionOptions(GameOptions.TOP_VS_BOTTOM_1), seed);
     }
 
     private static void assertRecords(@NotNull ReplayHeader header, @NotNull LobbyResolution.Result result) {
@@ -89,7 +90,7 @@ final class LanGameResolutionTest {
         byte[] settings = setup.getGameSettings();
         byte[] lobbyData = new byte[LobbyTable.LOBBY_DATA_SIZE];
         LobbyResolution.Table team = LobbyTable.createResolutionTable(LanTestResources.createTeamMeleeOptions(FOUR_TEAMS), settings, records, lobbyData);
-        LobbyResolution.Table melee = LobbyTable.createResolutionTable(LanGameOptions.TOP_VS_BOTTOM_1, settings, records, lobbyData);
+        LobbyResolution.Table melee = LobbyTable.createResolutionTable(GameOptions.TOP_VS_BOTTOM_1, settings, records, lobbyData);
 
         Assertions.assertArrayEquals(new int[]{1, 1, 2, 2, 3, 3, 4, 4, 0, 0, 0, 0}, team.templateTeam);
         Assertions.assertArrayEquals(new int[]{1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}, melee.templateTeam, "other games restore the map forces");

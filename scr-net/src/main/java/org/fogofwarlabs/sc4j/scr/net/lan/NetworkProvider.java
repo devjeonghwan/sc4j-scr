@@ -7,10 +7,10 @@ import org.fogofwarlabs.sc4j.beaconlink.api.ParticipantChannel;
 import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
 import org.fogofwarlabs.sc4j.net.discovery.JoinRefusal;
 import org.fogofwarlabs.sc4j.scr.game.session.WaitingLink;
-import org.fogofwarlabs.sc4j.scr.net.discovery.LanDiscovery;
 import org.fogofwarlabs.sc4j.scr.net.discovery.LanRecord;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderSession;
 import org.fogofwarlabs.sc4j.scr.net.proxy.GameProxySocket;
+import org.fogofwarlabs.sc4j.scr.net.room.ListedGame;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -32,7 +32,7 @@ public interface NetworkProvider extends AutoCloseable {
      *
      * @return the games
      */
-    @NotNull List<LanDiscovery.Game> getGames();
+    @NotNull List<ListedGame> getGames();
 
     /**
      * Lists the rooms found on a network of rooms, except the one this client hosts: first the joinable ones, which {@link #getGames()} lists
@@ -47,7 +47,7 @@ public interface NetworkProvider extends AutoCloseable {
     /**
      * @return the game whose host {@link #connect} made reachable, with the host's own game attributes, or {@code null} while the connection is pending, has failed or was never started
      */
-    LanDiscovery.@Nullable Game getConnectedGame();
+    @Nullable ListedGame getConnectedGame();
 
     /**
      * @return why the connection {@link #connect} started failed ({@link ProviderSession.JoinState#REJECTED} or {@link ProviderSession.JoinState#TIMED_OUT}), or {@code null} while it is pending or reached the host
@@ -134,7 +134,7 @@ public interface NetworkProvider extends AutoCloseable {
      *
      * @param game the game, as {@link #getGames()} listed it
      */
-    void connect(LanDiscovery.@NotNull Game game);
+    void connect(@NotNull ListedGame game);
 
     /**
      * Carries out the network's due work without waiting.

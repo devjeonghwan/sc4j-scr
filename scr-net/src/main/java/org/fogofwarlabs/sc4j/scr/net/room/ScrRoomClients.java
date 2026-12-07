@@ -1,6 +1,8 @@
-package org.fogofwarlabs.sc4j.scr.net.lan;
+package org.fogofwarlabs.sc4j.scr.net.room;
 
 import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
+import org.fogofwarlabs.sc4j.scr.net.lan.LanClient;
+import org.fogofwarlabs.sc4j.scr.net.lan.NetworkProvider;
 import org.jetbrains.annotations.NotNull;
 
 /**

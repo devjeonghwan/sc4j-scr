@@ -19,6 +19,8 @@ import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderPacket;
+import org.fogofwarlabs.sc4j.scr.net.room.GameOptions;
+import org.fogofwarlabs.sc4j.scr.net.room.ScrGameRoom;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -73,9 +75,6 @@ final class LanMeleeSameFrameGameTest {
      */
     private static final int COMMANDS_PER_MOVE = 2;
     private static final int MOVES = 2;
-
-    private static final int STATE_LOBBY = 4;
-    private static final int STATE_GAME = 9;
 
     private static final class Client {
         private final @NotNull LiveGame live;
@@ -167,7 +166,7 @@ final class LanMeleeSameFrameGameTest {
         byte[] mapFile = Files.readAllBytes(mapPath);
         byte[] mapData = MpqArchive.open(mapPath).readFile("staredit\\scenario.chk");
         ChkFile scenario = ChkFile.parseTolerant(mapData);
-        LanGameOptions options = LanGameOptions.MELEE;
+        GameOptions options = GameOptions.MELEE;
         InMemoryLanScenario network = new InMemoryLanScenario(players);
         LanLobby.Setup setup = LanLobby.Setup.create(scenario, options,
                                                      "host",
@@ -198,7 +197,7 @@ final class LanMeleeSameFrameGameTest {
             LanLobby lobby = lobbies[index];
 
             Assertions.assertNotNull(lobby);
-            Assertions.assertEquals(STATE_LOBBY, lobby.getState(), "every client reached the lobby state");
+            Assertions.assertEquals(ScrGameRoom.State.LOBBY, lobby.getState(), "every client reached the lobby state");
 
             Path local = lobby.getMapFile();
 
@@ -247,7 +246,7 @@ final class LanMeleeSameFrameGameTest {
             for (LanLobby lobby : lan.lobbies) {
                 Assertions.assertNotNull(lobby);
 
-                if (lobby.getState() != STATE_GAME) {
+                if (lobby.getState() != ScrGameRoom.State.GAME) {
                     return false;
                 }
             }
@@ -261,7 +260,7 @@ final class LanMeleeSameFrameGameTest {
             LanLobby lobby = lobbies[index];
 
             Assertions.assertNotNull(lobby);
-            Assertions.assertEquals(STATE_GAME, lobby.getState());
+            Assertions.assertEquals(ScrGameRoom.State.GAME, lobby.getState());
             Assertions.assertEquals(lobbyEnd, network.sessions[index].getSelf().getChannel(ProviderPacket.TURN).getExpectedSequence(),
                                     "every lobby ends on the same turn");
         }

@@ -14,13 +14,13 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * The per-game state of a {@link ScrSimulationExtension}. A plugin reads and changes the game through the {@link Game} it was created for; its
- * methods run on the thread that runs the game, inside the routines that call them, in the same order on every peer and in every replay of the
- * game. A plugin keeps the simulation deterministic: it draws no numbers from the game's random generator and keeps its own
+ * methods other than {@link #close()} run on the thread that runs the game, inside the routines that call them, in the same order on every peer
+ * and in every replay of the game. A plugin keeps the simulation deterministic: it draws no numbers from the game's random generator and keeps its own
  * generator, seeded from the game's seed, for its own draws. Its state is not part of the game's state hash or saves; a plugin whose game must not
  * be saved says so ({@link #allowsSave()}).
  * <p>
  * A plugin with state between frames writes and reads it with the game snapshot by also being a {@link SnapshotContributor}; a plugin without
- * such state is one that writes nothing. Every other plugin, and a contributor whose state has no snapshot form in its game
+ * such state still implements {@link SnapshotContributor} and writes and reads nothing. Every other plugin, and a contributor whose state has no snapshot form in its game
  * ({@link SnapshotContributor#canSnapshot()}), makes the game unable to snapshot ({@link Game#canSnapshot()}): the game runs forward only, its
  * replays seek back by a restart and nothing restores it without the plugin's state. A plugin reads exactly what it wrote, into the plugin its
  * extension created for the game the snapshot is restored into. It reads within the SC:R game system's part of the snapshot
@@ -149,6 +149,9 @@ public interface ScrSimulationPlugin {
     /**
      * Called once when the owner of the game is done with it ({@link Game#closeSimulationPlugins()}): it replaced the game with another one,
      * dropped it or closed. The plugin releases what it holds; no other method is called afterwards.
+     * <p>
+     * Called outside the simulation, on the thread of the game's owner, after the game's last frame; not in the same order on every peer. The
+     * plugin changes no game state here.
      */
     default void close() {
     }

@@ -157,6 +157,11 @@ public final class ClassicButtonSets {
     private static final @NotNull Map<Integer, Long> FUNCTION_MAP = new HashMap<>();
 
     /**
+     * The multiplier that combines state values into a hash.
+     */
+    private static final int HASH_MULTIPLIER = 31;
+
+    /**
      * The table region: its 1.16 bytes, a write marks it modified.
      */
     private static final class Table implements ClassicRegion {

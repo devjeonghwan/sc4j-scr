@@ -3,8 +3,8 @@ package org.fogofwarlabs.sc4j.scr.net.lan;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.GameTemplate;
-import org.fogofwarlabs.sc4j.scr.net.discovery.LanGameInformation;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderSession;
+import org.fogofwarlabs.sc4j.scr.net.room.GameInformation;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -132,7 +132,7 @@ final class LanGameAdvertisementTest {
         Assertions.assertEquals(CREATED_GAME_RECORD.replace(CAPTURED_TURN_RATE_ENTRY, CHOSEN_TURN_RATE_ENTRY),
                                 HexFormat.of().formatHex(advertisement.toRecord().encode()));
 
-        LanGameInformation information = advertisement.getGameInformation();
+        GameInformation information = advertisement.getGameInformation();
 
         Assertions.assertNotNull(information);
         Assertions.assertEquals(CHOSEN_TURN_RATE, information.getNetworkTurnRate());
@@ -152,7 +152,7 @@ final class LanGameAdvertisementTest {
         // The computer slot counts as a player.
         Assertions.assertTrue(advertisement.update(session));
 
-        LanGameInformation computer = advertisement.getGameInformation();
+        GameInformation computer = advertisement.getGameInformation();
 
         Assertions.assertNotNull(computer);
         Assertions.assertEquals(MAXIMUM_PLAYERS, computer.getPlayersCurrent());
@@ -163,7 +163,7 @@ final class LanGameAdvertisementTest {
 
         Assertions.assertTrue(advertisement.update(session));
 
-        LanGameInformation closed = advertisement.getGameInformation();
+        GameInformation closed = advertisement.getGameInformation();
 
         Assertions.assertNotNull(closed);
         Assertions.assertEquals(1, closed.getPlayersCurrent());

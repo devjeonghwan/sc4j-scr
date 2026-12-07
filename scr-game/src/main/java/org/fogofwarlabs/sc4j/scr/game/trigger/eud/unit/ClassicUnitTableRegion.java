@@ -143,6 +143,11 @@ public final class ClassicUnitTableRegion implements ClassicRegion {
     private static final int RALLY_UNIT_SHADOW = 2;
     private static final int PYLON_TYPE = ScrUnitIds.PROTOSS_PYLON;
 
+    /**
+     * The multiplier that combines state values into a hash.
+     */
+    private static final int HASH_MULTIPLIER = 31;
+
 
     static {
         Arrays.fill(NATIVE_BYTE, -1);

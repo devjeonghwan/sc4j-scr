@@ -15,6 +15,7 @@ import org.fogofwarlabs.sc4j.scr.game.session.setup.LobbyResolution;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
+import org.fogofwarlabs.sc4j.scr.net.room.GameOptions;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -30,7 +31,7 @@ final class LanTopVsBottomStartTest {
     /**
      * The game options our host advertised (type {@code 0x0f}, four sides).
      */
-    private static final @NotNull LanGameOptions TOP_VS_BOTTOM_4 = LanGameOptions.parse(
+    private static final @NotNull GameOptions TOP_VS_BOTTOM_4 = GameOptions.parse(
             HexFormat.of().parseHex("0f00040004000000010101020200010100010000000000320000000000000000")
     );
     private static final @NotNull String MAP_NAME = "(8)The Hunters.scm";

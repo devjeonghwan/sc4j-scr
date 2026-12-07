@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.net.discovery;
 
+import org.fogofwarlabs.sc4j.scr.net.room.GameInformation;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -151,7 +152,7 @@ final class LanDiscoveryCaptureTest {
         Assertions.assertEquals(0, record.getRevision());
         Assertions.assertEquals(26, record.getAttributes().size());
 
-        LanGameInformation information = LanGameInformation.of(record);
+        GameInformation information = GameInformation.of(record);
 
         Assertions.assertNotNull(information);
         Assertions.assertEquals("B", information.getName());

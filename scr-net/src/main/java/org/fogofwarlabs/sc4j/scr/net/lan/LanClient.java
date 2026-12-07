@@ -12,13 +12,18 @@ import org.fogofwarlabs.sc4j.scr.game.save.SaveGameKind;
 import org.fogofwarlabs.sc4j.scr.game.save.ScrSaveFormat;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerSystem;
-import org.fogofwarlabs.sc4j.scr.net.discovery.LanDiscovery;
-import org.fogofwarlabs.sc4j.scr.net.discovery.LanGameInformation;
 import org.fogofwarlabs.sc4j.scr.net.discovery.LanPresenceInformation;
 import org.fogofwarlabs.sc4j.scr.net.extension.ScrNetworkExtensionUtils;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderPeer;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderSession;
 import org.fogofwarlabs.sc4j.scr.net.proxy.GameProxySocket;
+import org.fogofwarlabs.sc4j.scr.net.room.GameInformation;
+import org.fogofwarlabs.sc4j.scr.net.room.GameOptions;
+import org.fogofwarlabs.sc4j.scr.net.room.ListedGame;
+import org.fogofwarlabs.sc4j.scr.net.room.SavedGame;
+import org.fogofwarlabs.sc4j.scr.net.room.ScrGameRoom;
+import org.fogofwarlabs.sc4j.scr.net.room.ScrRoomClient;
+import org.fogofwarlabs.sc4j.scr.net.room.ScrRoomClients;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -27,7 +32,6 @@ import java.net.InetSocketAddress;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.SecureRandom;
-import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
@@ -221,7 +225,7 @@ public final class LanClient implements ScrRoomClient {
     private @Nullable LanLobby lobby;
     private @Nullable LanGameAdvertisement advertisement;
 
-    private LanDiscovery.@Nullable Game joinedGame;
+    private @Nullable ListedGame joinedGame;
     private boolean joinStarted;
 
     private @NotNull State state;
@@ -242,7 +246,7 @@ public final class LanClient implements ScrRoomClient {
     /**
      * The saved game the hosted or joined lobby loads, or {@code null} for a new game.
      */
-    private @Nullable LanSavedGame savedGame;
+    private @Nullable SavedGame savedGame;
     /**
      * The folder a joiner searches for the saved game an advertisement names ({@link #setSaveDirectory}).
      */
@@ -320,7 +324,7 @@ public final class LanClient implements ScrRoomClient {
      * @return the games on the client's network
      */
     @Override
-    public @NotNull List<LanDiscovery.Game> getGames() {
+    public @NotNull List<ListedGame> getGames() {
         return this.network.getGames();
     }
 
@@ -367,7 +371,7 @@ public final class LanClient implements ScrRoomClient {
      * @return the game flags of the hosted game, or of the joined game as its advertisement listed them
      */
     public int getGameFlags() {
-        LanGameInformation game = this.getGameInformation();
+        GameInformation game = this.getGameInformation();
 
         return game == null ? 0 : game.getFlags();
     }
@@ -393,8 +397,8 @@ public final class LanClient implements ScrRoomClient {
      */
     @Override
     public void setTurnRate(int turnRate) {
-        if (turnRate != DYNAMIC_TURN_RATE && Arrays.stream(TURN_RATES).noneMatch(rate -> rate == turnRate)) {
-            throw Exceptions.newIllegalArgumentException("The turn rate {0} is not one of {1}.", turnRate, Arrays.toString(TURN_RATES));
+        if (turnRate != DYNAMIC_TURN_RATE && !TURN_RATES.contains(turnRate)) {
+            throw Exceptions.newIllegalArgumentException("The turn rate {0} is not one of {1}.", turnRate, TURN_RATES);
         }
 
         this.turnRate = turnRate;
@@ -431,7 +435,7 @@ public final class LanClient implements ScrRoomClient {
      */
     @Override
     public synchronized int getLatencyBars(int player) {
-        LanGameInformation game = this.getGameInformation();
+        GameInformation game = this.getGameInformation();
 
         return getLatencyBars(this.session, player, game == null ? 0 : game.getNetworkTurnRate());
     }
@@ -440,7 +444,7 @@ public final class LanClient implements ScrRoomClient {
      * @return the hosted game's advertisement, or for a joiner the listed game's, or {@code null}
      */
     @Override
-    public @Nullable LanGameInformation getGameInformation() {
+    public @Nullable GameInformation getGameInformation() {
         LanGameAdvertisement hosted = this.advertisement;
 
         if (hosted != null) {
@@ -458,7 +462,7 @@ public final class LanClient implements ScrRoomClient {
         ProviderSession current = this.session;
         byte[] data = current == null ? new byte[0] : current.getGameData();
 
-        return data.length >= LanGameOptions.SIZE && LanGameOptions.parse(data).isUseMapSettings();
+        return data.length >= GameOptions.SIZE && GameOptions.parse(data).isUseMapSettings();
     }
 
     /**
@@ -487,7 +491,7 @@ public final class LanClient implements ScrRoomClient {
             return this.mapPath;
         }
 
-        LanSavedGame saved = this.savedGame;
+        SavedGame saved = this.savedGame;
 
         if (saved != null) {
             return saved.getSetup().getMapPath();
@@ -520,7 +524,7 @@ public final class LanClient implements ScrRoomClient {
      * @return the saved game the hosted or joined lobby loads, or {@code null} for a new game
      */
     @Override
-    public @Nullable LanSavedGame getSavedGame() {
+    public @Nullable SavedGame getSavedGame() {
         return this.savedGame;
     }
 
@@ -537,7 +541,7 @@ public final class LanClient implements ScrRoomClient {
      */
     @Override
     public int getSpeed() {
-        LanGameInformation game = this.getGameInformation();
+        GameInformation game = this.getGameInformation();
 
         return game == null ? GameSpeed.FASTEST : game.getGameSpeed();
     }
@@ -553,7 +557,7 @@ public final class LanClient implements ScrRoomClient {
      * @throws IOException if the game port cannot be opened
      */
     @Override
-    public void host(@NotNull String gameName, @NotNull HostedMap map, @NotNull LanGameOptions options, int speed) throws IOException {
+    public void host(@NotNull String gameName, @NotNull HostedMap map, @NotNull GameOptions options, int speed) throws IOException {
         this.host(gameName, map, options, speed, GameProxySocket.GAME_PORT);
     }
 
@@ -568,7 +572,7 @@ public final class LanClient implements ScrRoomClient {
      * @throws IOException if the game port cannot be opened
      */
     @Override
-    public void host(@NotNull String gameName, @NotNull HostedMap map, @NotNull LanGameOptions options, int speed, int port) throws IOException {
+    public void host(@NotNull String gameName, @NotNull HostedMap map, @NotNull GameOptions options, int speed, int port) throws IOException {
         this.leave();
 
         LanLobby.Setup setup = LanLobby.Setup.create(map.getScenario(), options,
@@ -654,11 +658,11 @@ public final class LanClient implements ScrRoomClient {
      * @throws IOException if the game port cannot be opened
      */
     @Override
-    public void hostSaved(@NotNull String gameName, @NotNull LanSavedGame saved, int port) throws IOException {
+    public void hostSaved(@NotNull String gameName, @NotNull SavedGame saved, int port) throws IOException {
         this.leave();
 
         MeleeGameSetup setup = saved.getSetup();
-        LanGameOptions options = saved.getOptions();
+        GameOptions options = saved.getOptions();
         Path savedMap = setup.getMapPath();
         HostedMap map = savedMap != null && Files.isRegularFile(savedMap) ? HostedMap.read(savedMap, setup.getMap(), setup.getScenarioName()) : null;
         String mapFileName = savedMap == null ? "" : getFileName(savedMap);
@@ -666,7 +670,7 @@ public final class LanClient implements ScrRoomClient {
         long mapCrc = map == null ? 0 : map.getCrc();
         String mapMd5 = map == null ? "" : map.getMd5();
         int saveGameId = saved.getInformation().getSaveGameId();
-        LanLobby.Setup lobbySetup = saved.createLobbySetup(this.playerName, mapFileName, (int) mapFileSize, (int) mapCrc);
+        LanLobby.Setup lobbySetup = LanLobby.Setup.createSaved(saved, this.playerName, mapFileName, (int) mapFileSize, (int) mapCrc);
         GameProxySocket opened = this.network.openGameSocket(port);
         ProviderSession created = this.createSession(opened);
 
@@ -723,7 +727,7 @@ public final class LanClient implements ScrRoomClient {
      * @throws IOException if the game port cannot be opened
      */
     @Override
-    public void join(LanDiscovery.@NotNull Game game) throws IOException {
+    public void join(@NotNull ListedGame game) throws IOException {
         this.join(game, GameProxySocket.GAME_PORT);
     }
 
@@ -735,7 +739,7 @@ public final class LanClient implements ScrRoomClient {
      * @throws IOException if the port cannot be opened
      */
     @Override
-    public void join(LanDiscovery.@NotNull Game game, int port) throws IOException {
+    public void join(@NotNull ListedGame game, int port) throws IOException {
         this.leave();
 
         GameProxySocket opened = this.network.openGameSocket(port);
@@ -744,7 +748,7 @@ public final class LanClient implements ScrRoomClient {
         // The join request goes out once the network reached the host: at once on the local network.
         this.network.connect(game);
 
-        LanDiscovery.Game connected = this.network.getConnectedGame();
+        ListedGame connected = this.network.getConnectedGame();
 
         if (connected != null) {
             created.beginJoin(connected.getAddress(), this.playerName, "", "");
@@ -775,7 +779,7 @@ public final class LanClient implements ScrRoomClient {
         }
 
         if (this.state == State.JOINING && !this.joinStarted) {
-            LanDiscovery.Game connected = this.network.getConnectedGame();
+            ListedGame connected = this.network.getConnectedGame();
             ProviderSession.JoinState failure = this.network.getConnectionFailure();
 
             if (connected != null) {
@@ -798,13 +802,13 @@ public final class LanClient implements ScrRoomClient {
 
             if (joinState == ProviderSession.JoinState.JOINED) {
                 // A saved game requires a local file with the advertised id.
-                LanGameInformation listed = this.getGameInformation();
-                LanSavedGame saved = null;
+                GameInformation listed = this.getGameInformation();
+                SavedGame saved = null;
 
                 if (listed != null && listed.getSaveGameId() != 0) {
                     Path directory = this.saveDirectory;
 
-                    saved = directory == null ? null : LanSavedGame.find(directory, this.saveFormat, (int) listed.getSaveGameId());
+                    saved = directory == null ? null : SavedGame.find(directory, this.saveFormat, (int) listed.getSaveGameId());
 
                     if (saved == null) {
                         LOGGER.warning("LAN JOIN: no saved game of save id 0x" + Long.toHexString(listed.getSaveGameId()) + " in " + directory);
@@ -828,7 +832,7 @@ public final class LanClient implements ScrRoomClient {
                 this.lobby.setMapDownloader(ScrNetworkExtensionUtils.createMapDownloader(this, this.lobby));
                 this.lobby.setComputersInHumanSlotsAllowed(ScrNetworkExtensionUtils.allowsComputersInHumanSlots());
 
-                LanGameInformation joined = this.getGameInformation();
+                GameInformation joined = this.getGameInformation();
 
                 this.lobby.setTurnRate(joined == null ? 0 : joined.getNetworkTurnRate());
 
@@ -849,20 +853,20 @@ public final class LanClient implements ScrRoomClient {
 
         LanLobby currentLobby = this.lobby;
 
-        if (currentLobby != null && currentLobby.getState() != ScrGameRoom.STATE_GAME) {
+        if (currentLobby != null && currentLobby.getState() != ScrGameRoom.State.GAME) {
             currentLobby.update();
             this.advertise();
 
             // Starting the game withdraws its advertisement and clears the lobby presence.
             LanGameAdvertisement hosted = this.advertisement;
-            LanGameInformation game = hosted == null ? null : hosted.getGameInformation();
+            GameInformation game = hosted == null ? null : hosted.getGameInformation();
 
-            if (currentLobby.getState() == ScrGameRoom.STATE_GAME && game != null) {
+            if (currentLobby.getState() == ScrGameRoom.State.GAME && game != null) {
                 this.network.withdraw(game.getName());
                 this.network.setPresence(LanPresenceInformation.create(this.playerName, null, this.guid).toRecord(PRESENCE_REVISION_WITHDRAWN));
             }
 
-            if (currentLobby.getState() == ScrGameRoom.STATE_GAME) {
+            if (currentLobby.getState() == ScrGameRoom.State.GAME) {
                 this.network.onGameStarted();
             }
         }
@@ -1101,7 +1105,7 @@ public final class LanClient implements ScrRoomClient {
     private void dropDeparted(@NotNull ProviderSession current, @NotNull InetSocketAddress address) {
         LanLobby currentLobby = this.lobby;
 
-        if (currentLobby == null || currentLobby.getState() == ScrGameRoom.STATE_GAME) {
+        if (currentLobby == null || currentLobby.getState() == ScrGameRoom.State.GAME) {
             return;
         }
 
@@ -1155,7 +1159,7 @@ public final class LanClient implements ScrRoomClient {
         }
 
         LanGameAdvertisement hosted = this.advertisement;
-        LanGameInformation game = hosted == null ? null : hosted.getGameInformation();
+        GameInformation game = hosted == null ? null : hosted.getGameInformation();
 
         if (game != null) {
             this.network.withdraw(game.getName());
@@ -1179,50 +1183,9 @@ public final class LanClient implements ScrRoomClient {
 
 
     /**
-     * Closes this resource, relinquishing any underlying resources.
-     * This method is invoked automatically on objects managed by the
-     * {@code try}-with-resources statement.
+     * Closes the client: leaves the room or game, withdraws the hosted game, stops the network thread and closes the network the client owns
+     * ({@link ScrRoomClients#open}).
      *
-     * @apiNote While this interface method is declared to throw {@code
-     *         Exception}, implementers are <em>strongly</em> encouraged to
-     *         declare concrete implementations of the {@code close} method to
-     *         throw more specific exceptions, or to throw no exception at all
-     *         if the close operation cannot fail.
-     *
-     *         <p>
-     *         Cases where the close operation may fail require careful
-     *         attention by implementers. It is strongly advised to relinquish
-     *         the underlying resources and to internally <em>mark</em> the
-     *         resource as closed, prior to throwing the exception. The {@code
-     *         close} method is unlikely to be invoked more than once and so
-     *         this ensures that the resources are released in a timely manner.
-     *         Furthermore it reduces problems that could arise when the resource
-     *         wraps, or is wrapped, by another resource.
-     *
-     *         <p>
-     *         <em>Implementers of this interface are also strongly advised
-     *         to not have the {@code close} method throw {@link
-     *         InterruptedException}.</em>
-     *         <p>
-     *         This exception interacts with a thread's interrupted status,
-     *         and runtime misbehavior is likely to occur if an {@code
-     *         InterruptedException} is {@linkplain Throwable#addSuppressed
-     *         suppressed}.
-     *         <p>
-     *         More generally, if it would cause problems for an
-     *         exception to be suppressed, the {@code AutoCloseable.close}
-     *         method should not throw it.
-     *
-     *         <p>
-     *         Note that unlike the {@link java.io.Closeable#close close}
-     *         method of {@link java.io.Closeable}, this {@code close} method
-     *         is <em>not</em> required to be idempotent.  In other words,
-     *         calling this {@code close} method more than once may have some
-     *         visible side effect, unlike {@code Closeable.close} which is
-     *         required to have no effect if called more than once.
-     *         <p>
-     *         However, implementers of this interface are strongly encouraged
-     *         to make their {@code close} methods idempotent.
      * @implSpec Leaves the game and closes the network; a failed leave is logged.
      */
     @Override

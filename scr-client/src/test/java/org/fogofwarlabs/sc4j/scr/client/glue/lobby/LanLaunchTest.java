@@ -9,11 +9,13 @@ import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
 import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
-import org.fogofwarlabs.sc4j.scr.net.discovery.LanDiscovery;
 import org.fogofwarlabs.sc4j.scr.net.discovery.LanRecord;
 import org.fogofwarlabs.sc4j.scr.net.lan.*;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderSession;
 import org.fogofwarlabs.sc4j.scr.net.proxy.GameProxySocket;
+import org.fogofwarlabs.sc4j.scr.net.room.GameOptions;
+import org.fogofwarlabs.sc4j.scr.net.room.ListedGame;
+import org.fogofwarlabs.sc4j.scr.net.room.ScrGameRoom;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -62,12 +64,12 @@ final class LanLaunchTest {
      */
     private static final class NoGamePortNetwork implements NetworkProvider {
         @Override
-        public @NotNull List<LanDiscovery.Game> getGames() {
+        public @NotNull List<ListedGame> getGames() {
             return List.of();
         }
 
         @Override
-        public LanDiscovery.@Nullable Game getConnectedGame() {
+        public @Nullable ListedGame getConnectedGame() {
             return null;
         }
 
@@ -104,7 +106,7 @@ final class LanLaunchTest {
         }
 
         @Override
-        public void connect(LanDiscovery.@NotNull Game game) {
+        public void connect(@NotNull ListedGame game) {
         }
 
         @Override
@@ -175,7 +177,7 @@ final class LanLaunchTest {
             session.update();
             lobby.update();
 
-            prepared = lobby.getState() == ScrGameRoom.STATE_LOBBY && launch.prepare(lobby, lobby.getPlayerSlot(session.getLocalId()));
+            prepared = lobby.getState() == ScrGameRoom.State.LOBBY && launch.prepare(lobby, lobby.getPlayerSlot(session.getLocalId()));
         }
 
         Assertions.assertTrue(prepared, "the lobby holds the setup of the launch");
@@ -215,8 +217,8 @@ final class LanLaunchTest {
         LanLaunch melee = new LanLaunch(Path.of("melee.scm"), false, ScrRaceIds.TERRAN, new int[0], GameSpeed.FASTEST);
         LanLaunch ums = new LanLaunch(Path.of("ums.scx"), true, ScrRaceIds.TERRAN, new int[0], GameSpeed.FASTEST);
 
-        Assertions.assertSame(LanGameOptions.MELEE, melee.getOptions());
-        Assertions.assertSame(LanGameOptions.USE_MAP_SETTINGS, ums.getOptions());
+        Assertions.assertSame(GameOptions.MELEE, melee.getOptions());
+        Assertions.assertSame(GameOptions.USE_MAP_SETTINGS, ums.getOptions());
         Assertions.assertNotEquals(GameProxySocket.GAME_PORT, LanLaunch.PORT);
     }
 }

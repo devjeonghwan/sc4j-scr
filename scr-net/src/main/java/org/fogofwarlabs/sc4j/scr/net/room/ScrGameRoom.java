@@ -1,70 +1,135 @@
-package org.fogofwarlabs.sc4j.scr.net.lan;
+package org.fogofwarlabs.sc4j.scr.net.room;
 
 import org.fogofwarlabs.sc4j.scr.game.save.SaveGameInformation;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
+import org.fogofwarlabs.sc4j.scr.net.lan.LobbyTable;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
  * The game room the lobby screens show and drive: the twelve slot records of a {@link LobbyTable}, the room state, the slot requests of the
  * local player and the host's slot actions, the chat and the player notices.
+ * <p>
+ * The lobby screens call it on their thread. Once the room client ran its network thread ({@link ScrRoomClient#startNetworkThread()}), a caller
+ * holds the room client's monitor.
  */
 public interface ScrGameRoom {
-    /**
-     * Room state of a joiner from the game creation until it sent its joined-game command: slot records are ignored.
-     */
-    int STATE_JOINING = 2;
-    /**
-     * Room state: a joiner sent its joined-game command and waits for its first slot record.
-     */
-    int STATE_JOINED = 3;
-    /**
-     * Room state: the lobby.
-     */
-    int STATE_LOBBY = 4;
-    /**
-     * Room state: the start countdown runs.
-     */
-    int STATE_COUNTDOWN = 5;
-    /**
-     * Room state: the host queued the saved data {@code 0x48}.
-     */
-    int STATE_SAVED_DATA_QUEUED = 7;
-    /**
-     * Room state: waiting for the saved data {@code 0x48}; no more lobby commands are sent.
-     */
-    int STATE_WAITING_FOR_SAVED_DATA = 8;
-    /**
-     * Room state: the game starts.
-     */
-    int STATE_GAME = 9;
-
-    /**
-     * No refusal ({@link #getRefusal()}); code {@code 0} is a boot.
-     */
-    int NO_REFUSAL = -1;
-    /**
-     * The lobby error {@code 4} ({@code chatUNJOINABLE}): a start command outside the lobby state, and the host's refusal of a
-     * joined-game command it executes outside the lobby state.
-     */
-    int UNJOINABLE_ERROR = 4;
-    /**
-     * The refusal of a joiner without a free slot ({@code chatSLOTCLOSED}).
-     */
-    int REFUSAL_NO_SLOT = 2;
-    /**
-     * The refusal of a joiner whose saved game is not the host's ({@code chatINVALIDSAVE}).
-     */
-    int REFUSAL_INVALID_SAVE = 5;
-    /**
-     * The lobby error of a failed map transfer ({@code chatFDERROR}).
-     */
-    int REFUSAL_FILE_ERROR = 6;
-
     /**
      * The longest chat text with its NUL.
      */
     int CHAT_LIMIT = 0x78;
+
+    /**
+     * The state of the room at this machine, in the order the room passes through them.
+     */
+    enum State {
+        /**
+         * A joiner from the game creation until it sent its joined-game command: slot records are ignored.
+         */
+        JOINING,
+        /**
+         * A joiner sent its joined-game command and waits for its first slot record.
+         */
+        JOINED,
+        /**
+         * The lobby.
+         */
+        LOBBY,
+        /**
+         * The start countdown runs.
+         */
+        COUNTDOWN,
+        /**
+         * The host queued the saved data {@code 0x48}.
+         */
+        SAVED_DATA_QUEUED,
+        /**
+         * Waiting for the saved data {@code 0x48}; no more lobby commands are sent.
+         */
+        WAITING_FOR_SAVED_DATA,
+        /**
+         * The game starts.
+         */
+        GAME
+    }
+
+    /**
+     * An entry of the lobby error table, which ends the room for this client: a refusal or boot the host sent in message {@code 0x4e}, or an
+     * error of this client.
+     */
+    enum LobbyError {
+        /**
+         * The host booted the player ({@code chatBOOTED}).
+         */
+        BOOTED(0),
+        /**
+         * The host banned the player ({@code chatBANNED}).
+         */
+        BANNED(1),
+        /**
+         * The host has no free slot for a joiner ({@code chatSLOTCLOSED}).
+         */
+        SLOT_CLOSED(2),
+        /**
+         * The host left ({@code chatHOSTLEFT}).
+         */
+        HOST_LEFT(3),
+        /**
+         * A start command outside the lobby state, and the host's refusal of a joined-game command it executes outside the lobby state
+         * ({@code chatUNJOINABLE}).
+         */
+        UNJOINABLE(4),
+        /**
+         * The joiner's saved game is not the host's ({@code chatINVALIDSAVE}).
+         */
+        INVALID_SAVE(5),
+        /**
+         * The map transfer failed ({@code chatFDERROR}).
+         */
+        FILE_ERROR(6),
+        /**
+         * The joiner runs another lobby protocol version ({@code chatVERSIONMISMATCH}).
+         */
+        VERSION_MISMATCH(7),
+        /**
+         * The joiner's start location is invalid ({@code chatINVALIDSPAWN}).
+         */
+        INVALID_SPAWN(8),
+        /**
+         * The joiner's map is invalid ({@code chatINVALIDMAP}).
+         */
+        INVALID_MAP(9);
+
+        /**
+         * Returns the entry of a code of message {@code 0x4e}. A code outside the table is {@link #BOOTED}, which the lobby screens show for it.
+         *
+         * @param code the code, an unsigned byte
+         * @return the entry
+         */
+        public static @NotNull LobbyError fromCode(int code) {
+            for (LobbyError error : values()) {
+                if (error.code == code) {
+                    return error;
+                }
+            }
+
+            return BOOTED;
+        }
+
+
+        private final int code;
+
+        LobbyError(int code) {
+            this.code = code;
+        }
+
+        /**
+         * @return the code of the entry in message {@code 0x4e}
+         */
+        public int getCode() {
+            return this.code;
+        }
+    }
 
     /**
      * A room chat line.
@@ -104,36 +169,42 @@ public interface ScrGameRoom {
      */
     final class Notice {
         /**
-         * Another player joined.
+         * What happened to the player.
          */
-        public static final int JOINED = 0;
-        /**
-         * A player left.
-         */
-        public static final int LEFT = 1;
-        /**
-         * A player was dropped.
-         */
-        public static final int DROPPED = 2;
+        public enum Kind {
+            /**
+             * Another player joined.
+             */
+            JOINED,
+            /**
+             * A player left.
+             */
+            LEFT,
+            /**
+             * A player was dropped.
+             */
+            DROPPED
+        }
 
-        private final int kind;
+
+        private final @NotNull Kind kind;
         private final @NotNull String name;
 
         /**
          * Creates a {@link Notice} instance.
          *
-         * @param kind {@link #JOINED}, {@link #LEFT} or {@link #DROPPED}
+         * @param kind what happened to the player
          * @param name the player's name
          */
-        public Notice(int kind, @NotNull String name) {
+        public Notice(@NotNull Kind kind, @NotNull String name) {
             this.kind = kind;
             this.name = name;
         }
 
         /**
-         * @return {@link #JOINED}, {@link #LEFT} or {@link #DROPPED}
+         * @return what happened to the player
          */
-        public int getKind() {
+        public @NotNull Kind getKind() {
             return this.kind;
         }
 
@@ -170,9 +241,9 @@ public interface ScrGameRoom {
     boolean isLocalPlayer(int playerId);
 
     /**
-     * @return the room state: {@link #STATE_JOINING} through {@link #STATE_GAME}
+     * @return the room state
      */
-    int getState();
+    @NotNull State getState();
 
     /**
      * @return {@code true} if the room timed out, {@code false} otherwise
@@ -190,17 +261,14 @@ public interface ScrGameRoom {
     boolean hasHostLeft();
 
     /**
-     * Returns the host's refusal code (the lobby error table: {@code 0} booted, {@code 1} banned, {@code 2} slot closed / full, {@code 4}
-     * unjoinable, {@code 7} version mismatch, ...).
-     *
-     * @return the refusal code, {@link #NO_REFUSAL} while none arrived
+     * @return the lobby error that ended the room for this client, or {@code null} while none occurred
      */
-    int getRefusal();
+    @Nullable LobbyError getLobbyError();
 
     /**
      * @return the game options of the room
      */
-    @NotNull LanGameOptions getOptions();
+    @NotNull GameOptions getOptions();
 
     /**
      * @return the saved game this client brings to the room, or {@code null} for a new game

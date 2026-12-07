@@ -30,6 +30,11 @@ public final class ClassicPlayerInfoRegion implements ClassicRegion {
      */
     private static final int RECORD_SIZE = ReplayHeaderBuilder.PLAYER_RECORD_SIZE;
 
+    /**
+     * The multiplier that combines state values into a hash.
+     */
+    private static final int HASH_MULTIPLIER = 31;
+
 
     private final @NotNull Player @NotNull [] players;
     private final byte @NotNull [] names;

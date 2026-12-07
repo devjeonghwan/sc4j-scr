@@ -3,6 +3,8 @@ package org.fogofwarlabs.sc4j.scr.net.discovery;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.scr.core.AsciiCaseUtils;
 import org.fogofwarlabs.sc4j.scr.net.proxy.GameProxySocket;
+import org.fogofwarlabs.sc4j.scr.net.room.GameInformation;
+import org.fogofwarlabs.sc4j.scr.net.room.ListedGame;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -69,49 +71,6 @@ public final class LanDiscovery implements AutoCloseable {
      * The factor the browse query interval grows by after each query.
      */
     private static final int QUERY_INTERVAL_GROWTH = 2;
-
-    /**
-     * A game found on the LAN, or on another network of the client ({@code lan.NetworkProvider}).
-     */
-    public static final class Game {
-        private final @NotNull LanGameInformation information;
-        private final @NotNull InetSocketAddress address;
-        private final long revision;
-
-        /**
-         * Creates a {@link Game} instance.
-         *
-         * @param information the game's attributes
-         * @param address     the host's game socket address
-         * @param revision    the revision of the game's record
-         */
-        public Game(@NotNull LanGameInformation information, @NotNull InetSocketAddress address, long revision) {
-            this.information = information;
-            this.address     = address;
-            this.revision    = revision;
-        }
-
-        /**
-         * @return the game's attributes
-         */
-        public @NotNull LanGameInformation getInformation() {
-            return this.information;
-        }
-
-        /**
-         * @return the host's game protocol address
-         */
-        public @NotNull InetSocketAddress getAddress() {
-            return this.address;
-        }
-
-        /**
-         * @return the record revision
-         */
-        public long getRevision() {
-            return this.revision;
-        }
-    }
 
     /**
      * A cached record of another responder.
@@ -299,9 +258,9 @@ public final class LanDiscovery implements AutoCloseable {
      *
      * @return the games, ordered by name
      */
-    public synchronized @NotNull List<Game> getGames() {
+    public synchronized @NotNull List<ListedGame> getGames() {
         long now = System.currentTimeMillis();
-        List<Game> games = new ArrayList<>();
+        List<ListedGame> games = new ArrayList<>();
 
         this.cache.values().removeIf(cached -> cached.expiresAt <= now);
 
@@ -332,16 +291,16 @@ public final class LanDiscovery implements AutoCloseable {
                 continue;
             }
 
-            LanGameInformation information = LanGameInformation.of(lanRecord);
+            GameInformation information = GameInformation.of(lanRecord);
 
             if (information == null) {
                 continue;
             }
 
-            games.add(new Game(information, this.resolveGameAddress(instance, data.source), lanRecord.getRevision()));
+            games.add(new ListedGame(information, this.resolveGameAddress(instance, data.source), lanRecord.getRevision()));
         }
 
-        games.sort((first, second) -> first.information.getName().compareToIgnoreCase(second.information.getName()));
+        games.sort((first, second) -> first.getInformation().getName().compareToIgnoreCase(second.getInformation().getName()));
 
         return games;
     }
@@ -430,7 +389,7 @@ public final class LanDiscovery implements AutoCloseable {
     /**
      * Sets the hosted game's instance, publishing it or updating its record.
      *
-     * @param record the game record ({@link LanGameInformation#toRecord})
+     * @param record the game record ({@link GameInformation#toRecord})
      */
     public void setGame(@NotNull LanRecord record) {
         this.setGame(record, GameProxySocket.GAME_PORT);
@@ -439,7 +398,7 @@ public final class LanDiscovery implements AutoCloseable {
     /**
      * Sets the hosted game's instance with another game port in its SRV record, publishing it or updating its record.
      *
-     * @param record the game record ({@link LanGameInformation#toRecord})
+     * @param record the game record ({@link GameInformation#toRecord})
      * @param port   the game port
      */
     public void setGame(@NotNull LanRecord record, int port) {

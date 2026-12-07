@@ -3,10 +3,10 @@ package org.fogofwarlabs.sc4j.scr.client.glue.lobby;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
-import org.fogofwarlabs.sc4j.scr.net.lan.LanGameOptions;
 import org.fogofwarlabs.sc4j.scr.net.lan.LobbyTable;
-import org.fogofwarlabs.sc4j.scr.net.lan.ScrGameRoom;
-import org.fogofwarlabs.sc4j.scr.net.lan.ScrRoomClient;
+import org.fogofwarlabs.sc4j.scr.net.room.GameOptions;
+import org.fogofwarlabs.sc4j.scr.net.room.ScrGameRoom;
+import org.fogofwarlabs.sc4j.scr.net.room.ScrRoomClient;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -51,10 +51,10 @@ public final class LanLaunch {
     }
 
     /**
-     * @return the game type of the hosted game: {@link LanGameOptions#USE_MAP_SETTINGS} or {@link LanGameOptions#MELEE}
+     * @return the game type of the hosted game: {@link GameOptions#USE_MAP_SETTINGS} or {@link GameOptions#MELEE}
      */
-    @NotNull LanGameOptions getOptions() {
-        return this.usingMapSettings ? LanGameOptions.USE_MAP_SETTINGS : LanGameOptions.MELEE;
+    @NotNull GameOptions getOptions() {
+        return this.usingMapSettings ? GameOptions.USE_MAP_SETTINGS : GameOptions.MELEE;
     }
 
 

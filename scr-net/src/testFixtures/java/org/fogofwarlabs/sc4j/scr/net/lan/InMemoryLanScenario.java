@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.scr.game.save.SaveGameInformation;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderPacket;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderSession;
 import org.fogofwarlabs.sc4j.scr.net.proxy.GameProxySocket;
+import org.fogofwarlabs.sc4j.scr.net.room.ScrGameRoom;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -190,7 +191,7 @@ final class InMemoryLanScenario {
         for (int index = 0; index < this.lobbies.length; index++) {
             LanLobby lobby = this.lobbies[index];
 
-            if (lobby != null && !this.silent[index] && lobby.getState() != ScrGameRoom.STATE_GAME) {
+            if (lobby != null && !this.silent[index] && lobby.getState() != ScrGameRoom.State.GAME) {
                 lobby.update();
             }
         }

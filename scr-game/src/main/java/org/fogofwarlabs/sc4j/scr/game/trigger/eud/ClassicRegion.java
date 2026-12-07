@@ -31,11 +31,6 @@ public interface ClassicRegion extends SnapshotContributor {
     int DWORD_OFFSET_MASK = Integer.BYTES - 1;
 
     /**
-     * The multiplier that combines the values of a region's own state into a hash ({@link #computeStateHash}).
-     */
-    int HASH_MULTIPLIER = 31;
-
-    /**
      * @return the classic base address
      */
     int getBase();

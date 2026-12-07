@@ -143,8 +143,8 @@ import org.fogofwarlabs.sc4j.scr.game.unit.UnitQueries;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitRacesUtils;
 import org.fogofwarlabs.sc4j.scr.net.lan.LanClient;
 import org.fogofwarlabs.sc4j.scr.net.lan.LanLobby;
-import org.fogofwarlabs.sc4j.scr.net.lan.LanSavedGame;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderSession;
+import org.fogofwarlabs.sc4j.scr.net.room.SavedGame;
 import org.fogofwarlabs.sc4j.scr.render.ClassicSceneRenderer;
 import org.fogofwarlabs.sc4j.scr.render.OverlayPass;
 import org.fogofwarlabs.sc4j.scr.render.SceneRenderer;
@@ -684,7 +684,7 @@ public final class Main {
             throw Exceptions.newIOException("The LAN game has no lobby or map.");
         }
 
-        LanSavedGame saved = lanClient.getSavedGame();
+        SavedGame saved = lanClient.getSavedGame();
 
         if (saved != null) {
             ClientSession started = ClientSession.startNetworkSavedGame(gameDirectory, clientContext.getInstallation(),

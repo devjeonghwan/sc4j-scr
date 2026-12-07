@@ -9,14 +9,14 @@ import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrControl;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.GluText;
 import org.fogofwarlabs.sc4j.scr.game.save.SaveGameKind;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.GameTemplate;
-import org.fogofwarlabs.sc4j.scr.net.discovery.LanDiscovery;
-import org.fogofwarlabs.sc4j.scr.net.discovery.LanGameInformation;
 import org.fogofwarlabs.sc4j.scr.net.lan.LocalNetworkProvider;
-import org.fogofwarlabs.sc4j.scr.net.lan.ScrGameRoom;
-import org.fogofwarlabs.sc4j.scr.net.lan.ScrRoomClient;
-import org.fogofwarlabs.sc4j.scr.net.lan.ScrRoomClients;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderSession;
 import org.fogofwarlabs.sc4j.scr.net.proxy.GameProxySocket;
+import org.fogofwarlabs.sc4j.scr.net.room.GameInformation;
+import org.fogofwarlabs.sc4j.scr.net.room.ListedGame;
+import org.fogofwarlabs.sc4j.scr.net.room.ScrGameRoom;
+import org.fogofwarlabs.sc4j.scr.net.room.ScrRoomClient;
+import org.fogofwarlabs.sc4j.scr.net.room.ScrRoomClients;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -113,7 +113,7 @@ public final class GameListScreen extends GlueScreen {
 
     /**
      * Returns whether a joining client's lobby can be shown: the lobby screen lays its slot rows out for the lobby's groups, so it opens once
-     * the first slot record arrived ({@link ScrGameRoom#STATE_LOBBY}).
+     * the first slot record arrived ({@link ScrGameRoom.State#LOBBY}).
      *
      * @param client the joining client
      * @return {@code true} if the client is in a lobby whose first slot record arrived, {@code false} otherwise
@@ -121,7 +121,7 @@ public final class GameListScreen extends GlueScreen {
     static boolean isLobbyReady(@NotNull ScrRoomClient client) {
         ScrGameRoom lobby = client.getRoom();
 
-        return client.getState() == ScrRoomClient.State.LOBBY && lobby != null && lobby.getState() >= ScrGameRoom.STATE_LOBBY;
+        return client.getState() == ScrRoomClient.State.LOBBY && lobby != null && lobby.getState().compareTo(ScrGameRoom.State.LOBBY) >= 0;
     }
 
     /**
@@ -149,7 +149,7 @@ public final class GameListScreen extends GlueScreen {
     }
 
     private @NotNull List<GameTemplates.Template> templates;
-    private @NotNull List<LanDiscovery.Game> games;
+    private @NotNull List<ListedGame> games;
 
     private @Nullable ListBox list;
     private long lastRefresh;
@@ -193,7 +193,7 @@ public final class GameListScreen extends GlueScreen {
         this.valueControls = null;
     }
 
-    private LanDiscovery.@Nullable Game getSelectedGame() {
+    private @Nullable ListedGame getSelectedGame() {
         ListBox rows = this.list;
 
         if (rows == null) {
@@ -306,13 +306,13 @@ public final class GameListScreen extends GlueScreen {
             return;
         }
 
-        LanDiscovery.Game selected = this.getSelectedGame();
-        List<LanDiscovery.Game> listed = new ArrayList<>(client.getGames());
+        ListedGame selected = this.getSelectedGame();
+        List<ListedGame> listed = new ArrayList<>(client.getGames());
         List<String> texts = new ArrayList<>();
         int selection = ListBox.NO_SELECTION;
 
-        for (LanDiscovery.Game game : listed) {
-            LanGameInformation information = game.getInformation();
+        for (ListedGame game : listed) {
+            GameInformation information = game.getInformation();
             String row = information.getName() + RIGHT_ALIGN + information.getPlayersCurrent() + "/" +
                          (information.getPlayersMaximum() - information.getClosedSlots());
 
@@ -352,7 +352,7 @@ public final class GameListScreen extends GlueScreen {
         }
     }
 
-    private void showGame(LanDiscovery.@Nullable Game game) {
+    private void showGame(@Nullable ListedGame game) {
         GlueContext glueContext = this.getContext();
 
         requireBound(this.okButton).setEnabled(game != null && !this.joining);
@@ -367,7 +367,7 @@ public final class GameListScreen extends GlueScreen {
             return;
         }
 
-        LanGameInformation information = game.getInformation();
+        GameInformation information = game.getInformation();
 
         requireBound(this.nameValue).setReplacedText(information.getName());
         requireBound(this.typeValue).setReplacedText(GameTemplates.getTypeName(glueContext.getGluText(), information.getGameType()));
@@ -403,7 +403,7 @@ public final class GameListScreen extends GlueScreen {
         switch (control) {
             case OK -> {
                 ScrRoomClient client = glueContext.getRoomClient();
-                LanDiscovery.Game game = this.getSelectedGame();
+                ListedGame game = this.getSelectedGame();
 
                 if (client == null || game == null || this.joining) {
                     return;

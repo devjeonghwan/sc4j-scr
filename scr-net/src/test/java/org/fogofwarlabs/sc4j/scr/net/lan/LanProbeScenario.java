@@ -9,11 +9,14 @@ import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.GameTemplate;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
 import org.fogofwarlabs.sc4j.scr.net.discovery.LanDiscovery;
-import org.fogofwarlabs.sc4j.scr.net.discovery.LanGameInformation;
 import org.fogofwarlabs.sc4j.scr.net.discovery.LanPresenceInformation;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderPacket;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderSession;
 import org.fogofwarlabs.sc4j.scr.net.proxy.GameProxySocket;
+import org.fogofwarlabs.sc4j.scr.net.room.GameInformation;
+import org.fogofwarlabs.sc4j.scr.net.room.GameOptions;
+import org.fogofwarlabs.sc4j.scr.net.room.ListedGame;
+import org.fogofwarlabs.sc4j.scr.net.room.ScrGameRoom;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.BufferedReader;
@@ -105,7 +108,7 @@ public final class LanProbeScenario {
     private static final @NotNull String SAY_PREFIX = "say ";
     private static final @NotNull ConcurrentLinkedQueue<String> INPUT = new ConcurrentLinkedQueue<>();
 
-    private static int lastState = ScrGameRoom.STATE_LOBBY;
+    private static ScrGameRoom.@NotNull State lastState = ScrGameRoom.State.LOBBY;
 
     /**
      * Runs the probe.
@@ -174,7 +177,7 @@ public final class LanProbeScenario {
         while (true) {
             List<String> lines = new ArrayList<>();
 
-            for (LanDiscovery.Game game : discovery.getGames()) {
+            for (ListedGame game : discovery.getGames()) {
                 lines.add(describeGame(game));
             }
 
@@ -211,8 +214,8 @@ public final class LanProbeScenario {
                                      0, 0, 0);
     }
 
-    private static @NotNull String describeGame(@NotNull LanDiscovery.Game game) {
-        LanGameInformation information = game.getInformation();
+    private static @NotNull String describeGame(@NotNull ListedGame game) {
+        GameInformation information = game.getInformation();
 
         return "GAME " + escapeText(information.getName()) + " host=" + escapeText(information.getHostName()) +
                " map=" + escapeText(information.getMapName()) + " type=" + information.getGameType() +
@@ -239,7 +242,7 @@ public final class LanProbeScenario {
 
                 System.out.println("LAN PROBE: lobby built from " + map);
 
-                return LanLobby.Setup.create(ChkFile.parseTolerant(scenario), LanGameOptions.TOP_VS_BOTTOM_1,
+                return LanLobby.Setup.create(ChkFile.parseTolerant(scenario), GameOptions.TOP_VS_BOTTOM_1,
                                              toon,
                                              LanTestResources.CAPTURED_MAP_FILE_NAME, (int) CAPTURED_MAP_SIZE, (int) CAPTURED_MAP_CHECKSUM);
             }
@@ -275,10 +278,10 @@ public final class LanProbeScenario {
     }
 
     private static void join(@NotNull LanDiscovery discovery, @NotNull String toon, @NotNull String gameName, int port) throws IOException, InterruptedException {
-        LanDiscovery.Game target = null;
+        ListedGame target = null;
 
         while (target == null) {
-            for (LanDiscovery.Game game : discovery.getGames()) {
+            for (ListedGame game : discovery.getGames()) {
                 if (game.getInformation().getName().contains(gameName)) {
                     target = game;
 
@@ -356,12 +359,12 @@ public final class LanProbeScenario {
      * @param lobby the lobby
      */
     private static void applyInput(@NotNull LanLobby lobby) {
-        int state = lobby.getState();
+        ScrGameRoom.State state = lobby.getState();
 
         if (state != lastState) {
             System.out.println("STATE " + state +
-                               (state == ScrGameRoom.STATE_GAME ? " game starts, seed 0x" + Integer.toHexString(lobby.getSeed()) : "") +
-                               (state == ScrGameRoom.STATE_COUNTDOWN ? " countdown " + lobby.getCountdown() + " steps" : ""));
+                               (state == ScrGameRoom.State.GAME ? " game starts, seed 0x" + Integer.toHexString(lobby.getSeed()) : "") +
+                               (state == ScrGameRoom.State.COUNTDOWN ? " countdown " + lobby.getCountdown() + " steps" : ""));
             lastState = state;
         }
 

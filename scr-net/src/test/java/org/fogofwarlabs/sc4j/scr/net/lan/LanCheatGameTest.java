@@ -17,6 +17,8 @@ import org.fogofwarlabs.sc4j.scr.game.session.SyncChecksumUtils;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
+import org.fogofwarlabs.sc4j.scr.net.room.GameOptions;
+import org.fogofwarlabs.sc4j.scr.net.room.ScrGameRoom;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -63,8 +65,6 @@ final class LanCheatGameTest {
     private static final int INSTRUCTION_LIMIT = 100_000;
     private static final int ITERATION_LIMIT = 300_000;
 
-    private static final int STATE_GAME = 9;
-
     private static final int TEXT_CHEAT = 1;
     private static final int TEXT_DISCARDED = 0;
 
@@ -88,7 +88,7 @@ final class LanCheatGameTest {
         byte[] mapFile = Files.readAllBytes(mapPath);
         byte[] mapData = MpqArchive.open(mapPath).readFile(SCENARIO);
         ChkFile scenario = ChkFile.parseTolerant(mapData);
-        LanGameOptions options = LanGameOptions.MELEE;
+        GameOptions options = GameOptions.MELEE;
         InMemoryLanScenario network = new InMemoryLanScenario(players);
         LanLobby.Setup setup = LanLobby.Setup.create(scenario, options,
                                                      "host",
@@ -128,7 +128,7 @@ final class LanCheatGameTest {
             for (LanLobby lobby : lan.lobbies) {
                 Assertions.assertNotNull(lobby);
 
-                if (lobby.getState() != STATE_GAME) {
+                if (lobby.getState() != ScrGameRoom.State.GAME) {
                     return false;
                 }
             }

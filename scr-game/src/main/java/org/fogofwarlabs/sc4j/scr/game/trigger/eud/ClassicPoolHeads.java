@@ -73,6 +73,11 @@ public final class ClassicPoolHeads {
     private static final int ORDER_LAST_FREE = 0x64B2E4;
 
     /**
+     * The multiplier that combines state values into a hash.
+     */
+    private static final int HASH_MULTIPLIER = 31;
+
+    /**
      * One pool's pair of heads.
      */
     private static final class PoolList {

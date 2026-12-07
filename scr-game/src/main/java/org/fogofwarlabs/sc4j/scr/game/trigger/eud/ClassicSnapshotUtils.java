@@ -16,6 +16,11 @@ import java.util.function.IntPredicate;
  */
 public final class ClassicSnapshotUtils {
     /**
+     * The multiplier that combines state values into a hash.
+     */
+    private static final int HASH_MULTIPLIER = 31;
+
+    /**
      * Writes the shadows whose flags are set: their indices, then their values.
      *
      * @param writer the writer of the snapshot
@@ -130,13 +135,13 @@ public final class ClassicSnapshotUtils {
 
         for (int index = 0; index < set.length; index++) {
             if (set[index]) {
-                hash = ClassicRegion.HASH_MULTIPLIER * hash + index;
-                hash = ClassicRegion.HASH_MULTIPLIER * hash + values[index];
+                hash = HASH_MULTIPLIER * hash + index;
+                hash = HASH_MULTIPLIER * hash + values[index];
                 count++;
             }
         }
 
-        return ClassicRegion.HASH_MULTIPLIER * hash + count;
+        return HASH_MULTIPLIER * hash + count;
     }
 
     /**
@@ -152,13 +157,13 @@ public final class ClassicSnapshotUtils {
 
         for (int index = 0; index < values.length; index++) {
             if (values[index] != 0) {
-                hash = ClassicRegion.HASH_MULTIPLIER * hash + index;
-                hash = ClassicRegion.HASH_MULTIPLIER * hash + values[index];
+                hash = HASH_MULTIPLIER * hash + index;
+                hash = HASH_MULTIPLIER * hash + values[index];
                 count++;
             }
         }
 
-        return ClassicRegion.HASH_MULTIPLIER * hash + count;
+        return HASH_MULTIPLIER * hash + count;
     }
 
     /**
@@ -174,13 +179,13 @@ public final class ClassicSnapshotUtils {
 
         for (int index = 0; index < values.length; index++) {
             if (values[index] != 0) {
-                hash = ClassicRegion.HASH_MULTIPLIER * hash + index;
-                hash = ClassicRegion.HASH_MULTIPLIER * hash + values[index];
+                hash = HASH_MULTIPLIER * hash + index;
+                hash = HASH_MULTIPLIER * hash + values[index];
                 count++;
             }
         }
 
-        return ClassicRegion.HASH_MULTIPLIER * hash + count;
+        return HASH_MULTIPLIER * hash + count;
     }
 
     /**

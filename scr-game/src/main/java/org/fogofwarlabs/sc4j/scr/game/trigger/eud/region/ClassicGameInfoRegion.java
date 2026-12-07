@@ -43,6 +43,11 @@ public final class ClassicGameInfoRegion implements ClassicRegion {
      */
     private static final int TEMPLATE = 0x6D;
 
+    /**
+     * The multiplier that combines state values into a hash.
+     */
+    private static final int HASH_MULTIPLIER = 31;
+
 
     private final byte @NotNull [] bytes;
 

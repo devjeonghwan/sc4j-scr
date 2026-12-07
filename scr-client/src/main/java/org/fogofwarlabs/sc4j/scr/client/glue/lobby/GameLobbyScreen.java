@@ -26,8 +26,13 @@ import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.PlayerSlots;
-import org.fogofwarlabs.sc4j.scr.net.discovery.LanGameInformation;
 import org.fogofwarlabs.sc4j.scr.net.lan.*;
+import org.fogofwarlabs.sc4j.scr.net.room.GameInformation;
+import org.fogofwarlabs.sc4j.scr.net.room.GameOptions;
+import org.fogofwarlabs.sc4j.scr.net.room.SavedGame;
+import org.fogofwarlabs.sc4j.scr.net.room.ScrGameRoom;
+import org.fogofwarlabs.sc4j.scr.net.room.ScrRoomClient;
+import org.fogofwarlabs.sc4j.scr.net.room.ScrRoomClients;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -63,11 +68,6 @@ public final class GameLobbyScreen extends GlueScreen {
     private static final int BOTTOM_TEAM = 2;
     private static final int MINIMUM_START_PLAYERS = 2;
     private static final int COMPLETE_PERCENT = 100;
-    private static final int REFUSAL_BANNED = 1;
-    private static final int REFUSAL_HOST_LEFT = 3;
-    private static final int REFUSAL_VERSION_MISMATCH = 7;
-    private static final int REFUSAL_INVALID_SPAWN = 8;
-    private static final int REFUSAL_INVALID_MAP = 9;
 
     private static final int CHAT_PANEL = 1;
     private static final int MAP_PANEL = 2;
@@ -790,18 +790,20 @@ public final class GameLobbyScreen extends GlueScreen {
             return;
         }
 
-        if (lobby.getRefusal() != ScrGameRoom.NO_REFUSAL) {
-            this.fail(switch (lobby.getRefusal()) {
-                case REFUSAL_BANNED -> text.get("chatBANNED");
-                case ScrGameRoom.REFUSAL_NO_SLOT -> text.get("chatSLOTCLOSED");
-                case REFUSAL_HOST_LEFT -> text.get(HOST_LEFT_KEY);
-                case ScrGameRoom.UNJOINABLE_ERROR -> text.get("chatUNJOINABLE");
-                case ScrGameRoom.REFUSAL_INVALID_SAVE -> text.get("chatINVALIDSAVE");
-                case ScrGameRoom.REFUSAL_FILE_ERROR -> text.get("chatFDERROR");
-                case REFUSAL_VERSION_MISMATCH -> text.get("chatVERSIONMISMATCH");
-                case REFUSAL_INVALID_SPAWN -> text.get("chatINVALIDSPAWN");
-                case REFUSAL_INVALID_MAP -> text.get("chatINVALIDMAP");
-                default -> text.get(BOOTED_KEY);
+        ScrGameRoom.LobbyError error = lobby.getLobbyError();
+
+        if (error != null) {
+            this.fail(switch (error) {
+                case BOOTED -> text.get(BOOTED_KEY);
+                case BANNED -> text.get("chatBANNED");
+                case SLOT_CLOSED -> text.get("chatSLOTCLOSED");
+                case HOST_LEFT -> text.get(HOST_LEFT_KEY);
+                case UNJOINABLE -> text.get("chatUNJOINABLE");
+                case INVALID_SAVE -> text.get("chatINVALIDSAVE");
+                case FILE_ERROR -> text.get("chatFDERROR");
+                case VERSION_MISMATCH -> text.get("chatVERSIONMISMATCH");
+                case INVALID_SPAWN -> text.get("chatINVALIDSPAWN");
+                case INVALID_MAP -> text.get("chatINVALIDMAP");
             });
 
             return;
@@ -814,7 +816,7 @@ public final class GameLobbyScreen extends GlueScreen {
         }
 
         // The slot lines follow the first slot record; lines built for other groups are built again.
-        if (lobby.getState() < ScrGameRoom.STATE_LOBBY) {
+        if (lobby.getState().compareTo(ScrGameRoom.State.LOBBY) < 0) {
             return;
         }
 
@@ -824,7 +826,7 @@ public final class GameLobbyScreen extends GlueScreen {
             return;
         }
 
-        if (lobby.getState() >= ScrGameRoom.STATE_COUNTDOWN && this.countdownStart < 0) {
+        if (lobby.getState().compareTo(ScrGameRoom.State.COUNTDOWN) >= 0 && this.countdownStart < 0) {
             this.countdownStart = time;
 
             requireBound(this.startButton).setEnabled(false);
@@ -851,7 +853,7 @@ public final class GameLobbyScreen extends GlueScreen {
 
         this.advanceLaunch(client, lobby);
 
-        if (lobby.getState() == ScrGameRoom.STATE_GAME) {
+        if (lobby.getState() == ScrGameRoom.State.GAME) {
             this.startGame(client);
         }
     }
@@ -970,7 +972,7 @@ public final class GameLobbyScreen extends GlueScreen {
     private boolean canChange(@NotNull ScrGameRoom lobby, int slot) {
         ScrRoomClient client = this.getContext().getRoomClient();
 
-        if (client == null || lobby.getState() != ScrGameRoom.STATE_LOBBY || lobby.getSavedGame() != null) {
+        if (client == null || lobby.getState() != ScrGameRoom.State.LOBBY || lobby.getSavedGame() != null) {
             return false;
         }
 
@@ -1034,8 +1036,8 @@ public final class GameLobbyScreen extends GlueScreen {
         };
         List<String> texts = new ArrayList<>();
         List<Integer> values = new ArrayList<>();
-        boolean host = client != null && client.isHost() && lobby.getState() == ScrGameRoom.STATE_LOBBY;
-        LanGameOptions options = lobby.getOptions();
+        boolean host = client != null && client.isHost() && lobby.getState() == ScrGameRoom.State.LOBBY;
+        GameOptions options = lobby.getOptions();
 
         if (host && human && index == lobby.getLocalPlayerSlot()) {
             texts.add(name);
@@ -1261,7 +1263,7 @@ public final class GameLobbyScreen extends GlueScreen {
      * @return the groups with slots, followed by the players outside the teams
      */
     private @NotNull List<Group> groupSlots(@NotNull ScrGameRoom lobby, @NotNull GluText text) {
-        LanGameOptions options = lobby.getOptions();
+        GameOptions options = lobby.getOptions();
         List<Group> groups = new ArrayList<>();
         int teams = options.isTopVsBottom()
                     ? TOP_VS_BOTTOM_TEAMS
@@ -1319,7 +1321,7 @@ public final class GameLobbyScreen extends GlueScreen {
 
         glueContext.setLanLaunch(null);
         // A saved game starts from the local player's own file, whose map it holds (no map transfer).
-        LanSavedGame saved = client.getSavedGame();
+        SavedGame saved = client.getSavedGame();
         Path mapPath = saved != null ? saved.getFile() : client.getMapPath();
 
         if (mapPath == null) {
@@ -1384,16 +1386,16 @@ public final class GameLobbyScreen extends GlueScreen {
     private void addNotice(ScrGameRoom.@NotNull Notice notice) {
         GluText network = this.getContext().getNetworkText();
         String key = switch (notice.getKind()) {
-            case ScrGameRoom.Notice.JOINED -> "strPLAYER_JOINED";
-            case ScrGameRoom.Notice.DROPPED -> "strPLAYER_WAS_DROPPED";
-            default -> "strPLAYER_LEFT";
+            case JOINED -> "strPLAYER_JOINED";
+            case DROPPED -> "strPLAYER_WAS_DROPPED";
+            case LEFT -> "strPLAYER_LEFT";
         };
 
         this.chatLog.add(network.get(key).replace(NAME_PLACEHOLDER, notice.getName()), "");
 
         HostWindow window = this.getContext().getWindow();
 
-        if (notice.getKind() == ScrGameRoom.Notice.JOINED && (window == null || !window.isFocused())) {
+        if (notice.getKind() == ScrGameRoom.Notice.Kind.JOINED && (window == null || !window.isFocused())) {
             this.getContext().getAudio().play(GlueAudio.Sound.BATTLE_NET_CLICK);
         }
     }
@@ -1438,7 +1440,7 @@ public final class GameLobbyScreen extends GlueScreen {
     protected void onSelectionChanged(int control) {
         ScrGameRoom lobby = this.getLobby();
 
-        if (lobby == null || lobby.getState() != ScrGameRoom.STATE_LOBBY) {
+        if (lobby == null || lobby.getState() != ScrGameRoom.State.LOBBY) {
             return;
         }
 
@@ -1477,7 +1479,7 @@ public final class GameLobbyScreen extends GlueScreen {
             // Request the observer position while the lobby is open.
             ScrGameRoom lobby = this.getLobby();
 
-            if (lobby != null && lobby.getState() == ScrGameRoom.STATE_LOBBY) {
+            if (lobby != null && lobby.getState() == ScrGameRoom.State.LOBBY) {
                 lobby.requestObserver();
             }
 
@@ -1491,7 +1493,7 @@ public final class GameLobbyScreen extends GlueScreen {
         ScrGameRoom lobby = this.getLobby();
         int team = this.lineTeams[hovered - FIRST_HEADER];
 
-        if (lobby != null && lobby.getState() == ScrGameRoom.STATE_LOBBY && team > 0) {
+        if (lobby != null && lobby.getState() == ScrGameRoom.State.LOBBY && team > 0) {
             lobby.requestForce(team);
         }
 
@@ -1547,7 +1549,7 @@ public final class GameLobbyScreen extends GlueScreen {
      */
     private @Nullable String getStartRefusal(@NotNull ScrGameRoom lobby) {
         GluText text = this.getContext().getGluText();
-        LanGameOptions options = lobby.getOptions();
+        GameOptions options = lobby.getOptions();
         int players = 0;
         int[] sides = new int[BOTTOM_TEAM + 1];
 
@@ -1726,7 +1728,7 @@ public final class GameLobbyScreen extends GlueScreen {
 
     private void drawMapPanel(@NotNull GlueCanvas canvas, @NotNull ControlDefinition control, float left, float top) {
         ScrRoomClient client = this.getContext().getRoomClient();
-        LanGameInformation game = client == null ? null : client.getGameInformation();
+        GameInformation game = client == null ? null : client.getGameInformation();
         MapInformation information = this.map;
 
         if (game == null || information == null) {

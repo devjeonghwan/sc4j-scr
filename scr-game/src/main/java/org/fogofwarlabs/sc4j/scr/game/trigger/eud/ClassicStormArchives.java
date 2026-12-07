@@ -136,6 +136,11 @@ public final class ClassicStormArchives {
     private static final int HASH_COUNT_MASK = 0x0FFFFFFF;
 
     /**
+     * The multiplier that combines state values into a hash.
+     */
+    private static final int HASH_MULTIPLIER = 31;
+
+    /**
      * The list head's twelve bytes of storage.
      */
     private final class Head implements ClassicRegion {

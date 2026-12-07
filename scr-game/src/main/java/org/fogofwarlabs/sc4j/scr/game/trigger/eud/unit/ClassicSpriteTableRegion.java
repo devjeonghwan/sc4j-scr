@@ -51,6 +51,11 @@ public final class ClassicSpriteTableRegion implements ClassicRegion {
     private static final int STORED_ID_LIMIT = 0xE4;
     private static final int DWORDS_PER_ENTRY = ENTRY_SIZE / Integer.BYTES;
 
+    /**
+     * The multiplier that combines state values into a hash.
+     */
+    private static final int HASH_MULTIPLIER = 31;
+
 
     /**
      * Finds the sprite whose entry starts at a classic address: only the exact start of an entry names one.

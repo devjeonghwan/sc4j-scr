@@ -8,6 +8,7 @@ import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.GameTemplate;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.LobbyResolution;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
+import org.fogofwarlabs.sc4j.scr.net.room.GameOptions;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
@@ -66,14 +67,14 @@ final class LanTestResources {
      * Creates the options of a Team Melee game.
      *
      * @param teams the number of teams, {@code 2..4}
-     * @return the created {@link LanGameOptions} instance
+     * @return the created {@link GameOptions} instance
      */
-    static @NotNull LanGameOptions createTeamMeleeOptions(int teams) {
+    static @NotNull GameOptions createTeamMeleeOptions(int teams) {
         byte[] data = HexFormat.of().parseHex(TEAM_MELEE_DATA);
 
         data[GAME_DATA_OPTIONS_OFFSET + GameTemplate.TEAMS] = (byte) teams;
 
-        return LanGameOptions.parse(data);
+        return GameOptions.parse(data);
     }
 
     /**
@@ -245,11 +246,11 @@ final class LanTestResources {
             lobbyData[LobbyTable.LOBBY_DATA_COLORS + slot] = (byte) LobbyResolution.COLOR_NONE;
         }
 
-        LobbyResolution.Table table = LobbyTable.createResolutionTable(LanGameOptions.TOP_VS_BOTTOM_1, setup.getGameSettings(), records, lobbyData);
+        LobbyResolution.Table table = LobbyTable.createResolutionTable(GameOptions.TOP_VS_BOTTOM_1, setup.getGameSettings(), records, lobbyData);
 
         return MeleeGameSetup.createNetwork(mapData, "B",
-                                            table, LobbyTable.createResolutionOptions(LanGameOptions.TOP_VS_BOTTOM_1),
-                                            LanGameOptions.TOP_VS_BOTTOM_1.createTemplate(),
+                                            table, LobbyTable.createResolutionOptions(GameOptions.TOP_VS_BOTTOM_1),
+                                            GameOptions.TOP_VS_BOTTOM_1.createTemplate(),
                                             GameSpeed.FASTEST, true);
     }
 

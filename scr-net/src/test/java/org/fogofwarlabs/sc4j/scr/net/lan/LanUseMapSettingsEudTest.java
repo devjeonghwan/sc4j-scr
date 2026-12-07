@@ -22,6 +22,7 @@ import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalInterfaceState;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
+import org.fogofwarlabs.sc4j.scr.net.room.GameOptions;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -150,7 +151,7 @@ final class LanUseMapSettingsEudTest {
         byte[] mapFile = Files.readAllBytes(mapPath);
         byte[] mapData = MpqArchive.open(mapPath).readFile("staredit\\scenario.chk");
         ChkFile scenario = ChkFile.parseTolerant(mapData);
-        LanGameOptions options = LanGameOptions.parse(HexFormat.of().parseHex(OPTIONS));
+        GameOptions options = GameOptions.parse(HexFormat.of().parseHex(OPTIONS));
         LanLobby.Setup setup = LanLobby.Setup.create(scenario, options, "host", "civ.scx", mapFile.length, 0);
         MeleeGameSetup.PlayerRecord[] records = new MeleeGameSetup.PlayerRecord[LobbyTable.RECORDS];
         byte[] lobbyData = new byte[LobbyTable.LOBBY_DATA_SIZE];

@@ -14,6 +14,11 @@ import java.io.IOException;
  * executable's constant ({@link NativeCodeConstants}) and which a write replaces for the rest of the game.
  */
 public final class ClassicCodeConstantRegion implements ClassicRegion {
+    /**
+     * The multiplier that combines state values into a hash.
+     */
+    private static final int HASH_MULTIPLIER = 31;
+
     private final int base;
     private final @NotNull NativeCodeConstants constants;
 

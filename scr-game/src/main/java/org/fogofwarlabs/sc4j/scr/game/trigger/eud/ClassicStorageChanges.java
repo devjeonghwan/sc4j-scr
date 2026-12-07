@@ -22,6 +22,11 @@ import java.util.Arrays;
  * bytes again only after they may have changed.
  */
 public final class ClassicStorageChanges implements SnapshotContributor {
+    /**
+     * The multiplier that combines state values into a hash.
+     */
+    private static final int HASH_MULTIPLIER = 31;
+
     private final byte @NotNull [] storage;
 
     private byte @Nullable [] initialBytes;
@@ -70,7 +75,7 @@ public final class ClassicStorageChanges implements SnapshotContributor {
             this.storageHashCurrent = true;
         }
 
-        return ClassicRegion.HASH_MULTIPLIER * hash + this.storageHash;
+        return HASH_MULTIPLIER * hash + this.storageHash;
     }
 
     /**

@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.game.extension;
 
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.LocalSnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
@@ -13,14 +14,15 @@ import org.jetbrains.annotations.Nullable;
 import java.io.IOException;
 
 /**
- * Holds the state of the game plugins of one SC:R game ({@link Game#getPlugins()}) in the game snapshot: the state of every plugin that is also a
- * {@link SnapshotContributor}, in extension order ({@link ScrGamePlugin}). The state hash covers none of it.
+ * Holds the state of the game plugins of one SC:R game ({@link Game#getPlugins()}) in the game snapshot: in the shared part the state of every
+ * plugin that is also a {@link SnapshotContributor}, and in the local section the state of every plugin that is also a
+ * {@link LocalSnapshotContributor}, each in extension order ({@link ScrGamePlugin}). The state hash covers none of it.
  * <p>
  * The SC:R game creates this system with itself, and the engine game registers that instance under {@link #KEY} after the systems of the
  * simulation state ({@link Game#register}), so a plugin reads its state after the rest of the game is restored, the EUD address space of the
  * trigger context included ({@link ScrTriggerContextSystem}).
  */
-public final class ScrGamePluginSystem implements GameSystem, SnapshotContributor {
+public final class ScrGamePluginSystem implements GameSystem, SnapshotContributor, LocalSnapshotContributor {
     /**
      * The key of the game plugin system of an SC:R game.
      */
@@ -34,6 +36,16 @@ public final class ScrGamePluginSystem implements GameSystem, SnapshotContributo
      */
     private static @Nullable SnapshotContributor findSnapshotPart(@NotNull ScrGamePlugin plugin) {
         return plugin instanceof SnapshotContributor contributor ? contributor : null;
+    }
+
+    /**
+     * Returns the part of the local section of the game snapshot a game plugin writes and reads.
+     *
+     * @param plugin the plugin
+     * @return the plugin if it writes local state with the snapshot, {@code null} otherwise
+     */
+    private static @Nullable LocalSnapshotContributor findLocalSnapshotPart(@NotNull ScrGamePlugin plugin) {
+        return plugin instanceof LocalSnapshotContributor contributor ? contributor : null;
     }
 
 
@@ -117,6 +129,49 @@ public final class ScrGamePluginSystem implements GameSystem, SnapshotContributo
 
             if (reader.readPresence(contributor, "game plugin state")) {
                 contributor.readSnapshot(reader);
+            }
+        }
+    }
+
+    /**
+     * Writes the local values of this part into the local section of a state snapshot.
+     * <p>
+     * Writes the number of plugins, then in extension order whether each plugin writes local state and its local state.
+     *
+     * @param writer the writer of the snapshot
+     */
+    @Override
+    public void writeLocalSnapshot(@NotNull StateSnapshotWriter writer) {
+        ScrGamePlugin[] plugins = this.game.getPlugins();
+
+        writer.writeInt(plugins.length);
+
+        for (ScrGamePlugin plugin : plugins) {
+            LocalSnapshotContributor contributor = findLocalSnapshotPart(plugin);
+
+            if (writer.writePresence(contributor)) {
+                contributor.writeLocalSnapshot(writer);
+            }
+        }
+    }
+
+    /**
+     * Reads the local values of this part back from the local section of a state snapshot, replacing the current values.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the local section ends early, holds another number of plugins or other plugins that write local state, or values that do not fit a plugin
+     */
+    @Override
+    public void readLocalSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        ScrGamePlugin[] plugins = this.game.getPlugins();
+
+        reader.readLength(plugins.length);
+
+        for (ScrGamePlugin plugin : plugins) {
+            LocalSnapshotContributor contributor = findLocalSnapshotPart(plugin);
+
+            if (reader.readPresence(contributor, "game plugin local state")) {
+                contributor.readLocalSnapshot(reader);
             }
         }
     }

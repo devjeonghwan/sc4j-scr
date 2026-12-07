@@ -34,6 +34,11 @@ public final class ClassicShadowedHostRegion implements ClassicRegion {
      */
     private static final int LOCAL_HUMAN = 0x512688;
 
+    /**
+     * The multiplier that combines state values into a hash.
+     */
+    private static final int HASH_MULTIPLIER = 31;
+
 
     /**
      * Creates {@link ClassicRegion} instances for the four local player regions.

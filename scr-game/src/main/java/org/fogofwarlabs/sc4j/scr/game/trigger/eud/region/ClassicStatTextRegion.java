@@ -34,6 +34,11 @@ public final class ClassicStatTextRegion implements ClassicRegion {
      */
     private static final int SPARE = 0x6000;
 
+    /**
+     * The multiplier that combines state values into a hash.
+     */
+    private static final int HASH_MULTIPLIER = 31;
+
 
     /**
      * Creates a {@link ClassicStatTextRegion} instance over a copy of the installed table.

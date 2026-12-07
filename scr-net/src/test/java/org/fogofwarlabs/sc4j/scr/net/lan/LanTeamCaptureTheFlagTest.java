@@ -20,6 +20,7 @@ import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
+import org.fogofwarlabs.sc4j.scr.net.room.GameOptions;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -37,7 +38,7 @@ final class LanTeamCaptureTheFlagTest {
     /**
      * {@code Templates\Team Capture The Flag(1).got}: type {@code 13}, subtype {@code 1}, two teams.
      */
-    private static final @NotNull LanGameOptions TEAM_CAPTURE_THE_FLAG_2 = LanGameOptions.parse(
+    private static final @NotNull GameOptions TEAM_CAPTURE_THE_FLAG_2 = GameOptions.parse(
             HexFormat.of().parseHex("0d00010002000000040101020200000002010000000000320000000000000000")
     );
     private static final int SEED = 0x2468ACE0;

@@ -1,15 +1,16 @@
-package org.fogofwarlabs.sc4j.scr.net.discovery;
+package org.fogofwarlabs.sc4j.scr.net.room;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.GameTemplate;
+import org.fogofwarlabs.sc4j.scr.net.discovery.LanRecord;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Describes a LAN game advertisement and preserves its attribute insertion order in {@link #toRecord(long)}.
- * The record carries the game type as its SDK type ({@link GameTemplate#toSdkType}).
+ * Describes the advertisement of a game on a room client's network, the same on every network, and preserves its attribute insertion order in
+ * {@link #toRecord(long)}. The record carries the game type as its SDK type ({@link GameTemplate#toSdkType}).
  */
-public final class LanGameInformation {
+public final class GameInformation {
     /**
      * The attribute keys in the order the host writes them.
      */
@@ -41,12 +42,12 @@ public final class LanGameInformation {
     private static final @NotNull String MAP_WIDTH = "map_width";
 
     /**
-     * Creates a {@link LanGameInformation} instance from a game record.
+     * Creates a {@link GameInformation} instance from a game record.
      *
      * @param record the record
-     * @return the created {@link LanGameInformation} instance, or {@code null} if the record lacks the name or the type
+     * @return the created {@link GameInformation} instance, or {@code null} if the record lacks the name or the type
      */
-    public static @Nullable LanGameInformation of(@NotNull LanRecord record) {
+    public static @Nullable GameInformation of(@NotNull LanRecord record) {
         String name = record.findText(NAME);
         String type = record.findText(TYPE);
 
@@ -54,7 +55,7 @@ public final class LanGameInformation {
             return null;
         }
 
-        return new LanGameInformation(
+        return new GameInformation(
                 name, readTextAttribute(record, HOST_NAME),
                 GameTemplate.fromSdkType((int) readLongAttribute(record, TYPE)), (int) readLongAttribute(record, SUBTYPE),
                 (int) readLongAttribute(record, GAME_SPEED), (int) readLongAttribute(record, NETWORK_TURN_RATE),
@@ -137,7 +138,7 @@ public final class LanGameInformation {
     private final int mapHeight;
 
     /**
-     * Creates a {@link LanGameInformation} instance.
+     * Creates a {@link GameInformation} instance.
      *
      * @param name             the game name ({@code _name}, also the instance name)
      * @param hostName         the host's toon name
@@ -166,7 +167,7 @@ public final class LanGameInformation {
      * @param mapWidth         the map width in tiles
      * @param mapHeight        the map height in tiles
      */
-    public LanGameInformation(@NotNull String name, @NotNull String hostName,
+    public GameInformation(@NotNull String name, @NotNull String hostName,
                               int gameType, int subtype,
                               int gameSpeed, int networkTurnRate,
                               int playersCurrent, int playersMaximum, int playersComputer,

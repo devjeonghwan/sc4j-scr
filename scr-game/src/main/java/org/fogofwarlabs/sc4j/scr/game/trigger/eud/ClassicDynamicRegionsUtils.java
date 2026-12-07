@@ -191,6 +191,11 @@ public final class ClassicDynamicRegionsUtils {
     private static final int FRAME_ENTRY_GROWTH = Long.BYTES - Integer.BYTES;
 
     /**
+     * The multiplier that combines state values into a hash.
+     */
+    private static final int HASH_MULTIPLIER = 31;
+
+    /**
      * A four-byte region over its own DWORD.
      */
     private static final class StorageDword implements ClassicRegion {

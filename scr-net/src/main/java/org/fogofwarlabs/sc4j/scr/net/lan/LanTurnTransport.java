@@ -8,11 +8,11 @@ import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandCodecs;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandIds;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.session.*;
-import org.fogofwarlabs.sc4j.scr.net.discovery.LanGameInformation;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderChannel;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderPacket;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderPeer;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderSession;
+import org.fogofwarlabs.sc4j.scr.net.room.GameInformation;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -251,7 +251,7 @@ public final class LanTurnTransport implements LockstepTransport, WaitingTranspo
     @Override
     public @NotNull TurnRate getTurnRate() {
         LanClient owner = this.client;
-        LanGameInformation game = owner == null ? null : owner.getGameInformation();
+        GameInformation game = owner == null ? null : owner.getGameInformation();
 
         return new TurnRate(game == null ? 0 : game.getNetworkTurnRate(),
                             ProviderSession.DEFAULT_TURNS_PER_SECOND, ProviderSession.DEFAULT_TURNS_IN_TRANSIT);

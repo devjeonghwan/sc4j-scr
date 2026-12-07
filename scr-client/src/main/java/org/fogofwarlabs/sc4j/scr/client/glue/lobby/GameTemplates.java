@@ -6,7 +6,7 @@ import org.fogofwarlabs.sc4j.scr.data.format.casc.AssetResolver;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceKeys;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.GameTemplate;
-import org.fogofwarlabs.sc4j.scr.net.lan.LanGameOptions;
+import org.fogofwarlabs.sc4j.scr.net.room.GameOptions;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -56,7 +56,7 @@ public final class GameTemplates {
     public static final class Template {
         private final @NotNull String name;
         private final @NotNull String subtypeLabel;
-        private final @NotNull LanGameOptions options;
+        private final @NotNull GameOptions options;
 
         /**
          * Creates a {@link Template} instance with localized labels and parsed options.
@@ -65,7 +65,7 @@ public final class GameTemplates {
          * @param subtypeLabel the displayed subtype label
          * @param options      the parsed game options
          */
-        Template(@NotNull String name, @NotNull String subtypeLabel, @NotNull LanGameOptions options) {
+        Template(@NotNull String name, @NotNull String subtypeLabel, @NotNull GameOptions options) {
             this.name         = name;
             this.subtypeLabel = subtypeLabel;
             this.options      = options;
@@ -88,7 +88,7 @@ public final class GameTemplates {
         /**
          * @return the game options
          */
-        public @NotNull LanGameOptions getOptions() {
+        public @NotNull GameOptions getOptions() {
             return this.options;
         }
 
@@ -151,7 +151,7 @@ public final class GameTemplates {
         List<Template> templates = new ArrayList<>();
 
         for (GameTemplate template : new GameTemplate[]{GameTemplate.MELEE, GameTemplate.FREE_FOR_ALL, GameTemplate.USE_MAP_SETTINGS}) {
-            templates.add(new Template("", "", LanGameOptions.parse(template.encode())));
+            templates.add(new Template("", "", GameOptions.parse(template.encode())));
         }
 
         return templates;
@@ -227,12 +227,12 @@ public final class GameTemplates {
      */
     static @NotNull Template parse(byte @NotNull [] data) {
         ByteBuffer buffer = ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN);
-        byte[] options = new byte[LanGameOptions.SIZE];
+        byte[] options = new byte[GameOptions.SIZE];
 
         buffer.position(OPTIONS_OFFSET);
         buffer.get(options, 0, Math.min(options.length, data.length - OPTIONS_OFFSET));
 
-        return new Template(readText(data, NAME_OFFSET), readText(data, LABEL_OFFSET), LanGameOptions.parse(options));
+        return new Template(readText(data, NAME_OFFSET), readText(data, LABEL_OFFSET), GameOptions.parse(options));
     }
 
     private static @NotNull String readText(byte @NotNull [] data, int offset) {

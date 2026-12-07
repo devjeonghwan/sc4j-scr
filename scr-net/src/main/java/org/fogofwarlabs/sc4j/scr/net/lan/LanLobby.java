@@ -25,6 +25,9 @@ import org.fogofwarlabs.sc4j.scr.net.discovery.LanPresenceInformation;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderPacket;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderPeer;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderSession;
+import org.fogofwarlabs.sc4j.scr.net.room.GameOptions;
+import org.fogofwarlabs.sc4j.scr.net.room.SavedGame;
+import org.fogofwarlabs.sc4j.scr.net.room.ScrGameRoom;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -256,10 +259,6 @@ public final class LanLobby implements ScrGameRoom {
      */
     private static final int REFUSAL_MESSAGE_SIZE = 2;
     /**
-     * The refusal of a joiner with another lobby protocol version (version mismatch).
-     */
-    private static final int REFUSAL_VERSION = 7;
-    /**
      * The size of the header of the map transfer message {@code 0x4f}: the message ID and the WORD length.
      */
     private static final int MAP_TRANSFER_HEADER_SIZE = 3;
@@ -298,11 +297,6 @@ public final class LanLobby implements ScrGameRoom {
      * The copies of a boot's refusal message.
      */
     private static final int BOOT_REFUSAL_COPIES = 3;
-    /**
-     * The refusal codes of a boot and a ban (message {@code 0x4e}).
-     */
-    private static final int BOOT_REASON = 0;
-    private static final int BAN_REASON = 1;
     /**
      * The provider departure reason of a booted player.
      */
@@ -351,7 +345,7 @@ public final class LanLobby implements ScrGameRoom {
          * @return the created {@link Setup} instance
          * @throws IllegalArgumentException if the map has no open slot for the host
          */
-        public static @NotNull Setup create(@NotNull ChkFile map, @NotNull LanGameOptions options,
+        public static @NotNull Setup create(@NotNull ChkFile map, @NotNull GameOptions options,
                                             @NotNull String hostName,
                                             @NotNull String mapFileName, int mapFileSize, int mapChecksum) {
             LobbyTable table = LobbyTable.create(map, options);
@@ -372,7 +366,8 @@ public final class LanLobby implements ScrGameRoom {
         }
 
         /**
-         * Creates a {@link Setup} instance of a saved game lobby from the map settings and resolved saved records.
+         * Creates a {@link Setup} instance of a saved game lobby from the map settings and the resolved records of a saved game
+         * ({@link SavedGame#getRecords()}).
          * <ul>
          * <li>Neither a team game nor Use Map Settings: the saved humans' records become open slots packed from slot
          * {@code 0} in slot order, followed by the computer, rescuable and neutral records (types {@code 3}, {@code 4},
@@ -384,25 +379,22 @@ public final class LanLobby implements ScrGameRoom {
          * Every record has no player id; the template is the table ({@link LobbyTable#createWithTemplate}); the observer slots are closed. The
          * host then takes its slot like every joining player of the saved game ({@link LobbyTable#placePlayer}).
          *
-         * @param map         the saved game's scenario
-         * @param options     the saved game's options
+         * @param savedGame   the host's saved game
          * @param hostName    the host's name
          * @param mapFileName the map file name
-         * @param mapFileSize the map file size
-         * @param mapChecksum the map checksum
-         * @param saved       the saved game's lobby, resolved with its seed
-         * @param resolved    the saved game's twelve records at its start (types normalized)
-         * @param information the host's saved game identity
+         * @param mapFileSize the map file size, {@code 0} without the file
+         * @param mapChecksum the map checksum, {@code 0} without the file
          * @return the created {@link Setup} instance
          * @throws IllegalArgumentException if the host has no slot
          */
-        public static @NotNull Setup createSaved(@NotNull ChkFile map, @NotNull LanGameOptions options,
+        public static @NotNull Setup createSaved(@NotNull SavedGame savedGame,
                                                  @NotNull String hostName,
-                                                 @NotNull String mapFileName, int mapFileSize, int mapChecksum,
-                                                 @NotNull MeleeGameSetup saved,
-                                                 @NotNull MeleeGameSetup.PlayerRecord @NotNull [] resolved,
-                                                 @NotNull SaveGameInformation information) {
-            Setup base = create(map, options, hostName, mapFileName, mapFileSize, mapChecksum);
+                                                 @NotNull String mapFileName, int mapFileSize, int mapChecksum) {
+            MeleeGameSetup saved = savedGame.getSetup();
+            GameOptions options = savedGame.getOptions();
+            MeleeGameSetup.PlayerRecord[] resolved = savedGame.getRecords();
+            SaveGameInformation information = savedGame.getInformation();
+            Setup base = create(saved.getMap(), options, hostName, mapFileName, mapFileSize, mapChecksum);
             int[] lobbyTypes = saved.getLobbyTypes();
             int[] slotRaces = saved.getResolvedSlotRaces();
             MeleeGameSetup.PlayerRecord[] records = new MeleeGameSetup.PlayerRecord[LobbyTable.RECORDS];
@@ -829,8 +821,8 @@ public final class LanLobby implements ScrGameRoom {
      */
     private int playersCurrent;
 
-    private int state;
-    private int refusal;
+    private @NotNull State state;
+    private @Nullable LobbyError lobbyError;
 
     private int countdown;
     private int seed;
@@ -946,8 +938,8 @@ public final class LanLobby implements ScrGameRoom {
         this.turnRate       = 0;
         this.playersCurrent = 1;
 
-        this.state   = setup != null ? STATE_LOBBY : STATE_JOINING;
-        this.refusal = NO_REFUSAL;
+        this.state      = setup != null ? State.LOBBY : State.JOINING;
+        this.lobbyError = null;
 
         this.countdown  = 0;
         this.seed       = 0;
@@ -1026,10 +1018,10 @@ public final class LanLobby implements ScrGameRoom {
     }
 
     /**
-     * @return the lobby state: {@link #STATE_JOINING} through {@link #STATE_GAME}
+     * @return the room state
      */
     @Override
-    public int getState() {
+    public @NotNull State getState() {
         return this.state;
     }
 
@@ -1042,17 +1034,17 @@ public final class LanLobby implements ScrGameRoom {
 
     /**
      * @return the room's state at this machine
-     * @implSpec A refusal of the host ({@link #getRefusal()}) is {@link LobbyState#REFUSED}; the game state ({@link #STATE_GAME}) is
+     * @implSpec A lobby error ({@link #getLobbyError()}) is {@link LobbyState#REFUSED}; the game state ({@link State#GAME}) is
      *         {@link LobbyState#STARTED}; a lobby the local player left ({@link #hasLeft()}), whose host left ({@link #hasHostLeft()}) or that timed
      *         out ({@link #isTimedOut()}) is {@link LobbyState#CLOSED}; from the start command's countdown on it is {@link LobbyState#STARTED}, in
      *         the lobby {@link LobbyState#OPEN}, and before it {@link LobbyState#JOINING}.
      */
     public @NotNull LobbyState getLobbyState() {
-        if (this.refusal != NO_REFUSAL) {
+        if (this.lobbyError != null) {
             return LobbyState.REFUSED;
         }
 
-        if (this.state == STATE_GAME) {
+        if (this.state == State.GAME) {
             return LobbyState.STARTED;
         }
 
@@ -1060,11 +1052,11 @@ public final class LanLobby implements ScrGameRoom {
             return LobbyState.CLOSED;
         }
 
-        if (this.state >= STATE_COUNTDOWN) {
+        if (this.state.compareTo(State.COUNTDOWN) >= 0) {
             return LobbyState.STARTED;
         }
 
-        return this.state == STATE_LOBBY ? LobbyState.OPEN : LobbyState.JOINING;
+        return this.state == State.LOBBY ? LobbyState.OPEN : LobbyState.JOINING;
     }
 
     /**
@@ -1075,7 +1067,7 @@ public final class LanLobby implements ScrGameRoom {
     }
 
     /**
-     * @return the game seed of the saved data {@code 0x48}, valid once {@link #getState()} is {@link #STATE_GAME}
+     * @return the game seed of the saved data {@code 0x48}, valid once {@link #getState()} is {@link State#GAME}
      */
     public int getSeed() {
         return this.seed;
@@ -1120,14 +1112,11 @@ public final class LanLobby implements ScrGameRoom {
     }
 
     /**
-     * Returns the host's refusal code of message {@code 0x4e} (the lobby error table: {@code 0} booted, {@code 1} banned, {@code 2} slot
-     * closed / full, {@code 4} unjoinable, {@code 7} version mismatch, ...).
-     *
-     * @return the refusal code, {@link #NO_REFUSAL} while none arrived
+     * @return the lobby error that ended the room for this client, or {@code null} while none occurred
      */
     @Override
-    public int getRefusal() {
-        return this.refusal;
+    public @Nullable LobbyError getLobbyError() {
+        return this.lobbyError;
     }
 
     /**
@@ -1177,13 +1166,13 @@ public final class LanLobby implements ScrGameRoom {
     }
 
     /**
-     * @return the game options of the session's game data ({@link LanGameOptions#parse}); Melee when the data is short
+     * @return the game options of the session's game data ({@link GameOptions#parse}); Melee when the data is short
      */
     @Override
-    public @NotNull LanGameOptions getOptions() {
+    public @NotNull GameOptions getOptions() {
         byte[] data = this.session.getGameData();
 
-        return data.length >= LanGameOptions.SIZE ? LanGameOptions.parse(data) : LanGameOptions.MELEE;
+        return data.length >= GameOptions.SIZE ? GameOptions.parse(data) : GameOptions.MELEE;
     }
 
     /**
@@ -1328,7 +1317,7 @@ public final class LanLobby implements ScrGameRoom {
      */
     @Override
     public boolean startGame() {
-        if (!this.host || this.state != STATE_LOBBY) {
+        if (!this.host || this.state != State.LOBBY) {
             return false;
         }
 
@@ -1378,7 +1367,7 @@ public final class LanLobby implements ScrGameRoom {
     }
 
     /**
-     * Creates a {@link MeleeGameSetup} instance for the game start ({@link #STATE_GAME}): the lobby table, the game options
+     * Creates a {@link MeleeGameSetup} instance for the game start ({@link State#GAME}): the lobby table, the game options
      * and the host's name; {@link MeleeGameSetup#resolve} resolves it using {@link #getSeed()}.
      *
      * @param mapData   the map's scenario bytes (the local copy of the lobby's map)
@@ -1540,7 +1529,7 @@ public final class LanLobby implements ScrGameRoom {
             return false;
         }
 
-        byte[] refusal = {MESSAGE_REFUSAL, (byte) (ban ? BAN_REASON : BOOT_REASON)};
+        byte[] refusal = {MESSAGE_REFUSAL, (byte) (ban ? LobbyError.BANNED : LobbyError.BOOTED).getCode()};
 
         for (int copy = 0; copy < BOOT_REFUSAL_COPIES; copy++) {
             this.session.sendMessage(record.getPlayerId(), refusal);
@@ -1604,7 +1593,7 @@ public final class LanLobby implements ScrGameRoom {
                 String name = slot >= 0 ? this.table.getRecord(slot).getName() : "";
 
                 if (player != LobbyTable.HOST_PLAYER_ID && !name.isEmpty()) {
-                    this.notices.add(new Notice(dropped ? Notice.DROPPED : Notice.LEFT, name));
+                    this.notices.add(new Notice(dropped ? Notice.Kind.DROPPED : Notice.Kind.LEFT, name));
                 }
 
                 this.removePlayer(player);
@@ -1663,13 +1652,13 @@ public final class LanLobby implements ScrGameRoom {
 
         // In the lobby state the transfers' download percent goes out when it changed; a failed transfer ends the lobby
         // with chatFDERROR.
-        if (this.state == STATE_LOBBY) {
+        if (this.state == State.LOBBY) {
             if (this.mapTransfer.hasFailed()) {
-                if (this.refusal == NO_REFUSAL) {
+                if (this.lobbyError == null) {
                     LOGGER.warning("LAN LOBBY MAP TRANSFER FAILED: the lobby ends (chatFDERROR)");
                 }
 
-                this.refusal = REFUSAL_FILE_ERROR;
+                this.lobbyError = LobbyError.FILE_ERROR;
             } else {
                 int percent = this.mapTransfer.getDownloadPercent();
 
@@ -1689,7 +1678,7 @@ public final class LanLobby implements ScrGameRoom {
      * @throws IllegalStateException if the lobby's game has not started
      */
     public void beginBriefing() {
-        if (this.state != STATE_GAME) {
+        if (this.state != State.GAME) {
             throw Exceptions.newIllegalStateException("The ready room follows the game start.");
         }
 
@@ -2111,9 +2100,9 @@ public final class LanLobby implements ScrGameRoom {
      */
     private byte @NotNull [] flushCommands() {
         // State 7 (the host queued 0x48) becomes 8; from state 8 on nothing is flushed any more.
-        if (this.state == STATE_SAVED_DATA_QUEUED) {
-            this.state = STATE_WAITING_FOR_SAVED_DATA;
-        } else if (this.state > STATE_SAVED_DATA_QUEUED) {
+        if (this.state == State.SAVED_DATA_QUEUED) {
+            this.state = State.WAITING_FOR_SAVED_DATA;
+        } else if (this.state.compareTo(State.SAVED_DATA_QUEUED) > 0) {
             return new byte[]{ReplayCommandIds.KEEP_ALIVE};
         }
 
@@ -2195,7 +2184,7 @@ public final class LanLobby implements ScrGameRoom {
                     String name = this.getPlayerName(joined);
 
                     if (joined != this.session.getLocalId() && !name.isEmpty()) {
-                        this.notices.add(new Notice(Notice.JOINED, name));
+                        this.notices.add(new Notice(Notice.Kind.JOINED, name));
                     }
                 }
             }
@@ -2226,7 +2215,7 @@ public final class LanLobby implements ScrGameRoom {
                     LOGGER.warning("LAN LOBBY REFUSED: reason " + (message[1] & BYTE_MASK));
 
                     // The lobby screen's error popup and leave.
-                    this.refusal = message[1] & BYTE_MASK;
+                    this.lobbyError = LobbyError.fromCode(message[1] & BYTE_MASK);
                 }
             }
             case MESSAGE_MAP_TRANSFER -> {
@@ -2263,7 +2252,7 @@ public final class LanLobby implements ScrGameRoom {
         this.joinCommand = this.createJoinCommand();
 
         // The joined-game command queued, state 3 (a repeated 0x4a goes back to 3 too).
-        this.state = STATE_JOINED;
+        this.state = State.JOINED;
         LOGGER.info("LAN LOBBY STATE: joined-game command queued (state 3)");
     }
 
@@ -2456,17 +2445,17 @@ public final class LanLobby implements ScrGameRoom {
             case ReplayCommandIds.START_GAME -> {
                 // Only in the lobby state, otherwise the lobby error 4 (chatUNJOINABLE) and leave; the start check passes
                 // on a LAN.
-                if (this.state != STATE_LOBBY) {
+                if (this.state != State.LOBBY) {
                     LOGGER.warning("LAN LOBBY START IN STATE " + this.state + ": unjoinable (lobby error 4)");
-                    this.refusal = UNJOINABLE_ERROR;
+                    this.lobbyError = LobbyError.UNJOINABLE;
                 } else if (player == LobbyTable.HOST_PLAYER_ID) {
-                    this.state     = STATE_COUNTDOWN;
+                    this.state     = State.COUNTDOWN;
                     this.countdown = Math.max(TURNS_IN_TRANSIT * COUNTDOWN_TRANSIT_ROUNDS + COUNTDOWN_DISPLAY_STEPS, START_COUNTDOWN);
                 }
             }
             case ReplayCommandIds.SAVED_DATA -> {
                 // While waiting, every client takes the host's seed and saved-slot bytes.
-                if (player == LobbyTable.HOST_PLAYER_ID && this.state == STATE_WAITING_FOR_SAVED_DATA) {
+                if (player == LobbyTable.HOST_PLAYER_ID && this.state == State.WAITING_FOR_SAVED_DATA) {
                     this.seed = LittleEndianUtils.readInt32(command, 1);
                     System.arraycopy(command, SAVED_DATA_SLOTS_OFFSET, this.startBytes, 0, PlayerTable.PLAYABLE_PLAYER_SLOTS);
                 }
@@ -2540,10 +2529,10 @@ public final class LanLobby implements ScrGameRoom {
             return;
         }
 
-        if (this.state == STATE_JOINED) {
-            this.state = STATE_LOBBY;
+        if (this.state == State.JOINED) {
+            this.state = State.LOBBY;
             LOGGER.info("LAN LOBBY STATE: first slot record after the joined-game command (state 4)");
-        } else if (this.state < STATE_JOINED) {
+        } else if (this.state.compareTo(State.JOINED) < 0) {
             return;
         }
 
@@ -2581,7 +2570,7 @@ public final class LanLobby implements ScrGameRoom {
         int player = command[1] & BYTE_MASK;
         int index = PlayerSlots.getPlayerIndex(player);
 
-        if (this.host || this.state < STATE_LOBBY || index < 0) {
+        if (this.host || this.state.compareTo(State.LOBBY) < 0 || index < 0) {
             return;
         }
 
@@ -2609,7 +2598,7 @@ public final class LanLobby implements ScrGameRoom {
 
         if (this.countdown == TURNS_IN_TRANSIT + SAVED_DATA_STEPS) {
             if (this.host) {
-                this.state = STATE_SAVED_DATA_QUEUED;
+                this.state = State.SAVED_DATA_QUEUED;
 
                 ByteBuffer command = ByteBuffer.allocate(SAVED_DATA_SIZE).order(ByteOrder.LITTLE_ENDIAN);
 
@@ -2617,12 +2606,12 @@ public final class LanLobby implements ScrGameRoom {
                        .put(this.startBytes, 0, PlayerTable.PLAYABLE_PLAYER_SLOTS);
                 this.savedDataCommand = command.array();
             } else {
-                this.state = STATE_WAITING_FOR_SAVED_DATA;
+                this.state = State.WAITING_FOR_SAVED_DATA;
             }
         }
 
         if (this.countdown == 0) {
-            this.state = STATE_GAME;
+            this.state = State.GAME;
         }
     }
 
@@ -2668,7 +2657,7 @@ public final class LanLobby implements ScrGameRoom {
     private void requestRace(int player, int slot, int race) {
         int senderIndex = this.getPlayerSlot(player);
 
-        if (this.state < STATE_LOBBY || senderIndex < 0) {
+        if (this.state.compareTo(State.LOBBY) < 0 || senderIndex < 0) {
             return;
         }
 
@@ -2692,7 +2681,7 @@ public final class LanLobby implements ScrGameRoom {
      * @param force  the requested force
      */
     private void moveToForce(int player, int force) {
-        if (this.state < STATE_LOBBY) {
+        if (this.state.compareTo(State.LOBBY) < 0) {
             return;
         }
 
@@ -2720,7 +2709,7 @@ public final class LanLobby implements ScrGameRoom {
      * @param command the move request command
      */
     private void handleMoveRequest(int player, byte @NotNull [] command) {
-        if (this.state != STATE_LOBBY) {
+        if (this.state != State.LOBBY) {
             return;
         }
 
@@ -2770,7 +2759,7 @@ public final class LanLobby implements ScrGameRoom {
     private void applySlotState(int slot, int state) {
         int index = PlayerSlots.getPlayerIndex(slot);
 
-        if (this.state < STATE_LOBBY || !PlayerSlots.isPlayerId(slot)) {
+        if (this.state.compareTo(State.LOBBY) < 0 || !PlayerSlots.isPlayerId(slot)) {
             return;
         }
 
@@ -2802,7 +2791,7 @@ public final class LanLobby implements ScrGameRoom {
      * @param second the second slot byte
      */
     private void applySwap(int first, int second) {
-        if (this.state < STATE_LOBBY || !LobbyTable.isSwapAllowed(first, second)) {
+        if (this.state.compareTo(State.LOBBY) < 0 || !LobbyTable.isSwapAllowed(first, second)) {
             return;
         }
 
@@ -2826,7 +2815,7 @@ public final class LanLobby implements ScrGameRoom {
      * @param team   the requested team
      */
     private void moveToTeam(int player, int team) {
-        if (this.state < STATE_LOBBY) {
+        if (this.state.compareTo(State.LOBBY) < 0) {
             return;
         }
 
@@ -2922,7 +2911,7 @@ public final class LanLobby implements ScrGameRoom {
 
     /**
      * Handles the host's processing of a joined-game command: outside the lobby state the lobby error {@code 4}
-     * ({@link #UNJOINABLE_ERROR}), the version check (refusal {@code 7}), with a saved game the saved game check (refusal
+     * ({@link LobbyError#UNJOINABLE}), the version check (refusal {@code 7}), with a saved game the saved game check (refusal
      * {@code 5}), then the player's placement ({@link LobbyTable#placePlayer}, refusal {@code 2}), the player's block, the players'
      * slots ({@link PlayerSlots#update}) and the player's version WORDs ({@link #setPlayerVersions}), then slot changes for
      * every slot, a new net player {@code 0x3f} {@code {player id, versions}} for every player a record names (zero
@@ -2934,9 +2923,9 @@ public final class LanLobby implements ScrGameRoom {
      * @param command the joined-game command
      */
     private void joinPlayer(int player, byte @NotNull [] command) {
-        if (this.state != STATE_LOBBY) {
+        if (this.state != State.LOBBY) {
             LOGGER.info("LAN LOBBY JOIN REFUSED: player " + player + ", lobby state " + this.state + " (0x4e 4)");
-            this.session.sendMessage(player, new byte[]{MESSAGE_REFUSAL, (byte) UNJOINABLE_ERROR});
+            this.session.sendMessage(player, new byte[]{MESSAGE_REFUSAL, (byte) LobbyError.UNJOINABLE.getCode()});
 
             return;
         }
@@ -2944,7 +2933,7 @@ public final class LanLobby implements ScrGameRoom {
         ByteBuffer fields = ByteBuffer.wrap(command).order(ByteOrder.LITTLE_ENDIAN);
 
         if ((fields.getShort(JOIN_VERSION_OFFSET) & WORD_MASK) != JOIN_VERSION) {
-            this.session.sendMessage(player, new byte[]{MESSAGE_REFUSAL, REFUSAL_VERSION});
+            this.session.sendMessage(player, new byte[]{MESSAGE_REFUSAL, (byte) LobbyError.VERSION_MISMATCH.getCode()});
 
             return;
         }
@@ -2958,7 +2947,7 @@ public final class LanLobby implements ScrGameRoom {
         if (saved != null && (lobbySlot >= PlayerTable.PLAYABLE_PLAYER_SLOTS || recordSlot >= PlayerTable.PLAYABLE_PLAYER_SLOTS ||
                               fields.getInt(JOIN_RANDOM_STATE_OFFSET) != saved.getRandomState())) {
             LOGGER.info("LAN LOBBY JOIN REFUSED: player " + player + ", another saved game (0x4e 5)");
-            this.session.sendMessage(player, new byte[]{MESSAGE_REFUSAL, (byte) REFUSAL_INVALID_SAVE});
+            this.session.sendMessage(player, new byte[]{MESSAGE_REFUSAL, (byte) LobbyError.INVALID_SAVE.getCode()});
 
             return;
         }
@@ -2971,7 +2960,7 @@ public final class LanLobby implements ScrGameRoom {
 
         if (index < 0) {
             LOGGER.info("LAN LOBBY JOIN REFUSED: player " + player + ", no slot (0x4e 2)");
-            this.session.sendMessage(player, new byte[]{MESSAGE_REFUSAL, (byte) REFUSAL_NO_SLOT});
+            this.session.sendMessage(player, new byte[]{MESSAGE_REFUSAL, (byte) LobbyError.SLOT_CLOSED.getCode()});
 
             return;
         }

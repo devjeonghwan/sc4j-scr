@@ -18,10 +18,10 @@ import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.save.SaveGameKind;
 import org.fogofwarlabs.sc4j.scr.game.save.ScrSaveFormat;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.GameTemplate;
-import org.fogofwarlabs.sc4j.scr.net.lan.LanGameOptions;
-import org.fogofwarlabs.sc4j.scr.net.lan.LanSavedGame;
-import org.fogofwarlabs.sc4j.scr.net.lan.ScrRoomClient;
 import org.fogofwarlabs.sc4j.scr.net.proxy.GameProxySocket;
+import org.fogofwarlabs.sc4j.scr.net.room.GameOptions;
+import org.fogofwarlabs.sc4j.scr.net.room.SavedGame;
+import org.fogofwarlabs.sc4j.scr.net.room.ScrRoomClient;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -646,7 +646,7 @@ public final class CreateGameScreen extends FileBrowserScreen {
         Slider rates = this.addSlider(TURN_RATE);
         int rememberedRate = settings.getCreateGameValue(ScrOptions.CREATE_GAME_TURN_RATE);
 
-        rates.setRange(0, ScrRoomClient.TURN_RATES.length);
+        rates.setRange(0, ScrRoomClient.TURN_RATES.size());
         rates.setValue(findTurnRateStep(rememberedRate));
         this.turnRate = rates;
 
@@ -771,8 +771,8 @@ public final class CreateGameScreen extends FileBrowserScreen {
      * @return the step of the turn rate, step {@code 0} for a turn rate the slider does not offer
      */
     private static int findTurnRateStep(int turnRate) {
-        for (int index = 0; index < ScrRoomClient.TURN_RATES.length; index++) {
-            if (ScrRoomClient.TURN_RATES[index] == turnRate) {
+        for (int index = 0; index < ScrRoomClient.TURN_RATES.size(); index++) {
+            if (ScrRoomClient.TURN_RATES.get(index) == turnRate) {
                 return index + 1;
             }
         }
@@ -790,9 +790,9 @@ public final class CreateGameScreen extends FileBrowserScreen {
             return ScrRoomClient.DYNAMIC_TURN_RATE;
         }
 
-        int step = Math.clamp(rates.getValue(), 0, ScrRoomClient.TURN_RATES.length);
+        int step = Math.clamp(rates.getValue(), 0, ScrRoomClient.TURN_RATES.size());
 
-        return step == 0 ? ScrRoomClient.DYNAMIC_TURN_RATE : ScrRoomClient.TURN_RATES[step - 1];
+        return step == 0 ? ScrRoomClient.DYNAMIC_TURN_RATE : ScrRoomClient.TURN_RATES.get(step - 1);
     }
 
     /**
@@ -960,7 +960,7 @@ public final class CreateGameScreen extends FileBrowserScreen {
      */
     @Override
     protected @NotNull List<Path> getRootFiles(@NotNull GlueContext glueContext) {
-        return LanSavedGame.list(glueContext.getSaveDirectory(), new ScrSaveFormat(SaveGameKind.of(glueContext.isExpansion(), true)));
+        return SavedGame.list(glueContext.getSaveDirectory(), new ScrSaveFormat(SaveGameKind.of(glueContext.isExpansion(), true)));
     }
 
     /**
@@ -1336,7 +1336,7 @@ public final class CreateGameScreen extends FileBrowserScreen {
             ScrRoomClient.HostedMap hostedMap = ScrRoomClient.HostedMap.read(file, map.getMap(), map.getName());
             GameTemplates.Template selectedTemplate = this.getSelectedTemplate();
 
-            client.host(this.getGameName(client), hostedMap, selectedTemplate == null ? LanGameOptions.MELEE : selectedTemplate.getOptions(),
+            client.host(this.getGameName(client), hostedMap, selectedTemplate == null ? GameOptions.MELEE : selectedTemplate.getOptions(),
                         this.getSpeed());
         } catch (IOException | RuntimeException exception) {
             LOGGER.warning("LAN CREATE FAILED: " + exception.getMessage());
@@ -1371,7 +1371,7 @@ public final class CreateGameScreen extends FileBrowserScreen {
             client.setGameFlags(this.gameFlags);
             client.setTurnRate(this.getTurnRate());
             client.getNetwork().setPassword(this.getPassword());
-            client.hostSaved(this.getGameName(client), LanSavedGame.read(file), GameProxySocket.GAME_PORT);
+            client.hostSaved(this.getGameName(client), SavedGame.read(file), GameProxySocket.GAME_PORT);
         } catch (IOException | RuntimeException exception) {
             LOGGER.warning("LAN CREATE SAVED GAME FAILED: " + file.getFileName() + ": " + exception.getMessage());
             this.showError(glueContext.getGluText().get(CREATE_ERROR_KEY));

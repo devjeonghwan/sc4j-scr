@@ -17,8 +17,12 @@ import org.fogofwarlabs.sc4j.scr.game.session.SyncChecksumUtils;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.SavedGamePlayers;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
-import org.fogofwarlabs.sc4j.scr.net.discovery.LanDiscovery;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderSession;
+import org.fogofwarlabs.sc4j.scr.net.room.GameOptions;
+import org.fogofwarlabs.sc4j.scr.net.room.ListedGame;
+import org.fogofwarlabs.sc4j.scr.net.room.SavedGame;
+import org.fogofwarlabs.sc4j.scr.net.room.ScrGameRoom;
+import org.fogofwarlabs.sc4j.scr.net.room.ScrRoomClient;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -107,12 +111,8 @@ final class LanSavedGameTest {
      */
     private static final int JOINER_RECORD_SLOT = 1;
 
-    private static final int STATE_LOBBY = 4;
-    private static final int STATE_GAME = 9;
     private static final int HUMAN_TYPE = 2;
     private static final int EITHER_PREFER_COMPUTER_TYPE = 5;
-    private static final int REFUSAL_NO_SLOT = 2;
-    private static final int REFUSAL_INVALID_SAVE = 5;
 
     /**
      * One client's running game.
@@ -167,7 +167,7 @@ final class LanSavedGameTest {
         byte[] mapFile = Files.readAllBytes(mapPath);
         byte[] mapData = MpqArchive.open(mapPath).readFile(SCENARIO);
         ChkFile scenario = ChkFile.parseTolerant(mapData);
-        LanGameOptions options = LanGameOptions.MELEE;
+        GameOptions options = GameOptions.MELEE;
         InMemoryLanScenario network = new InMemoryLanScenario(SAVED_GAME_CLIENTS);
 
         network.latency = LATENCY;
@@ -193,7 +193,7 @@ final class LanSavedGameTest {
 
             Assertions.assertNotNull(currentHost);
 
-            return currentHost.getState() == STATE_GAME;
+            return currentHost.getState() == ScrGameRoom.State.GAME;
         });
 
         Path file = folder.resolve(SAVE_NAME + SaveGameKind.MULTIPLAYER.getExtension());
@@ -234,7 +234,7 @@ final class LanSavedGameTest {
     private static void joinSavedGame(@NotNull InMemoryLanScenario network, int index, @NotNull SaveGameInformation information) {
         LanLobby lobby = network.openLobby(index, information);
 
-        network.runUntil(JOIN_LIMIT_MILLISECONDS, lan -> lobby.getRefusal() != ScrGameRoom.NO_REFUSAL);
+        network.runUntil(JOIN_LIMIT_MILLISECONDS, lan -> lobby.getLobbyError() != null);
     }
 
     /**
@@ -247,14 +247,14 @@ final class LanSavedGameTest {
                                        SaveGameDescription.CUSTOM_GAME_TYPE, "", "", 0);
     }
 
-    private static LanDiscovery.@Nullable Game discover(@NotNull LanClient host,
+    private static @Nullable ListedGame discover(@NotNull LanClient host,
                                                         @NotNull LanClient joiner,
                                                         @NotNull String name, int port,
                                                         long deadline) throws InterruptedException {
         while (System.currentTimeMillis() < deadline) {
             host.update();
 
-            for (LanDiscovery.Game game : joiner.getGames()) {
+            for (ListedGame game : joiner.getGames()) {
                 // A game of the same name on another port is the game of another test run on this computer.
                 if (game.getInformation().getName().equals(name) && game.getAddress().getPort() == port) {
                     return game;
@@ -283,7 +283,7 @@ final class LanSavedGameTest {
 
         LanLobby lobby = requireLobby(joiner);
 
-        runUntil(host, joiner, deadline, () -> lobby.getState() >= STATE_LOBBY && lobby.getRecord(SECOND_PLAYER).getPlayerId() >= 0);
+        runUntil(host, joiner, deadline, () -> lobby.getState().compareTo(ScrGameRoom.State.LOBBY) >= 0 && lobby.getRecord(SECOND_PLAYER).getPlayerId() >= 0);
 
         return lobby;
     }
@@ -374,7 +374,7 @@ final class LanSavedGameTest {
     private static @NotNull Player startSavedGame(@NotNull GameData data,
                                                   @NotNull LanClient client, @NotNull LanLobby lobby,
                                                   @NotNull Path mapPath, byte @NotNull [] mapFile) throws IOException {
-        LanSavedGame saved = client.getSavedGame();
+        SavedGame saved = client.getSavedGame();
         ProviderSession session = client.getSession();
 
         Assertions.assertNotNull(saved);
@@ -459,8 +459,8 @@ final class LanSavedGameTest {
             // The original game: A hosts, B joins, two computers.
             int originalPort = LanTestPortUtils.bindFreePort(port -> clientA.host("s4joriginal",
                                                                                   ScrRoomClient.HostedMap.read(mapPath, scenario, "Blood Bath"),
-                                                                                  LanGameOptions.MELEE, GameSpeed.FASTEST, port));
-            LanDiscovery.Game listed = discover(clientA, clientB, "s4joriginal", originalPort, deadline);
+                                                                                  GameOptions.MELEE, GameSpeed.FASTEST, port));
+            ListedGame listed = discover(clientA, clientB, "s4joriginal", originalPort, deadline);
 
             Assumptions.assumeTrue(listed != null, "The discovery did not see the game in time.");
 
@@ -478,9 +478,9 @@ final class LanSavedGameTest {
 
             Assertions.assertTrue(lobbyA.startGame());
 
-            runUntil(clientA, clientB, deadline, () -> lobbyA.getState() == STATE_GAME && lobbyB.getState() == STATE_GAME);
+            runUntil(clientA, clientB, deadline, () -> lobbyA.getState() == ScrGameRoom.State.GAME && lobbyB.getState() == ScrGameRoom.State.GAME);
 
-            Assertions.assertEquals(STATE_GAME, lobbyB.getState());
+            Assertions.assertEquals(ScrGameRoom.State.GAME, lobbyB.getState());
 
             Player originalA = startNewGame(data, clientA, lobbyA, scenario, mapPath, mapFile, savesA);
             Player originalB = startNewGame(data, clientB, lobbyB, scenario, mapPath, mapFile, savesB);
@@ -543,10 +543,10 @@ final class LanSavedGameTest {
             clientB.leave();
 
             // The saved game: B hosts it from its file, A joins with its own file of the advertised save id.
-            LanSavedGame savedB = LanSavedGame.read(fileB);
+            SavedGame savedB = SavedGame.read(fileB);
 
             int savedPort = LanTestPortUtils.bindFreePort(port -> clientB.hostSaved("s4jsaved", savedB, port));
-            LanDiscovery.Game savedListing = discover(clientB, clientA, "s4jsaved", savedPort, deadline);
+            ListedGame savedListing = discover(clientB, clientA, "s4jsaved", savedPort, deadline);
 
             Assumptions.assumeTrue(savedListing != null, "The discovery did not see the saved game in time.");
 
@@ -557,7 +557,7 @@ final class LanSavedGameTest {
 
             LanLobby hostLobby = requireLobby(clientB);
             LanLobby joinerLobby = joinLobby(clientB, clientA, deadline);
-            LanSavedGame savedA = clientA.getSavedGame();
+            SavedGame savedA = clientA.getSavedGame();
 
             Assertions.assertNotNull(savedA, "A found its own file of the save id");
             Assertions.assertEquals(fileA, savedA.getFile());
@@ -570,9 +570,9 @@ final class LanSavedGameTest {
             Assertions.assertFalse(joinerLobby.isRaceChangeAllowed(SECOND_PLAYER, ScrRaceIds.ZERG, SECOND_PLAYER), "a saved game keeps its races");
             Assertions.assertTrue(hostLobby.startGame());
 
-            runUntil(clientA, clientB, deadline, () -> hostLobby.getState() == STATE_GAME && joinerLobby.getState() == STATE_GAME);
+            runUntil(clientA, clientB, deadline, () -> hostLobby.getState() == ScrGameRoom.State.GAME && joinerLobby.getState() == ScrGameRoom.State.GAME);
 
-            Assertions.assertEquals(STATE_GAME, joinerLobby.getState());
+            Assertions.assertEquals(ScrGameRoom.State.GAME, joinerLobby.getState());
 
             SavedGamePlayers playersHost = hostLobby.createSavedGamePlayers();
             SavedGamePlayers playersJoiner = joinerLobby.createSavedGamePlayers();
@@ -655,9 +655,9 @@ final class LanSavedGameTest {
         Path mapPath = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, MAP_NAME);
 
         Path file = writeSavedGame(mapPath, folders);
-        LanSavedGame saved = LanSavedGame.read(file);
+        SavedGame saved = SavedGame.read(file);
         SaveGameInformation information = saved.getInformation();
-        LanLobby.Setup setup = saved.createLobbySetup("host", MAP_NAME, 0, 0);
+        LanLobby.Setup setup = LanLobby.Setup.createSaved(saved, "host", MAP_NAME, 0, 0);
         InMemoryLanScenario network = new InMemoryLanScenario(REFUSAL_CLIENTS);
 
         network.latency = LATENCY;
@@ -675,7 +675,7 @@ final class LanSavedGameTest {
         LanLobby invalidJoiner = network.lobbies[INVALID_SAVE_JOINER];
 
         Assertions.assertNotNull(invalidJoiner);
-        Assertions.assertEquals(REFUSAL_INVALID_SAVE, invalidJoiner.getRefusal());
+        Assertions.assertEquals(ScrGameRoom.LobbyError.INVALID_SAVE, invalidJoiner.getLobbyError());
 
         // A joiner naming the host's record slot: refusal 2.
         joinSavedGame(network, OCCUPIED_SLOT_JOINER,
@@ -685,7 +685,7 @@ final class LanSavedGameTest {
         LanLobby occupiedSlotJoiner = network.lobbies[OCCUPIED_SLOT_JOINER];
 
         Assertions.assertNotNull(occupiedSlotJoiner);
-        Assertions.assertEquals(REFUSAL_NO_SLOT, occupiedSlotJoiner.getRefusal());
+        Assertions.assertEquals(ScrGameRoom.LobbyError.SLOT_CLOSED, occupiedSlotJoiner.getLobbyError());
         Assertions.assertFalse(host.isRaceChangeAllowed(FIRST_PLAYER, ScrRaceIds.ZERG, FIRST_PLAYER), "the host keeps its saved race");
     }
 }

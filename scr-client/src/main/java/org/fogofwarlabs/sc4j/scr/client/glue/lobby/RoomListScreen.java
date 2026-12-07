@@ -26,9 +26,9 @@ import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlType;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogControlUtils;
 import org.fogofwarlabs.sc4j.scr.net.beaconlink.BeaconLinkProvider;
 import org.fogofwarlabs.sc4j.scr.net.beaconlink.ScrRoomData;
-import org.fogofwarlabs.sc4j.scr.net.discovery.LanDiscovery;
-import org.fogofwarlabs.sc4j.scr.net.lan.ScrRoomClient;
 import org.fogofwarlabs.sc4j.scr.net.proxy.GameProxySocket;
+import org.fogofwarlabs.sc4j.scr.net.room.ListedGame;
+import org.fogofwarlabs.sc4j.scr.net.room.ScrRoomClient;
 import org.fogofwarlabs.sc4j.scr.render.ui.TrueTypeText;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -763,9 +763,9 @@ public final class RoomListScreen extends GlueScreen {
         }
 
         InetSocketAddress address = BeaconLinkProvider.getAddress(selected.getRoom().getHost());
-        LanDiscovery.Game game = null;
+        ListedGame game = null;
 
-        for (LanDiscovery.Game listedGame : client.getGames()) {
+        for (ListedGame listedGame : client.getGames()) {
             if (listedGame.getAddress().equals(address)) {
                 game = listedGame;
             }

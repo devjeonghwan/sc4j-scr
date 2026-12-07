@@ -1,11 +1,11 @@
-package org.fogofwarlabs.sc4j.scr.net.lan;
+package org.fogofwarlabs.sc4j.scr.net.room;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.game.save.SaveGameKind;
 import org.fogofwarlabs.sc4j.scr.game.session.LiveGame;
-import org.fogofwarlabs.sc4j.scr.net.discovery.LanDiscovery;
-import org.fogofwarlabs.sc4j.scr.net.discovery.LanGameInformation;
+import org.fogofwarlabs.sc4j.scr.net.lan.LanMapTransfer;
+import org.fogofwarlabs.sc4j.scr.net.lan.NetworkProvider;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderSession;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -22,6 +22,8 @@ import java.util.List;
  * The multiplayer client the lobby screens drive: the network's game list, hosting and joining a game, the room of the hosted or joined game
  * ({@link ScrGameRoom}), its ready room and the game's network thread. The client's own monitor is the lock its network thread and the
  * game's turn transport hold.
+ * <p>
+ * The lobby screens call it on their thread. Once {@link #startNetworkThread()} ran, a caller holds the client's monitor.
  */
 public interface ScrRoomClient extends AutoCloseable {
     /**
@@ -35,7 +37,7 @@ public interface ScrRoomClient extends AutoCloseable {
     /**
      * The network turn rates a host chooses from ({@code net_turn_rate}, turns per second), in the order the create game page lists them.
      */
-    int @NotNull [] TURN_RATES = {8, 10, 12, 14, 16, 20, 24};
+    @NotNull List<@NotNull Integer> TURN_RATES = List.of(8, 10, 12, 14, 16, 20, 24);
     /**
      * The network turn rate of a hosted game unless the host chooses another ({@link #setTurnRate}).
      */
@@ -190,7 +192,7 @@ public interface ScrRoomClient extends AutoCloseable {
     /**
      * @return the games on the client's network
      */
-    @NotNull List<LanDiscovery.Game> getGames();
+    @NotNull List<ListedGame> getGames();
 
     /**
      * @return the state
@@ -241,7 +243,7 @@ public interface ScrRoomClient extends AutoCloseable {
     /**
      * @return the hosted game's advertisement, or for a joiner the listed game's, or {@code null}
      */
-    @Nullable LanGameInformation getGameInformation();
+    @Nullable GameInformation getGameInformation();
 
     /**
      * @return {@code true} if the joined or hosted game uses the Use Map Settings template, whose game start opens the ready room, {@code false} otherwise
@@ -268,7 +270,7 @@ public interface ScrRoomClient extends AutoCloseable {
     /**
      * @return the saved game the hosted or joined room loads, or {@code null} for a new game
      */
-    @Nullable LanSavedGame getSavedGame();
+    @Nullable SavedGame getSavedGame();
 
     /**
      * @return {@code true} if the last join failed because no saved game of the advertised save id was found, {@code false} otherwise
@@ -290,7 +292,7 @@ public interface ScrRoomClient extends AutoCloseable {
      * @param speed    the game speed, {@code 0}..{@code 6}
      * @throws IOException if the game port cannot be opened
      */
-    void host(@NotNull String gameName, @NotNull HostedMap map, @NotNull LanGameOptions options, int speed) throws IOException;
+    void host(@NotNull String gameName, @NotNull HostedMap map, @NotNull GameOptions options, int speed) throws IOException;
 
     /**
      * Creates a game as host on another UDP port (two clients on one computer; the advertisement names the port).
@@ -302,7 +304,7 @@ public interface ScrRoomClient extends AutoCloseable {
      * @param port     the game port
      * @throws IOException if the game port cannot be opened
      */
-    void host(@NotNull String gameName, @NotNull HostedMap map, @NotNull LanGameOptions options, int speed, int port) throws IOException;
+    void host(@NotNull String gameName, @NotNull HostedMap map, @NotNull GameOptions options, int speed, int port) throws IOException;
 
     /**
      * Hosts a multiplayer saved game using its saved lobby and advertised save id. Each machine uses the map in its own
@@ -313,7 +315,7 @@ public interface ScrRoomClient extends AutoCloseable {
      * @param port     the game port
      * @throws IOException if the game port cannot be opened
      */
-    void hostSaved(@NotNull String gameName, @NotNull LanSavedGame saved, int port) throws IOException;
+    void hostSaved(@NotNull String gameName, @NotNull SavedGame saved, int port) throws IOException;
 
     /**
      * Joins a listed game; {@link #update()} then follows the join until the room opens or the join fails.
@@ -321,7 +323,7 @@ public interface ScrRoomClient extends AutoCloseable {
      * @param game the listed game
      * @throws IOException if the game port cannot be opened
      */
-    void join(LanDiscovery.@NotNull Game game) throws IOException;
+    void join(@NotNull ListedGame game) throws IOException;
 
     /**
      * Joins a listed game from another local UDP port (two clients on one computer).
@@ -330,7 +332,7 @@ public interface ScrRoomClient extends AutoCloseable {
      * @param port the local game port
      * @throws IOException if the port cannot be opened
      */
-    void join(LanDiscovery.@NotNull Game game, int port) throws IOException;
+    void join(@NotNull ListedGame game, int port) throws IOException;
 
     /**
      * Runs the network once: follows a join, runs the room until its game starts, and keeps the hosted game's advertisement following the
@@ -366,50 +368,8 @@ public interface ScrRoomClient extends AutoCloseable {
     void leave();
 
     /**
-     * Closes this resource, relinquishing any underlying resources.
-     * This method is invoked automatically on objects managed by the
-     * {@code try}-with-resources statement.
-     *
-     * @apiNote While this interface method is declared to throw {@code
-     *         Exception}, implementers are <em>strongly</em> encouraged to
-     *         declare concrete implementations of the {@code close} method to
-     *         throw more specific exceptions, or to throw no exception at all
-     *         if the close operation cannot fail.
-     *
-     *         <p>
-     *         Cases where the close operation may fail require careful
-     *         attention by implementers. It is strongly advised to relinquish
-     *         the underlying resources and to internally <em>mark</em> the
-     *         resource as closed, prior to throwing the exception. The {@code
-     *         close} method is unlikely to be invoked more than once and so
-     *         this ensures that the resources are released in a timely manner.
-     *         Furthermore it reduces problems that could arise when the resource
-     *         wraps, or is wrapped, by another resource.
-     *
-     *         <p>
-     *         <em>Implementers of this interface are also strongly advised
-     *         to not have the {@code close} method throw {@link
-     *         InterruptedException}.</em>
-     *         <p>
-     *         This exception interacts with a thread's interrupted status,
-     *         and runtime misbehavior is likely to occur if an {@code
-     *         InterruptedException} is {@linkplain Throwable#addSuppressed
-     *         suppressed}.
-     *         <p>
-     *         More generally, if it would cause problems for an
-     *         exception to be suppressed, the {@code AutoCloseable.close}
-     *         method should not throw it.
-     *
-     *         <p>
-     *         Note that unlike the {@link java.io.Closeable#close close}
-     *         method of {@link java.io.Closeable}, this {@code close} method
-     *         is <em>not</em> required to be idempotent.  In other words,
-     *         calling this {@code close} method more than once may have some
-     *         visible side effect, unlike {@code Closeable.close} which is
-     *         required to have no effect if called more than once.
-     *         <p>
-     *         However, implementers of this interface are strongly encouraged
-     *         to make their {@code close} methods idempotent.
+     * Closes the client: leaves the room or game, withdraws the hosted game, stops the network thread and closes the network the client owns
+     * ({@link ScrRoomClients#open}).
      */
     @Override
     void close();

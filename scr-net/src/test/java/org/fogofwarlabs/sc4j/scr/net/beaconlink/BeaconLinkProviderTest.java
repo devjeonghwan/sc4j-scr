@@ -29,12 +29,15 @@ import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
-import org.fogofwarlabs.sc4j.scr.net.discovery.LanDiscovery;
-import org.fogofwarlabs.sc4j.scr.net.discovery.LanGameInformation;
 import org.fogofwarlabs.sc4j.scr.net.discovery.LanRecord;
 import org.fogofwarlabs.sc4j.scr.net.lan.*;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderSession;
 import org.fogofwarlabs.sc4j.scr.net.proxy.GameProxySocket;
+import org.fogofwarlabs.sc4j.scr.net.room.GameInformation;
+import org.fogofwarlabs.sc4j.scr.net.room.GameOptions;
+import org.fogofwarlabs.sc4j.scr.net.room.ListedGame;
+import org.fogofwarlabs.sc4j.scr.net.room.ScrGameRoom;
+import org.fogofwarlabs.sc4j.scr.net.room.ScrRoomClient;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -552,8 +555,8 @@ final class BeaconLinkProviderTest {
             FoundRoom<LinkParticipant> joinable = searcher.getRooms().getFirst();
             FoundRoom<LinkParticipant> other = searcher.getRooms().getLast();
             ScrRoomData data = ScrRoomData.decode(joinable.getDescription().getModData());
-            LanGameInformation listed = searcher.getGames().getFirst().getInformation();
-            LanGameInformation hosted = LanGameInformation.of(createRecord(GAME_NAME));
+            GameInformation listed = searcher.getGames().getFirst().getInformation();
+            GameInformation hosted = GameInformation.of(createRecord(GAME_NAME));
 
             Assertions.assertEquals(GAME_NAME, joinable.getDescription().getRoomName());
             Assertions.assertNull(joinable.getJoinRefusal());
@@ -630,13 +633,13 @@ final class BeaconLinkProviderTest {
             PeerSocket node = link.openNode(ClientScenario.createNodeConfiguration());
             BeaconLinkProvider joiner = openProvider(link, node, ClientScenario.createIdentity("1.0.0"), new ArrayList<>());
             LanRecord record = createRecord(GAME_NAME);
-            LanGameInformation information = LanGameInformation.of(record);
+            GameInformation information = GameInformation.of(record);
 
             Assertions.assertNotNull(information);
 
             GameProxySocket socket = joiner.openGameSocket(GameProxySocket.GAME_PORT);
 
-            joiner.connect(new LanDiscovery.Game(information, UNKNOWN_ADDRESS, record.getRevision()));
+            joiner.connect(new ListedGame(information, UNKNOWN_ADDRESS, record.getRevision()));
 
             Assertions.assertEquals(ProviderSession.JoinState.TIMED_OUT, joiner.getConnectionFailure(), "a game of no listed room");
 
@@ -740,14 +743,14 @@ final class BeaconLinkProviderTest {
                 Player host = openPlayer(link, node, NatType.FULL_CONE, identity, "host", mapFolders);
 
                 players.add(host);
-                host.client.host(GAME_NAME, ScrRoomClient.HostedMap.read(mapPath, scenario, SHARED_MAP), LanGameOptions.MELEE, GameSpeed.FASTEST);
+                host.client.host(GAME_NAME, ScrRoomClient.HostedMap.read(mapPath, scenario, SHARED_MAP), GameOptions.MELEE, GameSpeed.FASTEST);
 
                 Player joiner = openPlayer(link, node, NatType.FULL_CONE, identity, "joiner", mapFolders);
-                LanDiscovery.Game[] listed = new LanDiscovery.Game[1];
+                ListedGame[] listed = new ListedGame[1];
 
                 players.add(joiner);
                 driver.runUntil(() -> {
-                    for (LanDiscovery.Game game : joiner.client.getGames()) {
+                    for (ListedGame game : joiner.client.getGames()) {
                         if (game.getInformation().getName().equals(GAME_NAME)) {
                             listed[0] = game;
                         }
@@ -759,16 +762,16 @@ final class BeaconLinkProviderTest {
                 driver.runUntil(() -> {
                     LanLobby lobby = joiner.client.getLobby();
 
-                    return joiner.client.getState() == ScrRoomClient.State.LOBBY && lobby != null && lobby.getState() >= ScrGameRoom.STATE_LOBBY;
+                    return joiner.client.getState() == ScrRoomClient.State.LOBBY && lobby != null && lobby.getState().compareTo(ScrGameRoom.State.LOBBY) >= 0;
                 }, "the joiner reaches the lobby");
 
                 LanLobby hostLobby = host.requireLobby();
                 LanLobby joinerLobby = joiner.requireLobby();
 
-                driver.runUntil(() -> hostLobby.isMapTransferComplete() || joinerLobby.getRefusal() != ScrGameRoom.NO_REFUSAL,
+                driver.runUntil(() -> hostLobby.isMapTransferComplete() || joinerLobby.getLobbyError() != null,
                                 "the joiner holds the map");
 
-                Assertions.assertEquals(ScrGameRoom.NO_REFUSAL, joinerLobby.getRefusal(), "the joiner's lobby goes on");
+                Assertions.assertNull(joinerLobby.getLobbyError(), "the joiner's lobby goes on");
                 Assertions.assertTrue(hostLobby.isMapTransferComplete());
                 Assertions.assertEquals(mapPath, joiner.client.getMapPath());
                 Assertions.assertFalse(Files.exists(maps.resolve(LanMapTransfer.DOWNLOAD_FOLDER)), "nothing is downloaded");
@@ -803,14 +806,14 @@ final class BeaconLinkProviderTest {
                 Player host = openPlayer(link, node, NatType.FULL_CONE, identity, "host", mapFolders);
 
                 players.add(host);
-                host.client.host(GAME_NAME, ScrRoomClient.HostedMap.read(mapPath, scenario, SHARED_MAP), LanGameOptions.MELEE, GameSpeed.FASTEST);
+                host.client.host(GAME_NAME, ScrRoomClient.HostedMap.read(mapPath, scenario, SHARED_MAP), GameOptions.MELEE, GameSpeed.FASTEST);
 
                 Player joiner = openPlayer(link, node, NatType.FULL_CONE, identity, "joiner", mapFolders);
-                LanDiscovery.Game[] listed = new LanDiscovery.Game[1];
+                ListedGame[] listed = new ListedGame[1];
 
                 players.add(joiner);
                 driver.runUntil(() -> {
-                    for (LanDiscovery.Game game : joiner.client.getGames()) {
+                    for (ListedGame game : joiner.client.getGames()) {
                         if (game.getInformation().getName().equals(GAME_NAME)) {
                             listed[0] = game;
                         }
@@ -822,20 +825,20 @@ final class BeaconLinkProviderTest {
                 driver.runUntil(() -> {
                     LanLobby lobby = joiner.client.getLobby();
 
-                    return joiner.client.getState() == ScrRoomClient.State.LOBBY && lobby != null && lobby.getState() >= ScrGameRoom.STATE_LOBBY;
+                    return joiner.client.getState() == ScrRoomClient.State.LOBBY && lobby != null && lobby.getState().compareTo(ScrGameRoom.State.LOBBY) >= 0;
                 }, "the joiner reaches the lobby");
 
                 LanLobby hostLobby = host.requireLobby();
                 List<String> departures = new ArrayList<>();
 
                 for (ScrGameRoom.Notice notice = hostLobby.pollNotice(); notice != null; notice = hostLobby.pollNotice()) {
-                    Assertions.assertEquals(ScrGameRoom.Notice.JOINED, notice.getKind(), "the host only saw the joiner join");
+                    Assertions.assertEquals(ScrGameRoom.Notice.Kind.JOINED, notice.getKind(), "the host only saw the joiner join");
                 }
 
                 joiner.client.join(listed[0]);
                 driver.runUntil(() -> {
                     for (ScrGameRoom.Notice notice = hostLobby.pollNotice(); notice != null; notice = hostLobby.pollNotice()) {
-                        if (notice.getKind() != ScrGameRoom.Notice.JOINED) {
+                        if (notice.getKind() != ScrGameRoom.Notice.Kind.JOINED) {
                             departures.add(notice.getKind() + " " + notice.getName());
                         }
                     }
@@ -844,7 +847,7 @@ final class BeaconLinkProviderTest {
                 }, DEPARTURE_LIMIT_MILLISECONDS, "the host's lobby loses the first join's player");
                 driver.runUntil(() -> joiner.client.getState() != ScrRoomClient.State.JOINING, "the second join ends");
 
-                Assertions.assertEquals(List.of(ScrGameRoom.Notice.LEFT + " joiner"), departures, "the first join's leave reaches the host with its name");
+                Assertions.assertEquals(List.of(ScrGameRoom.Notice.Kind.LEFT + " joiner"), departures, "the first join's leave reaches the host with its name");
                 Assertions.assertTrue(joiner.client.getState() == ScrRoomClient.State.LOBBY || joiner.client.getState() == ScrRoomClient.State.FAILED,
                                       () -> "the second join ends in " + joiner.client.getState());
             } finally {
@@ -881,15 +884,15 @@ final class BeaconLinkProviderTest {
                 Player host = openPlayer(link, node, hostType, identity, "host", mapFolders);
 
                 players.add(host);
-                host.client.host(GAME_NAME, ScrRoomClient.HostedMap.read(mapPath, scenario, mapName), LanGameOptions.MELEE, GameSpeed.FASTEST);
+                host.client.host(GAME_NAME, ScrRoomClient.HostedMap.read(mapPath, scenario, mapName), GameOptions.MELEE, GameSpeed.FASTEST);
 
                 for (NatType joinerType : joinerTypes) {
                     Player joiner = openPlayer(link, node, joinerType, identity, "joiner" + players.size(), mapFolders);
-                    LanDiscovery.Game[] listed = new LanDiscovery.Game[1];
+                    ListedGame[] listed = new ListedGame[1];
 
                     players.add(joiner);
                     driver.runUntil(() -> {
-                        for (LanDiscovery.Game game : joiner.client.getGames()) {
+                        for (ListedGame game : joiner.client.getGames()) {
                             if (game.getInformation().getName().equals(GAME_NAME)) {
                                 listed[0] = game;
                             }
@@ -904,7 +907,7 @@ final class BeaconLinkProviderTest {
                     driver.runUntil(() -> {
                         LanLobby lobby = joiner.client.getLobby();
 
-                        return joiner.client.getState() == ScrRoomClient.State.LOBBY && lobby != null && lobby.getState() >= ScrGameRoom.STATE_LOBBY;
+                        return joiner.client.getState() == ScrRoomClient.State.LOBBY && lobby != null && lobby.getState().compareTo(ScrGameRoom.State.LOBBY) >= 0;
                     }, "the joiner reaches the lobby");
                 }
 
@@ -929,7 +932,7 @@ final class BeaconLinkProviderTest {
                 }, "every joiner reported the map and every client knows every player");
 
                 Assertions.assertTrue(hostLobby.startGame());
-                driver.runUntil(() -> players.stream().allMatch(player -> player.requireLobby().getState() == ScrGameRoom.STATE_GAME),
+                driver.runUntil(() -> players.stream().allMatch(player -> player.requireLobby().getState() == ScrGameRoom.State.GAME),
                                 "every lobby reaches the game");
 
                 for (Player player : players) {

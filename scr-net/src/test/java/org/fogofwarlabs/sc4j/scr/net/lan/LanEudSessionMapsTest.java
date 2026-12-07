@@ -27,6 +27,8 @@ import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderSession;
 import org.fogofwarlabs.sc4j.scr.net.proxy.GameProxySocket;
+import org.fogofwarlabs.sc4j.scr.net.room.GameOptions;
+import org.fogofwarlabs.sc4j.scr.net.room.ScrGameRoom;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -134,7 +136,6 @@ final class LanEudSessionMapsTest {
     private static final int DEFAULT_TURNS_IN_TRANSIT = 2;
     private static final int DEFAULT_TURNS_PER_SECOND = 24;
     private static final int MAXIMUM_TURN_BYTES = 0x1F0;
-    private static final int STATE_GAME = 9;
     /**
      * The divisor that halves a view width or height.
      */
@@ -510,7 +511,7 @@ final class LanEudSessionMapsTest {
         byte[] mapData = MpqArchive.open(mapPath).readFile(SCENARIO);
         ChkFile scenario = ChkFile.parseTolerant(mapData);
         byte[] gameData = HexFormat.of().parseHex(OPTIONS);
-        LanGameOptions options = LanGameOptions.parse(gameData);
+        GameOptions options = GameOptions.parse(gameData);
         ArrayDeque<byte[]> loopback = new ArrayDeque<>();
         ProviderSession session = new ProviderSession((address, packet) -> loopback.add(packet.getEncodedBytes()), () -> this.now);
         Runnable deliver = () -> {
@@ -536,13 +537,13 @@ final class LanEudSessionMapsTest {
 
         Assertions.assertTrue(lobby.startGame());
 
-        for (int step = 0; step < COUNTDOWN_LIMIT && lobby.getState() != STATE_GAME; step++) {
+        for (int step = 0; step < COUNTDOWN_LIMIT && lobby.getState() != ScrGameRoom.State.GAME; step++) {
             this.now++;
             deliver.run();
             lobby.update();
         }
 
-        Assertions.assertEquals(STATE_GAME, lobby.getState());
+        Assertions.assertEquals(ScrGameRoom.State.GAME, lobby.getState());
 
         lobby.beginBriefing();
 

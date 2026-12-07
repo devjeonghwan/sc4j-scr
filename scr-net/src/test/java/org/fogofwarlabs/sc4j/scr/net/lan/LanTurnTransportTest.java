@@ -9,12 +9,12 @@ import org.fogofwarlabs.sc4j.scr.game.session.LiveGame;
 import org.fogofwarlabs.sc4j.scr.game.session.NativeWaitRule;
 import org.fogofwarlabs.sc4j.scr.game.session.NetworkPeerUtils;
 import org.fogofwarlabs.sc4j.scr.game.session.WaitingLink;
-import org.fogofwarlabs.sc4j.scr.net.discovery.LanDiscovery;
 import org.fogofwarlabs.sc4j.scr.net.discovery.LanRecord;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderPacket;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderPeer;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderSession;
 import org.fogofwarlabs.sc4j.scr.net.proxy.GameProxySocket;
+import org.fogofwarlabs.sc4j.scr.net.room.ListedGame;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -116,12 +116,12 @@ final class LanTurnTransportTest {
         }
 
         @Override
-        public @NotNull List<LanDiscovery.Game> getGames() {
+        public @NotNull List<ListedGame> getGames() {
             return List.of();
         }
 
         @Override
-        public LanDiscovery.@Nullable Game getConnectedGame() {
+        public @Nullable ListedGame getConnectedGame() {
             return null;
         }
 
@@ -168,7 +168,7 @@ final class LanTurnTransportTest {
         }
 
         @Override
-        public void connect(LanDiscovery.@NotNull Game game) {
+        public void connect(@NotNull ListedGame game) {
         }
 
         @Override
