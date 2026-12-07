@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.LocalSnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
@@ -18,9 +19,10 @@ import java.io.IOException;
  * Holds the Zerg creep of one SC:R game: the creep field and the creep recession, which world initialization installs once the map is attached.
  * <p>
  * The SC:R game creates its creep system with itself, and the engine game registers that instance under {@link #KEY}, so the engine state hash
- * mixes the synchronized creep state through this system and its snapshot holds that state. The creep tiles themselves are map state.
+ * mixes the synchronized creep state through this system and its snapshot holds that state. The creep graphics of the creep field follow the local
+ * view; the local section of the snapshot holds them. The creep tiles themselves are map state.
  */
-public final class ScrCreepSystem implements GameSystem, StateHashContributor, SnapshotContributor {
+public final class ScrCreepSystem implements GameSystem, StateHashContributor, SnapshotContributor, LocalSnapshotContributor {
     /**
      * The key of the creep system of an SC:R game.
      */
@@ -156,6 +158,38 @@ public final class ScrCreepSystem implements GameSystem, StateHashContributor, S
 
         if (reader.readPresence(creepRecession, "creep recession")) {
             creepRecession.readSnapshot(reader);
+        }
+    }
+
+    /**
+     * Writes the local values of this part into the local section of a state snapshot.
+     * <p>
+     * Writes whether the creep field is installed and its creep graphics ({@link CreepField#writeLocalSnapshot}).
+     *
+     * @param writer the writer of the snapshot
+     */
+    @Override
+    public void writeLocalSnapshot(@NotNull StateSnapshotWriter writer) {
+        CreepField creepField = this.field;
+
+        if (writer.writePresence(creepField)) {
+            creepField.writeLocalSnapshot(writer);
+        }
+    }
+
+    /**
+     * Reads the local values of this part back from the local section of a state snapshot, replacing the current values: the creep graphics of the
+     * installed creep field ({@link CreepField#readLocalSnapshot}).
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the local section ends early, its values do not fit the creep field, or it installs a creep field where this system has none, or the other way round
+     */
+    @Override
+    public void readLocalSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        CreepField creepField = this.field;
+
+        if (reader.readPresence(creepField, "creep field")) {
+            creepField.readLocalSnapshot(reader);
         }
     }
 }

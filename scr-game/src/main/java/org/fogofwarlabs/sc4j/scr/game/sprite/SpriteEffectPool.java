@@ -431,4 +431,27 @@ public final class SpriteEffectPool {
             this.pool.get(poolIndex).setSprite(SpritePool.readSprite(reader, sprites));
         }
     }
+
+    /**
+     * Writes the whole pool, as the local section of a state snapshot holds a local pool: its slots and their links
+     * ({@link EntityAllocator#writeSnapshot}), then its snapshot side ({@link #writeSnapshot}).
+     *
+     * @param writer the writer of the snapshot
+     */
+    void writeLocalSnapshot(@NotNull StateSnapshotWriter writer) {
+        this.allocator.writeSnapshot(writer);
+        this.writeSnapshot(writer);
+    }
+
+    /**
+     * Reads the pool that {@link #writeLocalSnapshot} wrote back, replacing its slots, their links and its snapshot side, after the sprites were read.
+     *
+     * @param reader  the reader of the snapshot
+     * @param sprites the sprite pool of the game, or {@code null} if the game has none
+     * @throws IOException if the snapshot ends early or does not fit the pool
+     */
+    void readLocalSnapshot(@NotNull StateSnapshotReader reader, @Nullable SpritePool sprites) throws IOException {
+        this.allocator.readSnapshot(reader);
+        this.readSnapshot(reader, sprites);
+    }
 }

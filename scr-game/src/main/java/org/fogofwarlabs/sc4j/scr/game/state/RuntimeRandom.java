@@ -1,5 +1,11 @@
 package org.fogofwarlabs.sc4j.scr.game.state;
 
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
+import org.jetbrains.annotations.NotNull;
+
+import java.io.IOException;
+
 /**
  * Holds the one C runtime random generator ({@code srand}/{@code rand}) that a game and its interface share, distinct from
  * the simulation generator {@link org.fogofwarlabs.sc4j.scr.core.LcgRandom}.
@@ -75,5 +81,26 @@ public final class RuntimeRandom {
         hash = HASH_MULTIPLIER * hash + this.drawCount;
 
         return hash;
+    }
+
+    /**
+     * Writes the state and the draw count into a state snapshot.
+     *
+     * @param writer the writer of the snapshot
+     */
+    public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        writer.writeInt(this.state);
+        writer.writeInt(this.drawCount);
+    }
+
+    /**
+     * Reads the state and the draw count that {@link #writeSnapshot} wrote back, replacing the current values.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the snapshot ends early
+     */
+    public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        this.state     = reader.readInt();
+        this.drawCount = reader.readInt();
     }
 }

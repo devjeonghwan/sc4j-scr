@@ -1121,6 +1121,39 @@ public final class CreepField {
     }
 
     /**
+     * Writes the creep state that follows the local view into the local section of a state snapshot: the graphics cache, the graphics edges and
+     * whether a graphics invalidation is pending, the values {@link #computeStateHash} leaves out.
+     *
+     * @param writer the writer of the snapshot
+     */
+    public void writeLocalSnapshot(@NotNull StateSnapshotWriter writer) {
+        writer.writeInts(this.graphicsCache);
+        writer.writeBytes(this.edges);
+        writer.writeBoolean(this.graphicsInvalidationPending);
+    }
+
+    /**
+     * Reads the creep state that {@link #writeLocalSnapshot} wrote back, replacing the current values; the listener hears every graphics-cache
+     * WORD whose megatile changes.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the snapshot ends early or holds another number of tiles
+     */
+    public void readLocalSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        int[] cache = new int[this.graphicsCache.length];
+
+        reader.readInts(cache);
+
+        for (int tileIndex = 0; tileIndex < cache.length; tileIndex++) {
+            this.writeGraphicsCache(tileIndex, cache[tileIndex]);
+        }
+
+        reader.readBytes(this.edges);
+
+        this.graphicsInvalidationPending = reader.readBoolean();
+    }
+
+    /**
      * Writes a graphics-cache WORD and lets the listener hear a change of its megatile.
      */
     private void writeGraphicsCache(int tileIndex, int value) {

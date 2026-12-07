@@ -33,6 +33,7 @@ import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementSystem;
 import org.fogofwarlabs.sc4j.engine.spatial.SpatialIndex;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.LocalSnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.LocalStateRebuilder;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
@@ -109,15 +110,18 @@ import java.util.Map;
  * SC:R units, bullets, images, sprites, sprite effects and orders are engine entities in pools of their own layouts ({@link #register}); the
  * secondary sprite effects of the fog sprites and the selection nodes, which follow the local player, are engine entities in local pools, and the
  * local interface bytes of the units and the view marks of the sprites are local columns of their pools ({@link UnitInterfaceState},
- * {@link SpriteViewMarks}); a restore of the game from a snapshot rebuilds the local pools from the restored game ({@link #rebuildLocalState}). The
- * engine state hash covers the state this game system keeps itself through {@link #contributeStateHash}, and the state of each data-owning engine
- * system through that system; the state snapshot holds this game system's own part through {@link #writeSnapshot}, the state of the simulation
- * plugins included, and the state of the game plugins through a system of its own ({@link ScrGamePluginSystem}). A game whose simulation plugins
- * or game plugins cannot write their state takes no snapshot ({@link org.fogofwarlabs.sc4j.engine.game.Game#canSnapshot()} of the engine game,
- * {@link #getEngineGame()}): {@link #canSnapshot()} answers for the simulation plugins and {@link ScrGamePluginSystem#canSnapshot()} for the game
- * plugins.
+ * {@link SpriteViewMarks}); the local section of the snapshot holds the secondary sprite effects ({@link SpriteSystem#writeLocalSnapshot}), and a
+ * restore of the game from a snapshot rebuilds the selection nodes, and the secondary sprite effects when it leaves the local section unread, from
+ * the restored game ({@link #rebuildLocalState}). The C runtime generator and the temporary creep flag of the map tiles, which follow the local
+ * machine, are this game system's part of the local section ({@link #writeLocalSnapshot}). The engine state hash covers the state this game system
+ * keeps itself through {@link #contributeStateHash}, and the state of each data-owning engine system through that system; the state snapshot
+ * holds this game system's own part through {@link #writeSnapshot}, the state of the simulation plugins included, and the state of the game
+ * plugins through a system of its own ({@link ScrGamePluginSystem}). A game whose simulation plugins or game plugins cannot write their state
+ * takes no snapshot ({@link org.fogofwarlabs.sc4j.engine.game.Game#canSnapshot()} of the engine game, {@link #getEngineGame()}):
+ * {@link #canSnapshot()} answers for the simulation plugins and {@link ScrGamePluginSystem#canSnapshot()} for the game plugins.
  */
-public final class Game implements GameSystem, StateHashContributor, SnapshotContributor, LocalStateRebuilder, AutoCloseable {
+public final class Game implements GameSystem, StateHashContributor, SnapshotContributor, LocalSnapshotContributor, LocalStateRebuilder,
+                                   AutoCloseable {
     /**
      * The key of the SC:R game system.
      */
@@ -2757,8 +2761,8 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
      * Brings the local state in line with the shared state the game just read from a snapshot: clears or rebuilds the local values that follow
      * the shared entities, such as the local entities derived from them.
      * <p>
-     * Rebuilds the secondary sprite effects from the fog sprites of the restored sprite pool ({@link SpriteSystem#rebuildSecondarySpriteEffects}),
-     * then the selection nodes and the selection flags of the sprites from the local selection ({@link SelectionImages#rebuildNodes}); every new
+     * Rebuilds the secondary sprite effects from the fog sprites of the restored sprite pool unless the local section brought them back
+     * ({@link SpriteSystem#rebuildSecondarySpriteEffects}), then the selection nodes and the selection flags of the sprites from the local selection ({@link SelectionImages#rebuildNodes}); every new
      * node runs its Init script.
      */
     @Override
@@ -3062,6 +3066,33 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
 
         this.localVision.readSnapshot(reader);
         this.interfaceLink.getMessageLines().readSnapshot(reader);
+    }
+
+    /**
+     * Writes the local values of this part into the local section of a state snapshot.
+     * <p>
+     * Writes the state of the C runtime generator ({@link RuntimeRandom#writeSnapshot}), then the temporary creep flag of the map tiles
+     * ({@link GameMap#writeLocalSnapshot}), the values that follow the local machine and that the state hash and {@link #writeSnapshot} leave out.
+     *
+     * @param writer the writer of the snapshot
+     */
+    @Override
+    public void writeLocalSnapshot(@NotNull StateSnapshotWriter writer) {
+        this.runtimeRandom.writeSnapshot(writer);
+        this.map.writeLocalSnapshot(writer, MapTileFlags.TEMPORARY_CREEP);
+    }
+
+    /**
+     * Reads the local values of this part back from the local section of a state snapshot, replacing the current values: the state of the C runtime
+     * generator and the temporary creep flag of the map tiles.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the local section ends early or its values do not fit the map
+     */
+    @Override
+    public void readLocalSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        this.runtimeRandom.readSnapshot(reader);
+        this.map.readLocalSnapshot(reader, MapTileFlags.TEMPORARY_CREEP);
     }
 
     /**
