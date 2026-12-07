@@ -18,7 +18,7 @@ import org.fogofwarlabs.sc4j.scr.game.session.setup.SavedGamePlayers;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderSession;
-import org.fogofwarlabs.sc4j.scr.net.room.GameOptions;
+import org.fogofwarlabs.sc4j.scr.net.room.RoomGameOptions;
 import org.fogofwarlabs.sc4j.scr.net.room.ListedGame;
 import org.fogofwarlabs.sc4j.scr.net.room.SavedGame;
 import org.fogofwarlabs.sc4j.scr.net.room.ScrGameRoom;
@@ -167,7 +167,7 @@ final class LanSavedGameTest {
         byte[] mapFile = Files.readAllBytes(mapPath);
         byte[] mapData = MpqArchive.open(mapPath).readFile(SCENARIO);
         ChkFile scenario = ChkFile.parseTolerant(mapData);
-        GameOptions options = GameOptions.MELEE;
+        RoomGameOptions options = RoomGameOptions.MELEE;
         InMemoryLanScenario network = new InMemoryLanScenario(SAVED_GAME_CLIENTS);
 
         network.latency = LATENCY;
@@ -459,7 +459,7 @@ final class LanSavedGameTest {
             // The original game: A hosts, B joins, two computers.
             int originalPort = LanTestPortUtils.bindFreePort(port -> clientA.host("s4joriginal",
                                                                                   ScrRoomClient.HostedMap.read(mapPath, scenario, "Blood Bath"),
-                                                                                  GameOptions.MELEE, GameSpeed.FASTEST, port));
+                                                                                  RoomGameOptions.MELEE, GameSpeed.FASTEST, port));
             ListedGame listed = discover(clientA, clientB, "s4joriginal", originalPort, deadline);
 
             Assumptions.assumeTrue(listed != null, "The discovery did not see the game in time.");

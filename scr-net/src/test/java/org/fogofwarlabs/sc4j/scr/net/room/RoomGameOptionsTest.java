@@ -9,9 +9,9 @@ import org.junit.jupiter.api.Test;
 import java.util.HexFormat;
 
 /**
- * Verifies the size check of the game data that {@link GameOptions} parses and the team forces of a team game.
+ * Verifies the size check of the game data that {@link RoomGameOptions} parses and the team forces of a team game.
  */
-final class GameOptionsTest {
+final class RoomGameOptionsTest {
     private static final int SHORT_DATA_SIZE = 10;
     private static final @NotNull String SHORT_DATA_MESSAGE = "The game data holds 10 bytes, not 32.";
 
@@ -21,15 +21,15 @@ final class GameOptionsTest {
     private static final @NotNull String TEAM_MELEE_DATA = "0b0001000200000001010102020001010201000000000032000000" + "0000000000";
     private static final int GAME_DATA_OPTIONS_OFFSET = 8;
 
-    private static @NotNull GameOptions createTeamMeleeOptions(int teams) {
+    private static @NotNull RoomGameOptions createTeamMeleeOptions(int teams) {
         byte[] data = HexFormat.of().parseHex(TEAM_MELEE_DATA);
 
         data[GAME_DATA_OPTIONS_OFFSET + GameTemplate.TEAMS] = (byte) teams;
 
-        return GameOptions.parse(data);
+        return RoomGameOptions.parse(data);
     }
 
-    private static int @NotNull [] getTeamForces(@NotNull GameOptions options) {
+    private static int @NotNull [] getTeamForces(@NotNull RoomGameOptions options) {
         int[] forces = new int[PlayerTable.PLAYABLE_PLAYER_SLOTS];
 
         for (int slot = 0; slot < forces.length; slot++) {
@@ -42,7 +42,7 @@ final class GameOptionsTest {
     @Test
     void parse_should_report_the_received_and_required_sizes_of_short_data() {
         IllegalArgumentException exception = Assertions.assertThrows(IllegalArgumentException.class,
-                                                                     () -> GameOptions.parse(new byte[SHORT_DATA_SIZE]));
+                                                                     () -> RoomGameOptions.parse(new byte[SHORT_DATA_SIZE]));
 
         Assertions.assertEquals(SHORT_DATA_MESSAGE, exception.getMessage());
     }
@@ -52,6 +52,6 @@ final class GameOptionsTest {
         Assertions.assertArrayEquals(new int[]{1, 1, 1, 1, 2, 2, 2, 2}, getTeamForces(createTeamMeleeOptions(2)));
         Assertions.assertArrayEquals(new int[]{1, 1, 1, 2, 2, 2, 3, 3}, getTeamForces(createTeamMeleeOptions(3)));
         Assertions.assertArrayEquals(new int[]{1, 1, 2, 2, 3, 3, 4, 4}, getTeamForces(createTeamMeleeOptions(4)));
-        Assertions.assertArrayEquals(new int[PlayerTable.PLAYABLE_PLAYER_SLOTS], getTeamForces(GameOptions.MELEE), "no teams outside a team game");
+        Assertions.assertArrayEquals(new int[PlayerTable.PLAYABLE_PLAYER_SLOTS], getTeamForces(RoomGameOptions.MELEE), "no teams outside a team game");
     }
 }

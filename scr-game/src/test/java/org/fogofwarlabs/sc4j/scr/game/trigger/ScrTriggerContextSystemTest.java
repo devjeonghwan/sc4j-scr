@@ -473,7 +473,7 @@ final class ScrTriggerContextSystemTest {
 
             Map<Integer, byte[]> written = readSharedRegions(space);
 
-            capture.capture(game);
+            capture.capture(game, true);
 
             byte[] captured = SystemSnapshotScenario.writeSnapshot(capture.toSnapshot());
 
@@ -482,7 +482,7 @@ final class ScrTriggerContextSystemTest {
             Assertions.assertNotEquals(List.of(), formatBases(findDifferentRegions(written, readSharedRegions(space))),
                                        "The second writes change regions.");
 
-            simulation.restore(capture);
+            simulation.restore(capture, false);
 
             Assertions.assertEquals(capture.getStateHash(), game.computeStateHash());
             Assertions.assertArrayEquals(captured, SystemSnapshotScenario.writeSnapshot(StateSnapshot.capture(game)));

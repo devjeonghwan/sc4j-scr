@@ -17,6 +17,7 @@ import org.fogofwarlabs.sc4j.engine.entity.Projectile;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityAllocator;
 import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
 import org.fogofwarlabs.sc4j.engine.game.GameFactory;
+import org.fogofwarlabs.sc4j.engine.game.PoolScope;
 import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
@@ -116,7 +117,7 @@ import java.util.Map;
  * {@link #getEngineGame()}): {@link #canSnapshot()} answers for the simulation plugins and {@link ScrGamePluginSystem#canSnapshot()} for the game
  * plugins.
  */
-public final class Game implements GameSystem, StateHashContributor, SnapshotContributor, LocalStateRebuilder {
+public final class Game implements GameSystem, StateHashContributor, SnapshotContributor, LocalStateRebuilder, AutoCloseable {
     /**
      * The key of the SC:R game system.
      */
@@ -210,15 +211,15 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
                        .addEntityKind(SpriteEffect.SECONDARY_KIND)
                        .setPoolCapacity(SpriteEffect.SECONDARY_KIND, 0)
                        .setPoolLayout(SpriteEffect.SECONDARY_KIND, SpriteEffectPoolLayout.SECONDARY)
-                       .setLocalPool(SpriteEffect.SECONDARY_KIND, true)
+                       .setPoolScope(SpriteEffect.SECONDARY_KIND, PoolScope.LOCAL)
                        .addEntityKind(SpriteImage.SELECTION_CIRCLE_KIND)
                        .setPoolCapacity(SpriteImage.SELECTION_CIRCLE_KIND, 0)
                        .setPoolLayout(SpriteImage.SELECTION_CIRCLE_KIND, SelectionImagePoolLayout.CIRCLES)
-                       .setLocalPool(SpriteImage.SELECTION_CIRCLE_KIND, true)
+                       .setPoolScope(SpriteImage.SELECTION_CIRCLE_KIND, PoolScope.LOCAL)
                        .addEntityKind(SpriteImage.HEALTH_BAR_KIND)
                        .setPoolCapacity(SpriteImage.HEALTH_BAR_KIND, 0)
                        .setPoolLayout(SpriteImage.HEALTH_BAR_KIND, SelectionImagePoolLayout.HEALTH_BARS)
-                       .setLocalPool(SpriteImage.HEALTH_BAR_KIND, true)
+                       .setPoolScope(SpriteImage.HEALTH_BAR_KIND, PoolScope.LOCAL)
                        .setUnitBounds(ScrGameUnitBounds.FACTORY)
                        .useSystem(SYSTEM_KEY, context -> new Game(context.getSetup().getOptions().get(GameSetup.OPTION)))
                        .useSystem(PlayerTable.KEY, context -> context.require(SYSTEM_KEY).playerTable)
@@ -1909,6 +1910,19 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
         this.simulationPlugins = null;
 
         closed.close();
+    }
+
+    /**
+     * Closes this resource, relinquishing any underlying resources.
+     * <p>
+     * Closes the simulation plugins of this game ({@link #closeSimulationPlugins()}), for an owner that closes the game's systems, such as an
+     * engine game creation that fails after this system attached; a second call does nothing.
+     *
+     * @throws RuntimeException if a plugin's close fails: the first failure, with the later ones suppressed
+     */
+    @Override
+    public void close() {
+        this.closeSimulationPlugins();
     }
 
     /**

@@ -17,7 +17,7 @@ import org.fogofwarlabs.sc4j.scr.game.session.SyncChecksumUtils;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
-import org.fogofwarlabs.sc4j.scr.net.room.GameOptions;
+import org.fogofwarlabs.sc4j.scr.net.room.RoomGameOptions;
 import org.fogofwarlabs.sc4j.scr.net.room.ScrGameRoom;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -88,7 +88,7 @@ final class LanCheatGameTest {
         byte[] mapFile = Files.readAllBytes(mapPath);
         byte[] mapData = MpqArchive.open(mapPath).readFile(SCENARIO);
         ChkFile scenario = ChkFile.parseTolerant(mapData);
-        GameOptions options = GameOptions.MELEE;
+        RoomGameOptions options = RoomGameOptions.MELEE;
         InMemoryLanScenario network = new InMemoryLanScenario(players);
         LanLobby.Setup setup = LanLobby.Setup.create(scenario, options,
                                                      "host",

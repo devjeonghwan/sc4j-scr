@@ -1175,11 +1175,10 @@ public final class ReplayRuntime implements AutoCloseable {
      */
     private void updateTickRate() {
         ReplayPlayer driver = this.player;
-        GameSpeed timing = this.getFrameTiming();
-        int duration = Math.max(timing.getFrameDuration(), TickRate.MINIMUM_MILLISECONDS);
+        TickRate tickRate = this.getFrameTiming().getTickRate();
 
-        if (driver != null && driver.getPacer().getTickRate().getMilliseconds() != duration) {
-            driver.getPacer().setTickRate(timing.getTickRate());
+        if (driver != null && !driver.getPacer().getTickRate().equals(tickRate)) {
+            driver.getPacer().setTickRate(tickRate);
         }
     }
 
@@ -1213,7 +1212,7 @@ public final class ReplayRuntime implements AutoCloseable {
      * <p>
      * Closes the simulation plugins of the runtime's game ({@link Game#closeSimulationPlugins()}); the owner runs no game loop of the runtime
      * afterwards. A second call does nothing. A runtime over a given game ({@link #createPlayback}) whose start an engine replay player runs is
-     * not closed: the game lives on in that player.
+     * not closed: the game lives on in that player, which closes it through the start ({@link ReplayStart#close()}).
      *
      * @throws RuntimeException if a plugin's close fails: the first failure, with the later ones suppressed
      */

@@ -7,7 +7,7 @@ import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderSession;
-import org.fogofwarlabs.sc4j.scr.net.room.GameOptions;
+import org.fogofwarlabs.sc4j.scr.net.room.RoomGameOptions;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -32,7 +32,7 @@ import java.util.stream.Stream;
  * and the download resumes from the host when that holder leaves.
  */
 final class LanMapTransferTest {
-    private static final byte @NotNull [] GAME_DATA = GameOptions.MELEE.encode();
+    private static final byte @NotNull [] GAME_DATA = RoomGameOptions.MELEE.encode();
 
     private static final int HOST_PLAYER = 0;
     private static final int JOINER_PLAYER = 1;

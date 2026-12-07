@@ -292,7 +292,7 @@ public interface ScrRoomClient extends AutoCloseable {
      * @param speed    the game speed, {@code 0}..{@code 6}
      * @throws IOException if the game port cannot be opened
      */
-    void host(@NotNull String gameName, @NotNull HostedMap map, @NotNull GameOptions options, int speed) throws IOException;
+    void host(@NotNull String gameName, @NotNull HostedMap map, @NotNull RoomGameOptions options, int speed) throws IOException;
 
     /**
      * Creates a game as host on another UDP port (two clients on one computer; the advertisement names the port).
@@ -304,7 +304,7 @@ public interface ScrRoomClient extends AutoCloseable {
      * @param port     the game port
      * @throws IOException if the game port cannot be opened
      */
-    void host(@NotNull String gameName, @NotNull HostedMap map, @NotNull GameOptions options, int speed, int port) throws IOException;
+    void host(@NotNull String gameName, @NotNull HostedMap map, @NotNull RoomGameOptions options, int speed, int port) throws IOException;
 
     /**
      * Hosts a multiplayer saved game using its saved lobby and advertised save id. Each machine uses the map in its own

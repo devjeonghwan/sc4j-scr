@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.beaconlink.client.BeaconLinkClient;
 import org.fogofwarlabs.sc4j.beaconlink.peer.PeerSocket;
 import org.fogofwarlabs.sc4j.beaconlink.test.client.ClientScenario;
 import org.fogofwarlabs.sc4j.beaconlink.test.nat.NatType;
+import org.fogofwarlabs.sc4j.engine.lockstep.ConnectionState;
 import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
 import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
 import org.fogofwarlabs.sc4j.net.discovery.JoinRefusal;
@@ -23,7 +24,6 @@ import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplaySession;
 import org.fogofwarlabs.sc4j.scr.game.session.LiveGame;
 import org.fogofwarlabs.sc4j.scr.game.session.SyncChecksumUtils;
-import org.fogofwarlabs.sc4j.scr.game.session.WaitingLink;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
@@ -34,7 +34,7 @@ import org.fogofwarlabs.sc4j.scr.net.lan.*;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderSession;
 import org.fogofwarlabs.sc4j.scr.net.proxy.GameProxySocket;
 import org.fogofwarlabs.sc4j.scr.net.room.GameInformation;
-import org.fogofwarlabs.sc4j.scr.net.room.GameOptions;
+import org.fogofwarlabs.sc4j.scr.net.room.RoomGameOptions;
 import org.fogofwarlabs.sc4j.scr.net.room.ListedGame;
 import org.fogofwarlabs.sc4j.scr.net.room.ScrGameRoom;
 import org.fogofwarlabs.sc4j.scr.net.room.ScrRoomClient;
@@ -503,8 +503,8 @@ final class BeaconLinkProviderTest {
 
             runProviders(link, providers, () -> isOpen(hostOverlay, joinerParticipant), "the host's channel to the joiner opens");
             Assertions.assertEquals(joinerParticipant, host.findParticipant(joinerAddress));
-            Assertions.assertEquals(WaitingLink.CONNECTED, host.getWaitingLink(joinerAddress));
-            Assertions.assertEquals(WaitingLink.CONNECTED, host.getWaitingLink(UNKNOWN_ADDRESS), "an address of no participant");
+            Assertions.assertEquals(ConnectionState.CONNECTED, host.getConnectionState(joinerAddress));
+            Assertions.assertEquals(ConnectionState.CONNECTED, host.getConnectionState(UNKNOWN_ADDRESS), "an address of no participant");
 
             host.onGameStarted();
             joiner.onGameStarted();
@@ -515,13 +515,13 @@ final class BeaconLinkProviderTest {
 
             Assertions.assertNotNull(lost);
             lost.close();
-            Assertions.assertEquals(WaitingLink.NO_CONNECTION, host.getWaitingLink(joinerAddress), "a closed channel is no connection");
+            Assertions.assertEquals(ConnectionState.DISCONNECTED, host.getConnectionState(joinerAddress), "a closed channel is no connection");
             runProviders(link, providers, () -> hostOverlay.getChannel(joinerParticipant) != lost && isOpen(hostOverlay, joinerParticipant) &&
                                                 joinerOverlay.getChannel(hostParticipant) != joinerLost && isOpen(joinerOverlay, hostParticipant),
                          "both sides open new channels to the kept participant");
             Assertions.assertNull(host.pollDeparture(), "a closed channel of a running game is no departure");
             Assertions.assertEquals(joinerParticipant, host.findParticipant(joinerAddress));
-            Assertions.assertEquals(WaitingLink.CONNECTED, host.getWaitingLink(joinerAddress));
+            Assertions.assertEquals(ConnectionState.CONNECTED, host.getConnectionState(joinerAddress));
             Assertions.assertTrue(hostOverlay.getParticipants().contains(joinerParticipant));
 
             // The game reports the joiner's departure: the host no longer opens a new channel once the joiner is gone.
@@ -533,7 +533,7 @@ final class BeaconLinkProviderTest {
             joiner.close();
             providers.remove(joiner);
             runProviders(link, providers, () -> released.getState() == ChannelState.CLOSED, "the departed joiner's channel closes");
-            Assertions.assertEquals(WaitingLink.NO_CONNECTION, host.getWaitingLink(joinerAddress));
+            Assertions.assertEquals(ConnectionState.DISCONNECTED, host.getConnectionState(joinerAddress));
             runProviders(link, providers, () -> ++steps[0] > REOPEN_WAIT_STEPS, "the reopen intervals pass");
             Assertions.assertSame(released, hostOverlay.getChannel(joinerParticipant), "a departed member gets no new channel");
         }
@@ -743,7 +743,7 @@ final class BeaconLinkProviderTest {
                 Player host = openPlayer(link, node, NatType.FULL_CONE, identity, "host", mapFolders);
 
                 players.add(host);
-                host.client.host(GAME_NAME, ScrRoomClient.HostedMap.read(mapPath, scenario, SHARED_MAP), GameOptions.MELEE, GameSpeed.FASTEST);
+                host.client.host(GAME_NAME, ScrRoomClient.HostedMap.read(mapPath, scenario, SHARED_MAP), RoomGameOptions.MELEE, GameSpeed.FASTEST);
 
                 Player joiner = openPlayer(link, node, NatType.FULL_CONE, identity, "joiner", mapFolders);
                 ListedGame[] listed = new ListedGame[1];
@@ -806,7 +806,7 @@ final class BeaconLinkProviderTest {
                 Player host = openPlayer(link, node, NatType.FULL_CONE, identity, "host", mapFolders);
 
                 players.add(host);
-                host.client.host(GAME_NAME, ScrRoomClient.HostedMap.read(mapPath, scenario, SHARED_MAP), GameOptions.MELEE, GameSpeed.FASTEST);
+                host.client.host(GAME_NAME, ScrRoomClient.HostedMap.read(mapPath, scenario, SHARED_MAP), RoomGameOptions.MELEE, GameSpeed.FASTEST);
 
                 Player joiner = openPlayer(link, node, NatType.FULL_CONE, identity, "joiner", mapFolders);
                 ListedGame[] listed = new ListedGame[1];
@@ -884,7 +884,7 @@ final class BeaconLinkProviderTest {
                 Player host = openPlayer(link, node, hostType, identity, "host", mapFolders);
 
                 players.add(host);
-                host.client.host(GAME_NAME, ScrRoomClient.HostedMap.read(mapPath, scenario, mapName), GameOptions.MELEE, GameSpeed.FASTEST);
+                host.client.host(GAME_NAME, ScrRoomClient.HostedMap.read(mapPath, scenario, mapName), RoomGameOptions.MELEE, GameSpeed.FASTEST);
 
                 for (NatType joinerType : joinerTypes) {
                     Player joiner = openPlayer(link, node, joinerType, identity, "joiner" + players.size(), mapFolders);

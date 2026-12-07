@@ -14,7 +14,7 @@ import org.fogofwarlabs.sc4j.scr.net.provider.ProviderPacket;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderSession;
 import org.fogofwarlabs.sc4j.scr.net.proxy.GameProxySocket;
 import org.fogofwarlabs.sc4j.scr.net.room.GameInformation;
-import org.fogofwarlabs.sc4j.scr.net.room.GameOptions;
+import org.fogofwarlabs.sc4j.scr.net.room.RoomGameOptions;
 import org.fogofwarlabs.sc4j.scr.net.room.ListedGame;
 import org.fogofwarlabs.sc4j.scr.net.room.ScrGameRoom;
 import org.jetbrains.annotations.NotNull;
@@ -242,7 +242,7 @@ public final class LanProbeScenario {
 
                 System.out.println("LAN PROBE: lobby built from " + map);
 
-                return LanLobby.Setup.create(ChkFile.parseTolerant(scenario), GameOptions.TOP_VS_BOTTOM_1,
+                return LanLobby.Setup.create(ChkFile.parseTolerant(scenario), RoomGameOptions.TOP_VS_BOTTOM_1,
                                              toon,
                                              LanTestResources.CAPTURED_MAP_FILE_NAME, (int) CAPTURED_MAP_SIZE, (int) CAPTURED_MAP_CHECKSUM);
             }

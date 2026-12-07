@@ -114,14 +114,14 @@ final class GameSnapshotTest {
         org.fogofwarlabs.sc4j.engine.game.Game game = simulation.getGame();
         int tick = game.getTick();
 
-        capture.capture(game);
+        capture.capture(game, true);
 
         byte[] captured = SystemSnapshotScenario.writeSnapshot(capture.toSnapshot());
         List<long[]> firstRun = runTicks(runtime, skipFailedPlayback);
         Map<String, byte[]> firstParts = captureParts(game);
         byte[] firstSnapshot = SystemSnapshotScenario.writeSnapshot(StateSnapshot.capture(game));
 
-        simulation.restore(capture);
+        simulation.restore(capture, false);
 
         Assertions.assertEquals(tick, game.getTick());
         Assertions.assertEquals(capture.getStateHash(), game.computeStateHash(), "the restored game at tick " + tick);

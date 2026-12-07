@@ -13,7 +13,7 @@ import java.util.HexFormat;
  * Stores the game options of a game room in the {@code 32}-byte little-endian {@link GameTemplate} layout. Construction copies the eleven
  * option bytes; encoding preserves their order and zeroes the trailing padding.
  */
-public final class GameOptions {
+public final class RoomGameOptions {
     /**
      * The size of the game data: the size of the game options ({@link GameTemplate#SIZE}).
      */
@@ -22,19 +22,19 @@ public final class GameOptions {
     /**
      * Melee ({@code Templates/Melee(1).got}; the option bytes of {@code MeleeGameSetup}).
      */
-    public static final @NotNull GameOptions MELEE = parse(GameTemplate.MELEE.encode());
+    public static final @NotNull RoomGameOptions MELEE = parse(GameTemplate.MELEE.encode());
     /**
      * Free For All ({@code Templates/Free For All(1).got}).
      */
-    public static final @NotNull GameOptions FREE_FOR_ALL = parse(GameTemplate.FREE_FOR_ALL.encode());
+    public static final @NotNull RoomGameOptions FREE_FOR_ALL = parse(GameTemplate.FREE_FOR_ALL.encode());
     /**
      * Use Map Settings ({@code Templates/Use Map Settings(1).got}).
      */
-    public static final @NotNull GameOptions USE_MAP_SETTINGS = parse(GameTemplate.USE_MAP_SETTINGS.encode());
+    public static final @NotNull RoomGameOptions USE_MAP_SETTINGS = parse(GameTemplate.USE_MAP_SETTINGS.encode());
     /**
      * Top vs Bottom with one top slot.
      */
-    public static final @NotNull GameOptions TOP_VS_BOTTOM_1 = parse(
+    public static final @NotNull RoomGameOptions TOP_VS_BOTTOM_1 = parse(
             HexFormat.of().parseHex("0f00010001000000010101020200010100010000000000320000000000000000")
     );
 
@@ -54,13 +54,13 @@ public final class GameOptions {
     private static final int WORD_MASK = 0xFFFF;
 
     /**
-     * Creates a {@link GameOptions} instance from the {@code 32}-byte game data.
+     * Creates a {@link RoomGameOptions} instance from the {@code 32}-byte game data.
      *
      * @param data the {@code 32}-byte game data
-     * @return the created {@link GameOptions} instance
+     * @return the created {@link RoomGameOptions} instance
      * @throws IllegalArgumentException if the data is shorter than {@link #SIZE}
      */
-    public static @NotNull GameOptions parse(byte @NotNull [] data) {
+    public static @NotNull RoomGameOptions parse(byte @NotNull [] data) {
         if (data.length < SIZE) {
             throw Exceptions.newIllegalArgumentException("The game data holds {0} bytes, not {1}.", data.length, SIZE);
         }
@@ -74,7 +74,7 @@ public final class GameOptions {
 
         buffer.get(options);
 
-        return new GameOptions(typeId, leagueId, subtypeId, subtypeValue, options, buffer.getInt(), buffer.getInt());
+        return new RoomGameOptions(typeId, leagueId, subtypeId, subtypeValue, options, buffer.getInt(), buffer.getInt());
     }
 
 
@@ -91,7 +91,7 @@ public final class GameOptions {
     private final int resourcesValue;
 
     /**
-     * Creates a {@link GameOptions} instance.
+     * Creates a {@link RoomGameOptions} instance.
      *
      * @param typeId         the type id
      * @param leagueId       the league id
@@ -102,11 +102,11 @@ public final class GameOptions {
      * @param resourcesValue the resources value
      * @throws IllegalArgumentException if there are not eleven option bytes
      */
-    public GameOptions(int typeId, int leagueId,
-                          int subtypeId, int subtypeValue,
-                          byte @NotNull [] options,
-                          int victoryValue,
-                          int resourcesValue) {
+    public RoomGameOptions(int typeId, int leagueId,
+                           int subtypeId, int subtypeValue,
+                           byte @NotNull [] options,
+                           int victoryValue,
+                           int resourcesValue) {
         if (options.length != GameTemplate.OPTION_COUNT) {
             throw Exceptions.newIllegalArgumentException("A game type has eleven option bytes.");
         }

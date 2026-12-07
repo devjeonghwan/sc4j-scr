@@ -12,7 +12,7 @@ import org.fogofwarlabs.sc4j.scr.game.session.LiveGame;
 import org.fogofwarlabs.sc4j.scr.game.session.SyncChecksumUtils;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
-import org.fogofwarlabs.sc4j.scr.net.room.GameOptions;
+import org.fogofwarlabs.sc4j.scr.net.room.RoomGameOptions;
 import org.fogofwarlabs.sc4j.scr.net.room.ScrGameRoom;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -159,7 +159,7 @@ final class LanObserverGameTest {
                 network.now++;
 
                 if (!observerLeft && observer.game.getCurrentFrame() == OBSERVER_LEAVE_FRAME) {
-                    network.sessions[OBSERVER_CLIENT].leave(LiveGame.LEAVE_REASON);
+                    network.sessions[OBSERVER_CLIENT].leave(LiveGame.LEAVE_REASON.getCode());
                     observerLeft = true;
                 }
 
@@ -191,7 +191,7 @@ final class LanObserverGameTest {
         byte[] mapFile = Files.readAllBytes(mapPath);
         byte[] mapData = MpqArchive.open(mapPath).readFile("staredit\\scenario.chk");
         ChkFile scenario = ChkFile.parseTolerant(mapData);
-        GameOptions options = GameOptions.MELEE;
+        RoomGameOptions options = RoomGameOptions.MELEE;
         LanLobby.Setup setup = LanLobby.Setup.create(scenario, options,
                                                      "host",
                                                      MAP_NAME,
@@ -267,7 +267,7 @@ final class LanObserverGameTest {
         byte[] mapFile = Files.readAllBytes(mapPath);
         byte[] mapData = MpqArchive.open(mapPath).readFile("staredit\\scenario.chk");
         ChkFile scenario = ChkFile.parseTolerant(mapData);
-        GameOptions options = GameOptions.MELEE;
+        RoomGameOptions options = RoomGameOptions.MELEE;
         LanLobby.Setup setup = LanLobby.Setup.create(scenario, options,
                                                      "host",
                                                      MAP_NAME,

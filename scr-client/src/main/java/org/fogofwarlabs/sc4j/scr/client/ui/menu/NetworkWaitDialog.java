@@ -54,7 +54,7 @@ public final class NetworkWaitDialog {
             String line = null;
 
             for (int index = 0; index < plugins.length && line == null; index++) {
-                line = plugins[index].findWaitingPlayerText(player.getName(), player.getLink(), target);
+                line = plugins[index].findWaitingPlayerText(player.getName(), player.getConnectionState(), target);
             }
 
             lines.add(line == null ? player.getName() : line);

@@ -10,7 +10,7 @@ import org.fogofwarlabs.sc4j.scr.game.session.LiveGame;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderSession;
 import org.fogofwarlabs.sc4j.scr.net.room.GameInformation;
-import org.fogofwarlabs.sc4j.scr.net.room.GameOptions;
+import org.fogofwarlabs.sc4j.scr.net.room.RoomGameOptions;
 import org.fogofwarlabs.sc4j.scr.net.room.ListedGame;
 import org.fogofwarlabs.sc4j.scr.net.room.ScrGameRoom;
 import org.fogofwarlabs.sc4j.scr.net.room.ScrRoomClient;
@@ -85,7 +85,7 @@ final class LanClientLiveTest {
             host.setTurnRate(HOST_TURN_RATE);
 
             int hostPort = LanTestPortUtils.bindFreePort(port -> host.host(GAME_NAME, ScrRoomClient.HostedMap.read(mapPath, map, "Bottleneck"),
-                                                                           GameOptions.TOP_VS_BOTTOM_1, GameSpeed.FASTEST, port));
+                                                                           RoomGameOptions.TOP_VS_BOTTOM_1, GameSpeed.FASTEST, port));
             long deadline = System.currentTimeMillis() + LIMIT_MILLISECONDS;
             ListedGame listed = null;
 
@@ -209,14 +209,14 @@ final class LanClientLiveTest {
             ChkFile eud = ChkFile.parseTolerant(MpqArchive.open(eudPath).readFile(SCENARIO));
 
             LanTestPortUtils.bindFreePort(port -> host.host("s4jeudgame", ScrRoomClient.HostedMap.read(eudPath, eud, "eud_com"),
-                                                            GameOptions.USE_MAP_SETTINGS, GameSpeed.FASTEST, port));
+                                                            RoomGameOptions.USE_MAP_SETTINGS, GameSpeed.FASTEST, port));
 
             Assertions.assertEquals(ORIGINAL_LIMITS_FLAG | EUD_MAP_FLAG, host.getGameFlags());
 
             ChkFile melee = ChkFile.parseTolerant(MpqArchive.open(meleePath).readFile(SCENARIO));
 
             LanTestPortUtils.bindFreePort(port -> host.host("s4jmeleegame", ScrRoomClient.HostedMap.read(meleePath, melee, "Bottleneck"),
-                                                            GameOptions.MELEE, GameSpeed.FASTEST, port));
+                                                            RoomGameOptions.MELEE, GameSpeed.FASTEST, port));
 
             Assertions.assertEquals(0, host.getGameFlags());
         }
@@ -236,7 +236,7 @@ final class LanClientLiveTest {
             host.setTurnRate(ScrRoomClient.DYNAMIC_TURN_RATE);
 
             LanTestPortUtils.bindFreePort(port -> host.host(GAME_NAME, ScrRoomClient.HostedMap.read(mapPath, map, "Bottleneck"),
-                                                            GameOptions.MELEE, GameSpeed.FASTEST, port));
+                                                            RoomGameOptions.MELEE, GameSpeed.FASTEST, port));
 
             GameInformation hosted = host.getGameInformation();
             LanLobby lobby = host.getLobby();
@@ -264,7 +264,7 @@ final class LanClientLiveTest {
 
         try (LanClient host = LanClient.open("hostplayer", NO_MAP_FOLDERS)) {
             LanTestPortUtils.bindFreePort(port -> host.host(GAME_NAME, ScrRoomClient.HostedMap.read(mapPath, map, "Bottleneck"),
-                                                            GameOptions.MELEE, GameSpeed.FASTEST, port));
+                                                            RoomGameOptions.MELEE, GameSpeed.FASTEST, port));
 
             LanLobby lobby = host.getLobby();
 

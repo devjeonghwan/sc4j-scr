@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.client.audio;
 
 import org.fogofwarlabs.sc4j.engine.animation.effect.SoundEffect;
 import org.fogofwarlabs.sc4j.engine.animation.effect.SoundEffectListener;
+import org.fogofwarlabs.sc4j.engine.animation.effect.SoundPlayback;
 import org.fogofwarlabs.sc4j.engine.animation.effect.SoundPlayer;
 import org.fogofwarlabs.sc4j.engine.simulation.TickEffects;
 import org.fogofwarlabs.sc4j.scr.client.world.ClientCamera;
@@ -9,6 +10,7 @@ import org.fogofwarlabs.sc4j.scr.client.world.ScrGameView;
 import org.fogofwarlabs.sc4j.scr.client.world.ScrPresentation;
 import org.fogofwarlabs.sc4j.scr.game.presentation.ScrSoundValues;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Plays the sounds of an SC:R game on the client through its {@link ClientSoundPlayback} ({@link ClientSoundPlayback#playEvent}), as the
@@ -59,23 +61,26 @@ public final class ScrSoundPlayer implements SoundPlayer {
 
 
     /**
-     * Plays a sound a tick raised.
+     * Plays a sound a tick raised and returns its playback, by which a rollback that removes the sound's tick stops it.
      * <p>
      * Plays nothing while the player is muted. Otherwise plays the sound at its world position by the native values the game took when it raised
      * it: its sound id and its voice.
      *
      * @param effect the sound with its source entity or none, its sound type, its world position and the values the game took when it raised it
+     * @return {@code null}: a played sound is not stopped
      * @throws IllegalStateException if the sound has no native values
      * @throws NullPointerException  if the game was built without game data
      */
     @Override
-    public void play(@NotNull SoundEffect effect) {
+    public @Nullable SoundPlayback play(@NotNull SoundEffect effect) {
         if (!this.audible) {
-            return;
+            return null;
         }
 
         ScrSoundValues values = effect.requireValues(ScrSoundValues.class);
 
         this.playback.playEvent(this.gameView, this.presentation, this.camera, values.getSoundId(), values.getVoice(), effect.getX(), effect.getY());
+
+        return null;
     }
 }

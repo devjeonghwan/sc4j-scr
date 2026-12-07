@@ -575,7 +575,8 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
     /**
      * Creates the start of an engine replay player over this session's game: the simulation with this session as its inputs and its end, for a
      * player whose pause runs held paused ticks ({@link ReplayPlayer.PauseMode#PAUSED_TICKS}). The session listens to the simulation's ticks
-     * for the last completed frame.
+     * for the last completed frame. Closing the start closes the simulation plugins of the session's game ({@link Game#closeSimulationPlugins()}):
+     * the player closes the start it replaces by a restart and its last start when it is closed ({@link ReplayPlayer#close()}).
      *
      * @param simulation the simulation of the game that ran the startup phases as setup ticks, without inputs yet
      * @return the created start
@@ -588,7 +589,7 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
 
         simulation.addTickListener(this);
 
-        return new ReplayStart(simulation, this, this);
+        return new ReplayStart(simulation, this, this, this.game::closeSimulationPlugins);
     }
 
     /**

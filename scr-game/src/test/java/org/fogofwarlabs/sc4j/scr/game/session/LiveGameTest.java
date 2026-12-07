@@ -1,10 +1,13 @@
 package org.fogofwarlabs.sc4j.scr.game.session;
 
 import org.fogofwarlabs.sc4j.engine.command.CommandInput;
+import org.fogofwarlabs.sc4j.engine.lockstep.ConnectionState;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepTransport;
 import org.fogofwarlabs.sc4j.engine.lockstep.PeerTurn;
+import org.fogofwarlabs.sc4j.engine.lockstep.WaitPolicy;
 import org.fogofwarlabs.sc4j.engine.lockstep.WaitingPeers;
+import org.fogofwarlabs.sc4j.engine.lockstep.WaitingState;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
@@ -71,6 +74,7 @@ final class LiveGameTest {
      */
     private static final int WAIT_COUNTDOWN = 30;
     private static final int NO_WAIT_COUNTDOWN = -1;
+    private static final long MILLISECONDS_PER_SECOND = 1000L;
     /**
      * The Unix time of a typed line, the key draws a single-player cheat check makes, and the text results of a discarded
      * line and of a cheat.
@@ -319,62 +323,74 @@ final class LiveGameTest {
     }
 
     /**
-     * A transport that tells the connection states of its awaited players, over a transport's waiting state.
+     * A waiting state with a fixed countdown, whose awaited participants have the connection states of a function.
      */
-    private static final class LinkedTransport implements LockstepTransport, WaitingTransport {
-        private final @NotNull LockstepTransport waiting;
-        private final @NotNull Function<@NotNull LockstepPeer, @NotNull WaitingLink> links;
+    private static final class FixedWaitingState implements WaitingState {
+        private final @NotNull List<@NotNull LockstepPeer> awaited;
+        private final long countdownMillis;
+        private final @NotNull Function<@NotNull LockstepPeer, @NotNull ConnectionState> connections;
 
-        private LinkedTransport(@NotNull LockstepTransport waiting, @NotNull Function<@NotNull LockstepPeer, @NotNull WaitingLink> links) {
-            this.waiting = waiting;
-            this.links   = links;
+        private @NotNull WaitPolicy policy;
+
+        private FixedWaitingState(@NotNull List<@NotNull LockstepPeer> awaited, long countdownMillis,
+                                  @NotNull Function<@NotNull LockstepPeer, @NotNull ConnectionState> connections) {
+            this.awaited         = awaited;
+            this.countdownMillis = countdownMillis;
+            this.connections     = connections;
+
+            this.policy = WaitPolicy.NEVER_HOLDS;
         }
 
         @Override
-        public int getTurnsInTransit() {
-            return this.waiting.getTurnsInTransit();
+        public boolean isWaiting() {
+            return !this.awaited.isEmpty();
         }
 
         @Override
-        public @Nullable WaitingPeers getWaitingPeers() {
-            return this.waiting.getWaitingPeers();
+        public @NotNull List<@NotNull LockstepPeer> getAwaitedPeers() {
+            return this.awaited;
         }
 
         @Override
-        public @NotNull WaitingLink getWaitingLink(@NotNull LockstepPeer peer) {
-            return this.links.apply(peer);
+        public @NotNull List<@NotNull LockstepPeer> getOverduePeers() {
+            return this.countdownMillis < 0L ? List.of() : this.awaited;
         }
 
         @Override
-        public void setWaitRule(@NotNull WaitRule rule) {
+        public long getCountdownMillis() {
+            return this.countdownMillis;
         }
 
         @Override
-        public int getWaitCountdown() {
-            return this.waiting instanceof WaitingTransport side ? side.getWaitCountdown() : WaitCountdown.CLOSED;
+        public @NotNull ConnectionState getConnectionState(@NotNull LockstepPeer peer) {
+            return this.connections.apply(peer);
         }
 
         @Override
-        public void sendTurn(byte @NotNull [] turn) {
-            this.waiting.sendTurn(turn);
+        public @NotNull WaitPolicy getWaitPolicy() {
+            return this.policy;
         }
 
         @Override
-        public @Nullable List<@NotNull PeerTurn> receiveTurns() {
-            return this.waiting.receiveTurns();
+        public void setWaitPolicy(@NotNull WaitPolicy policy) {
+            this.policy = policy;
+        }
+
+
+        @Override
+        public boolean requestDrop(@NotNull LockstepPeer peer) {
+            return false;
         }
     }
 
     /**
-     * A transport whose turns never arrive, with a waiting state and the waiting dialog's countdown of its own rule.
+     * A transport whose turns never arrive, with a waiting state.
      */
-    private static final class CountdownTransport implements LockstepTransport, WaitingTransport {
-        private final @NotNull WaitingPeers waiting;
-        private final @NotNull WaitCountdown countdown;
+    private static final class AwaitingTransport implements LockstepTransport {
+        private final @NotNull WaitingState waiting;
 
-        private CountdownTransport(@NotNull WaitingPeers waiting, @NotNull WaitCountdown countdown) {
-            this.waiting   = waiting;
-            this.countdown = countdown;
+        private AwaitingTransport(@NotNull WaitingState waiting) {
+            this.waiting = waiting;
         }
 
         @Override
@@ -383,23 +399,10 @@ final class LiveGameTest {
         }
 
         @Override
-        public @NotNull WaitingPeers getWaitingPeers() {
+        public @NotNull WaitingState getWaitingState() {
             return this.waiting;
         }
 
-        @Override
-        public @NotNull WaitingLink getWaitingLink(@NotNull LockstepPeer peer) {
-            return WaitingLink.CONNECTED;
-        }
-
-        @Override
-        public void setWaitRule(@NotNull WaitRule rule) {
-        }
-
-        @Override
-        public int getWaitCountdown() {
-            return this.countdown.getCount();
-        }
 
         @Override
         public void sendTurn(byte @NotNull [] turn) {
@@ -412,28 +415,35 @@ final class LiveGameTest {
     }
 
     /**
-     * Creates a {@link LockstepTransport} instance whose players' turns are overdue.
+     * Creates a {@link LockstepTransport} instance whose players' turns are overdue, all of them connected.
      *
      * @param waitingPlayers the overdue players by their network ids
-     * @param waitCountdown  the waiting-for-players countdown, {@link WaitCountdown#CLOSED} while the turns arrive
+     * @param waitCountdown  the waiting-for-players countdown in seconds, {@link WaitCountdown#CLOSED} while the turns arrive
      * @return the created {@link LockstepTransport} instance
      */
     private static @NotNull LockstepTransport createWaitingTransport(@NotNull List<@NotNull Integer> waitingPlayers, int waitCountdown) {
-        WaitCountdown countdown = new WaitCountdown(Math.max(waitCountdown, 0), 0L, 0L, 0);
-        WaitingPeers waiting = new WaitingPeers(0L, 0L);
+        return createWaitingTransport(waitingPlayers, waitCountdown, peer -> ConnectionState.CONNECTED);
+    }
+
+    /**
+     * Creates a {@link LockstepTransport} instance whose players' turns are overdue.
+     *
+     * @param waitingPlayers the overdue players by their network ids
+     * @param waitCountdown  the waiting-for-players countdown in seconds, {@link WaitCountdown#CLOSED} while the turns arrive
+     * @param connections    the state of the connection to each player
+     * @return the created {@link LockstepTransport} instance
+     */
+    private static @NotNull LockstepTransport createWaitingTransport(@NotNull List<@NotNull Integer> waitingPlayers, int waitCountdown,
+                                                                     @NotNull Function<@NotNull LockstepPeer, @NotNull ConnectionState> connections) {
         List<LockstepPeer> awaited = new ArrayList<>();
 
         for (int playerId : waitingPlayers) {
             awaited.add(NetworkPeerUtils.getPeer(playerId));
         }
 
-        waiting.update(awaited, 0L);
+        long countdownMillis = waitCountdown == WaitCountdown.CLOSED ? -1L : waitCountdown * MILLISECONDS_PER_SECOND;
 
-        if (waitCountdown != WaitCountdown.CLOSED) {
-            countdown.advance(0L);
-        }
-
-        return new CountdownTransport(waiting, countdown);
+        return new AwaitingTransport(new FixedWaitingState(awaited, countdownMillis, connections));
     }
 
     /**
@@ -540,27 +550,29 @@ final class LiveGameTest {
     @Test
     void waiting_list_takes_the_connection_states_of_a_transport_that_tells_them() throws IOException {
         LiveGame game = new LiveGame(createRepeatedJoinSetup(), SEED, HOST_PLAYER);
-        LockstepTransport waiting = createWaitingTransport(List.of(JOINER_PLAYER), WAIT_COUNTDOWN);
         List<LockstepPeer> asked = new ArrayList<>();
 
-        game.attachNetwork(new LinkedTransport(waiting, peer -> {
+        game.attachNetwork(createWaitingTransport(List.of(JOINER_PLAYER), WAIT_COUNTDOWN, peer -> {
             asked.add(peer);
 
-            return WaitingLink.CONNECTING;
+            return ConnectionState.CONNECTING;
         }), TURNS_IN_TRANSIT, false);
 
         List<WaitingPlayer> players = game.getWaitingPlayers(new RuntimeRandom(GAME_GENERATOR_STATE));
 
         Assertions.assertEquals(1, players.size());
         Assertions.assertEquals(JOINER_NAME, players.getFirst().getName());
-        Assertions.assertEquals(WaitingLink.CONNECTING, players.getFirst().getLink());
+        Assertions.assertEquals(ConnectionState.CONNECTING, players.getFirst().getConnectionState());
         Assertions.assertEquals(List.of(NetworkPeerUtils.getPeer(JOINER_PLAYER)), asked);
 
         LiveGame plain = new LiveGame(createRepeatedJoinSetup(), SEED, HOST_PLAYER);
+        WaitingPeers standard = new WaitingPeers(0L, WAIT_COUNTDOWN * MILLISECONDS_PER_SECOND);
 
-        plain.attachNetwork(createWaitingTransport(List.of(JOINER_PLAYER), WAIT_COUNTDOWN), TURNS_IN_TRANSIT, false);
+        standard.update(List.of(NetworkPeerUtils.getPeer(JOINER_PLAYER)), 0L);
+        plain.attachNetwork(new AwaitingTransport(standard), TURNS_IN_TRANSIT, false);
 
-        Assertions.assertEquals(WaitingLink.CONNECTED, plain.getWaitingPlayers(new RuntimeRandom(GAME_GENERATOR_STATE)).getFirst().getLink(),
+        Assertions.assertEquals(WAIT_COUNTDOWN, plain.getWaitCountdown(), "the engine waiting state counts down to its drop time");
+        Assertions.assertEquals(ConnectionState.CONNECTED, plain.getWaitingPlayers(new RuntimeRandom(GAME_GENERATOR_STATE)).getFirst().getConnectionState(),
                                 "a transport that does not tell has its players connected");
     }
 

@@ -6,9 +6,8 @@ import org.fogofwarlabs.sc4j.engine.lockstep.*;
 import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandIds;
 import org.fogofwarlabs.sc4j.scr.game.session.LiveGame;
-import org.fogofwarlabs.sc4j.scr.game.session.NativeWaitRule;
+import org.fogofwarlabs.sc4j.scr.game.session.NativeWaitPolicy;
 import org.fogofwarlabs.sc4j.scr.game.session.NetworkPeerUtils;
-import org.fogofwarlabs.sc4j.scr.game.session.WaitingLink;
 import org.fogofwarlabs.sc4j.scr.net.discovery.LanRecord;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderPacket;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderPeer;
@@ -53,9 +52,10 @@ final class LanTurnTransportTest {
      */
     private static final int WAIT_COUNTDOWN_SECONDS = 45;
     /**
-     * The nominal drop countdown of the engine waiting state once the peer is overdue: the dialog's countdown.
+     * The countdown of the waiting state once the peer is overdue: the dialog's countdown.
      */
     private static final long WAIT_COUNTDOWN_MILLISECONDS = 45_000L;
+    private static final long MILLISECONDS_PER_SECOND = 1000L;
     /**
      * A little more than the countdown's second.
      */
@@ -108,11 +108,11 @@ final class LanTurnTransportTest {
      */
     private static final class OfflineNetwork implements NetworkProvider {
         private boolean offline;
-        private @NotNull WaitingLink link;
+        private @NotNull ConnectionState connectionState;
 
         private OfflineNetwork() {
-            this.offline = false;
-            this.link    = WaitingLink.CONNECTED;
+            this.offline         = false;
+            this.connectionState = ConnectionState.CONNECTED;
         }
 
         @Override
@@ -146,8 +146,8 @@ final class LanTurnTransportTest {
         }
 
         @Override
-        public @NotNull WaitingLink getWaitingLink(@NotNull InetSocketAddress address) {
-            return this.link;
+        public @NotNull ConnectionState getConnectionState(@NotNull InetSocketAddress address) {
+            return this.connectionState;
         }
 
         @Override
@@ -178,6 +178,28 @@ final class LanTurnTransportTest {
         @Override
         public void close() {
         }
+    }
+
+    /**
+     * Returns the countdown of a waiting state in whole seconds, as the waiting dialog shows it.
+     */
+    private static int getCountdownSeconds(@NotNull WaitingState waiting) {
+        long countdownMillis = waiting.getCountdownMillis();
+
+        return countdownMillis < 0L ? NO_COUNTDOWN : (int) (countdownMillis / MILLISECONDS_PER_SECOND);
+    }
+
+    /**
+     * Tells whether the network opens the connection to an awaited participant again.
+     */
+    private static boolean isConnecting(@NotNull WaitingState waiting) {
+        for (LockstepPeer peer : waiting.getAwaitedPeers()) {
+            if (waiting.getConnectionState(peer) == ConnectionState.CONNECTING) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static void assertPingIntervals(@NotNull List<@NotNull Integer> pings, int interval) {
@@ -310,7 +332,7 @@ final class LanTurnTransportTest {
             Assertions.assertNull(transport.receiveTurns());
         }
 
-        Assertions.assertEquals(0, transport.getWaitCountdown());
+        Assertions.assertEquals(0, getCountdownSeconds(transport));
     }
 
     @Test
@@ -330,7 +352,7 @@ final class LanTurnTransportTest {
 
         Assertions.assertNotNull(turns);
         Assertions.assertEquals(List.of(JOINER_PLAYER, HOST_PLAYER), turns.stream().map(turn -> turn.getPeer().getNumber()).toList());
-        Assertions.assertEquals(NO_COUNTDOWN, transport.getWaitCountdown());
+        Assertions.assertEquals(NO_COUNTDOWN, getCountdownSeconds(transport));
 
         // Without a client the game names no turn rate; the network's are the provider's caps.
         Assertions.assertEquals(0, transport.getTurnRate().getTurnsPerSecond());
@@ -345,25 +367,25 @@ final class LanTurnTransportTest {
         this.now += WAIT_DELAY_MILLISECONDS - 1;
 
         Assertions.assertNull(transport.receiveTurns());
-        Assertions.assertEquals(NO_COUNTDOWN, transport.getWaitCountdown());
+        Assertions.assertEquals(NO_COUNTDOWN, getCountdownSeconds(transport));
 
         this.now += 1;
 
         Assertions.assertNull(transport.receiveTurns());
-        Assertions.assertEquals(WAIT_COUNTDOWN_SECONDS, transport.getWaitCountdown());
+        Assertions.assertEquals(WAIT_COUNTDOWN_SECONDS, getCountdownSeconds(transport));
 
         for (int second = WAIT_COUNTDOWN_SECONDS - 1; second >= 1; second--) {
             this.now += COUNTDOWN_STEP_MILLISECONDS;
 
             Assertions.assertNull(transport.receiveTurns());
-            Assertions.assertEquals(second, transport.getWaitCountdown());
+            Assertions.assertEquals(second, getCountdownSeconds(transport));
         }
 
         // At zero the joiner (present, not responding) can be dropped at its expected turn.
         this.now += COUNTDOWN_STEP_MILLISECONDS;
 
         Assertions.assertNull(transport.receiveTurns());
-        Assertions.assertEquals(0, transport.getWaitCountdown());
+        Assertions.assertEquals(0, getCountdownSeconds(transport));
 
         // The dialog's Drop Players button, enabled at zero.
         transport.dropWaitingPeers();
@@ -380,7 +402,7 @@ final class LanTurnTransportTest {
         Assertions.assertEquals(JOINER_PLAYER, turns.getFirst().getPeer().getNumber());
         Assertions.assertArrayEquals(new byte[]{LEAVE_GAME, DROPPED_REASON}, turns.getFirst().getTurn());
         Assertions.assertEquals(HOST_PLAYER, turns.get(1).getPeer().getNumber());
-        Assertions.assertEquals(NO_COUNTDOWN, transport.getWaitCountdown());
+        Assertions.assertEquals(NO_COUNTDOWN, getCountdownSeconds(transport));
         Assertions.assertFalse(transport.hasLeft());
         Assertions.assertNull(transport.getLocalDeparture(), "a press of the responding majority keeps the local player in the game");
     }
@@ -405,7 +427,7 @@ final class LanTurnTransportTest {
 
         Assertions.assertNotNull(departure);
         Assertions.assertEquals(DepartureKind.LEFT, departure.getKind());
-        Assertions.assertEquals(LanLobby.DROP_REASON, departure.getReason());
+        Assertions.assertEquals(LanLobby.DROP_REASON, departure.getReason().getCode());
         Assertions.assertSame(NetworkPeerUtils.getPeer(HOST_PLAYER), departure.getPeer());
         Assertions.assertTrue(transport.hasLeft());
 
@@ -434,13 +456,13 @@ final class LanTurnTransportTest {
 
             Assertions.assertNotNull(departure);
             Assertions.assertEquals(DepartureKind.LEFT, departure.getKind());
-            Assertions.assertEquals(LanLobby.DROP_REASON, departure.getReason());
+            Assertions.assertEquals(LanLobby.DROP_REASON, departure.getReason().getCode());
             Assertions.assertEquals(0, this.host.getPeers().getFirst().getFlags() & FLAG_DEPARTED, "the other player is not dropped");
         }
     }
 
     @Test
-    void native_wait_rule_counts_down_while_an_awaited_player_connects() {
+    void native_wait_policy_counts_down_while_an_awaited_player_connects() {
         this.joinClients();
 
         OfflineNetwork network = new OfflineNetwork();
@@ -448,17 +470,17 @@ final class LanTurnTransportTest {
         try (LanClient client = LanClient.open("host", network, MapFolders.of(List.of(), LanMapTransfer.DOWNLOAD_FOLDER))) {
             LanTurnTransport transport = new LanTurnTransport(this.host, this::deliver, client, client);
 
-            network.link = WaitingLink.CONNECTING;
-            transport.setWaitRule(new NativeWaitRule());
+            network.connectionState = ConnectionState.CONNECTING;
+            transport.setWaitPolicy(new NativeWaitPolicy());
 
             this.waitForSilentJoiners(transport, List.of(this.joiner));
 
-            Assertions.assertEquals(WaitingLink.CONNECTING, transport.getWaitingLink(NetworkPeerUtils.getPeer(JOINER_PLAYER)));
+            Assertions.assertEquals(ConnectionState.CONNECTING, transport.getConnectionState(NetworkPeerUtils.getPeer(JOINER_PLAYER)));
         }
     }
 
     @Test
-    void wait_rule_holds_the_countdown_while_an_awaited_player_connects_up_to_its_cap() {
+    void wait_policy_holds_the_countdown_while_an_awaited_player_connects_up_to_its_cap() {
         this.joinClients();
 
         OfflineNetwork network = new OfflineNetwork();
@@ -466,8 +488,8 @@ final class LanTurnTransportTest {
         try (LanClient client = LanClient.open("host", network, MapFolders.of(List.of(), LanMapTransfer.DOWNLOAD_FOLDER))) {
             LanTurnTransport transport = new LanTurnTransport(this.host, this::deliver, client, client);
 
-            network.link = WaitingLink.CONNECTING;
-            transport.setWaitRule((links, waitedMillis) -> links.contains(WaitingLink.CONNECTING) && waitedMillis < HOLD_CAP_MILLISECONDS);
+            network.connectionState = ConnectionState.CONNECTING;
+            transport.setWaitPolicy((waiting, waitedMillis) -> waitedMillis < HOLD_CAP_MILLISECONDS && isConnecting(waiting));
 
             this.host.sendTurn(new byte[]{ReplayCommandIds.KEEP_ALIVE});
             this.joiner.sendTurn(new byte[]{ReplayCommandIds.KEEP_ALIVE});
@@ -481,7 +503,7 @@ final class LanTurnTransportTest {
             this.now += WAIT_DELAY_MILLISECONDS;
 
             Assertions.assertNull(transport.receiveTurns());
-            Assertions.assertEquals(WAIT_COUNTDOWN_SECONDS, transport.getWaitCountdown(), "the dialog opens with its full count");
+            Assertions.assertEquals(WAIT_COUNTDOWN_SECONDS, getCountdownSeconds(transport), "the dialog opens with its full count");
 
             for (int second = 0; second < HELD_SECONDS; second++) {
                 this.now += COUNTDOWN_STEP_MILLISECONDS;
@@ -489,26 +511,26 @@ final class LanTurnTransportTest {
                 Assertions.assertNull(transport.receiveTurns());
             }
 
-            Assertions.assertEquals(WAIT_COUNTDOWN_SECONDS, transport.getWaitCountdown(), "the count holds while the player connects");
+            Assertions.assertEquals(WAIT_COUNTDOWN_SECONDS, getCountdownSeconds(transport), "the count holds while the player connects");
 
             // Without a reopen in progress the count goes on, its next second a full second after the last held receive.
-            network.link = WaitingLink.NO_CONNECTION;
+            network.connectionState = ConnectionState.DISCONNECTED;
             this.now += 1;
 
             Assertions.assertNull(transport.receiveTurns());
-            Assertions.assertEquals(WAIT_COUNTDOWN_SECONDS, transport.getWaitCountdown(), "the released count does not drop at once");
+            Assertions.assertEquals(WAIT_COUNTDOWN_SECONDS, getCountdownSeconds(transport), "the released count does not drop at once");
 
             this.now += COUNTDOWN_STEP_MILLISECONDS - 1;
 
             Assertions.assertNull(transport.receiveTurns());
-            Assertions.assertEquals(WAIT_COUNTDOWN_SECONDS - 1, transport.getWaitCountdown());
+            Assertions.assertEquals(WAIT_COUNTDOWN_SECONDS - 1, getCountdownSeconds(transport));
 
-            // Past the rule's cap the count goes on although the player connects again.
-            network.link = WaitingLink.CONNECTING;
+            // Past the policy's cap the count goes on although the player connects again.
+            network.connectionState = ConnectionState.CONNECTING;
             this.now += HOLD_CAP_MILLISECONDS;
 
             Assertions.assertNull(transport.receiveTurns());
-            Assertions.assertEquals(WAIT_COUNTDOWN_SECONDS - 2, transport.getWaitCountdown());
+            Assertions.assertEquals(WAIT_COUNTDOWN_SECONDS - 2, getCountdownSeconds(transport));
             Assertions.assertEquals(List.of(), transport.takeDepartures(), "a hold drops nobody");
         }
     }
@@ -561,7 +583,7 @@ final class LanTurnTransportTest {
         }
 
         Assertions.assertTrue(left);
-        Assertions.assertEquals(NO_COUNTDOWN, hostTransport.getWaitCountdown());
+        Assertions.assertEquals(NO_COUNTDOWN, getCountdownSeconds(hostTransport));
     }
 
     @Test
@@ -569,7 +591,7 @@ final class LanTurnTransportTest {
         this.joinClients();
 
         LanTurnTransport transport = new LanTurnTransport(this.host, this::deliver);
-        WaitingPeers waiting = transport.getWaitingPeers();
+        WaitingState waiting = transport.getWaitingState();
         LockstepPeer joinerPeer = NetworkPeerUtils.getPeer(JOINER_PLAYER);
 
         this.host.sendTurn(new byte[]{ReplayCommandIds.KEEP_ALIVE});
@@ -595,7 +617,7 @@ final class LanTurnTransportTest {
         Assertions.assertNull(transport.receiveTurns());
         Assertions.assertEquals(List.of(joinerPeer), waiting.getOverduePeers());
         Assertions.assertEquals(WAIT_COUNTDOWN_MILLISECONDS, waiting.getCountdownMillis());
-        Assertions.assertEquals(WAIT_COUNTDOWN_SECONDS, transport.getWaitCountdown());
+        Assertions.assertEquals(WAIT_COUNTDOWN_SECONDS, getCountdownSeconds(transport));
 
         for (int second = WAIT_COUNTDOWN_SECONDS - 1; second >= 0; second--) {
             this.now += COUNTDOWN_STEP_MILLISECONDS;
@@ -603,8 +625,11 @@ final class LanTurnTransportTest {
             Assertions.assertNull(transport.receiveTurns());
         }
 
-        // The waiting state never drops by itself: only the dialog's button does, and the departure comes with the receive without the peer.
-        Assertions.assertEquals(0, transport.getWaitCountdown());
+        // The waiting state never drops by itself nor one peer on request: only the dialog's button does, and the departure comes with the
+        // receive without the peer.
+        Assertions.assertEquals(0, getCountdownSeconds(transport));
+        Assertions.assertFalse(waiting.requestDrop(joinerPeer));
+        Assertions.assertNull(transport.receiveTurns());
         Assertions.assertEquals(List.of(), transport.takeDepartures());
 
         transport.dropWaitingPeers();
@@ -618,7 +643,7 @@ final class LanTurnTransportTest {
         Assertions.assertEquals(1, departures.size());
         Assertions.assertSame(joinerPeer, departures.getFirst().getPeer());
         Assertions.assertEquals(DepartureKind.DROPPED, departures.getFirst().getKind());
-        Assertions.assertEquals(LanLobby.DROP_REASON, departures.getFirst().getReason());
+        Assertions.assertEquals(LanLobby.DROP_REASON, departures.getFirst().getReason().getCode());
         Assertions.assertEquals(List.of(), transport.takeDepartures());
     }
 

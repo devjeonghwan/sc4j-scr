@@ -268,7 +268,7 @@ public interface ScrGameRoom {
     /**
      * @return the game options of the room
      */
-    @NotNull GameOptions getOptions();
+    @NotNull RoomGameOptions getOptions();
 
     /**
      * @return the saved game this client brings to the room, or {@code null} for a new game

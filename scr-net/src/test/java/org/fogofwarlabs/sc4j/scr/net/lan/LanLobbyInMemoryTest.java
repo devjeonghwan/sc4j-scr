@@ -21,7 +21,7 @@ import org.fogofwarlabs.sc4j.scr.net.provider.ProviderPacket;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderPeer;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderSession;
 import org.fogofwarlabs.sc4j.scr.net.proxy.GameProxySocket;
-import org.fogofwarlabs.sc4j.scr.net.room.GameOptions;
+import org.fogofwarlabs.sc4j.scr.net.room.RoomGameOptions;
 import org.fogofwarlabs.sc4j.scr.net.room.ScrGameRoom;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -46,7 +46,7 @@ import java.util.*;
 final class LanLobbyInMemoryTest {
     private static final @NotNull InetSocketAddress HOST = new InetSocketAddress("192.168.0.88", GameProxySocket.GAME_PORT);
     private static final @NotNull InetSocketAddress JOINER = new InetSocketAddress("192.168.0.2", GameProxySocket.GAME_PORT);
-    private static final byte @NotNull [] GAME_DATA = new byte[GameOptions.SIZE];
+    private static final byte @NotNull [] GAME_DATA = new byte[RoomGameOptions.SIZE];
     /**
      * The maximum players of the two-client network's game.
      */
@@ -779,7 +779,7 @@ final class LanLobbyInMemoryTest {
                                               @NotNull SaveGameInformation second, int secondRace) {
         InMemoryLanScenario network = new InMemoryLanScenario(THREE_CLIENTS);
 
-        network.host(createSavedMeleeSetup(), GameOptions.MELEE.encode(), null);
+        network.host(createSavedMeleeSetup(), RoomGameOptions.MELEE.encode(), null);
         network.openLobby(JOINER_CLIENT, first);
         network.waitForSlot(JOINER_CLIENT);
         network.openLobby(SECOND_JOINER_CLIENT, second);
@@ -1026,7 +1026,7 @@ final class LanLobbyInMemoryTest {
     void every_other_client_names_a_joiner_that_left() {
         InMemoryLanScenario network = new InMemoryLanScenario(THREE_CLIENTS);
 
-        network.host(createMeleeSetup(), GameOptions.MELEE.encode(), null);
+        network.host(createMeleeSetup(), RoomGameOptions.MELEE.encode(), null);
         network.join(JOINER_CLIENT, null, null);
         network.join(SECOND_JOINER_CLIENT, null, null);
         network.run(SETTLE_MILLISECONDS);
@@ -1053,7 +1053,7 @@ final class LanLobbyInMemoryTest {
     void every_other_client_names_a_joiner_the_host_dropped() {
         InMemoryLanScenario network = new InMemoryLanScenario(THREE_CLIENTS);
 
-        network.host(createMeleeSetup(), GameOptions.MELEE.encode(), null);
+        network.host(createMeleeSetup(), RoomGameOptions.MELEE.encode(), null);
         network.join(JOINER_CLIENT, null, null);
         network.join(SECOND_JOINER_CLIENT, null, null);
         network.run(SETTLE_MILLISECONDS);
@@ -1199,7 +1199,7 @@ final class LanLobbyInMemoryTest {
      */
     @Test
     void host_changes_a_computer_slot_race_and_a_joiner_cannot() {
-        Network network = new Network(createMeleeSetup(), GameOptions.MELEE.encode());
+        Network network = new Network(createMeleeSetup(), RoomGameOptions.MELEE.encode());
         int free = network.host.getPlayerSlot(JOINER_PLAYER) == JOINER_SLOT ? SECOND_OPEN_SLOT : JOINER_SLOT;
 
         Assertions.assertTrue(network.host.setSlotState(free, LobbyTable.SLOT_COMPUTER));
@@ -1231,7 +1231,7 @@ final class LanLobbyInMemoryTest {
      */
     @Test
     void joiner_with_the_host_name_changes_only_its_own_race() {
-        Network network = new Network(createMeleeSetup(), GameOptions.MELEE.encode(), "host");
+        Network network = new Network(createMeleeSetup(), RoomGameOptions.MELEE.encode(), "host");
         int own = network.host.getPlayerSlot(JOINER_PLAYER);
 
         Assertions.assertEquals(network.host.getRecord(HOST_SLOT).getTeam(), network.host.getRecord(own).getTeam());
@@ -1279,7 +1279,7 @@ final class LanLobbyInMemoryTest {
 
     @Test
     void host_sets_a_slot_closed_computer_and_open_again() {
-        Network network = new Network(createMeleeSetup(), GameOptions.MELEE.encode());
+        Network network = new Network(createMeleeSetup(), RoomGameOptions.MELEE.encode());
         int free = network.host.getPlayerSlot(JOINER_PLAYER) == JOINER_SLOT ? SECOND_OPEN_SLOT : JOINER_SLOT;
 
         Assertions.assertTrue(network.host.setSlotState(free, LobbyTable.SLOT_CLOSED));
@@ -1403,7 +1403,7 @@ final class LanLobbyInMemoryTest {
 
         InMemoryLanScenario melee = new InMemoryLanScenario(TWO_CLIENTS);
 
-        melee.host(createMeleeSetup(), GameOptions.MELEE.encode(), null);
+        melee.host(createMeleeSetup(), RoomGameOptions.MELEE.encode(), null);
 
         Assertions.assertTrue(requireLobby(melee, HOST_CLIENT).isComputerSlotAllowed(SECOND_OPEN_SLOT));
         Assertions.assertFalse(requireLobby(melee, HOST_CLIENT).isComputerSlotAllowed(FIRST_OBSERVER_RECORD), "an observer slot");
@@ -1411,7 +1411,7 @@ final class LanLobbyInMemoryTest {
 
     @Test
     void player_moves_to_the_observers_and_back_through_the_move_request() {
-        Network network = new Network(createMeleeSetup(), GameOptions.MELEE.encode());
+        Network network = new Network(createMeleeSetup(), RoomGameOptions.MELEE.encode());
         int start = network.host.getPlayerSlot(JOINER_PLAYER);
 
         Assertions.assertTrue(start >= JOINER_SLOT && start < FIRST_OBSERVER_RECORD);
@@ -1438,7 +1438,7 @@ final class LanLobbyInMemoryTest {
 
     @Test
     void host_swaps_two_slots_on_every_client() {
-        Network network = new Network(createMeleeSetup(), GameOptions.MELEE.encode());
+        Network network = new Network(createMeleeSetup(), RoomGameOptions.MELEE.encode());
         int joiner = network.host.getPlayerSlot(JOINER_PLAYER);
 
         network.host.swapSlots(HOST_SLOT, joiner);
@@ -1452,7 +1452,7 @@ final class LanLobbyInMemoryTest {
 
     @Test
     void booted_player_is_told_and_dropped_and_the_host_cannot_boot_itself() {
-        Network network = new Network(createMeleeSetup(), GameOptions.MELEE.encode());
+        Network network = new Network(createMeleeSetup(), RoomGameOptions.MELEE.encode());
 
         Assertions.assertNull(network.requireJoinerLobby().getLobbyError());
 
@@ -1529,7 +1529,7 @@ final class LanLobbyInMemoryTest {
     void joiner_skips_the_slots_a_pending_swap_holds() {
         InMemoryLanScenario network = new InMemoryLanScenario(TWO_CLIENTS);
 
-        network.host(createMeleeSetup(), GameOptions.MELEE.encode(), null);
+        network.host(createMeleeSetup(), RoomGameOptions.MELEE.encode(), null);
 
         LanLobby host = requireLobby(network, HOST_CLIENT);
         LanLobby joiner = network.openLobby(JOINER_CLIENT, null);
@@ -1554,7 +1554,7 @@ final class LanLobbyInMemoryTest {
     void host_refuses_a_join_that_executes_after_the_start() {
         InMemoryLanScenario network = new InMemoryLanScenario(TWO_CLIENTS);
 
-        network.host(createMeleeSetup(), GameOptions.MELEE.encode(), null);
+        network.host(createMeleeSetup(), RoomGameOptions.MELEE.encode(), null);
 
         LanLobby host = requireLobby(network, HOST_CLIENT);
 
@@ -1597,7 +1597,7 @@ final class LanLobbyInMemoryTest {
         InMemoryLanScenario network = new InMemoryLanScenario(TWO_CLIENTS);
         LanLobby.Setup setup = createMeleeSetup();
 
-        network.host(setup, GameOptions.MELEE.encode(), null);
+        network.host(setup, RoomGameOptions.MELEE.encode(), null);
         network.join(JOINER_CLIENT, null, null);
         network.run(SETTLE_MILLISECONDS);
 
@@ -1675,7 +1675,7 @@ final class LanLobbyInMemoryTest {
     void slot_change_runs_only_from_the_host_with_player_or_observer_ids() {
         InMemoryLanScenario network = new InMemoryLanScenario(TWO_CLIENTS);
 
-        network.host(createMeleeSetup(), GameOptions.MELEE.encode(), null);
+        network.host(createMeleeSetup(), RoomGameOptions.MELEE.encode(), null);
         network.join(JOINER_CLIENT, null, null);
         network.run(SETTLE_MILLISECONDS);
 
@@ -1704,7 +1704,7 @@ final class LanLobbyInMemoryTest {
     void download_percent_above_one_hundred_reads_zero() {
         InMemoryLanScenario network = new InMemoryLanScenario(TWO_CLIENTS);
 
-        network.host(createMeleeSetup(), GameOptions.MELEE.encode(), null);
+        network.host(createMeleeSetup(), RoomGameOptions.MELEE.encode(), null);
         network.join(JOINER_CLIENT, null, null);
         network.run(SETTLE_MILLISECONDS);
 
@@ -1729,7 +1729,7 @@ final class LanLobbyInMemoryTest {
     void swap_and_slot_state_run_only_for_player_or_observer_slot_ids() {
         InMemoryLanScenario network = new InMemoryLanScenario(TWO_CLIENTS);
 
-        network.host(createMeleeSetup(), GameOptions.MELEE.encode(), null);
+        network.host(createMeleeSetup(), RoomGameOptions.MELEE.encode(), null);
         network.join(JOINER_CLIENT, null, null);
         network.run(SETTLE_MILLISECONDS);
 
@@ -1754,7 +1754,7 @@ final class LanLobbyInMemoryTest {
     void move_request_to_the_observers_swaps_the_request_slot_byte_as_it_came() {
         InMemoryLanScenario network = new InMemoryLanScenario(TWO_CLIENTS);
 
-        network.host(createMeleeSetup(), GameOptions.MELEE.encode(), null);
+        network.host(createMeleeSetup(), RoomGameOptions.MELEE.encode(), null);
         network.join(JOINER_CLIENT, null, null);
         network.run(SETTLE_MILLISECONDS);
 
@@ -1842,12 +1842,12 @@ final class LanLobbyInMemoryTest {
         byte[] mapData = MpqArchive.open(mapPath).readFile(SCENARIO_ENTRY);
         ChkFile scenario = ChkFile.parseTolerant(mapData);
         InMemoryLanScenario network = new InMemoryLanScenario(TWO_CLIENTS);
-        LanLobby.Setup setup = LanLobby.Setup.create(scenario, GameOptions.MELEE, "host", LanTestResources.CAPTURED_MAP_FILE_NAME,
+        LanLobby.Setup setup = LanLobby.Setup.create(scenario, RoomGameOptions.MELEE, "host", LanTestResources.CAPTURED_MAP_FILE_NAME,
                                                      mapFile.length, LanMapTransfer.calculateChecksum(mapFile, mapFile.length));
 
         network.latency  = LATENCY;
         network.gameName = OVERRIDE_GAME_NAME;
-        network.host(setup, GameOptions.MELEE.encode(), mapPath);
+        network.host(setup, RoomGameOptions.MELEE.encode(), mapPath);
         network.join(JOINER_CLIENT, maps, maps.resolve("Download"));
         network.runUntil(MAP_TRANSFER_LIMIT_MILLISECONDS, lan -> {
             LanLobby host = lan.lobbies[HOST_CLIENT];

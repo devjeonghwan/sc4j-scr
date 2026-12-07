@@ -131,8 +131,8 @@ public final class SystemSnapshotScenario {
     public static void copySnapshot(@NotNull SnapshotContributor source, @NotNull SnapshotContributor target) throws IOException {
         StateSnapshotBuffer buffer = new StateSnapshotBuffer();
 
-        buffer.capture(new SystemSubject(source));
-        buffer.restore(new SystemSubject(target));
+        buffer.capture(new SystemSubject(source), true);
+        buffer.restore(new SystemSubject(target), false);
     }
 
     /**

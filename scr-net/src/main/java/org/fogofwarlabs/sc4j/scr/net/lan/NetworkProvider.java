@@ -4,9 +4,9 @@ import org.fogofwarlabs.sc4j.beaconlink.api.BeaconLinkSession;
 import org.fogofwarlabs.sc4j.beaconlink.api.LinkFailure;
 import org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant;
 import org.fogofwarlabs.sc4j.beaconlink.api.ParticipantChannel;
+import org.fogofwarlabs.sc4j.engine.lockstep.ConnectionState;
 import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
 import org.fogofwarlabs.sc4j.net.discovery.JoinRefusal;
-import org.fogofwarlabs.sc4j.scr.game.session.WaitingLink;
 import org.fogofwarlabs.sc4j.scr.net.discovery.LanRecord;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderSession;
 import org.fogofwarlabs.sc4j.scr.net.proxy.GameProxySocket;
@@ -179,10 +179,10 @@ public interface NetworkProvider extends AutoCloseable {
      * player.
      *
      * @param address the participant's address, as the provider session knows its peers
-     * @return the state, {@link WaitingLink#CONNECTED} for a network that cannot tell
+     * @return the state, {@link ConnectionState#CONNECTED} for a network that cannot tell
      */
-    default @NotNull WaitingLink getWaitingLink(@NotNull InetSocketAddress address) {
-        return WaitingLink.CONNECTED;
+    default @NotNull ConnectionState getConnectionState(@NotNull InetSocketAddress address) {
+        return ConnectionState.CONNECTED;
     }
 
     /**

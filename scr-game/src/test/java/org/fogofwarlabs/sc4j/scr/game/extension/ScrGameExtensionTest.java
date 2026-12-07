@@ -201,8 +201,8 @@ final class ScrGameExtensionTest {
             StateSnapshotBuffer capture = new StateSnapshotBuffer();
 
             runTo(straight, SEEK_TO_FRAME);
-            capture.capture(straight.getSimulation().getGame());
-            restored.getSimulation().restore(capture);
+            capture.capture(straight.getSimulation().getGame(), true);
+            restored.getSimulation().restore(capture, false);
 
             Assertions.assertEquals(findPlugin(straight.getGame()).getWrites(), findPlugin(restored.getGame()).getWrites());
 

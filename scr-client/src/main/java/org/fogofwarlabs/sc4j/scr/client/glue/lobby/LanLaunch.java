@@ -4,7 +4,7 @@ import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
 import org.fogofwarlabs.sc4j.scr.net.lan.LobbyTable;
-import org.fogofwarlabs.sc4j.scr.net.room.GameOptions;
+import org.fogofwarlabs.sc4j.scr.net.room.RoomGameOptions;
 import org.fogofwarlabs.sc4j.scr.net.room.ScrGameRoom;
 import org.fogofwarlabs.sc4j.scr.net.room.ScrRoomClient;
 import org.jetbrains.annotations.NotNull;
@@ -51,10 +51,10 @@ public final class LanLaunch {
     }
 
     /**
-     * @return the game type of the hosted game: {@link GameOptions#USE_MAP_SETTINGS} or {@link GameOptions#MELEE}
+     * @return the game type of the hosted game: {@link RoomGameOptions#USE_MAP_SETTINGS} or {@link RoomGameOptions#MELEE}
      */
-    @NotNull GameOptions getOptions() {
-        return this.usingMapSettings ? GameOptions.USE_MAP_SETTINGS : GameOptions.MELEE;
+    @NotNull RoomGameOptions getOptions() {
+        return this.usingMapSettings ? RoomGameOptions.USE_MAP_SETTINGS : RoomGameOptions.MELEE;
     }
 
 

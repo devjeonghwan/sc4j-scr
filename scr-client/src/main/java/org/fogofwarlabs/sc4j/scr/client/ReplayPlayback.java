@@ -357,7 +357,8 @@ public final class ReplayPlayback {
      * @param slowdown                  the tick duration factor of the speed
      */
     private void setTickDuration(@NotNull SimulationPacer current, int frameDurationMilliseconds, int slowdown) {
-        int tickMilliseconds = Math.max(frameDurationMilliseconds, TickRate.MINIMUM_MILLISECONDS) * slowdown;
+        int tickMilliseconds = Math.clamp((long) Math.max(frameDurationMilliseconds, GameSpeed.MINIMUM_TICK_DURATION) * slowdown,
+                                          GameSpeed.MINIMUM_TICK_DURATION, GameSpeed.MAXIMUM_TICK_DURATION);
 
         if (current.getTickRate().getMilliseconds() != tickMilliseconds) {
             current.setTickRate(TickRate.ofMilliseconds(tickMilliseconds));

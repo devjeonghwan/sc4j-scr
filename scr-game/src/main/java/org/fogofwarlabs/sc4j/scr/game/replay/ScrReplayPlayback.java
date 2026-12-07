@@ -108,7 +108,8 @@ public final class ScrReplayPlayback implements GamePlayback {
      * @implSpec Creates the game from the setup of a fresh replay session, gives it the session's player relations and settings
      *         ({@link ReplayLoaderUtils#finishReplayWorld}) and runs the replay's startup on it ({@link ReplayRuntime#start}), whose phases are
      *         setup ticks of the game's simulation; the start's inputs and end are the started session ({@link ReplayRuntime#createStart}). A
-     *         failed startup phase fails the start; a failed start closes the simulation plugins of its game ({@link Game#closeSimulationPlugins()}).
+     *         failed startup phase fails the start; a failed start closes the simulation plugins of its game ({@link Game#closeSimulationPlugins()}),
+     *         and so does the close of a created start ({@link ReplayStart#close()}).
      */
     @Override
     public @NotNull ReplayStart createStart(@NotNull GameFactory games) throws IOException {
@@ -145,7 +146,9 @@ public final class ScrReplayPlayback implements GamePlayback {
     /**
      * Creates the player of the replay: the driver that the engine's replay task and replay scene run, over the start of a new game
      * ({@link #createStart}). A seeking player creates another start for every seek back of a game that cannot snapshot; a forward-only player
-     * ({@link ReplayPlayer#FORWARD_ONLY}), which the replay task asks for, runs the simulation directly and records every tick.
+     * ({@link ReplayPlayer#FORWARD_ONLY}), which the replay task asks for, runs the simulation directly and records every tick. The player closes
+     * the start it replaces and, once the caller closes the player ({@link ReplayPlayer#close()}), its last start, which closes the simulation
+     * plugins of their games.
      *
      * @param games            creates the games of the playback from their setups
      * @param snapshotInterval the ticks between two snapshots of the player's timeline, at least {@code 1}, or {@link ReplayPlayer#FORWARD_ONLY}

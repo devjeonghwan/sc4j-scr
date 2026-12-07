@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.extension;
 
+import org.fogofwarlabs.sc4j.engine.session.ReplayPlayer;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.scr.game.extension.simulation.SimulationDecision;
 import org.fogofwarlabs.sc4j.scr.game.extension.simulation.SimulationEvent;
@@ -147,8 +148,10 @@ public interface ScrSimulationPlugin {
     }
 
     /**
-     * Called once when the owner of the game is done with it ({@link Game#closeSimulationPlugins()}): it replaced the game with another one,
-     * dropped it or closed. The plugin releases what it holds; no other method is called afterwards.
+     * Called at most once, when the owner of the game is done with it ({@link Game#closeSimulationPlugins()}): the client replaced the game with
+     * another one, dropped it or closed; an engine replay player replaced the game by a restart or was closed ({@link ReplayPlayer#close()}); or
+     * the creation of the game failed after the plugin was created. The plugin releases what it holds; no other method is called afterwards. An
+     * owner that never closes the game, such as an engine replay player that is never closed, never calls it.
      * <p>
      * Called outside the simulation, on the thread of the game's owner, after the game's last frame; not in the same order on every peer. The
      * plugin changes no game state here.

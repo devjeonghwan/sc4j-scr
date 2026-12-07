@@ -2781,8 +2781,9 @@ public final class ClientSession implements AutoCloseable {
      * Creates the engine game session of the started game through the engine {@link SessionFactory}, over the driver of the runtime's replay
      * player, which runs the game loops of the replay session as the simulation's ticks. Replay playback and an observer's game, which have no
      * engine player of their own, are replay sessions; a player's live game is a local or network session of its own command path, the local
-     * player's commands queued into the outgoing turn ({@link LocalCommandSink}), which the native turns bring back to the replay session. The
-     * session keeps the native command types of the runtime's command dispatcher as the game's command types.
+     * player's commands queued into the outgoing turn ({@link LocalCommandSink}), which the native turns bring back to the replay session. A network
+     * session tells no engine status: the native waiting dialog reads the live game. The session keeps the native command types of the runtime's
+     * command dispatcher as the game's command types.
      *
      * @param driver       the driver of the runtime's replay player
      * @param commandTypes the native command types of the runtime's command dispatcher
@@ -2800,7 +2801,7 @@ public final class ClientSession implements AutoCloseable {
         CommandSink local = new LocalCommandSink(live, localPlayer);
 
         if (live.isNetworkGame()) {
-            return SessionFactory.createNetwork(driver, commandTypes, localPlayer, local);
+            return SessionFactory.createNetwork(driver, commandTypes, localPlayer, local, null);
         }
 
         return SessionFactory.createLocal(driver, commandTypes, localPlayer, local);

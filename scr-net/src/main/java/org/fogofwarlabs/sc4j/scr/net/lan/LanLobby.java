@@ -25,7 +25,7 @@ import org.fogofwarlabs.sc4j.scr.net.discovery.LanPresenceInformation;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderPacket;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderPeer;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderSession;
-import org.fogofwarlabs.sc4j.scr.net.room.GameOptions;
+import org.fogofwarlabs.sc4j.scr.net.room.RoomGameOptions;
 import org.fogofwarlabs.sc4j.scr.net.room.SavedGame;
 import org.fogofwarlabs.sc4j.scr.net.room.ScrGameRoom;
 import org.jetbrains.annotations.NotNull;
@@ -345,7 +345,7 @@ public final class LanLobby implements ScrGameRoom {
          * @return the created {@link Setup} instance
          * @throws IllegalArgumentException if the map has no open slot for the host
          */
-        public static @NotNull Setup create(@NotNull ChkFile map, @NotNull GameOptions options,
+        public static @NotNull Setup create(@NotNull ChkFile map, @NotNull RoomGameOptions options,
                                             @NotNull String hostName,
                                             @NotNull String mapFileName, int mapFileSize, int mapChecksum) {
             LobbyTable table = LobbyTable.create(map, options);
@@ -391,7 +391,7 @@ public final class LanLobby implements ScrGameRoom {
                                                  @NotNull String hostName,
                                                  @NotNull String mapFileName, int mapFileSize, int mapChecksum) {
             MeleeGameSetup saved = savedGame.getSetup();
-            GameOptions options = savedGame.getOptions();
+            RoomGameOptions options = savedGame.getOptions();
             MeleeGameSetup.PlayerRecord[] resolved = savedGame.getRecords();
             SaveGameInformation information = savedGame.getInformation();
             Setup base = create(saved.getMap(), options, hostName, mapFileName, mapFileSize, mapChecksum);
@@ -1166,13 +1166,13 @@ public final class LanLobby implements ScrGameRoom {
     }
 
     /**
-     * @return the game options of the session's game data ({@link GameOptions#parse}); Melee when the data is short
+     * @return the game options of the session's game data ({@link RoomGameOptions#parse}); Melee when the data is short
      */
     @Override
-    public @NotNull GameOptions getOptions() {
+    public @NotNull RoomGameOptions getOptions() {
         byte[] data = this.session.getGameData();
 
-        return data.length >= GameOptions.SIZE ? GameOptions.parse(data) : GameOptions.MELEE;
+        return data.length >= RoomGameOptions.SIZE ? RoomGameOptions.parse(data) : RoomGameOptions.MELEE;
     }
 
     /**

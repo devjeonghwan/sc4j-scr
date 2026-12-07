@@ -6,7 +6,7 @@ import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.LobbyResolution;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
-import org.fogofwarlabs.sc4j.scr.net.room.GameOptions;
+import org.fogofwarlabs.sc4j.scr.net.room.RoomGameOptions;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -85,7 +85,7 @@ final class LobbyTableTest {
     /**
      * {@code Team Melee(1).got}: two teams of four slots.
      */
-    private static final @NotNull GameOptions TEAM_MELEE_2 = GameOptions.parse(HexFormat.of().parseHex(
+    private static final @NotNull RoomGameOptions TEAM_MELEE_2 = RoomGameOptions.parse(HexFormat.of().parseHex(
             "0b0001000200000001010102020001010201000000000032000000" + "0000000000"
     ));
 
@@ -222,11 +222,11 @@ final class LobbyTableTest {
         return createScenario(TWO_PLAYER_OWNERS, TWO_PLAYER_RACES, TWO_PLAYER_FORCES, colors);
     }
 
-    private static int placePlayer(@NotNull LobbyTable table, @NotNull GameOptions options, int playerId, @NotNull String name) {
+    private static int placePlayer(@NotNull LobbyTable table, @NotNull RoomGameOptions options, int playerId, @NotNull String name) {
         return table.placePlayer(options, new boolean[LobbyTable.RECORDS], null, null, playerId, name, 0, 0);
     }
 
-    private static @NotNull LobbyTable createHostedTable(@NotNull ChkFile map, @NotNull GameOptions options) {
+    private static @NotNull LobbyTable createHostedTable(@NotNull ChkFile map, @NotNull RoomGameOptions options) {
         LobbyTable table = LobbyTable.create(map, options);
 
         placePlayer(table, options, HOST_PLAYER, HOST_NAME);
@@ -270,7 +270,7 @@ final class LobbyTableTest {
         Assertions.assertEquals(expected.customColorFlag, actual.customColorFlag);
     }
 
-    private static void assertHostedLobby(@NotNull ChkFile map, @NotNull GameOptions options) {
+    private static void assertHostedLobby(@NotNull ChkFile map, @NotNull RoomGameOptions options) {
         LobbyTable table = createHostedTable(map, options);
         InMemoryLanScenario network = new InMemoryLanScenario(1);
 
@@ -312,10 +312,10 @@ final class LobbyTableTest {
     @Test
     void a_top_vs_bottom_table_with_its_host_derives_the_recorded_lobby() throws IOException {
         ChkFile map = createTwoPlayerScenario();
-        LobbyTable table = LobbyTable.create(map, GameOptions.TOP_VS_BOTTOM_1);
+        LobbyTable table = LobbyTable.create(map, RoomGameOptions.TOP_VS_BOTTOM_1);
         LanLobby.Setup recorded = LanTestResources.createCapturedLobbySetup(HOST_NAME);
 
-        Assertions.assertEquals(HOST_SLOT, placePlayer(table, GameOptions.TOP_VS_BOTTOM_1, HOST_PLAYER, HOST_NAME));
+        Assertions.assertEquals(HOST_SLOT, placePlayer(table, RoomGameOptions.TOP_VS_BOTTOM_1, HOST_PLAYER, HOST_NAME));
         Assertions.assertEquals(HexFormat.of().formatHex(recorded.getGameSettings()), HexFormat.of().formatHex(table.getGameSettings()));
         Assertions.assertArrayEquals(LobbyTable.createEmpty().getLobbyData(), table.getLobbyData(), "every color is the player's choice");
 
@@ -323,7 +323,7 @@ final class LobbyTableTest {
             assertRecord(recorded.getRecord(index), table.getRecord(index), "record " + index);
         }
 
-        LanLobby.Setup setup = LanLobby.Setup.create(map, GameOptions.TOP_VS_BOTTOM_1,
+        LanLobby.Setup setup = LanLobby.Setup.create(map, RoomGameOptions.TOP_VS_BOTTOM_1,
                                                      HOST_NAME,
                                                      LanTestResources.CAPTURED_MAP_FILE_NAME,
                                                      LanTestResources.CAPTURED_MAP_FILE_SIZE, LanTestResources.CAPTURED_MAP_CHECKSUM);
@@ -338,7 +338,7 @@ final class LobbyTableTest {
     @Test
     void use_map_settings_keeps_the_map_types_forces_and_colors() throws IOException {
         ChkFile map = createForcesScenario();
-        LobbyTable table = LobbyTable.create(map, GameOptions.USE_MAP_SETTINGS);
+        LobbyTable table = LobbyTable.create(map, RoomGameOptions.USE_MAP_SETTINGS);
 
         Assertions.assertEquals(FORCES_GAME_SETTINGS, HexFormat.of().formatHex(table.getGameSettings()));
         Assertions.assertEquals(TOP_FORCE, table.getMapForce(HOST_SLOT));
@@ -355,7 +355,7 @@ final class LobbyTableTest {
         Assertions.assertTrue(table.isRaceSelectable(HOST_SLOT));
         Assertions.assertFalse(table.isRaceSelectable(JOINER_SLOT));
 
-        LobbyResolution.Table resolution = table.createResolutionTable(GameOptions.USE_MAP_SETTINGS);
+        LobbyResolution.Table resolution = table.createResolutionTable(RoomGameOptions.USE_MAP_SETTINGS);
 
         Assertions.assertFalse(resolution.customColorFlag);
         Assertions.assertTrue(resolution.colorKept[HOST_SLOT]);
@@ -369,7 +369,7 @@ final class LobbyTableTest {
 
     @Test
     void a_color_section_fixes_and_locks_the_slot_colors() throws IOException {
-        LobbyTable table = createHostedTable(createColorsScenario(), GameOptions.MELEE);
+        LobbyTable table = createHostedTable(createColorsScenario(), RoomGameOptions.MELEE);
 
         Assertions.assertEquals(LobbyTable.COLOR_MAP_SPECIFIED, table.getColor(MAP_COLOR_SLOT));
         Assertions.assertTrue(table.isColorLocked(MAP_COLOR_SLOT));
@@ -382,7 +382,7 @@ final class LobbyTableTest {
         Assertions.assertEquals(LobbyTable.COLOR_DEFAULT, table.getColor(INVALID_INDEX_SLOT), "an index past the last color is Random");
         Assertions.assertTrue(table.isColorLocked(INVALID_INDEX_SLOT));
 
-        LobbyResolution.Table resolution = table.createResolutionTable(GameOptions.MELEE);
+        LobbyResolution.Table resolution = table.createResolutionTable(RoomGameOptions.MELEE);
 
         Assertions.assertTrue(resolution.customColorFlag, "a CRGB section sets the custom color flag");
         Assertions.assertTrue(resolution.colorKept[MAP_COLOR_SLOT]);
@@ -390,15 +390,15 @@ final class LobbyTableTest {
         Assertions.assertFalse(resolution.colorKept[COLOR_INDEX_SLOT]);
         Assertions.assertEquals(-1, resolution.mapColor[COLOR_INDEX_SLOT]);
 
-        Assertions.assertEquals(NO_SLOT, table.applyColorRequest(GameOptions.MELEE, HOST_SLOT, OTHER_COLOR, HOST_SLOT, false),
+        Assertions.assertEquals(NO_SLOT, table.applyColorRequest(RoomGameOptions.MELEE, HOST_SLOT, OTHER_COLOR, HOST_SLOT, false),
                                 "a locked color refuses every change");
     }
 
     @Test
     void the_color_check_refuses_reserved_hidden_used_and_similar_colors() throws IOException {
-        LobbyTable table = createHostedTable(createTwoPlayerScenario(), GameOptions.TOP_VS_BOTTOM_1);
+        LobbyTable table = createHostedTable(createTwoPlayerScenario(), RoomGameOptions.TOP_VS_BOTTOM_1);
 
-        placePlayer(table, GameOptions.TOP_VS_BOTTOM_1, JOINER_PLAYER, JOINER_NAME);
+        placePlayer(table, RoomGameOptions.TOP_VS_BOTTOM_1, JOINER_PLAYER, JOINER_NAME);
 
         Assertions.assertFalse(table.isColorAvailable(RESERVED_COLOR, HOST_SLOT));
         Assertions.assertFalse(table.isColorAvailable(FIRST_HIDDEN_COLOR, HOST_SLOT), "the platform hides the color");
@@ -418,7 +418,7 @@ final class LobbyTableTest {
 
     @Test
     void color_requests_follow_the_owner_rule() throws IOException {
-        GameOptions options = GameOptions.TOP_VS_BOTTOM_1;
+        RoomGameOptions options = RoomGameOptions.TOP_VS_BOTTOM_1;
         LobbyTable table = createHostedTable(createTwoPlayerScenario(), options);
 
         placePlayer(table, options, JOINER_PLAYER, JOINER_NAME);
@@ -439,7 +439,7 @@ final class LobbyTableTest {
 
     @Test
     void race_requests_follow_the_game_type_and_the_owner_rule() throws IOException {
-        GameOptions options = GameOptions.TOP_VS_BOTTOM_1;
+        RoomGameOptions options = RoomGameOptions.TOP_VS_BOTTOM_1;
         LobbyTable table = createHostedTable(createTwoPlayerScenario(), options);
 
         placePlayer(table, options, JOINER_PLAYER, JOINER_NAME);
@@ -455,22 +455,22 @@ final class LobbyTableTest {
         Assertions.assertEquals(List.of(JOINER_SLOT), table.applyRaceRequest(options, JOINER_SLOT, ScrRaceIds.TERRAN));
         assertRecord(JOINER_PLAYER, PlayerTypes.HUMAN, ScrRaceIds.TERRAN, BOTTOM_FORCE, JOINER_NAME, table.getRecord(JOINER_SLOT));
 
-        LobbyTable mapTable = createHostedTable(createForcesScenario(), GameOptions.USE_MAP_SETTINGS);
+        LobbyTable mapTable = createHostedTable(createForcesScenario(), RoomGameOptions.USE_MAP_SETTINGS);
 
-        Assertions.assertEquals(JOINER_SLOT, placePlayer(mapTable, GameOptions.USE_MAP_SETTINGS, JOINER_PLAYER, JOINER_NAME));
-        Assertions.assertTrue(mapTable.isRaceChangeAllowed(GameOptions.USE_MAP_SETTINGS, HOST_SLOT, ScrRaceIds.ZERG, HOST_SLOT, false));
-        Assertions.assertFalse(mapTable.isRaceChangeAllowed(GameOptions.USE_MAP_SETTINGS, JOINER_SLOT, ScrRaceIds.ZERG, JOINER_SLOT, false),
+        Assertions.assertEquals(JOINER_SLOT, placePlayer(mapTable, RoomGameOptions.USE_MAP_SETTINGS, JOINER_PLAYER, JOINER_NAME));
+        Assertions.assertTrue(mapTable.isRaceChangeAllowed(RoomGameOptions.USE_MAP_SETTINGS, HOST_SLOT, ScrRaceIds.ZERG, HOST_SLOT, false));
+        Assertions.assertFalse(mapTable.isRaceChangeAllowed(RoomGameOptions.USE_MAP_SETTINGS, JOINER_SLOT, ScrRaceIds.ZERG, JOINER_SLOT, false),
                                "the map fixes the slot's race");
     }
 
     @Test
     void computers_take_player_slots_by_the_game_type_and_the_map() throws IOException {
-        GameOptions options = GameOptions.USE_MAP_SETTINGS;
+        RoomGameOptions options = RoomGameOptions.USE_MAP_SETTINGS;
         LobbyTable table = LobbyTable.create(createForcesScenario(), options);
-        LobbyTable meleeTable = LobbyTable.create(createTwoPlayerScenario(), GameOptions.MELEE);
+        LobbyTable meleeTable = LobbyTable.create(createTwoPlayerScenario(), RoomGameOptions.MELEE);
 
-        Assertions.assertTrue(meleeTable.isComputerSlotAllowed(GameOptions.MELEE, LAST_SLOT));
-        Assertions.assertFalse(meleeTable.isComputerSlotAllowed(GameOptions.MELEE, FIRST_OBSERVER_RECORD));
+        Assertions.assertTrue(meleeTable.isComputerSlotAllowed(RoomGameOptions.MELEE, LAST_SLOT));
+        Assertions.assertFalse(meleeTable.isComputerSlotAllowed(RoomGameOptions.MELEE, FIRST_OBSERVER_RECORD));
         Assertions.assertFalse(table.isComputerSlotAllowed(options, SECOND_SLOT), "a map's human slot");
 
         LobbyTable fixedTable = table.copy();
@@ -494,7 +494,7 @@ final class LobbyTableTest {
 
     @Test
     void slot_states_return_a_slot_to_its_template_record() throws IOException {
-        GameOptions options = GameOptions.TOP_VS_BOTTOM_1;
+        RoomGameOptions options = RoomGameOptions.TOP_VS_BOTTOM_1;
         LobbyTable table = createHostedTable(createTwoPlayerScenario(), options);
 
         table.setColor(JOINER_SLOT, OTHER_COLOR);
@@ -548,7 +548,7 @@ final class LobbyTableTest {
 
     @Test
     void swaps_and_moves_keep_each_slot_race_and_force() throws IOException {
-        GameOptions options = GameOptions.TOP_VS_BOTTOM_1;
+        RoomGameOptions options = RoomGameOptions.TOP_VS_BOTTOM_1;
         LobbyTable table = createHostedTable(createTwoPlayerScenario(), options);
 
         table.applySlotState(options, FIRST_OBSERVER_RECORD, LobbyTable.SLOT_OPEN, HOST_SLOT);
@@ -574,7 +574,7 @@ final class LobbyTableTest {
 
     @Test
     void joining_players_take_the_first_open_slot_then_an_open_observer_slot() throws IOException {
-        GameOptions options = GameOptions.TOP_VS_BOTTOM_1;
+        RoomGameOptions options = RoomGameOptions.TOP_VS_BOTTOM_1;
         LobbyTable table = LobbyTable.create(createTwoPlayerScenario(), options);
         boolean[] pendingSlots = new boolean[LobbyTable.RECORDS];
 
@@ -592,7 +592,7 @@ final class LobbyTableTest {
 
     @Test
     void use_map_settings_places_players_and_force_moves_by_the_open_slots() throws IOException {
-        GameOptions options = GameOptions.USE_MAP_SETTINGS;
+        RoomGameOptions options = RoomGameOptions.USE_MAP_SETTINGS;
         LobbyTable table = createHostedTable(createForcesScenario(), options);
 
         Assertions.assertEquals(TOP_FORCE, table.getRecord(HOST_SLOT).getTeam(), "a tie keeps the lower force");
@@ -619,11 +619,11 @@ final class LobbyTableTest {
 
     @Test
     void host_actions_refuse_what_the_native_lobby_refuses() throws IOException {
-        GameOptions options = GameOptions.USE_MAP_SETTINGS;
+        RoomGameOptions options = RoomGameOptions.USE_MAP_SETTINGS;
         LobbyTable table = createHostedTable(createForcesScenario(), options);
         boolean[] pendingSlots = new boolean[LobbyTable.RECORDS];
 
-        Assertions.assertEquals(NO_SLOT, table.reserveForceSlot(GameOptions.MELEE, HOST_SLOT, BOTTOM_FORCE, pendingSlots), "not Use Map Settings");
+        Assertions.assertEquals(NO_SLOT, table.reserveForceSlot(RoomGameOptions.MELEE, HOST_SLOT, BOTTOM_FORCE, pendingSlots), "not Use Map Settings");
         Assertions.assertEquals(NO_SLOT, table.reserveForceSlot(options, HOST_SLOT, MELEE_FORCE, pendingSlots), "force 0");
         Assertions.assertEquals(NO_SLOT, table.reserveForceSlot(options, HOST_SLOT, LobbyTable.FORCES + 1, pendingSlots), "past the last force");
         Assertions.assertEquals(NO_SLOT, table.reserveForceSlot(options, NO_SLOT, BOTTOM_FORCE, pendingSlots), "no slot held");
@@ -641,7 +641,7 @@ final class LobbyTableTest {
 
         LobbyTable teamTable = createHostedTable(createTwoPlayerScenario(), TEAM_MELEE_2);
 
-        Assertions.assertEquals(NO_SLOT, teamTable.findTeamSlot(GameOptions.MELEE, HOST_SLOT, BOTTOM_FORCE), "not a team game");
+        Assertions.assertEquals(NO_SLOT, teamTable.findTeamSlot(RoomGameOptions.MELEE, HOST_SLOT, BOTTOM_FORCE), "not a team game");
         Assertions.assertEquals(NO_SLOT, teamTable.findTeamSlot(TEAM_MELEE_2, HOST_SLOT, MELEE_FORCE), "team 0");
         Assertions.assertEquals(NO_SLOT, teamTable.findTeamSlot(TEAM_MELEE_2, HOST_SLOT, BOTTOM_FORCE + 1), "past the team count");
         Assertions.assertEquals(NO_SLOT, teamTable.findTeamSlot(TEAM_MELEE_2, NO_SLOT, BOTTOM_FORCE), "no slot held");
@@ -654,9 +654,9 @@ final class LobbyTableTest {
 
     @Test
     void a_saved_template_takes_the_records_and_locks_every_color() throws IOException {
-        LobbyTable table = createHostedTable(createTwoPlayerScenario(), GameOptions.TOP_VS_BOTTOM_1);
+        LobbyTable table = createHostedTable(createTwoPlayerScenario(), RoomGameOptions.TOP_VS_BOTTOM_1);
         LobbyTable saved = table.createWithTemplate(table.getRecords(), LobbyTable.createSavedLobbyData());
-        LobbyResolution.Table resolution = saved.createResolutionTable(GameOptions.TOP_VS_BOTTOM_1);
+        LobbyResolution.Table resolution = saved.createResolutionTable(RoomGameOptions.TOP_VS_BOTTOM_1);
 
         Assertions.assertEquals(PlayerTypes.HUMAN, saved.getTemplateType(HOST_SLOT));
         Assertions.assertEquals(LobbyTable.TYPE_OPEN, saved.getTemplateType(JOINER_SLOT));
@@ -668,8 +668,8 @@ final class LobbyTableTest {
             Assertions.assertEquals(LobbyTable.COLOR_DEFAULT, saved.getColor(slot));
         }
 
-        Assertions.assertFalse(LobbyTable.isSavedInPlace(GameOptions.MELEE));
-        Assertions.assertTrue(LobbyTable.isSavedInPlace(GameOptions.USE_MAP_SETTINGS));
+        Assertions.assertFalse(LobbyTable.isSavedInPlace(RoomGameOptions.MELEE));
+        Assertions.assertTrue(LobbyTable.isSavedInPlace(RoomGameOptions.USE_MAP_SETTINGS));
         Assertions.assertTrue(LobbyTable.isSavedInPlace(TEAM_MELEE_2));
 
         byte[] savedSlots = new byte[LobbyTable.RECORDS];
@@ -684,13 +684,13 @@ final class LobbyTableTest {
 
     @Test
     void a_joiner_table_takes_the_host_messages() throws IOException {
-        LobbyTable hostTable = createHostedTable(createColorsScenario(), GameOptions.MELEE);
+        LobbyTable hostTable = createHostedTable(createColorsScenario(), RoomGameOptions.MELEE);
         LobbyTable table = LobbyTable.createEmpty();
 
         Assertions.assertFalse(table.hasGameSettings());
         Assertions.assertEquals(PlayerTypes.NONE, table.getRecord(HOST_SLOT).getType());
         Assertions.assertEquals(LobbyTable.COLOR_DEFAULT, table.getColor(HOST_SLOT));
-        Assertions.assertThrows(IllegalStateException.class, () -> table.createResolutionTable(GameOptions.MELEE));
+        Assertions.assertThrows(IllegalStateException.class, () -> table.createResolutionTable(RoomGameOptions.MELEE));
         Assertions.assertThrows(IllegalStateException.class, () -> table.createWithTemplate(table.getRecords(), table.getLobbyData()));
 
         byte[] lobbyDataCommand = new byte[LOBBY_DATA_OFFSET + LobbyTable.LOBBY_DATA_SIZE];
@@ -707,12 +707,12 @@ final class LobbyTableTest {
         Assertions.assertTrue(table.hasGameSettings());
         Assertions.assertEquals(LobbyTable.TYPE_OPEN, table.getTemplateType(JOINER_SLOT));
         Assertions.assertArrayEquals(hostTable.getLobbyData(), table.getLobbyData());
-        assertResolutionTable(hostTable.createResolutionTable(GameOptions.MELEE), table.createResolutionTable(GameOptions.MELEE));
+        assertResolutionTable(hostTable.createResolutionTable(RoomGameOptions.MELEE), table.createResolutionTable(RoomGameOptions.MELEE));
     }
 
     @Test
     void a_copy_and_its_parts_are_independent() throws IOException {
-        LobbyTable table = createHostedTable(createTwoPlayerScenario(), GameOptions.MELEE);
+        LobbyTable table = createHostedTable(createTwoPlayerScenario(), RoomGameOptions.MELEE);
         LobbyTable copy = table.copy();
 
         copy.setColor(HOST_SLOT, SECOND_OTHER_COLOR);
@@ -723,7 +723,7 @@ final class LobbyTableTest {
         Assertions.assertEquals(LobbyTable.COLOR_DEFAULT, table.getColor(HOST_SLOT));
         Assertions.assertEquals(HOST_PLAYER, table.getRecord(HOST_SLOT).getPlayerId());
         Assertions.assertEquals(LobbyTable.TYPE_OPEN, table.getRecord(JOINER_SLOT).getType());
-        Assertions.assertEquals(TILESET, table.createResolutionTable(GameOptions.MELEE).tileset);
+        Assertions.assertEquals(TILESET, table.createResolutionTable(RoomGameOptions.MELEE).tileset);
         Assertions.assertEquals(LobbyTable.TYPE_OPEN, copy.getTemplateType(HOST_SLOT));
     }
 
@@ -741,9 +741,9 @@ final class LobbyTableTest {
 
     @Test
     void a_hosted_lobby_answers_with_the_table_of_its_setup() throws IOException {
-        assertHostedLobby(createTwoPlayerScenario(), GameOptions.TOP_VS_BOTTOM_1);
-        assertHostedLobby(createColorsScenario(), GameOptions.MELEE);
-        assertHostedLobby(createForcesScenario(), GameOptions.USE_MAP_SETTINGS);
+        assertHostedLobby(createTwoPlayerScenario(), RoomGameOptions.TOP_VS_BOTTOM_1);
+        assertHostedLobby(createColorsScenario(), RoomGameOptions.MELEE);
+        assertHostedLobby(createForcesScenario(), RoomGameOptions.USE_MAP_SETTINGS);
         assertHostedLobby(createTwoPlayerScenario(), TEAM_MELEE_2);
     }
 }

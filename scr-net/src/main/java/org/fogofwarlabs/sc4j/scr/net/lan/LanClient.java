@@ -18,7 +18,7 @@ import org.fogofwarlabs.sc4j.scr.net.provider.ProviderPeer;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderSession;
 import org.fogofwarlabs.sc4j.scr.net.proxy.GameProxySocket;
 import org.fogofwarlabs.sc4j.scr.net.room.GameInformation;
-import org.fogofwarlabs.sc4j.scr.net.room.GameOptions;
+import org.fogofwarlabs.sc4j.scr.net.room.RoomGameOptions;
 import org.fogofwarlabs.sc4j.scr.net.room.ListedGame;
 import org.fogofwarlabs.sc4j.scr.net.room.SavedGame;
 import org.fogofwarlabs.sc4j.scr.net.room.ScrGameRoom;
@@ -462,7 +462,7 @@ public final class LanClient implements ScrRoomClient {
         ProviderSession current = this.session;
         byte[] data = current == null ? new byte[0] : current.getGameData();
 
-        return data.length >= GameOptions.SIZE && GameOptions.parse(data).isUseMapSettings();
+        return data.length >= RoomGameOptions.SIZE && RoomGameOptions.parse(data).isUseMapSettings();
     }
 
     /**
@@ -557,7 +557,7 @@ public final class LanClient implements ScrRoomClient {
      * @throws IOException if the game port cannot be opened
      */
     @Override
-    public void host(@NotNull String gameName, @NotNull HostedMap map, @NotNull GameOptions options, int speed) throws IOException {
+    public void host(@NotNull String gameName, @NotNull HostedMap map, @NotNull RoomGameOptions options, int speed) throws IOException {
         this.host(gameName, map, options, speed, GameProxySocket.GAME_PORT);
     }
 
@@ -572,7 +572,7 @@ public final class LanClient implements ScrRoomClient {
      * @throws IOException if the game port cannot be opened
      */
     @Override
-    public void host(@NotNull String gameName, @NotNull HostedMap map, @NotNull GameOptions options, int speed, int port) throws IOException {
+    public void host(@NotNull String gameName, @NotNull HostedMap map, @NotNull RoomGameOptions options, int speed, int port) throws IOException {
         this.leave();
 
         LanLobby.Setup setup = LanLobby.Setup.create(map.getScenario(), options,
@@ -662,7 +662,7 @@ public final class LanClient implements ScrRoomClient {
         this.leave();
 
         MeleeGameSetup setup = saved.getSetup();
-        GameOptions options = saved.getOptions();
+        RoomGameOptions options = saved.getOptions();
         Path savedMap = setup.getMapPath();
         HostedMap map = savedMap != null && Files.isRegularFile(savedMap) ? HostedMap.read(savedMap, setup.getMap(), setup.getScenarioName()) : null;
         String mapFileName = savedMap == null ? "" : getFileName(savedMap);

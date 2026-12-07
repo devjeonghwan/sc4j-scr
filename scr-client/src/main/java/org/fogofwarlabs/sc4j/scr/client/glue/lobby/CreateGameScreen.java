@@ -19,7 +19,7 @@ import org.fogofwarlabs.sc4j.scr.game.save.SaveGameKind;
 import org.fogofwarlabs.sc4j.scr.game.save.ScrSaveFormat;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.GameTemplate;
 import org.fogofwarlabs.sc4j.scr.net.proxy.GameProxySocket;
-import org.fogofwarlabs.sc4j.scr.net.room.GameOptions;
+import org.fogofwarlabs.sc4j.scr.net.room.RoomGameOptions;
 import org.fogofwarlabs.sc4j.scr.net.room.SavedGame;
 import org.fogofwarlabs.sc4j.scr.net.room.ScrRoomClient;
 import org.jetbrains.annotations.NotNull;
@@ -1336,7 +1336,7 @@ public final class CreateGameScreen extends FileBrowserScreen {
             ScrRoomClient.HostedMap hostedMap = ScrRoomClient.HostedMap.read(file, map.getMap(), map.getName());
             GameTemplates.Template selectedTemplate = this.getSelectedTemplate();
 
-            client.host(this.getGameName(client), hostedMap, selectedTemplate == null ? GameOptions.MELEE : selectedTemplate.getOptions(),
+            client.host(this.getGameName(client), hostedMap, selectedTemplate == null ? RoomGameOptions.MELEE : selectedTemplate.getOptions(),
                         this.getSpeed());
         } catch (IOException | RuntimeException exception) {
             LOGGER.warning("LAN CREATE FAILED: " + exception.getMessage());

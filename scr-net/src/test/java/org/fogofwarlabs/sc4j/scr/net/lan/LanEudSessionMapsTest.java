@@ -27,7 +27,7 @@ import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderSession;
 import org.fogofwarlabs.sc4j.scr.net.proxy.GameProxySocket;
-import org.fogofwarlabs.sc4j.scr.net.room.GameOptions;
+import org.fogofwarlabs.sc4j.scr.net.room.RoomGameOptions;
 import org.fogofwarlabs.sc4j.scr.net.room.ScrGameRoom;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -511,7 +511,7 @@ final class LanEudSessionMapsTest {
         byte[] mapData = MpqArchive.open(mapPath).readFile(SCENARIO);
         ChkFile scenario = ChkFile.parseTolerant(mapData);
         byte[] gameData = HexFormat.of().parseHex(OPTIONS);
-        GameOptions options = GameOptions.parse(gameData);
+        RoomGameOptions options = RoomGameOptions.parse(gameData);
         ArrayDeque<byte[]> loopback = new ArrayDeque<>();
         ProviderSession session = new ProviderSession((address, packet) -> loopback.add(packet.getEncodedBytes()), () -> this.now);
         Runnable deliver = () -> {

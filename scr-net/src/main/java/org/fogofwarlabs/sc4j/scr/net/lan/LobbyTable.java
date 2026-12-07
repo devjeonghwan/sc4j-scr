@@ -11,7 +11,7 @@ import org.fogofwarlabs.sc4j.scr.game.session.setup.GameTemplate;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.LobbyResolution;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.PlayerSlots;
-import org.fogofwarlabs.sc4j.scr.net.room.GameOptions;
+import org.fogofwarlabs.sc4j.scr.net.room.RoomGameOptions;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -24,7 +24,7 @@ import java.util.*;
  * {@code 0x4a} with the map's template, and the lobby data {@code 0x69} with the slot colors and locks.
  * <p>
  * It derives both messages from a map and game options ({@link #create}), checks the slot requests (races, colors, computers, forces,
- * observers), applies the host's slot changes and gives the table the game start resolves ({@link #createResolutionTable(GameOptions)}). The room
+ * observers), applies the host's slot changes and gives the table the game start resolves ({@link #createResolutionTable(RoomGameOptions)}). The room
  * that holds it sends the changed slots to its players.
  */
 public final class LobbyTable {
@@ -190,7 +190,7 @@ public final class LobbyTable {
      * @param options the game options
      * @return the created {@link LobbyTable} instance
      */
-    public static @NotNull LobbyTable create(@NotNull ChkFile map, @NotNull GameOptions options) {
+    public static @NotNull LobbyTable create(@NotNull ChkFile map, @NotNull RoomGameOptions options) {
         byte[] owners = map.getSection(ChkFile.OWNER_SECTION);
         byte[] sides = map.getSection(ChkFile.RACE_SECTION);
         byte[] forceSection = readForceSection(map);
@@ -320,7 +320,7 @@ public final class LobbyTable {
 
     /**
      * Applies the game type's teams to the template records: a team game fills slots {@code 0..} team by team (slots per
-     * team) as open slots with slot {@code 0}'s race; Top vs Bottom gives the first {@link GameOptions#getSubTypeId()} playable slots
+     * team) as open slots with slot {@code 0}'s race; Top vs Bottom gives the first {@link RoomGameOptions#getSubTypeId()} playable slots
      * force {@code 1} and the others force {@code 2}, every used slot becoming open with slot {@code 0}'s race.
      *
      * @param options the game options
@@ -328,7 +328,7 @@ public final class LobbyTable {
      * @param race    the twelve template races, updated in place
      * @param force   the twelve template forces, updated in place
      */
-    private static void applyTeams(@NotNull GameOptions options, int @NotNull [] type, int @NotNull [] race, int @NotNull [] force) {
+    private static void applyTeams(@NotNull RoomGameOptions options, int @NotNull [] type, int @NotNull [] race, int @NotNull [] force) {
         int firstRace = race[0];
 
         if (options.isTeamGame()) {
@@ -374,7 +374,7 @@ public final class LobbyTable {
      * @param options the game options
      * @return the lobby data of {@code 0x69} after its id
      */
-    private static byte @NotNull [] createLobbyData(@NotNull ChkFile map, @NotNull GameOptions options) {
+    private static byte @NotNull [] createLobbyData(@NotNull ChkFile map, @NotNull RoomGameOptions options) {
         byte[] lobbyData = new byte[LOBBY_DATA_SIZE];
 
         Arrays.fill(lobbyData, LOBBY_DATA_COLORS, LOBBY_DATA_COLORS + PlayerTable.PLAYABLE_PLAYER_SLOTS, (byte) COLOR_DEFAULT);
@@ -470,7 +470,7 @@ public final class LobbyTable {
      * Creates a {@link LobbyResolution.Table} instance of the lobby table the game start resolves from a game settings
      * message, the lobby records and the lobby data. Every record keeps its player id, an open record that names the player
      * who released it too, so the game's player records carry it. The observer records keep the ids and names of their
-     * observers. The template forces a reset restores are a team game's team forces ({@link GameOptions#getTeamForce}), else
+     * observers. The template forces a reset restores are a team game's team forces ({@link RoomGameOptions#getTeamForce}), else
      * the map forces of {@code 0x4a}. The table is a new game's: a saved game's start gives an id only to a human.
      *
      * @param options      the game options
@@ -479,7 +479,7 @@ public final class LobbyTable {
      * @param lobbyData    the lobby data of {@code 0x69} after its id
      * @return the created {@link LobbyResolution.Table} instance
      */
-    public static LobbyResolution.@NotNull Table createResolutionTable(@NotNull GameOptions options, byte @NotNull [] gameSettings,
+    public static LobbyResolution.@NotNull Table createResolutionTable(@NotNull RoomGameOptions options, byte @NotNull [] gameSettings,
                                                                        MeleeGameSetup.@NotNull PlayerRecord @NotNull [] records,
                                                                        byte @NotNull [] lobbyData) {
         LobbyResolution.Table table = new LobbyResolution.Table();
@@ -540,7 +540,7 @@ public final class LobbyTable {
      * @param options the game options
      * @return the created {@link LobbyResolution.Options} instance
      */
-    public static LobbyResolution.@NotNull Options createResolutionOptions(@NotNull GameOptions options) {
+    public static LobbyResolution.@NotNull Options createResolutionOptions(@NotNull RoomGameOptions options) {
         byte[] bytes = options.getOptions();
 
         return new LobbyResolution.Options(true,
@@ -557,7 +557,7 @@ public final class LobbyTable {
      * @param options the game options
      * @return {@code true} if the game is a team game or uses Use Map Settings, {@code false} otherwise
      */
-    public static boolean isSavedInPlace(@NotNull GameOptions options) {
+    public static boolean isSavedInPlace(@NotNull RoomGameOptions options) {
         return options.isTeamGame() || options.isUseMapSettings();
     }
 
@@ -854,7 +854,7 @@ public final class LobbyTable {
      * @return the created {@link LobbyResolution.Table} instance
      * @throws IllegalStateException if the game settings are not known yet
      */
-    public LobbyResolution.@NotNull Table createResolutionTable(@NotNull GameOptions options) {
+    public LobbyResolution.@NotNull Table createResolutionTable(@NotNull RoomGameOptions options) {
         if (this.gameSettings.length != GAME_SETTINGS_SIZE) {
             throw Exceptions.newIllegalStateException("The game settings (0x4a) are not known yet.");
         }
@@ -872,7 +872,7 @@ public final class LobbyTable {
      * @param index   the record index
      * @return {@code true} if the slot may hold a computer, {@code false} otherwise
      */
-    public boolean isComputerSlotAllowed(@NotNull GameOptions options, int index) {
+    public boolean isComputerSlotAllowed(@NotNull RoomGameOptions options, int index) {
         if (index >= PlayerTable.PLAYABLE_PLAYER_SLOTS) {
             return false;
         }
@@ -895,7 +895,7 @@ public final class LobbyTable {
      * @param saved       {@code true} if the lobby loads a saved game, {@code false} otherwise
      * @return {@code true} if the request passes, {@code false} otherwise
      */
-    public boolean isRaceChangeAllowed(@NotNull GameOptions options, int slot, int race, int senderIndex, boolean saved) {
+    public boolean isRaceChangeAllowed(@NotNull RoomGameOptions options, int slot, int race, int senderIndex, boolean saved) {
         if (slot >= PlayerTable.PLAYABLE_PLAYER_SLOTS ||
             !(race < ScrRaceIds.PLAYABLE_COUNT || race == ScrRaceIds.RANDOM || race == LobbyResolution.SELECTABLE_RACE) ||
             options.isUseMapSettings() && !this.isRaceSelectable(slot) || saved) {
@@ -1018,7 +1018,7 @@ public final class LobbyTable {
      * @param index   the record index
      * @return {@code true} if the slot is such a slot, {@code false} otherwise
      */
-    private boolean isHumanSlotOpenToComputers(@NotNull GameOptions options, int index) {
+    private boolean isHumanSlotOpenToComputers(@NotNull RoomGameOptions options, int index) {
         return this.computersInHumanSlots && index < PlayerTable.PLAYABLE_PLAYER_SLOTS && options.isUseMapSettings() &&
                (this.templateTypes[index] & BYTE_MASK) == TYPE_OPEN;
     }
@@ -1062,7 +1062,7 @@ public final class LobbyTable {
      * @param recordSlot   the player's saved record slot {@code 0..7}, unused in a new game
      * @return the record index the player took, or {@code -1} when no slot is free
      */
-    public int placePlayer(@NotNull GameOptions options,
+    public int placePlayer(@NotNull RoomGameOptions options,
                            boolean @NotNull [] pendingSlots,
                            byte @Nullable [] savedSlots, byte @Nullable [] savedRaces,
                            int playerId, @NotNull String name,
@@ -1123,7 +1123,7 @@ public final class LobbyTable {
      * @param lobbySlot    the player's saved lobby slot {@code 0..7}, unused in a new game
      * @return the record index {@code 0..7}, or {@code -1} when the search found no slot
      */
-    private int chooseSlot(@NotNull GameOptions options, boolean @NotNull [] pendingSlots, boolean saved, int lobbySlot) {
+    private int chooseSlot(@NotNull RoomGameOptions options, boolean @NotNull [] pendingSlots, boolean saved, int lobbySlot) {
         int slot;
 
         if (options.isUseMapSettings() && !saved) {
@@ -1164,7 +1164,7 @@ public final class LobbyTable {
      * @param pendingSlots the twelve pending slot flags, updated in place
      * @return the record index {@code 0..7}, or {@code -1} when there is none
      */
-    private int reserveFirstOpenSlot(@NotNull GameOptions options, boolean @NotNull [] pendingSlots) {
+    private int reserveFirstOpenSlot(@NotNull RoomGameOptions options, boolean @NotNull [] pendingSlots) {
         if (options.isTeamGame()) {
             int team = this.findTeamWithMostOpenSlots(options);
 
@@ -1189,7 +1189,7 @@ public final class LobbyTable {
      * @param options the game options
      * @return the team {@code 1..}, or {@code 0} when no team has an open slot
      */
-    private int findTeamWithMostOpenSlots(@NotNull GameOptions options) {
+    private int findTeamWithMostOpenSlots(@NotNull RoomGameOptions options) {
         int bestTeam = 0;
         int bestOpen = 0;
         int bestHumans = 0;
@@ -1301,7 +1301,7 @@ public final class LobbyTable {
      * @param pendingSlots the twelve pending slot flags, updated in place
      * @return the record index of the target slot, or {@code -1} when the player cannot move there
      */
-    public int reserveForceSlot(@NotNull GameOptions options, int sourceIndex, int force, boolean @NotNull [] pendingSlots) {
+    public int reserveForceSlot(@NotNull RoomGameOptions options, int sourceIndex, int force, boolean @NotNull [] pendingSlots) {
         if (!options.isUseMapSettings() || force < 1 || force > FORCES || this.hasComputerSlot(force) || sourceIndex < 0) {
             return -1;
         }
@@ -1344,7 +1344,7 @@ public final class LobbyTable {
      * @param team        the requested team
      * @return the record index of the target slot, or {@code -1} when the player cannot move there
      */
-    public int findTeamSlot(@NotNull GameOptions options, int sourceIndex, int team) {
+    public int findTeamSlot(@NotNull RoomGameOptions options, int sourceIndex, int team) {
         if (!options.isTeamGame() || team == 0 || team > options.getTeamCount() || this.hasComputer(team) || sourceIndex < 0) {
             return -1;
         }
@@ -1377,7 +1377,7 @@ public final class LobbyTable {
      * @param saved       {@code true} if the lobby loads a saved game, {@code false} otherwise
      * @return the last slot whose color was set, or {@code -1} when the request is refused
      */
-    public int applyColorRequest(@NotNull GameOptions options, int slot, int color, int senderIndex, boolean saved) {
+    public int applyColorRequest(@NotNull RoomGameOptions options, int slot, int color, int senderIndex, boolean saved) {
         // No color changes in a saved game.
         if (slot >= PlayerTable.PLAYABLE_PLAYER_SLOTS || color >= COLOR_COUNT || this.isColorLocked(slot) || saved) {
             return -1;
@@ -1423,7 +1423,7 @@ public final class LobbyTable {
      * @param race    the race byte
      * @return the record indexes whose records changed, in slot order
      */
-    public @NotNull List<Integer> applyRaceRequest(@NotNull GameOptions options, int slot, int race) {
+    public @NotNull List<Integer> applyRaceRequest(@NotNull RoomGameOptions options, int slot, int race) {
         List<Integer> changed = new ArrayList<>();
         int force = this.records[slot].getTeam();
         boolean wholeForce = options.isTeamGame() && this.hasComputer(force);
@@ -1459,7 +1459,7 @@ public final class LobbyTable {
      * @return the record indexes whose records changed, in slot order, or {@code null} when the state is refused (an unknown state, a computer
      *         in an observer slot, the host's slot, a human in the force for a computer)
      */
-    public @Nullable List<Integer> applySlotState(@NotNull GameOptions options, int index, int state, int hostIndex) {
+    public @Nullable List<Integer> applySlotState(@NotNull RoomGameOptions options, int index, int state, int hostIndex) {
         if (state > SLOT_CLOSED || index >= PlayerTable.PLAYABLE_PLAYER_SLOTS && state == SLOT_COMPUTER || index == hostIndex) {
             return null;
         }

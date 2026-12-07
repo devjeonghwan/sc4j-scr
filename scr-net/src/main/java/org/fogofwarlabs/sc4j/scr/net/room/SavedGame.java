@@ -150,8 +150,8 @@ public final class SavedGame {
     /**
      * @return the saved game's options, the {@code 32} bytes its template holds
      */
-    public @NotNull GameOptions getOptions() {
-        return GameOptions.parse(this.setup.getTemplate().encode());
+    public @NotNull RoomGameOptions getOptions() {
+        return RoomGameOptions.parse(this.setup.getTemplate().encode());
     }
 
     /**

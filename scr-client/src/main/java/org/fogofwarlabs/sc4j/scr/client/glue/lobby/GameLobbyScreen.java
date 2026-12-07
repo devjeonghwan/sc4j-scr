@@ -28,7 +28,7 @@ import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.PlayerSlots;
 import org.fogofwarlabs.sc4j.scr.net.lan.*;
 import org.fogofwarlabs.sc4j.scr.net.room.GameInformation;
-import org.fogofwarlabs.sc4j.scr.net.room.GameOptions;
+import org.fogofwarlabs.sc4j.scr.net.room.RoomGameOptions;
 import org.fogofwarlabs.sc4j.scr.net.room.SavedGame;
 import org.fogofwarlabs.sc4j.scr.net.room.ScrGameRoom;
 import org.fogofwarlabs.sc4j.scr.net.room.ScrRoomClient;
@@ -1037,7 +1037,7 @@ public final class GameLobbyScreen extends GlueScreen {
         List<String> texts = new ArrayList<>();
         List<Integer> values = new ArrayList<>();
         boolean host = client != null && client.isHost() && lobby.getState() == ScrGameRoom.State.LOBBY;
-        GameOptions options = lobby.getOptions();
+        RoomGameOptions options = lobby.getOptions();
 
         if (host && human && index == lobby.getLocalPlayerSlot()) {
             texts.add(name);
@@ -1263,7 +1263,7 @@ public final class GameLobbyScreen extends GlueScreen {
      * @return the groups with slots, followed by the players outside the teams
      */
     private @NotNull List<Group> groupSlots(@NotNull ScrGameRoom lobby, @NotNull GluText text) {
-        GameOptions options = lobby.getOptions();
+        RoomGameOptions options = lobby.getOptions();
         List<Group> groups = new ArrayList<>();
         int teams = options.isTopVsBottom()
                     ? TOP_VS_BOTTOM_TEAMS
@@ -1549,7 +1549,7 @@ public final class GameLobbyScreen extends GlueScreen {
      */
     private @Nullable String getStartRefusal(@NotNull ScrGameRoom lobby) {
         GluText text = this.getContext().getGluText();
-        GameOptions options = lobby.getOptions();
+        RoomGameOptions options = lobby.getOptions();
         int players = 0;
         int[] sides = new int[BOTTOM_TEAM + 1];
 

@@ -58,6 +58,12 @@ public final class GameSpeed implements SnapshotContributor {
      */
     public static final int FASTEST_DURATION = 42;
     /**
+     * The shortest and the longest frame duration in milliseconds that a tick rate of the game takes ({@link #getTickRate()}): the engine's
+     * shortest tick ({@link TickRate#MINIMUM_MICROSECONDS}) and the longest tick of a whole number of milliseconds.
+     */
+    public static final int MINIMUM_TICK_DURATION = TickRate.MINIMUM_MICROSECONDS / 1000;
+    public static final int MAXIMUM_TICK_DURATION = Integer.MAX_VALUE / 1000;
+    /**
      * The lowest per-speed timeout, and every timeout outside a multiplayer session.
      */
     public static final int MINIMUM_TIMEOUT = 1000;
@@ -368,10 +374,10 @@ public final class GameSpeed implements SnapshotContributor {
     }
 
     /**
-     * @return the tick rate of the selected duration ({@link #getFrameDuration()}), at least {@link TickRate#MINIMUM_MILLISECONDS}
+     * @return the tick rate of the selected duration ({@link #getFrameDuration()}), clamped to {@link #MINIMUM_TICK_DURATION} and {@link #MAXIMUM_TICK_DURATION}
      */
     public @NotNull TickRate getTickRate() {
-        return TickRate.ofMilliseconds(Math.max(this.getFrameDuration(), TickRate.MINIMUM_MILLISECONDS));
+        return TickRate.ofMilliseconds(Math.clamp(this.getFrameDuration(), MINIMUM_TICK_DURATION, MAXIMUM_TICK_DURATION));
     }
 
     /**

@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.scr.net.beaconlink;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.beaconlink.api.*;
+import org.fogofwarlabs.sc4j.engine.lockstep.ConnectionState;
 import org.fogofwarlabs.sc4j.engine.net.lobby.MeshCheck;
 import org.fogofwarlabs.sc4j.net.DatagramLink;
 import org.fogofwarlabs.sc4j.net.GameNetwork;
@@ -12,7 +13,6 @@ import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
 import org.fogofwarlabs.sc4j.net.discovery.JoinRefusal;
 import org.fogofwarlabs.sc4j.net.discovery.RoomDescription;
 import org.fogofwarlabs.sc4j.net.discovery.RoomList;
-import org.fogofwarlabs.sc4j.scr.game.session.WaitingLink;
 import org.fogofwarlabs.sc4j.scr.net.discovery.LanRecord;
 import org.fogofwarlabs.sc4j.scr.net.lan.NetworkProvider;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderSession;
@@ -861,29 +861,29 @@ public final class BeaconLinkProvider implements NetworkProvider {
      * player.
      *
      * @param address the participant's address, as the provider session knows its peers
-     * @return the state, {@link WaitingLink#CONNECTED} for a network that cannot tell
-     * @implSpec From the overlay's channel to the participant the address names: {@link WaitingLink#CONNECTED} while it is open,
-     *         {@link WaitingLink#CONNECTING} while it connects (a kept participant's channel opens again), {@link WaitingLink#NO_CONNECTION}
-     *         while it is closed or missing; {@link WaitingLink#CONNECTED} for an address of no participant.
+     * @return the state, {@link ConnectionState#CONNECTED} for a network that cannot tell
+     * @implSpec From the overlay's channel to the participant the address names: {@link ConnectionState#CONNECTED} while it is open,
+     *         {@link ConnectionState#CONNECTING} while it connects (a kept participant's channel opens again), {@link ConnectionState#DISCONNECTED}
+     *         while it is closed or missing; {@link ConnectionState#CONNECTED} for an address of no participant.
      */
     @Override
-    public synchronized @NotNull WaitingLink getWaitingLink(@NotNull InetSocketAddress address) {
+    public synchronized @NotNull ConnectionState getConnectionState(@NotNull InetSocketAddress address) {
         LinkParticipant participant = this.book.findParticipant(address);
 
         if (participant == null) {
-            return WaitingLink.CONNECTED;
+            return ConnectionState.CONNECTED;
         }
 
         ParticipantChannel channel = this.session.getOverlay().getChannel(participant);
 
         if (channel == null) {
-            return WaitingLink.NO_CONNECTION;
+            return ConnectionState.DISCONNECTED;
         }
 
         return switch (channel.getState()) {
-            case OPEN -> WaitingLink.CONNECTED;
-            case CONNECTING -> WaitingLink.CONNECTING;
-            case CLOSED -> WaitingLink.NO_CONNECTION;
+            case OPEN -> ConnectionState.CONNECTED;
+            case CONNECTING -> ConnectionState.CONNECTING;
+            case CLOSED -> ConnectionState.DISCONNECTED;
         };
     }
 

@@ -1,5 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.game.extension;
 
+import org.fogofwarlabs.sc4j.engine.lockstep.ConnectionState;
+import org.fogofwarlabs.sc4j.engine.lockstep.WaitPolicy;
+import org.fogofwarlabs.sc4j.engine.lockstep.WaitingState;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.Picture;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.LocalSnapshotContributor;
@@ -10,10 +13,8 @@ import org.fogofwarlabs.sc4j.scr.data.resource.ScrImageAnimation;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrImageSheet;
 import org.fogofwarlabs.sc4j.scr.game.presentation.InterfaceLink;
 import org.fogofwarlabs.sc4j.scr.game.presentation.UnitSounds;
-import org.fogofwarlabs.sc4j.scr.game.session.NativeWaitRule;
+import org.fogofwarlabs.sc4j.scr.game.session.NativeWaitPolicy;
 import org.fogofwarlabs.sc4j.scr.game.session.PauseNotice;
-import org.fogofwarlabs.sc4j.scr.game.session.WaitRule;
-import org.fogofwarlabs.sc4j.scr.game.session.WaitingLink;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteImage;
 import org.fogofwarlabs.sc4j.scr.game.state.GameContext;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicMemoryView;
@@ -378,13 +379,14 @@ public interface ScrGamePlugin {
     }
 
     /**
-     * Finds the rule of the network game's waiting dialog countdown instead of the native rule ({@link NativeWaitRule}). A live network game asks
-     * once, when its session starts; the rule of the first plugin in extension order that returns one decides. The rule changes only the local
+     * Finds the policy of the network game's waiting dialog countdown instead of the transport's own policy (the native policy
+     * {@link NativeWaitPolicy} on a LAN game). A live network game asks once, when its session starts, and sets the policy of the first plugin in
+     * extension order that returns one on its transport's waiting state ({@link WaitingState#setWaitPolicy}). The policy changes only the local
      * countdown, nothing in the turns.
      *
-     * @return the rule, or {@code null} for the native rule
+     * @return the policy, or {@code null} for the transport's own policy
      */
-    default @Nullable WaitRule findWaitRule() {
+    default @Nullable WaitPolicy findWaitPolicy() {
         return null;
     }
 
@@ -392,12 +394,12 @@ public interface ScrGamePlugin {
      * Finds the line the waiting-for-players dialog shows for an awaited player instead of the native line, the player's name. The client asks
      * for every shown line while the dialog is open; the plugins are asked in extension order until one returns a text.
      *
-     * @param name   the player's name
-     * @param link   the state of the connection to the player
-     * @param target the text language of the client
+     * @param name            the player's name
+     * @param connectionState the state of the connection to the player
+     * @param target          the text language of the client
      * @return the line, or {@code null} for the player's name
      */
-    default @Nullable String findWaitingPlayerText(@NotNull String name, @NotNull WaitingLink link, @NotNull Locale target) {
+    default @Nullable String findWaitingPlayerText(@NotNull String name, @NotNull ConnectionState connectionState, @NotNull Locale target) {
         return null;
     }
 
