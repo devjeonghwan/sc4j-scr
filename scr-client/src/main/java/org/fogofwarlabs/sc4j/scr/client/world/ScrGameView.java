@@ -1095,7 +1095,8 @@ public final class ScrGameView implements GameView {
     }
 
     /**
-     * Creates an image script preview of a map placement in an isolated world copied from the game's data, map shape and random state.
+     * Creates an image script preview of a map placement in an isolated world copied from the game's data, map shape and random state. The caller
+     * closes the preview ({@link ImageScriptPreview#close()}).
      *
      * @param placement the placement to preview
      * @return the created {@link ImageScriptPreview} instance

@@ -37,12 +37,13 @@ import java.util.function.BooleanSupplier;
  * any other runtime plays forward only, and its simulation records every tick. The player of a game that cannot snapshot
  * ({@link org.fogofwarlabs.sc4j.engine.game.Game#canSnapshot()}, a simulation plugin without a snapshot form) plays forward only too
  * ({@link #canSeekBack()}): its owner seeks back by starting a new runtime and seeking forward to the frame.
+ * Its owner closes it ({@link #close()}) when done with its game.
  * <p>
  * A failed phase is terminal and callers construct a new runtime to reset it, with one exception: after a game loop that failed in the
  * simulation's tick runner, a seek back restores a snapshot taken before the failed loop, which ends the failure, and the runtime runs again
  * ({@link #canSeekBackPastFailure()}).
  */
-public final class ReplayRuntime {
+public final class ReplayRuntime implements AutoCloseable {
     private static final int VIEWPORT_WIDTH_INDEX = 2;
     private static final int CONSOLE_WIDTH = 640;
     private static final int STARTUP_PHASE_COUNT = 2;
@@ -1204,5 +1205,20 @@ public final class ReplayRuntime {
             // A seek forward restores nothing.
             throw Exceptions.newUncheckedIOException(exception);
         }
+    }
+
+
+    /**
+     * Closes this resource, relinquishing any underlying resources.
+     * <p>
+     * Closes the simulation plugins of the runtime's game ({@link Game#closeSimulationPlugins()}); the owner runs no game loop of the runtime
+     * afterwards. A second call does nothing. A runtime over a given game ({@link #createPlayback}) whose start an engine replay player runs is
+     * not closed: the game lives on in that player.
+     *
+     * @throws RuntimeException if a plugin's close fails: the first failure, with the later ones suppressed
+     */
+    @Override
+    public void close() {
+        this.getGame().closeSimulationPlugins();
     }
 }

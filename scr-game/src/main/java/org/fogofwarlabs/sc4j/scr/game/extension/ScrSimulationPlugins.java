@@ -599,4 +599,30 @@ public final class ScrSimulationPlugins implements SnapshotContributor {
     private boolean isTurret(@NotNull Unit unit) {
         return (this.game.requireGameData().getUnitTypes().getFlags(unit.getUnitId()) & UnitTypeFlags.SUBUNIT) != 0;
     }
+
+    /**
+     * Closes every plugin ({@link ScrSimulationPlugin#close()}) in reverse extension order. A plugin whose close fails does not keep the later
+     * plugins from closing.
+     *
+     * @throws RuntimeException if a plugin's close fails: the first failure, with the later ones suppressed
+     */
+    public void close() {
+        RuntimeException failure = null;
+
+        for (int index = this.plugins.length - 1; index >= 0; index--) {
+            try {
+                this.plugins[index].close();
+            } catch (RuntimeException exception) {
+                if (failure == null) {
+                    failure = exception;
+                } else {
+                    failure.addSuppressed(exception);
+                }
+            }
+        }
+
+        if (failure != null) {
+            throw failure;
+        }
+    }
 }

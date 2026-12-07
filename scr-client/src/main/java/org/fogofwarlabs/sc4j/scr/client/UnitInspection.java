@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client;
 
+import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.scr.game.presentation.ImageScriptPreview;
 import org.jetbrains.annotations.Nullable;
 
@@ -85,7 +86,7 @@ final class UnitInspection {
         this.frameCount = 0;
         this.flipped    = false;
 
-        this.preview = null;
+        this.closePreview();
     }
 
     /**
@@ -101,7 +102,7 @@ final class UnitInspection {
         this.frameCount = frameCount;
         this.flipped    = flipped;
 
-        this.preview            = null;
+        this.closePreview();
         this.requestedAnimation = Math.max(0, requestedAnimation);
     }
 
@@ -116,8 +117,8 @@ final class UnitInspection {
             return;
         }
 
-        this.preview = null;
-        this.frame   = Math.clamp(this.frame + direction, 0, this.frameCount - 1);
+        this.closePreview();
+        this.frame = Math.clamp(this.frame + direction, 0, this.frameCount - 1);
     }
 
     /**
@@ -137,6 +138,7 @@ final class UnitInspection {
             started.requestAnimation(this.requestedAnimation);
         }
 
+        this.closePreview();
         this.preview = started;
 
         return true;
@@ -146,7 +148,7 @@ final class UnitInspection {
      * Mirrors the shown GRP frame and closes the preview.
      */
     void toggleMirror() {
-        this.preview = null;
+        this.closePreview();
         this.flipped = !this.flipped;
     }
 
@@ -160,9 +162,17 @@ final class UnitInspection {
     }
 
     /**
-     * Closes the preview; the GRP frame shows again.
+     * Closes the preview ({@link ImageScriptPreview#close()}); the GRP frame shows again. A failing close is logged.
      */
     void closePreview() {
+        ImageScriptPreview closed = this.preview;
+
         this.preview = null;
+
+        if (closed != null) {
+            IgnoreException.execute(
+                    closed::close
+            );
+        }
     }
 }

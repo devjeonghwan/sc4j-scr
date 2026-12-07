@@ -1850,7 +1850,7 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
      * Returns the plugins of the running mod's simulation extensions, created when the game system attached
      * ({@link ScrSimulationExtensionUtils#createPlugins}), which the simulation routines report to and ask.
      *
-     * @return the plugins, or {@code null} if no extension created one
+     * @return the plugins, or {@code null} if no extension created one or the plugins closed ({@link #closeSimulationPlugins()})
      */
     public @Nullable ScrSimulationPlugins getSimulationPlugins() {
         return this.simulationPlugins;
@@ -1891,6 +1891,24 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
      */
     public boolean isSaveAllowed() {
         return this.simulationPlugins == null || this.simulationPlugins.allowsSave();
+    }
+
+    /**
+     * Closes the simulation plugins of this game ({@link ScrSimulationPlugins#close()}) when its owner is done with it; the game has no simulation
+     * plugins afterwards ({@link #getSimulationPlugins()}), so a second call does nothing. A game without simulation plugins is left as it is.
+     *
+     * @throws RuntimeException if a plugin's close fails: the first failure, with the later ones suppressed
+     */
+    public void closeSimulationPlugins() {
+        ScrSimulationPlugins closed = this.simulationPlugins;
+
+        if (closed == null) {
+            return;
+        }
+
+        this.simulationPlugins = null;
+
+        closed.close();
     }
 
     /**

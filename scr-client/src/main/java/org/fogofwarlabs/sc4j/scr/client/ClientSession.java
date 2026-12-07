@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.client;
 
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.base.io.AtomicFileUtils;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.engine.animation.effect.SoundEffectListener;
@@ -3603,11 +3604,18 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * Makes a game the session's game state, with a new view and presentation over it.
+     * Makes a game the session's game state, with a new view and presentation over it; the simulation plugins of the game it replaces close
+     * ({@link Game#closeSimulationPlugins()}). A failing close is logged and the game still replaces the old one.
      *
      * @param game the game
      */
     private void useGame(@NotNull Game game) {
+        if (this.state != game) {
+            IgnoreException.execute(
+                    this.state::closeSimulationPlugins
+            );
+        }
+
         this.state        = game;
         this.view         = new ScrGameView(game, this.getResources());
         this.presentation = new ScrPresentation(game);
@@ -4433,38 +4441,66 @@ public final class ClientSession implements AutoCloseable {
     /**
      * Closes this resource, relinquishing any underlying resources.
      * <p>
-     * Closes the session once, leaves an active network game and releases its sound playback.
-     * The installation is closed only when this session opened it; a borrowed installation remains open.
+     * Closes the session once, leaves an active network game, closes the simulation plugins of the current game
+     * ({@link Game#closeSimulationPlugins()}) and releases its sound playback. The installation is closed only when this session opened it; a
+     * borrowed installation remains open. A failing step is logged and the later steps still run.
      */
     @Override
     public void close() {
         if (!this.closed) {
-            this.closed = true;
-
-            if (this.liveGame != null && this.liveGame.isNetworkGame()) {
-                this.liveGame.leaveNetwork();
-            }
-
-            LanClient client = this.networkClient;
-            GameCommunityChat community = this.communityChat;
-
-            if (client != null && community != null) {
-                synchronized (client) {
-                    community.detach();
-                }
-
-                this.communityChat = null;
-            }
-
+            this.closed            = true;
             this.selectedPlacement = null;
 
-            if (this.soundPlayback != null) {
-                this.soundPlayback.close();
+            IgnoreException.execute(
+                    this::leaveNetworkGame,
+                    this::detachCommunityChat,
+                    this.state::closeSimulationPlugins,
+                    this::closeSoundPlayback,
+                    this::closeOwnedInstallation
+            );
+        }
+    }
+
+    /**
+     * Leaves the live game if it is a network game.
+     */
+    private void leaveNetworkGame() {
+        if (this.liveGame != null && this.liveGame.isNetworkGame()) {
+            this.liveGame.leaveNetwork();
+        }
+    }
+
+    /**
+     * Detaches the community chat from the network client, if both exist.
+     */
+    private void detachCommunityChat() {
+        LanClient client = this.networkClient;
+        GameCommunityChat community = this.communityChat;
+
+        if (client != null && community != null) {
+            synchronized (client) {
+                community.detach();
             }
 
-            if (this.ownsInstallation) {
-                this.installation.close();
-            }
+            this.communityChat = null;
+        }
+    }
+
+    /**
+     * Closes the sound playback, if one was created.
+     */
+    private void closeSoundPlayback() {
+        if (this.soundPlayback != null) {
+            this.soundPlayback.close();
+        }
+    }
+
+    /**
+     * Closes the installation if this session opened it.
+     */
+    private void closeOwnedInstallation() {
+        if (this.ownsInstallation) {
+            this.installation.close();
         }
     }
 }

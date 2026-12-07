@@ -105,7 +105,8 @@ public class ReplayPlaybackBenchmark {
     }
 
     /**
-     * Starts the replay from its first frame when fewer than {@value #FRAMES_PER_OPERATION} frames remain.
+     * Starts the replay from its first frame when fewer than {@value #FRAMES_PER_OPERATION} frames remain; the replay started before closes
+     * ({@link ReplayRuntime#close()}).
      *
      * @throws IOException           if a required installed resource cannot be loaded
      * @throws IllegalStateException if the inputs are not loaded or the replay starts no replay session
@@ -118,6 +119,10 @@ public class ReplayPlaybackBenchmark {
         if (currentGame != null && currentSession != null && !currentSession.isFinished() &&
             currentGame.getCurrentFrame() + FRAMES_PER_OPERATION <= this.replayFrames) {
             return;
+        }
+
+        if (this.runtime != null) {
+            this.runtime.close();
         }
 
         ReplayRuntime started = new ReplayRuntime(this.requireReplayFile(),
@@ -201,10 +206,11 @@ public class ReplayPlaybackBenchmark {
     }
 
     /**
-     * Closes the installed game data.
+     * Closes the started replay ({@link ReplayRuntime#close()}) and the installed game data.
      */
     @TearDown(Level.Trial)
     public void closeInputs() {
+        ReplayRuntime started = this.runtime;
         GameData loaded = this.gameData;
 
         this.session  = null;
@@ -212,8 +218,14 @@ public class ReplayPlaybackBenchmark {
         this.runtime  = null;
         this.gameData = null;
 
-        if (loaded != null) {
-            loaded.close();
+        try {
+            if (started != null) {
+                started.close();
+            }
+        } finally {
+            if (loaded != null) {
+                loaded.close();
+            }
         }
     }
 }

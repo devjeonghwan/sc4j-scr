@@ -145,4 +145,11 @@ public interface ScrSimulationPlugin {
     default @Nullable PauseRule findPauseRule() {
         return null;
     }
+
+    /**
+     * Called once when the owner of the game is done with it ({@link Game#closeSimulationPlugins()}): it replaced the game with another one,
+     * dropped it or closed. The plugin releases what it holds; no other method is called afterwards.
+     */
+    default void close() {
+    }
 }

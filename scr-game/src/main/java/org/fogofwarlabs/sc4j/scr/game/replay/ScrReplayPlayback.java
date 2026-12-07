@@ -108,28 +108,38 @@ public final class ScrReplayPlayback implements GamePlayback {
      * @implSpec Creates the game from the setup of a fresh replay session, gives it the session's player relations and settings
      *         ({@link ReplayLoaderUtils#finishReplayWorld}) and runs the replay's startup on it ({@link ReplayRuntime#start}), whose phases are
      *         setup ticks of the game's simulation; the start's inputs and end are the started session ({@link ReplayRuntime#createStart}). A
-     *         failed startup phase fails the start.
+     *         failed startup phase fails the start; a failed start closes the simulation plugins of its game ({@link Game#closeSimulationPlugins()}).
      */
     @Override
     public @NotNull ReplayStart createStart(@NotNull GameFactory games) throws IOException {
         ReplayInitialization started = this.createInitialization();
         Game world = games.createGame(this.createSessionSetup(started)).getSystem(Game.SYSTEM_KEY);
 
-        ReplayLoaderUtils.finishReplayWorld(world, started, this.replay, this.mapFile);
+        try {
+            ReplayLoaderUtils.finishReplayWorld(world, started, this.replay, this.mapFile);
 
-        ReplayRuntime runtime = ReplayRuntime.createPlayback(this.replay, this.mapFile, this.gameData, started, world,
-                                                             StartScreenUtils.DEFAULT_SCREEN_WIDTH, StartScreenUtils.DEFAULT_SCREEN_HEIGHT,
-                                                             INSTRUCTION_LIMIT);
+            ReplayRuntime runtime = ReplayRuntime.createPlayback(this.replay, this.mapFile, this.gameData, started, world,
+                                                                 StartScreenUtils.DEFAULT_SCREEN_WIDTH, StartScreenUtils.DEFAULT_SCREEN_HEIGHT,
+                                                                 INSTRUCTION_LIMIT);
 
-        runtime.start(0);
+            runtime.start(0);
 
-        Exception failure = runtime.getFailure();
+            Exception failure = runtime.getFailure();
 
-        if (failure != null) {
-            throw Exceptions.newIOException(failure, "The replay does not start at {0}: {1}", runtime.getPhase(), failure.getMessage());
+            if (failure != null) {
+                throw Exceptions.newIOException(failure, "The replay does not start at {0}: {1}", runtime.getPhase(), failure.getMessage());
+            }
+
+            return runtime.createStart();
+        } catch (IOException | RuntimeException | Error exception) {
+            try {
+                world.closeSimulationPlugins();
+            } catch (RuntimeException closeFailure) {
+                exception.addSuppressed(closeFailure);
+            }
+
+            throw exception;
         }
-
-        return runtime.createStart();
     }
 
     /**
