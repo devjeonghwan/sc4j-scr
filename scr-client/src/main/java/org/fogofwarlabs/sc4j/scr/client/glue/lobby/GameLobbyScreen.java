@@ -27,13 +27,7 @@ import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.PlayerSlots;
 import org.fogofwarlabs.sc4j.scr.net.discovery.LanGameInformation;
-import org.fogofwarlabs.sc4j.scr.net.lan.LanGameOptions;
-import org.fogofwarlabs.sc4j.scr.net.lan.LanSavedGame;
-import org.fogofwarlabs.sc4j.scr.net.lan.LobbyTable;
-import org.fogofwarlabs.sc4j.scr.net.lan.LocalNetworkProvider;
-import org.fogofwarlabs.sc4j.scr.net.lan.ScrGameRoom;
-import org.fogofwarlabs.sc4j.scr.net.lan.ScrRoomClient;
-import org.fogofwarlabs.sc4j.scr.net.lan.ScrRoomClients;
+import org.fogofwarlabs.sc4j.scr.net.lan.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 

@@ -17,7 +17,10 @@ import org.fogofwarlabs.sc4j.scr.game.extension.ScrSimulationExtensionUtils;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.save.SaveGameInformation;
-import org.fogofwarlabs.sc4j.scr.game.session.setup.*;
+import org.fogofwarlabs.sc4j.scr.game.session.setup.LobbyResolution;
+import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
+import org.fogofwarlabs.sc4j.scr.game.session.setup.PlayerSlots;
+import org.fogofwarlabs.sc4j.scr.game.session.setup.SavedGamePlayers;
 import org.fogofwarlabs.sc4j.scr.net.discovery.LanPresenceInformation;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderPacket;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderPeer;
@@ -1410,7 +1413,6 @@ public final class LanLobby implements ScrGameRoom {
     public LobbyResolution.@NotNull Options createResolutionOptions() {
         return LobbyTable.createResolutionOptions(this.getOptions());
     }
-
 
 
     /**
