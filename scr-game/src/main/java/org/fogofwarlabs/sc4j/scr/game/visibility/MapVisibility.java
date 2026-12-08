@@ -301,14 +301,14 @@ public final class MapVisibility {
     }
 
     /**
-     * Mixes the synchronized controls into a diagnostic hash: the visibility override, the cheat flags and the visibility flags. The graphics and
-     * display dirty bytes follow the local creep graphics and stay out.
+     * Mixes the synchronized controls into a diagnostic hash: the cheat flags and the visibility flags. The visibility override, the session
+     * mode that a network game sets and its replay playback clears, stays out, and so do the graphics and display dirty bytes, which follow the
+     * local creep graphics.
      *
      * @param hash the preceding diagnostic hash
      * @return the hash including the synchronized controls
      */
     public int computeStateHash(int hash) {
-        hash = HASH_MULTIPLIER * hash + this.visibilityOverride;
         hash = HASH_MULTIPLIER * hash + this.cheatFlags;
         hash = HASH_MULTIPLIER * hash + this.visibilityFlags;
 

@@ -348,11 +348,12 @@ final class ScrTriggerContextTest {
 
         int initial = context.computeStateHash(0);
 
-        context.localPlayer       = OTHER_LOCAL_PLAYER;
-        context.replayObservation = true;
-        context.victoryCountdown  = ScrTriggerContext.VICTORY_COUNTDOWN_RELOAD;
-        context.outcomeDisplay    = ScrTriggerContext.OUTCOME_DEFEAT_SCREEN;
-        context.centerViewPending = true;
+        context.localPlayer        = OTHER_LOCAL_PLAYER;
+        context.replayObservation  = true;
+        context.multiplayerSession = 1;
+        context.victoryCountdown   = ScrTriggerContext.VICTORY_COUNTDOWN_RELOAD;
+        context.outcomeDisplay     = ScrTriggerContext.OUTCOME_DEFEAT_SCREEN;
+        context.centerViewPending  = true;
 
         Assertions.assertEquals(initial, context.computeStateHash(0), "Peers and replays with other local players hash equal trigger states.");
     }

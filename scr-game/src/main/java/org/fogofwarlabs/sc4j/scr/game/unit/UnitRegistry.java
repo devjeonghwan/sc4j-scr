@@ -60,20 +60,26 @@ public final class UnitRegistry {
     /**
      * Retains the exact numeric fields of {@code OnBuildingUnitUpdated}. Localized unit-name resolution and subscriber
      * delivery remain pending.
+     * <p>
+     * The event keeps its durations in frames; the millisecond durations are the frames times the registry's frame duration.
      */
     public static final class ProductionEvent {
         private final int handle;
         private final int owner;
         private final int unitType;
-        private final int totalMilliseconds;
-        private final int remainingMilliseconds;
 
-        private ProductionEvent(int handle, int owner, int unitType, int totalMilliseconds, int remainingMilliseconds) {
-            this.handle                = handle;
-            this.owner                 = owner;
-            this.unitType              = unitType;
-            this.totalMilliseconds     = totalMilliseconds;
-            this.remainingMilliseconds = remainingMilliseconds;
+        private final int totalFrames;
+        private final int remainingFrames;
+        private final int frameDuration;
+
+        private ProductionEvent(int handle, int owner, int unitType, int totalFrames, int remainingFrames, int frameDuration) {
+            this.handle   = handle;
+            this.owner    = owner;
+            this.unitType = unitType;
+
+            this.totalFrames     = totalFrames;
+            this.remainingFrames = remainingFrames;
+            this.frameDuration   = frameDuration;
         }
 
         /**
@@ -105,17 +111,17 @@ public final class UnitRegistry {
         }
 
         /**
-         * @return the original signed DWORD total duration
+         * @return the original signed DWORD total duration: the build time in frames times the frame duration
          */
         public int getTotalMilliseconds() {
-            return this.totalMilliseconds;
+            return this.totalFrames * this.frameDuration;
         }
 
         /**
-         * @return the original signed DWORD remaining duration
+         * @return the original signed DWORD remaining duration: the remaining build time in frames times the frame duration
          */
         public int getRemainingMilliseconds() {
-            return this.remainingMilliseconds;
+            return this.remainingFrames * this.frameDuration;
         }
     }
 
@@ -295,8 +301,8 @@ public final class UnitRegistry {
         }
 
         this.pendingUnits.get(owner).add(new ProductionEvent(handle, owner, unitType,
-                                                             UnitQueries.getBuildTime(units, unit) * this.frameDuration,
-                                                             unit.getRemainingBuildTime() * this.frameDuration));
+                                                             UnitQueries.getBuildTime(units, unit), unit.getRemainingBuildTime(),
+                                                             this.frameDuration));
     }
 
     /**
@@ -471,10 +477,10 @@ public final class UnitRegistry {
         reader.readBooleans(this.owners);
 
         for (List<ProductionEvent> pending : this.pendingUnits) {
-            decodeEvents(reader.readIntArray(), pending);
+            decodeEvents(reader.readIntArray(), this.frameDuration, pending);
         }
 
-        decodeEvents(reader.readIntArray(), this.productionEvents);
+        decodeEvents(reader.readIntArray(), this.frameDuration, this.productionEvents);
 
         this.pendingSubscriberEffects = reader.readBoolean();
         this.replaySubscriberBound    = reader.readBoolean();
@@ -483,7 +489,7 @@ public final class UnitRegistry {
     }
 
     /**
-     * Encodes production events as {@link #EVENT_VALUES} values each: handle, owner, unit type, total and remaining duration.
+     * Encodes production events as {@link #EVENT_VALUES} values each: handle, owner, unit type, total and remaining build time in frames.
      *
      * @param events the events
      * @return the encoded values
@@ -498,8 +504,8 @@ public final class UnitRegistry {
             values[offset]     = event.handle;
             values[offset + 1] = event.owner;
             values[offset + 2] = event.unitType;
-            values[offset + 3] = event.totalMilliseconds;
-            values[offset + 4] = event.remainingMilliseconds;
+            values[offset + 3] = event.totalFrames;
+            values[offset + 4] = event.remainingFrames;
         }
 
         return values;
@@ -508,11 +514,12 @@ public final class UnitRegistry {
     /**
      * Decodes production events encoded by {@link #encodeEvents}, replacing the events of a list.
      *
-     * @param values the encoded values
-     * @param events receives the events
+     * @param values        the encoded values
+     * @param frameDuration the frame duration of the decoded events
+     * @param events        receives the events
      * @throws IOException if the values are no whole number of events
      */
-    private static void decodeEvents(int @NotNull [] values, @NotNull List<@NotNull ProductionEvent> events) throws IOException {
+    private static void decodeEvents(int @NotNull [] values, int frameDuration, @NotNull List<@NotNull ProductionEvent> events) throws IOException {
         if (values.length % EVENT_VALUES != 0) {
             throw Exceptions.newIOException("The state snapshot holds a production event list of {0} values.", values.length);
         }
@@ -520,12 +527,15 @@ public final class UnitRegistry {
         events.clear();
 
         for (int offset = 0; offset < values.length; offset += EVENT_VALUES) {
-            events.add(new ProductionEvent(values[offset], values[offset + 1], values[offset + 2], values[offset + 3], values[offset + 4]));
+            events.add(new ProductionEvent(values[offset], values[offset + 1], values[offset + 2], values[offset + 3], values[offset + 4], frameDuration));
         }
     }
 
     /**
      * Includes registry phase, subscriber state, owner flags and production records in the hash.
+     * <p>
+     * The records are mixed with their build times in frames. The frame duration, which follows the frame timing of the machine (a live game's
+     * game speed, a replay viewer's playback speed), stays out.
      *
      * @param hash the preceding simulation hash
      * @return the hash including the retained registry state
@@ -533,7 +543,6 @@ public final class UnitRegistry {
     public int computeStateHash(int hash) {
         hash = HASH_MULTIPLIER * (HASH_MULTIPLIER * (HASH_MULTIPLIER * hash)) + (this.initializationActive ? 1 : 0);
         hash = HASH_MULTIPLIER * hash + (this.replayOwnersInitialized ? 1 : 0);
-        hash = HASH_MULTIPLIER * hash + this.frameDuration;
         hash = HASH_MULTIPLIER * hash + (this.pendingSubscriberEffects ? 1 : 0);
         hash = HASH_MULTIPLIER * hash + (this.replaySubscriberBound ? 1 : 0);
         hash = HASH_MULTIPLIER * hash + this.subscriberRecordFlags;
@@ -545,8 +554,8 @@ public final class UnitRegistry {
 
             for (ProductionEvent pending : this.pendingUnits.get(owner)) {
                 hash = HASH_MULTIPLIER * hash + pending.handle;
-                hash = HASH_MULTIPLIER * hash + pending.totalMilliseconds;
-                hash = HASH_MULTIPLIER * hash + pending.remainingMilliseconds;
+                hash = HASH_MULTIPLIER * hash + pending.totalFrames;
+                hash = HASH_MULTIPLIER * hash + pending.remainingFrames;
                 hash = HASH_MULTIPLIER * hash + pending.unitType;
             }
         }
@@ -555,8 +564,8 @@ public final class UnitRegistry {
             hash = HASH_MULTIPLIER * hash + event.handle;
             hash = HASH_MULTIPLIER * hash + event.owner;
             hash = HASH_MULTIPLIER * hash + event.unitType;
-            hash = HASH_MULTIPLIER * hash + event.totalMilliseconds;
-            hash = HASH_MULTIPLIER * hash + event.remainingMilliseconds;
+            hash = HASH_MULTIPLIER * hash + event.totalFrames;
+            hash = HASH_MULTIPLIER * hash + event.remainingFrames;
         }
 
         return hash;

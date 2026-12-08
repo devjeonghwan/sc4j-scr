@@ -38,7 +38,6 @@ import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.session.LiveGame;
 import org.fogofwarlabs.sc4j.scr.game.session.NativePeerIds;
-import org.fogofwarlabs.sc4j.scr.game.session.SyncChecksumUtils;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
@@ -85,8 +84,8 @@ import java.util.function.BooleanSupplier;
  * state hashes and no desync; a chat line reaches the other machines; a machine that leaves ends its game and answers the others until they
  * took its departure, which they record as Leave Game; each machine's network game logs its statistics once a second. The native LAN game
  * ({@link LanReferenceGame}) of the same setups, seed and commands, each submitted to run at the frame the session game ran it, records the same
- * commands with the same shared state hashes of every frame, and the session game's replay plays back at its game speed with the same Sync
- * hashes of every frame.
+ * commands with the same shared state hashes of every frame, and the session game's replay plays back at its game speed with the same shared
+ * state hashes of every frame.
  */
 @RequiresInstallation
 final class ScrSessionGameTest {
@@ -386,7 +385,6 @@ final class ScrSessionGameTest {
         private @Nullable ScrRoomResolution resolution;
 
         private final @NotNull Map<@NotNull Long, @NotNull Long> sharedHashes;
-        private final @NotNull Map<@NotNull Long, @NotNull Long> syncHashes;
         private final @NotNull Set<@NotNull Long> commandedFrames;
         private final @NotNull List<@NotNull Integer> chatSenders;
 
@@ -404,7 +402,6 @@ final class ScrSessionGameTest {
             this.resolution = null;
 
             this.sharedHashes    = new HashMap<>();
-            this.syncHashes      = new HashMap<>();
             this.commandedFrames = new HashSet<>();
             this.chatSenders     = new ArrayList<>();
 
@@ -582,7 +579,7 @@ final class ScrSessionGameTest {
         Path replay = folder.resolve(REPLAY_FILE_NAME);
 
         host.requireSession().saveReplay(replay);
-        assertSameFrames(host.syncHashes, this.playBack(replay), host.name + " and its replay");
+        assertSameFrames(host.sharedHashes, this.playBack(replay), host.name + " and its replay");
     }
 
     @Test
@@ -652,18 +649,6 @@ final class ScrSessionGameTest {
         this.assertSameHashes();
     }
 
-
-    /**
-     * Computes the hash of a game's state that the native Sync check compares, which a replay viewer shares with the live game: the active units
-     * ({@link SyncChecksumUtils#calculateUnitHash}), the resources, the random generator and the frame count
-     * ({@link SyncChecksumUtils#calculateResourceHash}). The shared state hash also holds the live game's replay recording state.
-     */
-    private static long computeSyncHash(@NotNull Game game) {
-        long units = SyncChecksumUtils.calculateUnitHash(game);
-        long resources = Integer.toUnsignedLong(SyncChecksumUtils.calculateResourceHash(game));
-
-        return units << Integer.SIZE | resources;
-    }
 
     /**
      * Asserts that two games recorded the same commands: frame, player, type and payload.
@@ -891,7 +876,6 @@ final class ScrSessionGameTest {
             }
 
             machine.sharedHashes.put((long) game.getCurrentFrame(), game.getEngineGame().computeSharedStateHash());
-            machine.syncHashes.put((long) game.getCurrentFrame(), computeSyncHash(game));
         }
 
         Assertions.assertTrue(session.canStep() || session.getEnd() != null, () -> machine.name + ": " + session.getStatus());
@@ -1000,7 +984,7 @@ final class ScrSessionGameTest {
     /**
      * Plays a replay back to {@value #FRAMES} frames at its game speed.
      *
-     * @return the Sync hash of the game after every frame ({@link #computeSyncHash}), by the frame
+     * @return the shared state hash of the game after every frame, by the frame
      */
     private @NotNull Map<@NotNull Long, @NotNull Long> playBack(@NotNull Path replay) throws IOException {
         ScrInstallation opened = this.installation;
@@ -1015,7 +999,7 @@ final class ScrSessionGameTest {
             while (viewer.getGame().getCurrentFrame() < FRAMES && viewer.stepFrame(false)) {
                 Game game = viewer.getGame();
 
-                hashes.put((long) game.getCurrentFrame(), computeSyncHash(game));
+                hashes.put((long) game.getCurrentFrame(), game.getEngineGame().computeSharedStateHash());
             }
         }
 

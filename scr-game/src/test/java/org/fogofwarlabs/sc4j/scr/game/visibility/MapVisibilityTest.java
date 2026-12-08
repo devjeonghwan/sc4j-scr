@@ -143,6 +143,10 @@ final class MapVisibilityTest {
      */
     private static final int CONTROL_COUNT = 5;
     /**
+     * The index of the visibility override in the control snapshot.
+     */
+    private static final int VISIBILITY_OVERRIDE_INDEX = 0;
+    /**
      * The index of the graphics refresh control in the control snapshot.
      */
     private static final int GRAPHICS_DIRTY_INDEX = 3;
@@ -435,14 +439,15 @@ final class MapVisibilityTest {
     }
 
     @Test
-    void compute_state_hash_should_leave_out_the_graphics_and_display_refresh_flags() throws IOException {
+    void compute_state_hash_should_leave_out_the_visibility_override_and_the_refresh_flags() throws IOException {
         TerrainTileset terrain = createTerrain(GROUP_FLAGS_STEP);
-        int[] refreshControls = new int[CONTROL_COUNT];
+        int[] localControls = new int[CONTROL_COUNT];
 
-        refreshControls[GRAPHICS_DIRTY_INDEX] = GRAPHICS_DIRTY_CONTROL;
-        refreshControls[DISPLAY_DIRTY_INDEX]  = DISPLAY_DIRTY_CONTROL;
+        localControls[VISIBILITY_OVERRIDE_INDEX] = 1;
+        localControls[GRAPHICS_DIRTY_INDEX]      = GRAPHICS_DIRTY_CONTROL;
+        localControls[DISPLAY_DIRTY_INDEX]       = DISPLAY_DIRTY_CONTROL;
 
         Assertions.assertEquals(new MapVisibility(terrain, new int[CONTROL_COUNT]).computeStateHash(0),
-                                new MapVisibility(terrain, refreshControls).computeStateHash(0));
+                                new MapVisibility(terrain, localControls).computeStateHash(0));
     }
 }

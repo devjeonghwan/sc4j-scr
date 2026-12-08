@@ -100,7 +100,7 @@ public final class UnitCreationContext {
 
     /**
      * Includes the retained creation inputs that are the same on every machine in a state hash: the local player, which differs between the
-     * machines of a network game, stays out.
+     * machines of a network game, and the completion refresh suppression flag, which replay playback sets and a live game clears, stay out.
      *
      * @param hash the preceding state hash
      * @return the hash including the retained creation inputs
@@ -108,9 +108,8 @@ public final class UnitCreationContext {
     public int computeStateHash(int hash) {
         hash = HASH_MULTIPLIER * hash + (this.preserveNegativeTypeCounts ? 1 : 0);
         hash = HASH_MULTIPLIER * hash + (this.registryPresent ? 1 : 0);
-        hash = HASH_MULTIPLIER * hash + (this.foliageEnabled ? 1 : 0);
 
-        return HASH_MULTIPLIER * hash + (this.completionRefreshSuppressed ? 1 : 0);
+        return HASH_MULTIPLIER * hash + (this.foliageEnabled ? 1 : 0);
     }
 
     /**
