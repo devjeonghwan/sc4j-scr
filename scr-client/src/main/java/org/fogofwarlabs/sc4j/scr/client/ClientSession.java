@@ -13,8 +13,12 @@ import org.fogofwarlabs.sc4j.engine.client.host.HostTickClock;
 import org.fogofwarlabs.sc4j.engine.client.host.MonotonicHostTickClock;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
+import org.fogofwarlabs.sc4j.engine.command.CommandType;
+import org.fogofwarlabs.sc4j.engine.lockstep.DepartureReason;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepTransport;
 import org.fogofwarlabs.sc4j.engine.lockstep.PeerDeparture;
+import org.fogofwarlabs.sc4j.engine.lockstep.WaitingState;
+import org.fogofwarlabs.sc4j.engine.net.game.NetworkGame;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceTypes;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.Palette;
 import org.fogofwarlabs.sc4j.engine.session.*;
@@ -60,7 +64,9 @@ import org.fogofwarlabs.sc4j.scr.game.replay.*;
 import org.fogofwarlabs.sc4j.scr.game.save.*;
 import org.fogofwarlabs.sc4j.scr.game.session.LiveGame;
 import org.fogofwarlabs.sc4j.scr.game.session.LocalCommandSink;
+import org.fogofwarlabs.sc4j.scr.game.session.NativePeerIds;
 import org.fogofwarlabs.sc4j.scr.game.session.PauseNotice;
+import org.fogofwarlabs.sc4j.scr.game.session.ScrSessionLoop;
 import org.fogofwarlabs.sc4j.scr.game.session.WaitingPlayer;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.CampaignMissions;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.GameTemplate;
@@ -74,14 +80,17 @@ import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalView;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitCreationContext;
 import org.fogofwarlabs.sc4j.scr.game.visibility.LocalVision;
-import org.fogofwarlabs.sc4j.scr.net.lan.LanClient;
-import org.fogofwarlabs.sc4j.scr.net.provider.ProviderPeer;
-import org.fogofwarlabs.sc4j.scr.net.provider.ProviderSession;
+import org.fogofwarlabs.sc4j.scr.net.room.EngineGameChat;
+import org.fogofwarlabs.sc4j.scr.net.room.EngineRoomClient;
+import org.fogofwarlabs.sc4j.scr.net.room.ScrGameChat;
+import org.fogofwarlabs.sc4j.scr.net.room.ScrNetworkGameFactory;
+import org.fogofwarlabs.sc4j.scr.net.room.ScrRoomClient;
 import org.fogofwarlabs.sc4j.scr.render.OverlayPass;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -90,6 +99,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 import java.util.function.*;
+import java.util.stream.IntStream;
 
 /**
  * Owns replay assets, the common runtime, camera and separate map inspection selection. Map records never stand in for initialized game units.
@@ -191,9 +201,9 @@ public final class ClientSession implements AutoCloseable {
     private static final int CHAT_PLAYER_RECIPIENT_LIMIT = 15;
 
     /**
-     * The broadcast target passed to the provider for chat.
+     * The least input delay in ticks of a session game at the Low latency: the native turns in transit at Low, one turn step a tick.
      */
-    private static final int CHAT_BROADCAST_RECIPIENT = -2;
+    private static final int SESSION_BASE_DELAY = 2;
 
     /**
      * The receive text byte limit, including its terminator.
@@ -281,27 +291,27 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * Runs the game loops of the started game as the ticks of its engine game session ({@link #getGameSession()}) over the runtime's replay
-     * player ({@link ClientSession#runFrame()}).
+     * Runs the game loops of the started game as the ticks of its engine game session ({@link #getGameSession()}) over the runtime's
+     * simulation ({@link ClientSession#runFrame()}).
      */
     private final class FrameDriver implements SimulationDriver {
-        private final @NotNull ReplayPlayer player;
+        private final @NotNull Simulation simulation;
 
         /**
-         * Creates a {@link FrameDriver} instance over the runtime's replay player.
+         * Creates a {@link FrameDriver} instance over the runtime's simulation.
          *
-         * @param player the runtime's replay player
+         * @param simulation the simulation of the runtime's game
          */
-        private FrameDriver(@NotNull ReplayPlayer player) {
-            this.player = player;
+        private FrameDriver(@NotNull Simulation simulation) {
+            this.simulation = simulation;
         }
 
         /**
-         * @return the simulation the driver runs: the simulation of the replay player's game
+         * @return the simulation the driver runs: the simulation of the runtime's game
          */
         @Override
         public @NotNull Simulation getSimulation() {
-            return this.player.getSimulation();
+            return this.simulation;
         }
 
 
@@ -314,6 +324,307 @@ public final class ClientSession implements AutoCloseable {
         @Override
         public boolean runTick() {
             return ClientSession.this.runFrame();
+        }
+    }
+
+    /**
+     * The engine network game of a session game: the live game's session status and outgoing sink, and the runtime's driver, over the network
+     * session that the network game creates once the room client handed the game over ({@link #take}). Before the network session exists it
+     * runs no tick, tells no departure and no waiting state, and holds a leave until the hand-over. After the local leave it keeps polling the
+     * network game until the other machines took the departure ({@link #update()}), then closes it.
+     *
+     * @param <A> the type of the network's addresses
+     */
+    private static final class SessionNetwork<A> implements SimulationDriver, SessionStatus, CommandSink {
+        private final @NotNull EngineRoomClient<A> client;
+        private final @NotNull NativePeerIds peerIds;
+
+        private @Nullable NetworkGame<A> game;
+        private @Nullable DepartureReason heldLeave;
+        private boolean closed;
+
+        /**
+         * Creates a {@link SessionNetwork} instance before the hand-over.
+         *
+         * @param client  the room client whose network game started
+         * @param peerIds the native network ids of the game's participants
+         */
+        private SessionNetwork(@NotNull EngineRoomClient<A> client, @NotNull NativePeerIds peerIds) {
+            this.client  = client;
+            this.peerIds = peerIds;
+
+            this.game      = null;
+            this.heldLeave = null;
+            this.closed    = false;
+        }
+
+        /**
+         * Sets the least input delay of this machine's delay policy.
+         *
+         * @param minimumDelay the least delay in ticks
+         */
+        private void setMinimumDelay(int minimumDelay) {
+            ScrNetworkGameFactory<A> factory = this.client.getGameFactory();
+
+            if (factory != null) {
+                factory.setMinimumDelay(minimumDelay);
+            }
+        }
+
+        /**
+         * Takes the room's network game over to the game thread and attaches the started runtime with its session loop: the next poll creates the
+         * network session on the runtime's simulation. A leave held before leaves now.
+         *
+         * @param runtime the started runtime, in session mode
+         * @param live    the runtime's live game
+         * @return the game messages of the network game
+         * @throws IllegalStateException if the room's game has not started or was taken already
+         */
+        private @NotNull ScrGameChat take(@NotNull ReplayRuntime runtime, @NotNull LiveGame live) {
+            ScrNetworkGameFactory<A> factory = this.client.getGameFactory();
+
+            if (factory == null) {
+                throw Exceptions.newIllegalStateException("The room client has no network game.");
+            }
+
+            ScrSessionLoop loop = new ScrSessionLoop(live, runtime, this.peerIds);
+            NetworkGame<A> taken = this.client.takeNetworkGame();
+            DepartureReason held = this.heldLeave;
+
+            factory.attachGame(runtime, loop, live::onSessionDesync, loop);
+
+            this.game = taken;
+
+            if (held != null) {
+                taken.leave(held);
+            }
+
+            return new EngineGameChat<>(taken, this.peerIds);
+        }
+
+        /**
+         * @return the network session, or {@code null} before it exists
+         */
+        private @Nullable NetworkSession findSession() {
+            NetworkGame<A> current = this.game;
+
+            return current == null ? null : current.getNetworkSession();
+        }
+
+        /**
+         * @return the network session
+         * @throws IllegalStateException if the network session does not exist yet
+         */
+        private @NotNull NetworkSession requireSession() {
+            NetworkSession session = this.findSession();
+
+            if (session == null) {
+                throw Exceptions.newIllegalStateException("The network session does not exist yet.");
+            }
+
+            return session;
+        }
+
+        /**
+         * @return {@code true} once the network game closed, {@code false} before
+         */
+        private boolean isClosed() {
+            return this.closed;
+        }
+
+        /**
+         * @return {@code true} if this machine left the network game or holds a leave for the hand-over, {@code false} otherwise
+         */
+        private boolean isLeft() {
+            NetworkGame<A> current = this.game;
+
+            return this.heldLeave != null || current != null && current.isLeft();
+        }
+
+        /**
+         * Polls the network game until its network session exists, unless this machine left or the game is closed.
+         *
+         * @return {@code true} once the network session exists, {@code false} before
+         * @throws UncheckedIOException if the network fails
+         */
+        private boolean pollStart() {
+            NetworkGame<A> current = this.game;
+
+            if (current == null) {
+                return false;
+            }
+
+            if (!current.isStarted() && !current.isLeft() && !this.closed) {
+                try {
+                    current.poll();
+                } catch (IOException exception) {
+                    throw Exceptions.newUncheckedIOException(exception);
+                }
+            }
+
+            return current.isStarted();
+        }
+
+        /**
+         * Carries out the network game's work between the ticks; after the local leave closes it once the other machines took the departure
+         * ({@link NetworkGame#isFinished()}). A failing network is logged.
+         */
+        private void update() {
+            NetworkGame<A> current = this.game;
+
+            if (current == null || this.closed) {
+                return;
+            }
+
+            try {
+                current.poll();
+            } catch (IOException | UncheckedIOException exception) {
+                LOGGER.warning("SESSION GAME NETWORK: " + exception.getMessage());
+            }
+
+            if (current.isFinished()) {
+                this.close();
+            }
+        }
+
+        /**
+         * Closes the network game once: unless its departure finished, leaves it if this machine has not left yet and answers the other
+         * machines until they took the departure, for {@value NetworkGame#DEPARTURE_MILLIS} ms at most.
+         */
+        private void close() {
+            NetworkGame<A> current = this.game;
+
+            if (this.closed) {
+                return;
+            }
+
+            this.closed = true;
+
+            if (current != null) {
+                try {
+                    if (!current.isFinished()) {
+                        current.finish();
+                    }
+                } finally {
+                    current.close();
+                }
+            }
+        }
+
+        /**
+         * @return the simulation the network session runs
+         * @throws IllegalStateException if the network session does not exist yet
+         */
+        @Override
+        public @NotNull Simulation getSimulation() {
+            return this.requireSession().getSimulation();
+        }
+
+        /**
+         * Runs the network game's next tick once the participants' inputs let it: polls the network game until its network session exists.
+         *
+         * @return {@code true} if a new tick ran, {@code false} otherwise
+         * @throws UncheckedIOException if the network fails
+         */
+        @Override
+        public boolean runTick() {
+            NetworkGame<A> current = this.game;
+
+            if (current == null || this.closed || !this.pollStart()) {
+                return false;
+            }
+
+            return current.runTick();
+        }
+
+        /**
+         * @return the network session's participants
+         * @throws IllegalStateException if the network session does not exist yet
+         */
+        @Override
+        public @NotNull SessionRoster getRoster() {
+            return this.requireSession().getRoster();
+        }
+
+        /**
+         * @return the network session's departures, none before it exists
+         */
+        @Override
+        public @NotNull List<@NotNull PeerDeparture> getDepartures() {
+            NetworkSession session = this.findSession();
+
+            return session == null ? List.of() : session.getDepartures();
+        }
+
+        /**
+         * @return the network session's waiting state, or {@code null} before it exists
+         */
+        @Override
+        public @Nullable WaitingState getWaitingState() {
+            NetworkSession session = this.findSession();
+
+            return session == null ? null : session.getWaitingState();
+        }
+
+        /**
+         * @return the network session's statistics
+         * @throws IllegalStateException if the network session does not exist yet
+         */
+        @Override
+        public @NotNull SessionStatistics getStatistics() {
+            return this.requireSession().getStatistics();
+        }
+
+        /**
+         * @return {@code true} if the network session settled, {@code false} otherwise or before it exists
+         */
+        @Override
+        public boolean isSettled() {
+            NetworkSession session = this.findSession();
+
+            return session != null && session.isSettled();
+        }
+
+        /**
+         * Drops the overdue participants; before the network session exists it does nothing.
+         */
+        @Override
+        public void dropWaitingPeers() {
+            NetworkSession session = this.findSession();
+
+            if (session != null) {
+                session.dropWaitingPeers();
+            }
+        }
+
+        /**
+         * Leaves the network game ({@link NetworkGame#leave(DepartureReason)}); before the hand-over the leave is held for it.
+         *
+         * @param reason the departure reason
+         */
+        @Override
+        public void leave(@NotNull DepartureReason reason) {
+            NetworkGame<A> current = this.game;
+
+            if (current != null) {
+                current.leave(reason);
+            } else if (this.heldLeave == null) {
+                this.heldLeave = reason;
+            }
+        }
+
+        /**
+         * Submits one command of the local player to the network session's outgoing sink.
+         *
+         * @param player  the issuing player
+         * @param type    the command type
+         * @param command the command
+         * @param <C>     the command class
+         * @throws IllegalStateException if the network session does not exist yet
+         */
+        @Override
+        public <C> void submit(org.fogofwarlabs.sc4j.engine.player.@NotNull Player player, @NotNull CommandType<C> type, @NotNull C command) {
+            this.requireSession().getOutgoingSink().submit(player, type, command);
         }
     }
 
@@ -814,6 +1125,53 @@ public final class ClientSession implements AutoCloseable {
         return session;
     }
 
+    /**
+     * Creates a {@link ClientSession} instance of an engine room's started network game: the live game runs on the network session of the
+     * room's network game ({@link LiveGame#attachSession}), whose game messages carry the chat. The start of the runtime ({@link #startReplay()})
+     * takes the network game over from the room client and attaches the runtime ({@link ScrNetworkGameFactory#attachGame}); the next poll
+     * creates the network session. As for a melee game, the caller sizes the camera viewport and calls {@link #startReplay()}.
+     *
+     * @param gameDirectory the game installation directory
+     * @param installation  the client's installation
+     * @param mapPath       the local copy of the game's map
+     * @param setup         the network setup of the room's resolution
+     * @param seed          the game seed of the room's resolution
+     * @param client        the room client whose network game started
+     * @param peerIds       the native network ids of the game's participants
+     * @param locale        the requested locale, or {@code null}
+     * @param <A>           the type of the network's addresses
+     * @return the created {@link ClientSession} instance, not yet started
+     * @throws IOException if the header cannot be decoded
+     */
+    public static <A> @NotNull ClientSession startSession(@NotNull Path gameDirectory, @NotNull ScrInstallation installation,
+                                                          @NotNull Path mapPath, @NotNull MeleeGameSetup setup, int seed,
+                                                          @NotNull EngineRoomClient<A> client, @NotNull NativePeerIds peerIds,
+                                                          @Nullable String locale) throws IOException {
+        nameComputers(setup, installation.getResources(), gameDirectory, locale);
+
+        LiveGame liveGame = new LiveGame(setup, seed, peerIds.getLocalPlayerId());
+        SessionNetwork<A> network = new SessionNetwork<>(client, peerIds);
+
+        liveGame.attachSession(network, network, peerIds);
+        network.setMinimumDelay(SESSION_BASE_DELAY + liveGame.getLatency());
+        LOGGER.info("SESSION GAME RESOLVED: local slot " + liveGame.getLocalPlayer() + ", local peer " + peerIds.getLocalPeer() + ", " +
+                    peerIds.getPeers().size() + " participants");
+
+        ClientSession session = startLive(gameDirectory, installation, mapPath, liveGame, locale);
+
+        session.mapArchive       = mapPath.toAbsolutePath().normalize();
+        session.mapCompatibility = setup.isMapCompatibility();
+        session.openedMapArchive = setup.getMapArchive();
+
+        session.roomClient     = client;
+        session.sessionNetwork = network;
+        session.sessionLatency = liveGame.getLatency();
+
+        session.selectChatRecipient();
+
+        return session;
+    }
+
     private static @NotNull ClientSession startLive(@NotNull Path gameDirectory, @NotNull ScrInstallation installation,
                                                     @NotNull Path sessionPath, @NotNull MeleeGameSetup setup,
                                                     boolean hasGameSeed, int gameSeed, @Nullable String locale) throws IOException {
@@ -1117,9 +1475,21 @@ public final class ClientSession implements AutoCloseable {
      */
     private long lastSaveTick;
 
-    private @Nullable LanClient networkClient;
+    /**
+     * The room client of a network game, whose monitor the community chat is attached under.
+     */
+    private @Nullable ScrRoomClient roomClient;
+    private @Nullable ScrGameChat gameChat;
     private @Nullable GameCommunityChat communityChat;
     private int gameFlags;
+    /**
+     * The engine network game of a session game ({@link #startSession}), or {@code null} for every other game.
+     */
+    private @Nullable SessionNetwork<?> sessionNetwork;
+    /**
+     * The Latency menu's choice of a session game, which only this machine's input delay follows.
+     */
+    private int sessionLatency;
 
     /**
      * The recipient slot, force or special chat target.
@@ -1246,9 +1616,12 @@ public final class ClientSession implements AutoCloseable {
         this.saveFailure   = null;
         this.lastSaveTick  = NO_SAVE_TICK;
 
-        this.networkClient = null;
-        this.communityChat = null;
-        this.gameFlags     = 0;
+        this.roomClient     = null;
+        this.gameChat       = null;
+        this.communityChat  = null;
+        this.gameFlags      = 0;
+        this.sessionNetwork = null;
+        this.sessionLatency = 0;
 
         this.chatRecipient = ChatPrompt.RECIPIENT_ALL;
         this.chatLabel     = "";
@@ -1720,9 +2093,7 @@ public final class ClientSession implements AutoCloseable {
         GameSpeed timing = this.getFrameTiming();
 
         if (this.liveGame != null) {
-            int requested = this.state.getRequestedGameSpeed();
-
-            return timing.getDuration(requested >= 0 ? requested : this.liveGame.getSetup().getSpeed());
+            return timing.getLiveDuration(this.state.getRequestedGameSpeed(), this.liveGame.getSetup().getSpeed());
         }
 
         return timing.getTableDuration(timing.getSpeedIndex());
@@ -2370,10 +2741,10 @@ public final class ClientSession implements AutoCloseable {
      * @return {@code true} if a network Top vs Bottom game or a network game with more than one known player runs, {@code false} otherwise
      */
     public boolean hasMultiplayerMinimapButtons() {
-        LanClient client = this.networkClient;
+        ScrGameChat chat = this.gameChat;
         LiveGame game = this.liveGame;
 
-        if (client == null || game == null || !game.isNetworkGame()) {
+        if (chat == null || game == null || !game.isNetworkGame()) {
             return false;
         }
 
@@ -2381,23 +2752,7 @@ public final class ClientSession implements AutoCloseable {
             return true;
         }
 
-        synchronized (client) {
-            ProviderSession session = client.getSession();
-
-            if (session == null) {
-                return false;
-            }
-
-            int players = 1;
-
-            for (ProviderPeer peer : session.getPeers()) {
-                if (peer.getId() != ProviderPeer.UNKNOWN_ID) {
-                    players++;
-                }
-            }
-
-            return players > 1;
-        }
+        return chat.getPlayerCount() > 1;
     }
 
 
@@ -2588,9 +2943,15 @@ public final class ClientSession implements AutoCloseable {
 
             ReplayPlayer player = this.runtime.getPlayer();
             CommandRegistry<ScrCommandType<?>> commandTypes = this.runtime.getCommandTypes();
+            SessionNetwork<?> network = this.sessionNetwork;
 
             if (player != null && commandTypes != null) {
-                this.followGame(player, commandTypes, soundPlayer);
+                this.followGame(player.getSimulation(), commandTypes, soundPlayer);
+            }
+
+            if (network != null && this.liveGame != null && commandTypes != null && this.runtime.getFailure() == null) {
+                this.gameChat = network.take(this.runtime, this.liveGame);
+                this.followGame(this.runtime.getSimulation(), commandTypes, soundPlayer);
             }
 
             this.configureViewerSpeed(this.runtime);
@@ -2708,6 +3069,10 @@ public final class ClientSession implements AutoCloseable {
             created.setSourceFile(GameSourceFile.read(sourcePath));
         }
 
+        if (this.sessionNetwork != null) {
+            created.setSimulationDriver(this.sessionNetwork);
+        }
+
         if (this.liveGame != null) {
             this.liveGame.startSession(game, created.getFrameTiming());
         }
@@ -2758,19 +3123,17 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * Follows the game of the runtime's replay player: the engine game session over the player ({@link #createGameSession}), the tick effect
-     * journal of the player's simulation with the player of the sounds the sound listener submits to it ({@link #listenToSounds}), and the
-     * session's own tick listener ({@link #onTick}, {@link #onRestore}).
+     * Follows the game of the runtime's simulation: the engine game session over the simulation ({@link #createGameSession}), the tick effect
+     * journal of the simulation with the player of the sounds the sound listener submits to it ({@link #listenToSounds}), and the session's own
+     * tick listener ({@link #onTick}, {@link #onRestore}).
      *
-     * @param player       the runtime's replay player
+     * @param simulation   the simulation of the runtime's game: its replay player's, or the one the network session runs
      * @param commandTypes the native command types of the runtime's command dispatcher
-     * @param soundPlayer  the player of the sounds of the player's game, whose listener was added before the game's start
+     * @param soundPlayer  the player of the sounds of the simulation's game, whose listener was added before the game's start
      */
-    private void followGame(@NotNull ReplayPlayer player, @NotNull CommandRegistry<ScrCommandType<?>> commandTypes,
+    private void followGame(@NotNull Simulation simulation, @NotNull CommandRegistry<ScrCommandType<?>> commandTypes,
                             @NotNull ScrSoundPlayer soundPlayer) {
-        Simulation simulation = player.getSimulation();
-
-        this.gameSession = this.createGameSession(new FrameDriver(player), commandTypes);
+        this.gameSession = this.createGameSession(new FrameDriver(simulation), commandTypes);
         this.tickEffects = simulation.getEffects();
         this.soundPlayer = soundPlayer;
 
@@ -2785,7 +3148,7 @@ public final class ClientSession implements AutoCloseable {
      * session tells no engine status: the native waiting dialog reads the live game. The session keeps the native command types of the runtime's
      * command dispatcher as the game's command types.
      *
-     * @param driver       the driver of the runtime's replay player
+     * @param driver       the driver of the runtime's simulation
      * @param commandTypes the native command types of the runtime's command dispatcher
      * @return the created {@link GameSession} instance
      */
@@ -3347,22 +3710,32 @@ public final class ClientSession implements AutoCloseable {
 
     /**
      * Runs the next game loop with a frame as the engine game session's tick ({@link FrameDriver}): a live game's loop runs once the players'
-     * turns for its frame arrived, under the watchdog and the pacing statistics ({@link ReplayRuntime#runTick()}). A failed loop is retained as
-     * the stopping reason.
+     * turns for its frame arrived, under the watchdog and the pacing statistics ({@link ReplayRuntime#runTick()}). A session game's loop runs
+     * through its network game once the network session exists and the participants' inputs let it; until then it waits as for a turn. A failed
+     * loop is retained as the stopping reason.
      *
      * @return {@code true} if a frame completed, {@code false} otherwise
      */
     private boolean runFrame() {
         try {
+            SessionNetwork<?> network = this.sessionNetwork;
+
             if (this.liveGame != null && this.turnListener != null) {
                 this.turnListener.accept(this.state.getCurrentFrame());
             }
 
-            if (this.liveGame != null && !this.liveGame.exchangeTurn(this.state.getCurrentFrame())) {
-                this.waitingForTurns = true;
-                this.pacingStatistics.beginTurnWait(System.nanoTime());
+            // Until the network session exists a session game waits, unless the local participant left: its live game then ends.
+            if (network != null && !network.pollStart() && !network.isLeft()) {
+                return this.waitForTurns();
+            }
 
-                return false;
+            if (this.liveGame != null && !this.liveGame.exchangeTurn(this.state.getCurrentFrame())) {
+                // A session game's live game refuses a frame only after the local departure, which ended the game.
+                if (network != null) {
+                    return false;
+                }
+
+                return this.waitForTurns();
             }
 
             SimulationWatchdog frameWatchdog = this.watchdog;
@@ -3375,7 +3748,18 @@ public final class ClientSession implements AutoCloseable {
             }
 
             try {
-                return this.requireRuntime().runTick();
+                ReplayRuntime current = this.requireRuntime();
+
+                if (current.runTick()) {
+                    return true;
+                }
+
+                // A session game whose tick did not run and did not end waits for a participant's inputs.
+                if (network != null && current.getGame().getEnd() == null) {
+                    return this.waitForTurns();
+                }
+
+                return false;
             } finally {
                 if (frameWatchdog != null) {
                     frameWatchdog.end();
@@ -3388,6 +3772,18 @@ public final class ClientSession implements AutoCloseable {
 
             return false;
         }
+    }
+
+    /**
+     * Notes that the live game waits for a network player's turn ({@link #isWaitingForTurns()}) under the pacing statistics.
+     *
+     * @return {@code false}: no frame completed
+     */
+    private boolean waitForTurns() {
+        this.waitingForTurns = true;
+        this.pacingStatistics.beginTurnWait(System.nanoTime());
+
+        return false;
     }
 
     /**
@@ -3820,15 +4216,26 @@ public final class ClientSession implements AutoCloseable {
 
 
     /**
-     * Attaches the LAN client used under its lock for game messages.
+     * Attaches the game messages of a network game and its room client, whose monitor the community chat is attached under.
      * Selects allies for an alliance-enabled Top vs Bottom or team game, otherwise all players.
      *
-     * @param client the client whose session the game runs on
+     * @param client the room client whose network the game runs on
+     * @param chat   the game messages of the game
      * @throws IllegalStateException if this session has no live game
      */
-    public void attachNetworkChat(@NotNull LanClient client) {
-        this.networkClient = client;
+    public void attachNetworkChat(@NotNull ScrRoomClient client, @NotNull ScrGameChat chat) {
+        this.roomClient = client;
+        this.gameChat   = chat;
 
+        this.selectChatRecipient();
+    }
+
+    /**
+     * Selects allies for an alliance-enabled Top vs Bottom or team game, otherwise all players.
+     *
+     * @throws IllegalStateException if this session has no live game
+     */
+    private void selectChatRecipient() {
         LiveGame game = this.requireLiveGame();
         int[] options = game.getSetup().getTemplateOptions();
         boolean teams = game.getSetup().getGameType() == GameTemplate.TYPE_TOP_VS_BOTTOM || options[GameTemplate.TEAMS] != 0;
@@ -3837,17 +4244,17 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * Attaches the Beacon.Link community to the network game's message area and chat box, under the LAN client's lock
-     * ({@link #attachNetworkChat} first).
+     * Attaches the Beacon.Link community to the network game's message area and chat box, under the room client's monitor
+     * ({@link #attachNetworkChat} or {@link #startSession} first).
      *
      * @param chat the community part of the game
-     * @throws IllegalStateException if this session has no network client
+     * @throws IllegalStateException if this session has no room client
      */
     public void attachCommunityChat(@NotNull GameCommunityChat chat) {
-        LanClient client = this.networkClient;
+        ScrRoomClient client = this.roomClient;
 
         if (client == null) {
-            throw Exceptions.newIllegalStateException("The community chat needs the network client.");
+            throw Exceptions.newIllegalStateException("The community chat needs the room client.");
         }
 
         synchronized (client) {
@@ -3870,7 +4277,7 @@ public final class ClientSession implements AutoCloseable {
      * @param line the typed line
      */
     public void submitCommunityCommand(@NotNull String line) {
-        LanClient client = this.networkClient;
+        ScrRoomClient client = this.roomClient;
         GameCommunityChat chat = this.communityChat;
 
         if (client == null || chat == null) {
@@ -3907,10 +4314,10 @@ public final class ClientSession implements AutoCloseable {
      * @param mode the chat mode the box was open in
      */
     public void sendNetworkChat(@NotNull String line, int mode) {
-        LanClient client = this.networkClient;
+        ScrGameChat chat = this.gameChat;
         LiveGame game = this.liveGame;
 
-        if (client == null || game == null) {
+        if (chat == null || game == null) {
             return;
         }
 
@@ -3922,38 +4329,12 @@ public final class ClientSession implements AutoCloseable {
         System.arraycopy(text, 0, message, CHAT_TEXT_OFFSET, text.length);
 
         int local = game.getLocalPlayer();
+        // Bit 15 stands for the observers (IDs 0x80..0x83).
+        int mask = this.getRecipientMask(mode);
+        boolean sent = mask == CHAT_ALL_RECIPIENTS_MASK ? chat.sendToAll(message) : chat.send(message, getRecipientIds(mask));
 
-        synchronized (client) {
-            ProviderSession session = client.getSession();
-
-            if (session == null) {
-                return;
-            }
-
-            // Bit 15 stands for the observers (IDs 0x80..0x83).
-            int mask = this.getRecipientMask(mode);
-
-            if (mask == CHAT_ALL_RECIPIENTS_MASK) {
-                session.sendMessage(CHAT_BROADCAST_RECIPIENT, message);
-            } else {
-                int self = session.getLocalId();
-
-                for (int playerId = 0; playerId < CHAT_PLAYER_RECIPIENT_LIMIT; playerId++) {
-                    if ((mask >> playerId & 1) != 0 && playerId != self) {
-                        session.sendMessage(playerId, message);
-                    }
-                }
-
-                if ((mask & CHAT_OBSERVER_RECIPIENT_MASK) != 0) {
-                    for (int playerId = PlayerTable.FIRST_OBSERVER_SLOT;
-                         playerId < PlayerTable.FIRST_OBSERVER_SLOT + PlayerTable.OBSERVER_SLOTS;
-                         playerId++) {
-                        if (playerId != self) {
-                            session.sendMessage(playerId, message);
-                        }
-                    }
-                }
-            }
+        if (!sent) {
+            return;
         }
 
         LOGGER.info("LAN GAME CHAT SENT: kind " + kind + ", mode " + mode + ", " + text.length + " bytes");
@@ -3970,41 +4351,50 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
+     * Lists the native network ids of a chat recipient mask: the player ids of bits {@code 0} to {@code 14} and, for bit {@code 15}, the
+     * observer ids.
+     *
+     * @param mask the recipient mask ({@link #getRecipientMask})
+     * @return the ids in ascending order
+     */
+    private static int @NotNull [] getRecipientIds(int mask) {
+        IntStream players = IntStream.range(0, CHAT_PLAYER_RECIPIENT_LIMIT).filter(playerId -> (mask >> playerId & 1) != 0);
+        IntStream observers = (mask & CHAT_OBSERVER_RECIPIENT_MASK) == 0
+                              ? IntStream.empty()
+                              : IntStream.range(PlayerTable.FIRST_OBSERVER_SLOT, PlayerTable.FIRST_OBSERVER_SLOT + PlayerTable.OBSERVER_SLOTS);
+
+        return IntStream.concat(players, observers).toArray();
+    }
+
+    /**
      * Receives chat and whispers with a known sender and a terminated nonempty text within the receive limit, then shows the attached
      * community's whispers and command answers ({@link GameCommunityChat#takeWrites}).
      * Ordinary chat is recorded with bounded text; whispers are displayed without recording.
      */
     public void receiveNetworkChat() {
-        LanClient client = this.networkClient;
+        ScrRoomClient client = this.roomClient;
+        ScrGameChat chat = this.gameChat;
         LiveGame game = this.liveGame;
         GameCommunityChat community = this.communityChat;
 
-        if (client == null || game == null) {
+        if (client == null || chat == null || game == null) {
             return;
         }
 
-        List<ProviderSession.Message> messages = new ArrayList<>();
         List<Consumer<MessageLines>> communityWrites;
 
         synchronized (client) {
             communityWrites = community == null ? List.of() : community.takeWrites();
-
-            ProviderSession session = client.getSession();
-
-            if (session != null) {
-                for (ProviderSession.Message message = session.receiveMessage(); message != null; message = session.receiveMessage()) {
-                    messages.add(message);
-                }
-            }
         }
 
+        List<ScrGameChat.Message> messages = chat.receive();
         MessageLines lines = this.state.getInterfaceLink().getMessageLines();
 
         for (Consumer<MessageLines> write : communityWrites) {
             write.accept(lines);
         }
 
-        for (ProviderSession.Message message : messages) {
+        for (ScrGameChat.Message message : messages) {
             byte[] data = message.getData();
             // Diagnostics without the text: the kind and X bytes, the length and the sender of every game message.
             String received = "kind " + (data.length > 0 ? Byte.toUnsignedInt(data[0]) : -1) + ", " +
@@ -4251,13 +4641,56 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * Queues the live game's selected network latency.
+     * Queues the live game's selected network latency. A session game sends nothing: its latency is the least input delay of this machine
+     * ({@link ScrNetworkGameFactory#setMinimumDelay}), the native turns in transit of the latency.
      *
      * @param latency the latency {@code 0} low, {@code 1} high, {@code 2} extra high
      * @throws IllegalStateException if this session has no live game
      */
     public void requestLatency(int latency) {
-        this.requireLiveGame().requestLatency(latency);
+        LiveGame live = this.requireLiveGame();
+        SessionNetwork<?> network = this.sessionNetwork;
+
+        if (network == null) {
+            live.requestLatency(latency);
+
+            return;
+        }
+
+        this.sessionLatency = latency;
+        network.setMinimumDelay(SESSION_BASE_DELAY + latency);
+        LOGGER.info("SESSION GAME LATENCY: " + latency + ", least input delay " + (SESSION_BASE_DELAY + latency) + " ticks");
+    }
+
+    /**
+     * @return the live game's network latency ({@link LiveGame#getLatency()}); a session game's is the Latency menu's local choice
+     * @throws IllegalStateException if this session has no live game
+     */
+    public int getLatency() {
+        LiveGame live = this.requireLiveGame();
+
+        return this.sessionNetwork == null ? live.getLatency() : this.sessionLatency;
+    }
+
+    /**
+     * @return {@code true} if a session game's network game closed: the other machines took the local departure, or this session closed, {@code false} otherwise or for any other game
+     */
+    public boolean isNetworkGameClosed() {
+        SessionNetwork<?> network = this.sessionNetwork;
+
+        return network != null && network.isClosed();
+    }
+
+    /**
+     * Carries out the work of a session game's network game between the frames: after the local leave it answers the other machines until
+     * they took the departure, then closes the network game. Any other game does nothing.
+     */
+    public void updateNetworkGame() {
+        SessionNetwork<?> network = this.sessionNetwork;
+
+        if (network != null) {
+            network.update();
+        }
     }
 
     /**
@@ -4442,7 +4875,8 @@ public final class ClientSession implements AutoCloseable {
     /**
      * Closes this resource, relinquishing any underlying resources.
      * <p>
-     * Closes the session once, leaves an active network game, closes the simulation plugins of the current game
+     * Closes the session once, leaves an active network game (a session game's network game answers the other machines until they took the
+     * departure, {@value NetworkGame#DEPARTURE_MILLIS} ms at most), closes the simulation plugins of the current game
      * ({@link Game#closeSimulationPlugins()}) and releases its sound playback. The installation is closed only when this session opened it; a
      * borrowed installation remains open. A failing step is logged and the later steps still run.
      */
@@ -4454,6 +4888,7 @@ public final class ClientSession implements AutoCloseable {
 
             IgnoreException.execute(
                     this::leaveNetworkGame,
+                    this::closeSessionNetwork,
                     this::detachCommunityChat,
                     this.state::closeSimulationPlugins,
                     this::closeSoundPlayback,
@@ -4472,10 +4907,22 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * Detaches the community chat from the network client, if both exist.
+     * Closes a session game's network game: answers the other machines until they took the local departure, for
+     * {@value NetworkGame#DEPARTURE_MILLIS} ms at most.
+     */
+    private void closeSessionNetwork() {
+        SessionNetwork<?> network = this.sessionNetwork;
+
+        if (network != null) {
+            network.close();
+        }
+    }
+
+    /**
+     * Detaches the community chat from the room client, if both exist.
      */
     private void detachCommunityChat() {
-        LanClient client = this.networkClient;
+        ScrRoomClient client = this.roomClient;
         GameCommunityChat community = this.communityChat;
 
         if (client != null && community != null) {

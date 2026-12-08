@@ -122,6 +122,7 @@ import org.fogofwarlabs.sc4j.scr.game.replay.ReplayCommandExecutor;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayCommandIssuer;
 import org.fogofwarlabs.sc4j.scr.game.replay.ScrCommandType;
 import org.fogofwarlabs.sc4j.scr.game.session.LiveGame;
+import org.fogofwarlabs.sc4j.scr.game.session.NativePeerIds;
 import org.fogofwarlabs.sc4j.scr.game.session.PauseNotice;
 import org.fogofwarlabs.sc4j.scr.game.session.ShuffleUtils;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.GameTemplate;
@@ -142,9 +143,15 @@ import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitQueries;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitRacesUtils;
 import org.fogofwarlabs.sc4j.scr.net.lan.LanClient;
+import org.fogofwarlabs.sc4j.scr.net.lan.LanGameChat;
 import org.fogofwarlabs.sc4j.scr.net.lan.LanLobby;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderSession;
+import org.fogofwarlabs.sc4j.scr.net.room.EngineRoomClient;
 import org.fogofwarlabs.sc4j.scr.net.room.SavedGame;
+import org.fogofwarlabs.sc4j.scr.net.room.ScrGameStartSource;
+import org.fogofwarlabs.sc4j.scr.net.room.ScrLobbyOptions;
+import org.fogofwarlabs.sc4j.scr.net.room.ScrRoomClient;
+import org.fogofwarlabs.sc4j.scr.net.room.ScrRoomResolution;
 import org.fogofwarlabs.sc4j.scr.render.ClassicSceneRenderer;
 import org.fogofwarlabs.sc4j.scr.render.OverlayPass;
 import org.fogofwarlabs.sc4j.scr.render.SceneRenderer;
@@ -653,13 +660,15 @@ public final class Main {
         installTextProbe(options.getInstallLayout());
         LOGGER.info("CLIENT START: {0} replay {1}", String.join(" ", arguments), replay);
 
-        return new Main(platform, options, installation, beaconLink, textPresenter, build);
+        return new Main(platform, options, installation, new BeaconLinkAccess(beaconLink, run.getIdentity()), textPresenter, build);
     }
 
     /**
      * Starts a LAN game whose lobby counted down: the lobby's table resolves with the host's seed, the local player plays its own record, and the
      * game takes over the lobby's turn stream with three own turns in transit. The system property {@link #LAN_KEEP_ALIVE_PROPERTY} set to
      * {@code true} is a debug switch: turns then carry Keep Alive instead of Sync.
+     * <p>
+     * The game of an engine room ({@link EngineRoomClient}) starts instead on the room's network game ({@link #startSessionGame}).
      * <p>
      * The game writes its desync dump to the desync folder ({@link LiveGame#setDesyncDumpTarget}).
      *
@@ -675,6 +684,10 @@ public final class Main {
                                                            @NotNull GlueGameRequest request,
                                                            @NotNull Path gameDirectory,
                                                            @Nullable String locale, @NotNull String build) throws IOException {
+        if (request.getRoomClient() instanceof EngineRoomClient<?> engineClient) {
+            return startSessionGame(clientContext, request, engineClient, gameDirectory, locale, build);
+        }
+
         LanClient lanClient = request.getLanClient();
         Path mapPath = request.getPath();
         LanLobby lobby = lanClient == null ? null : lanClient.getLobby();
@@ -730,6 +743,69 @@ public final class Main {
     }
 
     /**
+     * Starts the game of an engine room whose network game started: the room's resolution gives the setup, the seed and the native network ids
+     * of the participants, and the game runs on the room's network game ({@link ClientSession#startSession}). The original unit limits follow
+     * the room's game flags.
+     * <p>
+     * The game writes its desync dump to the desync folder ({@link LiveGame#setDesyncDumpTarget}).
+     *
+     * @param clientContext the client resources
+     * @param request       the network game request of the room
+     * @param client        the room client whose network game started
+     * @param gameDirectory the StarCraft: Remastered data folder
+     * @param locale        the session locale, or {@code null} for the installed one
+     * @param build         the run's build identity, which the desync dump names
+     * @param <A>           the type of the network's addresses
+     * @return the started session
+     * @throws IOException if the room's game has not started or has no map, or the game cannot be loaded
+     */
+    private static <A> @NotNull ClientSession startSessionGame(@NotNull ClientContext clientContext,
+                                                               @NotNull GlueGameRequest request,
+                                                               @NotNull EngineRoomClient<A> client,
+                                                               @NotNull Path gameDirectory,
+                                                               @Nullable String locale, @NotNull String build) throws IOException {
+        Path mapPath = request.getPath();
+        ScrRoomResolution resolution;
+        NativePeerIds peerIds;
+
+        synchronized (client) {
+            ScrGameStartSource<A> source = client.getStartSource();
+
+            resolution = source == null ? null : source.getResolution();
+            peerIds    = resolution == null ? null : source.createPeerIds();
+        }
+
+        if (mapPath == null || resolution == null || peerIds == null) {
+            throw Exceptions.newIOException("The room's game has not started or has no map.");
+        }
+
+        MpqArchive mapArchive = MpqArchive.open(mapPath);
+        MeleeGameSetup setup = resolution.createGameSetup(mapArchive.readFile(ChkFile.ARCHIVE_ENTRY), peerIds.getLocalPeer(),
+                                                          ScrRoomClient.DEFAULT_TURN_RATE, request.isExpansion());
+        int gameFlags = ScrLobbyOptions.read(resolution.getRoom().getOptions()).getGameFlags();
+
+        setup.setMapArchive(mapArchive);
+        setup.setClassicLimits((gameFlags & ScrRoomClient.ORIGINAL_LIMITS_FLAG) != 0);
+        LOGGER.info("SESSION GAME SETUP: local player " + peerIds.getLocalPlayerId() + ", seed 0x" + Integer.toHexString(resolution.getSeed()) +
+                    ", speed " + setup.getSpeed() + ", flags " + gameFlags);
+
+        ClientSession started = ClientSession.startSession(gameDirectory, clientContext.getInstallation(),
+                                                           mapPath, setup, resolution.getSeed(),
+                                                           client, peerIds,
+                                                           locale);
+        GameCommunityChat communityChat = request.getCommunityChat();
+
+        if (communityChat != null) {
+            started.attachCommunityChat(communityChat);
+        }
+
+        started.setGameFlags(gameFlags);
+        setDesyncDumpTarget(started, clientContext, mapPath, build);
+
+        return started;
+    }
+
+    /**
      * Attaches the game's chat to the LAN client and, for a game over Beacon.Link with the channel chat, the community.
      *
      * @param started       the started session
@@ -737,7 +813,7 @@ public final class Main {
      * @param communityChat the community part of the game, or {@code null}
      */
     private static void attachChats(@NotNull ClientSession started, @NotNull LanClient lanClient, @Nullable GameCommunityChat communityChat) {
-        started.attachNetworkChat(lanClient);
+        started.attachNetworkChat(lanClient, new LanGameChat(lanClient));
 
         if (communityChat != null) {
             started.attachCommunityChat(communityChat);
@@ -1394,7 +1470,7 @@ public final class Main {
      * @param installation the mod's opened installation, or {@code null} to open one from the game directory
      */
     Main(@NotNull ClientPlatform platform, @NotNull ClientOptions options, @Nullable ScrInstallation installation) {
-        this(platform, options, installation, null, ScrTextPresenter.UNCHANGED, UNKNOWN_BUILD);
+        this(platform, options, installation, BeaconLinkAccess.NONE, ScrTextPresenter.UNCHANGED, UNKNOWN_BUILD);
     }
 
     /**
@@ -1403,12 +1479,12 @@ public final class Main {
      * @param platform      the client platform the run opens its host, window, audio and video on
      * @param options       the configured launch and live client settings
      * @param installation  the mod's opened installation, or {@code null} to open one from the game directory
-     * @param beaconLink    the run's Beacon.Link, or {@code null} if the run offers none
+     * @param beaconLink    the access to the run's Beacon.Link ({@link BeaconLinkAccess#NONE} if the run offers none)
      * @param textPresenter how the client shows map texts and the texts of other players
      * @param build         the run's build identity, which the desync dumps of network games name
      */
     Main(@NotNull ClientPlatform platform, @NotNull ClientOptions options, @Nullable ScrInstallation installation,
-         @Nullable BeaconLink beaconLink, @NotNull ScrTextPresenter textPresenter, @NotNull String build) {
+         @NotNull BeaconLinkAccess beaconLink, @NotNull ScrTextPresenter textPresenter, @NotNull String build) {
         this.platform = platform;
 
         this.sceneClient = null;
@@ -1504,7 +1580,7 @@ public final class Main {
         this.installation       = installation;
         this.openedInstallation = null;
 
-        this.beaconLink    = new BeaconLinkAccess(beaconLink);
+        this.beaconLink    = beaconLink;
         this.textPresenter = textPresenter;
         this.build         = build;
 
@@ -2092,13 +2168,12 @@ public final class Main {
      */
     private int getShownLatency() {
         ClientSession current = this.session;
-        LiveGame live = current == null || !current.isLive() || !current.isNetworkGame() ? null : current.getLiveGame();
 
-        if (live == null) {
+        if (current == null || !current.isLive() || !current.isNetworkGame()) {
             return NO_LATENCY;
         }
 
-        return this.pendingLatency != NO_LATENCY ? this.pendingLatency : live.getLatency();
+        return this.pendingLatency != NO_LATENCY ? this.pendingLatency : current.getLatency();
     }
 
     private boolean isOptionAvailable(@NotNull SettingKey<?> key) {
@@ -3708,6 +3783,9 @@ public final class Main {
     }
 
     private void advancePlayback(long elapsedMilliseconds) {
+        // A session game's network game answers the other machines between the frames, also after the local leave.
+        this.requireSession().updateNetworkGame();
+
         if (this.sessionEndsWithNotice && !this.glueState.isPopupOpen()) {
             // The fatal notice of a stopped network game or of an EUD failure closed: the session ends.
             this.sessionEndsWithNotice = false;
@@ -9827,7 +9905,7 @@ public final class Main {
         this.overlayComposed = true;
 
         if (live != null && live.isNetworkGame()) {
-            String latency = glueText == null ? "" : glueText.get(StatusOverlay.getLatencyKey(live.getLatency()));
+            String latency = glueText == null ? "" : glueText.get(StatusOverlay.getLatencyKey(this.requireSession().getLatency()));
             String scan = glueText == null || !live.isTurnRateScanning() ? "" : glueText.get(StatusOverlay.getScanKey());
 
             this.statusOverlay.update(settings, true, live.getTurnRate(), latency, scan);

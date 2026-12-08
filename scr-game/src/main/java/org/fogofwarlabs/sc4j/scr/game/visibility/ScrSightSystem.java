@@ -10,6 +10,7 @@ import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
+import org.fogofwarlabs.sc4j.scr.game.terrain.MapTileFlags;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -76,7 +77,9 @@ public final class ScrSightSystem implements GameSystem, StateHashContributor, S
     /**
      * Mixes this part of the simulation state into the hash.
      * <p>
-     * Mixes whether the sight coverage is installed, then the shared vision mask of every player slot and the records of every sight radius.
+     * Mixes whether the sight coverage is installed, then the shared vision mask of every player slot and the records of every sight radius. The
+     * cached flags of a record are tile flags, so they leave out the temporary creep bit ({@link MapTileFlags#TEMPORARY_CREEP}), which follows
+     * the local view, as the game's hash of the tile flags does.
      *
      * @param hash the hash being computed
      */
@@ -101,7 +104,9 @@ public final class ScrSightSystem implements GameSystem, StateHashContributor, S
 
             for (int recordIndex = 0; recordIndex < count; recordIndex++) {
                 for (int fieldIndex = 0; fieldIndex < SightCoverage.RECORD_FIELD_COUNT; fieldIndex++) {
-                    hash.mix(sightCoverage.getRecordField(radiusIndex, recordIndex, fieldIndex));
+                    int value = sightCoverage.getRecordField(radiusIndex, recordIndex, fieldIndex);
+
+                    hash.mix(fieldIndex == SightCoverage.RECORD_FIELD_CACHED_FLAGS ? value & ~MapTileFlags.TEMPORARY_CREEP : value);
                 }
             }
         }

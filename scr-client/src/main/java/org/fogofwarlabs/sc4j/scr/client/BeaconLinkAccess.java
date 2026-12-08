@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.beaconlink.api.BeaconLink;
 import org.fogofwarlabs.sc4j.beaconlink.api.LinkAccount;
 import org.fogofwarlabs.sc4j.scr.net.beaconlink.BeaconLinkProvider;
@@ -12,23 +13,27 @@ import java.io.IOException;
 /**
  * Opens the Beacon.Link sessions of the client's multiplayer screens: the run's Beacon.Link, which the runtime gives the SC:R mod with the
  * nodes of the runtime's command line. The sessions play with the run's account; a run without an account (a guest), without a seed source or
- * a client started without the runtime has no Beacon.Link.
+ * a client started without the runtime has no Beacon.Link. The sessions carry the run's session identity, which the rooms of an engine lobby
+ * check.
  */
 public final class BeaconLinkAccess {
     /**
      * The access of a client without Beacon.Link.
      */
-    public static final @NotNull BeaconLinkAccess NONE = new BeaconLinkAccess(null);
+    public static final @NotNull BeaconLinkAccess NONE = new BeaconLinkAccess(null, null);
 
     private final @Nullable BeaconLink beaconLink;
+    private final @Nullable SessionIdentity identity;
 
     /**
      * Creates a {@link BeaconLinkAccess} instance.
      *
      * @param beaconLink the run's Beacon.Link, or {@code null} if the run offers none
+     * @param identity   the run's session identity, or {@code null} if it is not known
      */
-    public BeaconLinkAccess(@Nullable BeaconLink beaconLink) {
+    public BeaconLinkAccess(@Nullable BeaconLink beaconLink, @Nullable SessionIdentity identity) {
         this.beaconLink = beaconLink;
+        this.identity   = identity;
     }
 
     /**
@@ -48,7 +53,8 @@ public final class BeaconLinkAccess {
     }
 
     /**
-     * Opens a session of the run's account, named with the account name, and the network of the SC:R games on it.
+     * Opens a session of the run's account, named with the account name, and the network of the SC:R games on it, with the run's session
+     * identity.
      *
      * @return the network, which owns the session
      * @throws IOException if the run offers no Beacon.Link or has no account, or the key or the socket cannot be opened
@@ -61,6 +67,6 @@ public final class BeaconLinkAccess {
             throw Exceptions.newIOException("This run has no account for Beacon.Link: start SC4J from the launcher.");
         }
 
-        return new BeaconLinkProvider(link.open());
+        return new BeaconLinkProvider(link.open(), this.identity);
     }
 }

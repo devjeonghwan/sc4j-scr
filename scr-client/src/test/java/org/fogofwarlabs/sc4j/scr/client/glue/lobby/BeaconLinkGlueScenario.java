@@ -289,7 +289,7 @@ public final class BeaconLinkGlueScenario implements AutoCloseable {
                                              layout, this.installation, locale,
                                              new UiLayerStack(), () -> null,
                                              FixedVolume.createFullAudio(this.mixer, platform.getSoundDecoder()),
-                                             new BeaconLinkAccess(this.beaconLink), ScrTextPresenter.UNCHANGED,
+                                             new BeaconLinkAccess(this.beaconLink, null), ScrTextPresenter.UNCHANGED,
                                              releaseStatus);
         } catch (IOException | RuntimeException exception) {
             this.mixer.close();
