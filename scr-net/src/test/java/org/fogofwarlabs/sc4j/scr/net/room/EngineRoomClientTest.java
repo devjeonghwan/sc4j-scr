@@ -8,6 +8,7 @@ import org.fogofwarlabs.sc4j.beaconlink.test.client.ClientScenario;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
 import org.fogofwarlabs.sc4j.engine.lockstep.WaitingTimes;
 import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
+import org.fogofwarlabs.sc4j.engine.net.lobby.FolderLobbyMaps;
 import org.fogofwarlabs.sc4j.engine.net.game.NetworkGame;
 import org.fogofwarlabs.sc4j.engine.net.lobby.LobbyHost;
 import org.fogofwarlabs.sc4j.engine.net.lobby.NetworkGameStart;
@@ -37,7 +38,7 @@ import java.util.function.BooleanSupplier;
  * {@link ScrRoomClients#open} opens an {@link EngineRoomClient}; a guest lists the hosted room by its name and map title, each cut to fit the
  * listing, joins it and receives its map; the host's start reaches both network games as the resolved start with the native player ids; the
  * ready room ends once both pressed Start, and releases a player whose connection is lost. The games wait as the native waiting dialog
- * unless the extension gives waiting times for the network.
+ * and the rooms take maps of the engine's longest length unless the extension gives other ones for the network.
  */
 final class EngineRoomClientTest {
     private static final @NotNull String HOST_NAME = "host";
@@ -149,6 +150,13 @@ final class EngineRoomClientTest {
     }
 
     /**
+     * Asserts the longest map a client's rooms receive.
+     */
+    private static void assertMaximumMapLength(long expected, @NotNull EngineRoomClient<?> client) {
+        Assertions.assertEquals(expected, client.getMaps().getMaximumMapLength());
+    }
+
+    /**
      * Hosts a room on a melee map and lets a guest join it and receive the map, then starts the room's game.
      */
     private static void startRoom(@NotNull Driver driver, @NotNull EngineRoomClient<?> host, @NotNull EngineRoomClient<?> guest,
@@ -178,6 +186,7 @@ final class EngineRoomClientTest {
         Assertions.assertNotNull(guest.getMapPath());
         Assertions.assertEquals(GameSpeed.FASTEST, guest.getSpeed());
         assertWaitingTimes(ScrNetworkGameFactory.WAITING_TIMES, guest);
+        assertMaximumMapLength(FolderLobbyMaps.DEFAULT_MAXIMUM_MAP_LENGTH, guest);
 
         EngineGameRoom hostRoom = host.getRoom();
 
@@ -298,7 +307,7 @@ final class EngineRoomClientTest {
     }
 
     @Test
-    void the_games_wait_by_the_waiting_times_the_extension_gives(@TempDir @NotNull Path folder) throws Exception {
+    void the_rooms_take_the_waiting_times_and_map_length_the_extension_gives(@TempDir @NotNull Path folder) throws Exception {
         try (ClientScenario link = new ClientScenario()) {
             PeerSocket node = link.openNode(ClientScenario.createNodeConfiguration());
             EngineRoomClient<?> host = openClient(link, node, folder, HOST_NAME, ScrRoomTestExtension.TIMED_MOD_ID);
@@ -306,6 +315,7 @@ final class EngineRoomClientTest {
             try {
                 hostRoom(host, folder);
                 assertWaitingTimes(ScrRoomTestExtension.WAITING_TIMES, host);
+                assertMaximumMapLength(ScrRoomTestExtension.MAXIMUM_MAP_LENGTH, host);
             } finally {
                 host.close();
             }

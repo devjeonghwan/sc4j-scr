@@ -9,9 +9,13 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.ByteBuffer;
+import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -19,7 +23,8 @@ import java.util.List;
 
 /**
  * Reads MPQ map archives with tolerant header, table and sector handling.
- * The whole archive is retained in memory; missing file data is returned as zero-filled bytes.
+ * An opened archive retains the whole archive in memory; {@link #readArchivedFile} reads one file of an archive file from the file instead.
+ * Missing file data is returned as zero-filled bytes.
  */
 public final class MpqArchive {
     /**
@@ -176,6 +181,81 @@ public final class MpqArchive {
     private static volatile int locale = ENGLISH_LOCALE;
 
     /**
+     * Gives the bytes of an archive: its whole contents in memory, or its file read at each request.
+     */
+    private interface ArchiveBytes {
+        /**
+         * @return the archive's length in bytes
+         */
+        long getLength();
+
+        /**
+         * Reads bytes of the archive.
+         *
+         * @param position the archive offset, inside the archive
+         * @param target   the destination
+         * @param offset   the destination offset
+         * @param length   the byte count, inside the archive from the position on
+         * @throws UncheckedIOException if the archive file cannot be read
+         */
+        void read(long position, byte @NotNull [] target, int offset, int length);
+    }
+
+    /**
+     * Gives the bytes of an archive's whole contents in memory.
+     */
+    private static final class ContentBytes implements ArchiveBytes {
+        private final byte @NotNull [] contents;
+
+        private ContentBytes(byte @NotNull [] contents) {
+            this.contents = contents;
+        }
+
+        @Override
+        public long getLength() {
+            return this.contents.length;
+        }
+
+        @Override
+        public void read(long position, byte @NotNull [] target, int offset, int length) {
+            System.arraycopy(this.contents, (int) position, target, offset, length);
+        }
+    }
+
+    /**
+     * Gives the bytes of an archive file, read from the open file at each request; bytes the file no longer holds stay as they are.
+     */
+    private static final class FileBytes implements ArchiveBytes {
+        private final @NotNull FileChannel channel;
+        private final long length;
+
+        private FileBytes(@NotNull FileChannel channel) throws IOException {
+            this.channel = channel;
+            this.length  = channel.size();
+        }
+
+        @Override
+        public long getLength() {
+            return this.length;
+        }
+
+        @Override
+        public void read(long position, byte @NotNull [] target, int offset, int length) {
+            ByteBuffer buffer = ByteBuffer.wrap(target, offset, length);
+
+            try {
+                while (buffer.hasRemaining()) {
+                    if (this.channel.read(buffer, position + buffer.position() - offset) < 0) {
+                        return;
+                    }
+                }
+            } catch (IOException exception) {
+                throw new UncheckedIOException(exception);
+            }
+        }
+    }
+
+    /**
      * Represents a single file entry of the archive.
      */
     public static final class MpqEntry {
@@ -325,7 +405,7 @@ public final class MpqArchive {
             int rawLength = compressed ? offsets[Integer.divideUnsigned(offset + size, sectorSize)] - rawStart : size;
             long rawPosition = this.filePosition + (rawStart & DWORD_MASK);
             int outputSize = size;
-            long availableBytes = MpqArchive.this.archiveData.length - rawPosition;
+            long availableBytes = MpqArchive.this.archiveData.getLength() - rawPosition;
 
             if (availableBytes < (rawLength & DWORD_MASK)) {
                 // The strict first pass fails on the short read; the unbuffered retry reads whole 4 KiB pages and counts the
@@ -333,7 +413,7 @@ public final class MpqArchive {
                 long pagePrefix = Math.floorMod(rawPosition, RETRY_READ_ALIGNMENT);
                 long pageStart = rawPosition - pagePrefix;
                 long pageLength = (pagePrefix + RETRY_READ_ALIGNMENT - 1 + (rawLength & DWORD_MASK)) & RETRY_READ_PAGE_MASK;
-                long reportedBytes = Math.max(0, Math.min(pageLength, MpqArchive.this.archiveData.length - pageStart));
+                long reportedBytes = Math.max(0, Math.min(pageLength, MpqArchive.this.archiveData.getLength() - pageStart));
 
                 LOGGER.debug(() -> "MPQ file " + this.fileName + " sector data ends past the file; bytes past the end read as zero " +
                                    "(stale memory in the original): " + MpqArchive.this.description);
@@ -374,15 +454,15 @@ public final class MpqArchive {
             // (sectorCount + 1) DWORDs at the block offset; a short read fails both passes.
             long tableLength = ((this.sectorCount & DWORD_MASK) + 1) * Integer.BYTES;
 
-            if (this.filePosition + tableLength > MpqArchive.this.archiveData.length) {
+            if (this.filePosition + tableLength > MpqArchive.this.archiveData.getLength()) {
                 return null;
             }
 
+            byte[] table = copyZeroPadded(MpqArchive.this.archiveData, this.filePosition, (int) tableLength);
             int[] offsets = new int[(int) (tableLength / Integer.BYTES)];
 
             for (int entryIndex = 0; entryIndex < offsets.length; entryIndex++) {
-                offsets[entryIndex] = LittleEndianUtils.readInt32(MpqArchive.this.archiveData,
-                                                                  (int) (this.filePosition + entryIndex * (long) Integer.BYTES));
+                offsets[entryIndex] = LittleEndianUtils.readInt32(table, entryIndex * Integer.BYTES);
             }
 
             if ((this.flags & MPQ_FILE_ENCRYPTED) != 0) {
@@ -552,6 +632,24 @@ public final class MpqArchive {
     }
 
     /**
+     * Reads one file of an archive file without holding the archive in memory: the header, the tables and the file's sectors are read from
+     * the archive file, with the same results as {@link #open(Path)} and {@link #readFile(String)}.
+     *
+     * @param archiveFile the path to the archive file
+     * @param fileName    the file name; both slash directions and any letter case are accepted
+     * @return the file content
+     * @throws IOException if the archive file cannot be read, the reader finds no acceptable header or rejects the {@code (attributes)} file,
+     *                     or the file cannot be read from the archive ({@link #readFile(String)})
+     */
+    public static byte @NotNull [] readArchivedFile(@NotNull Path archiveFile, @NotNull String fileName) throws IOException {
+        try (FileChannel channel = FileChannel.open(archiveFile, StandardOpenOption.READ)) {
+            return open(new FileBytes(channel), archiveFile.toString(), false).readFile(fileName);
+        } catch (UncheckedIOException exception) {
+            throw exception.getCause();
+        }
+    }
+
+    /**
      * Creates a {@link MpqArchive} instance from the given MPQ map archive content.
      *
      * @param archiveData the whole archive file content
@@ -573,10 +671,15 @@ public final class MpqArchive {
      * @throws IOException if the reader finds no acceptable header or rejects the {@code (attributes)} file
      */
     public static @NotNull MpqArchive open(byte @NotNull [] archiveData, @NotNull String description, boolean compatibility) throws IOException {
+        return open(new ContentBytes(archiveData), description, compatibility);
+    }
+
+    private static @NotNull MpqArchive open(@NotNull ArchiveBytes archiveData, @NotNull String description,
+                                            boolean compatibility) throws IOException {
         long headerOffset = findHeaderOffset(archiveData, description);
         byte[] header = copyZeroPadded(archiveData, headerOffset, HEADER_COPY_SIZE);
 
-        if (headerOffset + HEADER_COPY_SIZE > archiveData.length) {
+        if (headerOffset + HEADER_COPY_SIZE > archiveData.getLength()) {
             LOGGER.debug(() -> "MPQ compatibility: header bytes past the file end read as zero (the original reads stale buffer " +
                                "bytes): " + description);
         }
@@ -621,7 +724,7 @@ public final class MpqArchive {
         return archive;
     }
 
-    private static long findHeaderOffset(byte @NotNull [] archiveData, @NotNull String description) throws IOException {
+    private static long findHeaderOffset(@NotNull ArchiveBytes archiveData, @NotNull String description) throws IOException {
         long bufferStart = 0;
         long bufferLength = 0;
 
@@ -629,9 +732,9 @@ public final class MpqArchive {
         for (long headerOffset = 0; ; headerOffset += HEADER_SEARCH_STEP) {
             if (headerOffset >= bufferStart + bufferLength) {
                 bufferStart  = headerOffset;
-                bufferLength = Math.clamp(archiveData.length - headerOffset, 0, HEADER_BUFFER_SIZE);
+                bufferLength = Math.clamp(archiveData.getLength() - headerOffset, 0, HEADER_BUFFER_SIZE);
 
-                if (bufferLength < MINIMUM_HEADER_SIZE || headerOffset + MINIMUM_HEADER_SIZE >= archiveData.length) {
+                if (bufferLength < MINIMUM_HEADER_SIZE || headerOffset + MINIMUM_HEADER_SIZE >= archiveData.getLength()) {
                     throw Exceptions.newIOException("The file holds no acceptable MPQ header: {0}", description);
                 }
             }
@@ -648,14 +751,14 @@ public final class MpqArchive {
         }
     }
 
-    private static int @NotNull [] readTable(byte @NotNull [] archiveData, long tablePosition, int entryCount,
+    private static int @NotNull [] readTable(@NotNull ArchiveBytes archiveData, long tablePosition, int entryCount,
                                              @NotNull String tableName, @NotNull String description) {
         // The table reads into a zero-filled allocation: the map flag ignores a failed or short read. A negative position
         // fails the seek, so nothing is read; a position past the end reads nothing; a table crossing the end reads its head.
         int byteCount = entryCount * TABLE_ENTRY_VALUE_COUNT * Integer.BYTES;
         byte[] tableData = tablePosition < 0 ? new byte[byteCount] : copyZeroPadded(archiveData, tablePosition, byteCount);
 
-        if (tablePosition < 0 || tablePosition + byteCount > archiveData.length) {
+        if (tablePosition < 0 || tablePosition + byteCount > archiveData.getLength()) {
             LOGGER.debug(() -> "MPQ " + tableName + " table at " + tablePosition + " is not fully inside the file; unread entries " +
                                "stay zero before decryption: " + description);
         }
@@ -669,21 +772,21 @@ public final class MpqArchive {
         return entries;
     }
 
-    private static byte @NotNull [] copyZeroPadded(byte @NotNull [] archiveData, long position, int length) {
+    private static byte @NotNull [] copyZeroPadded(@NotNull ArchiveBytes archiveData, long position, int length) {
         byte[] copy = new byte[length];
 
-        if (position < archiveData.length && position + length > 0) {
+        if (position < archiveData.getLength() && position + length > 0) {
             long copyStart = Math.max(position, 0);
-            long copyEnd = Math.min(position + length, archiveData.length);
+            long copyEnd = Math.min(position + length, archiveData.getLength());
 
-            System.arraycopy(archiveData, (int) copyStart, copy, (int) (copyStart - position), (int) (copyEnd - copyStart));
+            archiveData.read(copyStart, copy, (int) (copyStart - position), (int) (copyEnd - copyStart));
         }
 
         return copy;
     }
 
 
-    private final byte @NotNull [] archiveData;
+    private final @NotNull ArchiveBytes archiveData;
     private final @NotNull String description;
     private final long headerOffset;
 
@@ -701,7 +804,7 @@ public final class MpqArchive {
     /**
      * Creates a {@link MpqArchive} instance.
      *
-     * @param archiveData          the whole archive content
+     * @param archiveData          the archive's bytes
      * @param description          the archive name used in messages
      * @param headerOffset         the file offset of the accepted header
      * @param sectorSize           the unsigned sector size; zero when the shift overflows {@code 32} bits
@@ -711,7 +814,7 @@ public final class MpqArchive {
      * @param blockEntries         the decrypted block table with the map-mode flag changes
      * @param blockTableEntryCount the number of block table entries
      */
-    private MpqArchive(byte @NotNull [] archiveData, @NotNull String description, long headerOffset,
+    private MpqArchive(@NotNull ArchiveBytes archiveData, @NotNull String description, long headerOffset,
                        int sectorSize,
                        int @NotNull [] hashEntries, int hashTableEntryCount, int headerHashTableSize,
                        int @NotNull [] blockEntries, int blockTableEntryCount) {
@@ -735,7 +838,11 @@ public final class MpqArchive {
      * @return the whole archive content the archive reads its files from; shared, not copied, and never changed by the archive
      */
     public byte @NotNull [] getArchiveData() {
-        return this.archiveData;
+        if (!(this.archiveData instanceof ContentBytes content)) {
+            throw Exceptions.newIllegalStateException("The archive reads its file and holds no contents: {0}", this.description);
+        }
+
+        return content.contents;
     }
 
     /**

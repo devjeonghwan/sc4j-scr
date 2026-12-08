@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.scr.net.room;
 import org.fogofwarlabs.sc4j.base.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.engine.lockstep.TurnSchedule;
 import org.fogofwarlabs.sc4j.engine.lockstep.WaitingTimes;
+import org.fogofwarlabs.sc4j.engine.net.lobby.FolderLobbyMaps;
 import org.fogofwarlabs.sc4j.engine.session.SessionRules;
 import org.fogofwarlabs.sc4j.scr.net.beaconlink.BeaconLinkProvider;
 import org.fogofwarlabs.sc4j.scr.net.extension.ScrNetworkExtension;
@@ -14,7 +15,8 @@ import org.jetbrains.annotations.Nullable;
  * Extends the network play of the scr-net tests: the games of a test network of engine sessions ({@link ScrRoomTestProvider}) and of a
  * Beacon.Link network of the engine room tests' mods ({@value #ENGINE_MOD_ID}, {@value #TIMED_MOD_ID}) run on turn-based engine sessions;
  * every other network keeps the native lobby and session. The games of a test network of engine sessions and of a Beacon.Link network of
- * {@value #TIMED_MOD_ID} wait by {@link #WAITING_TIMES}; every other network keeps the native waiting dialog's times.
+ * {@value #TIMED_MOD_ID} wait by {@link #WAITING_TIMES} and take maps of up to {@link #MAXIMUM_MAP_LENGTH} bytes; every other network keeps
+ * the native waiting dialog's times and the engine's longest map.
  */
 public final class ScrRoomTestExtension implements ScrNetworkExtension {
     /**
@@ -29,6 +31,11 @@ public final class ScrRoomTestExtension implements ScrNetworkExtension {
      * The waiting times of the games of a test network of engine sessions and of a Beacon.Link network of {@value #TIMED_MOD_ID}.
      */
     public static final @NotNull WaitingTimes WAITING_TIMES = WaitingTimes.STANDARD;
+    /**
+     * The longest map a joiner of a game of a test network of engine sessions and of a Beacon.Link network of {@value #TIMED_MOD_ID}
+     * receives.
+     */
+    public static final long MAXIMUM_MAP_LENGTH = 2L << 30;
 
     /**
      * Checks for a Beacon.Link network whose session identity is of a mod id.
@@ -79,5 +86,17 @@ public final class ScrRoomTestExtension implements ScrNetworkExtension {
     @Override
     public @Nullable WaitingTimes createWaitingTimes(@NotNull NetworkProvider provider) {
         return isEngineTestNetwork(provider) || isLinkOf(provider, TIMED_MOD_ID) ? WAITING_TIMES : null;
+    }
+
+    /**
+     * Returns the longest map a joiner of an engine room of a network receives.
+     *
+     * @param provider the network the client lists, hosts and joins its games on
+     * @return {@link #MAXIMUM_MAP_LENGTH} for a test network of engine sessions and a Beacon.Link network of {@value #TIMED_MOD_ID}, else
+     *         {@link FolderLobbyMaps#DEFAULT_MAXIMUM_MAP_LENGTH}
+     */
+    @Override
+    public long getMaximumMapLength(@NotNull NetworkProvider provider) {
+        return isEngineTestNetwork(provider) || isLinkOf(provider, TIMED_MOD_ID) ? MAXIMUM_MAP_LENGTH : FolderLobbyMaps.DEFAULT_MAXIMUM_MAP_LENGTH;
     }
 }

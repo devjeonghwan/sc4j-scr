@@ -8,6 +8,7 @@ import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
 import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
 import org.fogofwarlabs.sc4j.engine.net.game.NetworkGame;
 import org.fogofwarlabs.sc4j.engine.net.game.StartBarrier;
+import org.fogofwarlabs.sc4j.engine.net.lobby.FolderLobbyMaps;
 import org.fogofwarlabs.sc4j.engine.net.lobby.GameLobby;
 import org.fogofwarlabs.sc4j.engine.net.lobby.LobbyGuest;
 import org.fogofwarlabs.sc4j.engine.net.lobby.LobbyHost;
@@ -278,7 +279,8 @@ final class ScrGameStartSourceTest {
     private @NotNull Machine host(@NotNull Path folder, boolean authenticated) throws IOException {
         Path hostFolder = Files.createDirectories(folder.resolve(HOST_NAME));
         Path mapFile = Files.write(hostFolder.resolve(MAP_NAME), this.scenario);
-        ScrLobbyMaps maps = new ScrLobbyMaps(new MapFolders(List.of(hostFolder), hostFolder));
+        ScrLobbyMaps maps = new ScrLobbyMaps(new MapFolders(List.of(hostFolder), hostFolder),
+                                             FolderLobbyMaps.DEFAULT_MAXIMUM_MAP_LENGTH);
         ScrRoomTable table = ScrRoomTable.create(ScrRoomTestUtils.parseScenario(this.scenario), RoomGameOptions.MELEE, false);
         ScrRoomRules rules = new ScrRoomRules(table, "");
         RoomState room = ScrRoomTestUtils.createRoom(ScrLobbyMaps.createReference(mapFile), table);
@@ -291,7 +293,8 @@ final class ScrGameStartSourceTest {
 
     private @NotNull Machine join(@NotNull Path folder, @NotNull Machine host, @NotNull String name, boolean authenticated) throws IOException {
         Path guestFolder = Files.createDirectories(folder.resolve(name));
-        ScrLobbyMaps maps = new ScrLobbyMaps(new MapFolders(List.of(guestFolder), guestFolder));
+        ScrLobbyMaps maps = new ScrLobbyMaps(new MapFolders(List.of(guestFolder), guestFolder),
+                                             FolderLobbyMaps.DEFAULT_MAXIMUM_MAP_LENGTH);
         GameNetwork<InetSocketAddress> network = this.open(authenticated);
         LobbyGuest<InetSocketAddress> lobby = new LobbyGuest<>(network, RoomJoin.direct(host.source.getNetwork().getLocalAddress(), ""),
                                                                () -> this.millis, IDENTITY, ScrLobbyOptions.createSetupCodec(), maps, name);

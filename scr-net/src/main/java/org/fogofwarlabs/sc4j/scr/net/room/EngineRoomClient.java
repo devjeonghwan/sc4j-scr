@@ -8,7 +8,6 @@ import org.fogofwarlabs.sc4j.beaconlink.api.LinkRoomDirectory;
 import org.fogofwarlabs.sc4j.engine.lockstep.DepartureReason;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
 import org.fogofwarlabs.sc4j.engine.lockstep.WaitingTimes;
-import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
 import org.fogofwarlabs.sc4j.engine.net.game.NetworkGame;
 import org.fogofwarlabs.sc4j.engine.net.game.PeerMessages;
 import org.fogofwarlabs.sc4j.engine.net.game.StartBarrier;
@@ -185,15 +184,15 @@ public final class EngineRoomClient<A> implements ScrRoomClient {
      * @param identity     the session identity of the run, which every member of a room shares
      * @param rules        the rules of the rooms' sessions
      * @param waitingTimes the waiting times of the rooms' games
-     * @param mapFolders   the map folders the rooms' maps come from and a missing map is downloaded into
+     * @param maps         the maps the rooms' maps come from and a missing map is received into
      * @return the created {@link EngineRoomClient} instance
      */
     public static @NotNull EngineRoomClient<LinkParticipant> open(@NotNull String playerName, @NotNull BeaconLinkProvider provider,
                                                                   @NotNull SessionIdentity identity, @NotNull SessionRules rules,
-                                                                  @NotNull WaitingTimes waitingTimes, @NotNull MapFolders mapFolders) {
+                                                                  @NotNull WaitingTimes waitingTimes, @NotNull ScrLobbyMaps maps) {
         SecureRandom random = new SecureRandom();
 
-        return new EngineRoomClient<>(playerName, provider, new LinkRoomNetwork(provider), identity, rules, waitingTimes, mapFolders,
+        return new EngineRoomClient<>(playerName, provider, new LinkRoomNetwork(provider), identity, rules, waitingTimes, maps,
                                       () -> System.nanoTime() / NANOSECONDS_PER_MILLISECOND, random::nextInt);
     }
 
@@ -253,13 +252,13 @@ public final class EngineRoomClient<A> implements ScrRoomClient {
      * @param identity     the session identity of the run, which every member of a room shares
      * @param rules        the rules of the rooms' sessions
      * @param waitingTimes the waiting times of the rooms' games ({@link ScrNetworkGameFactory#getTimeouts()})
-     * @param mapFolders   the map folders the rooms' maps come from and a missing map is downloaded into
+     * @param maps         the maps the rooms' maps come from and a missing map is received into
      * @param clock        the clock of the lobbies and games
      * @param seedSource   the source of a hosted game's seed
      */
     public EngineRoomClient(@NotNull String playerName, @NotNull NetworkProvider provider, @NotNull RoomNetwork<A> roomNetwork,
                             @NotNull SessionIdentity identity, @NotNull SessionRules rules, @NotNull WaitingTimes waitingTimes,
-                            @NotNull MapFolders mapFolders, @NotNull NetworkClock clock, @NotNull IntSupplier seedSource) {
+                            @NotNull ScrLobbyMaps maps, @NotNull NetworkClock clock, @NotNull IntSupplier seedSource) {
         this.playerName   = playerName;
         this.provider     = provider;
         this.roomNetwork  = roomNetwork;
@@ -267,7 +266,7 @@ public final class EngineRoomClient<A> implements ScrRoomClient {
         this.rules        = rules;
         this.waitingTimes = waitingTimes;
 
-        this.maps       = new ScrLobbyMaps(mapFolders);
+        this.maps       = maps;
         this.clock      = clock;
         this.seedSource = seedSource;
 
@@ -354,6 +353,13 @@ public final class EngineRoomClient<A> implements ScrRoomClient {
      */
     public synchronized @Nullable ScrGameStartSource<A> getStartSource() {
         return this.source;
+    }
+
+    /**
+     * @return the maps the rooms' maps come from and a missing map is received into
+     */
+    public @NotNull ScrLobbyMaps getMaps() {
+        return this.maps;
     }
 
     /**

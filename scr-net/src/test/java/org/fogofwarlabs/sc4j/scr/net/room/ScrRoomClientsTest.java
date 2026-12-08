@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.beaconlink.client.BeaconLinkClient;
 import org.fogofwarlabs.sc4j.beaconlink.peer.PeerSocket;
 import org.fogofwarlabs.sc4j.beaconlink.test.client.ClientScenario;
 import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
+import org.fogofwarlabs.sc4j.engine.net.lobby.FolderLobbyMaps;
 import org.fogofwarlabs.sc4j.engine.session.SessionRules;
 import org.fogofwarlabs.sc4j.scr.net.beaconlink.BeaconLinkProvider;
 import org.fogofwarlabs.sc4j.scr.net.extension.ScrNetworkExtensionUtils;
@@ -72,6 +73,15 @@ final class ScrRoomClientsTest {
     void creates_waiting_times_for_the_networks_an_extension_answers() {
         Assertions.assertSame(ScrRoomTestExtension.WAITING_TIMES, ScrNetworkExtensionUtils.createWaitingTimes(new ScrRoomTestProvider(true)));
         Assertions.assertNull(ScrNetworkExtensionUtils.createWaitingTimes(new ScrRoomTestProvider(false)));
+    }
+
+    @Test
+    void takes_the_longest_map_length_the_extensions_give() {
+        long answered = ScrNetworkExtensionUtils.getMaximumMapLength(new ScrRoomTestProvider(true));
+        long unanswered = ScrNetworkExtensionUtils.getMaximumMapLength(new ScrRoomTestProvider(false));
+
+        Assertions.assertEquals(ScrRoomTestExtension.MAXIMUM_MAP_LENGTH, answered);
+        Assertions.assertEquals(FolderLobbyMaps.DEFAULT_MAXIMUM_MAP_LENGTH, unanswered, "a network the extension does not answer keeps the engine's length");
     }
 
     @Test

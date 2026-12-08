@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.net.extension;
 
 import org.fogofwarlabs.sc4j.engine.lockstep.WaitingTimes;
+import org.fogofwarlabs.sc4j.engine.net.lobby.FolderLobbyMaps;
 import org.fogofwarlabs.sc4j.engine.session.SessionRules;
 import org.fogofwarlabs.sc4j.scr.net.lan.LanClient;
 import org.fogofwarlabs.sc4j.scr.net.lan.LanLobby;
@@ -36,6 +37,17 @@ public interface ScrNetworkExtension {
      */
     default @Nullable WaitingTimes createWaitingTimes(@NotNull NetworkProvider provider) {
         return null;
+    }
+
+    /**
+     * Returns the longest map a joiner of an engine room of a network that has session rules ({@link #createSessionRules}) receives. The
+     * native lobby's map transfer keeps its own limit.
+     *
+     * @param provider the network the client lists, hosts and joins its games on
+     * @return the longest map in bytes; {@link FolderLobbyMaps#DEFAULT_MAXIMUM_MAP_LENGTH} by default
+     */
+    default long getMaximumMapLength(@NotNull NetworkProvider provider) {
+        return FolderLobbyMaps.DEFAULT_MAXIMUM_MAP_LENGTH;
     }
 
     /**

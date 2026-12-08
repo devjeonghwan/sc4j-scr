@@ -5,11 +5,18 @@ import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqArchive.MpqEntry;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.channels.SeekableByteChannel;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.util.Arrays;
+import java.util.List;
 import java.util.zip.Deflater;
 
 /**
@@ -53,6 +60,11 @@ final class MpqArchiveProtectionTest {
     private static final int ATTRIBUTES_FLAGS_OFFSET = 4;
     private static final int CRC32_AND_FILE_TIME_FLAGS = 3;
     private static final int UNKNOWN_ATTRIBUTE_FLAG = 8;
+
+    /**
+     * The size of an archive file larger than a byte array holds: the archive, then a sparse tail.
+     */
+    private static final long LARGE_ARCHIVE_SIZE = Integer.MAX_VALUE + (1L << 20);
 
     private static final int CUT_SECTOR_SIZE = 100;
     private static final int MISSING_SECTOR_BYTES = 50;
@@ -113,6 +125,19 @@ final class MpqArchiveProtectionTest {
         MpqArchiveScenario.putInts(archive, dataPosition, new int[]{tableLength, tableLength + SECTOR_SIZE, tableLength + content.length});
         System.arraycopy(content, 0, archive, dataPosition + tableLength, content.length - MISSING_SECTOR_BYTES);
         putBlockTable(archive, BLOCK_TABLE_POSITION, new int[]{dataPosition, tableLength + content.length, content.length, COMPRESSED_FILE});
+
+        return archive;
+    }
+
+    private static byte @NotNull [] createScenarioArchive() {
+        byte[] archive = new byte[DEFAULT_ARCHIVE_SIZE];
+
+        putHeader(archive, 0, HEADER_SIZE, HASH_TABLE_POSITION, BLOCK_TABLE_POSITION, HASH_ENTRY_COUNT, 1);
+        putHashTable(archive, HASH_TABLE_POSITION, createHashTable(MpqArchiveScenario.createHashEntry(SCENARIO_NAME, 0, 0)));
+
+        int stored = putSectors(archive, SCENARIO_DATA_POSITION, new byte[][]{SCENARIO}, 0);
+
+        putBlockTable(archive, BLOCK_TABLE_POSITION, new int[]{SCENARIO_DATA_POSITION, stored, SCENARIO.length, COMPRESSED_FILE});
 
         return archive;
     }
@@ -655,5 +680,46 @@ final class MpqArchiveProtectionTest {
 
         Assertions.assertNotNull(unnamedEntry);
         Assertions.assertEquals(SCENARIO.length, unnamedEntry.getFileSize());
+    }
+
+    @Test
+    void read_archived_file_should_read_from_the_file_as_the_opened_archive_reads(@TempDir @NotNull Path folder) throws IOException {
+        byte[] content = new byte[SECTOR_SIZE + CUT_SECTOR_SIZE];
+
+        Arrays.fill(content, (byte) 0x11);
+
+        List<byte[]> archives = List.of(createScenarioArchive(),
+                                        createAttributesArchive(CRC32_AND_FILE_TIME_FLAGS, 32),
+                                        createCutSectorArchive(SCENARIO_DATA_POSITION, content),
+                                        createCutSectorArchive(0x2000 - SECTOR_SIZE - TWO_SECTOR_OFFSET_TABLE_SIZE, content));
+
+        for (int index = 0; index < archives.size(); index++) {
+            byte[] archive = archives.get(index);
+            Path file = Files.write(folder.resolve("archive" + index + ".scx"), archive);
+
+            byte[] expected = MpqArchive.open(archive, "opened").readFile(SCENARIO_NAME);
+
+            Assertions.assertArrayEquals(expected, MpqArchive.readArchivedFile(file, SCENARIO_NAME));
+        }
+
+        Path rejected = Files.write(folder.resolve("rejected.scx"), createAttributesArchive(CRC32_AND_FILE_TIME_FLAGS, 44));
+
+        Assertions.assertThrows(IOException.class, () -> MpqArchive.readArchivedFile(rejected, SCENARIO_NAME));
+        Assertions.assertThrows(IOException.class, () -> MpqArchive.readArchivedFile(folder.resolve("archive0.scx"), "missing.txt"));
+    }
+
+    @Test
+    void read_archived_file_should_read_an_archive_file_larger_than_a_byte_array(@TempDir @NotNull Path folder) throws IOException {
+        Path file = folder.resolve("large.scx");
+
+        try (SeekableByteChannel channel = Files.newByteChannel(file, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE,
+                                                                StandardOpenOption.SPARSE)) {
+            channel.write(ByteBuffer.wrap(createScenarioArchive()));
+            channel.position(LARGE_ARCHIVE_SIZE - 1);
+            channel.write(ByteBuffer.wrap(new byte[1]));
+        }
+
+        Assertions.assertEquals(LARGE_ARCHIVE_SIZE, Files.size(file));
+        Assertions.assertArrayEquals(SCENARIO, MpqArchive.readArchivedFile(file, SCENARIO_NAME));
     }
 }

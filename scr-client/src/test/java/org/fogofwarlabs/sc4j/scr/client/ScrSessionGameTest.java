@@ -9,6 +9,7 @@ import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
 import org.fogofwarlabs.sc4j.beaconlink.api.LinkFailure;
 import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
 import org.fogofwarlabs.sc4j.engine.net.game.NetworkGame;
+import org.fogofwarlabs.sc4j.engine.net.lobby.FolderLobbyMaps;
 import org.fogofwarlabs.sc4j.engine.net.lobby.LobbyHost;
 import org.fogofwarlabs.sc4j.engine.session.InputMode;
 import org.fogofwarlabs.sc4j.engine.session.SessionRules;
@@ -56,6 +57,7 @@ import org.fogofwarlabs.sc4j.scr.net.room.GameInformation;
 import org.fogofwarlabs.sc4j.scr.net.room.ListedGame;
 import org.fogofwarlabs.sc4j.scr.net.room.RoomGameOptions;
 import org.fogofwarlabs.sc4j.scr.net.room.ScrGameStartSource;
+import org.fogofwarlabs.sc4j.scr.net.room.ScrLobbyMaps;
 import org.fogofwarlabs.sc4j.scr.net.room.ScrNetworkGameFactory;
 import org.fogofwarlabs.sc4j.scr.net.room.ScrRoomClient;
 import org.fogofwarlabs.sc4j.scr.net.room.ScrRoomResolution;
@@ -746,7 +748,9 @@ final class ScrSessionGameTest {
         EngineRoomClient<InetSocketAddress> client = new EngineRoomClient<>(name, new TestProvider(),
                                                                             new TestRoomNetwork(new AuthenticatedNetwork(network)),
                                                                             IDENTITY, RULES, ScrNetworkGameFactory.WAITING_TIMES,
-                                                                            new MapFolders(List.of(maps), maps), () -> this.millis, () -> SEED);
+                                                                            new ScrLobbyMaps(new MapFolders(List.of(maps), maps),
+                                                                                             FolderLobbyMaps.DEFAULT_MAXIMUM_MAP_LENGTH),
+                                                                            () -> this.millis, () -> SEED);
         Machine machine = new Machine(name, network, client);
 
         this.machines.add(machine);

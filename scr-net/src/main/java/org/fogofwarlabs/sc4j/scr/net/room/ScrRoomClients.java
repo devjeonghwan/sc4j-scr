@@ -31,7 +31,8 @@ public final class ScrRoomClients {
      * @return the created {@link ScrRoomClient} instance: an {@link EngineRoomClient} when an extension gives session rules for the network
      *         ({@link ScrNetworkExtensionUtils#createSessionRules}) and the network is a Beacon.Link network of a known session identity, with the
      *         waiting times an extension gives ({@link ScrNetworkExtensionUtils#createWaitingTimes}) or else the native ones
-     *         ({@link ScrNetworkGameFactory#WAITING_TIMES}), else a {@link LanClient}
+     *         ({@link ScrNetworkGameFactory#WAITING_TIMES}) and the longest map an extension allows
+     *         ({@link ScrNetworkExtensionUtils#getMaximumMapLength}), else a {@link LanClient}
      */
     public static @NotNull ScrRoomClient open(@NotNull String playerName, @NotNull NetworkProvider network, @NotNull MapFolders mapFolders) {
         SessionRules rules = ScrNetworkExtensionUtils.createSessionRules(network);
@@ -45,9 +46,10 @@ public final class ScrRoomClients {
 
             if (identity != null) {
                 WaitingTimes times = ScrNetworkExtensionUtils.createWaitingTimes(network);
+                ScrLobbyMaps maps = new ScrLobbyMaps(mapFolders, ScrNetworkExtensionUtils.getMaximumMapLength(network));
 
                 return EngineRoomClient.open(playerName, provider, identity, rules, times == null ? ScrNetworkGameFactory.WAITING_TIMES : times,
-                                             mapFolders);
+                                             maps);
             }
         }
 

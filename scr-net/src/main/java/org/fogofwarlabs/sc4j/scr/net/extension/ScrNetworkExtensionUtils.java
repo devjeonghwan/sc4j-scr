@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.net.extension;
 
 import org.fogofwarlabs.sc4j.engine.lockstep.WaitingTimes;
+import org.fogofwarlabs.sc4j.engine.net.lobby.FolderLobbyMaps;
 import org.fogofwarlabs.sc4j.engine.session.SessionRules;
 import org.fogofwarlabs.sc4j.scr.net.lan.LanClient;
 import org.fogofwarlabs.sc4j.scr.net.lan.LanLobby;
@@ -77,6 +78,23 @@ public final class ScrNetworkExtensionUtils {
         }
 
         return null;
+    }
+
+    /**
+     * Returns the longest map a joiner of an engine room of a network receives: the longest an extension returns
+     * ({@link ScrNetworkExtension#getMaximumMapLength}), at least {@link FolderLobbyMaps#DEFAULT_MAXIMUM_MAP_LENGTH}.
+     *
+     * @param provider the network the client lists, hosts and joins its games on
+     * @return the longest map in bytes
+     */
+    public static long getMaximumMapLength(@NotNull NetworkProvider provider) {
+        long maximumLength = FolderLobbyMaps.DEFAULT_MAXIMUM_MAP_LENGTH;
+
+        for (ScrNetworkExtension extension : EXTENSIONS) {
+            maximumLength = Math.max(maximumLength, extension.getMaximumMapLength(provider));
+        }
+
+        return maximumLength;
     }
 
     /**
