@@ -351,6 +351,16 @@ final class LiveGameTest {
         }
 
         @Override
+        public long getDropRequestCountdownMillis(@NotNull LockstepPeer peer) {
+            return this.getOverduePeers().contains(peer) ? this.countdownMillis : NO_COUNTDOWN;
+        }
+
+        @Override
+        public long getDropCountdownMillis(@NotNull LockstepPeer peer) {
+            return NO_COUNTDOWN;
+        }
+
+        @Override
         public long getCountdownMillis() {
             return this.countdownMillis;
         }
@@ -560,7 +570,7 @@ final class LiveGameTest {
         Assertions.assertEquals(List.of(NetworkPeerUtils.getPeer(JOINER_PLAYER)), asked);
 
         LiveGame plain = new LiveGame(createRepeatedJoinSetup(), SEED, HOST_PLAYER);
-        WaitingPeers standard = new WaitingPeers(0L, WAIT_COUNTDOWN * MILLISECONDS_PER_SECOND);
+        WaitingPeers standard = new WaitingPeers(new WaitingTimes(0L, 0L, WAIT_COUNTDOWN * MILLISECONDS_PER_SECOND));
 
         standard.update(List.of(NetworkPeerUtils.getPeer(JOINER_PLAYER)), 0L);
         plain.attachNetwork(new AwaitingTransport(standard), TURNS_IN_TRANSIT, false);

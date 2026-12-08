@@ -269,11 +269,12 @@ final class EngineGameRoomTest {
     }
 
     /**
-     * Updates every room and advances the clock until the condition holds.
+     * Polls every room's lobby, updates the room and advances the clock until the condition holds.
      */
-    private void pollUntil(@NotNull BooleanSupplier condition) {
+    private void pollUntil(@NotNull BooleanSupplier condition) throws IOException {
         for (int round = 0; round < ROUND_LIMIT && !condition.getAsBoolean(); round++) {
             for (EngineGameRoom room : this.rooms) {
+                room.getLobby().poll();
                 room.update();
             }
 

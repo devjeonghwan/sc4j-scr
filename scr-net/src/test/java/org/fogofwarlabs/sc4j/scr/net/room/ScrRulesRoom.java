@@ -33,8 +33,10 @@ final class ScrRulesRoom {
      * @throws IOException if the scenario cannot be parsed
      */
     static @NotNull ScrRulesRoom createForcesRoom(boolean computersInHumanSlots) throws IOException {
-        return new ScrRulesRoom(ScrRoomTestUtils.FORCES_OWNERS, ScrRoomTestUtils.FORCES_RACES, ScrRoomTestUtils.FORCES_FORCES,
-                                RoomGameOptions.USE_MAP_SETTINGS, computersInHumanSlots);
+        byte[] scenario = ScrRoomTestUtils.createScenarioData(ScrRoomTestUtils.FORCES_OWNERS, ScrRoomTestUtils.FORCES_RACES,
+                                                              ScrRoomTestUtils.FORCES_FORCES);
+
+        return new ScrRulesRoom(scenario, ScrRoomTestUtils.parseScenario(scenario), RoomGameOptions.USE_MAP_SETTINGS, computersInHumanSlots);
     }
 
     /**
@@ -45,7 +47,22 @@ final class ScrRulesRoom {
      * @throws IOException if the scenario cannot be parsed
      */
     static @NotNull ScrRulesRoom createMeleeRoom(@NotNull RoomGameOptions options) throws IOException {
-        return new ScrRulesRoom(ScrRoomTestUtils.MELEE_OWNERS, ScrRoomTestUtils.MELEE_RACES, ScrRoomTestUtils.MELEE_FORCES, options, false);
+        byte[] scenario = ScrRoomTestUtils.createScenarioData(ScrRoomTestUtils.MELEE_OWNERS, ScrRoomTestUtils.MELEE_RACES,
+                                                              ScrRoomTestUtils.MELEE_FORCES);
+
+        return new ScrRulesRoom(scenario, ScrRoomTestUtils.parseScenario(scenario), options, false);
+    }
+
+    /**
+     * Creates a {@link ScrRulesRoom} instance of a map's scenario.
+     *
+     * @param scenario the scenario bytes
+     * @param map      the parsed scenario
+     * @param options  the game options of the game type
+     * @return the created {@link ScrRulesRoom} instance
+     */
+    static @NotNull ScrRulesRoom createMapRoom(byte @NotNull [] scenario, @NotNull ChkFile map, @NotNull RoomGameOptions options) {
+        return new ScrRulesRoom(scenario, map, options, false);
     }
 
 
@@ -56,10 +73,7 @@ final class ScrRulesRoom {
     private final @NotNull Map<@NotNull Integer, @NotNull LockstepPeer> peers;
     private @NotNull RoomState room;
 
-    private ScrRulesRoom(int @NotNull [] owners, int @NotNull [] races, int @NotNull [] forces, @NotNull RoomGameOptions options,
-                         boolean computersInHumanSlots) throws IOException {
-        byte[] scenario = ScrRoomTestUtils.createScenarioData(owners, races, forces);
-        ChkFile map = ScrRoomTestUtils.parseScenario(scenario);
+    private ScrRulesRoom(byte @NotNull [] scenario, @NotNull ChkFile map, @NotNull RoomGameOptions options, boolean computersInHumanSlots) {
         ScrRoomTable table = ScrRoomTable.create(map, options, computersInHumanSlots);
 
         this.options     = options;

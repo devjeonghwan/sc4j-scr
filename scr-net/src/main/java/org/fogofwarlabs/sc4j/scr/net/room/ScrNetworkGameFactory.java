@@ -1,0 +1,282 @@
+package org.fogofwarlabs.sc4j.scr.net.room;
+
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
+import org.fogofwarlabs.sc4j.engine.command.CommandType;
+import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.game.GameSetup;
+import org.fogofwarlabs.sc4j.engine.game.GameSource;
+import org.fogofwarlabs.sc4j.engine.lockstep.DesyncListener;
+import org.fogofwarlabs.sc4j.engine.lockstep.PeerDepartureListener;
+import org.fogofwarlabs.sc4j.engine.lockstep.WaitingTimes;
+import org.fogofwarlabs.sc4j.engine.net.game.NetworkGame;
+import org.fogofwarlabs.sc4j.engine.net.game.NetworkGameFactory;
+import org.fogofwarlabs.sc4j.engine.net.lobby.NetworkGameStart;
+import org.fogofwarlabs.sc4j.engine.net.transport.TransportTimeouts;
+import org.fogofwarlabs.sc4j.engine.rollback.AdaptiveDelayPolicy;
+import org.fogofwarlabs.sc4j.engine.rollback.DelayChoice;
+import org.fogofwarlabs.sc4j.engine.rollback.DelayContext;
+import org.fogofwarlabs.sc4j.engine.rollback.DelayPolicy;
+import org.fogofwarlabs.sc4j.engine.session.SessionInputsWrapper;
+import org.fogofwarlabs.sc4j.engine.session.SessionRules;
+import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
+import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * Creates the SC:R parts of a {@link NetworkGame} of an SC:R game room on the engine lobby. The game is the started runtime's
+ * ({@link ReplayRuntime}): the network game takes it once the runtime is attached ({@link #attachGame}), so that the transport, the messages
+ * and the start stages run while the runtime loads. The session runs the runtime's simulation with the attached inputs wrapper and listeners.
+ * <p>
+ * The transport waits as the native waiting dialog: a participant is overdue after {@value #OVERDUE_MILLIS} ms, a person may drop it
+ * {@value #DROP_COUNTDOWN_MILLIS} ms later, and it is never dropped by itself, in every connection state. The delay policy is the engine's
+ * {@link AdaptiveDelayPolicy} with a local minimum delay ({@link #setMinimumDelay}). The transport, the session, the recorder and the wait
+ * policy keep the engine defaults.
+ * <p>
+ * The owner of the network game attaches the runtime; the network game asks for the game on its own thread, so the attached parts are kept
+ * under this factory's monitor.
+ *
+ * @param <A> the type of the network's addresses
+ */
+public final class ScrNetworkGameFactory<A> implements NetworkGameFactory<A> {
+    /**
+     * The time after which an awaited participant is overdue and the waiting dialog shows.
+     */
+    public static final long OVERDUE_MILLIS = 2500L;
+    /**
+     * The countdown of the waiting dialog, after which a person may drop the overdue participants.
+     */
+    public static final long DROP_COUNTDOWN_MILLIS = 45000L;
+    /**
+     * The waiting times of the transport: overdue after {@value #OVERDUE_MILLIS} ms, dropped on a person's request after the countdown, never
+     * by itself.
+     */
+    public static final @NotNull WaitingTimes WAITING_TIMES = new WaitingTimes(OVERDUE_MILLIS, OVERDUE_MILLIS + DROP_COUNTDOWN_MILLIS,
+                                                                               WaitingTimes.NEVER);
+    /**
+     * The timeouts of the transport: the engine's resend time and {@link #WAITING_TIMES}.
+     */
+    public static final @NotNull TransportTimeouts TIMEOUTS = new TransportTimeouts(TransportTimeouts.DEFAULT_RESEND_MILLIS, WAITING_TIMES);
+
+    /**
+     * Holds the engine's delay policy under a local minimum delay.
+     */
+    private final class MinimumDelayPolicy implements DelayPolicy {
+        private final @NotNull DelayPolicy policy;
+
+        private MinimumDelayPolicy(@NotNull DelayPolicy policy) {
+            this.policy = policy;
+        }
+
+        @Override
+        public @NotNull DelayChoice chooseInitial(@NotNull SessionRules rules) {
+            return this.raise(this.policy.chooseInitial(rules));
+        }
+
+        @Override
+        public @NotNull DelayChoice choose(@NotNull DelayContext context) {
+            return this.raise(this.policy.choose(context));
+        }
+
+        private @NotNull DelayChoice raise(@NotNull DelayChoice choice) {
+            int minimum = ScrNetworkGameFactory.this.minimumDelay;
+
+            return choice.getDelay() >= minimum ? choice : new DelayChoice(minimum, choice.getMode());
+        }
+    }
+
+    /**
+     * Holds the source of the attached runtime's game and command types.
+     */
+    private final class AttachedGames implements GameSource {
+        @Override
+        public @NotNull Game createGame(@NotNull GameSetup setup) {
+            return ScrNetworkGameFactory.this.requireRuntime().getSimulation().getGame();
+        }
+
+        @Override
+        public @NotNull CommandRegistry<? extends CommandType<?>> getCommands() {
+            CommandRegistry<? extends CommandType<?>> commands = ScrNetworkGameFactory.this.requireRuntime().getCommandTypes();
+
+            if (commands == null) {
+                throw Exceptions.newIllegalStateException("The attached runtime has not started.");
+            }
+
+            return commands;
+        }
+    }
+
+
+    private final @NotNull GameSource games;
+
+    private @Nullable ReplayRuntime runtime;
+    private @NotNull SessionInputsWrapper wrapper;
+    private @Nullable DesyncListener desyncListener;
+    private @Nullable PeerDepartureListener departureListener;
+
+    private volatile int minimumDelay;
+
+    /**
+     * Creates a {@link ScrNetworkGameFactory} instance without attached runtime and without minimum delay.
+     */
+    public ScrNetworkGameFactory() {
+        this.games = new AttachedGames();
+
+        this.runtime           = null;
+        this.wrapper           = SessionInputsWrapper.NONE;
+        this.desyncListener    = null;
+        this.departureListener = null;
+
+        this.minimumDelay = 0;
+    }
+
+    /**
+     * Returns the source of the network game's game and command types: the attached runtime's.
+     *
+     * @return the source, which refuses its game and command types before a runtime is attached
+     */
+    public @NotNull GameSource getGames() {
+        return this.games;
+    }
+
+    /**
+     * @return {@code true} once a runtime is attached, {@code false} before
+     */
+    public synchronized boolean isAttached() {
+        return this.runtime != null;
+    }
+
+    /**
+     * @return the least input delay in ticks this machine chooses
+     */
+    public int getMinimumDelay() {
+        return this.minimumDelay;
+    }
+
+    /**
+     * Sets the least input delay in ticks this machine chooses from the next choice of its delay policy on: the Latency menu's choice. The
+     * session still clamps the delay to the rules' maximum.
+     *
+     * @param minimumDelay the least delay, {@code 0} for none
+     * @throws IllegalArgumentException if the delay is negative
+     */
+    public void setMinimumDelay(int minimumDelay) {
+        if (minimumDelay < 0) {
+            throw Exceptions.newIllegalArgumentException("A minimum delay is not negative: {0}", minimumDelay);
+        }
+
+        this.minimumDelay = minimumDelay;
+    }
+
+
+    /**
+     * Attaches the started runtime of this machine's game: the network game creates its session on the runtime's simulation at its next poll.
+     *
+     * @param runtime           the runtime, started in session mode ({@link ReplayRuntime#setSimulationDriver}) with its command types
+     * @param wrapper           the wrapper of the session's inputs into the runtime's game loops
+     * @param desyncListener    the receiver of detected desyncs, or {@code null} to only count them
+     * @param departureListener the receiver of the transport's departures, or {@code null} to only keep them
+     * @throws IllegalStateException if a runtime is attached already or the runtime has not started
+     */
+    public synchronized void attachGame(@NotNull ReplayRuntime runtime, @NotNull SessionInputsWrapper wrapper,
+                                        @Nullable DesyncListener desyncListener, @Nullable PeerDepartureListener departureListener) {
+        if (this.runtime != null) {
+            throw Exceptions.newIllegalStateException("A runtime is attached already.");
+        }
+
+        if (runtime.getCommandTypes() == null) {
+            throw Exceptions.newIllegalStateException("The runtime has not started.");
+        }
+
+        this.runtime           = runtime;
+        this.wrapper           = wrapper;
+        this.desyncListener    = desyncListener;
+        this.departureListener = departureListener;
+    }
+
+    private synchronized @NotNull ReplayRuntime requireRuntime() {
+        ReplayRuntime attached = this.runtime;
+
+        if (attached == null) {
+            throw Exceptions.newIllegalStateException("No runtime is attached.");
+        }
+
+        return attached;
+    }
+
+    /**
+     * @return the resend time and the native waiting times ({@link #TIMEOUTS})
+     */
+    @Override
+    public @NotNull TransportTimeouts getTimeouts() {
+        return TIMEOUTS;
+    }
+
+    /**
+     * Creates this machine's game of a start.
+     *
+     * @param start the started game
+     * @param games the source of the game of the start's setup
+     * @return the attached runtime's game, or {@code null} before a runtime is attached
+     */
+    @Override
+    public synchronized @Nullable Game createGame(@NotNull NetworkGameStart<A> start, @NotNull GameSource games) {
+        ReplayRuntime attached = this.runtime;
+
+        return attached == null ? null : attached.getSimulation().getGame();
+    }
+
+    /**
+     * Creates the simulation of this machine's game.
+     *
+     * @param game this machine's game ({@link #createGame})
+     * @return the attached runtime's simulation
+     * @throws IllegalArgumentException if the game is not the attached runtime's
+     * @throws IllegalStateException    if no runtime is attached
+     */
+    @Override
+    public @NotNull Simulation createSimulation(@NotNull Game game) {
+        Simulation simulation = this.requireRuntime().getSimulation();
+
+        if (simulation.getGame() != game) {
+            throw Exceptions.newIllegalArgumentException("The game is not the attached runtime''s.");
+        }
+
+        return simulation;
+    }
+
+    /**
+     * @return the attached wrapper of the session's inputs, {@link SessionInputsWrapper#NONE} before a runtime is attached
+     */
+    @Override
+    public synchronized @NotNull SessionInputsWrapper getInputsWrapper() {
+        return this.wrapper;
+    }
+
+    /**
+     * Creates the choice of the local delay and mode.
+     *
+     * @return the created policy: an {@link AdaptiveDelayPolicy} whose delay is at least the minimum delay ({@link #setMinimumDelay})
+     */
+    @Override
+    public @NotNull DelayPolicy createDelayPolicy() {
+        return new MinimumDelayPolicy(new AdaptiveDelayPolicy());
+    }
+
+    /**
+     * @return the attached receiver of detected desyncs, or {@code null}
+     */
+    @Override
+    public synchronized @Nullable DesyncListener getDesyncListener() {
+        return this.desyncListener;
+    }
+
+    /**
+     * @return the attached receiver of the transport's departures, or {@code null}
+     */
+    @Override
+    public synchronized @Nullable PeerDepartureListener getDepartureListener() {
+        return this.departureListener;
+    }
+}

@@ -1,11 +1,13 @@
 package org.fogofwarlabs.sc4j.scr.net.room;
 
 import org.fogofwarlabs.sc4j.engine.content.type.Faction;
+import org.fogofwarlabs.sc4j.engine.game.MapReference;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
 import org.fogofwarlabs.sc4j.engine.net.lobby.RoomMember;
 import org.fogofwarlabs.sc4j.engine.net.lobby.RoomSlot;
 import org.fogofwarlabs.sc4j.engine.net.lobby.RoomState;
 import org.fogofwarlabs.sc4j.engine.net.lobby.SlotState;
+import org.fogofwarlabs.sc4j.engine.session.SessionRules;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaces;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
@@ -195,6 +197,18 @@ public final class ScrRoomTable {
         }
 
         return slots;
+    }
+
+    /**
+     * Creates a new room of the table without members: a slot of every record ({@link #createSlots()}), as many members as slots.
+     *
+     * @param map     the room's map, the table's map
+     * @param options the room's options
+     * @param rules   the rules of the room's session
+     * @return the created {@link RoomState} instance
+     */
+    public @NotNull RoomState createRoom(@NotNull MapReference map, @NotNull ScrLobbyOptions options, @NotNull SessionRules rules) {
+        return RoomState.create(map, this.createSlots(), SLOT_COUNT, options.createOptions(), rules);
     }
 
     /**

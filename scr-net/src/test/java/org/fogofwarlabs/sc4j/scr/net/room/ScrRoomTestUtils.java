@@ -134,8 +134,7 @@ final class ScrRoomTestUtils {
     static @NotNull RoomState createRoom(@NotNull MapReference map, @NotNull ScrRoomTable table) {
         ScrLobbyOptions options = new ScrLobbyOptions(table.getOptions(), ScrLobbyOptions.DEFAULT_SPEED, GAME_NAME, 0);
 
-        return RoomState.create(map, table.createSlots(), ScrRoomTable.SLOT_COUNT, options.createOptions(),
-                                SessionRules.turnBased(new TurnSchedule(TICKS_PER_TURN, LATENCY_TURNS)));
+        return table.createRoom(map, options, SessionRules.turnBased(new TurnSchedule(TICKS_PER_TURN, LATENCY_TURNS)));
     }
 
     /**

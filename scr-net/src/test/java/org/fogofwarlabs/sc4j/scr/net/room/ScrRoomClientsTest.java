@@ -22,14 +22,12 @@ import java.util.List;
 /**
  * Verifies the switch of the network play: without an extension that creates session rules for a network, {@link ScrRoomClients#open} opens
  * the native {@link LanClient} for the local network and for the Beacon.Link network; an extension creates session rules only for the
- * networks it answers.
+ * networks it answers; a network it answers that plays no engine rooms keeps the native client.
  */
 final class ScrRoomClientsTest {
     private static final @NotNull String PLAYER_NAME = "player";
 
     private static void assertOpensNativeClient(@NotNull NetworkProvider provider, @NotNull Path folder) {
-        Assertions.assertNull(ScrNetworkExtensionUtils.createSessionRules(provider));
-
         ScrRoomClient client = ScrRoomClients.open(PLAYER_NAME, provider, new MapFolders(List.of(folder), folder));
 
         try {
@@ -41,7 +39,10 @@ final class ScrRoomClientsTest {
 
     @Test
     void opens_the_native_client_for_the_local_network(@TempDir @NotNull Path folder) {
-        assertOpensNativeClient(new ScrRoomTestProvider(false), folder);
+        NetworkProvider provider = new ScrRoomTestProvider(false);
+
+        Assertions.assertNull(ScrNetworkExtensionUtils.createSessionRules(provider));
+        assertOpensNativeClient(provider, folder);
     }
 
     @Test
@@ -51,7 +52,10 @@ final class ScrRoomClientsTest {
             PeerSocket node = link.openNode(ClientScenario.createNodeConfiguration());
             BeaconLinkClient session = link.openClient(ParticipantIdentity.of(identity), List.of(ClientScenario.listed(node)));
 
-            assertOpensNativeClient(new BeaconLinkProvider(session), folder);
+            NetworkProvider provider = new BeaconLinkProvider(session);
+
+            Assertions.assertNull(ScrNetworkExtensionUtils.createSessionRules(provider));
+            assertOpensNativeClient(provider, folder);
         }
     }
 
@@ -62,5 +66,13 @@ final class ScrRoomClientsTest {
         Assertions.assertNotNull(rules);
         Assertions.assertNotNull(rules.getTurnSchedule());
         Assertions.assertFalse(ScrNetworkExtensionUtils.allowsComputersInHumanSlots());
+    }
+
+    @Test
+    void opens_the_native_client_for_an_answered_network_without_engine_rooms(@TempDir @NotNull Path folder) {
+        NetworkProvider provider = new ScrRoomTestProvider(true);
+
+        Assertions.assertNotNull(ScrNetworkExtensionUtils.createSessionRules(provider));
+        assertOpensNativeClient(provider, folder);
     }
 }

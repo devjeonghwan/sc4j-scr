@@ -209,7 +209,8 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
 
         this.countdown     = new WaitCountdown(WAIT_COUNTDOWN_SECONDS, WAIT_STEP_MILLISECONDS,
                                                WAIT_RESUME_MILLISECONDS, WAIT_RESUME_REDUCTION_SECONDS);
-        this.waitingPeers  = new WaitingPeers(WAIT_DELAY_MILLISECONDS, WAIT_DELAY_MILLISECONDS + WAIT_COUNTDOWN_SECONDS * WAIT_STEP_MILLISECONDS);
+        this.waitingPeers  = new WaitingPeers(new WaitingTimes(WAIT_DELAY_MILLISECONDS, 0L,
+                                                              WAIT_DELAY_MILLISECONDS + WAIT_COUNTDOWN_SECONDS * WAIT_STEP_MILLISECONDS));
         this.waitStatuses  = new int[LobbyTable.RECORDS];
         this.waitPolicy    = new NativeWaitPolicy();
         this.countdownHeld = false;
@@ -306,17 +307,50 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
      * Returns the countdown of the wait: the time until the overdue participants are dropped, or until a person may drop them for a transport
      * that drops only on a person's request.
      *
-     * @return the time in milliseconds, {@code 0} or more, or {@code -1} while no countdown runs (no participant is overdue)
+     * @return the time in milliseconds, {@code 0} or more, or {@link #NO_COUNTDOWN} while no countdown runs (no participant is overdue)
      * @implSpec The whole seconds of the waiting dialog's {@link WaitCountdown} in milliseconds: {@code 0} once a person may drop the overdue
-     *         participants ({@link #dropWaitingPeers()}), {@code -1} while no dialog shows.
+     *         participants ({@link #dropWaitingPeers()}), {@link #NO_COUNTDOWN} while no dialog shows.
      */
     @Override
     public long getCountdownMillis() {
         synchronized (this.lock) {
             int count = this.countdown.getCount();
 
-            return count == WaitCountdown.CLOSED ? -1L : count * MILLISECONDS_PER_SECOND;
+            return count == WaitCountdown.CLOSED ? NO_COUNTDOWN : count * MILLISECONDS_PER_SECOND;
         }
+    }
+
+    /**
+     * Returns the time until a person may drop a participant ({@link #dropWaitingPeers()}).
+     *
+     * @param peer an awaited participant
+     * @return the time in milliseconds, {@code 0} while a person may drop it, or {@link #NO_COUNTDOWN} while it is not overdue or a person may not
+     *         drop it
+     * @implSpec The whole seconds of the waiting dialog's {@link WaitCountdown} in milliseconds for an overdue participant: {@code 0} once the
+     *         countdown expired, {@link #NO_COUNTDOWN} while no dialog shows.
+     */
+    @Override
+    public long getDropRequestCountdownMillis(@NotNull LockstepPeer peer) {
+        synchronized (this.lock) {
+            int count = this.countdown.getCount();
+
+            if (count == WaitCountdown.CLOSED || !this.waitingPeers.getOverduePeers().contains(peer)) {
+                return NO_COUNTDOWN;
+            }
+
+            return count * MILLISECONDS_PER_SECOND;
+        }
+    }
+
+    /**
+     * Returns the time until a participant is dropped by itself.
+     *
+     * @param peer an awaited participant
+     * @return {@link #NO_COUNTDOWN}: the waiting state never drops a participant by itself
+     */
+    @Override
+    public long getDropCountdownMillis(@NotNull LockstepPeer peer) {
+        return NO_COUNTDOWN;
     }
 
     /**
@@ -490,7 +524,7 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
                 // The wait counts from the last receive that took every turn.
                 this.waitingPeers.update(awaited, 0L, waited);
 
-                if (waited >= this.waitingPeers.getOverdueMillis()) {
+                if (waited >= this.waitingPeers.getTimes().getOverdueMillis()) {
                     this.waitForPlayers(batch, now, elapsed, waited);
                 }
             }
@@ -575,7 +609,8 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
      * participant that is not overdue; a transport that drops only all overdue participants at once refuses every single request.
      *
      * @param peer the participant
-     * @return {@code false}: the waiting dialog drops all stalled players at once ({@link #dropWaitingPeers()})
+     * @return {@code false}: the waiting dialog drops all stalled players at once ({@link #dropWaitingPeers()}), also while a person may drop
+     *         them ({@link #canRequestDrop})
      */
     @Override
     public boolean requestDrop(@NotNull LockstepPeer peer) {

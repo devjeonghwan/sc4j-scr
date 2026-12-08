@@ -194,7 +194,7 @@ public final class LanClient implements ScrRoomClient {
      * @param scenario the map
      * @return {@code true} if a {@code TRIG} section has a record that passes the EUD scan, {@code false} otherwise
      */
-    private static boolean hasEudTriggers(@NotNull ChkFile scenario) {
+    public static boolean hasEudTriggers(@NotNull ChkFile scenario) {
         for (ChkSection section : scenario.getSections(ChkFile.TRIGGER_SECTION)) {
             if (ScrTriggerSystem.usesExtendedDeaths(section.getPayload())) {
                 return true;

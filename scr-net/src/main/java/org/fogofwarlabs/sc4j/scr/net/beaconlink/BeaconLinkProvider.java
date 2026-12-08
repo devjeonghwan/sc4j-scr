@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.net.beaconlink;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.beaconlink.api.*;
 import org.fogofwarlabs.sc4j.engine.lockstep.ConnectionState;
@@ -351,6 +352,7 @@ public final class BeaconLinkProvider implements NetworkProvider {
 
 
     private final @NotNull BeaconLinkSession session;
+    private final @Nullable SessionIdentity identity;
     private final @NotNull LinkNetwork network;
 
     /**
@@ -399,13 +401,25 @@ public final class BeaconLinkProvider implements NetworkProvider {
     private ProviderSession.@Nullable JoinState connectionFailure;
 
     /**
-     * Creates a {@link BeaconLinkProvider} instance on a session, which it owns and closes through the network over it.
+     * Creates a {@link BeaconLinkProvider} instance on a session whose identity it does not know, which it owns and closes through the network
+     * over it.
      *
      * @param session the session of the SC:R mod's identity
      */
     public BeaconLinkProvider(@NotNull BeaconLinkSession session) {
-        this.session = session;
-        this.network = new LinkNetwork(session);
+        this(session, null);
+    }
+
+    /**
+     * Creates a {@link BeaconLinkProvider} instance on a session, which it owns and closes through the network over it.
+     *
+     * @param session  the session of the SC:R mod's identity
+     * @param identity the session's identity, which the rooms of an engine lobby on the network check, or {@code null} if it is not known
+     */
+    public BeaconLinkProvider(@NotNull BeaconLinkSession session, @Nullable SessionIdentity identity) {
+        this.session  = session;
+        this.identity = identity;
+        this.network  = new LinkNetwork(session);
 
         this.roomDirectory = new LinkRoomDirectory(this.network);
         this.roomList      = null;
@@ -443,6 +457,13 @@ public final class BeaconLinkProvider implements NetworkProvider {
      */
     public @NotNull BeaconLinkSession getSession() {
         return this.session;
+    }
+
+    /**
+     * @return the session's identity, which the rooms of an engine lobby on the network check, or {@code null} if the provider does not know it
+     */
+    public @Nullable SessionIdentity getSessionIdentity() {
+        return this.identity;
     }
 
     /**
@@ -564,6 +585,13 @@ public final class BeaconLinkProvider implements NetworkProvider {
     @Override
     public synchronized void setPassword(@NotNull String password) {
         this.password = password;
+    }
+
+    /**
+     * @return the password of the games this network hosts and of the game it joins next ({@link #setPassword}), empty for none
+     */
+    public synchronized @NotNull String getPassword() {
+        return this.password;
     }
 
 

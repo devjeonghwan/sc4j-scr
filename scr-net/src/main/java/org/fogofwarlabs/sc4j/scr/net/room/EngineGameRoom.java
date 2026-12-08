@@ -41,7 +41,8 @@ import java.util.function.IntSupplier;
  * observers into {@link RoomChange#observe()}, race and color requests into {@link RoomChange#faction} and {@link RoomChange#color}, and the
  * host's slot state changes and swaps into {@link RoomChange#slotState} and {@link RoomChange#swapSlots}.
  * <p>
- * The host's update places each joined member by the native placement and kicks a member that finds no slot, returns a departed member's
+ * The room's owner polls the lobby ({@link GameLobby#poll()}); the room's update ({@link #update()}) takes what the poll brought. The host's
+ * update places each joined member by the native placement and kicks a member that finds no slot, returns a departed member's
  * slot to the state the map gives it, and requests the follow-ups of the rules. A guest reads the room's lobby table from the map once it has
  * it. Member changes become join and leave notices, and new chat lines the room's chat; a kick, a refused join, a lost host and an
  * unreachable peer become the lobby error, the host's leave and the timeout.
@@ -579,16 +580,11 @@ public final class EngineGameRoom implements ScrGameRoom {
 
 
     /**
-     * Updates the room: polls the lobby, then on the host places the joined members, releases the departed members' slots and requests the
-     * rules' follow-ups; a guest reads the lobby table once the map is here. Takes the member notices, the chat lines and the lobby's failure.
+     * Updates the room after its owner polled the lobby: on the host places the joined members, releases the departed members' slots and
+     * requests the rules' follow-ups; a guest reads the lobby table once the map is here. Takes the member notices, the chat lines and the
+     * lobby's failure.
      */
     public void update() {
-        try {
-            this.lobby.poll();
-        } catch (IOException exception) {
-            LOGGER.warning("ENGINE ROOM: the lobby cannot be polled: {0}", exception.getMessage());
-        }
-
         this.updateRoom();
         this.readChat();
         this.readFailure();
