@@ -56,6 +56,7 @@ import org.fogofwarlabs.sc4j.scr.net.room.GameInformation;
 import org.fogofwarlabs.sc4j.scr.net.room.ListedGame;
 import org.fogofwarlabs.sc4j.scr.net.room.RoomGameOptions;
 import org.fogofwarlabs.sc4j.scr.net.room.ScrGameStartSource;
+import org.fogofwarlabs.sc4j.scr.net.room.ScrNetworkGameFactory;
 import org.fogofwarlabs.sc4j.scr.net.room.ScrRoomClient;
 import org.fogofwarlabs.sc4j.scr.net.room.ScrRoomResolution;
 import org.jetbrains.annotations.NotNull;
@@ -744,8 +745,8 @@ final class ScrSessionGameTest {
         LanNetwork network = new LanNetwork(link, endpoint.getLocalAddress());
         EngineRoomClient<InetSocketAddress> client = new EngineRoomClient<>(name, new TestProvider(),
                                                                             new TestRoomNetwork(new AuthenticatedNetwork(network)),
-                                                                            IDENTITY, RULES, new MapFolders(List.of(maps), maps),
-                                                                            () -> this.millis, () -> SEED);
+                                                                            IDENTITY, RULES, ScrNetworkGameFactory.WAITING_TIMES,
+                                                                            new MapFolders(List.of(maps), maps), () -> this.millis, () -> SEED);
         Machine machine = new Machine(name, network, client);
 
         this.machines.add(machine);

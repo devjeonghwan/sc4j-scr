@@ -1013,6 +1013,30 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     }
 
     /**
+     * Tells whether the waiting-for-players dialog's Drop Players may drop a player: whether a person may drop an overdue participant of the
+     * waiting state of the transport or the session ({@link WaitingState#canRequestDrop}). The native waiting dialog's transport allows it
+     * exactly when its countdown reaches {@code 0}; a waiting state with times per participant may allow it while the countdown still runs.
+     *
+     * @return {@code true} if a person may drop an overdue participant, {@code false} otherwise or if the local participant left the network
+     *         session
+     */
+    public boolean canDropWaitingPlayers() {
+        WaitingState waiting = this.localDeparture != null ? null : this.findWaitingState();
+
+        if (waiting == null) {
+            return false;
+        }
+
+        for (LockstepPeer peer : waiting.getOverduePeers()) {
+            if (waiting.canRequestDrop(peer)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * Lists the names of the players the waiting-for-players dialog shows ({@link #getWaitingPlayers}); the shuffle reseeds and advances the
      * game's C runtime generator while the dialog is shown.
      *

@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.net.room;
 
 import org.fogofwarlabs.sc4j.base.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.engine.lockstep.WaitingTimes;
 import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
 import org.fogofwarlabs.sc4j.engine.session.SessionRules;
 import org.fogofwarlabs.sc4j.scr.net.beaconlink.BeaconLinkProvider;
@@ -28,8 +29,9 @@ public final class ScrRoomClients {
      * @param network    the network
      * @param mapFolders the map folders a joiner searches for the game's map and downloads a missing map into
      * @return the created {@link ScrRoomClient} instance: an {@link EngineRoomClient} when an extension gives session rules for the network
-     *         ({@link ScrNetworkExtensionUtils#createSessionRules}) and the network is a Beacon.Link network of a known session identity, else a
-     *         {@link LanClient}
+     *         ({@link ScrNetworkExtensionUtils#createSessionRules}) and the network is a Beacon.Link network of a known session identity, with the
+     *         waiting times an extension gives ({@link ScrNetworkExtensionUtils#createWaitingTimes}) or else the native ones
+     *         ({@link ScrNetworkGameFactory#WAITING_TIMES}), else a {@link LanClient}
      */
     public static @NotNull ScrRoomClient open(@NotNull String playerName, @NotNull NetworkProvider network, @NotNull MapFolders mapFolders) {
         SessionRules rules = ScrNetworkExtensionUtils.createSessionRules(network);
@@ -42,7 +44,10 @@ public final class ScrRoomClients {
             SessionIdentity identity = provider.getSessionIdentity();
 
             if (identity != null) {
-                return EngineRoomClient.open(playerName, provider, identity, rules, mapFolders);
+                WaitingTimes times = ScrNetworkExtensionUtils.createWaitingTimes(network);
+
+                return EngineRoomClient.open(playerName, provider, identity, rules, times == null ? ScrNetworkGameFactory.WAITING_TIMES : times,
+                                             mapFolders);
             }
         }
 

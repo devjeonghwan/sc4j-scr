@@ -581,6 +581,36 @@ final class LiveGameTest {
     }
 
     @Test
+    void drop_players_follows_the_waiting_state_rather_than_the_countdown() throws IOException {
+        LiveGame counting = new LiveGame(createRepeatedJoinSetup(), SEED, HOST_PLAYER);
+        LiveGame expired = new LiveGame(createRepeatedJoinSetup(), SEED, HOST_PLAYER);
+
+        counting.attachNetwork(createWaitingTransport(List.of(JOINER_PLAYER), WAIT_COUNTDOWN), TURNS_IN_TRANSIT, false);
+        expired.attachNetwork(createWaitingTransport(List.of(JOINER_PLAYER), 0), TURNS_IN_TRANSIT, false);
+
+        Assertions.assertFalse(counting.canDropWaitingPlayers(), "the native countdown still runs");
+        Assertions.assertTrue(expired.canDropWaitingPlayers(), "the native countdown reached 0");
+
+        // A disconnected participant of the engine standard may be dropped at once, while the countdown runs to its automatic drop.
+        LiveGame disconnected = new LiveGame(createRepeatedJoinSetup(), SEED, HOST_PLAYER);
+        WaitingPeers standard = new WaitingPeers(WaitingTimes.STANDARD, peer -> ConnectionState.DISCONNECTED);
+
+        standard.update(List.of(NetworkPeerUtils.getPeer(JOINER_PLAYER)), 0L, WaitingTimes.STANDARD_OVERDUE_MILLIS);
+        disconnected.attachNetwork(new AwaitingTransport(standard), TURNS_IN_TRANSIT, false);
+
+        Assertions.assertTrue(disconnected.canDropWaitingPlayers());
+        Assertions.assertEquals(Math.ceilDiv(WaitingTimes.STANDARD_DISCONNECTED_DROP_MILLIS - WaitingTimes.STANDARD_OVERDUE_MILLIS,
+                                             MILLISECONDS_PER_SECOND),
+                                disconnected.getWaitCountdown());
+
+        LiveGame idle = new LiveGame(createRepeatedJoinSetup(), SEED, HOST_PLAYER);
+
+        idle.attachNetwork(createWaitingTransport(List.of(JOINER_PLAYER), NO_WAIT_COUNTDOWN), TURNS_IN_TRANSIT, false);
+
+        Assertions.assertFalse(idle.canDropWaitingPlayers(), "no player is overdue");
+    }
+
+    @Test
     void waiting_list_names_a_player_who_joined_again_once() throws IOException {
         LiveGame game = new LiveGame(createRepeatedJoinSetup(), SEED, HOST_PLAYER);
 

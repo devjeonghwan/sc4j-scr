@@ -618,12 +618,17 @@ final class LanTurnTransportTest {
         Assertions.assertEquals(List.of(joinerPeer), waiting.getOverduePeers());
         Assertions.assertEquals(WAIT_COUNTDOWN_MILLISECONDS, waiting.getCountdownMillis());
         Assertions.assertEquals(WAIT_COUNTDOWN_SECONDS, getCountdownSeconds(transport));
+        Assertions.assertFalse(waiting.canRequestDrop(joinerPeer), "no drop while the countdown runs");
 
         for (int second = WAIT_COUNTDOWN_SECONDS - 1; second >= 0; second--) {
             this.now += COUNTDOWN_STEP_MILLISECONDS;
 
             Assertions.assertNull(transport.receiveTurns());
+            Assertions.assertEquals(getCountdownSeconds(transport) == 0, waiting.canRequestDrop(joinerPeer),
+                                    "a person may drop exactly once the countdown reaches 0");
         }
+
+        Assertions.assertTrue(waiting.canRequestDrop(joinerPeer));
 
         // The waiting state never drops by itself nor one peer on request: only the dialog's button does, and the departure comes with the
         // receive without the peer.

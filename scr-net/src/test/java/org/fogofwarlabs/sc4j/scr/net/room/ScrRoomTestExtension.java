@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.net.room;
 
 import org.fogofwarlabs.sc4j.base.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.engine.lockstep.TurnSchedule;
+import org.fogofwarlabs.sc4j.engine.lockstep.WaitingTimes;
 import org.fogofwarlabs.sc4j.engine.session.SessionRules;
 import org.fogofwarlabs.sc4j.scr.net.beaconlink.BeaconLinkProvider;
 import org.fogofwarlabs.sc4j.scr.net.extension.ScrNetworkExtension;
@@ -11,22 +12,38 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Extends the network play of the scr-net tests: the games of a test network of engine sessions ({@link ScrRoomTestProvider}) and of a
- * Beacon.Link network of the engine room tests' mod ({@value #ENGINE_MOD_ID}) run on turn-based engine sessions; every other network keeps
- * the native lobby and session.
+ * Beacon.Link network of the engine room tests' mods ({@value #ENGINE_MOD_ID}, {@value #TIMED_MOD_ID}) run on turn-based engine sessions;
+ * every other network keeps the native lobby and session. The games of a test network of engine sessions and of a Beacon.Link network of
+ * {@value #TIMED_MOD_ID} wait by {@link #WAITING_TIMES}; every other network keeps the native waiting dialog's times.
  */
 public final class ScrRoomTestExtension implements ScrNetworkExtension {
     /**
      * The mod id of the session identity of a Beacon.Link network whose games run on engine sessions.
      */
     public static final @NotNull String ENGINE_MOD_ID = "scr-room-engine";
+    /**
+     * The mod id of the session identity of a Beacon.Link network whose games run on engine sessions and wait by {@link #WAITING_TIMES}.
+     */
+    public static final @NotNull String TIMED_MOD_ID = "scr-room-engine-timed";
+    /**
+     * The waiting times of the games of a test network of engine sessions and of a Beacon.Link network of {@value #TIMED_MOD_ID}.
+     */
+    public static final @NotNull WaitingTimes WAITING_TIMES = WaitingTimes.STANDARD;
 
     /**
-     * Checks for a Beacon.Link network whose session identity is of {@value #ENGINE_MOD_ID}.
+     * Checks for a Beacon.Link network whose session identity is of a mod id.
      */
-    private static boolean isEngineLink(@NotNull NetworkProvider provider) {
+    private static boolean isLinkOf(@NotNull NetworkProvider provider, @NotNull String modId) {
         SessionIdentity identity = provider instanceof BeaconLinkProvider link ? link.getSessionIdentity() : null;
 
-        return identity != null && ENGINE_MOD_ID.equals(identity.getModId());
+        return identity != null && modId.equals(identity.getModId());
+    }
+
+    /**
+     * Checks for a test network of engine sessions.
+     */
+    private static boolean isEngineTestNetwork(@NotNull NetworkProvider provider) {
+        return provider instanceof ScrRoomTestProvider testProvider && testProvider.hasEngineSessions();
     }
 
 
@@ -40,15 +57,27 @@ public final class ScrRoomTestExtension implements ScrNetworkExtension {
      * Creates the rules of the engine session the games of a network run on.
      *
      * @param provider the network the client lists, hosts and joins its games on
-     * @return turn-based rules for a test network of engine sessions and a Beacon.Link network of {@value #ENGINE_MOD_ID}, else {@code null}:
-     *         the network keeps the native lobby and session
+     * @return turn-based rules for a test network of engine sessions and a Beacon.Link network of {@value #ENGINE_MOD_ID} or
+     *         {@value #TIMED_MOD_ID}, else {@code null}: the network keeps the native lobby and session
      */
     @Override
     public @Nullable SessionRules createSessionRules(@NotNull NetworkProvider provider) {
-        if (provider instanceof ScrRoomTestProvider testProvider && testProvider.hasEngineSessions() || isEngineLink(provider)) {
+        if (isEngineTestNetwork(provider) || isLinkOf(provider, ENGINE_MOD_ID) || isLinkOf(provider, TIMED_MOD_ID)) {
             return SessionRules.turnBased(new TurnSchedule(ScrRoomTestUtils.TICKS_PER_TURN, ScrRoomTestUtils.LATENCY_TURNS));
         }
 
         return null;
+    }
+
+    /**
+     * Creates the waiting times of the engine games of a network.
+     *
+     * @param provider the network the client lists, hosts and joins its games on
+     * @return {@link #WAITING_TIMES} for a test network of engine sessions and a Beacon.Link network of {@value #TIMED_MOD_ID}, else
+     *         {@code null}: the games keep the native waiting dialog's times
+     */
+    @Override
+    public @Nullable WaitingTimes createWaitingTimes(@NotNull NetworkProvider provider) {
+        return isEngineTestNetwork(provider) || isLinkOf(provider, TIMED_MOD_ID) ? WAITING_TIMES : null;
     }
 }

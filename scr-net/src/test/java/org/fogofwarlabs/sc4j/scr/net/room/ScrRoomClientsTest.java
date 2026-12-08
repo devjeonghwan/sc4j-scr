@@ -69,6 +69,12 @@ final class ScrRoomClientsTest {
     }
 
     @Test
+    void creates_waiting_times_for_the_networks_an_extension_answers() {
+        Assertions.assertSame(ScrRoomTestExtension.WAITING_TIMES, ScrNetworkExtensionUtils.createWaitingTimes(new ScrRoomTestProvider(true)));
+        Assertions.assertNull(ScrNetworkExtensionUtils.createWaitingTimes(new ScrRoomTestProvider(false)));
+    }
+
+    @Test
     void opens_the_native_client_for_an_answered_network_without_engine_rooms(@TempDir @NotNull Path folder) {
         NetworkProvider provider = new ScrRoomTestProvider(true);
 

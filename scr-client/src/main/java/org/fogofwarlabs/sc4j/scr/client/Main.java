@@ -8866,7 +8866,7 @@ public final class Main {
                                                                           this.requireSession().getView().getPlugins(),
                                                                           GameLocaleUtils.toLocale(this.requireSession().getLocale()));
 
-            wait.update(this.requireSession().getNetworkWaitCountdown(), waitingLines,
+            wait.update(this.requireSession().getNetworkWaitCountdown(), this.requireSession().canDropNetworkWaitingPlayers(), waitingLines,
                         this.requireSession().getPresentation().getInterfaceLink().getLocalInterface(),
                         (int) this.getSceneTime());
 

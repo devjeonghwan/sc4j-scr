@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.net.extension;
 
+import org.fogofwarlabs.sc4j.engine.lockstep.WaitingTimes;
 import org.fogofwarlabs.sc4j.engine.session.SessionRules;
 import org.fogofwarlabs.sc4j.scr.net.lan.LanClient;
 import org.fogofwarlabs.sc4j.scr.net.lan.LanLobby;
@@ -34,6 +35,25 @@ public final class ScrNetworkExtensionUtils {
 
             if (rules != null) {
                 return rules;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Creates the waiting times of the engine games of a network: the first times an extension creates
+     * ({@link ScrNetworkExtension#createWaitingTimes}).
+     *
+     * @param provider the network the client lists, hosts and joins its games on
+     * @return the created waiting times, or {@code null} when no extension creates them: the games keep the native waiting dialog's times
+     */
+    public static @Nullable WaitingTimes createWaitingTimes(@NotNull NetworkProvider provider) {
+        for (ScrNetworkExtension extension : EXTENSIONS) {
+            WaitingTimes times = extension.createWaitingTimes(provider);
+
+            if (times != null) {
+                return times;
             }
         }
 

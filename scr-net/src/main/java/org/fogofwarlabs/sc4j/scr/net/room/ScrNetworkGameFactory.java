@@ -29,10 +29,10 @@ import org.jetbrains.annotations.Nullable;
  * ({@link ReplayRuntime}): the network game takes it once the runtime is attached ({@link #attachGame}), so that the transport, the messages
  * and the start stages run while the runtime loads. The session runs the runtime's simulation with the attached inputs wrapper and listeners.
  * <p>
- * The transport waits as the native waiting dialog: a participant is overdue after {@value #OVERDUE_MILLIS} ms, a person may drop it
- * {@value #DROP_COUNTDOWN_MILLIS} ms later, and it is never dropped by itself, in every connection state. The delay policy is the engine's
- * {@link AdaptiveDelayPolicy} with a local minimum delay ({@link #setMinimumDelay}). The transport, the session, the recorder and the wait
- * policy keep the engine defaults.
+ * The transport waits by the given waiting times; the native waiting dialog's ({@link #WAITING_TIMES}) make a participant overdue after
+ * {@value #OVERDUE_MILLIS} ms, let a person drop it {@value #DROP_COUNTDOWN_MILLIS} ms later and never drop it by itself, in every
+ * connection state. The delay policy is the engine's {@link AdaptiveDelayPolicy} with a local minimum delay ({@link #setMinimumDelay}). The
+ * transport, the session, the recorder and the wait policy keep the engine defaults.
  * <p>
  * The owner of the network game attaches the runtime; the network game asks for the game on its own thread, so the attached parts are kept
  * under this factory's monitor.
@@ -49,15 +49,11 @@ public final class ScrNetworkGameFactory<A> implements NetworkGameFactory<A> {
      */
     public static final long DROP_COUNTDOWN_MILLIS = 45000L;
     /**
-     * The waiting times of the transport: overdue after {@value #OVERDUE_MILLIS} ms, dropped on a person's request after the countdown, never
-     * by itself.
+     * The waiting times of the native waiting dialog: overdue after {@value #OVERDUE_MILLIS} ms, dropped on a person's request after the
+     * countdown, never by itself.
      */
     public static final @NotNull WaitingTimes WAITING_TIMES = new WaitingTimes(OVERDUE_MILLIS, OVERDUE_MILLIS + DROP_COUNTDOWN_MILLIS,
                                                                                WaitingTimes.NEVER);
-    /**
-     * The timeouts of the transport: the engine's resend time and {@link #WAITING_TIMES}.
-     */
-    public static final @NotNull TransportTimeouts TIMEOUTS = new TransportTimeouts(TransportTimeouts.DEFAULT_RESEND_MILLIS, WAITING_TIMES);
 
     /**
      * Holds the engine's delay policy under a local minimum delay.
@@ -108,6 +104,7 @@ public final class ScrNetworkGameFactory<A> implements NetworkGameFactory<A> {
     }
 
 
+    private final @NotNull TransportTimeouts timeouts;
     private final @NotNull GameSource games;
 
     private @Nullable ReplayRuntime runtime;
@@ -119,9 +116,12 @@ public final class ScrNetworkGameFactory<A> implements NetworkGameFactory<A> {
 
     /**
      * Creates a {@link ScrNetworkGameFactory} instance without attached runtime and without minimum delay.
+     *
+     * @param waitingTimes the waiting times of the transport, {@link #WAITING_TIMES} for the native waiting dialog's
      */
-    public ScrNetworkGameFactory() {
-        this.games = new AttachedGames();
+    public ScrNetworkGameFactory(@NotNull WaitingTimes waitingTimes) {
+        this.timeouts = new TransportTimeouts(TransportTimeouts.DEFAULT_RESEND_MILLIS, waitingTimes);
+        this.games    = new AttachedGames();
 
         this.runtime           = null;
         this.wrapper           = SessionInputsWrapper.NONE;
@@ -206,11 +206,11 @@ public final class ScrNetworkGameFactory<A> implements NetworkGameFactory<A> {
     }
 
     /**
-     * @return the resend time and the native waiting times ({@link #TIMEOUTS})
+     * @return the engine's resend time and the waiting times this factory was created with
      */
     @Override
     public @NotNull TransportTimeouts getTimeouts() {
-        return TIMEOUTS;
+        return this.timeouts;
     }
 
     /**

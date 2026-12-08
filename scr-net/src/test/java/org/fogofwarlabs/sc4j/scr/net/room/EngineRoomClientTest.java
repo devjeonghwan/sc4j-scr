@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.beaconlink.client.BeaconLinkClient;
 import org.fogofwarlabs.sc4j.beaconlink.peer.PeerSocket;
 import org.fogofwarlabs.sc4j.beaconlink.test.client.ClientScenario;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
+import org.fogofwarlabs.sc4j.engine.lockstep.WaitingTimes;
 import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
 import org.fogofwarlabs.sc4j.engine.net.game.NetworkGame;
 import org.fogofwarlabs.sc4j.engine.net.lobby.LobbyHost;
@@ -33,14 +34,18 @@ import java.util.function.BooleanSupplier;
 
 /**
  * Verifies the SC:R room client on the engine lobby over Beacon.Link: with an extension that gives session rules for the network,
- * {@link ScrRoomClients#open} opens an {@link EngineRoomClient}; a guest lists the hosted room by its map title, cut to fit the listing, joins
- * it and receives its map; the host's start reaches both network games as the resolved start with the native player ids; the ready room ends
- * once both pressed Start, and releases a player whose connection is lost.
+ * {@link ScrRoomClients#open} opens an {@link EngineRoomClient}; a guest lists the hosted room by its name and map title, each cut to fit the
+ * listing, joins it and receives its map; the host's start reaches both network games as the resolved start with the native player ids; the
+ * ready room ends once both pressed Start, and releases a player whose connection is lost. The games wait as the native waiting dialog
+ * unless the extension gives waiting times for the network.
  */
 final class EngineRoomClientTest {
     private static final @NotNull String HOST_NAME = "host";
     private static final @NotNull String GUEST_NAME = "guest";
-    private static final @NotNull String ROOM_NAME = "engine room";
+    /**
+     * The room name: longer than a Beacon.Link room listing takes, with characters of more than one UTF-8 byte.
+     */
+    private static final @NotNull String ROOM_NAME = "엔진 방 - The Long Room Name Of The Engine Room Test";
     private static final @NotNull String MAP_FILE_NAME = "melee.chk";
     /**
      * The map title: longer than a Beacon.Link room listing takes, with characters of more than one UTF-8 byte.
@@ -105,12 +110,12 @@ final class EngineRoomClientTest {
     }
 
     /**
-     * Opens a Beacon.Link session of the engine room tests' identity on 127.0.0.1, waits until it registers at the node and opens a room
-     * client on it.
+     * Opens a Beacon.Link session of an engine room tests' mod on 127.0.0.1, waits until it registers at the node and opens a room client on
+     * it.
      */
     private static @NotNull EngineRoomClient<?> openClient(@NotNull ClientScenario link, @NotNull PeerSocket node, @NotNull Path folder,
-                                                           @NotNull String name) throws IOException {
-        SessionIdentity identity = ClientScenario.createIdentity(ClientScenario.ENGINE_VERSION, ScrRoomTestExtension.ENGINE_MOD_ID, "1.0.0");
+                                                           @NotNull String name, @NotNull String modId) throws IOException {
+        SessionIdentity identity = ClientScenario.createIdentity(ClientScenario.ENGINE_VERSION, modId, "1.0.0");
         BeaconLinkClient session = link.openClient(ParticipantIdentity.of(identity), List.of(ClientScenario.listed(node)));
         Path maps = Files.createDirectories(folder.resolve(name));
 
@@ -122,21 +127,44 @@ final class EngineRoomClientTest {
     }
 
     /**
-     * Hosts a room on a melee map and lets a guest join it and receive the map, then starts the room's game.
+     * Hosts a room on a melee map.
      */
-    private static void startRoom(@NotNull Driver driver, @NotNull EngineRoomClient<?> host, @NotNull EngineRoomClient<?> guest,
-                                  @NotNull Path folder) throws IOException, InterruptedException {
+    private static void hostRoom(@NotNull EngineRoomClient<?> host, @NotNull Path folder) throws IOException {
         byte[] scenario = ScrRoomTestUtils.createScenarioData(ScrRoomTestUtils.MELEE_OWNERS, ScrRoomTestUtils.MELEE_RACES,
                                                               ScrRoomTestUtils.MELEE_FORCES);
         Path mapFile = Files.write(folder.resolve(HOST_NAME).resolve(MAP_FILE_NAME), scenario);
 
         host.host(ROOM_NAME, ScrRoomClient.HostedMap.read(mapFile, ChkFile.parseTolerant(scenario), MAP_TITLE), RoomGameOptions.MELEE,
                   GameSpeed.FASTEST);
+    }
+
+    /**
+     * Asserts the waiting times of a client's network game.
+     */
+    private static void assertWaitingTimes(@NotNull WaitingTimes expected, @NotNull EngineRoomClient<?> client) {
+        ScrNetworkGameFactory<?> factory = client.getGameFactory();
+
+        Assertions.assertNotNull(factory);
+        Assertions.assertSame(expected, factory.getTimeouts().getWaitingTimes());
+    }
+
+    /**
+     * Hosts a room on a melee map and lets a guest join it and receive the map, then starts the room's game.
+     */
+    private static void startRoom(@NotNull Driver driver, @NotNull EngineRoomClient<?> host, @NotNull EngineRoomClient<?> guest,
+                                  @NotNull Path folder) throws IOException, InterruptedException {
+        hostRoom(host, folder);
+
+        GameInformation hosted = host.getGameInformation();
+
+        Assertions.assertNotNull(hosted);
+        Assertions.assertEquals(ScrRoomRules.limitListedName(ROOM_NAME), hosted.getName());
+        assertWaitingTimes(ScrNetworkGameFactory.WAITING_TIMES, host);
         driver.runUntil(() -> !guest.getGames().isEmpty(), "the guest lists the room");
 
         ListedGame listed = guest.getGames().getFirst();
 
-        Assertions.assertEquals(ROOM_NAME, listed.getInformation().getName());
+        Assertions.assertEquals(ScrRoomRules.limitListedName(ROOM_NAME), listed.getInformation().getName());
         Assertions.assertEquals(ScrRoomRules.limitListedName(MAP_TITLE), listed.getInformation().getMapName());
         Assertions.assertEquals(GameSpeed.FASTEST, listed.getInformation().getGameSpeed());
 
@@ -149,6 +177,7 @@ final class EngineRoomClientTest {
 
         Assertions.assertNotNull(guest.getMapPath());
         Assertions.assertEquals(GameSpeed.FASTEST, guest.getSpeed());
+        assertWaitingTimes(ScrNetworkGameFactory.WAITING_TIMES, guest);
 
         EngineGameRoom hostRoom = host.getRoom();
 
@@ -198,8 +227,8 @@ final class EngineRoomClientTest {
         try (ClientScenario link = new ClientScenario()) {
             PeerSocket node = link.openNode(ClientScenario.createNodeConfiguration());
             Driver driver = new Driver(link);
-            EngineRoomClient<?> host = openClient(link, node, folder, HOST_NAME);
-            EngineRoomClient<?> guest = openClient(link, node, folder, GUEST_NAME);
+            EngineRoomClient<?> host = openClient(link, node, folder, HOST_NAME, ScrRoomTestExtension.ENGINE_MOD_ID);
+            EngineRoomClient<?> guest = openClient(link, node, folder, GUEST_NAME, ScrRoomTestExtension.ENGINE_MOD_ID);
 
             driver.clients.addAll(List.of(host, guest));
 
@@ -246,8 +275,8 @@ final class EngineRoomClientTest {
         try (ClientScenario link = new ClientScenario()) {
             PeerSocket node = link.openNode(ClientScenario.createNodeConfiguration());
             Driver driver = new Driver(link);
-            EngineRoomClient<?> host = openClient(link, node, folder, HOST_NAME);
-            EngineRoomClient<?> guest = openClient(link, node, folder, GUEST_NAME);
+            EngineRoomClient<?> host = openClient(link, node, folder, HOST_NAME, ScrRoomTestExtension.ENGINE_MOD_ID);
+            EngineRoomClient<?> guest = openClient(link, node, folder, GUEST_NAME, ScrRoomTestExtension.ENGINE_MOD_ID);
 
             driver.clients.addAll(List.of(host, guest));
 
@@ -263,6 +292,21 @@ final class EngineRoomClientTest {
                 driver.runUntil(host::updateBriefing, "the host passes the ready room without the lost guest");
             } finally {
                 guest.close();
+                host.close();
+            }
+        }
+    }
+
+    @Test
+    void the_games_wait_by_the_waiting_times_the_extension_gives(@TempDir @NotNull Path folder) throws Exception {
+        try (ClientScenario link = new ClientScenario()) {
+            PeerSocket node = link.openNode(ClientScenario.createNodeConfiguration());
+            EngineRoomClient<?> host = openClient(link, node, folder, HOST_NAME, ScrRoomTestExtension.TIMED_MOD_ID);
+
+            try {
+                hostRoom(host, folder);
+                assertWaitingTimes(ScrRoomTestExtension.WAITING_TIMES, host);
+            } finally {
                 host.close();
             }
         }

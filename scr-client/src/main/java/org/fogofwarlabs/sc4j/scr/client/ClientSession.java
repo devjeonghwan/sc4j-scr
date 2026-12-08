@@ -2558,6 +2558,14 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
+     * @return {@code true} if the waiting-for-players dialog's Drop Players may drop a player ({@link LiveGame#canDropWaitingPlayers}),
+     *         {@code false} otherwise
+     */
+    public boolean canDropNetworkWaitingPlayers() {
+        return this.liveGame != null && this.liveGame.canDropWaitingPlayers();
+    }
+
+    /**
      * Lists the players the waiting-for-players dialog shows; the shuffle reseeds and advances the game's C runtime generator.
      *
      * @return the players whose turns are overdue, with their connection states ({@link LiveGame#getWaitingPlayers})

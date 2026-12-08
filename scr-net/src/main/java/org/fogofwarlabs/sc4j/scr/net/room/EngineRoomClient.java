@@ -7,6 +7,7 @@ import org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant;
 import org.fogofwarlabs.sc4j.beaconlink.api.LinkRoomDirectory;
 import org.fogofwarlabs.sc4j.engine.lockstep.DepartureReason;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
+import org.fogofwarlabs.sc4j.engine.lockstep.WaitingTimes;
 import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
 import org.fogofwarlabs.sc4j.engine.net.game.NetworkGame;
 import org.fogofwarlabs.sc4j.engine.net.game.PeerMessages;
@@ -179,19 +180,20 @@ public final class EngineRoomClient<A> implements ScrRoomClient {
     /**
      * Creates an {@link EngineRoomClient} instance on a Beacon.Link network, which it owns and closes.
      *
-     * @param playerName the player's name
-     * @param provider   the network
-     * @param identity   the session identity of the run, which every member of a room shares
-     * @param rules      the rules of the rooms' sessions
-     * @param mapFolders the map folders the rooms' maps come from and a missing map is downloaded into
+     * @param playerName   the player's name
+     * @param provider     the network
+     * @param identity     the session identity of the run, which every member of a room shares
+     * @param rules        the rules of the rooms' sessions
+     * @param waitingTimes the waiting times of the rooms' games
+     * @param mapFolders   the map folders the rooms' maps come from and a missing map is downloaded into
      * @return the created {@link EngineRoomClient} instance
      */
     public static @NotNull EngineRoomClient<LinkParticipant> open(@NotNull String playerName, @NotNull BeaconLinkProvider provider,
                                                                   @NotNull SessionIdentity identity, @NotNull SessionRules rules,
-                                                                  @NotNull MapFolders mapFolders) {
+                                                                  @NotNull WaitingTimes waitingTimes, @NotNull MapFolders mapFolders) {
         SecureRandom random = new SecureRandom();
 
-        return new EngineRoomClient<>(playerName, provider, new LinkRoomNetwork(provider), identity, rules, mapFolders,
+        return new EngineRoomClient<>(playerName, provider, new LinkRoomNetwork(provider), identity, rules, waitingTimes, mapFolders,
                                       () -> System.nanoTime() / NANOSECONDS_PER_MILLISECOND, random::nextInt);
     }
 
@@ -216,6 +218,7 @@ public final class EngineRoomClient<A> implements ScrRoomClient {
     private final @NotNull RoomNetwork<A> roomNetwork;
     private final @NotNull SessionIdentity identity;
     private final @NotNull SessionRules rules;
+    private final @NotNull WaitingTimes waitingTimes;
 
     private final @NotNull ScrLobbyMaps maps;
     private final @NotNull NetworkClock clock;
@@ -244,23 +247,25 @@ public final class EngineRoomClient<A> implements ScrRoomClient {
     /**
      * Creates an {@link EngineRoomClient} instance for a player on a network, which it owns and closes.
      *
-     * @param playerName  the player's name
-     * @param provider    the network, which lists the games
-     * @param roomNetwork the rooms of the network
-     * @param identity    the session identity of the run, which every member of a room shares
-     * @param rules       the rules of the rooms' sessions
-     * @param mapFolders  the map folders the rooms' maps come from and a missing map is downloaded into
-     * @param clock       the clock of the lobbies and games
-     * @param seedSource  the source of a hosted game's seed
+     * @param playerName   the player's name
+     * @param provider     the network, which lists the games
+     * @param roomNetwork  the rooms of the network
+     * @param identity     the session identity of the run, which every member of a room shares
+     * @param rules        the rules of the rooms' sessions
+     * @param waitingTimes the waiting times of the rooms' games ({@link ScrNetworkGameFactory#getTimeouts()})
+     * @param mapFolders   the map folders the rooms' maps come from and a missing map is downloaded into
+     * @param clock        the clock of the lobbies and games
+     * @param seedSource   the source of a hosted game's seed
      */
     public EngineRoomClient(@NotNull String playerName, @NotNull NetworkProvider provider, @NotNull RoomNetwork<A> roomNetwork,
-                            @NotNull SessionIdentity identity, @NotNull SessionRules rules, @NotNull MapFolders mapFolders,
-                            @NotNull NetworkClock clock, @NotNull IntSupplier seedSource) {
-        this.playerName  = playerName;
-        this.provider    = provider;
-        this.roomNetwork = roomNetwork;
-        this.identity    = identity;
-        this.rules       = rules;
+                            @NotNull SessionIdentity identity, @NotNull SessionRules rules, @NotNull WaitingTimes waitingTimes,
+                            @NotNull MapFolders mapFolders, @NotNull NetworkClock clock, @NotNull IntSupplier seedSource) {
+        this.playerName   = playerName;
+        this.provider     = provider;
+        this.roomNetwork  = roomNetwork;
+        this.identity     = identity;
+        this.rules        = rules;
+        this.waitingTimes = waitingTimes;
 
         this.maps       = new ScrLobbyMaps(mapFolders);
         this.clock      = clock;
@@ -520,7 +525,8 @@ public final class EngineRoomClient<A> implements ScrRoomClient {
 
     /**
      * Creates the room from the map and options, opens its network game and publishes the room in the network's room directory with the
-     * network's password.
+     * network's password. The room name is cut to fit a room listing ({@link ScrRoomRules#limitListedName}), so a long name never makes the
+     * listing refuse the room.
      *
      * @param gameName the room name
      * @param map      the map
@@ -554,11 +560,13 @@ public final class EngineRoomClient<A> implements ScrRoomClient {
     }
 
     private void openHostedRoom(@NotNull String gameName, @NotNull HostedMap map, @NotNull RoomGameOptions options, int speed) throws IOException {
+        String listedName = ScrRoomRules.limitListedName(gameName);
         ChkFile scenario = map.getScenario();
         ScrRoomTable table = ScrRoomTable.create(scenario, options, ScrNetworkExtensionUtils.allowsComputersInHumanSlots());
         ScrRoomRules roomRules = new ScrRoomRules(table, map.getName());
         int flags = LanClient.hasEudTriggers(scenario) ? this.gameFlags | ORIGINAL_LIMITS_FLAG | LanClient.EUD_MAP_FLAG : this.gameFlags;
-        RoomState room = table.createRoom(ScrLobbyMaps.createReference(map.getPath()), new ScrLobbyOptions(options, speed, gameName, flags), this.rules);
+        RoomState room = table.createRoom(ScrLobbyMaps.createReference(map.getPath()), new ScrLobbyOptions(options, speed, listedName, flags),
+                                          this.rules);
         LockedGameNetwork<A> network = new LockedGameNetwork<>(this.roomNetwork.getNetwork(), this);
         LobbyHost<A> lobby;
 
@@ -574,7 +582,7 @@ public final class EngineRoomClient<A> implements ScrRoomClient {
         RoomDirectory<A> directory = this.roomNetwork.openDirectory();
 
         try {
-            lobby.publish(directory, gameName);
+            lobby.publish(directory, listedName);
         } catch (RuntimeException exception) {
             directory.close();
             lobby.close();
@@ -585,7 +593,7 @@ public final class EngineRoomClient<A> implements ScrRoomClient {
 
         this.openGame(lobby, network, EngineGameRoom.createHost(lobby, roomRules, this.seedSource));
 
-        this.hostedGame = new GameInformation(gameName, this.playerName,
+        this.hostedGame = new GameInformation(listedName, this.playerName,
                                               options.getTypeId(), options.getSubTypeId(),
                                               speed, DEFAULT_TURN_RATE,
                                               1, countOpenPlayerSlots(room), 0,
@@ -603,7 +611,7 @@ public final class EngineRoomClient<A> implements ScrRoomClient {
         this.mapPath = map.getPath();
         this.state   = State.LOBBY;
 
-        LOGGER.info("ENGINE ROOM HOST: {0} on map {1}, options {2}, flags 0x{3}", gameName, map.getName(), options, Integer.toHexString(flags));
+        LOGGER.info("ENGINE ROOM HOST: {0} on map {1}, options {2}, flags 0x{3}", listedName, map.getName(), options, Integer.toHexString(flags));
     }
 
     /**
@@ -687,7 +695,7 @@ public final class EngineRoomClient<A> implements ScrRoomClient {
      */
     private void openGame(@NotNull GameLobby<A> lobby, @NotNull LockedGameNetwork<A> network, @NotNull EngineGameRoom room) {
         ScrGameStartSource<A> created = new ScrGameStartSource<>(lobby, network, room);
-        ScrNetworkGameFactory<A> createdFactory = new ScrNetworkGameFactory<>();
+        ScrNetworkGameFactory<A> createdFactory = new ScrNetworkGameFactory<>(this.waitingTimes);
 
         this.source    = created;
         this.factory   = createdFactory;

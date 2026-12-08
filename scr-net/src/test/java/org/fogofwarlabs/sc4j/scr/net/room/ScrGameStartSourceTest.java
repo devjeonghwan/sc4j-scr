@@ -306,7 +306,7 @@ final class ScrGameStartSourceTest {
     private @NotNull Machine add(@NotNull GameLobby<InetSocketAddress> lobby, @NotNull GameNetwork<InetSocketAddress> network,
                                  @NotNull EngineGameRoom room) {
         ScrGameStartSource<InetSocketAddress> source = new ScrGameStartSource<>(lobby, network, room);
-        ScrNetworkGameFactory<InetSocketAddress> factory = new ScrNetworkGameFactory<>();
+        ScrNetworkGameFactory<InetSocketAddress> factory = new ScrNetworkGameFactory<>(ScrNetworkGameFactory.WAITING_TIMES);
         Machine machine = new Machine(room, source, new NetworkGame<>(source, () -> this.millis, factory.getGames(), factory));
 
         this.machines.add(machine);

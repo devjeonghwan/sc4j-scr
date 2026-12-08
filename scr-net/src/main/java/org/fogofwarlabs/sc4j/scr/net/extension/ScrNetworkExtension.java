@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.net.extension;
 
+import org.fogofwarlabs.sc4j.engine.lockstep.WaitingTimes;
 import org.fogofwarlabs.sc4j.engine.session.SessionRules;
 import org.fogofwarlabs.sc4j.scr.net.lan.LanClient;
 import org.fogofwarlabs.sc4j.scr.net.lan.LanLobby;
@@ -23,6 +24,17 @@ public interface ScrNetworkExtension {
      * @return the created session rules, or {@code null} to keep the native lobby and session on the network
      */
     default @Nullable SessionRules createSessionRules(@NotNull NetworkProvider provider) {
+        return null;
+    }
+
+    /**
+     * Creates the waiting times of the engine games of a network that has session rules ({@link #createSessionRules}): when an awaited
+     * participant is overdue, when a person may drop it and when it is dropped by itself, per connection state.
+     *
+     * @param provider the network the client lists, hosts and joins its games on
+     * @return the created waiting times, or {@code null} to keep the native waiting dialog's times
+     */
+    default @Nullable WaitingTimes createWaitingTimes(@NotNull NetworkProvider provider) {
         return null;
     }
 
