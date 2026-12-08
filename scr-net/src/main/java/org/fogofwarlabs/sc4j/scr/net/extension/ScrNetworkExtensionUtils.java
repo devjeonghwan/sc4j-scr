@@ -1,8 +1,10 @@
 package org.fogofwarlabs.sc4j.scr.net.extension;
 
+import org.fogofwarlabs.sc4j.engine.session.SessionRules;
 import org.fogofwarlabs.sc4j.scr.net.lan.LanClient;
 import org.fogofwarlabs.sc4j.scr.net.lan.LanLobby;
 import org.fogofwarlabs.sc4j.scr.net.lan.LanMapDownloader;
+import org.fogofwarlabs.sc4j.scr.net.lan.NetworkProvider;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -18,6 +20,25 @@ public final class ScrNetworkExtensionUtils {
                                                                                                .stream()
                                                                                                .map(ServiceLoader.Provider::get)
                                                                                                .toList();
+
+    /**
+     * Creates the rules of the engine session the games of a network run on: the first rules an extension creates
+     * ({@link ScrNetworkExtension#createSessionRules}).
+     *
+     * @param provider the network the client lists, hosts and joins its games on
+     * @return the created session rules, or {@code null} when no extension creates them: the network keeps the native lobby and session
+     */
+    public static @Nullable SessionRules createSessionRules(@NotNull NetworkProvider provider) {
+        for (ScrNetworkExtension extension : EXTENSIONS) {
+            SessionRules rules = extension.createSessionRules(provider);
+
+            if (rules != null) {
+                return rules;
+            }
+        }
+
+        return null;
+    }
 
     /**
      * Creates the map downloader of a lobby: the first one an extension creates ({@link ScrNetworkExtension#createMapDownloader}).
