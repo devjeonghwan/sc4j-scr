@@ -12,6 +12,7 @@ import org.fogofwarlabs.sc4j.scr.game.presentation.TextReport;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplaySession;
 import org.fogofwarlabs.sc4j.scr.game.session.LiveGame;
+import org.fogofwarlabs.sc4j.scr.game.session.LatencyNotice;
 import org.fogofwarlabs.sc4j.scr.game.session.PauseNotice;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.jetbrains.annotations.NotNull;
@@ -50,6 +51,10 @@ public final class RerunScenario {
      * The prefix of a presented outcome screen in the record of a {@link RecordingSink}.
      */
     public static final @NotNull String OUTCOME = "outcome ";
+    /**
+     * The prefix of a presented latency setting in the record of a {@link RecordingSink}.
+     */
+    public static final @NotNull String LATENCY = "latency ";
 
     /**
      * Records every presentation effect it plays as a line of text, in play order, and every effect taken back through its handle.
@@ -264,6 +269,16 @@ public final class RerunScenario {
         @Override
         public void presentPauseNotice(@NotNull PauseNotice notice) {
             this.played.add("pause " + notice.getSlot() + " " + notice.isPaused());
+        }
+
+        /**
+         * Presents a latency setting.
+         *
+         * @param notice the latency setting
+         */
+        @Override
+        public void presentLatencyNotice(@NotNull LatencyNotice notice) {
+            this.played.add(LATENCY + notice.getSlot() + " " + notice.getLatency());
         }
 
         /**

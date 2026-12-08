@@ -322,23 +322,27 @@ final class LanSavedGameTest {
 
         live.setSavedGameHandler(new LiveGame.SavedGameHandler() {
             /**
-             * Writes the running game to a saved game on every machine executing the Save Game command.
+             * Captures the running game as a saved game on every machine executing the Save Game command.
              *
              * @param time the command's time DWORD, {@code time(0)} of the issuing machine
              * @param name the command's name bytes without terminator, as received: the file name without extension
+             * @return the write of the captured saved game
              * @throws UncheckedIOException if the saved game cannot be written
              */
             @Override
-            public void saveGame(int time, byte @NotNull [] name) {
+            public @NotNull Runnable saveGame(int time, byte @NotNull [] name) {
+                byte[] data = SaveGameUtils.write(new SaveGameContext(player.runtime, live), createSavedGameDescription(), time).toByteArray();
+
                 player.savedFrame = player.getFrame();
 
-                try {
-                    Files.createDirectories(saves);
-                    Files.write(saves.resolve(new String(name, StandardCharsets.UTF_8) + SaveGameKind.MULTIPLAYER.getExtension()),
-                                SaveGameUtils.write(new SaveGameContext(player.runtime, live), createSavedGameDescription(), time).toByteArray());
-                } catch (IOException exception) {
-                    throw Exceptions.newUncheckedIOException(exception);
-                }
+                return () -> {
+                    try {
+                        Files.createDirectories(saves);
+                        Files.write(saves.resolve(new String(name, StandardCharsets.UTF_8) + SaveGameKind.MULTIPLAYER.getExtension()), data);
+                    } catch (IOException exception) {
+                        throw Exceptions.newUncheckedIOException(exception);
+                    }
+                };
             }
 
             /**

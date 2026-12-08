@@ -9,6 +9,7 @@ import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandIds;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayCommandIssuer;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplaySession;
+import org.fogofwarlabs.sc4j.scr.game.session.LatencyNotice;
 import org.fogofwarlabs.sc4j.scr.game.session.PauseNotice;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
@@ -33,7 +34,8 @@ import java.util.function.Supplier;
  *     ({@link LocalModeRequests});</li>
  *     <li>the completed frame, the writes to the local interface values and to the local view;</li>
  *     <li>the trigger events, which it acknowledges ({@link TriggerEvents#present}), and the executed minimap ping commands;</li>
- *     <li>the command errors, the under-attack alerts, which it clears, the unit notifications and the pause notices ({@link PauseNotices});</li>
+ *     <li>the command errors, the under-attack alerts, which it clears, the unit notifications, the pause notices ({@link PauseNotices}) and the
+ *     latency notices ({@link LatencyNotices});</li>
  *     <li>the outcome screen of the local player ({@link ScrTriggerContext#getOutcomeDisplay()}) after a completed frame, as a confirmed-only
  *     effect ({@link TickEffects#submitConfirmed}).</li>
  * </ul>
@@ -150,7 +152,8 @@ public final class PresentationEffects implements TickListener {
      * systems rebuilt their local state already.
      * <p>
      * Clears the held presentation output of the discarded run that the state snapshot does not cover: the trigger events, the under-attack
-     * alerts, the command errors, the unit notifications, the unit sounds, the text reports, the cursor mode requests and the pause notices.
+     * alerts, the command errors, the unit notifications, the unit sounds, the text reports, the cursor mode requests, the pause notices and the
+     * latency notices.
      *
      * @param game the game in its restored state
      * @param tick the tick that runs next
@@ -172,6 +175,7 @@ public final class PresentationEffects implements TickListener {
         link.getMessageLines().clearTextReports();
         link.getModeRequests().clear();
         link.getPauseNotices().clear();
+        link.getLatencyNotices().clear();
     }
 
     /**
@@ -209,6 +213,7 @@ public final class PresentationEffects implements TickListener {
         this.submitAttackAlerts(effects, game, tick);
         this.submitNotifications(effects, game, tick);
         this.submitPauseNotices(effects, link, tick);
+        this.submitLatencyNotices(effects, link, tick);
 
         ScrTriggerContext triggers = game.getTriggerContext();
         int outcome = triggers == null ? 0 : triggers.getOutcomeDisplay();
@@ -399,6 +404,14 @@ public final class PresentationEffects implements TickListener {
                                          notice.getPausesLeft());
 
             this.submit(effects, link, tick, key, () -> this.sink.presentPauseNotice(notice));
+        }
+    }
+
+    private void submitLatencyNotices(@NotNull TickEffects effects, @NotNull InterfaceLink link, int tick) {
+        for (LatencyNotice notice : link.getLatencyNotices().take()) {
+            EffectKey key = EffectKey.of(EffectKey.Kind.LATENCY_NOTICE, notice.getSlot(), notice.getLatency());
+
+            this.submit(effects, link, tick, key, () -> this.sink.presentLatencyNotice(notice));
         }
     }
 

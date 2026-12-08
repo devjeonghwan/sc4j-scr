@@ -69,6 +69,10 @@ public final class EffectKey {
          */
         PAUSE_NOTICE,
         /**
+         * A latency setting.
+         */
+        LATENCY_NOTICE,
+        /**
          * The outcome screen of the local player.
          */
         OUTCOME

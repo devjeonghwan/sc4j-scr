@@ -459,14 +459,17 @@ final class LiveGameTest {
     private static LiveGame.@NotNull SavedGameHandler createSavedGameHandler(@NotNull List<byte[]> saved) {
         return new LiveGame.SavedGameHandler() {
             /**
-             * Writes the running game to a saved game on every machine executing the Save Game command.
+             * Captures the running game as a saved game on every machine executing the Save Game command.
+             * <p>
+             * This fixture's write collects the name bytes.
              *
              * @param time the command's time DWORD, {@code time(0)} of the issuing machine
              * @param name the command's name bytes without terminator, as received: the file name without extension
+             * @return the write of the captured saved game
              */
             @Override
-            public void saveGame(int time, byte @NotNull [] name) {
-                saved.add(name);
+            public @NotNull Runnable saveGame(int time, byte @NotNull [] name) {
+                return () -> saved.add(name);
             }
 
             /**

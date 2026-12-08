@@ -121,6 +121,7 @@ import org.fogofwarlabs.sc4j.scr.game.replay.ReplayCommandDescription;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayCommandExecutor;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayCommandIssuer;
 import org.fogofwarlabs.sc4j.scr.game.replay.ScrCommandType;
+import org.fogofwarlabs.sc4j.scr.game.session.LatencyNotice;
 import org.fogofwarlabs.sc4j.scr.game.session.LiveGame;
 import org.fogofwarlabs.sc4j.scr.game.session.NativePeerIds;
 import org.fogofwarlabs.sc4j.scr.game.session.PauseNotice;
@@ -576,9 +577,6 @@ public final class Main {
      */
     private static final @NotNull String FRAME_PLAYED_EFFECT = "frame played";
     private static final @NotNull String LOCAL_VIEW_WRITE_EFFECT = "local view write";
-
-    private static final int LATENCY_NOTICE_SLOT_INDEX = 0;
-    private static final int LATENCY_NOTICE_LATENCY_INDEX = 1;
 
     private static final int START_SCREEN_X_INDEX = 0;
     private static final int START_SCREEN_Y_INDEX = 1;
@@ -8037,13 +8035,13 @@ public final class Main {
         }
 
         // An executed Latency command names its sender (strFIRSTLATENCY_s, _s-1, _s-2) unless it was silent.
-        for (int[] notice : this.requireSession().takeLatencyNotices()) {
+        for (LatencyNotice notice : this.requireSession().takeLatencyNotices()) {
             if (this.consoleView == null) {
                 continue;
             }
 
-            String name = notice[LATENCY_NOTICE_SLOT_INDEX] < 0 ? "" : this.getPlayerName(notice[LATENCY_NOTICE_SLOT_INDEX]);
-            String format = this.consoleView.getNetworkText(LATENCY_MESSAGES.get(notice[LATENCY_NOTICE_LATENCY_INDEX]));
+            String name = notice.getSlot() < 0 ? "" : this.getPlayerName(notice.getSlot());
+            String format = this.consoleView.getNetworkText(LATENCY_MESSAGES.get(notice.getLatency()));
             String text = String.format(Locale.ROOT, format, name);
 
             this.requireSession().getPresentation().getInterfaceLink().getMessageLines().writeGameMessage(text.getBytes(StandardCharsets.UTF_8), 0);

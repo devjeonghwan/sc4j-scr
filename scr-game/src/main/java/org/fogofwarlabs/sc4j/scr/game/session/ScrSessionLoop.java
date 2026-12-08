@@ -9,6 +9,7 @@ import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.session.SessionInputsWrapper;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.simulation.TickInputs;
+import org.fogofwarlabs.sc4j.engine.simulation.TickListener;
 import org.fogofwarlabs.sc4j.engine.simulation.TickRecorder;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
@@ -53,9 +54,11 @@ import java.util.function.LongSupplier;
  * no turn ({@link #isRerunning()}).
  * <p>
  * The loop is the recorder of the session's simulation ({@link TickRecorder}): each confirmed tick hands the live game's commands recorded up to
- * the tick to the live game's replay ({@link LiveGame#writeReplay}), so a replay holds confirmed commands only.
+ * the tick and the frames completed after it to the live game's replay ({@link LiveGame#writeReplay}) and its history
+ * ({@link LiveGame#getHistory()}), so both hold confirmed commands only. A saved game that a run of a tick captured is held until the tick is
+ * confirmed and then written ({@link #holdSavedGame}), so a saved game holds the state of the tick's confirmed run.
  */
-public final class ScrSessionLoop implements SessionInputsWrapper, PeerDepartureListener, TickRecorder, SnapshotContributor {
+public final class ScrSessionLoop implements SessionInputsWrapper, PeerDepartureListener, TickRecorder, TickListener, SnapshotContributor {
     /**
      * The tick of no pending recording.
      */
@@ -109,6 +112,7 @@ public final class ScrSessionLoop implements SessionInputsWrapper, PeerDeparture
         public void submitInputs(org.fogofwarlabs.sc4j.engine.game.@NotNull Game game, int tick, @NotNull CommandSink sink) {
             ScrSessionLoop loop = ScrSessionLoop.this;
 
+            loop.commandTick = tick;
             this.sessionInputs.submitInputs(game, tick, loop.collector);
 
             if (loop.timing.isTurnStepDue()) {
@@ -116,7 +120,7 @@ public final class ScrSessionLoop implements SessionInputsWrapper, PeerDeparture
             }
 
             loop.replaySession.submitInputs(game, tick, sink);
-            loop.setHistoryEnd(tick, loop.liveGame.getHistory().size());
+            loop.setHistoryEnd(tick, loop.liveGame.getExecutedCommandCount());
 
             if (loop.pendingRecordTick == tick) {
                 loop.pendingRecordTick = NO_TICK;
@@ -173,6 +177,28 @@ public final class ScrSessionLoop implements SessionInputsWrapper, PeerDeparture
         }
     }
 
+    /**
+     * The write of a saved game that a run of a tick captured, held until the tick is confirmed.
+     */
+    private static final class HeldSave {
+        private final @NotNull Runnable write;
+        private final int tick;
+        private final int sequence;
+
+        /**
+         * Creates a {@link HeldSave} instance.
+         *
+         * @param write    the write of the captured saved game
+         * @param tick     the tick whose run captured it
+         * @param sequence the number of saved games held before it
+         */
+        private HeldSave(@NotNull Runnable write, int tick, int sequence) {
+            this.write    = write;
+            this.tick     = tick;
+            this.sequence = sequence;
+        }
+    }
+
     private final @NotNull LiveGame liveGame;
     private final @NotNull ReplaySession replaySession;
     private final @NotNull Game game;
@@ -205,9 +231,31 @@ public final class ScrSessionLoop implements SessionInputsWrapper, PeerDeparture
     private int firstEndTick;
     private int endCount;
     /**
+     * The frames completed after each tick from {@link #firstEndTick} on, of the run of the tick on the current course.
+     */
+    private int @NotNull [] frameEnds;
+    private int frameEndCount;
+    /**
+     * Whether the completed frames of the last recorded tick wait for the end of its run.
+     */
+    private boolean framesPending;
+    /**
      * The confirmed tick that the session recorded before it ran, whose history the end of its command point records, or {@link #NO_TICK}.
      */
     private int pendingRecordTick;
+    /**
+     * The tick whose command point runs, or ran last.
+     */
+    private int commandTick;
+
+    /**
+     * The saved games captured by the runs of the ticks the session did not confirm yet, in capture order.
+     */
+    private final @NotNull List<@NotNull HeldSave> heldSaves;
+    /**
+     * The number of saved games held on the current course.
+     */
+    private int heldSaveCount;
 
     /**
      * Creates a {@link ScrSessionLoop} instance over a live game's started runtime: the loop's state joins the game's state snapshot through the
@@ -242,7 +290,14 @@ public final class ScrSessionLoop implements SessionInputsWrapper, PeerDeparture
         this.historyEnds       = new int[INITIAL_TICK_CAPACITY];
         this.firstEndTick      = this.simulation.getTick();
         this.endCount          = 0;
+        this.frameEnds         = new int[INITIAL_TICK_CAPACITY];
+        this.frameEndCount     = 0;
+        this.framesPending     = false;
         this.pendingRecordTick = NO_TICK;
+        this.commandTick       = NO_TICK;
+
+        this.heldSaves     = new ArrayList<>();
+        this.heldSaveCount = 0;
 
         for (int playerId = 0; playerId < this.heldCommands.length; playerId++) {
             this.heldCommands[playerId] = new CommandOutput();
@@ -257,6 +312,7 @@ public final class ScrSessionLoop implements SessionInputsWrapper, PeerDeparture
         }
 
         this.game.getEngineGame().getMachineInputs().addSource(liveGame.getOutgoingTurn());
+        this.simulation.addTickListener(this);
         session.setSessionState(this);
         liveGame.attachSessionLoop(this);
     }
@@ -288,10 +344,47 @@ public final class ScrSessionLoop implements SessionInputsWrapper, PeerDeparture
     }
 
     /**
+     * Called after a tick ran, for the first time or again after a restore.
+     * <p>
+     * Notes the frames completed after the tick; those of a recorded tick that wait for its run go to the replay
+     * ({@link LiveGame#recordConfirmedFrames}).
+     *
+     * @param game the game in its state after the tick
+     * @param tick the tick
+     */
+    @Override
+    public void onTick(org.fogofwarlabs.sc4j.engine.game.@NotNull Game game, int tick) {
+        int frames = this.game.getCurrentFrame();
+
+        if (this.framesPending && tick == this.firstEndTick - 1) {
+            this.framesPending = false;
+
+            this.liveGame.recordConfirmedFrames(frames);
+
+            return;
+        }
+
+        int index = tick - this.firstEndTick;
+
+        if (index < 0) {
+            return;
+        }
+
+        if (index >= this.frameEnds.length) {
+            this.frameEnds = Arrays.copyOf(this.frameEnds, Math.max(index + 1, this.frameEnds.length * 2));
+        }
+
+        this.frameEnds[index] = frames;
+        this.frameEndCount    = index + 1;
+    }
+
+    /**
      * Called once per confirmed tick, before the tick's commands.
      * <p>
-     * Hands the live game's commands recorded up to the tick to its replay ({@link LiveGame#recordConfirmedCommands}): at once for a tick that
-     * ran on the current course, else at the end of the tick's command point.
+     * Hands the live game's commands recorded up to the tick and the frames completed after it to its replay
+     * ({@link LiveGame#recordConfirmedCommands}, {@link LiveGame#recordConfirmedFrames}) and runs the writes of the saved games the tick's run
+     * captured: at once for a tick that ran on the current course, else at the end of the tick's command point, whose frames follow at the end
+     * of its run.
      *
      * @param tick     the tick
      * @param tickHash supplies the state hash of the tick on demand, which the loop does not read
@@ -339,8 +432,8 @@ public final class ScrSessionLoop implements SessionInputsWrapper, PeerDeparture
     }
 
     /**
-     * Writes this part of the simulation state: the held commands of each network id, the present players, the number of recorded departures
-     * and the live game's session state ({@link LiveGame#writeSessionSnapshot}).
+     * Writes this part of the simulation state: the held commands of each network id, the present players, the number of recorded departures,
+     * the number of held saved games and the live game's session state ({@link LiveGame#writeSessionSnapshot}).
      *
      * @param writer the writer of the snapshot
      */
@@ -352,12 +445,14 @@ public final class ScrSessionLoop implements SessionInputsWrapper, PeerDeparture
 
         writer.writeBooleans(this.present);
         writer.writeInt(this.recordedDepartures);
+        writer.writeInt(this.heldSaveCount);
 
         this.liveGame.writeSessionSnapshot(writer);
     }
 
     /**
-     * Reads this part of the simulation state back, replacing the current values.
+     * Reads this part of the simulation state back, replacing the current values: the saved games held after the snapshot are dropped, since
+     * the runs of their ticks capture them again.
      *
      * @param reader the reader of the snapshot
      * @throws IOException if the snapshot ends early, or names more recorded departures than the log holds or more history than the live game's
@@ -378,7 +473,9 @@ public final class ScrSessionLoop implements SessionInputsWrapper, PeerDeparture
         }
 
         this.recordedDepartures = recorded;
+        this.heldSaveCount      = reader.readInt();
 
+        this.heldSaves.removeIf(save -> save.sequence >= this.heldSaveCount);
         this.liveGame.readSessionSnapshot(reader);
     }
 
@@ -390,6 +487,18 @@ public final class ScrSessionLoop implements SessionInputsWrapper, PeerDeparture
      */
     boolean isRerunning() {
         return this.simulation.isRerun() && this.game.getEngineGame().getLocalActions().isRunning();
+    }
+
+    /**
+     * Holds the write of a saved game that the run of the tick whose command point runs captured, until the session confirms the tick; a
+     * confirmed tick that runs again from an earlier snapshot holds none, since its first confirmed run wrote it.
+     *
+     * @param write the write of the captured saved game
+     */
+    void holdSavedGame(@NotNull Runnable write) {
+        if (this.commandTick >= this.firstEndTick) {
+            this.heldSaves.add(new HeldSave(write, this.commandTick, this.heldSaveCount++));
+        }
     }
 
     /**
@@ -445,7 +554,9 @@ public final class ScrSessionLoop implements SessionInputsWrapper, PeerDeparture
     }
 
     /**
-     * Hands the live game's commands recorded up to a confirmed tick to its replay and forgets the history ends up to the tick.
+     * Hands the live game's commands recorded up to a confirmed tick and the frames completed after it to its replay, or notes that the frames
+     * wait for the end of the tick's run, runs the writes of the saved games captured up to the tick, and forgets the history and frame ends up
+     * to the tick.
      *
      * @throws IllegalStateException if the tick has no history end
      */
@@ -458,11 +569,24 @@ public final class ScrSessionLoop implements SessionInputsWrapper, PeerDeparture
 
         this.liveGame.recordConfirmedCommands(this.historyEnds[index]);
 
+        if (index < this.frameEndCount) {
+            this.liveGame.recordConfirmedFrames(this.frameEnds[index]);
+        } else {
+            this.framesPending = true;
+        }
+
+        while (!this.heldSaves.isEmpty() && this.heldSaves.getFirst().tick <= tick) {
+            this.heldSaves.removeFirst().write.run();
+        }
+
         int kept = this.endCount - index - 1;
+        int keptFrameEnds = Math.max(this.frameEndCount - index - 1, 0);
 
         System.arraycopy(this.historyEnds, index + 1, this.historyEnds, 0, kept);
+        System.arraycopy(this.frameEnds, index + 1, this.frameEnds, 0, keptFrameEnds);
 
-        this.firstEndTick = tick + 1;
-        this.endCount     = kept;
+        this.firstEndTick  = tick + 1;
+        this.endCount      = kept;
+        this.frameEndCount = keptFrameEnds;
     }
 }

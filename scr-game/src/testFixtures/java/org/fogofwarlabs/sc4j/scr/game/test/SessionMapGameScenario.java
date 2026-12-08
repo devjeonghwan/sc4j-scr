@@ -13,6 +13,7 @@ import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqArchive;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommand;
+import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrGamePlugin;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
@@ -477,6 +478,14 @@ public final class SessionMapGameScenario {
 
     /**
      * @param peer the peer's index in execution order
+     * @return the peer's runtime
+     */
+    public @NotNull ReplayRuntime getRuntime(int peer) {
+        return this.peers.get(peer).runtime;
+    }
+
+    /**
+     * @param peer the peer's index in execution order
      * @return the frame timing of the peer's game, which holds its turn-wait budget
      */
     public @NotNull GameSpeed getFrameTiming(int peer) {
@@ -608,12 +617,18 @@ public final class SessionMapGameScenario {
     }
 
     /**
-     * Checks that every peer ran as many ticks as the first peer and ended them alike: the same shared state hash, the same history and replay,
-     * and no desync of its session.
+     * Checks that every peer ran as many ticks as the first peer and ended them alike: the same shared state hash, the same history and replay
+     * up to the frames every peer confirmed, and no desync of its session.
+     *
+     * @throws IOException if a written replay cannot be read
      */
-    public void assertSameEnd() {
+    public void assertSameEnd() throws IOException {
         Peer first = this.peers.getFirst();
-        int frames = first.runtime.getGame().getCurrentFrame();
+        long frames = first.runtime.getGame().getCurrentFrame();
+
+        for (Peer peer : this.peers) {
+            frames = Math.min(frames, ReplayFile.parse(peer.live.writeReplay(frames, 0)).getHeader().getFrames());
+        }
 
         for (int index = 0; index < this.peers.size(); index++) {
             Peer peer = this.peers.get(index);

@@ -49,6 +49,7 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
     private final @NotNull NotificationEvents notificationEvents;
     private final @NotNull MessageLines messageLines;
     private final @NotNull PauseNotices pauseNotices;
+    private final @NotNull LatencyNotices latencyNotices;
 
     private final @NotNull LocalModeRequests modeRequests;
     /**
@@ -110,6 +111,7 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
         this.notificationEvents = new NotificationEvents();
         this.messageLines       = new MessageLines();
         this.pauseNotices       = new PauseNotices();
+        this.latencyNotices     = new LatencyNotices();
 
         this.modeRequests     = new LocalModeRequests();
         this.effectsPresented = false;
@@ -175,6 +177,13 @@ public final class InterfaceLink implements MachineInputSource, LocalSnapshotCon
      */
     public @NotNull PauseNotices getPauseNotices() {
         return this.pauseNotices;
+    }
+
+    /**
+     * @return the latency settings that the commands of the ticks made, which the local interface takes
+     */
+    public @NotNull LatencyNotices getLatencyNotices() {
+        return this.latencyNotices;
     }
 
     /**

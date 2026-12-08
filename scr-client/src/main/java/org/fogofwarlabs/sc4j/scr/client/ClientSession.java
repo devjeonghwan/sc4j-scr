@@ -62,6 +62,7 @@ import org.fogofwarlabs.sc4j.scr.game.player.*;
 import org.fogofwarlabs.sc4j.scr.game.presentation.*;
 import org.fogofwarlabs.sc4j.scr.game.replay.*;
 import org.fogofwarlabs.sc4j.scr.game.save.*;
+import org.fogofwarlabs.sc4j.scr.game.session.LatencyNotice;
 import org.fogofwarlabs.sc4j.scr.game.session.LiveGame;
 import org.fogofwarlabs.sc4j.scr.game.session.LocalCommandSink;
 import org.fogofwarlabs.sc4j.scr.game.session.NativePeerIds;
@@ -633,14 +634,15 @@ public final class ClientSession implements AutoCloseable {
      */
     private final class SavedGameCommands implements LiveGame.SavedGameHandler {
         /**
-         * Writes the running game to a saved game on every machine executing the Save Game command.
+         * Captures the running game as a saved game on every machine executing the Save Game command ({@link #captureSavedGame}).
          *
          * @param time the command's time DWORD, {@code time(0)} of the issuing machine
          * @param name the command's name bytes without terminator, as received: the file name without extension
+         * @return the write of the captured saved game
          */
         @Override
-        public void saveGame(int time, byte @NotNull [] name) {
-            ClientSession.this.writeSavedGame(name, time);
+        public @NotNull Runnable saveGame(int time, byte @NotNull [] name) {
+            return ClientSession.this.captureSavedGame(name, time);
         }
 
         /**
@@ -4706,12 +4708,12 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * Takes the executed Latency commands of a network game ({@link LiveGame#takeLatencyNotices}).
+     * Takes the latency settings of the executed Latency commands of a network game ({@link ReplayRuntime#takeLatencyNotices}).
      *
-     * @return the notices: the sender's slot and the new latency
+     * @return the notices in execution order
      */
-    public @NotNull List<int[]> takeLatencyNotices() {
-        return this.liveGame == null ? List.of() : this.liveGame.takeLatencyNotices();
+    public @NotNull List<LatencyNotice> takeLatencyNotices() {
+        return this.liveGame == null || this.runtime == null ? List.of() : this.runtime.takeLatencyNotices();
     }
 
 
@@ -4774,50 +4776,58 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * Writes the current game to a temporary file that replaces its destination ({@link AtomicFileUtils#write}).
-     * A name whose bytes do not convert to a file name ({@link FileNameUtils#readFileName}) opens no file and records the save
-     * error, as a write failure does.
+     * Captures the current game as a saved game, whose write stores it in a temporary file that replaces its destination
+     * ({@link AtomicFileUtils#write}). A name whose bytes do not convert to a file name ({@link FileNameUtils#readFileName}) captures nothing,
+     * and its write opens no file and records the save error, as a capture or write failure does.
      *
      * @param name the command's name bytes without terminator: the file name without extension
      * @param time the command's time DWORD
+     * @return the write of the captured saved game
      */
-    private void writeSavedGame(byte @NotNull [] name, int time) {
+    private @NotNull Runnable captureSavedGame(byte @NotNull [] name, int time) {
         Path directory = this.saveDirectory;
         ReplayRuntime running = this.runtime;
         LiveGame game = this.liveGame;
 
         if (directory == null || running == null || game == null || running.getSession() == null) {
-            this.saveFailure = GlueSavePopup.SAVE_ERROR_KEY;
-
-            return;
+            return () -> this.saveFailure = GlueSavePopup.SAVE_ERROR_KEY;
         }
 
         if (!this.isValidSavedGameName(name)) {
-            this.saveFailure = GlueSavePopup.RESERVED_FILE_NAME_KEY;
-
-            return;
+            return () -> this.saveFailure = GlueSavePopup.RESERVED_FILE_NAME_KEY;
         }
 
         String baseName = FileNameUtils.readFileName(name);
 
         if (baseName == null) {
-            LOGGER.warning("SAVE GAME FAILED: the name " + TerminatedStringUtils.readText(name) + " is no file name");
-            this.saveFailure = GlueSavePopup.SAVE_ERROR_KEY;
-
-            return;
+            return () -> {
+                LOGGER.warning("SAVE GAME FAILED: the name " + TerminatedStringUtils.readText(name) + " is no file name");
+                this.saveFailure = GlueSavePopup.SAVE_ERROR_KEY;
+            };
         }
 
         Path target = directory.resolve(baseName + this.getSaveGameKind().getExtension());
+        int frame = this.state.getCurrentFrame();
+        byte[] data;
 
         try {
-            byte[] data = SaveGameUtils.write(new SaveGameContext(running, game), this.describeSavedGame(name), time).toByteArray();
-
-            AtomicFileUtils.write(target, data);
-            LOGGER.info("SAVE GAME: " + target + " (" + data.length + " bytes, frame " + this.state.getCurrentFrame() + ")");
-        } catch (IOException | RuntimeException exception) {
-            LOGGER.warning("SAVE GAME FAILED: " + target + ": " + exception.getMessage());
-            this.saveFailure = GlueSavePopup.SAVE_ERROR_KEY;
+            data = SaveGameUtils.write(new SaveGameContext(running, game), this.describeSavedGame(name), time).toByteArray();
+        } catch (RuntimeException exception) {
+            return () -> {
+                LOGGER.warning("SAVE GAME FAILED: " + target + ": " + exception.getMessage());
+                this.saveFailure = GlueSavePopup.SAVE_ERROR_KEY;
+            };
         }
+
+        return () -> {
+            try {
+                AtomicFileUtils.write(target, data);
+                LOGGER.info("SAVE GAME: " + target + " (" + data.length + " bytes, frame " + frame + ")");
+            } catch (IOException | RuntimeException exception) {
+                LOGGER.warning("SAVE GAME FAILED: " + target + ": " + exception.getMessage());
+                this.saveFailure = GlueSavePopup.SAVE_ERROR_KEY;
+            }
+        };
     }
 
     /**

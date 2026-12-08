@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.presentation;
 
 import org.fogofwarlabs.sc4j.engine.simulation.TickEffects;
+import org.fogofwarlabs.sc4j.scr.game.session.LatencyNotice;
 import org.fogofwarlabs.sc4j.scr.game.session.PauseNotice;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerEvents;
@@ -152,6 +153,13 @@ public interface PresentationSink {
      * @param notice the pause or resume
      */
     void presentPauseNotice(@NotNull PauseNotice notice);
+
+    /**
+     * Presents a latency setting.
+     *
+     * @param notice the latency setting
+     */
+    void presentLatencyNotice(@NotNull LatencyNotice notice);
 
     /**
      * Presents the outcome screen of the local player, once the tick that made it due is confirmed.

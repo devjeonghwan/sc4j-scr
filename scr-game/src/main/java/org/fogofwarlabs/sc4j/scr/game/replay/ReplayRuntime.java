@@ -21,12 +21,14 @@ import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.frame.UnitPhase;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.presentation.InterfaceLink;
+import org.fogofwarlabs.sc4j.scr.game.presentation.LatencyNotices;
 import org.fogofwarlabs.sc4j.scr.game.presentation.MessageLines;
 import org.fogofwarlabs.sc4j.scr.game.presentation.MusicRotation;
 import org.fogofwarlabs.sc4j.scr.game.presentation.PauseNotices;
 import org.fogofwarlabs.sc4j.scr.game.presentation.PresentationEffects;
 import org.fogofwarlabs.sc4j.scr.game.presentation.PresentationSink;
 import org.fogofwarlabs.sc4j.scr.game.presentation.StartScreenUtils;
+import org.fogofwarlabs.sc4j.scr.game.session.LatencyNotice;
 import org.fogofwarlabs.sc4j.scr.game.session.PauseNotice;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.PlayerSlots;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
@@ -966,6 +968,15 @@ public final class ReplayRuntime implements AutoCloseable {
      */
     public @NotNull List<PauseNotice> takePauseNotices() {
         return this.getGame().getInterfaceLink().getPauseNotices().take();
+    }
+
+    /**
+     * Takes the latency settings the executed Latency commands made ({@link LatencyNotices#take()}); a silent command makes none.
+     *
+     * @return the notices in execution order, empty before the start
+     */
+    public @NotNull List<LatencyNotice> takeLatencyNotices() {
+        return this.getGame().getInterfaceLink().getLatencyNotices().take();
     }
 
     /**

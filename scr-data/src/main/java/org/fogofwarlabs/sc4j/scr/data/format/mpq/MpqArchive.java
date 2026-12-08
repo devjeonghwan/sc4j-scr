@@ -8,13 +8,16 @@ import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.io.Closeable;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.FileTime;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -22,9 +25,9 @@ import java.util.List;
 
 /**
  * Reads MPQ map archives with tolerant header, table and sector handling.
- * An archive opened from contents retains them; an archive opened from a file ({@link #open(Path)}) keeps the file open and reads the
- * header, the tables and each file's sectors from it, with the same results. {@link #readArchivedFile} reads one file of an archive file and
- * closes the file. Missing file data is returned as zero-filled bytes.
+ * An archive opened from contents retains them; an archive opened from a file ({@link #open(Path)}) reads the header, the tables and each
+ * file's sectors from the file, with the same results, and keeps the file open only while it reads, so that the file can be replaced or
+ * deleted between reads. {@link #readArchivedFile} reads one file of an archive file. Missing file data is returned as zero-filled bytes.
  */
 public final class MpqArchive {
     /**
@@ -181,7 +184,7 @@ public final class MpqArchive {
     private static volatile int locale = ENGLISH_LOCALE;
 
     /**
-     * Gives the bytes of an archive: its whole contents in memory, or its file read at each request.
+     * Gives the bytes of an archive: its whole contents in memory, or its file, open while an access lasts.
      */
     private interface ArchiveBytes {
         /**
@@ -190,7 +193,15 @@ public final class MpqArchive {
         long getLength();
 
         /**
-         * Reads bytes of the archive.
+         * Starts an access to the bytes, which reads need; accesses may nest and overlap, and the source stays ready until the last one ends.
+         *
+         * @return the access, which ends when closed
+         * @throws IOException if the source cannot be read or changed since the archive was opened
+         */
+        @NotNull Closeable access() throws IOException;
+
+        /**
+         * Reads bytes of the archive during an access.
          *
          * @param position the archive offset, inside the archive
          * @param target   the destination
@@ -217,21 +228,35 @@ public final class MpqArchive {
         }
 
         @Override
+        public @NotNull Closeable access() {
+            return () -> { };
+        }
+
+        @Override
         public void read(long position, byte @NotNull [] target, int offset, int length) {
             System.arraycopy(this.contents, (int) position, target, offset, length);
         }
     }
 
     /**
-     * Gives the bytes of an archive file, read from the open file at each request; bytes the file no longer holds stay as they are.
+     * Gives the bytes of an archive file, which is open only while an access lasts; an access fails once the file's size or modification time
+     * differs from the archive's open, and bytes the file no longer holds stay as they are.
      */
     private static final class FileBytes implements ArchiveBytes {
-        private final @NotNull FileChannel channel;
+        private final @NotNull Path file;
         private final long length;
+        private final @NotNull FileTime modifiedTime;
 
-        private FileBytes(@NotNull FileChannel channel) throws IOException {
-            this.channel = channel;
-            this.length  = channel.size();
+        private @Nullable FileChannel channel;
+        private int accesses;
+
+        private FileBytes(@NotNull Path file) throws IOException {
+            this.file         = file;
+            this.length       = Files.size(file);
+            this.modifiedTime = Files.getLastModifiedTime(file);
+
+            this.channel  = null;
+            this.accesses = 0;
         }
 
         @Override
@@ -240,17 +265,62 @@ public final class MpqArchive {
         }
 
         @Override
-        public void read(long position, byte @NotNull [] target, int offset, int length) {
+        public synchronized @NotNull Closeable access() throws IOException {
+            if (this.accesses == 0) {
+                FileChannel opened = FileChannel.open(this.file, StandardOpenOption.READ);
+
+                try {
+                    if (opened.size() != this.length || !Files.getLastModifiedTime(this.file).equals(this.modifiedTime)) {
+                        throw Exceptions.newIOException("The archive file changed after the archive was opened: {0}", this.file);
+                    }
+                } catch (IOException exception) {
+                    opened.close();
+
+                    throw exception;
+                }
+
+                this.channel = opened;
+            }
+
+            this.accesses++;
+
+            return this::endAccess;
+        }
+
+        @Override
+        public synchronized void read(long position, byte @NotNull [] target, int offset, int length) {
+            FileChannel current = this.channel;
+
+            if (current == null) {
+                throw Exceptions.newIllegalStateException("The archive file is read outside an access: {0}", this.file);
+            }
+
             ByteBuffer buffer = ByteBuffer.wrap(target, offset, length);
 
             try {
                 while (buffer.hasRemaining()) {
-                    if (this.channel.read(buffer, position + buffer.position() - offset) < 0) {
+                    if (current.read(buffer, position + buffer.position() - offset) < 0) {
                         return;
                     }
                 }
             } catch (IOException exception) {
                 throw new UncheckedIOException(exception);
+            }
+        }
+
+        /**
+         * Ends one access, closing the file after the last one.
+         *
+         * @throws IOException if the file cannot be closed
+         */
+        private synchronized void endAccess() throws IOException {
+            this.accesses--;
+
+            FileChannel current = this.channel;
+
+            if (this.accesses == 0 && current != null) {
+                this.channel = null;
+                current.close();
             }
         }
     }
@@ -620,9 +690,10 @@ public final class MpqArchive {
     }
 
     /**
-     * Creates a {@link MpqArchive} instance from an archive file, optionally in map compatibility mode. The archive keeps the file open and
-     * reads the header, the tables and each file's sectors from it, with the same results as the archive of the file's contents; the file
-     * is closed once the archive is no longer reachable.
+     * Creates a {@link MpqArchive} instance from an archive file, optionally in map compatibility mode. The archive reads the header, the
+     * tables and each file's sectors from the file, with the same results as the archive of the file's contents. The file is open only while
+     * the archive reads it, here and in each {@link #readFile} or {@link #getEntries()} call, so that it can be replaced or deleted between
+     * them; a read after the file's size or modification time changed fails.
      *
      * @param archiveFile   the path to the archive file
      * @param compatibility whether an {@code (attributes)} file that fails validation is ignored (logged) instead
@@ -630,18 +701,15 @@ public final class MpqArchive {
      * @throws IOException if the file cannot be read or the reader finds no acceptable header or rejects the {@code (attributes)} file
      */
     public static @NotNull MpqArchive open(@NotNull Path archiveFile, boolean compatibility) throws IOException {
-        FileChannel channel = FileChannel.open(archiveFile, StandardOpenOption.READ);
+        FileBytes bytes = new FileBytes(archiveFile);
+        Closeable access = bytes.access();
 
         try {
-            return open(new FileBytes(channel), archiveFile.toString(), compatibility);
+            return open(bytes, archiveFile.toString(), compatibility);
         } catch (UncheckedIOException exception) {
-            channel.close();
-
             throw exception.getCause();
-        } catch (IOException | RuntimeException exception) {
-            channel.close();
-
-            throw exception;
+        } finally {
+            access.close();
         }
     }
 
@@ -656,10 +724,15 @@ public final class MpqArchive {
      *                     or the file cannot be read from the archive ({@link #readFile(String)})
      */
     public static byte @NotNull [] readArchivedFile(@NotNull Path archiveFile, @NotNull String fileName) throws IOException {
-        try (FileChannel channel = FileChannel.open(archiveFile, StandardOpenOption.READ)) {
-            return open(new FileBytes(channel), archiveFile.toString(), false).readFile(fileName);
+        FileBytes bytes = new FileBytes(archiveFile);
+        Closeable access = bytes.access();
+
+        try {
+            return open(bytes, archiveFile.toString(), false).readFile(fileName);
         } catch (UncheckedIOException exception) {
             throw exception.getCause();
+        } finally {
+            access.close();
         }
     }
 
@@ -1097,10 +1170,14 @@ public final class MpqArchive {
     }
 
     private byte @NotNull [] readBlock(int blockIndex, byte @NotNull [] rawFileName) throws IOException {
+        Closeable access = this.archiveData.access();
+
         try {
             return this.readBlockContent(blockIndex, rawFileName);
         } catch (UncheckedIOException exception) {
             throw exception.getCause();
+        } finally {
+            access.close();
         }
     }
 
