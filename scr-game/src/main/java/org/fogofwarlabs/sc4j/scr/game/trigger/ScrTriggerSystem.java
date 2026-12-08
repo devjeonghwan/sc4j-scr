@@ -118,8 +118,8 @@ public final class ScrTriggerSystem implements TriggerSystem, TickPhase {
      * Applies trigger evaluation with the world that trigger results act on.
      * <p>
      * Both modes share the scheduling and evaluation; a live game ({@code replayMode == 0}) first runs the victory countdown (see
-     * {@link ScrTriggerContext#consumeOutcomeDisplay()}), and the local player then receives the presentation output of Play WAV, which
-     * is skipped while replaying. The presentation queue {@link ScrTriggerContext#getEvents()} is cleared first. Earlier timer, action
+     * {@link ScrTriggerContext#getOutcomeDisplay()}), and the local player then receives the presentation output of Play WAV, which
+     * is skipped while replaying. The presentation queue {@link ScrTriggerContext#getEvents()} and the due outcome screen are cleared first. Earlier timer, action
      * and player mutations remain if an owner fails; evaluation does not roll them back.
      * <p>
      * A plugin's request of Pause Game or Unpause Game ({@link ScrTriggerContext#requestPauseGame()}) runs after the clocks of the step and before
@@ -142,6 +142,7 @@ public final class ScrTriggerSystem implements TriggerSystem, TickPhase {
                               int instructionLimit) {
         context.events.clear();
 
+        context.outcomeDisplay            = 0;
         context.phaseGate                 = phaseGate;
         context.triggersEnabledWhileGated = enabledWhileGated & BYTE_MASK;
 

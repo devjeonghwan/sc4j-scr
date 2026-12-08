@@ -38,6 +38,13 @@ public final class InterfaceLink {
     private final @NotNull CommandErrorEvents commandErrorEvents;
     private final @NotNull NotificationEvents notificationEvents;
     private final @NotNull MessageLines messageLines;
+    private final @NotNull PauseNotices pauseNotices;
+
+    private final @NotNull LocalModeRequests modeRequests;
+    /**
+     * Whether a presentation effect of each tick presents its output ({@link #setEffectsPresented}).
+     */
+    private boolean effectsPresented;
 
     private final @NotNull StatTextOverrides statTextOverrides;
     private final @NotNull ScrButtonStates buttonStates;
@@ -87,6 +94,10 @@ public final class InterfaceLink {
         this.commandErrorEvents = new CommandErrorEvents();
         this.notificationEvents = new NotificationEvents();
         this.messageLines       = new MessageLines();
+        this.pauseNotices       = new PauseNotices();
+
+        this.modeRequests     = new LocalModeRequests();
+        this.effectsPresented = false;
 
         this.statTextOverrides = new StatTextOverrides();
         this.buttonStates      = new ScrButtonStates();
@@ -143,6 +154,27 @@ public final class InterfaceLink {
     }
 
     /**
+     * @return the pauses and resumes that the commands of the ticks made, which the local interface takes
+     */
+    public @NotNull PauseNotices getPauseNotices() {
+        return this.pauseNotices;
+    }
+
+    /**
+     * @return the requests that the simulation made to the cursor modes while the effects are presented ({@link #setEffectsPresented})
+     */
+    public @NotNull LocalModeRequests getModeRequests() {
+        return this.modeRequests;
+    }
+
+    /**
+     * @return {@code true} if a presentation effect of each tick presents its output ({@link #setEffectsPresented}), {@code false} otherwise
+     */
+    public boolean isEffectsPresented() {
+        return this.effectsPresented;
+    }
+
+    /**
      * @return the {@code stat_txt} strings shown instead of those of the game's table
      */
     public @NotNull StatTextOverrides getStatTextOverrides() {
@@ -192,10 +224,12 @@ public final class InterfaceLink {
     }
 
     /**
-     * @return the local interface's cursor modes the simulation ends; without a local interface {@link LocalInterfaceMode#NONE}
+     * @return the cursor modes the simulation ends: the requests that a presentation effect of the tick presents while the effects are presented
+     *         ({@link #setEffectsPresented}), otherwise the local interface's cursor modes, or {@link LocalInterfaceMode#NONE} without a local
+     *         interface
      */
     public @NotNull LocalInterfaceMode getLocalInterfaceMode() {
-        return this.localInterfaceMode;
+        return this.effectsPresented ? this.modeRequests : this.localInterfaceMode;
     }
 
     /**
@@ -282,6 +316,18 @@ public final class InterfaceLink {
     }
 
     /**
+     * Sets whether a presentation effect of each tick presents its output: the message lines hold the notifications of the ticks as text reports
+     * ({@link MessageLines#setReporting}) and the simulation's requests to the cursor modes go to the held requests ({@link #getModeRequests()}).
+     *
+     * @param effectsPresented whether the effects are presented
+     */
+    public void setEffectsPresented(boolean effectsPresented) {
+        this.effectsPresented = effectsPresented;
+
+        this.messageLines.setReporting(effectsPresented);
+    }
+
+    /**
      * Sets the local outgoing turn buffer, which the live session or replay playback owns.
      *
      * @param outgoingTurn the buffer, or {@code null} when not available
@@ -352,7 +398,7 @@ public final class InterfaceLink {
         this.localSelection.removeUnit(unit);
 
         if (this.localSelection.getSelectedPoolIndex(0) == LocalSelection.EMPTY_SLOT) {
-            this.localInterfaceMode.leaveModes();
+            this.getLocalInterfaceMode().leaveModes();
         }
     }
 

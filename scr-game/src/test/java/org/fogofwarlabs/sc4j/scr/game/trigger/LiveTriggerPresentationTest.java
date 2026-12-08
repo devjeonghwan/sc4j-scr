@@ -463,13 +463,17 @@ final class LiveTriggerPresentationTest {
 
         while (shown == 0 && updates < UPDATE_CALL_LIMIT) {
             ScrTriggerSystem.update(context, FRAME_DURATION, LIVE_GAME, 0, 0);
-            shown = context.consumeOutcomeDisplay();
+            shown = context.getOutcomeDisplay();
             updates++;
         }
 
         Assertions.assertEquals(VICTORY_SCREEN, shown, "A draw shows the victory screen.");
         Assertions.assertEquals(VICTORY_COUNTDOWN_RELOAD, context.getVictoryCountdown());
-        Assertions.assertEquals(0, context.consumeOutcomeDisplay());
+        Assertions.assertEquals(VICTORY_SCREEN, context.getOutcomeDisplay(), "The outcome stays until the next trigger update.");
+
+        ScrTriggerSystem.update(context, FRAME_DURATION, LIVE_GAME, 0, 0);
+
+        Assertions.assertEquals(0, context.getOutcomeDisplay());
     }
 
     @Test
@@ -483,7 +487,7 @@ final class LiveTriggerPresentationTest {
         for (int call = 0; call < UPDATE_CALL_LIMIT; call++) {
             ScrTriggerSystem.update(context, FRAME_DURATION, REPLAY_GAME, 0, 0);
 
-            Assertions.assertEquals(0, context.consumeOutcomeDisplay());
+            Assertions.assertEquals(0, context.getOutcomeDisplay());
         }
 
         Assertions.assertEquals(1, context.getVictoryCountdown());

@@ -1,5 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.game.presentation;
 
+import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.presentation.MessageLines.TextLayout;
 import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
@@ -232,6 +235,38 @@ final class MessageLinesTest {
      * A DWORD of four zero bytes.
      */
     private static final int ZERO_DWORD = 0;
+
+    /**
+     * The local section of the message lines as a system snapshot part, so a system snapshot copies and captures it.
+     */
+    private static final class LocalLines implements SnapshotContributor {
+        private final @NotNull MessageLines lines;
+
+        private LocalLines(@NotNull MessageLines lines) {
+            this.lines = lines;
+        }
+
+        /**
+         * Writes this part of the simulation state.
+         *
+         * @param writer the writer of the snapshot
+         */
+        @Override
+        public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+            this.lines.writeLocalSnapshot(writer);
+        }
+
+        /**
+         * Reads this part of the simulation state back, replacing the current values.
+         *
+         * @param reader the reader of the snapshot
+         * @throws IOException if the snapshot ends early or its values do not fit this part (another size, an unknown reference or a part one side lacks)
+         */
+        @Override
+        public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+            this.lines.readLocalSnapshot(reader);
+        }
+    }
 
     /**
      * Creates a {@link MessageLines} instance with the fixture layout, clock, sender names and colors.
@@ -741,7 +776,7 @@ final class MessageLinesTest {
     }
 
     @Test
-    void read_snapshot_should_restore_the_lines_and_tell_the_text_listener_every_line() throws IOException {
+    void read_local_snapshot_should_restore_the_lines_and_tell_the_text_listener_every_line() throws IOException {
         MessageLines source = new MessageLines();
         MessageLines target = new MessageLines();
         List<Integer> written = new ArrayList<>();
@@ -767,7 +802,7 @@ final class MessageLinesTest {
             }
         });
 
-        SystemSnapshotScenario.copySnapshot(source, target);
+        SystemSnapshotScenario.copySnapshot(new LocalLines(source), new LocalLines(target));
 
         for (int line = 0; line < MessageLines.LINE_COUNT; line++) {
             Assertions.assertArrayEquals(source.getLine(line), target.getLine(line), "line " + line);
@@ -781,6 +816,7 @@ final class MessageLinesTest {
         Assertions.assertTrue(target.isTriggerText(WRAPPED_LINE));
         Assertions.assertEquals(source.getNextLine(), target.getNextLine());
         Assertions.assertEquals(MessageLines.ROTATING_LINES + 1, written.size(), "Every rotating line and the system line count as written.");
-        Assertions.assertArrayEquals(SystemSnapshotScenario.captureSnapshot(source), SystemSnapshotScenario.captureSnapshot(target));
+        Assertions.assertArrayEquals(SystemSnapshotScenario.captureSnapshot(new LocalLines(source)),
+                                     SystemSnapshotScenario.captureSnapshot(new LocalLines(target)));
     }
 }

@@ -8,6 +8,10 @@ import org.fogofwarlabs.sc4j.engine.session.ReplayStart;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.simulation.SimulationDriver;
 import org.fogofwarlabs.sc4j.engine.simulation.TickListener;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.MachineInputRecord;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.MachineInputSource;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommand;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
@@ -16,7 +20,12 @@ import org.fogofwarlabs.sc4j.scr.game.frame.GameFrame;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.frame.UnitPhase;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
+import org.fogofwarlabs.sc4j.scr.game.presentation.InterfaceLink;
+import org.fogofwarlabs.sc4j.scr.game.presentation.MessageLines;
 import org.fogofwarlabs.sc4j.scr.game.presentation.MusicRotation;
+import org.fogofwarlabs.sc4j.scr.game.presentation.PauseNotices;
+import org.fogofwarlabs.sc4j.scr.game.presentation.PresentationEffects;
+import org.fogofwarlabs.sc4j.scr.game.presentation.PresentationSink;
 import org.fogofwarlabs.sc4j.scr.game.presentation.StartScreenUtils;
 import org.fogofwarlabs.sc4j.scr.game.session.PauseNotice;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.PlayerSlots;
@@ -89,6 +98,132 @@ public final class ReplayRuntime implements AutoCloseable {
         @Override
         public void onRestore(org.fogofwarlabs.sc4j.engine.game.@NotNull Game game, int tick) {
             ReplayRuntime.this.updateTickRate();
+        }
+    }
+
+    /**
+     * Records the host clock that the session reads before each game loop ({@link ReplaySession#prepare}) as a per-tick machine input of the
+     * game: the first run of a tick reads the client's host clock, and every run again of the tick reads the value of its first run.
+     */
+    private static final class RecordedHostTicks implements HostTickSource, MachineInputSource, TickListener {
+        private @Nullable HostTickSource source;
+
+        private int elapsedTicks;
+        private boolean recorded;
+
+        /**
+         * Creates a {@link RecordedHostTicks} instance without a host clock.
+         */
+        private RecordedHostTicks() {
+            this.source = null;
+
+            this.elapsedTicks = 0;
+            this.recorded     = false;
+        }
+
+        /**
+         * @return this recorded host clock for the session, or {@code null} without the client's host clock
+         */
+        private @Nullable HostTickSource getSessionSource() {
+            return this.source == null ? null : this;
+        }
+
+        /**
+         * Sets the client's host clock, which the first run of each tick reads.
+         *
+         * @param source the host clock, or {@code null} for none
+         */
+        private void setSource(@Nullable HostTickSource source) {
+            this.source = source;
+        }
+
+        /**
+         * Reads the elapsed tick difference that the unit phase compares with its host-timing diagnostic range.
+         * <p>
+         * Returns the value the run of the tick recorded, or reads the client's host clock for a tick without a record.
+         *
+         * @return the wrapped 32-bit difference of the host uptime clock and an earlier reading of the same clock
+         * @throws IllegalStateException if the platform call fails or the runtime has no host clock
+         */
+        @Override
+        public int readElapsedTicks() {
+            if (this.recorded) {
+                return this.elapsedTicks;
+            }
+
+            HostTickSource current = this.source;
+
+            if (current == null) {
+                throw Exceptions.newIllegalStateException("The runtime has no host clock.");
+            }
+
+            return current.readElapsedTicks();
+        }
+
+        /**
+         * Writes the values the run of the tick that runs next reads, as they are now: at the first run of the tick, and at a restore to keep the
+         * live values for the next first run.
+         * <p>
+         * Writes the client's host clock as it reads now, or that the runtime has none.
+         *
+         * @param writer the writer of the values
+         * @throws IllegalStateException if the platform call fails
+         */
+        @Override
+        public void writeMachineInputs(@NotNull StateSnapshotWriter writer) {
+            HostTickSource current = this.source;
+
+            this.recorded = current != null;
+
+            if (writer.writePresence(current)) {
+                this.elapsedTicks = current.readElapsedTicks();
+
+                writer.writeInt(this.elapsedTicks);
+            }
+        }
+
+        /**
+         * Reads values that {@link #writeMachineInputs} wrote and sets them as the values the next run reads: before every run again of a tick,
+         * and before the next first run after a restore.
+         * <p>
+         * Reads the host clock of the tick's first run.
+         *
+         * @param reader the reader of the values
+         * @throws IOException if the values end early or do not fit this source
+         */
+        @Override
+        public void readMachineInputs(@NotNull StateSnapshotReader reader) throws IOException {
+            this.recorded = reader.readBoolean();
+
+            if (this.recorded) {
+                this.elapsedTicks = reader.readInt();
+            }
+        }
+
+        /**
+         * Called after a tick ran, for the first time or again after a restore.
+         * <p>
+         * Does nothing.
+         *
+         * @param game the game in its state after the tick
+         * @param tick the tick, {@code 0} for the first
+         */
+        @Override
+        public void onTick(org.fogofwarlabs.sc4j.engine.game.@NotNull Game game, int tick) {
+        }
+
+        /**
+         * Called after the game was restored to its state before a tick, which runs next: state derived from the later ticks is stale. The game's
+         * systems rebuilt their local state already.
+         * <p>
+         * Forgets the recorded value: a run again of a tick without a record reads the client's host clock.
+         *
+         * @param game the game in its restored state
+         * @param tick the tick that runs next
+         */
+        @Override
+        public void onRestore(org.fogofwarlabs.sc4j.engine.game.@NotNull Game game, int tick) {
+            this.recorded = false;
         }
     }
 
@@ -353,6 +488,10 @@ public final class ReplayRuntime implements AutoCloseable {
      * as its ticks.
      */
     private final @NotNull Simulation simulation;
+    /**
+     * The host clock that the session reads, recorded per tick ({@link #setHostTickSource}).
+     */
+    private final @NotNull RecordedHostTicks hostTicks;
 
     private final int @NotNull [] viewport;
     private final int instructionLimit;
@@ -367,7 +506,10 @@ public final class ReplayRuntime implements AutoCloseable {
 
     private @Nullable ReplayCommandObserver commandObserver;
     private ReplayCommandExecutor.@Nullable PlaybackControl playbackControl;
-    private @Nullable HostTickSource hostTickSource;
+    /**
+     * The presentation effects of the game's ticks ({@link #setPresentationSink}), or {@code null} while the client presents the ticks itself.
+     */
+    private @Nullable PresentationEffects presentationEffects;
 
     /**
      * Whether the engine's replay player runs the started session ({@link #createStart}) instead of a player of the runtime.
@@ -479,6 +621,7 @@ public final class ReplayRuntime implements AutoCloseable {
                               ? new ReplayStartup(replay, mapFile, gameData, initialization, viewportWidth, viewportHeight, instructionLimit)
                               : new ReplayStartup(replay, mapFile, gameData, initialization, game, instructionLimit);
         this.simulation     = new Simulation(this.startup.getGame().getEngineGame());
+        this.hostTicks      = new RecordedHostTicks();
 
         this.viewport         = new int[]{0, 0, viewportWidth, viewportHeight};
         this.instructionLimit = instructionLimit;
@@ -488,9 +631,9 @@ public final class ReplayRuntime implements AutoCloseable {
         this.sourceFile   = null;
         this.seekBack     = false;
 
-        this.commandObserver = null;
-        this.playbackControl = null;
-        this.hostTickSource  = null;
+        this.commandObserver     = null;
+        this.playbackControl     = null;
+        this.presentationEffects = null;
 
         this.playback      = game != null;
         this.sessionDriver = null;
@@ -508,6 +651,15 @@ public final class ReplayRuntime implements AutoCloseable {
 
         this.playerStartFrame = 0;
         this.seekFrame        = NO_SEEK_FRAME;
+
+        org.fogofwarlabs.sc4j.engine.game.Game engineGame = this.startup.getGame().getEngineGame();
+        MessageLines messageLines = this.startup.getGame().getInterfaceLink().getMessageLines();
+        MachineInputRecord machineInputs = engineGame.getMachineInputs();
+
+        messageLines.setLocalActions(engineGame.getLocalActions());
+        machineInputs.addSource(this.hostTicks);
+        machineInputs.addSource(messageLines);
+        this.simulation.addTickListener(this.hostTicks);
     }
 
     /**
@@ -719,16 +871,39 @@ public final class ReplayRuntime implements AutoCloseable {
 
     /**
      * Sets the host clock that the session reads before each game loop that runs a frame ({@link ReplaySession#setHostTickSource}); it may be
-     * set before or after {@link #start}.
+     * set before or after {@link #start}. The game records it per tick as a machine input: the first run of a tick reads the host clock, and
+     * every run again of the tick reads the value of its first run.
      *
      * @param hostTickSource the host clock, or {@code null} to take only the readings that {@link #step} gives
      */
     public void setHostTickSource(@Nullable HostTickSource hostTickSource) {
-        this.hostTickSource = hostTickSource;
+        this.hostTicks.setSource(hostTickSource);
 
         if (this.session != null) {
-            this.session.setHostTickSource(hostTickSource);
+            this.session.setHostTickSource(this.hostTicks.getSessionSource());
         }
+    }
+
+    /**
+     * Makes the game's ticks present their output through a client side: a presentation effect listener of the simulation submits the output
+     * of every tick to the simulation's effect journal ({@link PresentationEffects}), which the client plays through the sink, and the game's
+     * interface link holds that output for it ({@link InterfaceLink#setEffectsPresented}). Without a sink the client presents the ticks itself.
+     * A sink set before {@link #start} hears the startup phases too.
+     *
+     * @param sink the client side, which plays the effects
+     * @throws IllegalStateException if a sink is already set
+     */
+    public void setPresentationSink(@NotNull PresentationSink sink) {
+        if (this.presentationEffects != null) {
+            throw Exceptions.newIllegalStateException("The presentation sink is set once.");
+        }
+
+        PresentationEffects effects = new PresentationEffects(this, sink);
+
+        this.presentationEffects = effects;
+
+        this.getGame().getInterfaceLink().setEffectsPresented(true);
+        this.simulation.addTickListener(effects);
     }
 
     /**
@@ -787,12 +962,12 @@ public final class ReplayRuntime implements AutoCloseable {
     }
 
     /**
-     * Takes the pauses and resumes the recorded commands made ({@link ReplayCommandExecutor#takePauseNotices}).
+     * Takes the pauses and resumes the recorded commands made ({@link PauseNotices#take()}).
      *
      * @return the notices in execution order, empty before the start
      */
     public @NotNull List<PauseNotice> takePauseNotices() {
-        return this.commandExecutor == null ? List.of() : this.commandExecutor.takePauseNotices();
+        return this.getGame().getInterfaceLink().getPauseNotices().take();
     }
 
     /**
@@ -927,7 +1102,7 @@ public final class ReplayRuntime implements AutoCloseable {
             ReplaySession replaySession = new ReplaySession(game, this.replay, handler, frameRunner);
 
             replaySession.setPlaybackControl(this.playbackControl);
-            replaySession.setHostTickSource(this.hostTickSource);
+            replaySession.setHostTickSource(this.hostTicks.getSessionSource());
             game.markWorldInitialized();
 
             if (this.sessionDriver != null) {
@@ -997,14 +1172,22 @@ public final class ReplayRuntime implements AutoCloseable {
     }
 
     /**
-     * Moves the host display behind the replay session among the tick listeners of the simulation, once the start of the session's player added
-     * the session ({@link ReplaySession#createStart}): the display heard the startup phases and follows each game loop after the session.
+     * Moves the host display, then the presentation effects ({@link #setPresentationSink}), behind the replay session among the tick listeners of
+     * the simulation, once the start of the session's player added the session ({@link ReplaySession#createStart}): the display heard the
+     * startup phases and follows each game loop after the session.
      *
      * @param replayDisplay the host display
      */
     private void moveDisplayBehindSession(@NotNull ReplayDisplay replayDisplay) {
+        PresentationEffects effects = this.presentationEffects;
+
         this.simulation.removeTickListener(replayDisplay);
         this.simulation.addTickListener(replayDisplay);
+
+        if (effects != null) {
+            this.simulation.removeTickListener(effects);
+            this.simulation.addTickListener(effects);
+        }
     }
 
     /**

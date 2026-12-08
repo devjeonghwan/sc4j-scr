@@ -2510,7 +2510,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      */
     public int updateOutcome(@NotNull Game game) {
         ScrTriggerContext triggers = game.getTriggerContext();
-        int due = triggers == null ? 0 : triggers.consumeOutcomeDisplay();
+        int due = triggers == null ? 0 : triggers.getOutcomeDisplay();
 
         if (this.localOutcome == 0 && due != 0) {
             this.localOutcome = due;

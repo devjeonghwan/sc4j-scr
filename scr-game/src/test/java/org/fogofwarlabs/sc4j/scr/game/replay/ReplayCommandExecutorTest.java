@@ -1107,7 +1107,7 @@ final class ReplayCommandExecutorTest {
         Assertions.assertEquals(1, triggers.getPhaseGate());
         Assertions.assertTrue(playbackPaused[0]);
 
-        List<PauseNotice> notices = executor.takePauseNotices();
+        List<PauseNotice> notices = state.getInterfaceLink().getPauseNotices().take();
 
         Assertions.assertEquals(1, notices.size());
         Assertions.assertTrue(notices.getFirst().isPaused());
@@ -1124,7 +1124,7 @@ final class ReplayCommandExecutorTest {
         Assertions.assertEquals(0, triggers.getPhaseGate());
         Assertions.assertFalse(playbackPaused[0]);
 
-        notices = executor.takePauseNotices();
+        notices = state.getInterfaceLink().getPauseNotices().take();
 
         Assertions.assertEquals(1, notices.size(), "the repeated pause makes no notice");
         Assertions.assertFalse(notices.getFirst().isPaused());

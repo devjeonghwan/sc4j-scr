@@ -7,6 +7,7 @@ import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.*;
 import org.fogofwarlabs.sc4j.scr.game.order.UnitSelection;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
+import org.fogofwarlabs.sc4j.scr.game.presentation.InterfaceLink;
 import org.fogofwarlabs.sc4j.scr.game.presentation.LocalInterfaceMode;
 import org.fogofwarlabs.sc4j.scr.game.session.LiveGame;
 import org.fogofwarlabs.sc4j.scr.game.session.PauseNotice;
@@ -17,8 +18,6 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
-import java.util.ArrayList;
-import java.util.List;
 
 /**
  * Executes recorded commands at their frame boundary: the native command dispatcher. A command runs as the engine command type of its type byte
@@ -96,10 +95,6 @@ public final class ReplayCommandExecutor implements ReplayCommandHandler {
      * The playback state retained by Pause and restored by Resume.
      */
     private boolean playbackPausedAtPause;
-    /**
-     * The pauses and resumes executed since the interface last took them ({@link #takePauseNotices}).
-     */
-    private final @NotNull List<PauseNotice> pauseNotices;
 
     /**
      * The native command types of this dispatcher by type byte ({@link NativeCommandTable}), and the input their payloads are read with.
@@ -141,7 +136,6 @@ public final class ReplayCommandExecutor implements ReplayCommandHandler {
         this.playbackControl = null;
 
         this.playbackPausedAtPause = false;
-        this.pauseNotices          = new ArrayList<>();
 
         this.commandTypes = new NativeCommandTable(this, instructionLimit).createTypes();
         this.input        = new CommandInput();
@@ -340,19 +334,6 @@ public final class ReplayCommandExecutor implements ReplayCommandHandler {
     }
 
     /**
-     * Takes and clears the executed pause and resume notices for interface messages and palette changes.
-     *
-     * @return the notices in execution order
-     */
-    public @NotNull List<PauseNotice> takePauseNotices() {
-        List<PauseNotice> taken = List.copyOf(this.pauseNotices);
-
-        this.pauseNotices.clear();
-
-        return taken;
-    }
-
-    /**
      * Executes the command before the simulation advances the current frame.
      *
      * @param game    the simulation state
@@ -500,7 +481,8 @@ public final class ReplayCommandExecutor implements ReplayCommandHandler {
 
     /**
      * Applies Pause or Resume outside multiplayer, retaining the playback state across the pair. Each command that pauses or resumes adds a notice
-     * without decrementing the initial pause count and ends the local interface's cursor modes ({@link LocalInterfaceMode#leaveModes}).
+     * without decrementing the initial pause count to the game's pause notices ({@link InterfaceLink#getPauseNotices()}) and ends the local
+     * interface's cursor modes ({@link LocalInterfaceMode#leaveModes}).
      *
      * @param game  the simulation state
      * @param slot  the issuing player slot
@@ -532,7 +514,7 @@ public final class ReplayCommandExecutor implements ReplayCommandHandler {
                 playback.setPlaybackPaused(true);
             }
 
-            this.pauseNotices.add(new PauseNotice(slot, true, LiveGame.INITIAL_PAUSES));
+            game.getInterfaceLink().getPauseNotices().add(new PauseNotice(slot, true, LiveGame.INITIAL_PAUSES));
             game.getInterfaceLink().getLocalInterfaceMode().leaveModes();
 
             return;
@@ -546,7 +528,7 @@ public final class ReplayCommandExecutor implements ReplayCommandHandler {
             playback.setPlaybackPaused(false);
         }
 
-        this.pauseNotices.add(new PauseNotice(slot, false, LiveGame.INITIAL_PAUSES));
+        game.getInterfaceLink().getPauseNotices().add(new PauseNotice(slot, false, LiveGame.INITIAL_PAUSES));
         game.getInterfaceLink().getLocalInterfaceMode().leaveModes();
     }
 }

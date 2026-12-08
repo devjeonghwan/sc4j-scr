@@ -109,8 +109,8 @@ import java.util.Map;
  * local interface bytes of the units and the view marks of the sprites are local columns of their pools ({@link UnitInterfaceState},
  * {@link SpriteViewMarks}); the local section of the snapshot holds the secondary sprite effects ({@link SpriteSystem#writeLocalSnapshot}), and a
  * restore of the game from a snapshot rebuilds the selection nodes, and the secondary sprite effects when it leaves the local section unread, from
- * the restored game ({@link #rebuildLocalState}). The C runtime generator and the temporary creep flag of the map tiles, which follow the local
- * machine, are this game system's part of the local section ({@link #writeLocalSnapshot}). The engine state hash covers the state this game system
+ * the restored game ({@link #rebuildLocalState}). The C runtime generator, the temporary creep flag of the map tiles and the message lines, which
+ * follow the local machine, are this game system's part of the local section ({@link #writeLocalSnapshot}). The engine state hash covers the state this game system
  * keeps itself through {@link #contributeStateHash}, and the state of each data-owning engine system through that system; the state snapshot
  * holds this game system's own part through {@link #writeSnapshot}, the state of the simulation plugins included, and the state of the game
  * plugins through a system of its own ({@link ScrGamePluginSystem}). A game whose simulation plugins or game plugins cannot write their state
@@ -2872,10 +2872,9 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
      * stored ({@link CostTests}), then the psi providers ({@link UnitPsi#writeSnapshot}), the head of the cloaked-unit list
      * ({@link UnitCloaking#writeSnapshot}), whether the selection exists and its state ({@link UnitSelection#writeSnapshot}), whether each of the
      * game's data copy ({@link GameData#writeSnapshot}), the frame runner ({@link ReplayFrameRunner#writeSnapshot}), the replay session
-     * ({@link ReplaySession#writeSnapshot}) and the simulation plugins ({@link ScrSimulationPlugins#writeSnapshot}) exists and its state, the local
-     * vision ({@link LocalVision#writeSnapshot}) and the message lines ({@link MessageLines#writeSnapshot}). The random generator and the tick clock
-     * are the engine snapshot's own part; the order pool and the projectiles are their owners' part. Writing changes no state: no psi provider leaves
-     * its list and no selection image is unlinked.
+     * ({@link ReplaySession#writeSnapshot}) and the simulation plugins ({@link ScrSimulationPlugins#writeSnapshot}) exists and its state and the
+     * local vision ({@link LocalVision#writeSnapshot}). The random generator and the tick clock are the engine snapshot's own part; the order pool
+     * and the projectiles are their owners' part. Writing changes no state: no psi provider leaves its list and no selection image is unlinked.
      *
      * @param writer the writer of the snapshot
      */
@@ -2970,7 +2969,6 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
         }
 
         this.localVision.writeSnapshot(writer);
-        this.interfaceLink.getMessageLines().writeSnapshot(writer);
     }
 
     /**
@@ -3065,14 +3063,14 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
         }
 
         this.localVision.readSnapshot(reader);
-        this.interfaceLink.getMessageLines().readSnapshot(reader);
     }
 
     /**
      * Writes the local values of this part into the local section of a state snapshot.
      * <p>
-     * Writes the state of the C runtime generator ({@link RuntimeRandom#writeSnapshot}), then the temporary creep flag of the map tiles
-     * ({@link GameMap#writeLocalSnapshot}), the values that follow the local machine and that the state hash and {@link #writeSnapshot} leave out.
+     * Writes the state of the C runtime generator ({@link RuntimeRandom#writeSnapshot}), the temporary creep flag of the map tiles
+     * ({@link GameMap#writeLocalSnapshot}) and the message lines ({@link MessageLines#writeLocalSnapshot}), the values that follow the local
+     * machine and that the state hash and {@link #writeSnapshot} leave out.
      *
      * @param writer the writer of the snapshot
      */
@@ -3080,11 +3078,12 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
     public void writeLocalSnapshot(@NotNull StateSnapshotWriter writer) {
         this.runtimeRandom.writeSnapshot(writer);
         this.map.writeLocalSnapshot(writer, MapTileFlags.TEMPORARY_CREEP);
+        this.interfaceLink.getMessageLines().writeLocalSnapshot(writer);
     }
 
     /**
      * Reads the local values of this part back from the local section of a state snapshot, replacing the current values: the state of the C runtime
-     * generator and the temporary creep flag of the map tiles.
+     * generator, the temporary creep flag of the map tiles and the message lines.
      *
      * @param reader the reader of the snapshot
      * @throws IOException if the local section ends early or its values do not fit the map
@@ -3093,6 +3092,7 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
     public void readLocalSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
         this.runtimeRandom.readSnapshot(reader);
         this.map.readLocalSnapshot(reader, MapTileFlags.TEMPORARY_CREEP);
+        this.interfaceLink.getMessageLines().readLocalSnapshot(reader);
     }
 
     /**

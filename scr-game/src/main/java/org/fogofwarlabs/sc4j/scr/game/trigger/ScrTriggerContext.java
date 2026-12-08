@@ -48,11 +48,11 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
      */
     public static final int COUNTDOWN_HIDDEN = -1;
     /**
-     * The {@link #consumeOutcomeDisplay()} value of a due defeat screen.
+     * The {@link #getOutcomeDisplay()} value of a due defeat screen.
      */
     public static final int OUTCOME_DEFEAT_SCREEN = 2;
     /**
-     * The {@link #consumeOutcomeDisplay()} value of a due victory screen.
+     * The {@link #getOutcomeDisplay()} value of a due victory screen.
      */
     public static final int OUTCOME_VICTORY_SCREEN = 3;
     /**
@@ -678,7 +678,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
     int multiplayerSession;
     int resultFlags;
     /**
-     * The outcome screen due for the local player ({@link #consumeOutcomeDisplay()}); outside the hash, as it follows the local player's result.
+     * The outcome screen due for the local player ({@link #getOutcomeDisplay()}); outside the hash, as it follows the local player's result.
      */
     int outcomeDisplay;
 
@@ -2194,18 +2194,14 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
 
 
     /**
-     * Returns and clears the outcome screen that the non-replay branch of the trigger update made due in the last update: when the countdown
-     * reaches zero it reloads {@code 45}; a local player's defeat shows the defeat screen and a victory or draw the victory screen; an observing
-     * local player sees the victory screen once every initially active player has a victory state.
+     * Returns the outcome screen that the non-replay branch of the last trigger update made due; the next trigger update clears it: when the
+     * countdown reaches zero it reloads {@code 45}; a local player's defeat shows the defeat screen and a victory or draw the victory screen; an
+     * observing local player sees the victory screen once every initially active player has a victory state.
      *
      * @return {@link #OUTCOME_DEFEAT_SCREEN} for the defeat screen, {@link #OUTCOME_VICTORY_SCREEN} for the victory screen, or {@code 0} when none is due
      */
-    public int consumeOutcomeDisplay() {
-        int outcome = this.outcomeDisplay;
-
-        this.outcomeDisplay = 0;
-
-        return outcome;
+    public int getOutcomeDisplay() {
+        return this.outcomeDisplay;
     }
 
     /**

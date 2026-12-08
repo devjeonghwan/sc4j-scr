@@ -13,6 +13,7 @@ import org.fogofwarlabs.sc4j.scr.game.frame.GameExecutionScope;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameFrame;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.presentation.InterfaceLink;
+import org.fogofwarlabs.sc4j.scr.game.presentation.MessageLines;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerSystem;
@@ -175,7 +176,8 @@ public final class ReplayFrameRunner implements SnapshotContributor {
 
 
     /**
-     * Checks the established contexts before any pending command is consumed.
+     * Checks the established contexts before any pending command is consumed, then sets the host clock that the message lines read during the
+     * tick ({@link MessageLines#prepareTickClock}).
      *
      * @throws IllegalStateException         if an earlier frame stopped part way and no restore ended the engine tick runner's failure since
      * @throws UnsupportedOperationException if the world, selection, execution scope, production statistics or foliage state is not established
@@ -191,6 +193,8 @@ public final class ReplayFrameRunner implements SnapshotContributor {
             (this.foliageEnabled && this.game.getFoliage() == null)) {
             throw Exceptions.newUnsupportedOperationException("Native replay execution requires established world, selection and accounting state.");
         }
+
+        this.game.getInterfaceLink().getMessageLines().prepareTickClock();
     }
 
     /**
@@ -300,7 +304,9 @@ public final class ReplayFrameRunner implements SnapshotContributor {
 
     /**
      * Runs the display clock step, also while paused: refreshes the local interface's display state when the second of the display clock changes
-     * ({@link InterfaceLink#requestDisplayRefresh}). A tick without a frame ({@link #skipFrame}) runs no display clock step.
+     * ({@link InterfaceLink#requestDisplayRefresh}), then expires the message lines on the host clock of the tick when the frame completed
+     * ({@link #isFrameCompleted()}, {@link MessageLines#expireByHostClock}). A tick without a frame ({@link #skipFrame}) runs no display clock
+     * step.
      *
      * @throws UnsupportedOperationException if the local interface refuses the display refresh
      */
@@ -314,6 +320,10 @@ public final class ReplayFrameRunner implements SnapshotContributor {
         if (seconds != this.displaySeconds) {
             this.displaySeconds = seconds;
             this.game.getInterfaceLink().requestDisplayRefresh();
+        }
+
+        if (this.isFrameCompleted()) {
+            this.game.getInterfaceLink().getMessageLines().expireByHostClock();
         }
     }
 
