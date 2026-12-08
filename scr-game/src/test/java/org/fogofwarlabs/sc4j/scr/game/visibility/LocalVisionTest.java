@@ -1,5 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.game.visibility;
 
+import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
@@ -111,6 +114,46 @@ final class LocalVisionTest {
      * The sprite flag of a shown solid selection circle.
      */
     private static final int SELECTION_CIRCLE_FLAG = 0x01;
+
+    /**
+     * The local section of the vision as a system snapshot part, so a system snapshot copies and captures it.
+     */
+    private static final class LocalVisionPart implements SnapshotContributor {
+        /**
+         * The vision whose local section this part writes and reads.
+         */
+        private final @NotNull LocalVision vision;
+
+        /**
+         * Creates a {@link LocalVisionPart} instance.
+         *
+         * @param vision the vision whose local section this part writes and reads
+         */
+        private LocalVisionPart(@NotNull LocalVision vision) {
+            this.vision = vision;
+        }
+
+        /**
+         * Writes this part of the simulation state.
+         *
+         * @param writer the writer of the snapshot
+         */
+        @Override
+        public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+            this.vision.writeLocalSnapshot(writer);
+        }
+
+        /**
+         * Reads this part of the simulation state back, replacing the current values.
+         *
+         * @param reader the reader of the snapshot
+         * @throws IOException if the snapshot ends early or its values do not fit this part (another size, an unknown reference or a part one side lacks)
+         */
+        @Override
+        public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+            this.vision.readLocalSnapshot(reader);
+        }
+    }
 
     private static @NotNull Game createGame(boolean replay) {
         Game game = Game.create(null, new GameMap(1, 1, 0, new int[1]), 0);
@@ -334,7 +377,7 @@ final class LocalVisionTest {
     }
 
     @Test
-    void read_snapshot_should_restore_the_masks_the_reveal_and_the_unchecked_players() throws IOException {
+    void read_local_snapshot_should_restore_the_masks_the_reveal_and_the_unchecked_players() throws IOException {
         LocalVision source = createGame(true).getLocalVision();
         LocalVision target = createGame(true).getLocalVision();
 
@@ -342,12 +385,13 @@ final class LocalVisionTest {
         source.keepViewerChoice(true, SECOND_PLAYER);
         source.setComparisonMask(FIRST_PLAYER);
 
-        SystemSnapshotScenario.copySnapshot(source, target);
+        SystemSnapshotScenario.copySnapshot(new LocalVisionPart(source), new LocalVisionPart(target));
 
         Assertions.assertEquals(EVERY_PLAYER & ~SECOND_PLAYER, target.getReplayMask());
         Assertions.assertEquals(FIRST_PLAYER, target.getComparisonMask());
         Assertions.assertTrue(target.isRevealed());
         Assertions.assertEquals(SECOND_PLAYER, target.getHiddenPlayers());
-        Assertions.assertArrayEquals(SystemSnapshotScenario.captureSnapshot(source), SystemSnapshotScenario.captureSnapshot(target));
+        Assertions.assertArrayEquals(SystemSnapshotScenario.captureSnapshot(new LocalVisionPart(source)),
+                                     SystemSnapshotScenario.captureSnapshot(new LocalVisionPart(target)));
     }
 }

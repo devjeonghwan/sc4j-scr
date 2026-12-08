@@ -1,6 +1,12 @@
 package org.fogofwarlabs.sc4j.scr.game.presentation;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.LocalAction;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.LocalActionJournal;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.LocalSnapshotContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.MachineInputSource;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.game.ability.TransportCargo;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrModCommandSubmitter;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrNetworkRequester;
@@ -22,9 +28,13 @@ import java.io.IOException;
  * interface state, view, the local selection and cursor modes, the outgoing turn buffer and turn limits of the session), the mod command submitter
  * and the pause requester of a live session's local player, and the network requester of a live network game's local player.
  * <p>
- * None of this is simulation state; the state hash does not cover it.
+ * None of this is simulation state; the state hash does not cover it. The values the client supplies before every tick (the view, the key states,
+ * the interface values of each tick and the turn limits) are a per-tick machine input of the game ({@link #writeMachineInputs}); the local state
+ * that the ticks also write (the message lines, the local selection, the other interface values and the overridden strings) is part of the local
+ * section of the game's snapshot ({@link #writeLocalSnapshot}). The client's writes to that local state between ticks run through the game's local
+ * action journal ({@link #runLocalAction}).
  */
-public final class InterfaceLink {
+public final class InterfaceLink implements MachineInputSource, LocalSnapshotContributor {
     /**
      * The value of the turn limits while no session supplied them.
      */
@@ -87,6 +97,11 @@ public final class InterfaceLink {
     private @Nullable DisplayRefreshListener displayRefreshListener;
 
     /**
+     * The local action journal of the game ({@link #setLocalActions}), or {@code null} to apply every write to the local state at once.
+     */
+    private @Nullable LocalActionJournal localActions;
+
+    /**
      * Creates an {@link InterfaceLink} instance without a local interface or session.
      */
     public InterfaceLink() {
@@ -117,6 +132,8 @@ public final class InterfaceLink {
         this.pauseRequester         = null;
         this.networkRequester       = null;
         this.displayRefreshListener = null;
+
+        this.localActions = null;
     }
 
     /**
@@ -383,6 +400,39 @@ public final class InterfaceLink {
         this.displayRefreshListener = displayRefreshListener;
     }
 
+    /**
+     * Sets the local action journal of the game, which the writes to the local state run through ({@link #runLocalAction}), here and in the
+     * message lines ({@link MessageLines#setLocalActions}) and the interface values ({@link LocalInterfaceState#setLocalActions}).
+     *
+     * @param localActions the game's local action journal, or {@code null} to apply every write at once
+     */
+    public void setLocalActions(@Nullable LocalActionJournal localActions) {
+        this.localActions = localActions;
+
+        this.messageLines.setLocalActions(localActions);
+        this.localInterface.setLocalActions(localActions);
+    }
+
+
+    /**
+     * Runs a write to the local state of the game, such as the local selection, through the game's local action journal
+     * ({@link LocalActionJournal#run}): a write of the client between ticks is kept and applied again after a restore that undid it, a write
+     * inside a run of a tick is applied only. Without a journal the write is applied at once.
+     *
+     * @param action the write, with the values it writes
+     */
+    public void runLocalAction(@NotNull LocalAction action) {
+        LocalActionJournal journal = this.localActions;
+
+        if (journal == null) {
+            action.apply();
+
+            return;
+        }
+
+        journal.run(action);
+    }
+
 
     /**
      * Removes a unit the lifecycle retires, hides or gives away from the local selection ({@link LocalSelection#removeUnit}); when that leaves the
@@ -463,5 +513,79 @@ public final class InterfaceLink {
 
             this.localInterface.setStatusPanelCacheEntry(FIRST_CARGO_CACHE_ENTRY + slot, carried == null ? 0 : carried.getHitPoints());
         }
+    }
+
+    /**
+     * Writes the values the run of the tick that runs next reads, as they are now: at the first run of the tick, and at a restore to keep the
+     * live values for the next first run.
+     * <p>
+     * Writes the view ({@link LocalView#writeMachineInputs}), the key states ({@link LocalKeyStates#writeMachineInputs}), the interface values
+     * of each tick ({@link LocalInterfaceState#writeMachineInputs}) and the turn limits.
+     *
+     * @param writer the writer of the values
+     */
+    @Override
+    public void writeMachineInputs(@NotNull StateSnapshotWriter writer) {
+        this.localView.writeMachineInputs(writer);
+        this.localKeyStates.writeMachineInputs(writer);
+        this.localInterface.writeMachineInputs(writer);
+
+        writer.writeInt(this.latencyTurns);
+        writer.writeInt(this.maximumTurnBytes);
+    }
+
+    /**
+     * Reads values that {@link #writeMachineInputs} wrote and sets them as the values the next run reads: before every run again of a tick, and
+     * before the next first run after a restore.
+     *
+     * @param reader the reader of the values
+     * @throws IOException if the values end early or do not fit this source
+     */
+    @Override
+    public void readMachineInputs(@NotNull StateSnapshotReader reader) throws IOException {
+        this.localView.readMachineInputs(reader);
+        this.localKeyStates.readMachineInputs(reader);
+        this.localInterface.readMachineInputs(reader);
+
+        this.latencyTurns     = reader.readInt();
+        this.maximumTurnBytes = reader.readInt();
+    }
+
+    /**
+     * Writes the local values of this part into the local section of a state snapshot: the message lines ({@link MessageLines#writeLocalSnapshot}),
+     * the pool indices of the local selection slots, the interface values the ticks write ({@link LocalInterfaceState#writeLocalSnapshot}) and
+     * the overridden strings ({@link StatTextOverrides#writeLocalSnapshot}).
+     *
+     * @param writer the writer of the snapshot
+     */
+    @Override
+    public void writeLocalSnapshot(@NotNull StateSnapshotWriter writer) {
+        this.messageLines.writeLocalSnapshot(writer);
+
+        for (int position = 0; position < LocalSelection.CAPACITY; position++) {
+            writer.writeInt(this.localSelection.getSelectedPoolIndex(position));
+        }
+
+        this.localInterface.writeLocalSnapshot(writer);
+        this.statTextOverrides.writeLocalSnapshot(writer);
+    }
+
+    /**
+     * Reads the local values of this part back from the local section of a state snapshot, replacing the current values. The local selection
+     * takes its slots without a command or sound ({@link LocalSelection#setSelectedPoolIndexRaw}).
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the local section ends early or its values do not fit this part
+     */
+    @Override
+    public void readLocalSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        this.messageLines.readLocalSnapshot(reader);
+
+        for (int position = 0; position < LocalSelection.CAPACITY; position++) {
+            this.localSelection.setSelectedPoolIndexRaw(position, reader.readInt());
+        }
+
+        this.localInterface.readLocalSnapshot(reader);
+        this.statTextOverrides.readLocalSnapshot(reader);
     }
 }

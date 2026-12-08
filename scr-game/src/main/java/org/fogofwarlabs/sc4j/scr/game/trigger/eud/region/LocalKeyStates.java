@@ -1,17 +1,24 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger.eud.region;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.MachineInputSource;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.io.IOException;
 import java.util.Arrays;
 
 /**
  * Local keyboard input exposed through classic regions: unsigned key-state bytes indexed by virtual-key code, and
  * separately supplied pressed flags for asynchronous reads. The byte state is unknown until supplied; reads then fail.
  * These values belong to the local interface and are independent of simulation state.
+ * <p>
+ * The key states are a per-tick machine input of the game ({@link #writeMachineInputs}): a run again of a tick reads the key states its first
+ * run read.
  */
-public final class LocalKeyStates {
+public final class LocalKeyStates implements MachineInputSource {
     /**
      * The mask of the low BYTE.
      */
@@ -114,6 +121,51 @@ public final class LocalKeyStates {
      */
     public boolean isKnown() {
         return this.states != null;
+    }
+
+    /**
+     * Writes the values the run of the tick that runs next reads, as they are now: at the first run of the tick, and at a restore to keep the
+     * live values for the next first run.
+     * <p>
+     * Writes whether the key-state bytes are known and the bytes, then the asynchronous pressed flags.
+     *
+     * @param writer the writer of the values
+     */
+    @Override
+    public void writeMachineInputs(@NotNull StateSnapshotWriter writer) {
+        byte[] current = this.states;
+
+        if (writer.writePresence(current)) {
+            writer.writeBytes(current);
+        }
+
+        writer.writeBooleans(this.asyncPressed);
+    }
+
+    /**
+     * Reads values that {@link #writeMachineInputs} wrote and sets them as the values the next run reads: before every run again of a tick, and
+     * before the next first run after a restore.
+     *
+     * @param reader the reader of the values
+     * @throws IOException if the values end early or do not fit this source
+     */
+    @Override
+    public void readMachineInputs(@NotNull StateSnapshotReader reader) throws IOException {
+        if (reader.readBoolean()) {
+            byte[] current = this.states;
+
+            if (current == null) {
+                current = new byte[SIZE];
+
+                this.states = current;
+            }
+
+            reader.readBytes(current);
+        } else {
+            this.states = null;
+        }
+
+        reader.readBooleans(this.asyncPressed);
     }
 
 

@@ -652,11 +652,9 @@ public final class ReplayRuntime implements AutoCloseable {
         this.playerStartFrame = 0;
         this.seekFrame        = NO_SEEK_FRAME;
 
-        org.fogofwarlabs.sc4j.engine.game.Game engineGame = this.startup.getGame().getEngineGame();
         MessageLines messageLines = this.startup.getGame().getInterfaceLink().getMessageLines();
-        MachineInputRecord machineInputs = engineGame.getMachineInputs();
+        MachineInputRecord machineInputs = this.startup.getGame().getEngineGame().getMachineInputs();
 
-        messageLines.setLocalActions(engineGame.getLocalActions());
         machineInputs.addSource(this.hostTicks);
         machineInputs.addSource(messageLines);
         this.simulation.addTickListener(this.hostTicks);

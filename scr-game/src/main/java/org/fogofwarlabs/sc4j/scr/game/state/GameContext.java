@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.LocalSnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
@@ -27,9 +28,11 @@ import java.util.Arrays;
  * EUD writes reach (code constants, button sets, the visible fog level, the last error string).
  * <p>
  * The SC:R game creates its game context with itself, and the engine game registers that instance under {@link #KEY}, so the engine state hash
- * mixes the context values the later ticks read through this system, and the state snapshot holds every value of the context through it.
+ * mixes the context values the later ticks read through this system, and the state snapshot holds every value of the context through it: the
+ * values that follow the local player (the local relation table and the visible fog level) in its local section ({@link #writeLocalSnapshot}),
+ * the others in its shared part.
  */
-public final class GameContext implements GameSystem, StateHashContributor, SnapshotContributor {
+public final class GameContext implements GameSystem, StateHashContributor, SnapshotContributor, LocalSnapshotContributor {
     /**
      * The key of the game context of an SC:R game.
      */
@@ -60,6 +63,10 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
      * The game context offset of the local relation table: one byte per player.
      */
     private static final int LOCAL_RELATIONS_OFFSET = 0x2C7A;
+    /**
+     * The end of the local relation table in the game context.
+     */
+    private static final int LOCAL_RELATIONS_END = LOCAL_RELATIONS_OFFSET + PlayerTable.PLAYER_SLOTS;
     /**
      * The default fog level of visible tiles.
      */
@@ -179,6 +186,11 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
     private byte @Nullable [] lastErrorBytes;
 
     /**
+     * The local relation table while the snapshot writes or reads the context storage without it.
+     */
+    private final byte @NotNull [] localRelations;
+
+    /**
      * Creates a {@link GameContext} instance for a new game.
      *
      * @param gameData the game data tables (the code constants of the installed executable), or {@code null} in unit tests that build worlds without game data
@@ -223,6 +235,8 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
         this.hostButtonSets  = new HostButtonSets();
         this.visibleFogLevel = DEFAULT_VISIBLE_FOG_LEVEL;
         this.lastErrorBytes  = null;
+
+        this.localRelations = new byte[PlayerTable.PLAYER_SLOTS];
     }
 
     /**
@@ -623,9 +637,10 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
     /**
      * Writes this part of the simulation state.
      * <p>
-     * Writes every value of the context in field order: the context tileset, the game seed, the game header section, the force snapshot, the
-     * pool limits, the elapsed-time base, the lobby, the lobby colors, the pauses, the context storage, the committed {@code stat_txt} table,
-     * the map file, the button sets, the visible fog level and the last error string. The code constants are the installation's.
+     * Writes the values of the context in field order: the context tileset, the game seed, the game header section, the force snapshot, the
+     * pool limits, the elapsed-time base, the lobby, the lobby colors, the pauses, the context storage with zeros in the local relation table,
+     * the committed {@code stat_txt} table, the map file, the button sets and the last error string. The code constants are the installation's;
+     * the local relation table and the visible fog level are in the local section ({@link #writeLocalSnapshot}).
      *
      * @param writer the writer of the snapshot
      */
@@ -661,7 +676,14 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
 
         writer.writeBytes(this.contextLobbyColors);
         writer.writeBytes(this.contextPauses);
+
+        System.arraycopy(this.contextStorage, LOCAL_RELATIONS_OFFSET, this.localRelations, 0, this.localRelations.length);
+        Arrays.fill(this.contextStorage, LOCAL_RELATIONS_OFFSET, LOCAL_RELATIONS_END, (byte) 0);
+
         writer.writeBytes(this.contextStorage);
+
+        System.arraycopy(this.localRelations, 0, this.contextStorage, LOCAL_RELATIONS_OFFSET, this.localRelations.length);
+
         writer.writeBoolean(this.contextSnapshotsTaken);
 
         if (writer.writePresence(this.statTextTable)) {
@@ -677,7 +699,6 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
         }
 
         this.hostButtonSets.writeSnapshot(writer);
-        writer.writeInt(this.visibleFogLevel);
 
         if (writer.writePresence(this.lastErrorBytes)) {
             writer.writeBytes(this.lastErrorBytes);
@@ -686,7 +707,7 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
 
     /**
      * Reads this part of the simulation state back, replacing the current values. The arrays that other holders share (the game header section
-     * and the force snapshot) are restored in place while they keep their length.
+     * and the force snapshot) are restored in place while they keep their length; the local relation table keeps its values.
      *
      * @param reader the reader of the snapshot
      * @throws IOException if the snapshot ends early or its values do not fit the context
@@ -709,7 +730,13 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
 
         reader.readBytes(this.contextLobbyColors);
         reader.readBytes(this.contextPauses);
+
+        System.arraycopy(this.contextStorage, LOCAL_RELATIONS_OFFSET, this.localRelations, 0, this.localRelations.length);
+
         reader.readBytes(this.contextStorage);
+
+        System.arraycopy(this.localRelations, 0, this.contextStorage, LOCAL_RELATIONS_OFFSET, this.localRelations.length);
+
         this.contextSnapshotsTaken = reader.readBoolean();
 
         this.statTextTable = reader.readBoolean() ? reader.readByteArray() : null;
@@ -718,7 +745,34 @@ public final class GameContext implements GameSystem, StateHashContributor, Snap
         this.mapArchiveFile = reader.readBoolean() ? reader.readByteArray() : null;
 
         this.hostButtonSets.readSnapshot(reader);
+        this.lastErrorBytes = reader.readBoolean() ? reader.readByteArray() : null;
+    }
+
+    /**
+     * Writes the local values of this part into the local section of a state snapshot: the local relation table and the visible fog level.
+     *
+     * @param writer the writer of the snapshot
+     */
+    @Override
+    public void writeLocalSnapshot(@NotNull StateSnapshotWriter writer) {
+        System.arraycopy(this.contextStorage, LOCAL_RELATIONS_OFFSET, this.localRelations, 0, this.localRelations.length);
+
+        writer.writeBytes(this.localRelations);
+        writer.writeInt(this.visibleFogLevel);
+    }
+
+    /**
+     * Reads the local values of this part back from the local section of a state snapshot, replacing the current values.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the local section ends early or holds a table of another size
+     */
+    @Override
+    public void readLocalSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        reader.readBytes(this.localRelations);
+
+        System.arraycopy(this.localRelations, 0, this.contextStorage, LOCAL_RELATIONS_OFFSET, this.localRelations.length);
+
         this.visibleFogLevel = reader.readInt();
-        this.lastErrorBytes  = reader.readBoolean() ? reader.readByteArray() : null;
     }
 }

@@ -2823,8 +2823,9 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
      * Writes the trigger state a later update reads: the waits and the countdowns, the evaluation state, the running records of every trigger
      * player ({@link ScrRunningTrigger#writeSnapshot}), the evaluation controls, the switches, the mission objectives, the unit properties, the
      * locations ({@link TriggerLocation#writeSnapshot}), the count cache ({@link UnitAccounting.TriggerSnapshot#writeSnapshot}), the EUD state,
-     * the leaderboard and the EUD emulation ({@link #writeEmulationSnapshot}). The bound players and tables are the game's; the decoded record and
-     * walk caches, the condition operands and the trigger events are rebuilt or filled by each update.
+     * the leaderboard and the EUD emulation ({@link #writeEmulationSnapshot}); the values that follow the local player are in the local section
+     * ({@link #writeLocalSnapshot}). The bound players and tables are the game's; the decoded record and walk caches, the condition operands and
+     * the trigger events are rebuilt or filled by each update.
      *
      * @param writer the writer of the snapshot
      */
@@ -2870,7 +2871,6 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         writer.writeInt(this.decodedSessionState);
         writer.writeInt(this.multiplayerSession);
         writer.writeInt(this.resultFlags);
-        writer.writeInt(this.outcomeDisplay);
 
         writer.writeInts(this.switches);
         writer.writeInts(this.missionObjectives);
@@ -2904,8 +2904,6 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         writer.writeInts(this.leaderboardPlayerIndices);
         writer.writeInts(this.leaderboardValues);
         writer.writeInt(this.leaderboardComputers);
-
-        writer.writeBoolean(this.centerViewPending);
 
         this.writeEmulationSnapshot(writer);
     }
@@ -2956,7 +2954,6 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         this.decodedSessionState = reader.readInt();
         this.multiplayerSession  = reader.readInt();
         this.resultFlags         = reader.readInt();
-        this.outcomeDisplay      = reader.readInt();
 
         reader.readInts(this.switches);
         reader.readInts(this.missionObjectives);
@@ -2992,9 +2989,29 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
         reader.readInts(this.leaderboardValues);
         this.leaderboardComputers = reader.readInt();
 
-        this.centerViewPending = reader.readBoolean();
-
         this.readEmulationSnapshot(reader);
+    }
+
+    /**
+     * Writes the values that follow the local player into the local section of a state snapshot: the outcome screen due for the local player and
+     * whether a waiting Center View waits for the camera.
+     *
+     * @param writer the writer of the snapshot
+     */
+    public void writeLocalSnapshot(@NotNull StateSnapshotWriter writer) {
+        writer.writeInt(this.outcomeDisplay);
+        writer.writeBoolean(this.centerViewPending);
+    }
+
+    /**
+     * Reads the values written by {@link #writeLocalSnapshot} back, replacing the current values.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the local section ends early
+     */
+    public void readLocalSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        this.outcomeDisplay    = reader.readInt();
+        this.centerViewPending = reader.readBoolean();
     }
 
     /**

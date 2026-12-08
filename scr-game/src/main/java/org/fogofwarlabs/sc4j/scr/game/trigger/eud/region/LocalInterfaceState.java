@@ -1,10 +1,17 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger.eud.region;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.LocalAction;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.LocalActionJournal;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.LocalSnapshotContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.MachineInputSource;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.game.presentation.LocalSelection;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.io.IOException;
 import java.util.Arrays;
 
 /**
@@ -24,8 +31,14 @@ import java.util.Arrays;
  * </ul>
  * Each value the interface supplies is unknown until it does, and a read then stops explicitly. An EUD write stores the
  * value, which the interface takes over ({@link #takeWritten()}).
+ * <p>
+ * The values the client supplies before every tick (the mouse buttons, the chat mode, the glue palette and the displayed button set) are a
+ * per-tick machine input of the game ({@link #writeMachineInputs}): a run again of a tick reads the values its first run read. The other values,
+ * which the simulation and EUD writes also change inside the ticks, are part of the local section of the game's snapshot
+ * ({@link #writeLocalSnapshot}), and their setters run through the game's local action journal ({@link #setLocalActions}), so that a write of
+ * the client between ticks that a restore undid is applied again before the run of its tick.
  */
-public final class LocalInterfaceState {
+public final class LocalInterfaceState implements MachineInputSource, LocalSnapshotContributor {
     /**
      * The mask of the low WORD.
      */
@@ -186,9 +199,16 @@ public final class LocalInterfaceState {
      */
     private boolean written;
 
+    /**
+     * The local action journal the setters of the local section's values run through ({@link #setLocalActions}), or {@code null} to apply them
+     * at once.
+     */
+    private @Nullable LocalActionJournal localActions;
+
 
     /**
-     * Creates a {@link LocalInterfaceState} instance with every supplied value unknown and the initial scroll steps.
+     * Creates a {@link LocalInterfaceState} instance with every supplied value unknown and the initial scroll steps, without a local action
+     * journal.
      */
     public LocalInterfaceState() {
         this.mouseButtonsKnown = false;
@@ -226,6 +246,8 @@ public final class LocalInterfaceState {
         this.scrollSteps = INITIAL_SCROLL_STEPS.clone();
 
         this.written = false;
+
+        this.localActions = null;
     }
 
 
@@ -383,7 +405,7 @@ public final class LocalInterfaceState {
      * @param muted the DWORD, {@code 1} muted and {@code 0} not
      */
     public void setUnitSpeechMuted(int muted) {
-        this.unitSpeechMuted = muted;
+        this.runAction(() -> this.unitSpeechMuted = muted);
     }
 
     /**
@@ -392,9 +414,13 @@ public final class LocalInterfaceState {
      * @param poolIndices the twelve slots' pool indices, {@code 0} for an empty slot
      */
     public void setInterfaceSelection(int @NotNull [] poolIndices) {
-        System.arraycopy(poolIndices, 0, this.interfaceSelection, 0, this.interfaceSelection.length);
+        int[] selection = poolIndices.clone();
 
-        this.interfaceSelectionKnown = true;
+        this.runAction(() -> {
+            System.arraycopy(selection, 0, this.interfaceSelection, 0, this.interfaceSelection.length);
+
+            this.interfaceSelectionKnown = true;
+        });
     }
 
     /**
@@ -420,9 +446,11 @@ public final class LocalInterfaceState {
     public void setInterfaceSelectedPoolIndexRaw(int slot, int poolIndex) {
         this.getInterfaceSelectedPoolIndex(slot);
 
-        this.interfaceSelection[slot] = poolIndex;
+        this.runAction(() -> {
+            this.interfaceSelection[slot] = poolIndex;
 
-        this.written = true;
+            this.written = true;
+        });
     }
 
     /**
@@ -443,8 +471,10 @@ public final class LocalInterfaceState {
      * @param stamp the stamp in host milliseconds
      */
     public void setStallStamp(int stamp) {
-        this.stallStamp      = stamp;
-        this.stallStampKnown = true;
+        this.runAction(() -> {
+            this.stallStamp      = stamp;
+            this.stallStampKnown = true;
+        });
     }
 
     /**
@@ -478,7 +508,7 @@ public final class LocalInterfaceState {
      * @param seconds the countdown
      */
     public void setStallCountdown(int seconds) {
-        this.stallCountdown = seconds;
+        this.runAction(() -> this.stallCountdown = seconds);
     }
 
     /**
@@ -487,8 +517,10 @@ public final class LocalInterfaceState {
      * @param value the BYTE
      */
     public void setPortraitRefresh(int value) {
-        this.portraitRefresh      = value & BYTE_MASK;
-        this.portraitRefreshKnown = true;
+        this.runAction(() -> {
+            this.portraitRefresh      = value & BYTE_MASK;
+            this.portraitRefreshKnown = true;
+        });
     }
 
     /**
@@ -516,7 +548,9 @@ public final class LocalInterfaceState {
      * @param label the bytes, zero-padded; kept (EUD writes change them)
      */
     public void setChatLabel(byte @NotNull [] label) {
-        this.chatLabel = Arrays.copyOf(label, CHAT_LABEL_SIZE);
+        byte[] copy = Arrays.copyOf(label, CHAT_LABEL_SIZE);
+
+        this.runAction(() -> this.chatLabel = copy.clone());
     }
 
     /**
@@ -537,7 +571,9 @@ public final class LocalInterfaceState {
      * @param dwords the twelve DWORDs; kept (EUD writes change them)
      */
     public void setStatusPanelCache(int @NotNull [] dwords) {
-        this.statusPanelCache = Arrays.copyOf(dwords, STATUS_PANEL_CACHE_DWORDS);
+        int[] copy = Arrays.copyOf(dwords, STATUS_PANEL_CACHE_DWORDS);
+
+        this.runAction(() -> this.statusPanelCache = copy.clone());
     }
 
     /**
@@ -549,11 +585,13 @@ public final class LocalInterfaceState {
      * @param value the value
      */
     public void setStatusPanelCacheEntry(int index, int value) {
-        if (this.statusPanelCache == null) {
-            this.statusPanelCache = new int[STATUS_PANEL_CACHE_DWORDS];
-        }
+        this.runAction(() -> {
+            if (this.statusPanelCache == null) {
+                this.statusPanelCache = new int[STATUS_PANEL_CACHE_DWORDS];
+            }
 
-        this.statusPanelCache[index] = value;
+            this.statusPanelCache[index] = value;
+        });
     }
 
     /**
@@ -584,6 +622,16 @@ public final class LocalInterfaceState {
         return this.scrollSteps;
     }
 
+    /**
+     * Sets the local action journal that the setters of the values in the local section run through ({@link LocalActionJournal#run}): a write
+     * between ticks is kept and applied again after a restore that undid it, a write inside a run of a tick is applied only.
+     *
+     * @param localActions the game's local action journal, or {@code null} to apply every write at once
+     */
+    public void setLocalActions(@Nullable LocalActionJournal localActions) {
+        this.localActions = localActions;
+    }
+
 
     /**
      * Starts the interface tick at the game start.
@@ -591,8 +639,10 @@ public final class LocalInterfaceState {
      * @param hostMilliseconds the host clock in milliseconds
      */
     public void startInterfaceTick(int hostMilliseconds) {
-        this.interfaceTick      = -hostMilliseconds;
-        this.interfaceTickKnown = true;
+        this.runAction(() -> {
+            this.interfaceTick      = -hostMilliseconds;
+            this.interfaceTickKnown = true;
+        });
     }
 
     /**
@@ -606,17 +656,24 @@ public final class LocalInterfaceState {
      * @throws UnsupportedOperationException if the tick was not started
      */
     public int advanceInterfaceTicks(int hostMilliseconds, int maximumTicks) {
+        int stamp = this.getInterfaceTick();
         int ticks = 0;
 
-        while (Integer.compareUnsigned(this.getInterfaceTick() + hostMilliseconds, INTERFACE_TICK_MILLISECONDS) > 0) {
+        while (Integer.compareUnsigned(stamp + hostMilliseconds, INTERFACE_TICK_MILLISECONDS) > 0) {
             if (ticks >= maximumTicks) {
-                this.interfaceTick = -hostMilliseconds;
+                stamp = -hostMilliseconds;
 
                 break;
             }
 
-            this.interfaceTick -= INTERFACE_TICK_PERIOD_MILLISECONDS;
+            stamp -= INTERFACE_TICK_PERIOD_MILLISECONDS;
             ticks++;
+        }
+
+        int advancedStamp = stamp;
+
+        if (advancedStamp != this.interfaceTick) {
+            this.runAction(() -> this.interfaceTick = advancedStamp);
         }
 
         return ticks;
@@ -633,5 +690,128 @@ public final class LocalInterfaceState {
         this.written = false;
 
         return result;
+    }
+
+    /**
+     * Writes the values the run of the tick that runs next reads, as they are now: at the first run of the tick, and at a restore to keep the
+     * live values for the next first run.
+     * <p>
+     * Writes the values the client supplies before every tick, each with whether it is known: the mouse buttons, the chat mode, the glue palette
+     * and the displayed button set.
+     *
+     * @param writer the writer of the values
+     */
+    @Override
+    public void writeMachineInputs(@NotNull StateSnapshotWriter writer) {
+        writer.writeBoolean(this.mouseButtonsKnown);
+        writer.writeInt(this.mouseButtons);
+        writer.writeBoolean(this.chatModeKnown);
+        writer.writeInt(this.chatMode);
+        writer.writeBoolean(this.gluePaletteKnown);
+        writer.writeInt(this.gluePalette);
+        writer.writeBoolean(this.displayedButtonSetKnown);
+        writer.writeInt(this.displayedButtonSet);
+    }
+
+    /**
+     * Reads values that {@link #writeMachineInputs} wrote and sets them as the values the next run reads: before every run again of a tick, and
+     * before the next first run after a restore.
+     *
+     * @param reader the reader of the values
+     * @throws IOException if the values end early or do not fit this source
+     */
+    @Override
+    public void readMachineInputs(@NotNull StateSnapshotReader reader) throws IOException {
+        this.mouseButtonsKnown       = reader.readBoolean();
+        this.mouseButtons            = reader.readInt();
+        this.chatModeKnown           = reader.readBoolean();
+        this.chatMode                = reader.readInt();
+        this.gluePaletteKnown        = reader.readBoolean();
+        this.gluePalette             = reader.readInt();
+        this.displayedButtonSetKnown = reader.readBoolean();
+        this.displayedButtonSet      = reader.readInt();
+    }
+
+    /**
+     * Writes the local values of this part into the local section of a state snapshot: the unit-speech mute, the interface selection copy with
+     * its refresh BYTE, the waiting-for-players stamp and countdown, the portrait refresh BYTE, the chat label, the status panel cache, the
+     * interface tick stamp and the scroll steps, each value the interface supplies with whether it is known.
+     *
+     * @param writer the writer of the snapshot
+     */
+    @Override
+    public void writeLocalSnapshot(@NotNull StateSnapshotWriter writer) {
+        writer.writeInt(this.unitSpeechMuted);
+
+        writer.writeBoolean(this.interfaceSelectionKnown);
+        writer.writeInts(this.interfaceSelection);
+        writer.writeInt(this.selectionRefresh);
+
+        writer.writeBoolean(this.stallStampKnown);
+        writer.writeInt(this.stallStamp);
+        writer.writeInt(this.stallCountdown);
+
+        writer.writeBoolean(this.portraitRefreshKnown);
+        writer.writeInt(this.portraitRefresh);
+
+        if (writer.writePresence(this.chatLabel)) {
+            writer.writeBytes(this.chatLabel);
+        }
+
+        if (writer.writePresence(this.statusPanelCache)) {
+            writer.writeInts(this.statusPanelCache);
+        }
+
+        writer.writeBoolean(this.interfaceTickKnown);
+        writer.writeInt(this.interfaceTick);
+
+        writer.writeBytes(this.scrollSteps);
+    }
+
+    /**
+     * Reads the local values of this part back from the local section of a state snapshot, replacing the current values.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the local section ends early or one of its arrays has another length
+     */
+    @Override
+    public void readLocalSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        this.unitSpeechMuted = reader.readInt();
+
+        this.interfaceSelectionKnown = reader.readBoolean();
+        reader.readInts(this.interfaceSelection);
+        this.selectionRefresh = reader.readInt();
+
+        this.stallStampKnown = reader.readBoolean();
+        this.stallStamp      = reader.readInt();
+        this.stallCountdown  = reader.readInt();
+
+        this.portraitRefreshKnown = reader.readBoolean();
+        this.portraitRefresh      = reader.readInt();
+
+        this.chatLabel        = reader.readBoolean() ? reader.readByteArray() : null;
+        this.statusPanelCache = reader.readBoolean() ? reader.readIntArray() : null;
+
+        this.interfaceTickKnown = reader.readBoolean();
+        this.interfaceTick      = reader.readInt();
+
+        reader.readBytes(this.scrollSteps);
+    }
+
+    /**
+     * Runs a write of a value of the local section through the local action journal, or applies it without one.
+     *
+     * @param action the write with its values
+     */
+    private void runAction(@NotNull LocalAction action) {
+        LocalActionJournal journal = this.localActions;
+
+        if (journal == null) {
+            action.apply();
+
+            return;
+        }
+
+        journal.run(action);
     }
 }
