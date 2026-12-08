@@ -13,7 +13,6 @@ import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
@@ -23,8 +22,9 @@ import java.util.List;
 
 /**
  * Reads MPQ map archives with tolerant header, table and sector handling.
- * An opened archive retains the whole archive in memory; {@link #readArchivedFile} reads one file of an archive file from the file instead.
- * Missing file data is returned as zero-filled bytes.
+ * An archive opened from contents retains them; an archive opened from a file ({@link #open(Path)}) keeps the file open and reads the
+ * header, the tables and each file's sectors from it, with the same results. {@link #readArchivedFile} reads one file of an archive file and
+ * closes the file. Missing file data is returned as zero-filled bytes.
  */
 public final class MpqArchive {
     /**
@@ -609,7 +609,7 @@ public final class MpqArchive {
     }
 
     /**
-     * Creates a {@link MpqArchive} instance from the given MPQ map archive.
+     * Creates a {@link MpqArchive} instance from the given MPQ map archive file ({@link #open(Path, boolean)}).
      *
      * @param archiveFile the path to the archive file
      * @return the created {@link MpqArchive} instance
@@ -620,7 +620,9 @@ public final class MpqArchive {
     }
 
     /**
-     * Creates a {@link MpqArchive} instance from an archive, optionally in map compatibility mode.
+     * Creates a {@link MpqArchive} instance from an archive file, optionally in map compatibility mode. The archive keeps the file open and
+     * reads the header, the tables and each file's sectors from it, with the same results as the archive of the file's contents; the file
+     * is closed once the archive is no longer reachable.
      *
      * @param archiveFile   the path to the archive file
      * @param compatibility whether an {@code (attributes)} file that fails validation is ignored (logged) instead
@@ -628,7 +630,19 @@ public final class MpqArchive {
      * @throws IOException if the file cannot be read or the reader finds no acceptable header or rejects the {@code (attributes)} file
      */
     public static @NotNull MpqArchive open(@NotNull Path archiveFile, boolean compatibility) throws IOException {
-        return open(Files.readAllBytes(archiveFile), archiveFile.toString(), compatibility);
+        FileChannel channel = FileChannel.open(archiveFile, StandardOpenOption.READ);
+
+        try {
+            return open(new FileBytes(channel), archiveFile.toString(), compatibility);
+        } catch (UncheckedIOException exception) {
+            channel.close();
+
+            throw exception.getCause();
+        } catch (IOException | RuntimeException exception) {
+            channel.close();
+
+            throw exception;
+        }
     }
 
     /**
@@ -835,7 +849,10 @@ public final class MpqArchive {
     }
 
     /**
+     * Returns the contents of an archive opened from contents.
+     *
      * @return the whole archive content the archive reads its files from; shared, not copied, and never changed by the archive
+     * @throws IllegalStateException if the archive was opened from a file and reads it
      */
     public byte @NotNull [] getArchiveData() {
         if (!(this.archiveData instanceof ContentBytes content)) {
@@ -1080,6 +1097,14 @@ public final class MpqArchive {
     }
 
     private byte @NotNull [] readBlock(int blockIndex, byte @NotNull [] rawFileName) throws IOException {
+        try {
+            return this.readBlockContent(blockIndex, rawFileName);
+        } catch (UncheckedIOException exception) {
+            throw exception.getCause();
+        }
+    }
+
+    private byte @NotNull [] readBlockContent(int blockIndex, byte @NotNull [] rawFileName) throws IOException {
         String fileName = new String(rawFileName, StandardCharsets.ISO_8859_1);
         int entryOffset = blockIndex * TABLE_ENTRY_VALUE_COUNT;
         int fileSize = this.blockEntries[entryOffset + BLOCK_FILE_SIZE_VALUE];

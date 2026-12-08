@@ -2858,13 +2858,15 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
     }
 
     /**
-     * Tests whether this part can write and read its state in its game: every simulation plugin can ({@link ScrSimulationPlugins#canSnapshot()}).
+     * Tests whether this part can write and read its state in its game: every simulation plugin can ({@link ScrSimulationPlugins#canSnapshot()}),
+     * and so can the replay session ({@link ReplaySession#canSnapshot()}).
      *
      * @return {@code true} if this part can write and read its state, {@code false} otherwise
      */
     @Override
     public boolean canSnapshot() {
-        return this.simulationPlugins == null || this.simulationPlugins.canSnapshot();
+        return (this.simulationPlugins == null || this.simulationPlugins.canSnapshot()) &&
+               (this.replaySession == null || this.replaySession.canSnapshot());
     }
 
     /**

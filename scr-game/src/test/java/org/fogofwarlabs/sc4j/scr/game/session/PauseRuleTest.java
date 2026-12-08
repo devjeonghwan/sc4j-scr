@@ -225,7 +225,7 @@ final class PauseRuleTest {
         game.requestPause();
         iteration = this.runUntilPaused(game, live, iteration, true);
 
-        List<PauseNotice> paused = game.takePauseNotices();
+        List<PauseNotice> paused = live.takePauseNotices();
 
         Assertions.assertEquals(1, paused.size());
         Assertions.assertTrue(paused.getFirst().isPaused());
@@ -238,7 +238,7 @@ final class PauseRuleTest {
         iteration = LiveSessionScenario.runIterations(game, live, iteration, REFUSED_RESUME_ITERATIONS);
 
         Assertions.assertTrue(game.isPaused(), "the rule lets no player resume");
-        Assertions.assertTrue(game.takePauseNotices().isEmpty());
+        Assertions.assertTrue(live.takePauseNotices().isEmpty());
 
         int pausedIterations = REFUSED_RESUME_ITERATIONS;
 
@@ -250,7 +250,7 @@ final class PauseRuleTest {
             pausedIterations++;
         }
 
-        List<PauseNotice> resumed = game.takePauseNotices();
+        List<PauseNotice> resumed = live.takePauseNotices();
 
         Assertions.assertEquals(1, resumed.size());
         Assertions.assertFalse(resumed.getFirst().isPaused());

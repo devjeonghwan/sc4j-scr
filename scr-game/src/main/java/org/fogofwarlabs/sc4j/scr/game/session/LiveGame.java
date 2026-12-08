@@ -10,6 +10,8 @@ import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.lockstep.*;
 import org.fogofwarlabs.sc4j.engine.session.SessionStatus;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.core.FileNameUtils;
 import org.fogofwarlabs.sc4j.scr.core.TerminatedStringUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqArchive;
@@ -20,6 +22,7 @@ import org.fogofwarlabs.sc4j.scr.game.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerColorRows;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
+import org.fogofwarlabs.sc4j.scr.game.presentation.InterfaceLink;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayCommandExecutor;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplaySession;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
@@ -300,13 +303,15 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
         }
 
         /**
-         * Sends the local player's next turn.
+         * Sends the local player's next turn, unless a tick runs again: a run again queues into a scratch turn, which is not sent.
          *
          * @param turn the turn bytes
          */
         @Override
         public void sendTurn(byte @NotNull [] turn) {
-            LiveGame.this.submitSessionTurn(turn);
+            if (!LiveGame.this.isRerunning()) {
+                LiveGame.this.submitSessionTurn(turn);
+            }
         }
     }
 
@@ -495,6 +500,11 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      */
     private final @NotNull Object replayLock;
     private final @NotNull List<ReplayCommand> history;
+    /**
+     * The commands a written replay holds: the history itself, or in a session game the history of the confirmed ticks
+     * ({@link #recordConfirmedCommands}).
+     */
+    private @NotNull List<ReplayCommand> recordedCommands;
     private final @NotNull List<ReplayCommand> chatRecords;
     private final @NotNull ReplayFile replay;
 
@@ -516,7 +526,6 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      */
     private boolean commandPaused;
 
-    private final @NotNull List<PauseNotice> pauseNotices;
     private final @NotNull List<int[]> latencyNotices;
 
     private @Nullable SavedGameHandler savedGameHandler;
@@ -544,6 +553,10 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      * The native network ids of a session game's participants, or {@code null} outside a session game.
      */
     private @Nullable NativePeerIds peerIds;
+    /**
+     * The loop that runs a session game's ticks ({@link #attachSessionLoop}), or {@code null} outside a session game.
+     */
+    private @Nullable ScrSessionLoop sessionLoop;
     /**
      * The wait policy of a session game's plugins until the session's waiting state takes it, or {@code null} once taken or without one.
      */
@@ -682,12 +695,13 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
             this.outgoingTurn.useObserverTurns();
         }
 
-        this.replayLock  = new Object();
-        this.history     = new ArrayList<>();
-        this.chatRecords = new ArrayList<>();
-        this.replay      = ReplayFile.create(this.buildHeader(RUNNING_FRAMES, true), this.history, setup.getMapData(),
-                                             this.getLimits(), ReplayWriter.encodeVersionBlock(GameRulesVersion.CURRENT_BUILD, 0),
-                                             ReplayWriter.CURRENT_FIX_FLAGS);
+        this.replayLock       = new Object();
+        this.history          = new ArrayList<>();
+        this.recordedCommands = this.history;
+        this.chatRecords      = new ArrayList<>();
+        this.replay           = ReplayFile.create(this.buildHeader(RUNNING_FRAMES, true), this.history, setup.getMapData(),
+                                                  this.getLimits(), ReplayWriter.encodeVersionBlock(GameRulesVersion.CURRENT_BUILD, 0),
+                                                  ReplayWriter.CURRENT_FIX_FLAGS);
 
         if (setup.getSavedHeader() != null) {
             this.replay.markSavedGameStart();
@@ -719,7 +733,6 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
         this.pauseState    = new LivePauseState();
         this.commandPaused = false;
 
-        this.pauseNotices   = new ArrayList<>();
         this.latencyNotices = new ArrayList<>();
 
         this.savedGameHandler = null;
@@ -731,6 +744,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
         this.sessionStatus     = null;
         this.sessionOutgoing   = null;
         this.peerIds           = null;
+        this.sessionLoop       = null;
         this.pendingWaitPolicy = null;
         this.sessionLeave      = null;
         this.sessionMismatches = 0;
@@ -1385,7 +1399,8 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     }
 
     /**
-     * Executes the received latency setting, updates turns in transit and retains non-silent message notices.
+     * Executes the received latency setting, updates turns in transit and retains non-silent message notices; a tick that runs again
+     * retains none, as its first run did.
      *
      * @param payload  the command bytes after the type byte
      * @param playerId the sender's network id
@@ -1400,7 +1415,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
         this.latency        = readLatency(value);
         this.turnsInTransit = this.baseTurnsInTransit + this.latency;
 
-        if ((value & SILENT_LATENCY) == 0) {
+        if ((value & SILENT_LATENCY) == 0 && !this.isRerunning()) {
             this.latencyNotices.add(new int[]{this.findCommandSlot(playerId), this.latency});
         }
     }
@@ -1526,7 +1541,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
 
     /**
      * Executes an unrecorded Save Game command for the first network player, or Load Game in single player; the handler
-     * receives the name bytes as the command holds them.
+     * receives the name bytes as the command holds them. A tick that runs again executes neither, as its first run did.
      *
      * @param typeId   the command type byte
      * @param payload  the command bytes after the type byte
@@ -1535,7 +1550,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     private void executeSavedGameCommand(int typeId, byte @NotNull [] payload, int playerId) {
         SavedGameHandler handler = this.savedGameHandler;
 
-        if (handler == null || payload.length < Integer.BYTES + 1) {
+        if (handler == null || payload.length < Integer.BYTES + 1 || this.isRerunning()) {
             return;
         }
 
@@ -1569,23 +1584,10 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     }
 
     /**
-     * Takes the pauses and resumes executed since the last call, for the interface's game messages.
-     *
-     * @return the notices in execution order
-     */
-    public @NotNull List<PauseNotice> takePauseNotices() {
-        List<PauseNotice> taken = List.copyOf(this.pauseNotices);
-
-        this.pauseNotices.clear();
-
-        return taken;
-    }
-
-    /**
-     * Executes an unrecorded Pause or Resume command as the game's pause rule decides and retains its message notice: a Pause command pauses a
-     * running game when the rule lets its sender pause ({@link PauseRule#mayPause}) and tells the rule ({@link PauseRule#onPaused}); a Resume
-     * command resumes a paused game when the rule lets its sender resume ({@link PauseRule#mayResume}) and tells the rule
-     * ({@link PauseRule#onResumed}).
+     * Executes an unrecorded Pause or Resume command as the game's pause rule decides and adds its message notice to the game's pause notices
+     * ({@link InterfaceLink#getPauseNotices()}): a Pause command pauses a running game when the rule lets its sender pause
+     * ({@link PauseRule#mayPause}) and tells the rule ({@link PauseRule#onPaused}); a Resume command resumes a paused game when the rule lets its
+     * sender resume ({@link PauseRule#mayResume}) and tells the rule ({@link PauseRule#onResumed}).
      *
      * @param typeId the command type byte
      * @param slot   the command slot of the sender
@@ -1594,7 +1596,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
         Game game = this.game;
         ScrTriggerContext triggers = game == null ? null : game.getTriggerContext();
 
-        if (triggers == null) {
+        if (game == null || triggers == null) {
             return;
         }
 
@@ -1608,7 +1610,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
             this.commandPaused = true;
             this.pauseState.setPausingSlot(slot);
             this.pauseRule.onPaused(this.pauseState, slot);
-            this.pauseNotices.add(new PauseNotice(slot, true, this.findPausesLeft(slot)));
+            game.getInterfaceLink().getPauseNotices().add(new PauseNotice(slot, true, this.findPausesLeft(slot)));
 
             return;
         }
@@ -1617,21 +1619,22 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
             return;
         }
 
-        this.onResumed(slot, false);
+        this.onResumed(game, slot, false);
     }
 
     /**
-     * Tells the pause rule of the resumed game, ends the command pause and retains the resume's notice.
+     * Tells the pause rule of the resumed game, ends the command pause and adds the resume's notice to the game's pause notices.
      *
+     * @param game      the game's state
      * @param slot      the command slot of the player whose Resume command resumed the game, {@code -1} for an observer or a resume by the rule
      * @param automatic whether the rule resumed the game
      */
-    private void onResumed(int slot, boolean automatic) {
+    private void onResumed(@NotNull Game game, int slot, boolean automatic) {
         this.pauseRule.onResumed(this.pauseState, slot);
 
         this.commandPaused = false;
         this.pauseState.setPausingSlot(PauseState.NO_SLOT);
-        this.pauseNotices.add(new PauseNotice(slot, false, automatic, this.findPausesLeft(slot)));
+        game.getInterfaceLink().getPauseNotices().add(new PauseNotice(slot, false, automatic, this.findPausesLeft(slot)));
     }
 
     /**
@@ -1649,7 +1652,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
         ScrTriggerContext triggers = game == null ? null : game.getTriggerContext();
 
         // A pause that ended otherwise (the Unpause Game trigger action) is no longer the command's.
-        if (triggers == null || !this.isPaused()) {
+        if (game == null || triggers == null || !this.isPaused()) {
             this.commandPaused = false;
             this.pauseState.setPausingSlot(PauseState.NO_SLOT);
 
@@ -1659,7 +1662,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
         this.updatePauseState();
 
         if (this.pauseRule.shouldResume(this.pauseState) && triggers.resumeGame()) {
-            this.onResumed(-1, true);
+            this.onResumed(game, -1, true);
         }
     }
 
@@ -1771,7 +1774,8 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      * Attaches a network session that runs the game's ticks: the game counts as a network game, whose session start runs the multiplayer timing
      * ({@link #startSession}), and each turn step's outgoing turn goes to the session's outgoing sink ({@link #exchangeTurn}). The session's
      * commands come back through the session's inputs, which record each turn step ({@link #recordTurnStep}). The waiting-for-players dialog,
-     * Drop Players and Leave go through the session's status, and the session's desyncs through {@link #onSessionDesync}.
+     * Drop Players and Leave go through the session's status, and the session's desyncs through {@link #onSessionDesync}. A written replay
+     * holds the commands of the confirmed ticks, which the session's loop hands over ({@link #recordConfirmedCommands}).
      *
      * @param status   the status of the network session
      * @param outgoing the sink of the local participant's commands, which the session stamps and sends
@@ -1793,12 +1797,92 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
         this.sessionOutgoing = outgoing;
         this.peerIds         = peerIds;
 
+        synchronized (this.replayLock) {
+            this.recordedCommands = new ArrayList<>();
+        }
+
         this.turnsInTransit     = NETWORK_MINIMUM_LATENCY_TURNS + this.latency;
         this.baseTurnsInTransit = NETWORK_MINIMUM_LATENCY_TURNS;
 
         this.turnRate = SESSION_TURNS_PER_SECOND;
 
         this.outgoingTurn.setTurnSender(new SessionTurnSender(), NETWORK_MINIMUM_LATENCY_TURNS);
+    }
+
+    /**
+     * Attaches the loop that runs the session game's ticks, which tells whether a tick runs again ({@link ScrSessionLoop#isRerunning()}).
+     *
+     * @param loop the session's loop
+     */
+    void attachSessionLoop(@NotNull ScrSessionLoop loop) {
+        this.sessionLoop = loop;
+    }
+
+    /**
+     * Hands the history of the confirmed ticks to the written replay: the commands from the last handed one up to an end.
+     *
+     * @param historyEnd the history's length after the last confirmed tick
+     */
+    void recordConfirmedCommands(int historyEnd) {
+        synchronized (this.replayLock) {
+            this.recordedCommands.addAll(this.history.subList(this.recordedCommands.size(), historyEnd));
+        }
+    }
+
+    /**
+     * Writes the session game's state that its turn steps change outside the game: the history's length, the command pause, the pause view,
+     * the pause rule's state ({@link PauseRule#writeSnapshot}), the turns in transit, the latency, the turn rate and whether the local player is
+     * the lowest present player.
+     *
+     * @param writer the writer of the snapshot
+     */
+    void writeSessionSnapshot(@NotNull StateSnapshotWriter writer) {
+        writer.writeInt(this.history.size());
+
+        writer.writeBoolean(this.commandPaused);
+        this.pauseState.writeSnapshot(writer);
+        this.pauseRule.writeSnapshot(writer);
+
+        writer.writeInt(this.turnsInTransit);
+        writer.writeInt(this.latency);
+        writer.writeInt(this.turnRate);
+        writer.writeBoolean(this.lowestPresentPlayer);
+    }
+
+    /**
+     * Reads the session game's state back ({@link #writeSessionSnapshot}): the history drops the commands recorded after the snapshot.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the snapshot ends early, the pause rule refuses its state, or the snapshot's history is longer than the history
+     */
+    void readSessionSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        int historyLength = reader.readInt();
+
+        if (historyLength < 0 || historyLength > this.history.size()) {
+            throw Exceptions.newIOException("The snapshot holds {0} commands of a history of {1}.", historyLength, this.history.size());
+        }
+
+        synchronized (this.replayLock) {
+            this.history.subList(historyLength, this.history.size()).clear();
+        }
+
+        this.commandPaused = reader.readBoolean();
+        this.pauseState.readSnapshot(reader);
+        this.pauseRule.readSnapshot(reader);
+
+        this.turnsInTransit      = reader.readInt();
+        this.latency             = reader.readInt();
+        this.turnRate            = reader.readInt();
+        this.lowestPresentPlayer = reader.readBoolean();
+    }
+
+    /**
+     * @return {@code true} inside a run again of a session game's tick, {@code false} otherwise
+     */
+    private boolean isRerunning() {
+        ScrSessionLoop loop = this.sessionLoop;
+
+        return loop != null && loop.isRerunning();
     }
 
     /**
@@ -2503,25 +2587,36 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     }
 
     /**
-     * Retains the first outcome screen made due by the completed live frame.
+     * Retains the first outcome screen made due by the completed live frame ({@link #retainOutcome}).
      *
      * @param game the world after the frame
      * @return the retained outcome: {@code 0} none, {@code 2} defeat screen, {@code 3} victory screen
      */
     public int updateOutcome(@NotNull Game game) {
         ScrTriggerContext triggers = game.getTriggerContext();
-        int due = triggers == null ? 0 : triggers.getOutcomeDisplay();
 
-        if (this.localOutcome == 0 && due != 0) {
-            this.localOutcome = due;
+        return this.retainOutcome(triggers == null ? 0 : triggers.getOutcomeDisplay());
+    }
+
+    /**
+     * Retains the first outcome screen presented to the local player, such as the outcome of a confirmed tick that the presentation sink takes
+     * ({@link org.fogofwarlabs.sc4j.scr.game.presentation.PresentationSink#presentOutcome}); a later one changes nothing.
+     *
+     * @param outcome the presented outcome: {@code 0} none, {@code 2} defeat screen, {@code 3} victory screen
+     * @return the retained outcome
+     */
+    public int retainOutcome(int outcome) {
+        if (this.localOutcome == 0 && outcome != 0) {
+            this.localOutcome = outcome;
         }
 
         return this.localOutcome;
     }
 
     /**
-     * Writes the played game as a SC:R replay with chat records merged in frame order. The commands and chat lines are copied
-     * under the lock their appends take, so the replay can be written from another thread while the game runs. A game with a speed override
+     * Writes the played game as a SC:R replay with chat records merged in frame order: the executed commands, in a session game those of the
+     * confirmed ticks ({@link #recordConfirmedCommands}). The commands and chat lines are copied under the lock their appends take, so the
+     * replay can be written from another thread while the game runs. A game with a speed override
      * ({@link MeleeGameSetup#getSpeedOverrideIndex}) keeps it in the replay's {@code XSPD} section, and a team game its lobby slot races in the
      * {@code XTSR} section ({@link #getTeamSlotRaces}), which its playback takes. The replay sections of the started game
      * ({@link Game#setReplaySection}) follow as mod sections ({@link ReplayWriter#addModSection}).
@@ -2538,9 +2633,9 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
         synchronized (this.replayLock) {
             int chat = 0;
 
-            recorded = new ArrayList<>(this.history.size() + this.chatRecords.size());
+            recorded = new ArrayList<>(this.recordedCommands.size() + this.chatRecords.size());
 
-            for (ReplayCommand command : this.history) {
+            for (ReplayCommand command : this.recordedCommands) {
                 while (chat < this.chatRecords.size() && this.chatRecords.get(chat).getFrame() < command.getFrame()) {
                     recorded.add(this.chatRecords.get(chat++));
                 }

@@ -5,15 +5,14 @@ import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.lockstep.*;
 import org.fogofwarlabs.sc4j.engine.player.Player;
-import org.fogofwarlabs.sc4j.engine.rollback.AdaptiveDelayPolicy;
-import org.fogofwarlabs.sc4j.engine.rollback.InputPrediction;
-import org.fogofwarlabs.sc4j.engine.rollback.RollbackSession;
+import org.fogofwarlabs.sc4j.engine.rollback.*;
 import org.fogofwarlabs.sc4j.engine.session.*;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.simulation.SimulationDriver;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqArchive;
+import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommand;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrGamePlugin;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
@@ -35,12 +34,15 @@ import org.junit.jupiter.api.Assertions;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.*;
+import java.util.function.IntConsumer;
 
 /**
  * Plays a melee network game of several human players in one process over engine network sessions: every human is a peer with a
- * {@link LiveGame} attached to a {@link RollbackSession} in delay mode ({@link LiveGame#attachSession}) and a {@link ReplayRuntime} whose game
- * loops the session runs through a {@link ScrSessionLoop}, whose local player is that human. The sessions send their inputs over an in-memory
- * lockstep network ({@link InMemoryLockstepNetwork}) whose waiting follows a clock the scenario moves.
+ * {@link LiveGame} attached to a {@link RollbackSession} ({@link LiveGame#attachSession}) and a {@link ReplayRuntime} whose game loops the session
+ * runs through a {@link ScrSessionLoop}, whose local player is that human; the loop also records the session's confirmed ticks. The sessions
+ * run in delay mode with the engine's delay policy, or in rollback mode with a fixed delay of {@value AdaptiveDelayPolicy#ROLLBACK_DELAY} tick,
+ * so that a peer that runs ahead predicts the others' inputs and runs its ticks again once they arrive. They send their inputs over an
+ * in-memory lockstep network ({@link InMemoryLockstepNetwork}) whose waiting follows a clock the scenario moves.
  * <p>
  * Each peer runs its game loops at its own cadence ({@link #step}): the live game's exchange, then the runtime's game loop, which runs a tick once
  * the session confirmed it. Every peer keeps the shared state hash and the turn count of each tick it ran ({@link #getSharedHashes},
@@ -70,16 +72,36 @@ public final class SessionMapGameScenario {
      */
     private static final LobbyResolution.@NotNull Options MELEE_OPTIONS = new LobbyResolution.Options(true, false, 0, false, false);
     /**
-     * The rules of the sessions: delay mode only, the engine's default delay, rollback depth and hash interval.
+     * The choice of a session in rollback mode: the least rollback delay.
      */
-    private static final @NotNull SessionRules SESSION_RULES = SessionRules.tickStamped(SessionRules.DEFAULT_MAXIMUM_DELAY,
-                                                                                         EnumSet.of(InputMode.DELAY),
-                                                                                         SessionRules.DEFAULT_MAXIMUM_ROLLBACK_TICKS,
-                                                                                         SessionRules.DEFAULT_HASH_INTERVAL);
+    private static final @NotNull DelayChoice ROLLBACK_CHOICE = new DelayChoice(AdaptiveDelayPolicy.ROLLBACK_DELAY, InputMode.ROLLBACK);
     /**
      * The game loops a peer may try before a scenario run fails.
      */
     private static final int MAXIMUM_ROUNDS = 100_000;
+
+    /**
+     * Chooses the rollback mode with the least rollback delay at every choice.
+     */
+    private static final class RollbackPolicy implements DelayPolicy {
+        /**
+         * @param rules the session's rules
+         * @return the rollback choice
+         */
+        @Override
+        public @NotNull DelayChoice chooseInitial(@NotNull SessionRules rules) {
+            return ROLLBACK_CHOICE;
+        }
+
+        /**
+         * @param context what the session measured
+         * @return the rollback choice
+         */
+        @Override
+        public @NotNull DelayChoice choose(@NotNull DelayContext context) {
+            return ROLLBACK_CHOICE;
+        }
+    }
 
     /**
      * The network session of one peer, created after its runtime started: the live game's session status and outgoing sink, and the runtime's
@@ -243,11 +265,12 @@ public final class SessionMapGameScenario {
      * @param playerIds the network id of each peer's human, in peer order: a permutation of {@code 0} to the human count less one
      * @param seed      the game seed
      * @param gameName  the game's name, which may select a speed override
+     * @param inputMode the input mode of every session: {@link InputMode#DELAY} with the engine's delay policy, or {@link InputMode#ROLLBACK}
      * @return the started scenario, its peers past the game start
      * @throws IOException if the map cannot be read or a game cannot start
      */
     public static @NotNull SessionMapGameScenario startMelee(@NotNull GameData gameData, @NotNull Path mapPath, int @NotNull [] playerIds, int seed,
-                                                             @NotNull String gameName) throws IOException {
+                                                             @NotNull String gameName, @NotNull InputMode inputMode) throws IOException {
         MpqArchive mapArchive = MpqArchive.open(mapPath);
         byte[] mapData = mapArchive.readFile(ChkFile.ARCHIVE_ENTRY);
         LobbyResolution.Table table = createTable(ChkFile.parseTolerant(mapData), playerIds.length);
@@ -264,6 +287,8 @@ public final class SessionMapGameScenario {
 
         InMemoryLockstepNetwork network = new InMemoryLockstepNetwork(peers, () -> clock[0], OVERDUE_MILLIS, DROP_MILLIS);
         SessionMapGameScenario scenario = new SessionMapGameScenario(clock);
+        SessionRules rules = SessionRules.tickStamped(SessionRules.DEFAULT_MAXIMUM_DELAY, EnumSet.of(inputMode),
+                                                      SessionRules.DEFAULT_MAXIMUM_ROLLBACK_TICKS, SessionRules.DEFAULT_HASH_INTERVAL);
 
         for (int index = 0; index < playerIds.length; index++) {
             MeleeGameSetup setup = MeleeGameSetup.createNetwork(mapData, getPlayerName(0), table, MELEE_OPTIONS, GameTemplate.MELEE,
@@ -281,12 +306,15 @@ public final class SessionMapGameScenario {
             ReplayRuntime runtime = startRuntime(gameData, live, mapPath, peerSession);
             ScrSessionLoop loop = new ScrSessionLoop(live, runtime, peerIds);
 
+            DelayPolicy policy = inputMode == InputMode.ROLLBACK ? new RollbackPolicy() : new AdaptiveDelayPolicy();
+
             peerSession.session = new RollbackSession(runtime.getSimulation(), loop, network.getTransport(peers.get(index)),
                                                       Objects.requireNonNull(runtime.getCommandTypes()),
                                                       createRoster(live, runtime.getGame(), peers, ids, peers.get(index)),
-                                                      SESSION_RULES, new AdaptiveDelayPolicy(), InputPrediction.NO_COMMANDS,
+                                                      rules, policy, InputPrediction.NO_COMMANDS,
                                                       live::onSessionDesync, loop);
 
+            runtime.getSimulation().setRecorder(loop);
             scenario.peers.add(new Peer(live, runtime, peerSession.session));
         }
 
@@ -333,6 +361,20 @@ public final class SessionMapGameScenario {
         live.attachReplaySession(session);
 
         return runtime;
+    }
+
+    /**
+     * @param live a live game
+     * @return the history of the live game, one line per command: its frame, network id, type and payload
+     */
+    private static @NotNull List<@NotNull String> describe(@NotNull LiveGame live) {
+        List<String> lines = new ArrayList<>();
+
+        for (ReplayCommand command : live.getHistory()) {
+            lines.add(command.getFrame() + " " + command.getPlayerId() + " " + command.getTypeId() + " " + HexFormat.of().formatHex(command.getPayload()));
+        }
+
+        return lines;
     }
 
     /**
@@ -551,6 +593,58 @@ public final class SessionMapGameScenario {
                 Peer peer = this.peers.get(index);
 
                 for (int attempt = 0; attempt <= index && !peer.silent && !peer.ended && peer.sharedHashes.size() < ticks; attempt++) {
+                    this.step(index);
+                }
+
+                done &= peer.silent || peer.ended || peer.sharedHashes.size() >= ticks;
+            }
+
+            if (done) {
+                return;
+            }
+        }
+
+        throw Exceptions.newIllegalStateException("The peers did not run {0} ticks within {1} rounds.", ticks, MAXIMUM_ROUNDS);
+    }
+
+    /**
+     * Checks that every peer ran as many ticks as the first peer and ended them alike: the same shared state hash, the same history and replay,
+     * and no desync of its session.
+     */
+    public void assertSameEnd() {
+        Peer first = this.peers.getFirst();
+        int frames = first.runtime.getGame().getCurrentFrame();
+
+        for (int index = 0; index < this.peers.size(); index++) {
+            Peer peer = this.peers.get(index);
+
+            Assertions.assertEquals(first.sharedHashes.size(), peer.sharedHashes.size(), "peer " + index);
+            Assertions.assertEquals(first.sharedHashes.getLast(), peer.sharedHashes.getLast(), "peer " + index);
+            Assertions.assertEquals(describe(first.live), describe(peer.live), "peer " + index);
+            Assertions.assertArrayEquals(first.live.writeReplay(frames, 0), peer.live.writeReplay(frames, 0), "peer " + index);
+            Assertions.assertEquals(0, peer.live.getSyncMismatches(), "peer " + index);
+        }
+    }
+
+    /**
+     * Runs game loops in rounds until every running peer that is not silent ran the given number of ticks: each round first runs an action
+     * with the round's index, then peer {@code p} tries {@code p + 1} loops, also once it ran the ticks, so that a faster peer runs as far
+     * ahead as its session lets it.
+     *
+     * @param ticks       the ticks every such peer has run at least at the end, counted from the first game loop
+     * @param beforeRound the action before each round, given the round's index
+     * @throws IllegalStateException if a peer's game failed, or the peers did not get there within the scenario's rounds
+     */
+    public void runAhead(int ticks, @NotNull IntConsumer beforeRound) {
+        for (int round = 0; round < MAXIMUM_ROUNDS; round++) {
+            boolean done = true;
+
+            beforeRound.accept(round);
+
+            for (int index = 0; index < this.peers.size(); index++) {
+                Peer peer = this.peers.get(index);
+
+                for (int attempt = 0; attempt <= index && !peer.silent && !peer.ended; attempt++) {
                     this.step(index);
                 }
 

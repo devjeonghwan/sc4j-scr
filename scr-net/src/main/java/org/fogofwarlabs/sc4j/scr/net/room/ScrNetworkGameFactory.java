@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.scr.net.room;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
+import org.fogofwarlabs.sc4j.engine.file.RecordingStart;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.game.GameSource;
@@ -20,19 +21,22 @@ import org.fogofwarlabs.sc4j.engine.rollback.DelayPolicy;
 import org.fogofwarlabs.sc4j.engine.session.SessionInputsWrapper;
 import org.fogofwarlabs.sc4j.engine.session.SessionRules;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
+import org.fogofwarlabs.sc4j.engine.simulation.TickRecorder;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
+import org.fogofwarlabs.sc4j.scr.game.session.ScrSessionLoop;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
  * Creates the SC:R parts of a {@link NetworkGame} of an SC:R game room on the engine lobby. The game is the started runtime's
  * ({@link ReplayRuntime}): the network game takes it once the runtime is attached ({@link #attachGame}), so that the transport, the messages
- * and the start stages run while the runtime loads. The session runs the runtime's simulation with the attached inputs wrapper and listeners.
+ * and the start stages run while the runtime loads. The session runs the runtime's simulation with the attached session loop
+ * ({@link ScrSessionLoop}) as its inputs wrapper, departure listener and recorder, and with the attached desync listener.
  * <p>
  * The transport waits by the given waiting times; the native waiting dialog's ({@link #WAITING_TIMES}) make a participant overdue after
  * {@value #OVERDUE_MILLIS} ms, let a person drop it {@value #DROP_COUNTDOWN_MILLIS} ms later and never drop it by itself, in every
  * connection state. The delay policy is the engine's {@link AdaptiveDelayPolicy} with a local minimum delay ({@link #setMinimumDelay}). The
- * transport, the session, the recorder and the wait policy keep the engine defaults.
+ * transport, the session and the wait policy keep the engine defaults.
  * <p>
  * The owner of the network game attaches the runtime; the network game asks for the game on its own thread, so the attached parts are kept
  * under this factory's monitor.
@@ -108,9 +112,8 @@ public final class ScrNetworkGameFactory<A> implements NetworkGameFactory<A> {
     private final @NotNull GameSource games;
 
     private @Nullable ReplayRuntime runtime;
-    private @NotNull SessionInputsWrapper wrapper;
+    private @Nullable ScrSessionLoop loop;
     private @Nullable DesyncListener desyncListener;
-    private @Nullable PeerDepartureListener departureListener;
 
     private volatile int minimumDelay;
 
@@ -123,10 +126,9 @@ public final class ScrNetworkGameFactory<A> implements NetworkGameFactory<A> {
         this.timeouts = new TransportTimeouts(TransportTimeouts.DEFAULT_RESEND_MILLIS, waitingTimes);
         this.games    = new AttachedGames();
 
-        this.runtime           = null;
-        this.wrapper           = SessionInputsWrapper.NONE;
-        this.desyncListener    = null;
-        this.departureListener = null;
+        this.runtime        = null;
+        this.loop           = null;
+        this.desyncListener = null;
 
         this.minimumDelay = 0;
     }
@@ -173,14 +175,12 @@ public final class ScrNetworkGameFactory<A> implements NetworkGameFactory<A> {
     /**
      * Attaches the started runtime of this machine's game: the network game creates its session on the runtime's simulation at its next poll.
      *
-     * @param runtime           the runtime, started in session mode ({@link ReplayRuntime#setSimulationDriver}) with its command types
-     * @param wrapper           the wrapper of the session's inputs into the runtime's game loops
-     * @param desyncListener    the receiver of detected desyncs, or {@code null} to only count them
-     * @param departureListener the receiver of the transport's departures, or {@code null} to only keep them
+     * @param runtime        the runtime, started in session mode ({@link ReplayRuntime#setSimulationDriver}) with its command types
+     * @param loop           the loop of the runtime's game: the wrapper of the session's inputs, the receiver of the transport's departures and the recorder of the confirmed ticks
+     * @param desyncListener the receiver of detected desyncs, or {@code null} to only count them
      * @throws IllegalStateException if a runtime is attached already or the runtime has not started
      */
-    public synchronized void attachGame(@NotNull ReplayRuntime runtime, @NotNull SessionInputsWrapper wrapper,
-                                        @Nullable DesyncListener desyncListener, @Nullable PeerDepartureListener departureListener) {
+    public synchronized void attachGame(@NotNull ReplayRuntime runtime, @NotNull ScrSessionLoop loop, @Nullable DesyncListener desyncListener) {
         if (this.runtime != null) {
             throw Exceptions.newIllegalStateException("A runtime is attached already.");
         }
@@ -189,10 +189,9 @@ public final class ScrNetworkGameFactory<A> implements NetworkGameFactory<A> {
             throw Exceptions.newIllegalStateException("The runtime has not started.");
         }
 
-        this.runtime           = runtime;
-        this.wrapper           = wrapper;
-        this.desyncListener    = desyncListener;
-        this.departureListener = departureListener;
+        this.runtime        = runtime;
+        this.loop           = loop;
+        this.desyncListener = desyncListener;
     }
 
     private synchronized @NotNull ReplayRuntime requireRuntime() {
@@ -247,11 +246,13 @@ public final class ScrNetworkGameFactory<A> implements NetworkGameFactory<A> {
     }
 
     /**
-     * @return the attached wrapper of the session's inputs, {@link SessionInputsWrapper#NONE} before a runtime is attached
+     * @return the attached session loop, which wraps the session's inputs, or {@link SessionInputsWrapper#NONE} before a runtime is attached
      */
     @Override
     public synchronized @NotNull SessionInputsWrapper getInputsWrapper() {
-        return this.wrapper;
+        ScrSessionLoop attached = this.loop;
+
+        return attached == null ? SessionInputsWrapper.NONE : attached;
     }
 
     /**
@@ -273,10 +274,21 @@ public final class ScrNetworkGameFactory<A> implements NetworkGameFactory<A> {
     }
 
     /**
-     * @return the attached receiver of the transport's departures, or {@code null}
+     * @return the attached session loop, which receives the transport's departures, or {@code null} before a runtime is attached
      */
     @Override
     public synchronized @Nullable PeerDepartureListener getDepartureListener() {
-        return this.departureListener;
+        return this.loop;
+    }
+
+    /**
+     * Creates the recorder of this machine's game.
+     *
+     * @param start the start of this machine's game
+     * @return the attached session loop, which hands the live game's commands of each confirmed tick to its replay, or {@code null} before a runtime is attached
+     */
+    @Override
+    public synchronized @Nullable TickRecorder createRecorder(@NotNull RecordingStart start) {
+        return this.loop;
     }
 }

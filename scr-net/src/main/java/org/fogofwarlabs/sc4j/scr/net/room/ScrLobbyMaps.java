@@ -16,7 +16,6 @@ import org.jetbrains.annotations.Nullable;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Arrays;
 import java.util.Locale;
 
 /**
@@ -78,7 +77,6 @@ public final class ScrLobbyMaps implements LobbyMaps {
     }
 
 
-    private final @NotNull MapFolders folders;
     private final @NotNull FolderLobbyMaps files;
 
     /**
@@ -88,8 +86,7 @@ public final class ScrLobbyMaps implements LobbyMaps {
      * @param maximumMapLength the longest map a joiner receives, in bytes; {@link FolderLobbyMaps#DEFAULT_MAXIMUM_MAP_LENGTH} by default
      */
     public ScrLobbyMaps(@NotNull MapFolders folders, long maximumMapLength) {
-        this.folders = folders;
-        this.files   = new FolderLobbyMaps(folders, "", maximumMapLength, ScrLobbyMaps::checkScenario);
+        this.files = new FolderLobbyMaps(folders, "", maximumMapLength, ScrLobbyMaps::checkScenario);
     }
 
     /**
@@ -138,15 +135,14 @@ public final class ScrLobbyMaps implements LobbyMaps {
     }
 
     /**
-     * Finds the file of a map this machine has.
+     * Finds the file of a map this machine has ({@link FolderLobbyMaps#findFile}): a file's digest is read again only when its size or
+     * modification time changed.
      *
      * @param map the map reference
      * @return the first file of the map folders with the reference's digest, or {@code null} if no folder holds one
      */
     public @Nullable Path findFile(@NotNull MapReference map) {
-        byte[] wanted = map.getDigest();
-
-        return this.folders.findFile(file -> Arrays.equals(wanted, createReference(file).getDigest()));
+        return this.files.findFile(map);
     }
 
     /**

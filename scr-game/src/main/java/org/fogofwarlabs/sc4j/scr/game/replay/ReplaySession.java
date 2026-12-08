@@ -281,6 +281,11 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
      * viewer.
      */
     private ReplayCommandExecutor.@Nullable PlaybackControl playbackControl;
+    /**
+     * The state of a live game's network session that its snapshot keeps beside this session's ({@link #setSessionState}), or {@code null}
+     * without one.
+     */
+    private @Nullable SnapshotContributor sessionState;
 
     /**
      * Creates a {@link ReplaySession} instance with an established game caller.
@@ -343,6 +348,7 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
 
         this.latency         = 0;
         this.playbackControl = null;
+        this.sessionState    = null;
 
         // The session start is the game start, which stores the turn-wait budget.
         this.timing.resetTurnBudget();
@@ -498,6 +504,29 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
     }
 
     /**
+     * Sets the state of the live game's network session that the snapshot keeps after this session's own ({@link #writeSnapshot}): the
+     * values the session's turn steps change outside the game, which a tick that runs again needs as its first run found them.
+     *
+     * @param sessionState the session's state, or {@code null} for none
+     */
+    public void setSessionState(@Nullable SnapshotContributor sessionState) {
+        this.sessionState = sessionState;
+    }
+
+    /**
+     * Tests whether this part can write and read its state in its game: the state of the live game's network session can, if one is set
+     * ({@link #setSessionState}).
+     *
+     * @return {@code true} if this part can write and read its state, {@code false} otherwise
+     */
+    @Override
+    public boolean canSnapshot() {
+        SnapshotContributor session = this.sessionState;
+
+        return session == null || session.canSnapshot();
+    }
+
+    /**
      * Sets the host clock that the session reads before each tick that runs a game loop's frame (not before a held paused tick): the elapsed
      * tick difference the frame's unit phase gets.
      *
@@ -636,7 +665,8 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
      * at, the loaded block's frame and end and whether it has not run), whether the startup turn step is pending, the latency setting and the
      * last completed frame, then the replay command buffer ({@link ReplayCommandBuffer#writeSnapshot}) and, in replay playback, the local
      * player's turns in transit ({@link LoopbackTurns#writeSnapshot}), the outgoing turn ({@link OutgoingTurnBuffer#writeSnapshot}) and the Sync
-     * records its Sync commands carry ({@link SyncRing#writeSnapshot}). The due commands all ran by the end of a tick, so none is written.
+     * records its Sync commands carry ({@link SyncRing#writeSnapshot}), then the state of a live game's network session
+     * ({@link #setSessionState}). The due commands all ran by the end of a tick, so none is written.
      *
      * @param writer the writer of the snapshot
      */
@@ -665,6 +695,12 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
         if (writer.writePresence(ring)) {
             ring.writeSnapshot(writer);
         }
+
+        SnapshotContributor session = this.sessionState;
+
+        if (writer.writePresence(session)) {
+            session.writeSnapshot(writer);
+        }
     }
 
     /**
@@ -672,7 +708,7 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
      * commands, executed commands or a loaded block's commands read ahead.
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the snapshot ends early, or the session and the snapshot differ in whether they run replay playback
+     * @throws IOException if the snapshot ends early, or the session and the snapshot differ in whether they run replay playback or keep a network session's state
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
@@ -704,6 +740,12 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
 
         if (reader.readPresence(ring, "Sync records")) {
             ring.readSnapshot(reader);
+        }
+
+        SnapshotContributor session = this.sessionState;
+
+        if (reader.readPresence(session, "network session state")) {
+            session.readSnapshot(reader);
         }
     }
 

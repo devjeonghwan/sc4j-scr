@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.game.session;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.MachineInputSource;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
@@ -27,8 +28,12 @@ import java.util.Locale;
  * <p>
  * The state snapshot holds the bytes and the length ({@link #writeSnapshot}); the turn sender and the Keep Alive and observer choices are the
  * game's setup, and the game's Sync records write their own ({@link SyncRing#writeSnapshot}).
+ * <p>
+ * A game whose ticks may run again takes the buffer as a machine input source ({@link #writeMachineInputs}): a run again reads the bytes and
+ * the length of the tick's first run, and what it queues or writes is replaced by the live buffer, which goes on with what the first runs and
+ * the client queued.
  */
-public final class OutgoingTurnBuffer implements SnapshotContributor {
+public final class OutgoingTurnBuffer implements SnapshotContributor, MachineInputSource {
     /**
      * The buffer size.
      */
@@ -299,6 +304,28 @@ public final class OutgoingTurnBuffer implements SnapshotContributor {
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
         reader.readBytes(this.bytes);
         this.length = reader.readInt();
+    }
+
+    /**
+     * Writes the bytes and the length the run of the next tick reads, as they are now: the turn bytes, also those beyond the length, and the
+     * length.
+     *
+     * @param writer the writer of the values
+     */
+    @Override
+    public void writeMachineInputs(@NotNull StateSnapshotWriter writer) {
+        this.writeSnapshot(writer);
+    }
+
+    /**
+     * Reads the bytes and the length back as the values the next run reads, replacing the turn bytes and the length.
+     *
+     * @param reader the reader of the values
+     * @throws IOException if the values end early or their turn bytes have another size
+     */
+    @Override
+    public void readMachineInputs(@NotNull StateSnapshotReader reader) throws IOException {
+        this.readSnapshot(reader);
     }
 
     /**

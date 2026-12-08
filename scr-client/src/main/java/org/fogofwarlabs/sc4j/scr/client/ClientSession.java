@@ -391,7 +391,7 @@ public final class ClientSession implements AutoCloseable {
             NetworkGame<A> taken = this.client.takeNetworkGame();
             DepartureReason held = this.heldLeave;
 
-            factory.attachGame(runtime, loop, live::onSessionDesync, loop);
+            factory.attachGame(runtime, loop, live::onSessionDesync);
 
             this.game = taken;
 
@@ -3068,12 +3068,7 @@ public final class ClientSession implements AutoCloseable {
                                                   ? this.liveGame.getSetup().getMapPath()
                                                   : this.mapArchive;
 
-        MpqArchive setupArchive = this.liveGame == null ? null : this.liveGame.getSetup().getMapArchive();
-
-        // A live game's setup already holds the map file it opened; the source file shares its content.
-        if (setupArchive != null && sourcePath != null) {
-            created.setSourceFile(GameSourceFile.create(sourcePath, setupArchive.getArchiveData()));
-        } else if (sourcePath != null) {
+        if (sourcePath != null) {
             created.setSourceFile(GameSourceFile.read(sourcePath));
         }
 
@@ -3939,16 +3934,12 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * Takes the pauses and resumes the executed Pause and Resume commands made: a live game's ({@link LiveGame}) or the
-     * replay's ({@link ReplayRuntime#takePauseNotices}).
+     * Takes the pauses and resumes the executed Pause and Resume commands made, a live game's ({@link LiveGame}) or the replay's
+     * ({@link ReplayRuntime#takePauseNotices}).
      *
      * @return the notices in execution order
      */
     public @NotNull List<PauseNotice> takePauseNotices() {
-        if (this.liveGame != null) {
-            return this.liveGame.takePauseNotices();
-        }
-
         return this.runtime == null ? List.of() : this.runtime.takePauseNotices();
     }
 

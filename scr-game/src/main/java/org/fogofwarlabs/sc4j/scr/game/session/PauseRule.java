@@ -1,8 +1,13 @@
 package org.fogofwarlabs.sc4j.scr.game.session;
 
+import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrSimulationExtension;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrSimulationPlugin;
 import org.jetbrains.annotations.NotNull;
+
+import java.io.IOException;
 
 /**
  * Decides the Pause and Resume commands of a live game: who may pause and resume, what a pause takes, and when the game resumes by itself. A live
@@ -13,8 +18,12 @@ import org.jetbrains.annotations.NotNull;
  * the rule's state. The state changes only in {@link #onPaused}, {@link #onResumed} and {@link #shouldResume}, which run when a turn step executes,
  * in the same order on every peer, so a rule that changes its state only there and decides only on its state and the {@link PauseState} keeps the
  * peers agreeing. Pause and Resume are not recorded, and the rule's state is not part of the game's state hash, saves or replays.
+ * <p>
+ * A session game whose ticks may run again keeps the rule's state in its state snapshot ({@link #writeSnapshot}, {@link #readSnapshot}), so that a
+ * run again decides from the state of the restored tick. A rule has no snapshot form unless it says so ({@link #canSnapshot()}); such a rule keeps
+ * a session game from snapshots, so that its ticks never run again.
  */
-public interface PauseRule {
+public interface PauseRule extends SnapshotContributor {
     /**
      * Tells whether a player's Pause command pauses the running game.
      *
@@ -64,4 +73,36 @@ public interface PauseRule {
      * @return the pauses the player has left, or {@link PauseNotice#UNCOUNTED} for a rule without a count
      */
     int getPausesLeft(int slot);
+
+    /**
+     * Tests whether this rule can write and read its state in a state snapshot.
+     *
+     * @return {@code true} if the rule writes and reads its state, {@code false} otherwise
+     * @implSpec Returns {@code false}: the rule has no snapshot form.
+     */
+    @Override
+    default boolean canSnapshot() {
+        return false;
+    }
+
+    /**
+     * Writes the rule's state, the values {@link #onPaused}, {@link #onResumed} and {@link #shouldResume} change.
+     *
+     * @param writer the writer of the snapshot
+     * @implSpec Writes nothing.
+     */
+    @Override
+    default void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+    }
+
+    /**
+     * Reads the rule's state back, replacing the current values.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the snapshot ends early or holds values this rule does not accept
+     * @implSpec Reads nothing.
+     */
+    @Override
+    default void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+    }
 }

@@ -9,7 +9,8 @@ import java.util.Arrays;
 /**
  * The native pause rule: outside a network game a player always pauses; in one a human player pauses while it has pauses left, each pause takes
  * one of its {@value GameContext#INITIAL_PAUSES}, and any player resumes. The game never resumes by itself. The counts are the game context's pause bytes
- * ({@link GameContext#getContextPauses()}), which the EUD emulation and the saved game serve.
+ * ({@link GameContext#getContextPauses()}), which the EUD emulation and the saved game serve; the game context's state snapshot holds them, so the
+ * rule writes no state of its own ({@link #canSnapshot()}).
  */
 public final class NativePauseRule implements PauseRule {
     /**
@@ -104,5 +105,15 @@ public final class NativePauseRule implements PauseRule {
     @Override
     public int getPausesLeft(int slot) {
         return Byte.toUnsignedInt(this.pausesLeft[slot]);
+    }
+
+    /**
+     * Tests whether this rule can write and read its state in a state snapshot.
+     *
+     * @return {@code true}: the counts are the game context's pause bytes, which the game context's snapshot holds
+     */
+    @Override
+    public boolean canSnapshot() {
+        return true;
     }
 }
