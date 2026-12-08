@@ -17,6 +17,7 @@ import org.fogofwarlabs.sc4j.scr.game.extension.ScrSimulationExtensionUtils;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.save.SaveGameInformation;
+import org.fogofwarlabs.sc4j.scr.game.session.LiveGame;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.LobbyResolution;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.PlayerSlots;
@@ -66,10 +67,6 @@ public final class LanLobby implements ScrGameRoom {
      * ({@link ScrSimulationExtensionUtils#hasExtensions()}) must.
      */
     public static final int JOIN_VERSION = readJoinVersion();
-    /**
-     * The departure reason of the lobby timeout's drops and leave.
-     */
-    public static final int DROP_REASON = 0x40000006;
     /**
      * The turns in transit (the provider's value clamped to {@code 2..8}; {@code 2} on a LAN).
      */
@@ -1588,7 +1585,7 @@ public final class LanLobby implements ScrGameRoom {
                 // player, so the name is the one its slot record holds until the player is removed below.
                 int player = event.getPlayerId();
                 byte[] reason = event.getData();
-                boolean dropped = reason.length >= Integer.BYTES && LittleEndianUtils.readInt32(reason, 0) == DROP_REASON;
+                boolean dropped = reason.length >= Integer.BYTES && LittleEndianUtils.readInt32(reason, 0) == LiveGame.DROP_REASON.getCode();
                 int slot = this.getPlayerSlot(player);
                 String name = slot >= 0 ? this.table.getRecord(slot).getName() : "";
 
@@ -2053,7 +2050,7 @@ public final class LanLobby implements ScrGameRoom {
      * Runs the lobby timeout (on every step attempt once no step completed for {@link #TIMEOUT} milliseconds): of the
      * eight player slots' turn statuses, the present ones that are not responsive are the stalled ones. With fewer
      * responsive than stalled players the local player leaves; otherwise every present, unresponsive player and observer
-     * is dropped ({@link ProviderSession#dropPlayer}). Both use reason {@link #DROP_REASON}.
+     * is dropped ({@link ProviderSession#dropPlayer}). Both use reason {@link LiveGame#DROP_REASON}.
      *
      * @param batch the incomplete turn batch with the turn statuses
      */
@@ -2074,7 +2071,7 @@ public final class LanLobby implements ScrGameRoom {
         }
 
         if (present - stalled < stalled) {
-            this.session.leave(DROP_REASON);
+            this.session.leave(LiveGame.DROP_REASON.getCode());
             this.left = true;
 
             return;
@@ -2084,7 +2081,7 @@ public final class LanLobby implements ScrGameRoom {
             int status = batch.getStatus(index);
 
             if ((status & ProviderSession.TURN_PRESENT) != 0 && (status & ProviderSession.TURN_RESPONSIVE) == 0) {
-                this.session.dropPlayer(LobbyTable.getSlotId(index), DROP_REASON);
+                this.session.dropPlayer(LobbyTable.getSlotId(index), LiveGame.DROP_REASON.getCode());
             }
         }
     }

@@ -21,6 +21,7 @@ import org.fogofwarlabs.sc4j.engine.game.PoolScope;
 import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
+import org.fogofwarlabs.sc4j.engine.game.system.SystemScope;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
 import org.fogofwarlabs.sc4j.engine.path.PathfindingSystem;
@@ -199,9 +200,11 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
                        .addEntityKind(SpriteImage.KIND)
                        .setPoolCapacity(SpriteImage.KIND, 0)
                        .setPoolLayout(SpriteImage.KIND, SpriteImagePoolLayout.INSTANCE)
+                       .setPoolScope(SpriteImage.KIND, PoolScope.MACHINE)
                        .addEntityKind(Sprite.KIND)
                        .setPoolCapacity(Sprite.KIND, 0)
                        .setPoolLayout(Sprite.KIND, SpritePoolLayout.INSTANCE)
+                       .setPoolScope(Sprite.KIND, PoolScope.MACHINE)
                        .addEntityKind(SpriteEffect.KIND)
                        .setPoolCapacity(SpriteEffect.KIND, 0)
                        .setPoolLayout(SpriteEffect.KIND, SpriteEffectPoolLayout.INSTANCE)
@@ -230,6 +233,7 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
                        .useSystem(GameContext.KEY, context -> context.require(SYSTEM_KEY).gameContext)
                        .useSystem(ScrResourceAreaSystem.KEY, context -> context.require(SYSTEM_KEY).resourceAreaSystem)
                        .useSystem(SpriteSystem.KEY, context -> context.require(SYSTEM_KEY).spriteSystem)
+                       .setSystemScope(SpriteSystem.KEY, SystemScope.MACHINE)
                        .useSystem(ScrCreepSystem.KEY, context -> context.require(SYSTEM_KEY).creepSystem)
                        .useSystem(ScrSightSystem.KEY, context -> context.require(SYSTEM_KEY).sightSystem)
                        .useSystem(OrderSystem.KEY, context -> new ScrOrderSystem())

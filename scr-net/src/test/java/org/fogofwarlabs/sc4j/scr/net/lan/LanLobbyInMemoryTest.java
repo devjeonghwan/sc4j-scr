@@ -1067,7 +1067,7 @@ final class LanLobbyInMemoryTest {
 
         network.silence(JOINER_CLIENT);
 
-        Assertions.assertTrue(network.sessions[HOST_CLIENT].dropPlayer(JOINER_PLAYER, LanLobby.DROP_REASON));
+        Assertions.assertTrue(network.sessions[HOST_CLIENT].dropPlayer(JOINER_PLAYER, LiveGame.DROP_REASON.getCode()));
 
         network.run(SETTLE_MILLISECONDS);
 

@@ -10,6 +10,7 @@ import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.save.SaveGameKind;
 import org.fogofwarlabs.sc4j.scr.game.save.ScrSaveFormat;
+import org.fogofwarlabs.sc4j.scr.game.session.LiveGame;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerSystem;
 import org.fogofwarlabs.sc4j.scr.net.discovery.LanPresenceInformation;
@@ -1107,7 +1108,7 @@ public final class LanClient implements ScrRoomClient {
             if (address.equals(peer.getAddress()) && peer.getId() != ProviderPeer.UNKNOWN_ID &&
                 (peer.getFlags() & ProviderPeer.FLAG_DEPARTED) == 0) {
                 LOGGER.info("LAN LOBBY DROP: player " + peer.getId() + " at " + address + " lost its connection");
-                current.dropPlayer(peer.getId(), LanLobby.DROP_REASON);
+                current.dropPlayer(peer.getId(), LiveGame.DROP_REASON.getCode());
 
                 return;
             }

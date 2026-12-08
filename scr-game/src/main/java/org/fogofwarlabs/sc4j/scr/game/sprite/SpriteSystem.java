@@ -37,7 +37,10 @@ import java.io.IOException;
  * sprites name them, and are bound to it when it is created ({@link #setSpriteAllocator}).
  * <p>
  * The SC:R game creates its sprite system with itself, and the engine game registers that instance under {@link #KEY}, so the engine state hash
- * mixes the sprite state through this system. The engine game snapshots the slots and columns of the pools; this system's snapshot writes the rest
+ * mixes the sprite state through this system. The fog sprites of the local vision take sprites and images from the shared pools in local order,
+ * so the image and sprite pools and this system are of the machine's scope ({@link org.fogofwarlabs.sc4j.engine.game.PoolScope#MACHINE},
+ * {@link org.fogofwarlabs.sc4j.engine.game.system.SystemScope#MACHINE}): the full state hash and the snapshot hold them, the shared state hash leaves
+ * them out. The engine game snapshots the slots and columns of the pools; this system's snapshot writes the rest
  * of the sprite state, the startup sprite effect and the snapshot sides of the pools ({@link #writeSnapshot}), and reads it after the pools.
  */
 public final class SpriteSystem implements GameSystem, StateHashContributor, SnapshotContributor, LocalSnapshotContributor {
@@ -489,8 +492,8 @@ public final class SpriteSystem implements GameSystem, StateHashContributor, Sna
      * <p>
      * Mixes the slot of the startup sprite effect ({@code -1} for none), then for the sprite effect, sprite and image pools whether each is
      * created, its free list and slot state and the hashed fields of every slot. The values that follow the local player stay out: the
-     * secondary sprite effects and the selection images, which their local pools hold. The sprite and image sections still follow the fog sprites
-     * of the local vision, which take sprites and images from the shared pools in local order.
+     * secondary sprite effects and the selection images, which their local pools hold. The sprite and image sections follow the fog sprites of
+     * the local vision, which take sprites and images from the shared pools in local order, so the shared state hash leaves this system out.
      *
      * @param hash the hash being computed
      */

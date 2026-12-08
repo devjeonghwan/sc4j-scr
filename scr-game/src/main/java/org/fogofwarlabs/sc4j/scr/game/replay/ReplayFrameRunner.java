@@ -1,6 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.game.replay;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.game.TickRate;
+import org.fogofwarlabs.sc4j.engine.game.tick.GameClock;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
@@ -38,6 +40,10 @@ public final class ReplayFrameRunner implements SnapshotContributor {
     private final @NotNull ScrTriggerContext triggerContext;
 
     private final @NotNull GameSpeed timing;
+    /**
+     * The speed of the game's lobby, which the replay header records.
+     */
+    private final int lobbySpeed;
     private final int recordedFrameDuration;
 
     private final boolean foliageEnabled;
@@ -90,6 +96,7 @@ public final class ReplayFrameRunner implements SnapshotContributor {
         this.triggerContext = triggerContext;
 
         this.timing                = timing;
+        this.lobbySpeed            = recordedSpeed;
         this.recordedFrameDuration = GameSpeed.getBaseDuration(recordedSpeed);
 
         this.foliageEnabled = foliageEnabled;
@@ -188,10 +195,12 @@ public final class ReplayFrameRunner implements SnapshotContributor {
 
     /**
      * Prepares the frame of the current tick at its command point, after the commands: the frame runs in the established order of its
-     * steps, the engine tick paused while the trigger phase gate is set, with this caller's controls. A failed partial frame fails the engine
-     * tick runner and cannot be retried as though it had completed: no frame runs until a restore of a snapshot at or before the failed tick
-     * ({@link Simulation#restore}) ends the failure. The restore brings back the partial frame's game state that the snapshot holds (the frame
-     * phases, the execution scope, the random generator); the frame state of this caller is set again at the next tick's command point.
+     * steps, the engine tick paused while the trigger phase gate is set, with this caller's controls. The engine clock takes the tick rate of
+     * the live game loop ({@link GameSpeed#getLiveTickRate}) of the requested speed and the lobby speed, the same in a live game and its
+     * replay. A failed partial frame fails the engine tick runner and cannot be retried as though it had completed: no frame runs until a
+     * restore of a snapshot at or before the failed tick ({@link Simulation#restore}) ends the failure. The restore brings back the partial
+     * frame's game state that the snapshot holds (the frame phases, the execution scope, the random generator); the frame state of this caller
+     * is set again at the next tick's command point.
      *
      * @param elapsedHostTicks the measured DWORD difference supplied to the unit phase
      * @throws IllegalStateException         if an earlier frame stopped part way and no restore ended the engine tick runner's failure since
@@ -204,7 +213,15 @@ public final class ReplayFrameRunner implements SnapshotContributor {
         this.phaseGate         = this.triggerContext.getPhaseGate() | this.triggerPhaseGate;
         this.enabledWhileGated = this.triggerContext.getTriggersEnabledWhileGated() | this.triggersEnabledWhileGated;
 
-        this.game.getEngineGame().getClock().setPaused(this.triggerContext.getPhaseGate() != 0);
+        GameClock clock = this.game.getEngineGame().getClock();
+        TickRate tickRate = this.timing.getLiveTickRate(this.game.getRequestedGameSpeed(), this.lobbySpeed);
+
+        clock.setPaused(this.triggerContext.getPhaseGate() != 0);
+
+        if (!clock.getTickRate().equals(tickRate)) {
+            clock.setTickRate(tickRate);
+        }
+
         this.frame.prepare(elapsedHostTicks, this.viewport, this.instructionLimit);
     }
 

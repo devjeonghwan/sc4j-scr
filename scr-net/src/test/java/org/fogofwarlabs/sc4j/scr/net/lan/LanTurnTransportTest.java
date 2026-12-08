@@ -427,7 +427,7 @@ final class LanTurnTransportTest {
 
         Assertions.assertNotNull(departure);
         Assertions.assertEquals(DepartureKind.LEFT, departure.getKind());
-        Assertions.assertEquals(LanLobby.DROP_REASON, departure.getReason().getCode());
+        Assertions.assertEquals(LiveGame.DROP_REASON.getCode(), departure.getReason().getCode());
         Assertions.assertSame(NetworkPeerUtils.getPeer(HOST_PLAYER), departure.getPeer());
         Assertions.assertTrue(transport.hasLeft());
 
@@ -456,7 +456,7 @@ final class LanTurnTransportTest {
 
             Assertions.assertNotNull(departure);
             Assertions.assertEquals(DepartureKind.LEFT, departure.getKind());
-            Assertions.assertEquals(LanLobby.DROP_REASON, departure.getReason().getCode());
+            Assertions.assertEquals(LiveGame.DROP_REASON.getCode(), departure.getReason().getCode());
             Assertions.assertEquals(0, this.host.getPeers().getFirst().getFlags() & FLAG_DEPARTED, "the other player is not dropped");
         }
     }
@@ -643,7 +643,7 @@ final class LanTurnTransportTest {
         Assertions.assertEquals(1, departures.size());
         Assertions.assertSame(joinerPeer, departures.getFirst().getPeer());
         Assertions.assertEquals(DepartureKind.DROPPED, departures.getFirst().getKind());
-        Assertions.assertEquals(LanLobby.DROP_REASON, departures.getFirst().getReason().getCode());
+        Assertions.assertEquals(LiveGame.DROP_REASON.getCode(), departures.getFirst().getReason().getCode());
         Assertions.assertEquals(List.of(), transport.takeDepartures());
     }
 

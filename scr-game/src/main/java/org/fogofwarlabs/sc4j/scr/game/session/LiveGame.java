@@ -4,7 +4,12 @@ import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.io.AtomicFileUtils;
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.engine.command.CommandInput;
+import org.fogofwarlabs.sc4j.engine.command.CommandOutput;
+import org.fogofwarlabs.sc4j.engine.command.CommandSink;
+import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.lockstep.*;
+import org.fogofwarlabs.sc4j.engine.session.SessionStatus;
 import org.fogofwarlabs.sc4j.scr.core.FileNameUtils;
 import org.fogofwarlabs.sc4j.scr.core.TerminatedStringUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqArchive;
@@ -34,6 +39,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.function.IntSupplier;
+import java.util.function.Supplier;
 
 /**
  * Owns a live game's outgoing turns, executed-command history and recorded replay.
@@ -103,6 +109,11 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     public static final @NotNull DepartureReason LEAVE_REASON = DepartureReason.of(3);
 
     /**
+     * The departure reason of a dropped participant, code {@code 0x40000006}, whose low byte {@code 6} the Leave Game command of a drop carries.
+     */
+    public static final @NotNull DepartureReason DROP_REASON = DepartureReason.of(0x40000006);
+
+    /**
      * The Sync mismatches logged one by one before the log thins out to one in {@link #MISMATCH_LOG_INTERVAL}.
      */
     private static final int MISMATCH_LOG_FIRST = 16;
@@ -134,6 +145,16 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     private static final int NETWORK_MAXIMUM_LATENCY_TURNS = 8;
 
     /**
+     * The game and provider turns per second of a session game, the LAN start value.
+     */
+    private static final int SESSION_TURNS_PER_SECOND = 24;
+    /**
+     * The turn rate of a session game: the LAN start values, with the minimum provider turns in transit.
+     */
+    private static final @NotNull TurnRate SESSION_TURN_RATE = new TurnRate(SESSION_TURNS_PER_SECOND, SESSION_TURNS_PER_SECOND,
+                                                                              NETWORK_MINIMUM_LATENCY_TURNS);
+
+    /**
      * The most players the waiting-for-players dialog lists.
      */
     private static final int WAITING_LIST_LIMIT = 8;
@@ -148,6 +169,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     private static final @NotNull DateTimeFormatter DESYNC_FILE_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss");
     private static final @NotNull String DESYNC_FILE_EXTENSION = ".txt";
     private static final @NotNull String DESYNC_THREAD_NAME = "desync-dump";
+    private static final @NotNull String DESYNC_CURRENT_SECTION = "current";
     private static final char FILE_NAME_REPLACEMENT = '_';
     private static final char EXTENSION_SEPARATOR = '.';
 
@@ -160,6 +182,14 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     private static final int HEADER_JOINED_GAME_STATE = 0;
     private static final int HEADER_SAVED_FLAG = 1;
     private static final int HEADER_COMPUTER_COUNT = 0;
+
+    /**
+     * The command type bytes of a turn.
+     */
+    private static final int COMMAND_TYPE_COUNT = 1 << Byte.SIZE;
+
+    private static final @NotNull String LAN_LOG_LABEL = "LAN GAME";
+    private static final @NotNull String SESSION_LOG_LABEL = "SESSION GAME";
 
     private static final @NotNull Logger LOGGER = Logger.of(LiveGame.class);
 
@@ -254,6 +284,92 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
         @Override
         public void sendTurn(byte @NotNull [] turn) {
             this.transport.sendTurn(turn);
+        }
+    }
+
+    /**
+     * The turn sender of a session game: hands a turn sent early to the session's outgoing sink at once, so no turn stays in transit.
+     */
+    private final class SessionTurnSender implements OutgoingTurnBuffer.TurnSender {
+        /**
+         * @return the local turns sent and not yet received back
+         */
+        @Override
+        public int getTurnsInTransit() {
+            return 0;
+        }
+
+        /**
+         * Sends the local player's next turn.
+         *
+         * @param turn the turn bytes
+         */
+        @Override
+        public void sendTurn(byte @NotNull [] turn) {
+            LiveGame.this.submitSessionTurn(turn);
+        }
+    }
+
+    /**
+     * Carries one command of a session game's outgoing turn to the session's outgoing sink: its type byte as the id and its payload bytes as
+     * they are. The session decodes the sent commands with the command types of the game, so a carried command never executes.
+     */
+    private static final class TurnCommandType implements CommandType<byte @NotNull []> {
+        private final int id;
+
+        /**
+         * Creates a {@link TurnCommandType} instance.
+         *
+         * @param id the command type byte
+         */
+        private TurnCommandType(int id) {
+            this.id = id;
+        }
+
+        /**
+         * @return the id of the type in the mod's command stream, {@code 0} or more
+         */
+        @Override
+        public int getId() {
+            return this.id;
+        }
+
+        /**
+         * Reads a command from its encoded payload.
+         *
+         * @param input the payload of one command, positioned at its first byte
+         * @return the command
+         * @throws IOException if the payload is not a well-formed command of this type
+         */
+        @Override
+        public byte @NotNull [] read(@NotNull CommandInput input) throws IOException {
+            return input.readBytes(input.getRemaining());
+        }
+
+        /**
+         * Writes the encoded payload of a command.
+         *
+         * @param command the command
+         * @param output  the output the payload is appended to
+         */
+        @Override
+        public void write(byte @NotNull [] command, @NotNull CommandOutput output) {
+            output.writeBytes(command);
+        }
+
+        /**
+         * Applies a command of a player to the game.
+         *
+         * @param game    the game
+         * @param player  the issuing player
+         * @param command the command
+         * @throws UnsupportedOperationException always: the game's own command types execute the sent commands
+         */
+        @Override
+        public void execute(org.fogofwarlabs.sc4j.engine.game.@NotNull Game game, org.fogofwarlabs.sc4j.engine.player.@NotNull Player player,
+                            byte @NotNull [] command) {
+            throw Exceptions.newUnsupportedOperationException("The outgoing turn command 0x{0} executes through the game's command types.",
+                                                              HexFormat.of().withUpperCase().toHexDigits((byte) this.id));
         }
     }
 
@@ -415,6 +531,35 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      * it; {@code null} while it takes part.
      */
     private @Nullable PeerDeparture localDeparture;
+
+    /**
+     * The status of a session game's network session ({@link #attachSession}), or {@code null} outside one.
+     */
+    private @Nullable SessionStatus sessionStatus;
+    /**
+     * The sink of the local commands a session game's turn steps send, or {@code null} outside a session game.
+     */
+    private @Nullable CommandSink sessionOutgoing;
+    /**
+     * The native network ids of a session game's participants, or {@code null} outside a session game.
+     */
+    private @Nullable NativePeerIds peerIds;
+    /**
+     * The wait policy of a session game's plugins until the session's waiting state takes it, or {@code null} once taken or without one.
+     */
+    private @Nullable WaitPolicy pendingWaitPolicy;
+    /**
+     * The local participant's leave of a session game ({@link #leaveNetwork()}), or {@code null} while it takes part.
+     */
+    private @Nullable PeerDeparture sessionLeave;
+    /**
+     * The desyncs the network session of a session game detected ({@link #onSessionDesync}).
+     */
+    private int sessionMismatches;
+    /**
+     * The carriers of a session game's outgoing commands by type byte, each created at its first use.
+     */
+    private final @Nullable TurnCommandType @NotNull [] turnCommandTypes;
 
     private int turnsInTransit;
     private int baseTurnsInTransit;
@@ -583,6 +728,14 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
         this.turnExchange   = null;
         this.localDeparture = null;
 
+        this.sessionStatus     = null;
+        this.sessionOutgoing   = null;
+        this.peerIds           = null;
+        this.pendingWaitPolicy = null;
+        this.sessionLeave      = null;
+        this.sessionMismatches = 0;
+        this.turnCommandTypes  = new TurnCommandType[COMMAND_TYPE_COUNT];
+
         this.turnsInTransit     = 0;
         this.baseTurnsInTransit = 0;
         this.latency            = 0;
@@ -731,7 +884,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      * @return the network game's turns per second: the room's, then as the Turn Rate and Dynamic Turn Rate commands set it; {@code 0} outside a network game
      */
     public int getTurnRate() {
-        return this.transport == null ? 0 : this.turnRate;
+        return this.isNetworkGame() ? this.turnRate : 0;
     }
 
     /**
@@ -842,14 +995,13 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     }
 
     /**
-     * Returns the waiting-for-players countdown in seconds: the countdown of the transport's waiting state ({@link WaitingState#getCountdownMillis()})
-     * in whole seconds, rounded up.
+     * Returns the waiting-for-players countdown in seconds: the countdown of the waiting state of the transport or the session
+     * ({@link WaitingState#getCountdownMillis()}) in whole seconds, rounded up.
      *
      * @return the countdown in seconds, or {@link WaitCountdown#CLOSED} if no turns are overdue or the local participant left the network session
      */
     public int getWaitCountdown() {
-        LockstepTransport network = this.transport;
-        WaitingState waiting = network == null || this.localDeparture != null ? null : network.getWaitingState();
+        WaitingState waiting = this.localDeparture != null ? null : this.findWaitingState();
 
         if (waiting == null) {
             return WaitCountdown.CLOSED;
@@ -882,7 +1034,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      * Lists the players the waiting-for-players dialog shows. The dialog is shown only while the countdown runs
      * ({@link #getWaitCountdown()} is not negative); only then is the list built, and its shuffle reseeds and advances the
      * game's C runtime generator. The list holds the player records ({@link PlayerSlots#isPlayerRecord}) with a player id {@code 0..7} whose
-     * turns the transport awaits ({@link WaitingState#getAwaitedPeers()}), at most {@value #WAITING_LIST_LIMIT}, in the order the game seed
+     * turns the transport or the session awaits ({@link WaitingState#getAwaitedPeers()}), at most {@value #WAITING_LIST_LIMIT}, in the order the game seed
      * shuffles them ({@link ShuffleUtils#shuffle}), each with its name and the state of the connection to it
      * ({@link WaitingState#getConnectionState}).
      *
@@ -890,8 +1042,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      * @return the awaited players, empty while the dialog is not shown
      */
     public @NotNull List<@NotNull WaitingPlayer> getWaitingPlayers(@NotNull RuntimeRandom runtimeRandom) {
-        LockstepTransport network = this.transport;
-        WaitingState waiting = network == null ? null : network.getWaitingState();
+        WaitingState waiting = this.findWaitingState();
 
         if (waiting == null || this.getWaitCountdown() < 0) {
             return List.of();
@@ -902,7 +1053,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
 
         for (MeleeGameSetup.PlayerRecord record : this.records) {
             int playerId = record.getPlayerId();
-            LockstepPeer peer = playerId >= 0 && playerId < PlayerTable.PLAYABLE_PLAYER_SLOTS ? NetworkPeerUtils.getPeer(playerId) : null;
+            LockstepPeer peer = playerId >= 0 && playerId < PlayerTable.PLAYABLE_PLAYER_SLOTS ? this.findPeer(playerId) : null;
 
             if (players.size() < WAITING_LIST_LIMIT && PlayerSlots.isPlayerRecord(record) && peer != null && awaited.contains(peer)) {
                 players.add(new WaitingPlayer(record.getName(), waiting.getConnectionState(peer)));
@@ -913,10 +1064,35 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     }
 
     /**
-     * @return {@code true} if the game runs over a network turn stream, {@code false} otherwise
+     * @return the waiting state of the transport or of the session, or {@code null} outside a network game or while the session has none
+     */
+    private @Nullable WaitingState findWaitingState() {
+        LockstepTransport network = this.transport;
+        SessionStatus status = this.sessionStatus;
+
+        if (network != null) {
+            return network.getWaitingState();
+        }
+
+        return status == null ? null : status.getWaitingState();
+    }
+
+    /**
+     * @param playerId the network id of a player
+     * @return the participant of the network id: the session's participant in a session game ({@link NativePeerIds#findPeer}), otherwise the
+     *         transport's peer of the id ({@link NetworkPeerUtils#getPeer}); {@code null} for an id no participant of the session holds
+     */
+    private @Nullable LockstepPeer findPeer(int playerId) {
+        NativePeerIds ids = this.peerIds;
+
+        return ids == null ? NetworkPeerUtils.getPeer(playerId) : ids.findPeer(playerId);
+    }
+
+    /**
+     * @return {@code true} if the game runs over a network turn stream or a network session, {@code false} otherwise
      */
     public boolean isNetworkGame() {
-        return this.transport != null;
+        return this.transport != null || this.sessionStatus != null;
     }
 
     /**
@@ -954,10 +1130,11 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     }
 
     /**
-     * @return the received Sync commands that did not match the local record they name ({@link SyncRing#check})
+     * @return the received Sync commands that did not match the local record they name ({@link SyncRing#check}), or the desyncs the network
+     *         session of a session game detected ({@link #onSessionDesync})
      */
     public int getSyncMismatches() {
-        return this.syncMonitor.getMismatchCount();
+        return this.syncMonitor.getMismatchCount() + this.sessionMismatches;
     }
 
     /**
@@ -1071,18 +1248,22 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      * here: the first one of its simulation plugins ({@link ScrSimulationPlugin#findPauseRule()}), otherwise the first one its simulation
      * extensions create ({@link ScrSimulationExtension#createPauseRule}), otherwise the native rule over the game context's pause counts
      * ({@link NativePauseRule}). The waiting state of a network game's transport ({@link LockstepTransport#getWaitingState()}) takes
-     * the first wait policy of the game's plugins ({@link ScrGamePlugin#findWaitPolicy()}), if one has one.
+     * the first wait policy of the game's plugins ({@link ScrGamePlugin#findWaitPolicy()}), if one has one; a session game's waiting state
+     * ({@link SessionStatus#getWaitingState()}) takes it once the session has one. A session game ({@link #attachSession}) runs the multiplayer
+     * timing at {@value #SESSION_TURNS_PER_SECOND} turns per second with the minimum provider turns in transit, without turn rate rules.
      *
      * @param game   the game's state
      * @param timing the game's speed configuration, whose turn-wait budget schedules the turn exchanges
      */
     public void startSession(@NotNull Game game, @NotNull GameSpeed timing) {
         LockstepTransport network = this.transport;
-        TurnRate turnRate = network instanceof TurnRateTransport rated ? rated.getTurnRate() : TurnRate.UNSPECIFIED;
+        TurnRate turnRate = this.sessionStatus != null
+                            ? SESSION_TURN_RATE
+                            : network instanceof TurnRateTransport rated ? rated.getTurnRate() : TurnRate.UNSPECIFIED;
 
         int latencyTurns = LATENCY_TURNS;
 
-        if (network != null) {
+        if (this.isNetworkGame()) {
             int providerTurns = turnRate.getNetworkTurnsInTransit();
             int capped = Integer.compareUnsigned(providerTurns, NETWORK_MAXIMUM_LATENCY_TURNS) < 0 ? providerTurns : NETWORK_MAXIMUM_LATENCY_TURNS;
 
@@ -1117,7 +1298,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
         this.pauseRule = findPauseRule(game);
 
         // A single-player game makes its Sync records from the game state without drawing values.
-        if (network == null) {
+        if (!this.isNetworkGame()) {
             this.syncRing = new SyncRing(this.localPlayer, false);
             this.syncGame = game;
         }
@@ -1131,7 +1312,13 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
             waiting.setWaitPolicy(waitPolicy);
         }
 
-        timing.startSession(network == null ? 0 : 1, turnRate.getTurnsPerSecond(), turnRate.getNetworkTurnsPerSecond());
+        if (this.sessionStatus != null) {
+            this.pendingWaitPolicy = waitPolicy;
+
+            this.takeWaitPolicy();
+        }
+
+        timing.startSession(this.isNetworkGame() ? 1 : 0, turnRate.getTurnsPerSecond(), turnRate.getNetworkTurnsPerSecond());
 
         if (network != null) {
             DynamicTurnRate rules = new DynamicTurnRate(new TurnRateSession(), System::nanoTime, (this.gameFlags & DYNAMIC_TURN_RATE_FLAG) != 0,
@@ -1557,27 +1744,84 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     }
 
     /**
-     * Presses the waiting-for-players dialog's Drop Players button ({@link LockstepTransport#dropWaitingPeers()}).
+     * Attaches a network session that runs the game's ticks: the game counts as a network game, whose session start runs the multiplayer timing
+     * ({@link #startSession}), and each turn step's outgoing turn goes to the session's outgoing sink ({@link #exchangeTurn}). The session's
+     * commands come back through the session's inputs, which record each turn step ({@link #recordTurnStep}). The waiting-for-players dialog,
+     * Drop Players and Leave go through the session's status, and the session's desyncs through {@link #onSessionDesync}.
+     *
+     * @param status   the status of the network session
+     * @param outgoing the sink of the local participant's commands, which the session stamps and sends
+     * @param peerIds  the native network ids of the session's participants, the local one this game's local player id
+     * @throws IllegalArgumentException if the local participant's id is not this game's local player id
+     * @throws IllegalStateException    if a network turn stream or a session is attached already
+     */
+    public void attachSession(@NotNull SessionStatus status, @NotNull CommandSink outgoing, @NotNull NativePeerIds peerIds) {
+        if (peerIds.getLocalPlayerId() != this.localPlayerId) {
+            throw Exceptions.newIllegalArgumentException("The local participant has network id {0}, not the local player id {1}.",
+                                                         peerIds.getLocalPlayerId(), this.localPlayerId);
+        }
+
+        if (this.isNetworkGame()) {
+            throw Exceptions.newIllegalStateException("The game is attached to a network already.");
+        }
+
+        this.sessionStatus   = status;
+        this.sessionOutgoing = outgoing;
+        this.peerIds         = peerIds;
+
+        this.turnsInTransit     = NETWORK_MINIMUM_LATENCY_TURNS + this.latency;
+        this.baseTurnsInTransit = NETWORK_MINIMUM_LATENCY_TURNS;
+
+        this.turnRate = SESSION_TURNS_PER_SECOND;
+
+        this.outgoingTurn.setTurnSender(new SessionTurnSender(), NETWORK_MINIMUM_LATENCY_TURNS);
+    }
+
+    /**
+     * Presses the waiting-for-players dialog's Drop Players button ({@link LockstepTransport#dropWaitingPeers()},
+     * {@link SessionStatus#dropWaitingPeers()}).
      */
     public void dropWaitingPlayers() {
         LockstepTransport network = this.transport;
+        SessionStatus status = this.sessionStatus;
 
         if (network != null) {
             network.dropWaitingPeers();
+        } else if (status != null) {
+            status.dropWaitingPeers();
         }
     }
 
     /**
-     * Asks the attached transport to leave the network game with reason {@link #LEAVE_REASON}.
+     * Asks the attached transport or session to leave the network game with reason {@link #LEAVE_REASON}; a session game ends at its next
+     * exchange ({@link #exchangeTurn}).
      */
     public void leaveNetwork() {
         LockstepTransport network = this.transport;
+        SessionStatus status = this.sessionStatus;
+        NativePeerIds ids = this.peerIds;
 
-        if (network == null) {
-            return;
+        if (network != null) {
+            network.leave(LEAVE_REASON);
+        } else if (status != null && ids != null && this.sessionLeave == null) {
+            this.sessionLeave = new PeerDeparture(ids.getLocalPeer(), DepartureKind.LEFT, LEAVE_REASON);
+
+            status.leave(LEAVE_REASON);
         }
+    }
 
-        network.leave(LEAVE_REASON);
+    /**
+     * Sets the wait policy of a session game's plugins on the session's waiting state once the session has one.
+     */
+    private void takeWaitPolicy() {
+        WaitPolicy policy = this.pendingWaitPolicy;
+        WaitingState waiting = this.findWaitingState();
+
+        if (policy != null && waiting != null) {
+            waiting.setWaitPolicy(policy);
+
+            this.pendingWaitPolicy = null;
+        }
     }
 
     private void updateSync() {
@@ -1734,8 +1978,20 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
             return false;
         }
 
+        this.endByLocalDeparture(departure, LAN_LOG_LABEL);
+
+        return true;
+    }
+
+    /**
+     * Ends the game with the local participant's departure from the network session ({@link GameEnd#LEFT_NETWORK}) and keeps the departure.
+     *
+     * @param departure the local participant's departure
+     * @param label     the log label of the game's network
+     */
+    private void endByLocalDeparture(@NotNull PeerDeparture departure, @NotNull String label) {
         if (this.localDeparture == null) {
-            LOGGER.info("LAN GAME LEFT NETWORK: {0}", departure);
+            LOGGER.info("{0} LEFT NETWORK: {1}", label, departure);
         }
 
         this.localDeparture = departure;
@@ -1745,8 +2001,118 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
         if (state != null) {
             state.end(GameEnd.LEFT_NETWORK);
         }
+    }
+
+    /**
+     * Finds the local participant's departure from a session game's network session: its own leave ({@link #leaveNetwork()}), or its drop by the
+     * others among the session's departures.
+     *
+     * @param status the session's status
+     * @return the departure, or {@code null} while the local participant takes part
+     */
+    private @Nullable PeerDeparture findSessionDeparture(@NotNull SessionStatus status) {
+        NativePeerIds ids = this.peerIds;
+
+        if (this.sessionLeave != null || ids == null) {
+            return this.sessionLeave;
+        }
+
+        for (PeerDeparture departure : status.getDepartures()) {
+            if (departure.getPeer() == ids.getLocalPeer()) {
+                return departure;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Runs a session game's exchange before a game loop: ends the game once the local participant left the session, and at a turn step sends the
+     * outgoing turn to the session's outgoing sink ({@link #submitSessionTurn}). The session decides whether the loop runs, so the exchange
+     * never waits.
+     *
+     * @param status the session's status
+     * @return {@code true} if the loop may run, {@code false} once the local participant left the session
+     */
+    private boolean exchangeSessionTurn(@NotNull SessionStatus status) {
+        GameSpeed timing = this.timing;
+        PeerDeparture departure = this.findSessionDeparture(status);
+
+        this.takeWaitPolicy();
+
+        if (departure != null) {
+            this.endByLocalDeparture(departure, SESSION_LOG_LABEL);
+
+            return false;
+        }
+
+        if (timing == null || timing.isTurnStepDue()) {
+            this.submitSessionTurn(this.outgoingTurn.send());
+        }
 
         return true;
+    }
+
+    /**
+     * Submits a sent turn of a session game to the session's outgoing sink, walked by the command lengths ({@link ReplayCommandUtils#walk}): each
+     * command as the local player's with its type byte and payload; the Sync command and Keep Alive are not submitted. A command that has no
+     * dispatcher case or does not fit the turn ends the turn. An observer submits nothing.
+     *
+     * @param turn the sent turn
+     */
+    private void submitSessionTurn(byte @NotNull [] turn) {
+        CommandSink outgoing = this.sessionOutgoing;
+        Game state = this.game;
+
+        if (outgoing == null || state == null || this.isLocalObserver()) {
+            return;
+        }
+
+        org.fogofwarlabs.sc4j.engine.player.Player player = state.getEngineGame().getPlayer(this.localSlot);
+
+        ReplayCommandUtils.walk(turn, 0, turn.length, (data, offset, length) -> {
+            int typeId = Byte.toUnsignedInt(data[offset]);
+
+            if (typeId != OutgoingTurnBuffer.SYNC_COMMAND && typeId != ReplayCommandIds.KEEP_ALIVE) {
+                outgoing.submit(player, this.findTurnCommandType(typeId), Arrays.copyOfRange(data, offset + 1, offset + length));
+            }
+        });
+    }
+
+    /**
+     * @param typeId the command type byte
+     * @return the carrier of the outgoing commands of the type, created at its first use
+     */
+    private @NotNull TurnCommandType findTurnCommandType(int typeId) {
+        TurnCommandType type = this.turnCommandTypes[typeId];
+
+        if (type == null) {
+            type = new TurnCommandType(typeId);
+
+            this.turnCommandTypes[typeId] = type;
+        }
+
+        return type;
+    }
+
+    /**
+     * Records a turn step of a session game: notes the present senders for the turn rate rules, records each turn's commands in turn order with
+     * the sender's network id, the peer's number ({@link ReplayCommandUtils#walk}; the Sync command and Keep Alive are not recorded), at the frame
+     * about to execute, and counts the step for the pause rule. The commands of a recorded type go to the history, which the replay session runs;
+     * the others run here, as a received turn's do.
+     *
+     * @param turns        the step's turns in execution order, one of every present player, each peer the sender's network id
+     * @param currentFrame the frame about to execute
+     * @throws UnsupportedOperationException if a turn holds a command this session executes outside the command stream
+     */
+    public void recordTurnStep(@NotNull List<@NotNull PeerTurn> turns, long currentFrame) {
+        this.onTurnsReceived(turns);
+
+        for (PeerTurn turn : turns) {
+            this.record(turn.getTurn(), turn.getPeer().getNumber(), currentFrame);
+        }
+
+        this.onTurnStepExecuted();
     }
 
     /**
@@ -1867,13 +2233,97 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
         }
 
         DesyncDump dump = ring.createDump(turn, state);
-        String localName = this.isLocalObserver() ? this.setup.getObserverName(this.localSlot) : this.records[this.localSlot].getName();
+        StringBuilder header = this.createDumpHeader();
+
+        SyncState.appendLine(header, "mismatch frame %d player id %d slot %d sent %s local %s", frame, playerId, senderSlot,
+                             HexFormat.of().formatHex(turn, 0, OutgoingTurnBuffer.SYNC_COMMAND_LENGTH), failure);
+
+        String text = header.toString();
+
+        this.startDumpWrite(folder, LAN_LOG_LABEL, () -> dump.format(text));
+    }
+
+    /**
+     * Receives a desync that the network session of a session game detected, as a {@link DesyncListener}: counts it with the Sync mismatches
+     * ({@link #getSyncMismatches()}) and logs it one by one up to {@link #MISMATCH_LOG_FIRST}, then one in {@link #MISMATCH_LOG_INTERVAL}. The
+     * first desync writes the desync dump of the current state ({@link #setDesyncDumpTarget}).
+     *
+     * @param mismatch      the detected mismatch
+     * @param currentTick   the tick about to run
+     * @param mismatchCount the session's desyncs so far, this one included
+     */
+    public void onSessionDesync(@NotNull SyncMismatch mismatch, int currentTick, int mismatchCount) {
+        NativePeerIds ids = this.peerIds;
+        int playerId = ids == null ? -1 : ids.getPlayerId(mismatch.getPeer());
+
+        this.sessionMismatches = mismatchCount;
+
+        if (mismatchCount <= MISMATCH_LOG_FIRST || mismatchCount % MISMATCH_LOG_INTERVAL == 0) {
+            LOGGER.warning(String.format("SESSION GAME DESYNC: tick %d, player %d, %s; %d mismatches", currentTick, playerId, mismatch.getDescription(),
+                                         mismatchCount));
+        }
+
+        if (mismatchCount == 1) {
+            this.writeSessionDesyncDump(mismatch, currentTick, playerId);
+        }
+    }
+
+    /**
+     * Writes the desync dump of a session game's first desync: the current state is copied now, and the file is formatted and written on a
+     * background thread, which logs its path.
+     *
+     * @param mismatch    the detected mismatch
+     * @param currentTick the tick about to run
+     * @param playerId    the network id of the participant whose state differs
+     */
+    private void writeSessionDesyncDump(@NotNull SyncMismatch mismatch, int currentTick, int playerId) {
+        Game state = this.game;
+        Path folder = this.desyncFolder;
+
+        if (state == null || folder == null) {
+            return;
+        }
+
+        SyncState current = new SyncState();
+
+        current.captureCurrent(state, SyncChecksumUtils.createCheckedSpriteTypes(state));
+
+        StringBuilder header = this.createDumpHeader();
+
+        SyncState.appendLine(header, "desync tick %d frame %d player id %d %s", currentTick, state.getCurrentFrame(), playerId,
+                             mismatch.getDescription());
+
+        String text = header.toString();
+
+        this.startDumpWrite(folder, SESSION_LOG_LABEL, () -> {
+            StringBuilder dump = new StringBuilder(text);
+
+            dump.append('\n');
+            current.write(dump, DESYNC_CURRENT_SECTION);
+
+            return dump.toString();
+        });
+    }
+
+    /**
+     * @return the local player's name: its record's, or an observer's name
+     */
+    private @NotNull String getLocalName() {
+        return this.isLocalObserver() ? this.setup.getObserverName(this.localSlot) : this.records[this.localSlot].getName();
+    }
+
+    /**
+     * Creates the header lines of a desync dump: the build, the map, the local player and every player record.
+     *
+     * @return the header lines
+     */
+    private @NotNull StringBuilder createDumpHeader() {
         StringBuilder header = new StringBuilder();
 
         SyncState.appendLine(header, "SC4J desync dump");
         SyncState.appendLine(header, "build %s", this.desyncBuild);
         SyncState.appendLine(header, "map %s", this.desyncMapName);
-        SyncState.appendLine(header, "local player id %d slot %d \"%s\"", this.localPlayerId, this.localPlayer, localName);
+        SyncState.appendLine(header, "local player id %d slot %d \"%s\"", this.localPlayerId, this.localPlayer, this.getLocalName());
 
         for (int lobbySlot = 0; lobbySlot < PlayerTable.PLAYABLE_PLAYER_SLOTS; lobbySlot++) {
             MeleeGameSetup.PlayerRecord record = this.records[lobbySlot];
@@ -1885,20 +2335,28 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
             }
         }
 
-        SyncState.appendLine(header, "mismatch frame %d player id %d slot %d sent %s local %s", frame, playerId, senderSlot,
-                             HexFormat.of().formatHex(turn, 0, OutgoingTurnBuffer.SYNC_COMMAND_LENGTH), failure);
+        return header;
+    }
 
+    /**
+     * Formats and writes a desync dump file on a background thread, which logs its path: the file name holds the date and time, the map and the
+     * local player.
+     *
+     * @param folder the folder of the dump files
+     * @param label  the log label of the game's network
+     * @param text   the formatter of the file text, called on the background thread
+     */
+    private void startDumpWrite(@NotNull Path folder, @NotNull String label, @NotNull Supplier<@NotNull String> text) {
         String fileName = DESYNC_FILE_TIME.format(LocalDateTime.now()) + '_' + toFileNamePart(stripExtension(this.desyncMapName)) + '_' +
-                          toFileNamePart(localName) + DESYNC_FILE_EXTENSION;
+                          toFileNamePart(this.getLocalName()) + DESYNC_FILE_EXTENSION;
         Path file = folder.resolve(fileName);
-        String text = header.toString();
 
         Thread.ofPlatform().daemon().name(DESYNC_THREAD_NAME).start(() -> {
             try {
-                AtomicFileUtils.write(file, dump.format(text).getBytes(StandardCharsets.UTF_8));
-                LOGGER.info("LAN GAME DESYNC DUMP: {0}", file);
+                AtomicFileUtils.write(file, text.get().getBytes(StandardCharsets.UTF_8));
+                LOGGER.info("{0} DESYNC DUMP: {1}", label, file);
             } catch (IOException | RuntimeException exception) {
-                LOGGER.warning("LAN GAME DESYNC DUMP FAILED: {0}: {1}", file, exception.toString());
+                LOGGER.warning("{0} DESYNC DUMP FAILED: {1}: {2}", label, file, exception.toString());
             }
         });
     }
@@ -1909,7 +2367,8 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      * the session started, only a frame whose game loop runs a turn step ({@link GameSpeed#isTurnStepDue()}) exchanges a
      * turn; any other frame runs without one. The drawing before the frame first takes the Sync drawing values when it is
      * the first after a turn step. The first exchange of a single-player game makes the Sync records of the game start
-     * (record 1, whose Sync command it queues, and the startup turn step's record 2).
+     * (record 1, whose Sync command it queues, and the startup turn step's record 2). A session game ({@link #attachSession}) sends the outgoing
+     * turn of a turn step to the session's outgoing sink and never waits; the session's inputs record its turn steps ({@link #recordTurnStep}).
      *
      * @param currentFrame the frame about to execute
      * @return {@code true} if the frame may run, {@code false} otherwise (in a network game while a player's turn is missing, or once the local
@@ -1924,6 +2383,12 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
         // A game the local participant left runs no further frame.
         if (this.localDeparture != null) {
             return false;
+        }
+
+        SessionStatus status = this.sessionStatus;
+
+        if (status != null) {
+            return this.exchangeSessionTurn(status);
         }
 
         if (timing != null && !timing.isTurnStepDue()) {

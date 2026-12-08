@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.engine.game.TickRate;
 import org.fogofwarlabs.sc4j.engine.session.ReplayPlayer;
 import org.fogofwarlabs.sc4j.engine.session.ReplayStart;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
+import org.fogofwarlabs.sc4j.engine.simulation.SimulationDriver;
 import org.fogofwarlabs.sc4j.engine.simulation.TickListener;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommand;
@@ -372,6 +373,11 @@ public final class ReplayRuntime implements AutoCloseable {
      * Whether the engine's replay player runs the started session ({@link #createStart}) instead of a player of the runtime.
      */
     private final boolean playback;
+    /**
+     * The driver of a live game whose network session runs the game loops ({@link #setSimulationDriver}), or {@code null} for a player of the
+     * runtime.
+     */
+    private @Nullable SimulationDriver sessionDriver;
 
     private @NotNull String phase;
     private boolean started;
@@ -486,7 +492,8 @@ public final class ReplayRuntime implements AutoCloseable {
         this.playbackControl = null;
         this.hostTickSource  = null;
 
-        this.playback = game != null;
+        this.playback      = game != null;
+        this.sessionDriver = null;
 
         this.phase         = "constructed";
         this.started       = false;
@@ -579,8 +586,8 @@ public final class ReplayRuntime implements AutoCloseable {
 
     /**
      * Returns the simulation of the runtime's game: the startup phases run as its setup ticks ({@link #start}), and the runtime's replay player
-     * ({@link #getPlayer()}) or the engine's replay player ({@link #createStart}) runs the game loops as its ticks. A tick listener added before
-     * the start hears the startup phases ({@link TickListener#onSetupTick}).
+     * ({@link #getPlayer()}), the engine's replay player ({@link #createStart}) or a network session ({@link #setSimulationDriver}) runs the game
+     * loops as its ticks. A tick listener added before the start hears the startup phases ({@link TickListener#onSetupTick}).
      *
      * @return the simulation of the runtime's game
      */
@@ -600,7 +607,8 @@ public final class ReplayRuntime implements AutoCloseable {
      * duration ({@link GameSpeed#getTickRate()}) at the start, after a restore and when the replay speed is configured ({@link #configureSpeed}),
      * and a driver that updates the player sets the current frame duration on the pacer before each update.
      *
-     * @return the player, or {@code null} until all startup effects complete and for a runtime whose session the engine's replay player runs ({@link #createStart})
+     * @return the player, or {@code null} until all startup effects complete, for a runtime whose session the engine's replay player runs
+     *         ({@link #createStart}) and for a live game whose network session runs the game loops ({@link #setSimulationDriver})
      */
     public @Nullable ReplayPlayer getPlayer() {
         return this.player;
@@ -690,6 +698,23 @@ public final class ReplayRuntime implements AutoCloseable {
         if (this.session != null) {
             this.session.setPlaybackControl(playbackControl);
         }
+    }
+
+    /**
+     * Makes a live game's network session run the game loops: the start creates no replay player of the runtime, and each game loop runs
+     * through the driver ({@link #runTick()}). The driver runs the ticks of the runtime's simulation ({@link #getSimulation()}), which stays
+     * without inputs after the startup phases, so that the session binds its inputs; the session's inputs run the replay session's game loop
+     * ({@link ReplaySession#prepare}, {@link ReplaySession#submitInputs}).
+     *
+     * @param driver the driver of the runtime's simulation, whose session may be created after the start; until then it runs no tick
+     * @throws IllegalStateException if startup has already been attempted, or the runtime plays a replay
+     */
+    public void setSimulationDriver(@NotNull SimulationDriver driver) {
+        if (this.started || this.playback || !this.initialization.isLive()) {
+            throw Exceptions.newIllegalStateException("A live game's driver is set before startup.");
+        }
+
+        this.sessionDriver = driver;
     }
 
     /**
@@ -798,7 +823,8 @@ public final class ReplayRuntime implements AutoCloseable {
      * with the mouse at the screen's top-left and no mouse button down. A live player's display places its own start screen.
      * <p>
      * A completed startup creates the runtime's replay player ({@link #getPlayer()}), unless the engine's replay player runs the session
-     * ({@link #createStart}).
+     * ({@link #createStart}) or a network session's driver runs the game loops ({@link #setSimulationDriver}); then the session listens to the
+     * simulation's ticks before the host display.
      *
      * @param elapsedHostTicks the measured unsigned host tick difference at startup
      * @throws IllegalStateException         if startup has already been attempted
@@ -904,7 +930,10 @@ public final class ReplayRuntime implements AutoCloseable {
             replaySession.setHostTickSource(this.hostTickSource);
             game.markWorldInitialized();
 
-            if (!this.playback) {
+            if (this.sessionDriver != null) {
+                replaySession.createStart(this.simulation);
+                this.moveDisplayBehindSession(replayDisplay);
+            } else if (!this.playback) {
                 this.player           = this.createPlayer(replaySession, replayDisplay);
                 this.playerStartFrame = replaySession.getLastCompletedFrame();
             }
@@ -979,16 +1008,18 @@ public final class ReplayRuntime implements AutoCloseable {
     }
 
     /**
-     * Runs the next game loop with a frame through the replay player ({@link ReplayPlayer#runTick()}), whose loop reads the host clock
-     * ({@link #setHostTickSource}) and is followed by its host display update ({@link ReplayDisplay}). A failed call retains its partial state
-     * and its failure ({@link #getFailure()}), which prevents subsequent attempts.
+     * Runs the next game loop with a frame through the replay player ({@link ReplayPlayer#runTick()}), or through the driver of a live game's
+     * network session ({@link #setSimulationDriver}), whose loop reads the host clock ({@link #setHostTickSource}) and is followed by its host
+     * display update ({@link ReplayDisplay}). A failed call retains its partial state and its failure ({@link #getFailure()}), which prevents
+     * subsequent attempts.
      *
-     * @return {@code true} if a replay frame completed, {@code false} otherwise (the replay had finished or the game ended)
+     * @return {@code true} if a replay frame completed, {@code false} otherwise (the replay had finished or the game ended, or a network
+     *         session's driver ran no tick)
      * @throws IllegalStateException if startup is incomplete or a failure is retained
      */
     public boolean runTick() {
         ReplaySession current = this.session;
-        ReplayPlayer driver = this.player;
+        SimulationDriver driver = this.player != null ? this.player : this.sessionDriver;
 
         if (current == null || driver == null || this.failure != null) {
             throw Exceptions.newIllegalStateException("Replay execution requires successfully completed startup.");
