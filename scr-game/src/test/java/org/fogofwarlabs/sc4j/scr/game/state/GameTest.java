@@ -42,10 +42,7 @@ import org.fogofwarlabs.sc4j.scr.game.resource.ScrHarvestSystem;
 import org.fogofwarlabs.sc4j.scr.game.resource.ScrResourceAreaSystem;
 import org.fogofwarlabs.sc4j.scr.game.sprite.*;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
-import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
-import org.fogofwarlabs.sc4j.scr.game.test.RecordingSimulationPluginSource;
-import org.fogofwarlabs.sc4j.scr.game.test.RunningGameScenario;
-import org.fogofwarlabs.sc4j.scr.game.test.SnapshotRoundTripScenario;
+import org.fogofwarlabs.sc4j.scr.game.test.*;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContextSystem;
 import org.fogofwarlabs.sc4j.scr.game.unit.ScrUnitRegistrySystem;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
@@ -64,10 +61,10 @@ import java.util.*;
 
 /**
  * Tests the SC:R game as the game system of an engine game: the random generator of the setup seed, the frame counter, the tick rate, the frame
- * sequence, the pool sizes, the scenario, map archive and replay sections of the setup, the replay sections and save gate of the game, the views
- * of the SC:R systems under the engine system keys, the data-owning systems, the state hash, the state snapshot of the game system's own part, a
- * capture of the snapshot that changes nothing, the rebuild of the local state and the round trip of the whole game through the engine state
- * snapshot.
+ * sequence, the pool sizes, the scenario, map archive and replay sections of the setup, the replay sections, save gate and snapshot gate of the
+ * game, the views of the SC:R systems under the engine system keys, the data-owning systems, the state hash, the state snapshot of the game
+ * system's own part, a capture of the snapshot that changes nothing, the rebuild of the local state and the round trip of the whole game through
+ * the engine state snapshot.
  */
 final class GameTest {
     private static final int FRAME = 5;
@@ -96,6 +93,11 @@ final class GameTest {
     private static final int SELECTION_INDEX = 3;
     private static final int ALERT_MARK = 100;
     private static final int LOCAL_EVENT_BYTES = 0x1234;
+
+    /**
+     * The unit slot the cloaked-unit list test puts at the head of the list.
+     */
+    private static final int CLOAKED_UNIT = 1;
 
     /**
      * The status and horizontal position the stand-in unit test writes.
@@ -465,6 +467,21 @@ final class GameTest {
     }
 
     @Test
+    void read_snapshot_should_restore_the_head_of_the_cloaked_unit_list() throws IOException {
+        Game source = createSmallGame();
+        Game target = createSmallGame();
+        long hash = source.getEngineGame().computeStateHash();
+
+        source.getUnitCloaking().setFirstCloakedUnit(source.getUnitSystem().requireUnitPool().getUnit(CLOAKED_UNIT));
+
+        Assertions.assertNotEquals(hash, source.getEngineGame().computeStateHash(), "The head of the cloaked-unit list is in the engine state hash.");
+
+        SystemSnapshotScenario.copySnapshot(source, target);
+
+        Assertions.assertSame(target.getUnitSystem().requireUnitPool().getUnit(CLOAKED_UNIT), target.getUnitCloaking().getFirstCloakedUnit());
+    }
+
+    @Test
     void engine_state_hash_should_leave_out_the_stand_in_unit() {
         Game game = createSmallGame();
         org.fogofwarlabs.sc4j.engine.game.Game engineGame = game.getEngineGame();
@@ -617,6 +634,36 @@ final class GameTest {
 
         Assertions.assertFalse(games[0].isSaveAllowed());
         Assertions.assertTrue(Game.create(null, createMap(), 1).isSaveAllowed(), "a game without plugins can be saved");
+    }
+
+    @Test
+    void can_snapshot_should_require_every_simulation_plugin_to_write_its_state() throws Throwable {
+        RecordingSimulationPluginSource.Recording silent = new RecordingSimulationPluginSource.Recording();
+        RecordingSimulationPluginSource.Recording writing = new RecordingSimulationPluginSource.Recording();
+        Game[] games = new Game[2];
+
+        writing.setSnapshotForm(true);
+
+        RecordingSimulationPluginSource.record(silent, () -> games[0] = Game.create(null, createMap(), 1));
+        RecordingSimulationPluginSource.record(writing, () -> games[1] = Game.create(null, createMap(), 1));
+
+        Assertions.assertFalse(games[0].canSnapshot());
+        Assertions.assertFalse(games[0].getEngineGame().canSnapshot(), "a plugin without a snapshot form keeps its game from snapshots");
+        Assertions.assertTrue(games[1].getEngineGame().canSnapshot());
+        Assertions.assertTrue(Game.create(null, createMap(), 1).getEngineGame().canSnapshot(), "a game without plugins can snapshot");
+    }
+
+    @Test
+    void can_snapshot_should_require_every_game_plugin_that_writes_its_state_to_have_a_snapshot_form() throws Throwable {
+        Game[] games = new Game[2];
+
+        MemoryReadingPluginSource.count(new MemoryReadingPluginSource.Counting(false), () -> games[0] = Game.create(null, createMap(), 1));
+        MemoryReadingPluginSource.count(new MemoryReadingPluginSource.Counting(true), () -> games[1] = Game.create(null, createMap(), 1));
+
+        Assertions.assertEquals(1, games[0].getPlugins().length);
+        Assertions.assertFalse(games[0].getEngineGame().canSnapshot(), "a game plugin without a snapshot form keeps its game from snapshots");
+        Assertions.assertTrue(games[1].getEngineGame().canSnapshot());
+        Assertions.assertTrue(games[0].canSnapshot(), "the game plugins are a part of their own");
     }
 
     @Test

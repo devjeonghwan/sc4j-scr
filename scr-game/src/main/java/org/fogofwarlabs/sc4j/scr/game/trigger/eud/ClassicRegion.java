@@ -16,7 +16,8 @@ import java.io.IOException;
  * <p>
  * A region is a part of the state snapshot of its address space ({@link ClassicAddressSpace#writeSnapshot}): a region that shows the state of
  * a game part writes nothing, since that part writes its own state, and a region with state of its own (emulation storage, shadows of host
- * values, links) writes that state.
+ * values, links) writes that state. The state hash of the address space ({@link ClassicAddressSpace#computeStateHash}) takes the same state from
+ * each region ({@link #computeStateHash}).
  */
 public interface ClassicRegion extends SnapshotContributor {
     /**
@@ -183,6 +184,18 @@ public interface ClassicRegion extends SnapshotContributor {
         this.writeDword(offset, modifier == TriggerModifiers.SET_TO ? amount : PlayerScores.modify(this.readDword(offset), modifier, amount));
     }
 
+
+    /**
+     * Adds the region's own state, which {@link #writeSnapshot} writes, to a diagnostic hash.
+     * <p>
+     * A region that shows the state of a game part adds nothing; a region with state of its own overrides this method.
+     *
+     * @param hash the hash so far
+     * @return the hash with the region's own state mixed in
+     */
+    default int computeStateHash(int hash) {
+        return hash;
+    }
 
     /**
      * Writes this part of the simulation state.

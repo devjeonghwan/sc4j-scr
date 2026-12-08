@@ -34,13 +34,16 @@ import java.util.function.BooleanSupplier;
 /**
  * Owns one fresh offline replay startup attempt and its retained partial world. The replay player of a runtime that seeks back
  * ({@link #setSeekBack}) restores the nearest snapshot of its timeline for a seek back of replay playback ({@link #requestSeek}); the player of
- * any other runtime plays forward only, and its simulation records every tick.
+ * any other runtime plays forward only, and its simulation records every tick. The player of a game that cannot snapshot
+ * ({@link org.fogofwarlabs.sc4j.engine.game.Game#canSnapshot()}, a simulation plugin without a snapshot form) plays forward only too
+ * ({@link #canSeekBack()}): its owner seeks back by starting a new runtime and seeking forward to the frame.
+ * Its owner closes it ({@link #close()}) when done with its game.
  * <p>
  * A failed phase is terminal and callers construct a new runtime to reset it, with one exception: after a game loop that failed in the
  * simulation's tick runner, a seek back restores a snapshot taken before the failed loop, which ends the failure, and the runtime runs again
  * ({@link #canSeekBackPastFailure()}).
  */
-public final class ReplayRuntime {
+public final class ReplayRuntime implements AutoCloseable {
     private static final int VIEWPORT_WIDTH_INDEX = 2;
     private static final int CONSOLE_WIDTH = 640;
     private static final int STARTUP_PHASE_COUNT = 2;
@@ -550,8 +553,20 @@ public final class ReplayRuntime {
     }
 
     /**
+     * Checks whether the replay player seeks back ({@link #requestSeek}) through the snapshots of its timeline: a player of a runtime that seeks
+     * back ({@link #setSeekBack}) over a game that can snapshot ({@link org.fogofwarlabs.sc4j.engine.game.Game#canSnapshot()}).
+     *
+     * @return {@code true} if the replay player seeks back, {@code false} otherwise and before the start
+     */
+    public boolean canSeekBack() {
+        ReplayPlayer driver = this.player;
+
+        return driver != null && driver.canSeekBack();
+    }
+
+    /**
      * Checks whether a seek back ({@link #requestSeek}) ends the retained failure: a game loop that failed in the simulation's tick runner
-     * ({@link Simulation#isFailed()}) of a replay player that seeks back ({@link #setSeekBack}), with no failed restore since. The seek back
+     * ({@link Simulation#isFailed()}) of a replay player that seeks back ({@link #canSeekBack()}), with no failed restore since. The seek back
      * restores a snapshot taken before the failed loop, which ends the failure.
      *
      * @return {@code true} if a seek back ends the retained failure, {@code false} otherwise
@@ -559,7 +574,7 @@ public final class ReplayRuntime {
     public boolean canSeekBackPastFailure() {
         ReplayPlayer driver = this.player;
 
-        return this.failure != null && !this.restoreFailed && this.seekBack && driver != null && driver.getSimulation().isFailed();
+        return this.failure != null && !this.restoreFailed && driver != null && driver.canSeekBack() && driver.getSimulation().isFailed();
     }
 
     /**
@@ -696,7 +711,8 @@ public final class ReplayRuntime {
      * {@link ReplayPlayer#DEFAULT_SNAPSHOT_INTERVAL} ticks and keeps at most {@link ReplayPlayer#DEFAULT_SNAPSHOT_BYTE_LIMIT} bytes of them, and a
      * seek back restores the nearest kept one and runs only the replay's own game loops from there, without the ones the playback ran paused
      * ({@link ReplaySession#createSeekingPlayer}); any other player (the default) plays forward only, captures no snapshot and lets the simulation
-     * record every tick ({@link ReplaySession#createPlayer}).
+     * record every tick ({@link ReplaySession#createPlayer}). The player of a game that cannot snapshot plays forward only either way
+     * ({@link #canSeekBack()}).
      *
      * @param seekBack whether the replay player seeks back
      * @throws IllegalStateException if startup has already been attempted
@@ -934,8 +950,9 @@ public final class ReplayRuntime {
     /**
      * Creates the replay player of the runtime over its started session and its simulation, after the startup phases and without inputs yet,
      * whose pause runs held paused ticks: a player that seeks back through the snapshots of its timeline ({@link #setSeekBack},
-     * {@link ReplaySession#createSeekingPlayer}) or one that plays forward only ({@link ReplaySession#createPlayer}). The host display listens to
-     * the simulation after the session ({@link ReplayDisplay}), and the runtime follows the restores ({@link PlayerListener}).
+     * {@link ReplaySession#createSeekingPlayer}), forward only for a game that cannot snapshot, or one that plays forward only
+     * ({@link ReplaySession#createPlayer}). The host display listens to the simulation after the session ({@link ReplayDisplay}), and the runtime
+     * follows the restores ({@link PlayerListener}).
      *
      * @param replaySession the started session
      * @param replayDisplay the host display, which heard the startup phases
@@ -1024,11 +1041,11 @@ public final class ReplayRuntime {
      * many ticks as frames remain, and again for the frames still missing once those ticks ran. The seek ends when the last completed frame
      * reaches the frame or the replay ends.
      * <p>
-     * A frame before the last completed frame of a player that seeks back ({@link #setSeekBack}) first restores the game from the nearest
+     * A frame before the last completed frame of a player that seeks back ({@link #canSeekBack()}) first restores the game from the nearest
      * snapshot of the player's timeline at or before the tick that cannot have completed the frame yet: the tick as many ticks after the
      * player's start as the frame lies after the start's frame. The seek then runs from the restored game, without the game loops the playback
      * ran paused ({@link ReplayPlayer.SeekBackMode#DROP_HELD_TICKS}); the player's pacer takes the restored game's frame duration. A player that
-     * plays forward only starts no seek for a frame at or before the last completed frame.
+     * plays forward only, also the player of a game that cannot snapshot, starts no seek for a frame at or before the last completed frame.
      * <p>
      * After a game loop that failed in the simulation's tick runner ({@link #canSeekBackPastFailure()}) only such a seek back runs: the restored
      * snapshot lies before the failed loop, so the restore ends the tick runner's failure, the runtime drops the retained failure and the seek runs
@@ -1050,7 +1067,7 @@ public final class ReplayRuntime {
             throw Exceptions.newIllegalStateException("Only replay playback seeks.");
         }
 
-        boolean back = frame < current.getLastCompletedFrame() && this.seekBack;
+        boolean back = frame < current.getLastCompletedFrame() && driver.canSeekBack();
 
         if (this.failure != null && !(back && this.canSeekBackPastFailure())) {
             throw Exceptions.newIllegalStateException("A failed replay seeks only back past a failed game loop.");
@@ -1158,11 +1175,10 @@ public final class ReplayRuntime {
      */
     private void updateTickRate() {
         ReplayPlayer driver = this.player;
-        GameSpeed timing = this.getFrameTiming();
-        int duration = Math.max(timing.getFrameDuration(), TickRate.MINIMUM_MILLISECONDS);
+        TickRate tickRate = this.getFrameTiming().getTickRate();
 
-        if (driver != null && driver.getPacer().getTickRate().getMilliseconds() != duration) {
-            driver.getPacer().setTickRate(timing.getTickRate());
+        if (driver != null && !driver.getPacer().getTickRate().equals(tickRate)) {
+            driver.getPacer().setTickRate(tickRate);
         }
     }
 
@@ -1188,5 +1204,20 @@ public final class ReplayRuntime {
             // A seek forward restores nothing.
             throw Exceptions.newUncheckedIOException(exception);
         }
+    }
+
+
+    /**
+     * Closes this resource, relinquishing any underlying resources.
+     * <p>
+     * Closes the simulation plugins of the runtime's game ({@link Game#closeSimulationPlugins()}); the owner runs no game loop of the runtime
+     * afterwards. A second call does nothing. A runtime over a given game ({@link #createPlayback}) whose start an engine replay player runs is
+     * not closed: the game lives on in that player, which closes it through the start ({@link ReplayStart#close()}).
+     *
+     * @throws RuntimeException if a plugin's close fails: the first failure, with the later ones suppressed
+     */
+    @Override
+    public void close() {
+        this.getGame().closeSimulationPlugins();
     }
 }

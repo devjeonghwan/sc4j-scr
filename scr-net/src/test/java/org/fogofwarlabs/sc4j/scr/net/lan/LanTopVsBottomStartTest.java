@@ -15,6 +15,7 @@ import org.fogofwarlabs.sc4j.scr.game.session.setup.LobbyResolution;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
+import org.fogofwarlabs.sc4j.scr.net.room.RoomGameOptions;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -30,7 +31,7 @@ final class LanTopVsBottomStartTest {
     /**
      * The game options our host advertised (type {@code 0x0f}, four sides).
      */
-    private static final @NotNull LanGameOptions TOP_VS_BOTTOM_4 = LanGameOptions.parse(
+    private static final @NotNull RoomGameOptions TOP_VS_BOTTOM_4 = RoomGameOptions.parse(
             HexFormat.of().parseHex("0f00040004000000010101020200010100010000000000320000000000000000")
     );
     private static final @NotNull String MAP_NAME = "(8)The Hunters.scm";
@@ -113,10 +114,10 @@ final class LanTopVsBottomStartTest {
         byte[] mapData = MpqArchive.open(mapPath).readFile("staredit\\scenario.chk");
         ChkFile map = ChkFile.parseTolerant(mapData);
         LanLobby.Setup setup = LanLobby.Setup.create(map, TOP_VS_BOTTOM_4, "host", MAP_NAME, MAP_SIZE, MAP_CHECKSUM);
-        MeleeGameSetup.PlayerRecord[] lobby = new MeleeGameSetup.PlayerRecord[LanLobby.RECORDS];
-        byte[] lobbyData = new byte[LanLobby.LOBBY_DATA_SIZE];
+        MeleeGameSetup.PlayerRecord[] lobby = new MeleeGameSetup.PlayerRecord[LobbyTable.RECORDS];
+        byte[] lobbyData = new byte[LobbyTable.LOBBY_DATA_SIZE];
 
-        for (int index = 0; index < LanLobby.RECORDS; index++) {
+        for (int index = 0; index < LobbyTable.RECORDS; index++) {
             lobby[index] = setup.getRecord(index);
         }
 
@@ -124,11 +125,11 @@ final class LanTopVsBottomStartTest {
         lobby[JOINER_LOBBY_SLOT] = new MeleeGameSetup.PlayerRecord(JOINER_PLAYER, PlayerTypes.HUMAN, ScrRaceIds.PROTOSS, BOTTOM_FORCE, "joiner");
 
         for (int slot = 0; slot < PlayerTable.PLAYABLE_PLAYER_SLOTS; slot++) {
-            lobbyData[LanLobby.LOBBY_DATA_COLORS + slot] = (byte) LobbyResolution.COLOR_NONE;
+            lobbyData[LobbyTable.LOBBY_DATA_COLORS + slot] = (byte) LobbyResolution.COLOR_NONE;
         }
 
-        LobbyResolution.Table table = LanLobby.createResolutionTable(TOP_VS_BOTTOM_4, LanLobby.createGameSettings(setup), lobby, lobbyData);
-        LobbyResolution.Options resolution = LanLobby.createResolutionOptions(TOP_VS_BOTTOM_4);
+        LobbyResolution.Table table = LobbyTable.createResolutionTable(TOP_VS_BOTTOM_4, setup.getGameSettings(), lobby, lobbyData);
+        LobbyResolution.Options resolution = LobbyTable.createResolutionOptions(TOP_VS_BOTTOM_4);
         LobbyResolution.Result result = LobbyResolution.resolve(table, resolution, seed);
 
         for (int slot = 0; slot < PlayerTable.PLAYABLE_PLAYER_SLOTS; slot++) {

@@ -43,6 +43,11 @@ public final class ClassicGameInfoRegion implements ClassicRegion {
      */
     private static final int TEMPLATE = 0x6D;
 
+    /**
+     * The multiplier that combines state values into a hash.
+     */
+    private static final int HASH_MULTIPLIER = 31;
+
 
     private final byte @NotNull [] bytes;
 
@@ -105,6 +110,19 @@ public final class ClassicGameInfoRegion implements ClassicRegion {
         }
 
         this.bytes[offset] = (byte) value;
+    }
+
+    /**
+     * Adds the region's own state, which {@link #writeSnapshot} writes, to a diagnostic hash.
+     * <p>
+     * Adds the block's bytes.
+     *
+     * @param hash the hash so far
+     * @return the hash with the region's own state mixed in
+     */
+    @Override
+    public int computeStateHash(int hash) {
+        return HASH_MULTIPLIER * hash + Arrays.hashCode(this.bytes);
     }
 
     /**

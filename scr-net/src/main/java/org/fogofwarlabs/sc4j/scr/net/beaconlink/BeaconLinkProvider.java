@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.scr.net.beaconlink;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.beaconlink.api.*;
+import org.fogofwarlabs.sc4j.engine.lockstep.ConnectionState;
 import org.fogofwarlabs.sc4j.engine.net.lobby.MeshCheck;
 import org.fogofwarlabs.sc4j.net.DatagramLink;
 import org.fogofwarlabs.sc4j.net.GameNetwork;
@@ -12,13 +13,12 @@ import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
 import org.fogofwarlabs.sc4j.net.discovery.JoinRefusal;
 import org.fogofwarlabs.sc4j.net.discovery.RoomDescription;
 import org.fogofwarlabs.sc4j.net.discovery.RoomList;
-import org.fogofwarlabs.sc4j.scr.game.session.WaitingLink;
-import org.fogofwarlabs.sc4j.scr.net.discovery.LanDiscovery;
-import org.fogofwarlabs.sc4j.scr.net.discovery.LanGameInformation;
 import org.fogofwarlabs.sc4j.scr.net.discovery.LanRecord;
 import org.fogofwarlabs.sc4j.scr.net.lan.NetworkProvider;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderSession;
 import org.fogofwarlabs.sc4j.scr.net.proxy.GameProxySocket;
+import org.fogofwarlabs.sc4j.scr.net.room.GameInformation;
+import org.fogofwarlabs.sc4j.scr.net.room.ListedGame;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -317,32 +317,32 @@ public final class BeaconLinkProvider implements NetworkProvider {
     }
 
     /**
-     * Creates a {@link LanDiscovery.Game} instance that lists a room: its description and its {@link ScrRoomData} at the host's address.
+     * Creates a {@link ListedGame} instance that lists a room: its description and its {@link ScrRoomData} at the host's address.
      *
      * @param room the room
-     * @return the created {@link LanDiscovery.Game} instance
+     * @return the created {@link ListedGame} instance
      */
-    private static LanDiscovery.@NotNull Game createGame(@NotNull FoundRoom<LinkParticipant> room) {
+    private static @NotNull ListedGame createGame(@NotNull FoundRoom<LinkParticipant> room) {
         RoomDescription description = room.getDescription();
         ScrRoomData data = ScrRoomData.decode(description.getModData());
         ScrRoomData shown = data == null ? NO_ROOM_DATA : data;
-        LanGameInformation information = new LanGameInformation(description.getRoomName(), "",
-                                                                shown.getGameType(), shown.getSubtype(),
-                                                                shown.getSpeed(), 0,
-                                                                description.getMemberCount(), description.getCapacity(), 0,
-                                                                0, 0,
-                                                                0,
-                                                                0,
-                                                                0, 0,
-                                                                false, false,
-                                                                0L,
-                                                                description.getMapName(), "",
-                                                                0L, 0L,
-                                                                "",
-                                                                0,
-                                                                shown.getMapWidth(), shown.getMapHeight());
+        GameInformation information = new GameInformation(description.getRoomName(), "",
+                                                          shown.getGameType(), shown.getSubtype(),
+                                                          shown.getSpeed(), 0,
+                                                          description.getMemberCount(), description.getCapacity(), 0,
+                                                          0, 0,
+                                                          0,
+                                                          0,
+                                                          0, 0,
+                                                          false, false,
+                                                          0L,
+                                                          description.getMapName(), "",
+                                                          0L, 0L,
+                                                          "",
+                                                          0,
+                                                          shown.getMapWidth(), shown.getMapHeight());
 
-        return new LanDiscovery.Game(information, getAddress(room.getHost()), room.getNumber());
+        return new ListedGame(information, getAddress(room.getHost()), room.getNumber());
     }
 
     private static long getCurrentMilliseconds() {
@@ -395,7 +395,7 @@ public final class BeaconLinkProvider implements NetworkProvider {
     private @Nullable LinkRoomJoin hostJoin;
     private @Nullable LanRecord hostRecord;
 
-    private LanDiscovery.@Nullable Game connectedGame;
+    private @Nullable ListedGame connectedGame;
     private ProviderSession.@Nullable JoinState connectionFailure;
 
     /**
@@ -498,8 +498,8 @@ public final class BeaconLinkProvider implements NetworkProvider {
      *         carries none); the other attributes arrive with the join.
      */
     @Override
-    public synchronized @NotNull List<LanDiscovery.Game> getGames() {
-        List<LanDiscovery.Game> games = new ArrayList<>(this.rooms.size());
+    public synchronized @NotNull List<ListedGame> getGames() {
+        List<ListedGame> games = new ArrayList<>(this.rooms.size());
 
         for (FoundRoom<LinkParticipant> room : this.rooms) {
             games.add(createGame(room));
@@ -530,7 +530,7 @@ public final class BeaconLinkProvider implements NetworkProvider {
      * @return the game whose host {@link #connect} made reachable, with the host's own game attributes, or {@code null} while the connection is pending, has failed or was never started
      */
     @Override
-    public synchronized LanDiscovery.@Nullable Game getConnectedGame() {
+    public synchronized @Nullable ListedGame getConnectedGame() {
         return this.connectedGame;
     }
 
@@ -619,7 +619,7 @@ public final class BeaconLinkProvider implements NetworkProvider {
      */
     @Override
     public synchronized void setGame(@NotNull LanRecord record, int port) {
-        LanGameInformation information = LanGameInformation.of(record);
+        GameInformation information = GameInformation.of(record);
         GameLink game = this.link;
 
         if (game == null || information == null || information.getName().isEmpty()) {
@@ -710,7 +710,7 @@ public final class BeaconLinkProvider implements NetworkProvider {
      *         with {@link ProviderSession.JoinState#TIMED_OUT}.
      */
     @Override
-    public synchronized void connect(LanDiscovery.@NotNull Game game) {
+    public synchronized void connect(@NotNull ListedGame game) {
         FoundRoom<LinkParticipant> found = null;
 
         for (FoundRoom<LinkParticipant> room : this.rooms) {
@@ -861,29 +861,29 @@ public final class BeaconLinkProvider implements NetworkProvider {
      * player.
      *
      * @param address the participant's address, as the provider session knows its peers
-     * @return the state, {@link WaitingLink#CONNECTED} for a network that cannot tell
-     * @implSpec From the overlay's channel to the participant the address names: {@link WaitingLink#CONNECTED} while it is open,
-     *         {@link WaitingLink#CONNECTING} while it connects (a kept participant's channel opens again), {@link WaitingLink#NO_CONNECTION}
-     *         while it is closed or missing; {@link WaitingLink#CONNECTED} for an address of no participant.
+     * @return the state, {@link ConnectionState#CONNECTED} for a network that cannot tell
+     * @implSpec From the overlay's channel to the participant the address names: {@link ConnectionState#CONNECTED} while it is open,
+     *         {@link ConnectionState#CONNECTING} while it connects (a kept participant's channel opens again), {@link ConnectionState#DISCONNECTED}
+     *         while it is closed or missing; {@link ConnectionState#CONNECTED} for an address of no participant.
      */
     @Override
-    public synchronized @NotNull WaitingLink getWaitingLink(@NotNull InetSocketAddress address) {
+    public synchronized @NotNull ConnectionState getConnectionState(@NotNull InetSocketAddress address) {
         LinkParticipant participant = this.book.findParticipant(address);
 
         if (participant == null) {
-            return WaitingLink.CONNECTED;
+            return ConnectionState.CONNECTED;
         }
 
         ParticipantChannel channel = this.session.getOverlay().getChannel(participant);
 
         if (channel == null) {
-            return WaitingLink.NO_CONNECTION;
+            return ConnectionState.DISCONNECTED;
         }
 
         return switch (channel.getState()) {
-            case OPEN -> WaitingLink.CONNECTED;
-            case CONNECTING -> WaitingLink.CONNECTING;
-            case CLOSED -> WaitingLink.NO_CONNECTION;
+            case OPEN -> ConnectionState.CONNECTED;
+            case CONNECTING -> ConnectionState.CONNECTING;
+            case CLOSED -> ConnectionState.DISCONNECTED;
         };
     }
 
@@ -1059,7 +1059,7 @@ public final class BeaconLinkProvider implements NetworkProvider {
         }
 
         LanRecord record = this.hostRecord;
-        LanGameInformation information = record == null ? null : LanGameInformation.of(record);
+        GameInformation information = record == null ? null : GameInformation.of(record);
 
         if (channel.getState() == ChannelState.CLOSED) {
             ChannelFailure failure = join != null ? join.getFailure() : channel.getFailure();
@@ -1071,7 +1071,7 @@ public final class BeaconLinkProvider implements NetworkProvider {
         } else if (channel.getState() == ChannelState.OPEN && record != null && information != null) {
             LOGGER.info("BEACON.LINK HOST REACHED: " + room.getHost() + " (" + information.getName() + ")");
 
-            this.connectedGame = new LanDiscovery.Game(information, getAddress(room.getHost()), record.getRevision());
+            this.connectedGame = new ListedGame(information, getAddress(room.getHost()), record.getRevision());
         }
     }
 

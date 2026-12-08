@@ -17,7 +17,8 @@ import java.io.IOException;
  * The sprite effect is an engine {@link Entity} of a sprite effect pool ({@link #KIND}, or {@link #SECONDARY_KIND} for the fog sprites): its index
  * is the pool index. In the shared pool ({@link #KIND}) the snapshot and the state hash of the sprite effect are its life, and its sprite is a
  * reference the SC:R state hash and saved games carry and the pool's snapshot side writes ({@link SpriteEffectPool#writeSnapshot}); the local
- * pool ({@link #SECONDARY_KIND}) stays out of both state hashes and the snapshot, and only saved games carry it.
+ * pool ({@link #SECONDARY_KIND}) stays out of both state hashes and the shared part of the snapshot; the local section of the snapshot and saved
+ * games carry it.
  */
 public final class SpriteEffect extends Entity {
     /**

@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.net.lan;
 
 import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
+import org.fogofwarlabs.sc4j.scr.net.room.RoomGameOptions;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -115,7 +116,7 @@ final class LanLobbyLossTest {
         network.jitter      = JITTER;
         network.lossPercent = LOSS_PERCENT;
         network.random      = new Random(seed);
-        network.host(LanMapTransferTest.createOpenLobbySetup(clients, MAP_NAME, contents.length, checksum), LanGameOptions.MELEE.encode(), source);
+        network.host(LanMapTransferTest.createOpenLobbySetup(clients, MAP_NAME, contents.length, checksum), RoomGameOptions.MELEE.encode(), source);
 
         return network;
     }

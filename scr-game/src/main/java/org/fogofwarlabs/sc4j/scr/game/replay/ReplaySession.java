@@ -152,8 +152,9 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
      * game loops as held paused ticks ({@link ReplayPlayer.PauseMode#PAUSED_TICKS}). With an interval of {@code 1} or more the player seeks
      * back: its timeline captures a snapshot every interval, its ticks run unrecorded through the timeline, and a seek back restores the nearest
      * snapshot and runs only the replay's own game loops from there, without the ones the playback ran paused
-     * ({@link ReplayPlayer.SeekBackMode#DROP_HELD_TICKS}). With {@link ReplayPlayer#FORWARD_ONLY} the player has no timeline, the simulation
-     * records every tick and the player seeks forward only.
+     * ({@link ReplayPlayer.SeekBackMode#DROP_HELD_TICKS}); for a game that cannot snapshot
+     * ({@link org.fogofwarlabs.sc4j.engine.game.Game#canSnapshot()}) a seek back restarts the playback on a new start instead. With
+     * {@link ReplayPlayer#FORWARD_ONLY} the player has no timeline, the simulation records every tick and the player seeks forward only.
      *
      * @param starts           creates the start of the playback over a new game
      * @param snapshotInterval the ticks between two snapshots of the player's timeline, at least {@code 1}, or {@link ReplayPlayer#FORWARD_ONLY}
@@ -538,7 +539,9 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
      * snapshot every {@link ReplayPlayer#DEFAULT_SNAPSHOT_INTERVAL} ticks and keeps at most {@link ReplayPlayer#DEFAULT_SNAPSHOT_BYTE_LIMIT}
      * bytes of them, past which it thins the older ones ({@link Timeline#setSnapshotByteLimit}). The ticks run unrecorded through the timeline,
      * and a seek back restores the nearest kept snapshot and runs only the replay's own game loops from there, without the ones the playback ran
-     * paused ({@link ReplayPlayer.SeekBackMode#DROP_HELD_TICKS}).
+     * paused ({@link ReplayPlayer.SeekBackMode#DROP_HELD_TICKS}). The player of a game that cannot snapshot
+     * ({@link org.fogofwarlabs.sc4j.engine.game.Game#canSnapshot()}) has no timeline: it runs the simulation directly, as {@link #createPlayer}
+     * does, and seeks forward only ({@link ReplayPlayer#canSeekBack()}).
      *
      * @param simulation the simulation of the game that ran the startup phases as setup ticks, without inputs yet
      * @return the created player
@@ -572,7 +575,8 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
     /**
      * Creates the start of an engine replay player over this session's game: the simulation with this session as its inputs and its end, for a
      * player whose pause runs held paused ticks ({@link ReplayPlayer.PauseMode#PAUSED_TICKS}). The session listens to the simulation's ticks
-     * for the last completed frame.
+     * for the last completed frame. Closing the start closes the simulation plugins of the session's game ({@link Game#closeSimulationPlugins()}):
+     * the player closes the start it replaces by a restart and its last start when it is closed ({@link ReplayPlayer#close()}).
      *
      * @param simulation the simulation of the game that ran the startup phases as setup ticks, without inputs yet
      * @return the created start
@@ -585,7 +589,7 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
 
         simulation.addTickListener(this);
 
-        return new ReplayStart(simulation, this, this);
+        return new ReplayStart(simulation, this, this, this.game::closeSimulationPlugins);
     }
 
     /**

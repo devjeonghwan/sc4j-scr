@@ -17,6 +17,7 @@ import org.fogofwarlabs.sc4j.engine.entity.Projectile;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityAllocator;
 import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
 import org.fogofwarlabs.sc4j.engine.game.GameFactory;
+import org.fogofwarlabs.sc4j.engine.game.PoolScope;
 import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
@@ -32,10 +33,7 @@ import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementSystem;
 import org.fogofwarlabs.sc4j.engine.spatial.SpatialIndex;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
-import org.fogofwarlabs.sc4j.engine.state.snapshot.LocalStateRebuilder;
-import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
-import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
-import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.*;
 import org.fogofwarlabs.sc4j.engine.trigger.TriggerSystem;
 import org.fogofwarlabs.sc4j.engine.visibility.VisibilitySystem;
 import org.fogofwarlabs.sc4j.scr.content.ScrAddedUnitTypes;
@@ -108,11 +106,18 @@ import java.util.Map;
  * SC:R units, bullets, images, sprites, sprite effects and orders are engine entities in pools of their own layouts ({@link #register}); the
  * secondary sprite effects of the fog sprites and the selection nodes, which follow the local player, are engine entities in local pools, and the
  * local interface bytes of the units and the view marks of the sprites are local columns of their pools ({@link UnitInterfaceState},
- * {@link SpriteViewMarks}); a restore of the game from a snapshot rebuilds the local pools from the restored game ({@link #rebuildLocalState}). The
- * engine state hash covers the state this game system keeps itself through {@link #contributeStateHash}, and the state of each data-owning engine
- * system through that system; the state snapshot holds this game system's own part through {@link #writeSnapshot}.
+ * {@link SpriteViewMarks}); the local section of the snapshot holds the secondary sprite effects ({@link SpriteSystem#writeLocalSnapshot}), and a
+ * restore of the game from a snapshot rebuilds the selection nodes, and the secondary sprite effects when it leaves the local section unread, from
+ * the restored game ({@link #rebuildLocalState}). The C runtime generator and the temporary creep flag of the map tiles, which follow the local
+ * machine, are this game system's part of the local section ({@link #writeLocalSnapshot}). The engine state hash covers the state this game system
+ * keeps itself through {@link #contributeStateHash}, and the state of each data-owning engine system through that system; the state snapshot
+ * holds this game system's own part through {@link #writeSnapshot}, the state of the simulation plugins included, and the state of the game
+ * plugins through a system of its own ({@link ScrGamePluginSystem}). A game whose simulation plugins or game plugins cannot write their state
+ * takes no snapshot ({@link org.fogofwarlabs.sc4j.engine.game.Game#canSnapshot()} of the engine game, {@link #getEngineGame()}):
+ * {@link #canSnapshot()} answers for the simulation plugins and {@link ScrGamePluginSystem#canSnapshot()} for the game plugins.
  */
-public final class Game implements GameSystem, StateHashContributor, SnapshotContributor, LocalStateRebuilder {
+public final class Game implements GameSystem, StateHashContributor, SnapshotContributor, LocalSnapshotContributor, LocalStateRebuilder,
+                                   AutoCloseable {
     /**
      * The key of the SC:R game system.
      */
@@ -164,7 +169,8 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
      * system keys (economy, harvesting, spatial index, visibility, collision, path finding, movement, combat, projectiles over the native bullet list
      * ({@link ScrProjectileSystem}), production, research, rally points and construction, which hold no state), the SC:R trigger system
      * ({@link ScrTriggerSystem}, the game's {@link TriggerSystem}), the SC:R computer player system ({@link ScrComputerPlayerSystem}, the game's
-     * {@link ComputerPlayerSystem}), the SC:R sound effects ({@link UnitSounds}, the game's {@link SoundEffects}), the SC:R hooks
+     * {@link ComputerPlayerSystem}), the SC:R sound effects ({@link UnitSounds}, the game's {@link SoundEffects}), the state of the game plugins
+     * ({@link ScrGamePluginSystem}), which a restore reads after the simulation state, the SC:R hooks
      * ({@link ScrHooks#register}), the tick phases in native order: the steps of its {@link FrameSequence}, each world phase a step of its own
      * between the world brackets, with the trigger system's phase between the foliage and the display clock steps, and the world start of a setup
      * that has one: the world initialization, which attaches the map ({@link WorldStart#INITIALIZER}), and the map objects
@@ -205,15 +211,15 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
                        .addEntityKind(SpriteEffect.SECONDARY_KIND)
                        .setPoolCapacity(SpriteEffect.SECONDARY_KIND, 0)
                        .setPoolLayout(SpriteEffect.SECONDARY_KIND, SpriteEffectPoolLayout.SECONDARY)
-                       .setLocalPool(SpriteEffect.SECONDARY_KIND, true)
+                       .setPoolScope(SpriteEffect.SECONDARY_KIND, PoolScope.LOCAL)
                        .addEntityKind(SpriteImage.SELECTION_CIRCLE_KIND)
                        .setPoolCapacity(SpriteImage.SELECTION_CIRCLE_KIND, 0)
                        .setPoolLayout(SpriteImage.SELECTION_CIRCLE_KIND, SelectionImagePoolLayout.CIRCLES)
-                       .setLocalPool(SpriteImage.SELECTION_CIRCLE_KIND, true)
+                       .setPoolScope(SpriteImage.SELECTION_CIRCLE_KIND, PoolScope.LOCAL)
                        .addEntityKind(SpriteImage.HEALTH_BAR_KIND)
                        .setPoolCapacity(SpriteImage.HEALTH_BAR_KIND, 0)
                        .setPoolLayout(SpriteImage.HEALTH_BAR_KIND, SelectionImagePoolLayout.HEALTH_BARS)
-                       .setLocalPool(SpriteImage.HEALTH_BAR_KIND, true)
+                       .setPoolScope(SpriteImage.HEALTH_BAR_KIND, PoolScope.LOCAL)
                        .setUnitBounds(ScrGameUnitBounds.FACTORY)
                        .useSystem(SYSTEM_KEY, context -> new Game(context.getSetup().getOptions().get(GameSetup.OPTION)))
                        .useSystem(PlayerTable.KEY, context -> context.require(SYSTEM_KEY).playerTable)
@@ -244,6 +250,7 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
                        .useSystem(TriggerSystem.KEY, context -> new ScrTriggerSystem())
                        .useSystem(ComputerPlayerSystem.KEY, context -> new ScrComputerPlayerSystem())
                        .useSystem(SoundEffects.KEY, context -> context.require(SYSTEM_KEY).unitSounds)
+                       .useSystem(ScrGamePluginSystem.KEY, context -> context.require(SYSTEM_KEY).pluginSystem)
                        .addTickPhase(SYSTEM_KEY, game -> game.frameSequence.getPhase(FrameSequence.Step.FRAME_START))
                        .addTickPhase(SYSTEM_KEY, game -> game.frameSequence.getPhase(FrameSequence.Step.PRODUCTION_STATISTICS))
                        .addTickPhase(SYSTEM_KEY, game -> game.frameSequence.getPhase(FrameSequence.Step.WORLD_BEGIN))
@@ -403,6 +410,7 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
     private final @NotNull SpriteSystem spriteSystem;
     private final @NotNull ScrCreepSystem creepSystem;
     private final @NotNull ScrSightSystem sightSystem;
+    private final @NotNull ScrGamePluginSystem pluginSystem;
     private final @NotNull InterfaceLink interfaceLink;
 
     /* Extension points: the frame steps and the orders. */
@@ -599,6 +607,7 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
         this.spriteSystem         = new SpriteSystem();
         this.creepSystem          = new ScrCreepSystem();
         this.sightSystem          = new ScrSightSystem();
+        this.pluginSystem         = new ScrGamePluginSystem(this);
         this.interfaceLink        = new InterfaceLink();
 
         this.frameSequence  = new FrameSequence(this);
@@ -1842,7 +1851,7 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
      * Returns the plugins of the running mod's simulation extensions, created when the game system attached
      * ({@link ScrSimulationExtensionUtils#createPlugins}), which the simulation routines report to and ask.
      *
-     * @return the plugins, or {@code null} if no extension created one
+     * @return the plugins, or {@code null} if no extension created one or the plugins closed ({@link #closeSimulationPlugins()})
      */
     public @Nullable ScrSimulationPlugins getSimulationPlugins() {
         return this.simulationPlugins;
@@ -1883,6 +1892,37 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
      */
     public boolean isSaveAllowed() {
         return this.simulationPlugins == null || this.simulationPlugins.allowsSave();
+    }
+
+    /**
+     * Closes the simulation plugins of this game ({@link ScrSimulationPlugins#close()}) when its owner is done with it; the game has no simulation
+     * plugins afterwards ({@link #getSimulationPlugins()}), so a second call does nothing. A game without simulation plugins is left as it is.
+     *
+     * @throws RuntimeException if a plugin's close fails: the first failure, with the later ones suppressed
+     */
+    public void closeSimulationPlugins() {
+        ScrSimulationPlugins closed = this.simulationPlugins;
+
+        if (closed == null) {
+            return;
+        }
+
+        this.simulationPlugins = null;
+
+        closed.close();
+    }
+
+    /**
+     * Closes this resource, relinquishing any underlying resources.
+     * <p>
+     * Closes the simulation plugins of this game ({@link #closeSimulationPlugins()}), for an owner that closes the game's systems, such as an
+     * engine game creation that fails after this system attached; a second call does nothing.
+     *
+     * @throws RuntimeException if a plugin's close fails: the first failure, with the later ones suppressed
+     */
+    @Override
+    public void close() {
+        this.closeSimulationPlugins();
     }
 
     /**
@@ -2717,8 +2757,8 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
      * Brings the local state in line with the shared state the game just read from a snapshot: clears or rebuilds the local values that follow
      * the shared entities, such as the local entities derived from them.
      * <p>
-     * Rebuilds the secondary sprite effects from the fog sprites of the restored sprite pool ({@link SpriteSystem#rebuildSecondarySpriteEffects}),
-     * then the selection nodes and the selection flags of the sprites from the local selection ({@link SelectionImages#rebuildNodes}); every new
+     * Rebuilds the secondary sprite effects from the fog sprites of the restored sprite pool unless the local section brought them back
+     * ({@link SpriteSystem#rebuildSecondarySpriteEffects}), then the selection nodes and the selection flags of the sprites from the local selection ({@link SelectionImages#rebuildNodes}); every new
      * node runs its Init script.
      */
     @Override
@@ -2730,14 +2770,15 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
     /**
      * Mixes this part of the simulation state into the hash.
      * <p>
-     * Mixes the state this game system keeps itself, without the values that follow the local player: the frame and turn counters, the cheat
-     * switch, the first psi provider, the world readiness, the frame ({@link GameFrame#computeStateHash}), the registered map strings, the
-     * execution scope, the foliage ({@link Foliage#computeStateHash}), the command dispatch markers, the random generator with its call counts,
-     * the tile update countdown, the map's dimensions and tileset, its tiles as every client shares them ({@link GameMap#getSharedTileId}: a creep
-     * tile without the variant each client draws from its own runtime random generator) and their flags (without the temporary creep flag, which
-     * marks the creep graphics the local view shows), whether the order pool exists, the building power refresh, the unit strength tables, the
+     * Mixes the state this game system keeps itself, without the values that follow the local player: the frame and turn counters, the cheat switch,
+     * the first psi provider, the first cloaked unit, the world readiness, the frame ({@link GameFrame#computeStateHash}), the registered map
+     * strings, the execution scope, the foliage ({@link Foliage#computeStateHash}), the command dispatch markers, the random generator with its call
+     * counts, the tile update countdown, the map's dimensions and tileset, its tiles as every client shares them ({@link GameMap#getSharedTileId}: a
+     * creep tile without the variant each client draws from its own runtime random generator) and their flags (without the temporary creep flag,
+     * which marks the creep graphics the local view shows), whether the order pool exists, the building power refresh, the unit strength tables, the
      * order pool and the selection ({@link UnitSelection#computeStateHash}). The engine state hash mixes it after its clock, random generator and
-     * pools, and before the data-owning systems registered after this one ({@link #register}).
+     * pools, and before the data-owning systems registered after this one ({@link #register}). It mixes no state of the simulation plugins
+     * ({@link ScrSimulationPlugin}).
      *
      * @param hash the hash being computed
      */
@@ -2747,6 +2788,10 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
         hash.mix(this.turnCount);
         hash.mixBoolean(this.cheatsEnabled);
         hash.mix(this.psi.getFirstProviderIndex());
+
+        Unit firstCloakedUnit = this.unitCloaking.getFirstCloakedUnit();
+
+        hash.mix(firstCloakedUnit == null ? 0 : firstCloakedUnit.getIndex());
         hash.mixBoolean(this.worldInitialized);
 
         hash.mixBoolean(this.frame != null);
@@ -2802,20 +2847,31 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
     }
 
     /**
+     * Tests whether this part can write and read its state in its game: every simulation plugin can ({@link ScrSimulationPlugins#canSnapshot()}).
+     *
+     * @return {@code true} if this part can write and read its state, {@code false} otherwise
+     */
+    @Override
+    public boolean canSnapshot() {
+        return this.simulationPlugins == null || this.simulationPlugins.canSnapshot();
+    }
+
+    /**
      * Writes this part of the simulation state.
      * <p>
-     * Writes the counters this game system keeps (the frame, the turns, the command dispatch markers, the requested speed, the tile update
-     * countdown, the building power refresh), the cheat switch, the world readiness and the reason the game ended, then whether each of the
-     * execution scope, the frame ({@link GameFrame#writeSnapshot}), the map strings ({@link MapStringSection#writeSnapshot}) and the foliage
+     * Writes the counters this game system keeps (the frame, the turns, the command dispatch markers, the requested speed, the tile update countdown,
+     * the building power refresh), the cheat switch, the world readiness and the reason the game ended, then whether each of the execution scope, the
+     * frame ({@link GameFrame#writeSnapshot}), the map strings ({@link MapStringSection#writeSnapshot}) and the foliage
      * ({@link Foliage#writeSnapshot}) exists and its state, then the map's tiles and flags ({@link GameMap#writeSnapshot}) without the temporary
      * creep flag, then the live tables that EUD writes change: whether the unit strength table exists and its strengths
-     * ({@link UnitStrengthTable#getLiveStrengths}), the flee distances and damage multipliers ({@link UnitDamage}) and the costs the cost tests
-     * last stored ({@link CostTests}), then the psi providers ({@link UnitPsi#writeSnapshot}), whether the selection exists and its state
-     * ({@link UnitSelection#writeSnapshot}), whether each of the game's data copy ({@link GameData#writeSnapshot}), the frame runner
-     * ({@link ReplayFrameRunner#writeSnapshot}) and the replay session ({@link ReplaySession#writeSnapshot}) exists and its state, the local
-     * vision ({@link LocalVision#writeSnapshot}) and the message lines ({@link MessageLines#writeSnapshot}). The random generator and the tick
-     * clock are the engine snapshot's own part; the order pool and the projectiles are their owners' part. Writing changes no state: no psi
-     * provider leaves its list and no selection image is unlinked.
+     * ({@link UnitStrengthTable#getLiveStrengths}), the flee distances and damage multipliers ({@link UnitDamage}) and the costs the cost tests last
+     * stored ({@link CostTests}), then the psi providers ({@link UnitPsi#writeSnapshot}), the head of the cloaked-unit list
+     * ({@link UnitCloaking#writeSnapshot}), whether the selection exists and its state ({@link UnitSelection#writeSnapshot}), whether each of the
+     * game's data copy ({@link GameData#writeSnapshot}), the frame runner ({@link ReplayFrameRunner#writeSnapshot}), the replay session
+     * ({@link ReplaySession#writeSnapshot}) and the simulation plugins ({@link ScrSimulationPlugins#writeSnapshot}) exists and its state, the local
+     * vision ({@link LocalVision#writeSnapshot}) and the message lines ({@link MessageLines#writeSnapshot}). The random generator and the tick clock
+     * are the engine snapshot's own part; the order pool and the projectiles are their owners' part. Writing changes no state: no psi provider leaves
+     * its list and no selection image is unlinked.
      *
      * @param writer the writer of the snapshot
      */
@@ -2877,6 +2933,7 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
         writer.writeInts(this.costTests.getSupplyCosts());
 
         this.psi.writeSnapshot(writer);
+        this.unitCloaking.writeSnapshot(writer);
 
         UnitSelection unitSelection = this.selection;
 
@@ -2900,6 +2957,12 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
 
         if (writer.writePresence(session)) {
             session.writeSnapshot(writer);
+        }
+
+        ScrSimulationPlugins plugins = this.simulationPlugins;
+
+        if (writer.writePresence(plugins)) {
+            plugins.writeSnapshot(writer);
         }
 
         this.localVision.writeSnapshot(writer);
@@ -2965,6 +3028,7 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
         reader.readInts(this.costTests.getSupplyCosts());
 
         this.psi.readSnapshot(reader);
+        this.unitCloaking.readSnapshot(reader);
 
         UnitSelection unitSelection = this.selection;
 
@@ -2990,8 +3054,41 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
             session.readSnapshot(reader);
         }
 
+        ScrSimulationPlugins plugins = this.simulationPlugins;
+
+        if (reader.readPresence(plugins, "simulation plugins")) {
+            plugins.readSnapshot(reader);
+        }
+
         this.localVision.readSnapshot(reader);
         this.interfaceLink.getMessageLines().readSnapshot(reader);
+    }
+
+    /**
+     * Writes the local values of this part into the local section of a state snapshot.
+     * <p>
+     * Writes the state of the C runtime generator ({@link RuntimeRandom#writeSnapshot}), then the temporary creep flag of the map tiles
+     * ({@link GameMap#writeLocalSnapshot}), the values that follow the local machine and that the state hash and {@link #writeSnapshot} leave out.
+     *
+     * @param writer the writer of the snapshot
+     */
+    @Override
+    public void writeLocalSnapshot(@NotNull StateSnapshotWriter writer) {
+        this.runtimeRandom.writeSnapshot(writer);
+        this.map.writeLocalSnapshot(writer, MapTileFlags.TEMPORARY_CREEP);
+    }
+
+    /**
+     * Reads the local values of this part back from the local section of a state snapshot, replacing the current values: the state of the C runtime
+     * generator and the temporary creep flag of the map tiles.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the local section ends early or its values do not fit the map
+     */
+    @Override
+    public void readLocalSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        this.runtimeRandom.readSnapshot(reader);
+        this.map.readLocalSnapshot(reader, MapTileFlags.TEMPORARY_CREEP);
     }
 
     /**

@@ -1,18 +1,23 @@
 package org.fogofwarlabs.sc4j.scr.game.path;
 
+import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.game.terrain.TerrainContours;
 import org.fogofwarlabs.sc4j.scr.game.terrain.TerrainRegionLookupUtils;
+import org.fogofwarlabs.sc4j.scr.game.test.SystemSnapshotScenario;
 import org.fogofwarlabs.sc4j.scr.game.test.UnitTestUtils;
+import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 
 /**
- * Checks the request changes a failed local path search retains and the bounds of the route slots of a {@link PathRequest}.
+ * Checks the request changes a failed local path search retains, the bounds of the route slots of a {@link PathRequest} and its snapshot.
  */
 final class PathRequestTest {
     /**
@@ -40,6 +45,48 @@ final class PathRequestTest {
      */
     private static final int REGION_WORD = 0xFFFF;
     private static final int WAYPOINT = 0x87654321;
+    /**
+     * The target unit slot and the packed exclusion rectangle of the target that a former search left in the request.
+     */
+    private static final int TARGET_UNIT = 7;
+    private static final long EXCLUSION_RECTANGLE = 0x0040_0030_0020_0010L;
+    /**
+     * The signed full region count and the local maximum heap count of the snapshot request.
+     */
+    private static final byte FULL_REGION_COUNT = -1;
+    private static final short LOCAL_MAXIMUM_HEAP_COUNT = 150;
+
+    /**
+     * The snapshot part of one request.
+     */
+    private static final class RequestPart implements SnapshotContributor {
+        private final @NotNull PathRequest request;
+
+        private RequestPart(@NotNull PathRequest request) {
+            this.request = request;
+        }
+
+        /**
+         * Writes this part of the simulation state.
+         *
+         * @param writer the writer of the snapshot
+         */
+        @Override
+        public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+            this.request.writeSnapshot(writer);
+        }
+
+        /**
+         * Reads this part of the simulation state back, replacing the current values.
+         *
+         * @param reader the reader of the snapshot
+         * @throws IOException if the snapshot ends early or its values do not fit this part (another size, an unknown reference or a part one side lacks)
+         */
+        @Override
+        public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+            this.request.readSnapshot(reader);
+        }
+    }
 
     /**
      * The search writes the looked-up regions and resets the request flags before it reads the unit dimensions, which fail here because the game has
@@ -96,5 +143,32 @@ final class PathRequestTest {
 
         Assertions.assertEquals(-1, request.getRegion(LAST_ROUTE_SLOT));
         Assertions.assertEquals(WAYPOINT, request.getWaypoint(LAST_ROUTE_SLOT));
+    }
+
+    /**
+     * A search reads the exclusion rectangle a former search of a target unit left in the request, so the snapshot holds every field of the request.
+     */
+    @Test
+    void snapshot_should_restore_every_field_of_the_request() throws IOException {
+        PathRequest source = new PathRequest();
+        PathRequest target = new PathRequest();
+
+        source.targetUnitIndex       = TARGET_UNIT;
+        source.exclusionRectangle    = EXCLUSION_RECTANGLE;
+        source.fullRegionCount       = FULL_REGION_COUNT;
+        source.localMaximumHeapCount = LOCAL_MAXIMUM_HEAP_COUNT;
+
+        source.setRegion(LAST_ROUTE_SLOT, REGION_WORD);
+        source.setWaypoint(LAST_ROUTE_SLOT, WAYPOINT);
+
+        Assertions.assertNotEquals(target.computeStateHash(0), source.computeStateHash(0));
+
+        SystemSnapshotScenario.copySnapshot(new RequestPart(source), new RequestPart(target));
+
+        Assertions.assertEquals(EXCLUSION_RECTANGLE, target.exclusionRectangle);
+        Assertions.assertEquals(FULL_REGION_COUNT, target.fullRegionCount);
+        Assertions.assertEquals(source.computeStateHash(0), target.computeStateHash(0));
+        Assertions.assertArrayEquals(SystemSnapshotScenario.captureSnapshot(new RequestPart(source)),
+                                     SystemSnapshotScenario.captureSnapshot(new RequestPart(target)));
     }
 }

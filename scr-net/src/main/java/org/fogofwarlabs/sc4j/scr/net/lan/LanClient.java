@@ -10,16 +10,14 @@ import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.save.SaveGameKind;
 import org.fogofwarlabs.sc4j.scr.game.save.ScrSaveFormat;
-import org.fogofwarlabs.sc4j.scr.game.session.LiveGame;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerSystem;
-import org.fogofwarlabs.sc4j.scr.net.discovery.LanDiscovery;
-import org.fogofwarlabs.sc4j.scr.net.discovery.LanGameInformation;
 import org.fogofwarlabs.sc4j.scr.net.discovery.LanPresenceInformation;
 import org.fogofwarlabs.sc4j.scr.net.extension.ScrNetworkExtensionUtils;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderPeer;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderSession;
 import org.fogofwarlabs.sc4j.scr.net.proxy.GameProxySocket;
+import org.fogofwarlabs.sc4j.scr.net.room.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -27,10 +25,7 @@ import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
-import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
@@ -42,39 +37,15 @@ import java.util.Locale;
  * The glue screens drive it with {@link #update()} once per frame; after the lobby's countdown the game takes the session's turn stream
  * over ({@link #createTurnTransport()}).
  */
-public final class LanClient implements AutoCloseable {
+public final class LanClient implements ScrRoomClient {
     /**
      * The departure reason of leaving a lobby (Cancel).
      */
     public static final int LEAVE_REASON = 0x40000001;
     /**
-     * The most latency bars of a lobby slot.
-     */
-    public static final int MAXIMUM_LATENCY_BARS = 5;
-    /**
-     * Game flags bit {@code 2}: the original unit limits.
-     */
-    public static final int ORIGINAL_LIMITS_FLAG = 4;
-    /**
      * Game flags bit {@code 4}: the map uses EUD triggers.
      */
     public static final int EUD_MAP_FLAG = 0x10;
-    /**
-     * The network turn rates a host chooses from ({@code net_turn_rate}, turns per second), in the order the create game page lists them.
-     */
-    public static final int @NotNull [] TURN_RATES = {8, 10, 12, 14, 16, 20, 24};
-    /**
-     * The network turn rate of a hosted game unless the host chooses another ({@link #setTurnRate}).
-     */
-    public static final int DEFAULT_TURN_RATE = 24;
-    /**
-     * The turn rate choice of the dynamic turn rate ({@link #setTurnRate}), which the create game page lists first.
-     */
-    public static final int DYNAMIC_TURN_RATE = 0;
-    /**
-     * Game flags bit {@code 5}: the dynamic turn rate.
-     */
-    public static final int DYNAMIC_TURN_RATE_FLAG = LiveGame.DYNAMIC_TURN_RATE_FLAG;
 
     private static final @NotNull Logger LOGGER = Logger.of(LanClient.class);
 
@@ -118,134 +89,6 @@ public final class LanClient implements AutoCloseable {
      */
     private static final int NETWORK_THREAD_JOIN_MILLISECONDS = 1000;
     private static final long NANOSECONDS_PER_MILLISECOND = 1_000_000L;
-
-    /**
-     * The message digest algorithm of the advertised map MD5.
-     */
-    private static final @NotNull String MD5_ALGORITHM = "MD5";
-
-    /**
-     * The state of the joined or created game.
-     */
-    public enum State {
-        /**
-         * Browsing the game list.
-         */
-        BROWSING,
-        /**
-         * Joining a game: waiting for the host's answer.
-         */
-        JOINING,
-        /**
-         * In a lobby.
-         */
-        LOBBY,
-        /**
-         * The join failed: see {@link #getJoinFailure()}.
-         */
-        FAILED
-    }
-
-    /**
-     * The map of a hosted game: the file and the values the game list advertises and the joiners check.
-     */
-    public static final class HostedMap {
-        /**
-         * Creates a {@link HostedMap} instance with the map file's advertised values.
-         *
-         * @param path     the map file
-         * @param scenario the parsed scenario
-         * @param name     the scenario name
-         * @return the created {@link HostedMap} instance
-         * @throws IOException if the file cannot be read
-         */
-        public static @NotNull HostedMap read(@NotNull Path path, @NotNull ChkFile scenario, @NotNull String name) throws IOException {
-            byte[] contents = Files.readAllBytes(path);
-            long checksum = Integer.toUnsignedLong(LanMapTransfer.calculateChecksum(contents, contents.length));
-            String md5;
-
-            try {
-                md5 = HexFormat.of().withUpperCase().formatHex(MessageDigest.getInstance(MD5_ALGORITHM).digest(contents));
-            } catch (NoSuchAlgorithmException exception) {
-                throw Exceptions.newIOException(exception, "{0}", exception);
-            }
-
-            return new HostedMap(path, scenario, contents.length, checksum, md5, name);
-        }
-
-
-        private final @NotNull Path path;
-        private final @NotNull ChkFile scenario;
-
-        private final long fileSize;
-        private final long crc;
-        private final @NotNull String md5;
-
-        private final @NotNull String name;
-
-        /**
-         * Creates a {@link HostedMap} instance.
-         *
-         * @param path     the map file
-         * @param scenario the scenario
-         * @param fileSize the file size
-         * @param crc      the file checksum ({@code map_crc}: the complement of the file's CRC-32)
-         * @param md5      the file MD5 in upper case hex ({@code map_md5})
-         * @param name     the scenario name
-         */
-        public HostedMap(@NotNull Path path, @NotNull ChkFile scenario, long fileSize, long crc, @NotNull String md5, @NotNull String name) {
-            this.path     = path;
-            this.scenario = scenario;
-
-            this.fileSize = fileSize;
-            this.crc      = crc;
-            this.md5      = md5;
-
-            this.name = name;
-        }
-
-        /**
-         * @return the map file
-         */
-        public @NotNull Path getPath() {
-            return this.path;
-        }
-
-        /**
-         * @return the scenario
-         */
-        public @NotNull ChkFile getScenario() {
-            return this.scenario;
-        }
-
-        /**
-         * @return the file size
-         */
-        public long getFileSize() {
-            return this.fileSize;
-        }
-
-        /**
-         * @return the file checksum ({@code map_crc}: the complement of the file's CRC-32)
-         */
-        public long getCrc() {
-            return this.crc;
-        }
-
-        /**
-         * @return the file MD5 in upper case hex ({@code map_md5})
-         */
-        public @NotNull String getMd5() {
-            return this.md5;
-        }
-
-        /**
-         * @return the scenario name
-         */
-        public @NotNull String getName() {
-            return this.name;
-        }
-    }
 
     /**
      * Creates a {@link LanClient} instance that opens the LAN protocol for a player: the discovery starts and publishes the player's presence.
@@ -376,7 +219,7 @@ public final class LanClient implements AutoCloseable {
     private @Nullable LanLobby lobby;
     private @Nullable LanGameAdvertisement advertisement;
 
-    private LanDiscovery.@Nullable Game joinedGame;
+    private @Nullable ListedGame joinedGame;
     private boolean joinStarted;
 
     private @NotNull State state;
@@ -397,7 +240,7 @@ public final class LanClient implements AutoCloseable {
     /**
      * The saved game the hosted or joined lobby loads, or {@code null} for a new game.
      */
-    private @Nullable LanSavedGame savedGame;
+    private @Nullable SavedGame savedGame;
     /**
      * The folder a joiner searches for the saved game an advertisement names ({@link #setSaveDirectory}).
      */
@@ -458,6 +301,7 @@ public final class LanClient implements AutoCloseable {
     /**
      * @return the local player's name
      */
+    @Override
     public @NotNull String getPlayerName() {
         return this.playerName;
     }
@@ -465,6 +309,7 @@ public final class LanClient implements AutoCloseable {
     /**
      * @return the network the client lists, hosts and joins games on
      */
+    @Override
     public @NotNull NetworkProvider getNetwork() {
         return this.network;
     }
@@ -472,13 +317,15 @@ public final class LanClient implements AutoCloseable {
     /**
      * @return the games on the client's network
      */
-    public @NotNull List<LanDiscovery.Game> getGames() {
+    @Override
+    public @NotNull List<ListedGame> getGames() {
         return this.network.getGames();
     }
 
     /**
      * @return the state
      */
+    @Override
     public @NotNull State getState() {
         return this.state;
     }
@@ -486,6 +333,7 @@ public final class LanClient implements AutoCloseable {
     /**
      * @return why the join failed ({@link ProviderSession.JoinState#REJECTED} or {@link ProviderSession.JoinState#TIMED_OUT}), or {@code null} without a failed join
      */
+    @Override
     public ProviderSession.@Nullable JoinState getJoinFailure() {
         return this.joinFailure;
     }
@@ -494,6 +342,15 @@ public final class LanClient implements AutoCloseable {
      * @return the lobby, or {@code null} outside a lobby
      */
     public @Nullable LanLobby getLobby() {
+        return this.lobby;
+    }
+
+    /**
+     * @return the room of the hosted or joined game, or {@code null} outside a room
+     * @implSpec Returns the lobby ({@link #getLobby()}).
+     */
+    @Override
+    public @Nullable ScrGameRoom getRoom() {
         return this.lobby;
     }
 
@@ -508,7 +365,7 @@ public final class LanClient implements AutoCloseable {
      * @return the game flags of the hosted game, or of the joined game as its advertisement listed them
      */
     public int getGameFlags() {
-        LanGameInformation game = this.getGameInformation();
+        GameInformation game = this.getGameInformation();
 
         return game == null ? 0 : game.getFlags();
     }
@@ -519,6 +376,7 @@ public final class LanClient implements AutoCloseable {
      *
      * @param gameFlags the flags
      */
+    @Override
     public void setGameFlags(int gameFlags) {
         this.gameFlags = gameFlags;
     }
@@ -531,9 +389,10 @@ public final class LanClient implements AutoCloseable {
      * @param turnRate the turns per second, one of {@link #TURN_RATES}, or {@link #DYNAMIC_TURN_RATE}
      * @throws IllegalArgumentException if the turn rate is neither one of {@link #TURN_RATES} nor {@link #DYNAMIC_TURN_RATE}
      */
+    @Override
     public void setTurnRate(int turnRate) {
-        if (turnRate != DYNAMIC_TURN_RATE && Arrays.stream(TURN_RATES).noneMatch(rate -> rate == turnRate)) {
-            throw Exceptions.newIllegalArgumentException("The turn rate {0} is not one of {1}.", turnRate, Arrays.toString(TURN_RATES));
+        if (turnRate != DYNAMIC_TURN_RATE && !TURN_RATES.contains(turnRate)) {
+            throw Exceptions.newIllegalArgumentException("The turn rate {0} is not one of {1}.", turnRate, TURN_RATES);
         }
 
         this.turnRate = turnRate;
@@ -557,6 +416,7 @@ public final class LanClient implements AutoCloseable {
     /**
      * @return {@code true} if the local player hosts the game, {@code false} otherwise
      */
+    @Override
     public boolean isHost() {
         return this.advertisement != null;
     }
@@ -567,8 +427,9 @@ public final class LanClient implements AutoCloseable {
      * @param player the player id, or {@code -1} for a slot without a player
      * @return the number of bars, {@code 0}..{@link #MAXIMUM_LATENCY_BARS}
      */
+    @Override
     public synchronized int getLatencyBars(int player) {
-        LanGameInformation game = this.getGameInformation();
+        GameInformation game = this.getGameInformation();
 
         return getLatencyBars(this.session, player, game == null ? 0 : game.getNetworkTurnRate());
     }
@@ -576,7 +437,8 @@ public final class LanClient implements AutoCloseable {
     /**
      * @return the hosted game's advertisement, or for a joiner the listed game's, or {@code null}
      */
-    public @Nullable LanGameInformation getGameInformation() {
+    @Override
+    public @Nullable GameInformation getGameInformation() {
         LanGameAdvertisement hosted = this.advertisement;
 
         if (hosted != null) {
@@ -589,11 +451,12 @@ public final class LanClient implements AutoCloseable {
     /**
      * @return {@code true} if the joined or hosted game uses the Use Map Settings template, whose game start opens the ready room, {@code false} otherwise
      */
+    @Override
     public synchronized boolean isUseMapSettings() {
         ProviderSession current = this.session;
         byte[] data = current == null ? new byte[0] : current.getGameData();
 
-        return data.length >= LanGameOptions.SIZE && LanGameOptions.parse(data).isUseMapSettings();
+        return data.length >= RoomGameOptions.SIZE && RoomGameOptions.parse(data).isUseMapSettings();
     }
 
     /**
@@ -616,12 +479,13 @@ public final class LanClient implements AutoCloseable {
      *
      * @return the map file, or {@code null} before the lobby's map transfer holds it
      */
+    @Override
     public @Nullable Path getMapPath() {
         if (this.mapPath != null) {
             return this.mapPath;
         }
 
-        LanSavedGame saved = this.savedGame;
+        SavedGame saved = this.savedGame;
 
         if (saved != null) {
             return saved.getSetup().getMapPath();
@@ -644,6 +508,7 @@ public final class LanClient implements AutoCloseable {
      * @param directory the multiplayer saved game folder, or {@code null} for none (a saved game then cannot be joined)
      * @param kind      the kind of the client's multiplayer saved games
      */
+    @Override
     public void setSaveDirectory(@Nullable Path directory, @NotNull SaveGameKind kind) {
         this.saveDirectory = directory;
         this.saveFormat    = new ScrSaveFormat(kind);
@@ -652,13 +517,15 @@ public final class LanClient implements AutoCloseable {
     /**
      * @return the saved game the hosted or joined lobby loads, or {@code null} for a new game
      */
-    public @Nullable LanSavedGame getSavedGame() {
+    @Override
+    public @Nullable SavedGame getSavedGame() {
         return this.savedGame;
     }
 
     /**
      * @return {@code true} if the last join failed because no saved game of the advertised save id was found, {@code false} otherwise
      */
+    @Override
     public boolean isSavedGameMissing() {
         return this.savedGameMissing;
     }
@@ -666,8 +533,9 @@ public final class LanClient implements AutoCloseable {
     /**
      * @return the game speed of the created or joined game, {@code 0}..{@code 6} (Fastest without one)
      */
+    @Override
     public int getSpeed() {
-        LanGameInformation game = this.getGameInformation();
+        GameInformation game = this.getGameInformation();
 
         return game == null ? GameSpeed.FASTEST : game.getGameSpeed();
     }
@@ -682,7 +550,8 @@ public final class LanClient implements AutoCloseable {
      * @param speed    the game speed, {@code 0}..{@code 6}
      * @throws IOException if the game port cannot be opened
      */
-    public void host(@NotNull String gameName, @NotNull HostedMap map, @NotNull LanGameOptions options, int speed) throws IOException {
+    @Override
+    public void host(@NotNull String gameName, @NotNull HostedMap map, @NotNull RoomGameOptions options, int speed) throws IOException {
         this.host(gameName, map, options, speed, GameProxySocket.GAME_PORT);
     }
 
@@ -696,7 +565,8 @@ public final class LanClient implements AutoCloseable {
      * @param port     the game port
      * @throws IOException if the game port cannot be opened
      */
-    public void host(@NotNull String gameName, @NotNull HostedMap map, @NotNull LanGameOptions options, int speed, int port) throws IOException {
+    @Override
+    public void host(@NotNull String gameName, @NotNull HostedMap map, @NotNull RoomGameOptions options, int speed, int port) throws IOException {
         this.leave();
 
         LanLobby.Setup setup = LanLobby.Setup.create(map.getScenario(), options,
@@ -709,7 +579,7 @@ public final class LanClient implements AutoCloseable {
         for (int index = 0; index < PlayerTable.PLAYABLE_PLAYER_SLOTS; index++) {
             int type = setup.getRecord(index).getType();
 
-            if (type == LanLobby.TYPE_OPEN || type == PlayerTypes.HUMAN) {
+            if (type == LobbyTable.TYPE_OPEN || type == PlayerTypes.HUMAN) {
                 slots++;
             }
         }
@@ -781,11 +651,12 @@ public final class LanClient implements AutoCloseable {
      * @param port     the game port
      * @throws IOException if the game port cannot be opened
      */
-    public void hostSaved(@NotNull String gameName, @NotNull LanSavedGame saved, int port) throws IOException {
+    @Override
+    public void hostSaved(@NotNull String gameName, @NotNull SavedGame saved, int port) throws IOException {
         this.leave();
 
         MeleeGameSetup setup = saved.getSetup();
-        LanGameOptions options = saved.getOptions();
+        RoomGameOptions options = saved.getOptions();
         Path savedMap = setup.getMapPath();
         HostedMap map = savedMap != null && Files.isRegularFile(savedMap) ? HostedMap.read(savedMap, setup.getMap(), setup.getScenarioName()) : null;
         String mapFileName = savedMap == null ? "" : getFileName(savedMap);
@@ -793,7 +664,7 @@ public final class LanClient implements AutoCloseable {
         long mapCrc = map == null ? 0 : map.getCrc();
         String mapMd5 = map == null ? "" : map.getMd5();
         int saveGameId = saved.getInformation().getSaveGameId();
-        LanLobby.Setup lobbySetup = saved.createLobbySetup(this.playerName, mapFileName, (int) mapFileSize, (int) mapCrc);
+        LanLobby.Setup lobbySetup = LanLobby.Setup.createSaved(saved, this.playerName, mapFileName, (int) mapFileSize, (int) mapCrc);
         GameProxySocket opened = this.network.openGameSocket(port);
         ProviderSession created = this.createSession(opened);
 
@@ -849,7 +720,8 @@ public final class LanClient implements AutoCloseable {
      * @param game the listed game
      * @throws IOException if the game port cannot be opened
      */
-    public void join(LanDiscovery.@NotNull Game game) throws IOException {
+    @Override
+    public void join(@NotNull ListedGame game) throws IOException {
         this.join(game, GameProxySocket.GAME_PORT);
     }
 
@@ -860,7 +732,8 @@ public final class LanClient implements AutoCloseable {
      * @param port the local game port
      * @throws IOException if the port cannot be opened
      */
-    public void join(LanDiscovery.@NotNull Game game, int port) throws IOException {
+    @Override
+    public void join(@NotNull ListedGame game, int port) throws IOException {
         this.leave();
 
         GameProxySocket opened = this.network.openGameSocket(port);
@@ -869,7 +742,7 @@ public final class LanClient implements AutoCloseable {
         // The join request goes out once the network reached the host: at once on the local network.
         this.network.connect(game);
 
-        LanDiscovery.Game connected = this.network.getConnectedGame();
+        ListedGame connected = this.network.getConnectedGame();
 
         if (connected != null) {
             created.beginJoin(connected.getAddress(), this.playerName, "", "");
@@ -889,6 +762,7 @@ public final class LanClient implements AutoCloseable {
      * lobby until its game starts, and keeps the hosted game's advertisement following the session's player counts and
      * game statistics.
      */
+    @Override
     public void update() {
         this.pump();
 
@@ -899,7 +773,7 @@ public final class LanClient implements AutoCloseable {
         }
 
         if (this.state == State.JOINING && !this.joinStarted) {
-            LanDiscovery.Game connected = this.network.getConnectedGame();
+            ListedGame connected = this.network.getConnectedGame();
             ProviderSession.JoinState failure = this.network.getConnectionFailure();
 
             if (connected != null) {
@@ -922,13 +796,13 @@ public final class LanClient implements AutoCloseable {
 
             if (joinState == ProviderSession.JoinState.JOINED) {
                 // A saved game requires a local file with the advertised id.
-                LanGameInformation listed = this.getGameInformation();
-                LanSavedGame saved = null;
+                GameInformation listed = this.getGameInformation();
+                SavedGame saved = null;
 
                 if (listed != null && listed.getSaveGameId() != 0) {
                     Path directory = this.saveDirectory;
 
-                    saved = directory == null ? null : LanSavedGame.find(directory, this.saveFormat, (int) listed.getSaveGameId());
+                    saved = directory == null ? null : SavedGame.find(directory, this.saveFormat, (int) listed.getSaveGameId());
 
                     if (saved == null) {
                         LOGGER.warning("LAN JOIN: no saved game of save id 0x" + Long.toHexString(listed.getSaveGameId()) + " in " + directory);
@@ -952,7 +826,7 @@ public final class LanClient implements AutoCloseable {
                 this.lobby.setMapDownloader(ScrNetworkExtensionUtils.createMapDownloader(this, this.lobby));
                 this.lobby.setComputersInHumanSlotsAllowed(ScrNetworkExtensionUtils.allowsComputersInHumanSlots());
 
-                LanGameInformation joined = this.getGameInformation();
+                GameInformation joined = this.getGameInformation();
 
                 this.lobby.setTurnRate(joined == null ? 0 : joined.getNetworkTurnRate());
 
@@ -973,20 +847,20 @@ public final class LanClient implements AutoCloseable {
 
         LanLobby currentLobby = this.lobby;
 
-        if (currentLobby != null && currentLobby.getState() != LanLobby.STATE_GAME) {
+        if (currentLobby != null && currentLobby.getState() != ScrGameRoom.State.GAME) {
             currentLobby.update();
             this.advertise();
 
             // Starting the game withdraws its advertisement and clears the lobby presence.
             LanGameAdvertisement hosted = this.advertisement;
-            LanGameInformation game = hosted == null ? null : hosted.getGameInformation();
+            GameInformation game = hosted == null ? null : hosted.getGameInformation();
 
-            if (currentLobby.getState() == LanLobby.STATE_GAME && game != null) {
+            if (currentLobby.getState() == ScrGameRoom.State.GAME && game != null) {
                 this.network.withdraw(game.getName());
                 this.network.setPresence(LanPresenceInformation.create(this.playerName, null, this.guid).toRecord(PRESENCE_REVISION_WITHDRAWN));
             }
 
-            if (currentLobby.getState() == LanLobby.STATE_GAME) {
+            if (currentLobby.getState() == ScrGameRoom.State.GAME) {
                 this.network.onGameStarted();
             }
         }
@@ -995,6 +869,7 @@ public final class LanClient implements AutoCloseable {
     /**
      * Opens the ready room's turn phase after the lobby's game start ({@link LanLobby#beginBriefing()}).
      */
+    @Override
     public synchronized void beginBriefing() {
         LanLobby current = this.lobby;
 
@@ -1006,6 +881,7 @@ public final class LanClient implements AutoCloseable {
     /**
      * Presses the ready room's Start ({@link LanLobby#readyBriefing()}).
      */
+    @Override
     public synchronized void readyBriefing() {
         LanLobby current = this.lobby;
 
@@ -1019,6 +895,7 @@ public final class LanClient implements AutoCloseable {
      *
      * @return {@code true} if every player is ready and the game starts, {@code false} otherwise
      */
+    @Override
     public synchronized boolean updateBriefing() {
         this.pump();
 
@@ -1057,6 +934,7 @@ public final class LanClient implements AutoCloseable {
      * Keeps the network running on its own thread every {@value #NETWORK_INTERVAL_MILLISECONDS} milliseconds while the game loads and runs.
      * The session is used under this client's lock, which the turn transport ({@link #createTurnTransport()}) also holds.
      */
+    @Override
     public synchronized void startNetworkThread() {
         if (this.networkThread != null) {
             return;
@@ -1167,6 +1045,7 @@ public final class LanClient implements AutoCloseable {
     /**
      * Leaves the lobby or game (subtype {@code 11} to every player) and withdraws the hosted game; the network stays open.
      */
+    @Override
     public void leave() {
         this.stopNetworkThread();
 
@@ -1220,7 +1099,7 @@ public final class LanClient implements AutoCloseable {
     private void dropDeparted(@NotNull ProviderSession current, @NotNull InetSocketAddress address) {
         LanLobby currentLobby = this.lobby;
 
-        if (currentLobby == null || currentLobby.getState() == LanLobby.STATE_GAME) {
+        if (currentLobby == null || currentLobby.getState() == ScrGameRoom.State.GAME) {
             return;
         }
 
@@ -1274,7 +1153,7 @@ public final class LanClient implements AutoCloseable {
         }
 
         LanGameAdvertisement hosted = this.advertisement;
-        LanGameInformation game = hosted == null ? null : hosted.getGameInformation();
+        GameInformation game = hosted == null ? null : hosted.getGameInformation();
 
         if (game != null) {
             this.network.withdraw(game.getName());
@@ -1298,50 +1177,9 @@ public final class LanClient implements AutoCloseable {
 
 
     /**
-     * Closes this resource, relinquishing any underlying resources.
-     * This method is invoked automatically on objects managed by the
-     * {@code try}-with-resources statement.
+     * Closes the client: leaves the room or game, withdraws the hosted game, stops the network thread and closes the network the client owns
+     * ({@link ScrRoomClients#open}).
      *
-     * @apiNote While this interface method is declared to throw {@code
-     *         Exception}, implementers are <em>strongly</em> encouraged to
-     *         declare concrete implementations of the {@code close} method to
-     *         throw more specific exceptions, or to throw no exception at all
-     *         if the close operation cannot fail.
-     *
-     *         <p>
-     *         Cases where the close operation may fail require careful
-     *         attention by implementers. It is strongly advised to relinquish
-     *         the underlying resources and to internally <em>mark</em> the
-     *         resource as closed, prior to throwing the exception. The {@code
-     *         close} method is unlikely to be invoked more than once and so
-     *         this ensures that the resources are released in a timely manner.
-     *         Furthermore it reduces problems that could arise when the resource
-     *         wraps, or is wrapped, by another resource.
-     *
-     *         <p>
-     *         <em>Implementers of this interface are also strongly advised
-     *         to not have the {@code close} method throw {@link
-     *         InterruptedException}.</em>
-     *         <p>
-     *         This exception interacts with a thread's interrupted status,
-     *         and runtime misbehavior is likely to occur if an {@code
-     *         InterruptedException} is {@linkplain Throwable#addSuppressed
-     *         suppressed}.
-     *         <p>
-     *         More generally, if it would cause problems for an
-     *         exception to be suppressed, the {@code AutoCloseable.close}
-     *         method should not throw it.
-     *
-     *         <p>
-     *         Note that unlike the {@link java.io.Closeable#close close}
-     *         method of {@link java.io.Closeable}, this {@code close} method
-     *         is <em>not</em> required to be idempotent.  In other words,
-     *         calling this {@code close} method more than once may have some
-     *         visible side effect, unlike {@code Closeable.close} which is
-     *         required to have no effect if called more than once.
-     *         <p>
-     *         However, implementers of this interface are strongly encouraged
-     *         to make their {@code close} methods idempotent.
      * @implSpec Leaves the game and closes the network; a failed leave is logged.
      */
     @Override

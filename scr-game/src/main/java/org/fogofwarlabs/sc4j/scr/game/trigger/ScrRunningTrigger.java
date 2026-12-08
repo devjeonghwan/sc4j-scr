@@ -11,6 +11,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
+import java.util.Arrays;
 
 /**
  * Retains one player's mutable execution flags and action cursor independently of its definition.
@@ -160,6 +161,15 @@ public final class ScrRunningTrigger implements RunningTrigger {
     private boolean recordBytesWritten;
 
     /**
+     * The hash of the written {@link #recordBytes} ({@link #computeStateHash}), current while {@link #recordHashCurrent} is set.
+     */
+    private int recordHash;
+    /**
+     * Whether {@link #recordHash} holds the hash of {@link #recordBytes}, until the next write or snapshot read.
+     */
+    private boolean recordHashCurrent;
+
+    /**
      * Creates a {@link ScrRunningTrigger} instance whose started bits come from the definition's action flags.
      *
      * @param definition         the record definition
@@ -190,6 +200,9 @@ public final class ScrRunningTrigger implements RunningTrigger {
 
         this.recordBytes        = null;
         this.recordBytesWritten = false;
+
+        this.recordHash        = 0;
+        this.recordHashCurrent = false;
     }
 
     /**
@@ -346,7 +359,8 @@ public final class ScrRunningTrigger implements RunningTrigger {
      * @param recordBytes the 2400 record bytes, matching {@link #definition}
      */
     void setRecordBytes(byte @NotNull [] recordBytes) {
-        this.recordBytes = recordBytes;
+        this.recordBytes       = recordBytes;
+        this.recordHashCurrent = false;
     }
 
     /**
@@ -390,6 +404,8 @@ public final class ScrRunningTrigger implements RunningTrigger {
 
         this.recordBytes        = null;
         this.recordBytesWritten = false;
+
+        this.recordHashCurrent = false;
     }
 
     /**
@@ -548,20 +564,40 @@ public final class ScrRunningTrigger implements RunningTrigger {
 
         this.recordBytes        = restoredBytes;
         this.recordBytesWritten = reader.readBoolean();
+
+        this.recordHashCurrent = false;
     }
 
     /**
-     * Adds the definition and execution state of this execution to a diagnostic hash.
+     * Adds what {@link #writeSnapshot} writes to a diagnostic hash: the definition and execution state of this execution, the player it runs for,
+     * whether it keeps record bytes, whether a write changed them and the written record bytes. Kept record bytes that no write changed are the
+     * bytes the definition was decoded from and add only their presence. The hash of the written record bytes is kept until the next write or
+     * snapshot read.
      *
      * @param hash the preceding hash
      * @return the hash including this execution
      */
     int computeStateHash(int hash) {
+        byte[] bytes = this.recordBytes;
+
         hash = this.definition.computeStateHash(hash);
         hash = HASH_MULTIPLIER * hash + this.executionFlags;
         hash = HASH_MULTIPLIER * hash + this.currentActionIndex;
+        hash = HASH_MULTIPLIER * hash + Long.hashCode(this.startedActions);
+        hash = HASH_MULTIPLIER * hash + this.player;
+        hash = HASH_MULTIPLIER * hash + (bytes == null ? 0 : 1);
+        hash = HASH_MULTIPLIER * hash + (this.recordBytesWritten ? 1 : 0);
 
-        return HASH_MULTIPLIER * hash + Long.hashCode(this.startedActions);
+        if (bytes == null || !this.recordBytesWritten) {
+            return hash;
+        }
+
+        if (!this.recordHashCurrent) {
+            this.recordHash        = Arrays.hashCode(bytes);
+            this.recordHashCurrent = true;
+        }
+
+        return HASH_MULTIPLIER * hash + this.recordHash;
     }
 
     /**
@@ -594,6 +630,7 @@ public final class ScrRunningTrigger implements RunningTrigger {
         }
 
         this.recordBytesWritten = true;
+        this.recordHashCurrent  = false;
 
         return bytes;
     }

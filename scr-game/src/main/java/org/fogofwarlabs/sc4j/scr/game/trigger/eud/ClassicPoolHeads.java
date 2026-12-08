@@ -73,6 +73,11 @@ public final class ClassicPoolHeads {
     private static final int ORDER_LAST_FREE = 0x64B2E4;
 
     /**
+     * The multiplier that combines state values into a hash.
+     */
+    private static final int HASH_MULTIPLIER = 31;
+
+    /**
      * One pool's pair of heads.
      */
     private static final class PoolList {
@@ -147,6 +152,25 @@ public final class ClassicPoolHeads {
 
             this.value         = LittleEndianUtils.replaceByte(this.value, shift, value);
             this.list.modified = true;
+        }
+
+        /**
+         * Adds the region's own state, which {@link #writeSnapshot} writes, to a diagnostic hash.
+         * <p>
+         * Adds the head; the first head of a list also adds whether a write marked the list for commit.
+         *
+         * @param hash the hash so far
+         * @return the hash with the region's own state mixed in
+         */
+        @Override
+        public int computeStateHash(int hash) {
+            hash = HASH_MULTIPLIER * hash + this.value;
+
+            if (this.list.first == this) {
+                hash = HASH_MULTIPLIER * hash + (this.list.modified ? 1 : 0);
+            }
+
+            return hash;
         }
 
         /**

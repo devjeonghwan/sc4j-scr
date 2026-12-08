@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.client.ui.menu;
 
 import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
 import org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogDefinition;
+import org.fogofwarlabs.sc4j.engine.lockstep.ConnectionState;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrDialog;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlKinds;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlType;
@@ -9,7 +10,6 @@ import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogControlUtils;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrGamePlugin;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrNetworkRequester;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
-import org.fogofwarlabs.sc4j.scr.game.session.WaitingLink;
 import org.fogofwarlabs.sc4j.scr.game.session.WaitingPlayer;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalInterfaceState;
 import org.jetbrains.annotations.NotNull;
@@ -181,12 +181,12 @@ final class NetworkWaitDialogTest {
     void describe_players_should_take_the_first_plugin_line_or_the_name() {
         ScrGamePlugin states = new ScrGamePlugin() {
             @Override
-            public @Nullable String findWaitingPlayerText(@NotNull String name, @NotNull WaitingLink link, @NotNull Locale target) {
-                return link == WaitingLink.CONNECTED ? null : name + " (" + link + ")";
+            public @Nullable String findWaitingPlayerText(@NotNull String name, @NotNull ConnectionState connectionState, @NotNull Locale target) {
+                return connectionState == ConnectionState.CONNECTED ? null : name + " (" + connectionState + ")";
             }
         };
-        List<WaitingPlayer> players = List.of(new WaitingPlayer("Player B", WaitingLink.CONNECTING),
-                                              new WaitingPlayer("Player C", WaitingLink.CONNECTED));
+        List<WaitingPlayer> players = List.of(new WaitingPlayer("Player B", ConnectionState.CONNECTING),
+                                              new WaitingPlayer("Player C", ConnectionState.CONNECTED));
 
         Assertions.assertEquals(List.of("Player B", "Player C"), NetworkWaitDialog.describePlayers(players, new ScrGamePlugin[0], Locale.US),
                                 "the native lines are the names");
@@ -199,13 +199,13 @@ final class NetworkWaitDialogTest {
         List<Locale> targets = new ArrayList<>();
         ScrGamePlugin recording = new ScrGamePlugin() {
             @Override
-            public @Nullable String findWaitingPlayerText(@NotNull String name, @NotNull WaitingLink link, @NotNull Locale target) {
+            public @Nullable String findWaitingPlayerText(@NotNull String name, @NotNull ConnectionState connectionState, @NotNull Locale target) {
                 targets.add(target);
 
                 return null;
             }
         };
-        List<WaitingPlayer> players = List.of(new WaitingPlayer("Player B", WaitingLink.NO_CONNECTION));
+        List<WaitingPlayer> players = List.of(new WaitingPlayer("Player B", ConnectionState.DISCONNECTED));
 
         NetworkWaitDialog.describePlayers(players, new ScrGamePlugin[]{recording}, Locale.KOREA);
 

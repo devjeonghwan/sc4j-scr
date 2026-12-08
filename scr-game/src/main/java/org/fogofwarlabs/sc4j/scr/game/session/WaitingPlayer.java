@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.session;
 
+import org.fogofwarlabs.sc4j.engine.lockstep.ConnectionState;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -7,17 +8,17 @@ import org.jetbrains.annotations.NotNull;
  */
 public final class WaitingPlayer {
     private final @NotNull String name;
-    private final @NotNull WaitingLink link;
+    private final @NotNull ConnectionState connectionState;
 
     /**
      * Creates a {@link WaitingPlayer} instance.
      *
-     * @param name the player's name
-     * @param link the state of the connection to the player
+     * @param name            the player's name
+     * @param connectionState the state of the connection to the player
      */
-    public WaitingPlayer(@NotNull String name, @NotNull WaitingLink link) {
-        this.name = name;
-        this.link = link;
+    public WaitingPlayer(@NotNull String name, @NotNull ConnectionState connectionState) {
+        this.name            = name;
+        this.connectionState = connectionState;
     }
 
     /**
@@ -30,7 +31,7 @@ public final class WaitingPlayer {
     /**
      * @return the state of the connection to the player
      */
-    public @NotNull WaitingLink getLink() {
-        return this.link;
+    public @NotNull ConnectionState getConnectionState() {
+        return this.connectionState;
     }
 }

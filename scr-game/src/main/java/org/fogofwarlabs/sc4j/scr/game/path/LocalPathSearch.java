@@ -399,56 +399,69 @@ public final class LocalPathSearch {
     }
 
     /**
-     * Adds the represented retained local search scratch to a diagnostic hash.
+     * Adds the retained search state written by {@link #writeSnapshot} to a diagnostic hash, every value in the same order.
      *
      * @param hash the previous hash
      * @return the updated hash
      */
     public int computeStateHash(int hash) {
-        hash = hash * HASH_MULTIPLIER + (this.movementContextKnown ? 1 : 0);
-        hash = hash * HASH_MULTIPLIER + (this.includeMoving ? 1 : 0);
-        hash = hash * HASH_MULTIPLIER + this.selectedUnitIndex;
-        hash = hash * HASH_MULTIPLIER + this.bandCount;
+        hash = HASH_MULTIPLIER * hash + this.bandCount;
+        hash = hashInts(hash, this.horizontalBoundaries);
+        hash = hashInts(hash, this.bandRecords);
+        hash = hashInts(hash, this.records);
 
-        for (int index = 0; index <= this.bandCount; index++) {
-            hash = hash * HASH_MULTIPLIER + this.horizontalBoundaries[index];
-        }
+        hash = HASH_MULTIPLIER * hash + this.nodeCount;
+        hash = hashInts(hash, this.positions);
+        hash = hashInts(hash, this.regions);
+        hash = hashInts(hash, this.directions);
+        hash = hashInts(hash, this.depths);
+        hash = hashInts(hash, this.parents);
+        hash = hashInts(hash, this.heuristics);
+        hash = hashInts(hash, this.costs);
+        hash = hashInts(hash, this.totals);
+        hash = hashBooleans(hash, this.neighboring);
+        hash = hashBooleans(hash, this.nextRegion);
+        hash = hashBooleans(hash, this.terminal);
+        hash = hashBooleans(hash, this.closed);
 
-        for (int band = 0; band < this.bandCount; band++) {
-            int record = this.bandRecords[band] * RECORD_SIZE;
+        hash = HASH_MULTIPLIER * hash + this.heapCount;
+        hash = hashInts(hash, this.heap);
 
-            hash = hash * HASH_MULTIPLIER + this.records[record];
-
-            for (int interval = 0; interval < this.records[record]; interval++) {
-                hash = hash * HASH_MULTIPLIER + this.records[record + FIRST_INTERVAL + INTERVAL_SIZE * interval];
-                hash = hash * HASH_MULTIPLIER + this.records[record + FIRST_INTERVAL_END + INTERVAL_SIZE * interval];
-            }
-        }
-
-        hash = hash * HASH_MULTIPLIER + this.nodeCount;
-
-        for (int index = 0; index < this.nodeCount; index++) {
-            hash = hash * HASH_MULTIPLIER + this.positions[index];
-            hash = hash * HASH_MULTIPLIER + this.regions[index];
-            hash = hash * HASH_MULTIPLIER + this.directions[index];
-            hash = hash * HASH_MULTIPLIER + this.depths[index];
-            hash = hash * HASH_MULTIPLIER + this.parents[index];
-            hash = hash * HASH_MULTIPLIER + this.heuristics[index];
-            hash = hash * HASH_MULTIPLIER + this.costs[index];
-            hash = hash * HASH_MULTIPLIER + this.totals[index];
-            hash = hash * HASH_MULTIPLIER + (this.neighboring[index] ? 1 : 0);
-            hash = hash * HASH_MULTIPLIER + (this.nextRegion[index] ? 1 : 0);
-            hash = hash * HASH_MULTIPLIER + (this.terminal[index] ? 1 : 0);
-            hash = hash * HASH_MULTIPLIER + (this.closed[index] ? 1 : 0);
-        }
-
-        hash = hash * HASH_MULTIPLIER + this.heapCount;
-
-        for (int index = HEAP_ROOT; index <= this.heapCount; index++) {
-            hash = hash * HASH_MULTIPLIER + this.heap[index];
-        }
+        hash = HASH_MULTIPLIER * hash + (this.movementContextKnown ? 1 : 0);
+        hash = HASH_MULTIPLIER * hash + (this.includeMoving ? 1 : 0);
+        hash = HASH_MULTIPLIER * hash + this.selectedUnitIndex;
 
         return this.obstacleCollector.computeStateHash(hash);
+    }
+
+    /**
+     * Adds every value of an array to a diagnostic hash.
+     *
+     * @param hash   the previous hash
+     * @param values the values
+     * @return the updated hash
+     */
+    static int hashInts(int hash, int @NotNull [] values) {
+        for (int value : values) {
+            hash = HASH_MULTIPLIER * hash + value;
+        }
+
+        return hash;
+    }
+
+    /**
+     * Adds every flag of an array to a diagnostic hash.
+     *
+     * @param hash  the previous hash
+     * @param flags the flags
+     * @return the updated hash
+     */
+    private static int hashBooleans(int hash, boolean @NotNull [] flags) {
+        for (boolean flag : flags) {
+            hash = HASH_MULTIPLIER * hash + (flag ? 1 : 0);
+        }
+
+        return hash;
     }
 
     /**

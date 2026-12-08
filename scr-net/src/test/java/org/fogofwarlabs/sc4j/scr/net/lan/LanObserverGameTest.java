@@ -12,6 +12,8 @@ import org.fogofwarlabs.sc4j.scr.game.session.LiveGame;
 import org.fogofwarlabs.sc4j.scr.game.session.SyncChecksumUtils;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
+import org.fogofwarlabs.sc4j.scr.net.room.RoomGameOptions;
+import org.fogofwarlabs.sc4j.scr.net.room.ScrGameRoom;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -58,7 +60,6 @@ final class LanObserverGameTest {
     private static final int FIRST_OBSERVER_ID = 0x80;
     private static final int EITHER_PREFER_COMPUTER_TYPE = 5;
     private static final int OBSERVER_TYPE = 9;
-    private static final int STATE_GAME = 9;
     private static final int NO_COUNTDOWN = -1;
 
     private static final class Client {
@@ -158,7 +159,7 @@ final class LanObserverGameTest {
                 network.now++;
 
                 if (!observerLeft && observer.game.getCurrentFrame() == OBSERVER_LEAVE_FRAME) {
-                    network.sessions[OBSERVER_CLIENT].leave(LiveGame.LEAVE_REASON);
+                    network.sessions[OBSERVER_CLIENT].leave(LiveGame.LEAVE_REASON.getCode());
                     observerLeft = true;
                 }
 
@@ -190,7 +191,7 @@ final class LanObserverGameTest {
         byte[] mapFile = Files.readAllBytes(mapPath);
         byte[] mapData = MpqArchive.open(mapPath).readFile("staredit\\scenario.chk");
         ChkFile scenario = ChkFile.parseTolerant(mapData);
-        LanGameOptions options = LanGameOptions.MELEE;
+        RoomGameOptions options = RoomGameOptions.MELEE;
         LanLobby.Setup setup = LanLobby.Setup.create(scenario, options,
                                                      "host",
                                                      MAP_NAME,
@@ -203,11 +204,11 @@ final class LanObserverGameTest {
         LanLobby host = network.lobbies[HOST];
 
         Assertions.assertNotNull(host);
-        Assertions.assertTrue(host.setSlotState(COMPUTER_SLOT, LanLobby.SLOT_COMPUTER));
+        Assertions.assertTrue(host.setSlotState(COMPUTER_SLOT, LobbyTable.SLOT_COMPUTER));
 
         network.run(SETTLE_MILLISECONDS);
 
-        Assertions.assertTrue(host.setSlotState(FIRST_OBSERVER_RECORD, LanLobby.SLOT_OPEN));
+        Assertions.assertTrue(host.setSlotState(FIRST_OBSERVER_RECORD, LobbyTable.SLOT_OPEN));
 
         network.run(SETTLE_MILLISECONDS);
 
@@ -236,7 +237,7 @@ final class LanObserverGameTest {
 
             Assertions.assertNotNull(hostLobby);
 
-            if (hostLobby.getState() != STATE_GAME) {
+            if (hostLobby.getState() != ScrGameRoom.State.GAME) {
                 return false;
             }
 
@@ -244,13 +245,13 @@ final class LanObserverGameTest {
 
             Assertions.assertNotNull(activeObserverLobby);
 
-            return activeObserverLobby.getState() == STATE_GAME;
+            return activeObserverLobby.getState() == ScrGameRoom.State.GAME;
         });
 
         LanLobby observerLobby = network.lobbies[OBSERVER_CLIENT];
 
         Assertions.assertNotNull(observerLobby);
-        Assertions.assertEquals(STATE_GAME, observerLobby.getState(), "the observer's lobby reached the game");
+        Assertions.assertEquals(ScrGameRoom.State.GAME, observerLobby.getState(), "the observer's lobby reached the game");
 
         play(network, scenario, mapData, ExternalInput.INSTALLATION.getPath());
     }
@@ -266,7 +267,7 @@ final class LanObserverGameTest {
         byte[] mapFile = Files.readAllBytes(mapPath);
         byte[] mapData = MpqArchive.open(mapPath).readFile("staredit\\scenario.chk");
         ChkFile scenario = ChkFile.parseTolerant(mapData);
-        LanGameOptions options = LanGameOptions.MELEE;
+        RoomGameOptions options = RoomGameOptions.MELEE;
         LanLobby.Setup setup = LanLobby.Setup.create(scenario, options,
                                                      "host",
                                                      MAP_NAME,
@@ -280,7 +281,7 @@ final class LanObserverGameTest {
         LanLobby host = network.lobbies[HOST];
 
         Assertions.assertNotNull(host);
-        Assertions.assertTrue(host.setSlotState(FIRST_OBSERVER_RECORD, LanLobby.SLOT_OPEN));
+        Assertions.assertTrue(host.setSlotState(FIRST_OBSERVER_RECORD, LobbyTable.SLOT_OPEN));
 
         network.run(SETTLE_MILLISECONDS);
         network.join(OBSERVER_CLIENT, mapPath.getParent(), null);
@@ -295,7 +296,7 @@ final class LanObserverGameTest {
         network.run(OBSERVER_MOVE_MILLISECONDS);
 
         Assertions.assertEquals(joinerPlayer, host.getRecord(FIRST_OBSERVER_RECORD).getPlayerId(), "the player moved to the first observer slot");
-        Assertions.assertTrue(host.setSlotState(COMPUTER_SLOT, LanLobby.SLOT_COMPUTER));
+        Assertions.assertTrue(host.setSlotState(COMPUTER_SLOT, LobbyTable.SLOT_COMPUTER));
 
         network.run(SETTLE_MILLISECONDS);
         network.runUntil(MAP_TRANSFER_LIMIT_MILLISECONDS, lan -> {
@@ -313,7 +314,7 @@ final class LanObserverGameTest {
 
             Assertions.assertNotNull(hostLobby);
 
-            if (hostLobby.getState() != STATE_GAME) {
+            if (hostLobby.getState() != ScrGameRoom.State.GAME) {
                 return false;
             }
 
@@ -321,13 +322,13 @@ final class LanObserverGameTest {
 
             Assertions.assertNotNull(activeObserverLobby);
 
-            return activeObserverLobby.getState() == STATE_GAME;
+            return activeObserverLobby.getState() == ScrGameRoom.State.GAME;
         });
 
         LanLobby startedObserverLobby = network.lobbies[OBSERVER_CLIENT];
 
         Assertions.assertNotNull(startedObserverLobby);
-        Assertions.assertEquals(STATE_GAME, startedObserverLobby.getState());
+        Assertions.assertEquals(ScrGameRoom.State.GAME, startedObserverLobby.getState());
 
         play(network, scenario, mapData, ExternalInput.INSTALLATION.getPath());
     }

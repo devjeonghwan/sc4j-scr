@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.scr.net.discovery.LanDiscovery;
 import org.fogofwarlabs.sc4j.scr.net.discovery.LanRecord;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderSession;
 import org.fogofwarlabs.sc4j.scr.net.proxy.GameProxySocket;
+import org.fogofwarlabs.sc4j.scr.net.room.ListedGame;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -30,7 +31,7 @@ public final class LocalNetworkProvider implements NetworkProvider {
 
     private final @NotNull LanDiscovery discovery;
 
-    private LanDiscovery.@Nullable Game connectedGame;
+    private @Nullable ListedGame connectedGame;
 
     private LocalNetworkProvider(@NotNull LanDiscovery discovery) {
         this.discovery = discovery;
@@ -44,7 +45,7 @@ public final class LocalNetworkProvider implements NetworkProvider {
      * @return the games
      */
     @Override
-    public @NotNull List<LanDiscovery.Game> getGames() {
+    public @NotNull List<ListedGame> getGames() {
         return this.discovery.getGames();
     }
 
@@ -52,7 +53,7 @@ public final class LocalNetworkProvider implements NetworkProvider {
      * @return the game whose host {@link #connect} made reachable, with the host's own game attributes, or {@code null} while the connection is pending, has failed or was never started
      */
     @Override
-    public LanDiscovery.@Nullable Game getConnectedGame() {
+    public @Nullable ListedGame getConnectedGame() {
         return this.connectedGame;
     }
 
@@ -135,7 +136,7 @@ public final class LocalNetworkProvider implements NetworkProvider {
      * @implSpec The game is connected at once: its advertised address is the host's game socket.
      */
     @Override
-    public void connect(LanDiscovery.@NotNull Game game) {
+    public void connect(@NotNull ListedGame game) {
         this.connectedGame = game;
     }
 

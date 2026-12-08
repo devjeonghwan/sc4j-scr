@@ -11,6 +11,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
+import java.util.Arrays;
 
 /**
  * The classic player table: twelve player records over the game's player records, byte for byte. A record has the layout
@@ -28,6 +29,11 @@ public final class ClassicPlayerInfoRegion implements ClassicRegion {
      * The size of a player record.
      */
     private static final int RECORD_SIZE = ReplayHeaderBuilder.PLAYER_RECORD_SIZE;
+
+    /**
+     * The multiplier that combines state values into a hash.
+     */
+    private static final int HASH_MULTIPLIER = 31;
 
 
     private final @NotNull Player @NotNull [] players;
@@ -143,6 +149,19 @@ public final class ClassicPlayerInfoRegion implements ClassicRegion {
         }
 
         player.setRecord(player.getCommandPlayerIndex(), id, type, race, team);
+    }
+
+    /**
+     * Adds the region's own state, which {@link #writeSnapshot} writes, to a diagnostic hash.
+     * <p>
+     * Adds the name bytes the region keeps; the other record fields are the players'.
+     *
+     * @param hash the hash so far
+     * @return the hash with the region's own state mixed in
+     */
+    @Override
+    public int computeStateHash(int hash) {
+        return HASH_MULTIPLIER * hash + Arrays.hashCode(this.names);
     }
 
     /**

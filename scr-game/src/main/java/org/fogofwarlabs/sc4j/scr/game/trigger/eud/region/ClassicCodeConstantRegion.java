@@ -14,6 +14,11 @@ import java.io.IOException;
  * executable's constant ({@link NativeCodeConstants}) and which a write replaces for the rest of the game.
  */
 public final class ClassicCodeConstantRegion implements ClassicRegion {
+    /**
+     * The multiplier that combines state values into a hash.
+     */
+    private static final int HASH_MULTIPLIER = 31;
+
     private final int base;
     private final @NotNull NativeCodeConstants constants;
 
@@ -113,6 +118,21 @@ public final class ClassicCodeConstantRegion implements ClassicRegion {
 
         this.storedValue = value;
         this.written     = true;
+    }
+
+    /**
+     * Adds the region's own state, which {@link #writeSnapshot} writes, to a diagnostic hash.
+     * <p>
+     * Adds whether a write replaced the constant and the stored DWORD.
+     *
+     * @param hash the hash so far
+     * @return the hash with the region's own state mixed in
+     */
+    @Override
+    public int computeStateHash(int hash) {
+        hash = HASH_MULTIPLIER * hash + (this.written ? 1 : 0);
+
+        return HASH_MULTIPLIER * hash + this.storedValue;
     }
 
     /**

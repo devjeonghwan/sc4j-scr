@@ -1,6 +1,8 @@
 package org.fogofwarlabs.sc4j.scr.game.visibility;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.content.ScrOrderIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
@@ -15,6 +17,7 @@ import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteImage;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
+import org.fogofwarlabs.sc4j.scr.game.state.ScrSnapshotUtils;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitQueries;
@@ -22,6 +25,8 @@ import org.fogofwarlabs.sc4j.scr.game.unit.UnitStatusFlags;
 import org.fogofwarlabs.sc4j.scr.game.unit.finder.UnitSpatialIndex;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+
+import java.io.IOException;
 
 /**
  * Maintains the cloaked-unit list and per-player detection of cloaked and burrowed units; burrowing itself is {@link UnitBurrowing}.
@@ -211,6 +216,26 @@ public final class UnitCloaking {
      */
     public void setFirstCloakedUnit(@Nullable Unit unit) {
         this.firstCloakedUnit = unit;
+    }
+
+    /**
+     * Writes this part of the simulation state: the head of the cloaked-unit list ({@link ScrSnapshotUtils#writeUnit}). The units hold the links
+     * of the list.
+     *
+     * @param writer the writer of the snapshot
+     */
+    public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+        ScrSnapshotUtils.writeUnit(writer, this.firstCloakedUnit);
+    }
+
+    /**
+     * Reads this part of the simulation state back, replacing the current values.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the snapshot ends early or names a unit slot the game does not have
+     */
+    public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        this.firstCloakedUnit = ScrSnapshotUtils.readUnit(reader, this.game.getUnitSystem().getUnitPool());
     }
 
 

@@ -34,6 +34,11 @@ public final class ClassicStatTextRegion implements ClassicRegion {
      */
     private static final int SPARE = 0x6000;
 
+    /**
+     * The multiplier that combines state values into a hash.
+     */
+    private static final int HASH_MULTIPLIER = 31;
+
 
     /**
      * Creates a {@link ClassicStatTextRegion} instance over a copy of the installed table.
@@ -132,6 +137,21 @@ public final class ClassicStatTextRegion implements ClassicRegion {
         this.modified = false;
 
         world.getGameContext().setStatTextTable(this.bytes);
+    }
+
+    /**
+     * Adds the region's own state, which {@link #writeSnapshot} writes, to a diagnostic hash.
+     * <p>
+     * Adds the buffer ({@link ClassicStorageChanges#computeStateHash}) and whether a write is not yet committed.
+     *
+     * @param hash the hash so far
+     * @return the hash with the region's own state mixed in
+     */
+    @Override
+    public int computeStateHash(int hash) {
+        hash = this.changes.computeStateHash(hash);
+
+        return HASH_MULTIPLIER * hash + (this.modified ? 1 : 0);
     }
 
     /**

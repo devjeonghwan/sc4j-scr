@@ -41,7 +41,8 @@ import java.util.function.IntConsumer;
  * Set, add and subtract use the value modifier, with subtraction clamped at zero.
  * <p>
  * The state snapshot of the address space holds the state of its regions ({@link ClassicRegion#writeSnapshot}); the domain owners write the
- * state the other regions show.
+ * state the other regions show. The state hash of the address space ({@link #computeStateHash}) holds the same state of the regions and the bytes
+ * of the memory sources' regions.
  */
 public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeathsOperations, SnapshotContributor {
     /**
@@ -1443,6 +1444,26 @@ public final class ClassicAddressSpace implements ScrTriggerSystem.ExtendedDeath
                                                          String.format("%08X", region.getBase()),
                                                          String.format("%08X", start));
         }
+    }
+
+    /**
+     * Mixes the state of the address space into a state hash: the region count, then the base, size and own state of every region in address
+     * order ({@link ClassicRegion#computeStateHash}), which the state snapshot holds ({@link #writeSnapshot}), then the bytes of the memory
+     * sources' regions ({@link #computeProvidedStateHash}).
+     *
+     * @param hash the hash so far
+     * @return the hash with the regions mixed in
+     */
+    public int computeStateHash(int hash) {
+        hash = HASH_MULTIPLIER * hash + this.sorted.length;
+
+        for (ClassicRegion region : this.sorted) {
+            hash = HASH_MULTIPLIER * hash + region.getBase();
+            hash = HASH_MULTIPLIER * hash + region.getSize();
+            hash = region.computeStateHash(hash);
+        }
+
+        return this.computeProvidedStateHash(hash);
     }
 
     /**

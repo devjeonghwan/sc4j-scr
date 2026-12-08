@@ -14,7 +14,7 @@ import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrControl;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlKinds;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlType;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogControlUtils;
-import org.fogofwarlabs.sc4j.scr.net.lan.LanClient;
+import org.fogofwarlabs.sc4j.scr.net.room.ScrRoomClient;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -199,7 +199,7 @@ public final class MainMenuScreen extends GlueScreen {
      * @return the text of the state
      */
     private static @NotNull OwnText getBeaconLinkText(@NotNull GlueContext glueContext) {
-        LanClient client = glueContext.getLanClient();
+        ScrRoomClient client = glueContext.getRoomClient();
         BeaconLinkSession session = client == null ? null : client.getNetwork().getBeaconLinkSession();
 
         if (session == null) {

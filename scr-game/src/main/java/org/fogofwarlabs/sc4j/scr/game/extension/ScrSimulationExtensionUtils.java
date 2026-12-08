@@ -22,7 +22,9 @@ public final class ScrSimulationExtensionUtils {
                                                                                                   .toList();
 
     /**
-     * Lets every extension create its simulation plugin of a game ({@link ScrSimulationExtension#createPlugin}).
+     * Lets every extension create its simulation plugin of a game ({@link ScrSimulationExtension#createPlugin}). When an extension fails, the
+     * plugins created before are closed in reverse extension order ({@link ScrSimulationPlugin#close()}), their close failures suppressed in the
+     * extension's failure.
      *
      * @param game the game, when its SC:R system attaches
      * @return the created plugins in extension order, or {@code null} if no extension created one
@@ -30,12 +32,24 @@ public final class ScrSimulationExtensionUtils {
     public static @Nullable ScrSimulationPlugins createPlugins(@NotNull Game game) {
         List<ScrSimulationPlugin> plugins = new ArrayList<>(EXTENSIONS.size());
 
-        for (ScrSimulationExtension extension : EXTENSIONS) {
-            ScrSimulationPlugin plugin = extension.createPlugin(game);
+        try {
+            for (ScrSimulationExtension extension : EXTENSIONS) {
+                ScrSimulationPlugin plugin = extension.createPlugin(game);
 
-            if (plugin != null) {
-                plugins.add(plugin);
+                if (plugin != null) {
+                    plugins.add(plugin);
+                }
             }
+        } catch (RuntimeException | Error failure) {
+            for (int index = plugins.size() - 1; index >= 0; index--) {
+                try {
+                    plugins.get(index).close();
+                } catch (RuntimeException exception) {
+                    failure.addSuppressed(exception);
+                }
+            }
+
+            throw failure;
         }
 
         return plugins.isEmpty() ? null : new ScrSimulationPlugins(game, plugins.toArray(new ScrSimulationPlugin[0]));

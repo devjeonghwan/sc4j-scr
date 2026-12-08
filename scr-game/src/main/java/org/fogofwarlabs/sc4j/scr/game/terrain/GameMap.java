@@ -933,6 +933,48 @@ public final class GameMap implements SightGrid {
     }
 
     /**
+     * Writes whether the tile flags exist and the flag bits the local machine keeps, the bits {@link #writeSnapshot} leaves out.
+     *
+     * @param writer     the writer of the snapshot
+     * @param localFlags the flag bits the local machine keeps
+     */
+    public void writeLocalSnapshot(@NotNull StateSnapshotWriter writer, int localFlags) {
+        int[] flags = this.tileFlags;
+
+        if (writer.writePresence(flags)) {
+            int[] keptFlags = new int[flags.length];
+
+            for (int tileIndex = 0; tileIndex < flags.length; tileIndex++) {
+                keptFlags[tileIndex] = flags[tileIndex] & localFlags;
+            }
+
+            writer.writeInts(keptFlags);
+        }
+    }
+
+    /**
+     * Reads the flag bits that {@link #writeLocalSnapshot} wrote back, replacing the current local flag bits of every tile so the listener hears
+     * every change; the other flag bits stay as they are.
+     *
+     * @param reader     the reader of the snapshot
+     * @param localFlags the flag bits the local machine keeps
+     * @throws IOException if the snapshot ends early, holds tile flags of another size or holds tile flags the map does not have, or the other way round
+     */
+    public void readLocalSnapshot(@NotNull StateSnapshotReader reader, int localFlags) throws IOException {
+        int[] current = this.tileFlags;
+
+        if (reader.readPresence(current, "tile flags")) {
+            int[] keptFlags = new int[current.length];
+
+            reader.readInts(keptFlags);
+
+            for (int tileIndex = 0; tileIndex < keptFlags.length; tileIndex++) {
+                this.writeTerrainFlags(tileIndex, current[tileIndex] & ~localFlags | keptFlags[tileIndex] & localFlags);
+            }
+        }
+    }
+
+    /**
      * Applies the bottom-edge terrain flag rectangles: the last two rows within five columns of the left and right edges and the whole last row lose
      * their walkable, creep and partially walkable flags and become unbuildable.
      *

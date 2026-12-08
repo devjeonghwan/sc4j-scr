@@ -15,6 +15,7 @@ import org.fogofwarlabs.sc4j.scr.net.provider.ProviderPacket;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderSession;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderTestResources;
 import org.fogofwarlabs.sc4j.scr.net.proxy.GameProxySocket;
+import org.fogofwarlabs.sc4j.scr.net.room.ScrGameRoom;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -262,7 +263,7 @@ final class LanGameCaptureTest {
 
                 session.update();
 
-                if (lobby.getState() != LanLobby.STATE_GAME) {
+                if (lobby.getState() != ScrGameRoom.State.GAME) {
                     int nextLobbyTurn = session.getSelf().getChannel(ProviderPacket.TURN).getNextOutgoingSequence();
 
                     if (!raceRequested && nextLobbyTurn == HOST_RACE_TURN) {
@@ -272,7 +273,7 @@ final class LanGameCaptureTest {
                     }
 
                     // Start once at the recorded outgoing-turn boundary.
-                    if (!started && lobby.getState() == LanLobby.STATE_LOBBY && nextLobbyTurn == HOST_START_TURN) {
+                    if (!started && lobby.getState() == ScrGameRoom.State.LOBBY && nextLobbyTurn == HOST_START_TURN) {
                         Assertions.assertTrue(lobby.startGame());
 
                         started = true;

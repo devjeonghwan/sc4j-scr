@@ -1,9 +1,9 @@
 package org.fogofwarlabs.sc4j.scr.net.lan;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.scr.net.discovery.LanGameInformation;
 import org.fogofwarlabs.sc4j.scr.net.discovery.LanRecord;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderSession;
+import org.fogofwarlabs.sc4j.scr.net.room.GameInformation;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -28,7 +28,7 @@ public final class LanGameAdvertisement {
 
     private final int flags;
 
-    private @Nullable LanGameInformation gameInformation;
+    private @Nullable GameInformation gameInformation;
     private long revision;
     /**
      * The advertised record encoded at its revision, {@code null} before the first {@link #update}.
@@ -61,7 +61,7 @@ public final class LanGameAdvertisement {
     /**
      * @return the advertised game, or {@code null} before the first {@link #update}
      */
-    public @Nullable LanGameInformation getGameInformation() {
+    public @Nullable GameInformation getGameInformation() {
         return this.gameInformation;
     }
 
@@ -94,21 +94,21 @@ public final class LanGameAdvertisement {
 
         int playersCurrent = session.getCurrentPlayers();
         int playersMaximum = Integer.compareUnsigned(session.getMaximumPlayers(), playersCurrent) > 0 ? session.getMaximumPlayers() : playersCurrent;
-        LanGameInformation created = new LanGameInformation(session.getGameName(), statistics.getHostName(),
-                                                            statistics.getGameType(), statistics.getSubtype(),
-                                                            statistics.getSpeed(), statistics.getTurnRate(),
-                                                            playersCurrent, playersMaximum, 0,
-                                                            session.getObservers(), session.getMaximumObservers(),
-                                                            statistics.getClosedSlots(),
-                                                            RANK,
-                                                            this.flags, 0,
-                                                            false, statistics.isReplay(),
-                                                            Integer.toUnsignedLong(statistics.getSaveGameId()),
-                                                            statistics.getMapName(), this.mapFileName,
-                                                            this.mapFileSize, this.mapCrc,
-                                                            this.mapMd5,
-                                                            statistics.getTileset(),
-                                                            statistics.getMapWidth(), statistics.getMapHeight());
+        GameInformation created = new GameInformation(session.getGameName(), statistics.getHostName(),
+                                                      statistics.getGameType(), statistics.getSubtype(),
+                                                      statistics.getSpeed(), statistics.getTurnRate(),
+                                                      playersCurrent, playersMaximum, 0,
+                                                      session.getObservers(), session.getMaximumObservers(),
+                                                      statistics.getClosedSlots(),
+                                                      RANK,
+                                                      this.flags, 0,
+                                                      false, statistics.isReplay(),
+                                                      Integer.toUnsignedLong(statistics.getSaveGameId()),
+                                                      statistics.getMapName(), this.mapFileName,
+                                                      this.mapFileSize, this.mapCrc,
+                                                      this.mapMd5,
+                                                      statistics.getTileset(),
+                                                      statistics.getMapWidth(), statistics.getMapHeight());
 
         byte[] encoded = created.toRecord(this.revision).encode();
 
@@ -134,7 +134,7 @@ public final class LanGameAdvertisement {
      * @throws IllegalStateException if nothing was advertised yet
      */
     public @NotNull LanRecord toRecord() {
-        LanGameInformation advertised = this.gameInformation;
+        GameInformation advertised = this.gameInformation;
 
         if (advertised == null) {
             throw Exceptions.newIllegalStateException("No game is advertised.");

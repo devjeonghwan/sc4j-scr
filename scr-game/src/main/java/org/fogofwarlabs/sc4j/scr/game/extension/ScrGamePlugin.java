@@ -1,17 +1,20 @@
 package org.fogofwarlabs.sc4j.scr.game.extension;
 
+import org.fogofwarlabs.sc4j.engine.lockstep.ConnectionState;
+import org.fogofwarlabs.sc4j.engine.lockstep.WaitPolicy;
+import org.fogofwarlabs.sc4j.engine.lockstep.WaitingState;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.Picture;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.LocalSnapshotContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.scr.data.format.dat.SfxdataDat;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrImageAnimation;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrImageSheet;
 import org.fogofwarlabs.sc4j.scr.game.presentation.InterfaceLink;
 import org.fogofwarlabs.sc4j.scr.game.presentation.UnitSounds;
-import org.fogofwarlabs.sc4j.scr.game.session.NativeWaitRule;
+import org.fogofwarlabs.sc4j.scr.game.session.NativeWaitPolicy;
 import org.fogofwarlabs.sc4j.scr.game.session.PauseNotice;
-import org.fogofwarlabs.sc4j.scr.game.session.WaitRule;
-import org.fogofwarlabs.sc4j.scr.game.session.WaitingLink;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteImage;
 import org.fogofwarlabs.sc4j.scr.game.state.GameContext;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicMemoryView;
@@ -25,6 +28,18 @@ import java.util.Locale;
  * The per-game state of a {@link ScrGameExtension}. A plugin reads the game and keeps presentation state of its own; it changes no simulation
  * state, so the state hash, saves, replays and network games are the same with or without it. Its methods run on the thread that runs and draws
  * the game.
+ * <p>
+ * A plugin whose state follows the game, the same on every machine, such as state it keeps from the game's EUD writes, writes and reads it with
+ * the shared part of the game snapshot by also being a {@link SnapshotContributor} ({@link ScrGamePluginSystem}), so a restore, a replay seek and
+ * a rollback leave it the state of the restored frame; the state hash covers none of it. That part holds no state of this machine alone. A plugin
+ * whose state depends on this machine, such as state it keeps from local input or the local view, writes and reads that state in the snapshot's
+ * local section by also being a {@link LocalSnapshotContributor}: a restore on this machine brings it back, a restore of the shared part only
+ * leaves it as it is, and a snapshot that goes to another machine leaves it out.
+ * <p>
+ * A plugin reads exactly what it wrote, into the plugin its extension created for the game the snapshot is restored into, after the rest of the
+ * game: a restore that creates the game's EUD address space has called {@link #onAddressSpaceCreated} before, and the memory holds its restored
+ * bytes. Every other plugin keeps its state over a restore, and a contributor whose state has no snapshot form
+ * ({@link SnapshotContributor#canSnapshot()}) makes the game unable to snapshot.
  * <p>
  * A plugin turns local input into simulation input only through mod commands: it sees the local keyboard, mouse, chat lines and command card
  * buttons ({@link #onKeyInput}, {@link #onMouseInput}, {@link #onChatInput}, {@link #onButtonInput}) and queues mod commands of the local player
@@ -40,8 +55,9 @@ import java.util.Locale;
  */
 public interface ScrGamePlugin {
     /**
-     * Called when the game's EUD address space is created, on the first EUD access of the game's triggers; the plugin may observe writes and
-     * read memory through the view from then on.
+     * Called when the game's EUD address space is created, on the first EUD access of the game's triggers, and again when a restore of the game
+     * drops the address space and a later access or restore creates a new one; the plugin may observe writes and read memory through the view
+     * from then on.
      *
      * @param memory the read-only view of the address space
      */
@@ -363,13 +379,14 @@ public interface ScrGamePlugin {
     }
 
     /**
-     * Finds the rule of the network game's waiting dialog countdown instead of the native rule ({@link NativeWaitRule}). A live network game asks
-     * once, when its session starts; the rule of the first plugin in extension order that returns one decides. The rule changes only the local
+     * Finds the policy of the network game's waiting dialog countdown instead of the transport's own policy (the native policy
+     * {@link NativeWaitPolicy} on a LAN game). A live network game asks once, when its session starts, and sets the policy of the first plugin in
+     * extension order that returns one on its transport's waiting state ({@link WaitingState#setWaitPolicy}). The policy changes only the local
      * countdown, nothing in the turns.
      *
-     * @return the rule, or {@code null} for the native rule
+     * @return the policy, or {@code null} for the transport's own policy
      */
-    default @Nullable WaitRule findWaitRule() {
+    default @Nullable WaitPolicy findWaitPolicy() {
         return null;
     }
 
@@ -377,12 +394,12 @@ public interface ScrGamePlugin {
      * Finds the line the waiting-for-players dialog shows for an awaited player instead of the native line, the player's name. The client asks
      * for every shown line while the dialog is open; the plugins are asked in extension order until one returns a text.
      *
-     * @param name   the player's name
-     * @param link   the state of the connection to the player
-     * @param target the text language of the client
+     * @param name            the player's name
+     * @param connectionState the state of the connection to the player
+     * @param target          the text language of the client
      * @return the line, or {@code null} for the player's name
      */
-    default @Nullable String findWaitingPlayerText(@NotNull String name, @NotNull WaitingLink link, @NotNull Locale target) {
+    default @Nullable String findWaitingPlayerText(@NotNull String name, @NotNull ConnectionState connectionState, @NotNull Locale target) {
         return null;
     }
 

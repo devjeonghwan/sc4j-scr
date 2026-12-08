@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.net.lan;
 
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderPeer;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderSession;
+import org.fogofwarlabs.sc4j.scr.net.room.RoomGameOptions;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -55,7 +56,7 @@ final class LanLatencyTest {
         InMemoryLanScenario network = new InMemoryLanScenario(TWO_CLIENTS);
 
         network.latency = LATENCY;
-        network.host(LanMapTransferTest.createOpenLobbySetup(TWO_CLIENTS, "map.scm", 0, 0), LanGameOptions.MELEE.encode(), null);
+        network.host(LanMapTransferTest.createOpenLobbySetup(TWO_CLIENTS, "map.scm", 0, 0), RoomGameOptions.MELEE.encode(), null);
         network.sessions[JOINER_CLIENT].beginJoin(network.addresses[HOST_CLIENT], "joiner", "", "");
 
         Assertions.assertEquals(0, LanClient.getLatencyBars(network.sessions[HOST_CLIENT], JOINER_PLAYER, TURN_RATE), "no player 1 yet");
@@ -125,7 +126,7 @@ final class LanLatencyTest {
         int[] players = new int[clients];
 
         network.latency = LATENCY;
-        network.host(LanMapTransferTest.createOpenLobbySetup(clients, "map.scm", 0, 0), LanGameOptions.MELEE.encode(), null);
+        network.host(LanMapTransferTest.createOpenLobbySetup(clients, "map.scm", 0, 0), RoomGameOptions.MELEE.encode(), null);
         network.join(JOINER_CLIENT, null, null);
         network.join(SECOND_JOINER_CLIENT, null, null);
 

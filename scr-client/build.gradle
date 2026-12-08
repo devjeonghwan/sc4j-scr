@@ -41,7 +41,7 @@ dependencies {
     nativeLibraries "org.bytedeco:ffmpeg:7.1-1.5.11:$JAVACPP_NATIVES"
 }
 
-// The service files of the tests (src/test/services), outside the test resources folder that other builds use.
+// The service files of the tests and the LAN lobby settings they need (src/test/services), outside the test resources folder that other builds use.
 sourceSets.test.resources.srcDir 'src/test/services'
 
 // Client game boundary: the client's interface code reaches the SC:R simulation only through the session's read-only

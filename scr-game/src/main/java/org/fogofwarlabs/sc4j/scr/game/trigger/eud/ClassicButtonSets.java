@@ -157,6 +157,11 @@ public final class ClassicButtonSets {
     private static final @NotNull Map<Integer, Long> FUNCTION_MAP = new HashMap<>();
 
     /**
+     * The multiplier that combines state values into a hash.
+     */
+    private static final int HASH_MULTIPLIER = 31;
+
+    /**
      * The table region: its 1.16 bytes, a write marks it modified.
      */
     private static final class Table implements ClassicRegion {
@@ -212,6 +217,21 @@ public final class ClassicButtonSets {
 
             this.bytes[offset] = (byte) value;
             this.modified      = true;
+        }
+
+        /**
+         * Adds the region's own state, which {@link #writeSnapshot} writes, to a diagnostic hash.
+         * <p>
+         * Adds the table bytes ({@link ClassicStorageChanges#computeStateHash}) and whether a write marked the table for commit.
+         *
+         * @param hash the hash so far
+         * @return the hash with the region's own state mixed in
+         */
+        @Override
+        public int computeStateHash(int hash) {
+            hash = this.changes.computeStateHash(hash);
+
+            return HASH_MULTIPLIER * hash + (this.modified ? 1 : 0);
         }
 
         /**
@@ -296,6 +316,19 @@ public final class ClassicButtonSets {
 
             this.bytes[offset]                    = (byte) value;
             ClassicButtonSets.this.table.modified = true;
+        }
+
+        /**
+         * Adds the region's own state, which {@link #writeSnapshot} writes, to a diagnostic hash.
+         * <p>
+         * Adds the array bytes ({@link ClassicStorageChanges#computeStateHash}).
+         *
+         * @param hash the hash so far
+         * @return the hash with the region's own state mixed in
+         */
+        @Override
+        public int computeStateHash(int hash) {
+            return this.changes.computeStateHash(hash);
         }
 
         /**

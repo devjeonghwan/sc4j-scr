@@ -23,6 +23,8 @@ import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderPacket;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderSession;
 import org.fogofwarlabs.sc4j.scr.net.proxy.GameProxySocket;
+import org.fogofwarlabs.sc4j.scr.net.room.RoomGameOptions;
+import org.fogofwarlabs.sc4j.scr.net.room.ScrGameRoom;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -99,8 +101,6 @@ final class LanUseMapSettingsGameTest {
     private static final int COMMANDS = 6;
     private static final int HOST_COMMANDS = 4;
     private static final int JOINER_COMMANDS = 2;
-
-    private static final int STATE_GAME = 9;
 
     private static final class Datagram {
         private final @NotNull InetSocketAddress source;
@@ -255,7 +255,7 @@ final class LanUseMapSettingsGameTest {
         byte[] mapData = MpqArchive.open(mapPath).readFile("staredit\\scenario.chk");
         ChkFile scenario = ChkFile.parseTolerant(mapData);
         byte[] gameData = HexFormat.of().parseHex(OPTIONS);
-        LanGameOptions options = LanGameOptions.parse(gameData);
+        RoomGameOptions options = RoomGameOptions.parse(gameData);
         Network network = new Network();
         LanLobby.Setup setup = LanLobby.Setup.create(scenario, options, "host", "zergling.scm", mapFile.length, 0);
 
@@ -285,15 +285,15 @@ final class LanUseMapSettingsGameTest {
         Assertions.assertEquals(JOINER_PLAYER, joiner.getRecord(JOINER_PLAYER).getPlayerId(), "the joiner takes slot 1 of force 1");
         Assertions.assertTrue(host.startGame());
 
-        for (int step = 0; step < COUNTDOWN_LIMIT && (host.getState() != STATE_GAME || joiner.getState() != STATE_GAME); step++) {
+        for (int step = 0; step < COUNTDOWN_LIMIT && (host.getState() != ScrGameRoom.State.GAME || joiner.getState() != ScrGameRoom.State.GAME); step++) {
             network.now++;
             network.deliver();
             host.update();
             joiner.update();
         }
 
-        Assertions.assertEquals(STATE_GAME, host.getState());
-        Assertions.assertEquals(STATE_GAME, joiner.getState());
+        Assertions.assertEquals(ScrGameRoom.State.GAME, host.getState());
+        Assertions.assertEquals(ScrGameRoom.State.GAME, joiner.getState());
 
         // The ready room: both press Start at different times; each room ends after the same turn.
         boolean hostReady = false;

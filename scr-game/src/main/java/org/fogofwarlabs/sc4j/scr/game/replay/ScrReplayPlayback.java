@@ -27,7 +27,8 @@ import java.io.UncheckedIOException;
  * A setup carries the session's start state (the random generators and the creation context), which the game created from it and the replay's
  * startup share, so every game starts from a setup of its own. An SC:R game takes snapshots: a seeking engine replay player seeks back by
  * restoring the nearest snapshot of its timeline, from which it runs the replay's own game loops without the ones the playback ran paused; a
- * forward-only player, which the engine's replay task asks for, keeps no timeline.
+ * forward-only player, which the engine's replay task asks for, keeps no timeline. A game with a simulation plugin that cannot write its state
+ * takes none ({@link org.fogofwarlabs.sc4j.engine.game.Game#canSnapshot()}): a seeking player seeks it back by a restart on a new game.
  */
 public final class ScrReplayPlayback implements GamePlayback {
     /**
@@ -107,34 +108,47 @@ public final class ScrReplayPlayback implements GamePlayback {
      * @implSpec Creates the game from the setup of a fresh replay session, gives it the session's player relations and settings
      *         ({@link ReplayLoaderUtils#finishReplayWorld}) and runs the replay's startup on it ({@link ReplayRuntime#start}), whose phases are
      *         setup ticks of the game's simulation; the start's inputs and end are the started session ({@link ReplayRuntime#createStart}). A
-     *         failed startup phase fails the start.
+     *         failed startup phase fails the start; a failed start closes the simulation plugins of its game ({@link Game#closeSimulationPlugins()}),
+     *         and so does the close of a created start ({@link ReplayStart#close()}).
      */
     @Override
     public @NotNull ReplayStart createStart(@NotNull GameFactory games) throws IOException {
         ReplayInitialization started = this.createInitialization();
         Game world = games.createGame(this.createSessionSetup(started)).getSystem(Game.SYSTEM_KEY);
 
-        ReplayLoaderUtils.finishReplayWorld(world, started, this.replay, this.mapFile);
+        try {
+            ReplayLoaderUtils.finishReplayWorld(world, started, this.replay, this.mapFile);
 
-        ReplayRuntime runtime = ReplayRuntime.createPlayback(this.replay, this.mapFile, this.gameData, started, world,
-                                                             StartScreenUtils.DEFAULT_SCREEN_WIDTH, StartScreenUtils.DEFAULT_SCREEN_HEIGHT,
-                                                             INSTRUCTION_LIMIT);
+            ReplayRuntime runtime = ReplayRuntime.createPlayback(this.replay, this.mapFile, this.gameData, started, world,
+                                                                 StartScreenUtils.DEFAULT_SCREEN_WIDTH, StartScreenUtils.DEFAULT_SCREEN_HEIGHT,
+                                                                 INSTRUCTION_LIMIT);
 
-        runtime.start(0);
+            runtime.start(0);
 
-        Exception failure = runtime.getFailure();
+            Exception failure = runtime.getFailure();
 
-        if (failure != null) {
-            throw Exceptions.newIOException(failure, "The replay does not start at {0}: {1}", runtime.getPhase(), failure.getMessage());
+            if (failure != null) {
+                throw Exceptions.newIOException(failure, "The replay does not start at {0}: {1}", runtime.getPhase(), failure.getMessage());
+            }
+
+            return runtime.createStart();
+        } catch (IOException | RuntimeException | Error exception) {
+            try {
+                world.closeSimulationPlugins();
+            } catch (RuntimeException closeFailure) {
+                exception.addSuppressed(closeFailure);
+            }
+
+            throw exception;
         }
-
-        return runtime.createStart();
     }
 
     /**
      * Creates the player of the replay: the driver that the engine's replay task and replay scene run, over the start of a new game
      * ({@link #createStart}). A seeking player creates another start for every seek back of a game that cannot snapshot; a forward-only player
-     * ({@link ReplayPlayer#FORWARD_ONLY}), which the replay task asks for, runs the simulation directly and records every tick.
+     * ({@link ReplayPlayer#FORWARD_ONLY}), which the replay task asks for, runs the simulation directly and records every tick. The player closes
+     * the start it replaces and, once the caller closes the player ({@link ReplayPlayer#close()}), its last start, which closes the simulation
+     * plugins of their games.
      *
      * @param games            creates the games of the playback from their setups
      * @param snapshotInterval the ticks between two snapshots of the player's timeline, at least {@code 1}, or {@link ReplayPlayer#FORWARD_ONLY}
@@ -145,8 +159,9 @@ public final class ScrReplayPlayback implements GamePlayback {
      *         runs the game loops as held paused ticks ({@link ReplayPlayer.PauseMode#PAUSED_TICKS}), as the session's viewer pauses; its pacer
      *         runs at the replay's frame duration ({@link ReplayInitialization#getFrameTiming()}). An SC:R game takes snapshots, so a seeking
      *         player's seek back restores the nearest snapshot of its timeline and runs only the replay's own game loops from there, without the
-     *         paused ones ({@link ReplayPlayer.SeekBackMode#DROP_HELD_TICKS}), as a restarted replay runs only its recorded frames; a forward-only
-     *         player has no timeline and captures no snapshot.
+     *         paused ones ({@link ReplayPlayer.SeekBackMode#DROP_HELD_TICKS}), as a restarted replay runs only its recorded frames; a game with a
+     *         simulation plugin that cannot write its state seeks back by a restart on a new start, and a forward-only player has no timeline and
+     *         captures no snapshot.
      */
     @Override
     public @NotNull ReplayPlayer createPlayer(@NotNull GameFactory games, int snapshotInterval) throws IOException {

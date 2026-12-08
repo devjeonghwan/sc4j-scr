@@ -15,6 +15,7 @@ import org.fogofwarlabs.sc4j.scr.net.provider.ProviderPeer;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderSession;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderTestResources;
 import org.fogofwarlabs.sc4j.scr.net.proxy.GameProxySocket;
+import org.fogofwarlabs.sc4j.scr.net.room.ScrGameRoom;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -107,8 +108,6 @@ final class LanLobbyTest {
 
     private static final int ZERG_RACE = 0;
     private static final int TERRAN_RACE = 1;
-
-    private static final int STATE_GAME = 9;
 
     private static final int KEEP_ALIVE = 0x05;
     private static final int START_GAME = 0x3C;
@@ -232,7 +231,7 @@ final class LanLobbyTest {
                 }
 
                 // At state 9 the game takes the turn stream over.
-                if (lobby.getState() != STATE_GAME) {
+                if (lobby.getState() != ScrGameRoom.State.GAME) {
                     lobby.update();
                 }
             }
@@ -258,7 +257,7 @@ final class LanLobbyTest {
         Assertions.assertFalse(lobby.isTimedOut());
 
         // The host's start (0x3c) and saved data (0x48) reached the joiner: its countdown ended with the host's seed.
-        Assertions.assertEquals(STATE_GAME, lobby.getState());
+        Assertions.assertEquals(ScrGameRoom.State.GAME, lobby.getState());
         Assertions.assertEquals(SEED, lobby.getSeed());
 
         // The lobby's last turn was 321 and it consumed through 319 (320 and 321 in transit): the game start step
@@ -314,12 +313,12 @@ final class LanLobbyTest {
             }
 
             // Start at the recorded outgoing-turn boundary.
-            if (lobby.getState() == LanLobby.STATE_LOBBY &&
+            if (lobby.getState() == ScrGameRoom.State.LOBBY &&
                 session.getSelf().getChannel(ProviderPacket.TURN).getNextOutgoingSequence() == HOST_START_TURN) {
                 Assertions.assertTrue(lobby.startGame());
             }
 
-            if (lobby.getState() != STATE_GAME) {
+            if (lobby.getState() != ScrGameRoom.State.GAME) {
                 lobby.update();
             }
         }
@@ -349,7 +348,7 @@ final class LanLobbyTest {
         Assertions.assertEquals(findCommandTurn(nativePackets, SAVED_DATA), findCommandTurn(sent, SAVED_DATA));
 
         // The countdown ended within the fixture: the game started with the seed of the saved data.
-        Assertions.assertEquals(STATE_GAME, lobby.getState());
+        Assertions.assertEquals(ScrGameRoom.State.GAME, lobby.getState());
         Assertions.assertEquals(SEED, lobby.getSeed());
 
         // The lobby's last turn was 321 and it consumed through 319 (320 and 321 in transit): the game start step
@@ -381,7 +380,7 @@ final class LanLobbyTest {
 
         // The captured lobby's observer records are closed: the observer limit becomes 0, as the captured statistics carry.
         Assertions.assertEquals(GAME_STATISTICS, session.getGameStatistics());
-        Assertions.assertTrue(lobby.setSlotState(JOINER_SLOT, LanLobby.SLOT_CLOSED));
+        Assertions.assertTrue(lobby.setSlotState(JOINER_SLOT, LobbyTable.SLOT_CLOSED));
 
         for (int time = 0; time < SLOT_CHANGE_MILLISECONDS && lobby.getRecord(JOINER_SLOT).getType() != CLOSED_TYPE; time++) {
             clock.now = CLOCK_BASE + time;
@@ -494,7 +493,7 @@ final class LanLobbyTest {
                 continue;
             }
 
-            if (lobby.getState() != STATE_GAME) {
+            if (lobby.getState() != ScrGameRoom.State.GAME) {
                 if (time == FIRST_RACE_REQUEST || time == SECOND_RACE_REQUEST) {
                     lobby.changeRace(time < BETWEEN_RACE_REQUESTS ? ScrRaceIds.ZERG : ScrRaceIds.TERRAN);
                 }

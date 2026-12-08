@@ -143,6 +143,11 @@ public final class ClassicUnitTableRegion implements ClassicRegion {
     private static final int RALLY_UNIT_SHADOW = 2;
     private static final int PYLON_TYPE = ScrUnitIds.PROTOSS_PYLON;
 
+    /**
+     * The multiplier that combines state values into a hash.
+     */
+    private static final int HASH_MULTIPLIER = 31;
+
 
     static {
         Arrays.fill(NATIVE_BYTE, -1);
@@ -255,6 +260,12 @@ public final class ClassicUnitTableRegion implements ClassicRegion {
 
     private final byte @NotNull [] paddingBytes;
 
+    /**
+     * The hash of the shadows and the padding bytes ({@link #computeStateHash}), kept until the next write or snapshot read.
+     */
+    private int stateHash;
+    private boolean stateHashCurrent;
+
 
     /**
      * Creates a {@link ClassicUnitTableRegion} instance over a world's units.
@@ -290,6 +301,9 @@ public final class ClassicUnitTableRegion implements ClassicRegion {
         this.pointerShadowSet    = new boolean[ENTRY_COUNT * POINTERS.length];
 
         this.paddingBytes = new byte[ENTRY_COUNT * NATIVE_PADDING.length];
+
+        this.stateHash        = 0;
+        this.stateHashCurrent = false;
     }
 
 
@@ -429,6 +443,9 @@ public final class ClassicUnitTableRegion implements ClassicRegion {
             return;
         }
 
+        // Every write of the region's own state reaches this aligned store.
+        this.stateHashCurrent = false;
+
         Unit unit = this.getUnit(offset);
         int field = offset % ENTRY_SIZE;
 
@@ -536,6 +553,31 @@ public final class ClassicUnitTableRegion implements ClassicRegion {
     }
 
     /**
+     * Adds the region's own state, which {@link #writeSnapshot} writes, to a diagnostic hash.
+     * <p>
+     * Adds the flagged sprite, union, kind and pointer shadows ({@link ClassicSnapshotUtils#computeShadowsHash}) and the nonzero padding bytes;
+     * the units are the pool's. Their hash is computed again only after a write or a snapshot read.
+     *
+     * @param hash the hash so far
+     * @return the hash with the region's own state mixed in
+     */
+    @Override
+    public int computeStateHash(int hash) {
+        if (!this.stateHashCurrent) {
+            int state = ClassicSnapshotUtils.computeShadowsHash(0, this.spriteShadowValues, this.spriteShadowSet);
+
+            state = ClassicSnapshotUtils.computeShadowsHash(state, this.unionShadowValues, this.unionShadowSet);
+            state = ClassicSnapshotUtils.computeShadowsHash(state, this.kindShadowValues, this.kindShadowSet);
+            state = ClassicSnapshotUtils.computeShadowsHash(state, this.pointerShadowValues, this.pointerShadowSet);
+
+            this.stateHash        = ClassicSnapshotUtils.computeNonZeroHash(state, this.paddingBytes);
+            this.stateHashCurrent = true;
+        }
+
+        return HASH_MULTIPLIER * hash + this.stateHash;
+    }
+
+    /**
      * Writes this part of the simulation state.
      * <p>
      * Writes the flagged sprite, union, kind and pointer shadows ({@link ClassicSnapshotUtils#writeShadows}) and the nonzero padding bytes; the
@@ -560,6 +602,8 @@ public final class ClassicUnitTableRegion implements ClassicRegion {
      */
     @Override
     public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        this.stateHashCurrent = false;
+
         ClassicSnapshotUtils.readShadows(reader, this.spriteShadowValues, this.spriteShadowSet);
         ClassicSnapshotUtils.readShadows(reader, this.unionShadowValues, this.unionShadowSet);
         ClassicSnapshotUtils.readShadows(reader, this.kindShadowValues, this.kindShadowSet);

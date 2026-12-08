@@ -16,8 +16,9 @@ import org.jetbrains.annotations.Nullable;
  * Uses the common pooled sprite creation and interpreter in an isolated world.
  * Construction immediately executes Init; later animations remain manually requested.
  * Unsupported operations stop inspection at their script offset without consuming them.
+ * Its owner closes it ({@link #close()}) when done with the preview.
  */
-public final class ImageScriptPreview {
+public final class ImageScriptPreview implements AutoCloseable {
     /**
      * The most image script instructions one request executes.
      */
@@ -174,5 +175,18 @@ public final class ImageScriptPreview {
         } catch (RuntimeException exception) {
             this.stopReason = describeFailure(exception);
         }
+    }
+
+
+    /**
+     * Closes this resource, relinquishing any underlying resources.
+     * <p>
+     * Closes the simulation plugins of the isolated world ({@link Game#closeSimulationPlugins()}); a second call does nothing.
+     *
+     * @throws RuntimeException if a plugin's close fails: the first failure, with the later ones suppressed
+     */
+    @Override
+    public void close() {
+        this.game.closeSimulationPlugins();
     }
 }

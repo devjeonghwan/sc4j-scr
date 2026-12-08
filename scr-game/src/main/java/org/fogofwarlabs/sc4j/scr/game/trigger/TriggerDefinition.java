@@ -9,7 +9,7 @@ import org.jetbrains.annotations.Nullable;
  * Holds the immutable file definition of a trigger record, shared by independent player executions.
  * <p>
  * Operand interpretation depends on condition or action type; names describe their common use rather than validating
- * every opcode. Unknown extensions retain their exact file bits; unused action padding is not game state.
+ * every opcode. Unknown extensions and the mask markers of the actions retain their exact file bits, so every byte of a record is decoded.
  * <p>
  * The definition is the engine {@link TriggerRecords} of the record as the trigger walk reads it: the conditions up to the first enabled No
  * Condition and the actions up to the first enabled No Action, where a disabled condition holds and a disabled action finishes without running.
@@ -133,7 +133,7 @@ public final class TriggerDefinition implements TriggerRecords {
 
     /**
      * Retains the action operands. The secondary operand can designate a count or another player depending on action type. Location, duration,
-     * unit type and modifier are also type-dependent; the extension retains its encoded file value.
+     * unit type and modifier are also type-dependent; the extension and the mask marker retain their encoded file values.
      * <p>
      * An action is an engine trigger action that runs on the SC:R trigger context and an SC:R running trigger only ({@link ScrTriggerContext},
      * {@link ScrRunningTrigger}).
@@ -150,7 +150,7 @@ public final class TriggerDefinition implements TriggerRecords {
         private final int modifier;
         private final int flags;
         private final int extension;
-        private final boolean masked;
+        private final int marker;
 
         Action(int location,
                int stringIndex,
@@ -163,7 +163,7 @@ public final class TriggerDefinition implements TriggerRecords {
                int modifier,
                int flags,
                int extension,
-               boolean masked) {
+               int marker) {
             this.location         = location;
             this.stringIndex      = stringIndex;
             this.soundIndex       = soundIndex;
@@ -175,7 +175,7 @@ public final class TriggerDefinition implements TriggerRecords {
             this.modifier         = modifier;
             this.flags            = flags;
             this.extension        = extension;
-            this.masked           = masked;
+            this.marker           = marker;
         }
 
         /**
@@ -256,11 +256,18 @@ public final class TriggerDefinition implements TriggerRecords {
         }
 
         /**
+         * @return the mask marker WORD at the end of the action, whose low byte is the high byte of the extension WORD
+         */
+        public int getMarker() {
+            return this.marker;
+        }
+
+        /**
          * @return {@code true} if the mask marker WORD holds the marker {@code 'S','C'} that makes an extended Set Deaths write masked by the
          *         location DWORD, {@code false} otherwise
          */
         public boolean isMasked() {
-            return this.masked;
+            return this.marker == TriggerRecordCodec.MASK_MARKER;
         }
 
 
@@ -381,7 +388,9 @@ public final class TriggerDefinition implements TriggerRecords {
 
 
     /**
-     * Adds every field of the definition to a diagnostic hash.
+     * Adds every field of the definition to a diagnostic hash, except the started bit of each action's flags ({@link TriggerFlags#ACTION_STARTED}):
+     * the execution of the record holds that bit ({@link ScrRunningTrigger#startedActions}), and a definition decoded from an exported record
+     * carries the execution's bit.
      *
      * @param hash the preceding hash
      * @return the hash including this definition
@@ -409,8 +418,9 @@ public final class TriggerDefinition implements TriggerRecords {
             hash = HASH_MULTIPLIER * hash + action.unitType;
             hash = HASH_MULTIPLIER * hash + action.type;
             hash = HASH_MULTIPLIER * hash + action.modifier;
-            hash = HASH_MULTIPLIER * hash + action.flags;
+            hash = HASH_MULTIPLIER * hash + (action.flags & ~TriggerFlags.ACTION_STARTED);
             hash = HASH_MULTIPLIER * hash + action.extension;
+            hash = HASH_MULTIPLIER * hash + action.marker;
         }
 
         for (byte ownerSelector : this.ownerSelectors) {

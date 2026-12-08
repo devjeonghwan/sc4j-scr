@@ -17,12 +17,23 @@ import java.util.Arrays;
  * storage that a write changed, and storage no longer than a digest, is written whole.
  * <p>
  * The region calls {@link #prepareWrite()} before each write, which keeps a copy of the created bytes before the first write changes them.
+ * <p>
+ * The state hash of the storage ({@link #computeStateHash}) is the hash of its bytes, kept until a write or a snapshot read, so a hash reads the
+ * bytes again only after they may have changed.
  */
 public final class ClassicStorageChanges implements SnapshotContributor {
+    /**
+     * The multiplier that combines state values into a hash.
+     */
+    private static final int HASH_MULTIPLIER = 31;
+
     private final byte @NotNull [] storage;
 
     private byte @Nullable [] initialBytes;
     private byte @Nullable [] initialDigest;
+
+    private int storageHash;
+    private boolean storageHashCurrent;
 
     /**
      * Creates a {@link ClassicStorageChanges} instance for the storage of a region, which holds the bytes it was created with.
@@ -34,15 +45,37 @@ public final class ClassicStorageChanges implements SnapshotContributor {
 
         this.initialBytes  = null;
         this.initialDigest = null;
+
+        this.storageHash        = 0;
+        this.storageHashCurrent = false;
     }
 
     /**
-     * Prepares a write to the storage: keeps a copy of the bytes the storage was created with before the first write changes them.
+     * Prepares a write to the storage: keeps a copy of the bytes the storage was created with before the first write changes them, and drops the
+     * kept hash of the bytes.
      */
     public void prepareWrite() {
         if (this.initialBytes == null) {
             this.initialBytes = this.storage.clone();
         }
+
+        this.storageHashCurrent = false;
+    }
+
+    /**
+     * Adds the storage, which {@link #writeSnapshot} writes, to a diagnostic hash: the hash of its bytes, computed again only after a write or a
+     * snapshot read.
+     *
+     * @param hash the hash so far
+     * @return the hash with the storage mixed in
+     */
+    public int computeStateHash(int hash) {
+        if (!this.storageHashCurrent) {
+            this.storageHash        = Arrays.hashCode(this.storage);
+            this.storageHashCurrent = true;
+        }
+
+        return HASH_MULTIPLIER * hash + this.storageHash;
     }
 
     /**
@@ -95,7 +128,8 @@ public final class ClassicStorageChanges implements SnapshotContributor {
         if (this.initialBytes != null) {
             System.arraycopy(this.initialBytes, 0, this.storage, 0, this.storage.length);
 
-            this.initialBytes = null;
+            this.initialBytes       = null;
+            this.storageHashCurrent = false;
         }
     }
 

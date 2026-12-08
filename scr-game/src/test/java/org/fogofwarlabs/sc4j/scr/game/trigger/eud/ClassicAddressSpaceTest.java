@@ -28,7 +28,7 @@ import java.util.List;
 
 /**
  * Checks which trigger accesses of a game's EUD address space are native access failures, the live unit state that its classic regions serve, and
- * the state snapshot of its regions: their own storage, their shadows and their layout.
+ * the state snapshot of its regions: their own storage, their shadows and their layout, and the state hash that follows them.
  */
 final class ClassicAddressSpaceTest {
     /**
@@ -64,10 +64,18 @@ final class ClassicAddressSpaceTest {
     private static final int LOCAL_PLAYER = 0x512684;
     private static final int ACTIVE_HEAD = 0x628430;
     private static final int STAT_TEXT_WORD = ClassicStatTextRegion.BASE + 0x10;
+    /**
+     * The order target pointer of the first unit entry, which keeps a pointer to no entry start as a shadow.
+     */
+    private static final int ORDER_TARGET = ClassicUnitTableRegion.BASE + 0x5C;
 
     private static final int LOCAL_PLAYER_ID = 1;
+    private static final int OTHER_LOCAL_PLAYER_ID = 2;
     private static final int WRITTEN_VALUE = 0x11223344;
+    private static final int OTHER_WRITTEN_VALUE = 0x55667788;
+    private static final int WRITTEN_BYTE = 0x7F;
     private static final int UNMAPPED_POINTER = 0x1234;
+    private static final int OTHER_UNMAPPED_POINTER = 0x5678;
     private static final byte @NotNull [] STAT_TEXT_FILE = {3, 0, 8, 0, 9, 0, 10, 0, 'A', 0, 'B', 0, 'C', 0};
     private static final byte @NotNull [] OTHER_STAT_TEXT_FILE = {3, 0, 8, 0, 9, 0, 10, 0, 'X', 0, 'Y', 0, 'Z', 0};
 
@@ -223,19 +231,108 @@ final class ClassicAddressSpaceTest {
         Assertions.assertThrows(IOException.class, () -> SystemSnapshotScenario.copySnapshot(source, target));
     }
 
+    @Test
+    void compute_state_hash_should_change_with_every_write_of_the_regions_own_state() {
+        ClassicAddressSpace space = createSnapshotSpace(STAT_TEXT_FILE);
+
+        assertWriteChangesStateHash(space, IMAGE_ENTRY, WRITTEN_VALUE);
+        assertWriteChangesStateHash(space, IMAGE_ENTRY, OTHER_WRITTEN_VALUE);
+        assertWriteChangesStateHash(space, ZERO_STORAGE, WRITTEN_VALUE);
+        assertWriteChangesStateHash(space, STAT_TEXT_WORD, WRITTEN_VALUE);
+        assertWriteChangesStateHash(space, LOCAL_PLAYER, WRITTEN_VALUE);
+        assertWriteChangesStateHash(space, ACTIVE_HEAD, UNMAPPED_POINTER);
+        assertWriteChangesStateHash(space, ORDER_TARGET, UNMAPPED_POINTER);
+        assertWriteChangesStateHash(space, ORDER_TARGET, OTHER_UNMAPPED_POINTER);
+    }
+
+    @Test
+    void compute_state_hash_should_be_equal_after_a_snapshot_read() throws IOException {
+        ClassicAddressSpace source = createSnapshotSpace(STAT_TEXT_FILE);
+        ClassicAddressSpace target = createSnapshotSpace(STAT_TEXT_FILE);
+
+        source.writeDword(IMAGE_ENTRY, WRITTEN_VALUE);
+        source.writeDword(STAT_TEXT_WORD, WRITTEN_VALUE);
+        source.writeDword(LOCAL_PLAYER, WRITTEN_VALUE);
+        source.writeDword(ACTIVE_HEAD, UNMAPPED_POINTER);
+        source.writeDword(ORDER_TARGET, UNMAPPED_POINTER);
+
+        target.writeDword(ZERO_STORAGE, WRITTEN_VALUE);
+        target.writeDword(ORDER_TARGET, OTHER_UNMAPPED_POINTER);
+
+        // The target keeps the hashes of its regions before the read.
+        target.computeStateHash(0);
+
+        SystemSnapshotScenario.copySnapshot(source, target);
+
+        Assertions.assertEquals(source.computeStateHash(0), target.computeStateHash(0));
+    }
+
+    @Test
+    void compute_state_hash_should_be_equal_for_state_written_back_to_its_created_values() {
+        ClassicAddressSpace written = createSnapshotSpace(STAT_TEXT_FILE);
+        ClassicAddressSpace created = createSnapshotSpace(STAT_TEXT_FILE);
+
+        written.writeDword(ZERO_STORAGE, WRITTEN_VALUE);
+        written.writeDword(ORDER_TARGET, UNMAPPED_POINTER);
+        written.computeStateHash(0);
+        written.writeDword(ZERO_STORAGE, 0);
+        written.writeDword(ORDER_TARGET, 0);
+
+        Assertions.assertEquals(created.computeStateHash(0), written.computeStateHash(0));
+    }
+
+    @Test
+    void compute_state_hash_should_leave_out_the_local_player_a_shadow_starts_from() {
+        ClassicAddressSpace first = createSnapshotSpace(STAT_TEXT_FILE, LOCAL_PLAYER_ID);
+        ClassicAddressSpace second = createSnapshotSpace(STAT_TEXT_FILE, OTHER_LOCAL_PLAYER_ID);
+
+        first.findRegion(LOCAL_PLAYER).writeByte(1, WRITTEN_BYTE);
+        second.findRegion(LOCAL_PLAYER).writeByte(1, WRITTEN_BYTE);
+
+        Assertions.assertNotEquals(first.readDword(LOCAL_PLAYER), second.readDword(LOCAL_PLAYER), "The shadows keep the local players.");
+        Assertions.assertEquals(first.computeStateHash(0), second.computeStateHash(0));
+    }
+
     /**
-     * Creates an address space with regions of own storage, shadows and a stat_txt copy over a unit pool of its own.
+     * Writes a DWORD and checks that the state hash of the address space changes.
+     *
+     * @param space   an address space
+     * @param address the classic address of the DWORD
+     * @param value   the written DWORD
+     */
+    private static void assertWriteChangesStateHash(@NotNull ClassicAddressSpace space, int address, int value) {
+        int before = space.computeStateHash(0);
+
+        space.writeDword(address, value);
+
+        Assertions.assertNotEquals(before, space.computeStateHash(0), String.format("The write to 0x%08X changes the state hash.", address));
+    }
+
+    /**
+     * Creates an address space with regions of own storage, shadows and a stat_txt copy over a unit pool of its own, with player
+     * {@link #LOCAL_PLAYER_ID} as the local player.
      *
      * @param statText the table bytes the stat_txt copy is created with
      * @return the created address space
      */
     private static @NotNull ClassicAddressSpace createSnapshotSpace(byte @NotNull [] statText) {
+        return createSnapshotSpace(statText, LOCAL_PLAYER_ID);
+    }
+
+    /**
+     * Creates an address space with regions of own storage, shadows and a stat_txt copy over a unit pool of its own.
+     *
+     * @param statText      the table bytes the stat_txt copy is created with
+     * @param localPlayerId the player the local player regions serve
+     * @return the created address space
+     */
+    private static @NotNull ClassicAddressSpace createSnapshotSpace(byte @NotNull [] statText, int localPlayerId) {
         UnitPool pool = new UnitPool(UnitPool.CLASSIC_UNIT_CAPACITY);
         ClassicAddressSpace space = new ClassicAddressSpace();
 
         space.add(ClassicStorageRegion.createImageTableRegion());
         space.addAll(ClassicStorageRegion.createEmulatorStorageRegions());
-        space.addAll(ClassicShadowedHostRegion.createLocalPlayerRegions(() -> LOCAL_PLAYER_ID));
+        space.addAll(ClassicShadowedHostRegion.createLocalPlayerRegions(() -> localPlayerId));
         space.add(new ClassicUnitTableRegion(pool));
         space.add(ClassicUnitPointerRegion.createUnitListRegion(pool));
         space.add(new ClassicStatTextRegion(statText));

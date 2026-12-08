@@ -7,6 +7,7 @@ import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqArchive;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.LobbyResolution;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
+import org.fogofwarlabs.sc4j.scr.net.room.RoomGameOptions;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -62,11 +63,11 @@ final class LanLobbySetupTest {
         return ChkFile.parseTolerant(MpqArchive.open(mapPath).readFile("staredit\\scenario.chk"));
     }
 
-    private static @NotNull LanLobby.Setup createLobbySetup(@NotNull LanGameOptions options) throws IOException {
+    private static @NotNull LanLobby.Setup createLobbySetup(@NotNull RoomGameOptions options) throws IOException {
         return createLobbySetup(loadBottleneckScenario(), options);
     }
 
-    private static @NotNull LanLobby.Setup createLobbySetup(@NotNull ChkFile scenario, @NotNull LanGameOptions options) {
+    private static @NotNull LanLobby.Setup createLobbySetup(@NotNull ChkFile scenario, @NotNull RoomGameOptions options) {
         return LanLobby.Setup.create(scenario, options,
                                      HOST_NAME,
                                      LanTestResources.CAPTURED_MAP_FILE_NAME,
@@ -76,13 +77,13 @@ final class LanLobbySetupTest {
 
     @Test
     void top_vs_bottom_on_bottleneck_matches_the_captured_lobby() throws IOException {
-        LanLobby.Setup setup = createLobbySetup(LanGameOptions.TOP_VS_BOTTOM_1);
+        LanLobby.Setup setup = createLobbySetup(RoomGameOptions.TOP_VS_BOTTOM_1);
         LanLobby.Setup captured = LanTestResources.createCapturedLobbySetup(HOST_NAME);
 
-        Assertions.assertEquals(HexFormat.of().formatHex(LanLobby.createGameSettings(captured)),
-                                HexFormat.of().formatHex(LanLobby.createGameSettings(setup)));
+        Assertions.assertEquals(HexFormat.of().formatHex(captured.getGameSettings()),
+                                HexFormat.of().formatHex(setup.getGameSettings()));
 
-        for (int index = 0; index < LanLobby.RECORDS; index++) {
+        for (int index = 0; index < LobbyTable.RECORDS; index++) {
             MeleeGameSetup.PlayerRecord expected = captured.getRecord(index);
             MeleeGameSetup.PlayerRecord actual = setup.getRecord(index);
             String where = "record " + index;
@@ -97,7 +98,7 @@ final class LanLobbySetupTest {
 
     @Test
     void melee_opens_every_start_location_without_forces() throws IOException {
-        LanLobby.Setup setup = createLobbySetup(LanGameOptions.MELEE);
+        LanLobby.Setup setup = createLobbySetup(RoomGameOptions.MELEE);
 
         Assertions.assertEquals(0, setup.getRecord(HOST_SLOT).getPlayerId());
         Assertions.assertEquals(HUMAN_TYPE, setup.getRecord(HOST_SLOT).getType());
@@ -110,7 +111,7 @@ final class LanLobbySetupTest {
 
     @Test
     void use_map_settings_keeps_the_map_forces_and_sends_the_force_names() throws IOException {
-        LanLobby.Setup setup = createLobbySetup(LanGameOptions.USE_MAP_SETTINGS);
+        LanLobby.Setup setup = createLobbySetup(RoomGameOptions.USE_MAP_SETTINGS);
 
         Assertions.assertEquals(FIRST_FORCE, setup.getRecord(HOST_SLOT).getTeam());
         Assertions.assertEquals(FIRST_FORCE, setup.getRecord(OPEN_SLOT).getTeam());
@@ -146,7 +147,7 @@ final class LanLobbySetupTest {
                                                       .array());
         InMemoryLanScenario network = new InMemoryLanScenario(1);
 
-        network.host(createLobbySetup(map, LanGameOptions.MELEE), LanGameOptions.MELEE.encode(), null);
+        network.host(createLobbySetup(map, RoomGameOptions.MELEE), RoomGameOptions.MELEE.encode(), null);
 
         LanLobby host = network.lobbies[0];
 

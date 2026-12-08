@@ -143,8 +143,8 @@ import org.fogofwarlabs.sc4j.scr.game.unit.UnitQueries;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitRacesUtils;
 import org.fogofwarlabs.sc4j.scr.net.lan.LanClient;
 import org.fogofwarlabs.sc4j.scr.net.lan.LanLobby;
-import org.fogofwarlabs.sc4j.scr.net.lan.LanSavedGame;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderSession;
+import org.fogofwarlabs.sc4j.scr.net.room.SavedGame;
 import org.fogofwarlabs.sc4j.scr.render.ClassicSceneRenderer;
 import org.fogofwarlabs.sc4j.scr.render.OverlayPass;
 import org.fogofwarlabs.sc4j.scr.render.SceneRenderer;
@@ -684,7 +684,7 @@ public final class Main {
             throw Exceptions.newIOException("The LAN game has no lobby or map.");
         }
 
-        LanSavedGame saved = lanClient.getSavedGame();
+        SavedGame saved = lanClient.getSavedGame();
 
         if (saved != null) {
             ClientSession started = ClientSession.startNetworkSavedGame(gameDirectory, clientContext.getInstallation(),
@@ -4585,11 +4585,11 @@ public final class Main {
     }
 
     /**
-     * Starts the seek of the replay to a frame ({@link ClientSession#requestSeek}). A seek back restores the game from a snapshot and goes on
-     * unpaused, with the loaded palette; the camera stays where it is. A seek back after a game loop that failed in the simulation's tick runner
-     * restores a snapshot before the failed loop, which ends the failure ({@link ClientSession#canSeekBackPastFailure()}). A seek back after any
-     * other failure that stopped the playback (a failed restore or start) restarts the session on the start screen first
-     * ({@link #restartAtStartScreen}), and the seek runs forward from the replay's start.
+     * Starts the seek of the replay to a frame ({@link ClientSession#requestSeek}). A seek back restores the game from a snapshot, or restarts a
+     * replay whose game cannot snapshot and runs forward from its start, and goes on unpaused, with the loaded palette; the camera stays where it
+     * is. A seek back after a game loop that failed in the simulation's tick runner restores a snapshot before the failed loop, which ends the
+     * failure ({@link ClientSession#canSeekBackPastFailure()}). A seek back after any other failure that stopped the playback (a failed restore or
+     * start) restarts the session on the start screen first ({@link #restartAtStartScreen}), and the seek runs forward from the replay's start.
      *
      * @param seekTarget the frame to reach
      * @throws IOException if the restarted replay does not start

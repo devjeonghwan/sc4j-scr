@@ -191,6 +191,11 @@ public final class ClassicDynamicRegionsUtils {
     private static final int FRAME_ENTRY_GROWTH = Long.BYTES - Integer.BYTES;
 
     /**
+     * The multiplier that combines state values into a hash.
+     */
+    private static final int HASH_MULTIPLIER = 31;
+
+    /**
      * A four-byte region over its own DWORD.
      */
     private static final class StorageDword implements ClassicRegion {
@@ -242,6 +247,19 @@ public final class ClassicDynamicRegionsUtils {
             int shift = offset * Byte.SIZE;
 
             this.value = LittleEndianUtils.replaceByte(this.value, shift, value);
+        }
+
+        /**
+         * Adds the region's own state, which {@link #writeSnapshot} writes, to a diagnostic hash.
+         * <p>
+         * Adds the DWORD.
+         *
+         * @param hash the hash so far
+         * @return the hash with the region's own state mixed in
+         */
+        @Override
+        public int computeStateHash(int hash) {
+            return HASH_MULTIPLIER * hash + this.value;
         }
 
         /**

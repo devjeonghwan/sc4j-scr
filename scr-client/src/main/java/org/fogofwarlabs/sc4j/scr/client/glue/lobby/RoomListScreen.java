@@ -26,9 +26,9 @@ import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrControlType;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogControlUtils;
 import org.fogofwarlabs.sc4j.scr.net.beaconlink.BeaconLinkProvider;
 import org.fogofwarlabs.sc4j.scr.net.beaconlink.ScrRoomData;
-import org.fogofwarlabs.sc4j.scr.net.discovery.LanDiscovery;
-import org.fogofwarlabs.sc4j.scr.net.lan.LanClient;
 import org.fogofwarlabs.sc4j.scr.net.proxy.GameProxySocket;
+import org.fogofwarlabs.sc4j.scr.net.room.ListedGame;
+import org.fogofwarlabs.sc4j.scr.net.room.ScrRoomClient;
 import org.fogofwarlabs.sc4j.scr.render.ui.TrueTypeText;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -429,10 +429,10 @@ public final class RoomListScreen extends GlueScreen {
         this.chatLog.setScrollBar(this.requireDialogState().attach(new WebScrollBar(this.bindControl(CHAT_SCROLL).getDefinition())));
         this.showFilter(false);
 
-        LanClient client = glueContext.getLanClient();
+        ScrRoomClient client = glueContext.getRoomClient();
 
         // Back from a lobby or a game: the game's session is left (subtype 11) and its network thread stops.
-        if (client != null && client.getState() != LanClient.State.BROWSING) {
+        if (client != null && client.getState() != ScrRoomClient.State.BROWSING) {
             client.leave();
         }
 
@@ -464,7 +464,7 @@ public final class RoomListScreen extends GlueScreen {
      */
     @Override
     protected void onUpdate(long time) {
-        LanClient client = this.getContext().getLanClient();
+        ScrRoomClient client = this.getContext().getRoomClient();
 
         if (client == null) {
             return;
@@ -487,7 +487,7 @@ public final class RoomListScreen extends GlueScreen {
      * not listed.
      */
     private void refreshRooms() {
-        LanClient client = this.getContext().getLanClient();
+        ScrRoomClient client = this.getContext().getRoomClient();
         ChannelChat current = this.chat;
 
         if (client == null) {
@@ -548,7 +548,7 @@ public final class RoomListScreen extends GlueScreen {
     }
 
     private @Nullable BeaconLinkSession getSession() {
-        LanClient client = this.getContext().getLanClient();
+        ScrRoomClient client = this.getContext().getRoomClient();
 
         return client == null ? null : client.getNetwork().getBeaconLinkSession();
     }
@@ -756,16 +756,16 @@ public final class RoomListScreen extends GlueScreen {
 
     private void join(RoomFilter.@NotNull Entry selected, @NotNull String password) {
         GlueContext glueContext = this.getContext();
-        LanClient client = glueContext.getLanClient();
+        ScrRoomClient client = glueContext.getRoomClient();
 
         if (client == null || this.joining) {
             return;
         }
 
         InetSocketAddress address = BeaconLinkProvider.getAddress(selected.getRoom().getHost());
-        LanDiscovery.Game game = null;
+        ListedGame game = null;
 
-        for (LanDiscovery.Game listedGame : client.getGames()) {
+        for (ListedGame listedGame : client.getGames()) {
             if (listedGame.getAddress().equals(address)) {
                 game = listedGame;
             }
@@ -786,13 +786,13 @@ public final class RoomListScreen extends GlueScreen {
         }
     }
 
-    private void followJoin(@NotNull LanClient client) {
+    private void followJoin(@NotNull ScrRoomClient client) {
         GlueContext glueContext = this.getContext();
 
         // The join stays pending while the screen slides away, so that no second join starts.
         if (GameListScreen.isLobbyReady(client)) {
             this.leave(() -> glueContext.getNavigator().show(GlueNavigator.Destination.GAME_LOBBY));
-        } else if (client.getState() == LanClient.State.FAILED) {
+        } else if (client.getState() == ScrRoomClient.State.FAILED) {
             this.joining = false;
             this.updateJoin();
             boolean wrongPassword = client.getNetwork().getJoinRefusal() == JoinRefusal.WRONG_PASSWORD;
@@ -1000,7 +1000,7 @@ public final class RoomListScreen extends GlueScreen {
         float rowsTop = top + ROWS_TOP;
 
         if (this.listed.isEmpty()) {
-            LanClient client = glueContext.getLanClient();
+            ScrRoomClient client = glueContext.getRoomClient();
             LinkFailure failure = client == null ? null : client.getNetwork().getFailure();
 
             WebPanelStyleUtils.drawCenteredLine(canvas,

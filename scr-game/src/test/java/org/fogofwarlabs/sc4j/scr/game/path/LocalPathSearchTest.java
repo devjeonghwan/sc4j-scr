@@ -13,7 +13,7 @@ import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 
 /**
- * Checks visited rectangle coverage and band record allocation.
+ * Checks visited rectangle coverage, band record allocation and the state hash of the visited tables.
  */
 final class LocalPathSearchTest {
     /**
@@ -154,5 +154,24 @@ final class LocalPathSearchTest {
         Assertions.assertEquals(5, space.readDword(VISITED_RECORDS_ADDRESS + RECORD_THIRD_DWORD_OFFSET));
         Assertions.assertEquals(0, space.readDword(VISITED_RECORDS_ADDRESS + VISITED_RECORD_SIZE), "record 1 copied the empty record");
         Assertions.assertEquals(0, space.readDword(VISITED_RECORDS_ADDRESS + RIGHT_PART_RECORD * VISITED_RECORD_SIZE));
+    }
+
+    /**
+     * An EUD write stores any band count and band record, and the snapshot writes the whole visited tables whatever their counts.
+     */
+    @Test
+    void compute_state_hash_should_cover_the_whole_visited_tables_whatever_their_counts() {
+        LocalPathSearch search = new LocalPathSearch();
+        int[] boundaries = search.getVisitedBoundaries();
+        int hash = search.computeStateHash(0);
+
+        boundaries[boundaries.length - 1]++;
+
+        Assertions.assertNotEquals(hash, search.computeStateHash(0), "A boundary past the band count changes the state hash.");
+
+        search.setVisitedBandCount(Integer.MAX_VALUE);
+        search.getVisitedBandRecords()[0] = Integer.MIN_VALUE;
+
+        Assertions.assertDoesNotThrow(() -> search.computeStateHash(0));
     }
 }

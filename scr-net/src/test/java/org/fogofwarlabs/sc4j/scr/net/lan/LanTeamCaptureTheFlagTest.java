@@ -20,6 +20,7 @@ import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
+import org.fogofwarlabs.sc4j.scr.net.room.RoomGameOptions;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -37,7 +38,7 @@ final class LanTeamCaptureTheFlagTest {
     /**
      * {@code Templates\Team Capture The Flag(1).got}: type {@code 13}, subtype {@code 1}, two teams.
      */
-    private static final @NotNull LanGameOptions TEAM_CAPTURE_THE_FLAG_2 = LanGameOptions.parse(
+    private static final @NotNull RoomGameOptions TEAM_CAPTURE_THE_FLAG_2 = RoomGameOptions.parse(
             HexFormat.of().parseHex("0d00010002000000040101020200000002010000000000320000000000000000")
     );
     private static final int SEED = 0x2468ACE0;
@@ -76,10 +77,10 @@ final class LanTeamCaptureTheFlagTest {
         byte[] mapData = MpqArchive.open(mapPath).readFile("staredit\\scenario.chk");
         ChkFile map = ChkFile.parseTolerant(mapData);
         LanLobby.Setup setup = LanLobby.Setup.create(map, TEAM_CAPTURE_THE_FLAG_2, "host", MAP_NAME, MAP_SIZE, MAP_CHECKSUM);
-        MeleeGameSetup.PlayerRecord[] lobby = new MeleeGameSetup.PlayerRecord[LanLobby.RECORDS];
-        byte[] lobbyData = new byte[LanLobby.LOBBY_DATA_SIZE];
+        MeleeGameSetup.PlayerRecord[] lobby = new MeleeGameSetup.PlayerRecord[LobbyTable.RECORDS];
+        byte[] lobbyData = new byte[LobbyTable.LOBBY_DATA_SIZE];
 
-        for (int index = 0; index < LanLobby.RECORDS; index++) {
+        for (int index = 0; index < LobbyTable.RECORDS; index++) {
             lobby[index] = setup.getRecord(index);
         }
 
@@ -87,12 +88,12 @@ final class LanTeamCaptureTheFlagTest {
         lobby[JOINER_SLOT] = new MeleeGameSetup.PlayerRecord(JOINER_PLAYER, PlayerTypes.HUMAN, ScrRaceIds.PROTOSS, SECOND_TEAM, "joiner");
 
         for (int slot = 0; slot < PlayerTable.PLAYABLE_PLAYER_SLOTS; slot++) {
-            lobbyData[LanLobby.LOBBY_DATA_COLORS + slot] = (byte) LobbyResolution.COLOR_NONE;
+            lobbyData[LobbyTable.LOBBY_DATA_COLORS + slot] = (byte) LobbyResolution.COLOR_NONE;
         }
 
-        LobbyResolution.Table table = LanLobby.createResolutionTable(TEAM_CAPTURE_THE_FLAG_2, LanLobby.createGameSettings(setup), lobby, lobbyData);
+        LobbyResolution.Table table = LobbyTable.createResolutionTable(TEAM_CAPTURE_THE_FLAG_2, setup.getGameSettings(), lobby, lobbyData);
         MeleeGameSetup gameSetup = MeleeGameSetup.createNetwork(mapData, "host",
-                                                                table, LanLobby.createResolutionOptions(TEAM_CAPTURE_THE_FLAG_2),
+                                                                table, LobbyTable.createResolutionOptions(TEAM_CAPTURE_THE_FLAG_2),
                                                                 TEAM_CAPTURE_THE_FLAG_2.createTemplate(),
                                                                 GameSpeed.FASTEST, true);
         LiveGame live = new LiveGame(gameSetup, SEED, HOST_PLAYER);

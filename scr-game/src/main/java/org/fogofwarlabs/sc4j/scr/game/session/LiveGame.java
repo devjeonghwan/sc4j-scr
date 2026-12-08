@@ -98,9 +98,9 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     public static final int TEXT_CHEAT_UNCHANGED = 2;
 
     /**
-     * The departure reason when leaving a running network game.
+     * The departure reason when leaving a running network game, code {@code 3}.
      */
-    public static final int LEAVE_REASON = 3;
+    public static final @NotNull DepartureReason LEAVE_REASON = DepartureReason.of(3);
 
     /**
      * The Sync mismatches logged one by one before the log thins out to one in {@link #MISMATCH_LOG_INTERVAL}.
@@ -333,17 +333,17 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     }
 
     /**
-     * Finds the wait rule of a game's session: the first rule of its plugins in extension order ({@link ScrGamePlugin#findWaitRule()}).
+     * Finds the wait policy of a game's session: the first policy of its plugins in extension order ({@link ScrGamePlugin#findWaitPolicy()}).
      *
      * @param game the game's state
-     * @return the rule, or {@code null} for the transport's native rule
+     * @return the policy, or {@code null} for the transport's own policy
      */
-    private static @Nullable WaitRule findWaitRule(@NotNull Game game) {
+    private static @Nullable WaitPolicy findWaitPolicy(@NotNull Game game) {
         for (ScrGamePlugin plugin : game.getPlugins()) {
-            WaitRule rule = plugin.findWaitRule();
+            WaitPolicy policy = plugin.findWaitPolicy();
 
-            if (rule != null) {
-                return rule;
+            if (policy != null) {
+                return policy;
             }
         }
 
@@ -410,10 +410,6 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      * The turn exchange of a network game over its transport ({@link #attachNetwork}), or {@code null} outside one.
      */
     private @Nullable TurnExchange turnExchange;
-    /**
-     * The waiting side of the attached transport, when it offers one ({@link WaitingTransport}), otherwise {@code null}.
-     */
-    private @Nullable WaitingTransport waitingTransport;
     /**
      * The local participant's departure from the network session ({@link LockstepTransport#getLocalDeparture()}), kept once a receive found
      * it; {@code null} while it takes part.
@@ -583,10 +579,9 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
 
         this.savedGameHandler = null;
 
-        this.transport        = null;
-        this.turnExchange     = null;
-        this.waitingTransport = null;
-        this.localDeparture   = null;
+        this.transport      = null;
+        this.turnExchange   = null;
+        this.localDeparture = null;
 
         this.turnsInTransit     = 0;
         this.baseTurnsInTransit = 0;
@@ -847,23 +842,17 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     }
 
     /**
-     * Returns the waiting-for-players countdown in seconds: the count of the transport's own countdown rule
-     * ({@link WaitingTransport#getWaitCountdown()}), otherwise the time until the first overdue participant is dropped
-     * ({@link WaitingPeers#getCountdownMillis()}) in whole seconds, rounded up.
+     * Returns the waiting-for-players countdown in seconds: the countdown of the transport's waiting state ({@link WaitingState#getCountdownMillis()})
+     * in whole seconds, rounded up.
      *
      * @return the countdown in seconds, or {@link WaitCountdown#CLOSED} if no turns are overdue or the local participant left the network session
      */
     public int getWaitCountdown() {
         LockstepTransport network = this.transport;
-        WaitingPeers waiting = network == null || this.localDeparture != null ? null : network.getWaitingPeers();
-        WaitingTransport waitingSide = this.waitingTransport;
+        WaitingState waiting = network == null || this.localDeparture != null ? null : network.getWaitingState();
 
         if (waiting == null) {
             return WaitCountdown.CLOSED;
-        }
-
-        if (waitingSide != null) {
-            return waitingSide.getWaitCountdown();
         }
 
         long countdownMillis = waiting.getCountdownMillis();
@@ -893,22 +882,22 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      * Lists the players the waiting-for-players dialog shows. The dialog is shown only while the countdown runs
      * ({@link #getWaitCountdown()} is not negative); only then is the list built, and its shuffle reseeds and advances the
      * game's C runtime generator. The list holds the player records ({@link PlayerSlots#isPlayerRecord}) with a player id {@code 0..7} whose
-     * turns the transport awaits ({@link WaitingPeers#getAwaitedPeers()}), at most {@value #WAITING_LIST_LIMIT}, in the order the game seed
+     * turns the transport awaits ({@link WaitingState#getAwaitedPeers()}), at most {@value #WAITING_LIST_LIMIT}, in the order the game seed
      * shuffles them ({@link ShuffleUtils#shuffle}), each with its name and the state of the connection to it
-     * ({@link WaitingTransport#getWaitingLink}; {@link WaitingLink#CONNECTED} for a transport that does not tell).
+     * ({@link WaitingState#getConnectionState}).
      *
      * @param runtimeRandom the game's C runtime generator
      * @return the awaited players, empty while the dialog is not shown
      */
     public @NotNull List<@NotNull WaitingPlayer> getWaitingPlayers(@NotNull RuntimeRandom runtimeRandom) {
-        if (this.getWaitCountdown() < 0) {
+        LockstepTransport network = this.transport;
+        WaitingState waiting = network == null ? null : network.getWaitingState();
+
+        if (waiting == null || this.getWaitCountdown() < 0) {
             return List.of();
         }
 
-        LockstepTransport network = this.transport;
-        WaitingTransport links = this.waitingTransport;
-        WaitingPeers waiting = network == null ? null : network.getWaitingPeers();
-        List<LockstepPeer> awaited = waiting == null ? List.of() : waiting.getAwaitedPeers();
+        List<LockstepPeer> awaited = waiting.getAwaitedPeers();
         List<WaitingPlayer> players = new ArrayList<>();
 
         for (MeleeGameSetup.PlayerRecord record : this.records) {
@@ -916,7 +905,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
             LockstepPeer peer = playerId >= 0 && playerId < PlayerTable.PLAYABLE_PLAYER_SLOTS ? NetworkPeerUtils.getPeer(playerId) : null;
 
             if (players.size() < WAITING_LIST_LIMIT && PlayerSlots.isPlayerRecord(record) && peer != null && awaited.contains(peer)) {
-                players.add(new WaitingPlayer(record.getName(), links == null ? WaitingLink.CONNECTED : links.getWaitingLink(peer)));
+                players.add(new WaitingPlayer(record.getName(), waiting.getConnectionState(peer)));
             }
         }
 
@@ -1081,8 +1070,8 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      * game as the game's pause requester; a single-player game also starts its Sync records from this game. The game takes its pause rule
      * here: the first one of its simulation plugins ({@link ScrSimulationPlugin#findPauseRule()}), otherwise the first one its simulation
      * extensions create ({@link ScrSimulationExtension#createPauseRule}), otherwise the native rule over the game context's pause counts
-     * ({@link NativePauseRule}). A network game's transport that offers its waiting side ({@link WaitingTransport}) takes
-     * the first wait rule of the game's plugins ({@link ScrGamePlugin#findWaitRule()}), if one has one.
+     * ({@link NativePauseRule}). The waiting state of a network game's transport ({@link LockstepTransport#getWaitingState()}) takes
+     * the first wait policy of the game's plugins ({@link ScrGamePlugin#findWaitPolicy()}), if one has one.
      *
      * @param game   the game's state
      * @param timing the game's speed configuration, whose turn-wait budget schedules the turn exchanges
@@ -1135,11 +1124,11 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
 
         this.updatePauseState();
 
-        WaitingTransport waiting = this.waitingTransport;
-        WaitRule waitRule = findWaitRule(game);
+        WaitingState waiting = network == null ? null : network.getWaitingState();
+        WaitPolicy waitPolicy = findWaitPolicy(game);
 
-        if (waiting != null && waitRule != null) {
-            waiting.setWaitRule(waitRule);
+        if (waiting != null && waitPolicy != null) {
+            waiting.setWaitPolicy(waitPolicy);
         }
 
         timing.startSession(network == null ? 0 : 1, turnRate.getTurnsPerSecond(), turnRate.getNetworkTurnsPerSecond());
@@ -1552,9 +1541,8 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      * @param keepAlive      whether turns carry Keep Alive instead of the Sync command ({@link OutgoingTurnBuffer#useKeepAlive()}), so that peers do not drop this player
      */
     public void attachNetwork(@NotNull LockstepTransport transport, int turnsInTransit, boolean keepAlive) {
-        this.transport        = transport;
-        this.turnExchange     = new TurnExchange(transport, this.outgoingTurn::send);
-        this.waitingTransport = transport instanceof WaitingTransport waiting ? waiting : null;
+        this.transport    = transport;
+        this.turnExchange = new TurnExchange(transport, this.outgoingTurn::send);
 
         this.turnsInTransit     = turnsInTransit + this.latency;
         this.baseTurnsInTransit = turnsInTransit;

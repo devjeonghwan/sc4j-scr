@@ -12,6 +12,7 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -135,6 +136,11 @@ public final class ClassicStormArchives {
     private static final int HASH_COUNT_MASK = 0x0FFFFFFF;
 
     /**
+     * The multiplier that combines state values into a hash.
+     */
+    private static final int HASH_MULTIPLIER = 31;
+
+    /**
      * The list head's twelve bytes of storage.
      */
     private final class Head implements ClassicRegion {
@@ -178,6 +184,23 @@ public final class ClassicStormArchives {
             int shift = (offset % Integer.BYTES) * Byte.SIZE;
 
             head[offset / Integer.BYTES] = LittleEndianUtils.replaceByte(head[offset / Integer.BYTES], shift, value);
+        }
+
+        /**
+         * Adds the region's own state, which {@link #writeSnapshot} writes, to a diagnostic hash.
+         * <p>
+         * Adds the three DWORDs of the head.
+         *
+         * @param hash the hash so far
+         * @return the hash with the region's own state mixed in
+         */
+        @Override
+        public int computeStateHash(int hash) {
+            for (int value : ClassicStormArchives.this.head) {
+                hash = HASH_MULTIPLIER * hash + value;
+            }
+
+            return hash;
         }
 
         /**
@@ -275,6 +298,22 @@ public final class ClassicStormArchives {
             }
 
             this.object[offset - LINKS_SIZE] = (byte) value;
+        }
+
+        /**
+         * Adds the region's own state, which {@link #writeSnapshot} writes, to a diagnostic hash.
+         * <p>
+         * Adds the links and the object bytes, which the header slice of the archive ({@link Slice}) also serves.
+         *
+         * @param hash the hash so far
+         * @return the hash with the region's own state mixed in
+         */
+        @Override
+        public int computeStateHash(int hash) {
+            hash = HASH_MULTIPLIER * hash + this.previous;
+            hash = HASH_MULTIPLIER * hash + this.next;
+
+            return HASH_MULTIPLIER * hash + Arrays.hashCode(this.object);
         }
 
         /**

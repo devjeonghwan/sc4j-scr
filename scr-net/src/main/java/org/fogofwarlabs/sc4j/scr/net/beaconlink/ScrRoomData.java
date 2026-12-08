@@ -2,7 +2,7 @@ package org.fogofwarlabs.sc4j.scr.net.beaconlink;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.net.discovery.RoomDescription;
-import org.fogofwarlabs.sc4j.scr.net.discovery.LanGameInformation;
+import org.fogofwarlabs.sc4j.scr.net.room.GameInformation;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -35,7 +35,7 @@ public final class ScrRoomData {
      * @return the created {@link ScrRoomData} instance
      * @throws IllegalArgumentException if an attribute is out of its encoded range
      */
-    public static @NotNull ScrRoomData of(@NotNull LanGameInformation information) {
+    public static @NotNull ScrRoomData of(@NotNull GameInformation information) {
         return new ScrRoomData(information.getGameType(), information.getSubtype(), information.getGameSpeed(),
                                information.getMapWidth(), information.getMapHeight());
     }

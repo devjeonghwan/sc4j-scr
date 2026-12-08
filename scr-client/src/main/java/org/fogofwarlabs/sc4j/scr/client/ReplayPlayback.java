@@ -19,7 +19,8 @@ import java.util.function.LongToIntFunction;
  * Replay playback speed only changes how many deterministic game frames run per client second: the game's frame duration paces the frames, a
  * speed below normal lengthens the pacer's tick duration, a speed above normal is the pacer's speed multiplier, and the unlimited speed runs as
  * many frames as the per-render budget allows. A seek runs the frames from the current state or, back, from the nearest snapshot of the replay
- * player's timeline; the replay player's seek runs them ({@link ClientSession#requestSeek}).
+ * player's timeline, or from the replay's start for a game that cannot snapshot; the replay player's seek runs them
+ * ({@link ClientSession#requestSeek}).
  * <p>
  * A live game keeps the native frame schedule ({@link #runLiveFrames}): owed time is carried across passes up to the lag limit, a pass runs at
  * most {@value #MAXIMUM_LIVE_FRAMES_PER_PASS} frames, and a frame that waits for a missing turn keeps its time.
@@ -356,7 +357,8 @@ public final class ReplayPlayback {
      * @param slowdown                  the tick duration factor of the speed
      */
     private void setTickDuration(@NotNull SimulationPacer current, int frameDurationMilliseconds, int slowdown) {
-        int tickMilliseconds = Math.max(frameDurationMilliseconds, TickRate.MINIMUM_MILLISECONDS) * slowdown;
+        int tickMilliseconds = Math.clamp((long) Math.max(frameDurationMilliseconds, GameSpeed.MINIMUM_TICK_DURATION) * slowdown,
+                                          GameSpeed.MINIMUM_TICK_DURATION, GameSpeed.MAXIMUM_TICK_DURATION);
 
         if (current.getTickRate().getMilliseconds() != tickMilliseconds) {
             current.setTickRate(TickRate.ofMilliseconds(tickMilliseconds));

@@ -1,4 +1,4 @@
-package org.fogofwarlabs.sc4j.scr.net.lan;
+package org.fogofwarlabs.sc4j.scr.net.room;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.log.Logger;
@@ -20,25 +20,24 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * A multiplayer saved game that a LAN lobby loads: the file, its identity ({@link SaveGameInformation}) and the lobby the
- * saved game started from, resolved again with its seed.
+ * A multiplayer saved game that a game room loads: the file, its identity ({@link SaveGameInformation}) and the lobby the saved game started
+ * from, resolved again with its seed.
  * <p>
- * The host creates the lobby from its file (the save ID of the chosen file opens it, the game information, the
- * records and the game structure are pre-loaded and turned into the lobby, {@link LanLobby.Setup#createSaved}); a joiner
- * finds its own file by the advertised save ID ({@link #find}) and brings its identity to the joined-game command.
- * Every machine then starts the game from its own file.
+ * The host creates the room from its file (the save ID of the chosen file opens it, the game information, the records and the game structure
+ * are pre-loaded and turned into the room); a joiner finds its own file by the advertised save ID ({@link #find}) and brings its identity to the
+ * joined-game command. Every machine then starts the game from its own file.
  */
-public final class LanSavedGame {
-    private static final @NotNull Logger LOGGER = Logger.of(LanSavedGame.class);
+public final class SavedGame {
+    private static final @NotNull Logger LOGGER = Logger.of(SavedGame.class);
 
     /**
-     * Creates a {@link LanSavedGame} instance from a multiplayer saved game file.
+     * Creates a {@link SavedGame} instance from a multiplayer saved game file.
      *
      * @param file the saved game file
-     * @return the created {@link LanSavedGame} instance
+     * @return the created {@link SavedGame} instance
      * @throws IOException if the file cannot be parsed as a multiplayer saved game
      */
-    public static @NotNull LanSavedGame read(@NotNull Path file) throws IOException {
+    public static @NotNull SavedGame read(@NotNull Path file) throws IOException {
         SaveGameFile saved = SaveGameFile.parse(Files.readAllBytes(file));
         SaveGameInformation information = SaveGameInformation.read(saved);
         SaveGameSession session = SaveGameSession.read(saved);
@@ -50,7 +49,7 @@ public final class LanSavedGame {
 
         MeleeGameSetup.PlayerRecord[] records = setup.resolve(session.getSeed(), new int[PlayerTable.PLAYABLE_PLAYER_SLOTS]);
 
-        return new LanSavedGame(file, information, setup, records);
+        return new SavedGame(file, information, setup, records);
     }
 
     /**
@@ -62,7 +61,7 @@ public final class LanSavedGame {
      * @param saveGameId the save ID
      * @return the saved game, or {@code null} when no readable file has the save ID
      */
-    public static @Nullable LanSavedGame find(@NotNull Path directory, @NotNull GameFileFormat<?> format, int saveGameId) {
+    public static @Nullable SavedGame find(@NotNull Path directory, @NotNull GameFileFormat<?> format, int saveGameId) {
         for (Path candidate : list(directory, format)) {
             try {
                 SaveGameInformation information = SaveGameInformation.read(Files.readAllBytes(candidate));
@@ -118,8 +117,8 @@ public final class LanSavedGame {
     private final @NotNull MeleeGameSetup setup;
     private final MeleeGameSetup.@NotNull PlayerRecord @NotNull [] records;
 
-    private LanSavedGame(@NotNull Path file, @NotNull SaveGameInformation information,
-                         @NotNull MeleeGameSetup setup, MeleeGameSetup.@NotNull PlayerRecord @NotNull [] records) {
+    private SavedGame(@NotNull Path file, @NotNull SaveGameInformation information,
+                      @NotNull MeleeGameSetup setup, MeleeGameSetup.@NotNull PlayerRecord @NotNull [] records) {
         this.file        = file;
         this.information = information;
 
@@ -151,26 +150,14 @@ public final class LanSavedGame {
     /**
      * @return the saved game's options, the {@code 32} bytes its template holds
      */
-    public @NotNull LanGameOptions getOptions() {
-        return LanGameOptions.parse(this.setup.getTemplate().encode());
+    public @NotNull RoomGameOptions getOptions() {
+        return RoomGameOptions.parse(this.setup.getTemplate().encode());
     }
 
-
     /**
-     * Creates a {@link LanLobby.Setup} instance for the host's saved game lobby.
-     *
-     * @param hostName    the host's name
-     * @param mapFileName the map file name the game information names
-     * @param mapFileSize the map file size, {@code 0} without the file
-     * @param mapChecksum the map checksum, {@code 0} without the file
-     * @return the created {@link LanLobby.Setup} instance
+     * @return the saved game's twelve records at its start, resolved with its seed; a new array
      */
-    public LanLobby.@NotNull Setup createLobbySetup(@NotNull String hostName, @NotNull String mapFileName, int mapFileSize, int mapChecksum) {
-        return LanLobby.Setup.createSaved(this.setup.getMap(), this.getOptions(),
-                                          hostName,
-                                          mapFileName, mapFileSize, mapChecksum,
-                                          this.setup,
-                                          this.records.clone(),
-                                          this.information);
+    public MeleeGameSetup.@NotNull PlayerRecord @NotNull [] getRecords() {
+        return this.records.clone();
     }
 }
