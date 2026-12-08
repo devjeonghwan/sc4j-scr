@@ -2,6 +2,8 @@ package org.fogofwarlabs.sc4j.scr.game.extension;
 
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
+import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.LocalSnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
@@ -16,13 +18,15 @@ import java.io.IOException;
 /**
  * Holds the state of the game plugins of one SC:R game ({@link Game#getPlugins()}) in the game snapshot: in the shared part the state of every
  * plugin that is also a {@link SnapshotContributor}, and in the local section the state of every plugin that is also a
- * {@link LocalSnapshotContributor}, each in extension order ({@link ScrGamePlugin}). The state hash covers none of it.
+ * {@link LocalSnapshotContributor}, each in extension order ({@link ScrGamePlugin}). The state hash covers none of it; it covers the state of
+ * the game's simulation plugins that hash their state ({@link ScrSimulationPlugins#contributeStateHash}), which this system mixes as the last
+ * part of the game's shared state hash, and nothing for a game without them.
  * <p>
  * The SC:R game creates this system with itself, and the engine game registers that instance under {@link #KEY} after the systems of the
  * simulation state ({@link Game#register}), so a plugin reads its state after the rest of the game is restored, the EUD address space of the
  * trigger context included ({@link ScrTriggerContextSystem}).
  */
-public final class ScrGamePluginSystem implements GameSystem, SnapshotContributor, LocalSnapshotContributor {
+public final class ScrGamePluginSystem implements GameSystem, SnapshotContributor, LocalSnapshotContributor, StateHashContributor {
     /**
      * The key of the game plugin system of an SC:R game.
      */
@@ -173,6 +177,22 @@ public final class ScrGamePluginSystem implements GameSystem, SnapshotContributo
             if (reader.readPresence(contributor, "game plugin local state")) {
                 contributor.readLocalSnapshot(reader);
             }
+        }
+    }
+
+
+    /**
+     * Mixes this part of the simulation state into the hash: the state of the game's simulation plugins that hash their state
+     * ({@link ScrSimulationPlugins#contributeStateHash}); nothing for a game without simulation plugins or with none that hashes its state.
+     *
+     * @param hash the hash being computed
+     */
+    @Override
+    public void contributeStateHash(@NotNull StateHash hash) {
+        ScrSimulationPlugins plugins = this.game.getSimulationPlugins();
+
+        if (plugins != null) {
+            plugins.contributeStateHash(hash);
         }
     }
 }
