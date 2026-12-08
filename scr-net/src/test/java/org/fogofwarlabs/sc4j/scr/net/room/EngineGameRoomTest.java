@@ -236,7 +236,7 @@ final class EngineGameRoomTest {
         ScrLobbyMaps maps = new ScrLobbyMaps(new MapFolders(List.of(hostFolder), hostFolder));
         MapReference map = ScrLobbyMaps.createReference(mapFile);
         ScrRoomTable table = ScrRoomTable.create(ScrRoomTestUtils.parseScenario(this.scenario), RoomGameOptions.MELEE, false);
-        ScrRoomRules rules = new ScrRoomRules(table);
+        ScrRoomRules rules = new ScrRoomRules(table, "");
         RoomState room = ScrRoomTestUtils.createRoom(map, table);
         LobbyHost<InetSocketAddress> lobby = new LobbyHost<>(this.open(), () -> this.millis, IDENTITY, ScrLobbyOptions.createSetupCodec(), maps, rules,
                                                              room, HOST_NAME, "");

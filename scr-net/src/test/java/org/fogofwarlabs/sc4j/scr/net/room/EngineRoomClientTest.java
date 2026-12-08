@@ -33,16 +33,19 @@ import java.util.function.BooleanSupplier;
 
 /**
  * Verifies the SC:R room client on the engine lobby over Beacon.Link: with an extension that gives session rules for the network,
- * {@link ScrRoomClients#open} opens an {@link EngineRoomClient}; a guest lists the hosted room, joins it and receives its map; the host's
- * start reaches both network games as the resolved start with the native player ids; the ready room ends once both pressed Start, and
- * releases a player whose connection is lost.
+ * {@link ScrRoomClients#open} opens an {@link EngineRoomClient}; a guest lists the hosted room by its map title, cut to fit the listing, joins
+ * it and receives its map; the host's start reaches both network games as the resolved start with the native player ids; the ready room ends
+ * once both pressed Start, and releases a player whose connection is lost.
  */
 final class EngineRoomClientTest {
     private static final @NotNull String HOST_NAME = "host";
     private static final @NotNull String GUEST_NAME = "guest";
     private static final @NotNull String ROOM_NAME = "engine room";
     private static final @NotNull String MAP_FILE_NAME = "melee.chk";
-    private static final @NotNull String MAP_NAME = "melee";
+    /**
+     * The map title: longer than a Beacon.Link room listing takes, with characters of more than one UTF-8 byte.
+     */
+    private static final @NotNull String MAP_TITLE = "격전의 사막 - The Long Melee Map Title Of The Test";
 
     /**
      * The native player ids of the host and the guest: the players in participant number order.
@@ -127,14 +130,14 @@ final class EngineRoomClientTest {
                                                               ScrRoomTestUtils.MELEE_FORCES);
         Path mapFile = Files.write(folder.resolve(HOST_NAME).resolve(MAP_FILE_NAME), scenario);
 
-        host.host(ROOM_NAME, ScrRoomClient.HostedMap.read(mapFile, ChkFile.parseTolerant(scenario), MAP_NAME), RoomGameOptions.MELEE,
+        host.host(ROOM_NAME, ScrRoomClient.HostedMap.read(mapFile, ChkFile.parseTolerant(scenario), MAP_TITLE), RoomGameOptions.MELEE,
                   GameSpeed.FASTEST);
         driver.runUntil(() -> !guest.getGames().isEmpty(), "the guest lists the room");
 
         ListedGame listed = guest.getGames().getFirst();
 
         Assertions.assertEquals(ROOM_NAME, listed.getInformation().getName());
-        Assertions.assertEquals(MAP_FILE_NAME, listed.getInformation().getMapName());
+        Assertions.assertEquals(ScrRoomRules.limitListedName(MAP_TITLE), listed.getInformation().getMapName());
         Assertions.assertEquals(GameSpeed.FASTEST, listed.getInformation().getGameSpeed());
 
         guest.join(listed);

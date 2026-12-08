@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.net.room;
 
+import org.fogofwarlabs.sc4j.beaconlink.api.HostedRoom;
 import org.fogofwarlabs.sc4j.engine.game.GameOptions;
 import org.fogofwarlabs.sc4j.engine.net.lobby.LobbyMapState;
 import org.fogofwarlabs.sc4j.engine.net.lobby.RoomChange;
@@ -10,16 +11,18 @@ import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaces;
 import org.fogofwarlabs.sc4j.scr.net.beaconlink.ScrRoomData;
 import org.fogofwarlabs.sc4j.scr.net.lan.LobbyTable;
+import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 
 /**
  * Verifies that {@link ScrRoomRules} keep a room equal to the native lobby table that the same placements and requests give: the joined
  * members' slots, the force change of Use Map Settings, the move to another team and to the observers, the race, color and slot state changes
  * of a force with a computer, the host's swap, a computer in a human slot of a Use Map Settings map, and a departed member's slot; the
- * requests the native lobby refuses; the start check, the setup and the description of a room.
+ * requests the native lobby refuses; the start check, the setup and the description of a room, and the listed map name.
  */
 final class ScrRoomRulesTest {
     private static final int HOST = 0;
@@ -36,6 +39,12 @@ final class ScrRoomRulesTest {
 
     private static final int CHOSEN_COLOR = 3;
     private static final int SEED = 7;
+
+    private static final @NotNull String SHORT_TITLE = "Lost Temple";
+    /**
+     * A title of 47 ASCII bytes followed by characters of three UTF-8 bytes: the first of them would end at byte 50.
+     */
+    private static final @NotNull String LONG_TITLE = "A Long Map Title That Fills The Room Listing Of" + "스타";
 
     @Test
     void places_members_as_the_native_lobby() throws IOException {
@@ -253,5 +262,21 @@ final class ScrRoomRulesTest {
         Assertions.assertEquals(ScrLobbyOptions.DEFAULT_SPEED, data.getSpeed());
         Assertions.assertEquals(ScrRoomTestUtils.MAP_SIZE, data.getMapWidth());
         Assertions.assertEquals(ScrRoomTestUtils.MAP_SIZE, data.getMapHeight());
+    }
+
+    @Test
+    void lists_the_map_title_cut_to_fit_a_room_listing() throws IOException {
+        ScrRulesRoom room = ScrRulesRoom.createMeleeRoom(RoomGameOptions.MELEE);
+        ScrRoomTable table = room.getRules().getTable();
+
+        Assertions.assertEquals(SHORT_TITLE, new ScrRoomRules(table, SHORT_TITLE).describeMap(room.getRoom()));
+
+        String listed = new ScrRoomRules(table, LONG_TITLE).describeMap(room.getRoom());
+
+        Assertions.assertEquals(LONG_TITLE.substring(0, LONG_TITLE.length() - 2), listed);
+        Assertions.assertTrue(listed.getBytes(StandardCharsets.UTF_8).length <= HostedRoom.MAXIMUM_NAME_LENGTH);
+
+        // Without a title the room lists its map reference's name.
+        Assertions.assertEquals(room.getRoom().getMap().getName(), new ScrRoomRules(table, "").describeMap(room.getRoom()));
     }
 }

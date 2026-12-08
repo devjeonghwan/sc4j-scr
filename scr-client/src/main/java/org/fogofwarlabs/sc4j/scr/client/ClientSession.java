@@ -3740,8 +3740,7 @@ public final class ClientSession implements AutoCloseable {
 
             SimulationWatchdog frameWatchdog = this.watchdog;
             long stepStart = System.nanoTime();
-
-            this.pacingStatistics.endTurnWait(stepStart);
+            boolean ran = false;
 
             if (frameWatchdog != null) {
                 frameWatchdog.begin(this.state.getCurrentFrame());
@@ -3750,7 +3749,9 @@ public final class ClientSession implements AutoCloseable {
             try {
                 ReplayRuntime current = this.requireRuntime();
 
-                if (current.runTick()) {
+                ran = current.runTick();
+
+                if (ran) {
                     return true;
                 }
 
@@ -3765,7 +3766,11 @@ public final class ClientSession implements AutoCloseable {
                     frameWatchdog.end();
                 }
 
-                this.pacingStatistics.recordFrame(System.nanoTime() - stepStart);
+                // A session game's attempt that ran no tick is no frame: its turn wait goes on.
+                if (ran || network == null) {
+                    this.pacingStatistics.endTurnWait(stepStart);
+                    this.pacingStatistics.recordFrame(System.nanoTime() - stepStart);
+                }
             }
         } catch (RuntimeException exception) {
             this.retainStepFailure(exception);
@@ -4308,6 +4313,13 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
+     * @return the log label of the game messages: {@code SESSION GAME} for a session game, {@code LAN GAME} otherwise
+     */
+    private @NotNull String getChatLogLabel() {
+        return this.sessionNetwork != null ? "SESSION GAME" : "LAN GAME";
+    }
+
+    /**
      * Sends the typed UTF-8 line to the mode's recipients and shows it locally as chat. Ordinary chat is recorded; a whisper is not.
      *
      * @param line the typed line
@@ -4337,7 +4349,7 @@ public final class ClientSession implements AutoCloseable {
             return;
         }
 
-        LOGGER.info("LAN GAME CHAT SENT: kind " + kind + ", mode " + mode + ", " + text.length + " bytes");
+        LOGGER.info(this.getChatLogLabel() + " CHAT SENT: kind " + kind + ", mode " + mode + ", " + text.length + " bytes");
 
         MessageLines lines = this.state.getInterfaceLink().getMessageLines();
 
@@ -4389,6 +4401,7 @@ public final class ClientSession implements AutoCloseable {
 
         List<ScrGameChat.Message> messages = chat.receive();
         MessageLines lines = this.state.getInterfaceLink().getMessageLines();
+        String label = this.getChatLogLabel();
 
         for (Consumer<MessageLines> write : communityWrites) {
             write.accept(lines);
@@ -4402,7 +4415,7 @@ public final class ClientSession implements AutoCloseable {
                               data.length + " bytes from player " + message.getSender();
 
             if (data.length < CHAT_TEXT_OFFSET || (data[0] != CHAT_KIND && data[0] != WHISPER_KIND)) {
-                LOGGER.info("LAN GAME MESSAGE DROPPED (not chat or whisper): " + received);
+                LOGGER.info(label + " MESSAGE DROPPED (not chat or whisper): " + received);
 
                 continue;
             }
@@ -4416,14 +4429,14 @@ public final class ClientSession implements AutoCloseable {
             int slot = game.findSlot(message.getSender());
 
             if (end >= data.length || data[end] != 0 || end == CHAT_TEXT_OFFSET || slot < 0) {
-                LOGGER.info("LAN GAME MESSAGE DROPPED (" + (slot < 0 ? "unknown sender" : "no terminated text") + "): " + received);
+                LOGGER.info(label + " MESSAGE DROPPED (" + (slot < 0 ? "unknown sender" : "no terminated text") + "): " + received);
 
                 continue;
             }
 
             byte[] text = Arrays.copyOfRange(data, CHAT_TEXT_OFFSET, end);
 
-            LOGGER.info("LAN GAME CHAT: " + received + " (slot " + slot + "), text " + text.length + " bytes, shown as " +
+            LOGGER.info(label + " CHAT: " + received + " (slot " + slot + "), text " + text.length + " bytes, shown as " +
                         (data[0] == WHISPER_KIND ? "whisper" : "chat"));
 
             if (data[0] == WHISPER_KIND) {

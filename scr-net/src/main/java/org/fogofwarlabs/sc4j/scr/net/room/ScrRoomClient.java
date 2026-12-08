@@ -233,6 +233,15 @@ public interface ScrRoomClient extends AutoCloseable {
     void setTurnRate(int turnRate);
 
     /**
+     * Tells whether the host chooses the network turn rate of its games ({@link #setTurnRate}), so the create screen offers the choice.
+     *
+     * @return {@code true} if the turn rate is chosen, {@code false} if the games run at a turn rate of their own
+     */
+    default boolean isTurnRateChosen() {
+        return true;
+    }
+
+    /**
      * Returns the latency bars of a room slot's player in this client's game.
      *
      * @param player the player id, or {@code -1} for a slot without a player

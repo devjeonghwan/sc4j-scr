@@ -143,12 +143,16 @@ public final class CreateGameScreen extends FileBrowserScreen {
     private static final int TURN_RATE_VALUE = 126;
     private static final int BROWSER_TITLE = 127;
     private static final int @NotNull [] FORM_CONTROLS = {GAME_NAME, PRIVACY_PUBLIC, PRIVACY_PRIVATE, PASSWORD, MAP_CHOICE, FOLDER_BUTTON,
-                                                          GAME_TYPE, SUBTYPE, SPEED, TURN_RATE,
+                                                          GAME_TYPE, SUBTYPE, SPEED,
                                                           HOTKEYS_ENABLED, HOTKEYS_DISABLED, LIMITS_EXTENDED, LIMITS_ORIGINAL,
                                                           FORM_TITLE, NAME_LABEL, PRIVACY_LABEL, PASSWORD_LABEL, MAP_LABEL, TYPE_LABEL, SUBTYPE_LABEL,
-                                                          SPEED_ROW_LABEL, TURN_RATE_ROW_LABEL, HOTKEYS_LABEL, LIMITS_LABEL,
-                                                          SPEED_MINUS_TEXT, SPEED_PLUS_TEXT, SPEED_VALUE, TURN_RATE_MINUS_TEXT, TURN_RATE_PLUS_TEXT,
-                                                          TURN_RATE_VALUE};
+                                                          SPEED_ROW_LABEL, HOTKEYS_LABEL, LIMITS_LABEL,
+                                                          SPEED_MINUS_TEXT, SPEED_PLUS_TEXT, SPEED_VALUE};
+    /**
+     * The create page's turn rate row, which shows with the create page while the room client offers the turn rate
+     * ({@link ScrRoomClient#isTurnRateChosen()}).
+     */
+    private static final int @NotNull [] TURN_RATE_ROW = {TURN_RATE, TURN_RATE_ROW_LABEL, TURN_RATE_MINUS_TEXT, TURN_RATE_PLUS_TEXT, TURN_RATE_VALUE};
     private static final int @NotNull [] BROWSER_CONTROLS = {LIST, FOLDER, MAP_SEARCH, BROWSER_TITLE};
     /**
      * The create page's rows under the subtype's, which move up into the subtype's row while the type has no subtypes.
@@ -157,6 +161,11 @@ public final class CreateGameScreen extends FileBrowserScreen {
                                                                TURN_RATE, TURN_RATE_ROW_LABEL, TURN_RATE_MINUS_TEXT, TURN_RATE_PLUS_TEXT, TURN_RATE_VALUE,
                                                                HOTKEYS_LABEL, HOTKEYS_ENABLED, HOTKEYS_DISABLED,
                                                                LIMITS_LABEL, LIMITS_EXTENDED, LIMITS_ORIGINAL};
+    /**
+     * The create page's rows under the turn rate's, which move up into the turn rate's row while the turn rate row is hidden.
+     */
+    private static final int @NotNull [] ROWS_UNDER_TURN_RATE = {HOTKEYS_LABEL, HOTKEYS_ENABLED, HOTKEYS_DISABLED,
+                                                                 LIMITS_LABEL, LIMITS_EXTENDED, LIMITS_ORIGINAL};
     /**
      * The local network's turn rate row, ids the dialog does not use: the copies of the speed's row ({@link #LAN_SPEED_ROW}, same order); its
      * slider has the id of the create page's turn rate slider.
@@ -234,6 +243,7 @@ public final class CreateGameScreen extends FileBrowserScreen {
     private static final int SPEED_ROW_HEIGHT = SPEED_TEXT_OFFSET + SPEED_TEXT_HEIGHT;
     private static final int TURN_RATE_TOP = SPEED_TOP + SPEED_ROW_HEIGHT + ROW_GAP;
     private static final int HOTKEYS_TOP = TURN_RATE_TOP + SPEED_ROW_HEIGHT + ROW_GAP;
+    private static final int TURN_RATE_ROW_SHIFT = TURN_RATE_TOP - HOTKEYS_TOP;
     private static final int LIMITS_TOP = HOTKEYS_TOP + RADIO_HEIGHT + ROW_GAP;
     private static final int FIRST_RADIO_LEFT = 142;
     private static final int SECOND_RADIO_LEFT = 226;
@@ -437,6 +447,7 @@ public final class CreateGameScreen extends FileBrowserScreen {
 
     private int startSlots;
     private int gameFlags;
+    private boolean turnRateShown;
 
     private @Nullable ScrControl speedLabel;
     private @Nullable ScrControl turnRateLabel;
@@ -480,8 +491,9 @@ public final class CreateGameScreen extends FileBrowserScreen {
         this.speed    = null;
         this.turnRate = null;
 
-        this.startSlots = 0;
-        this.gameFlags  = 0;
+        this.startSlots    = 0;
+        this.gameFlags     = 0;
+        this.turnRateShown = true;
 
         this.speedLabel    = null;
         this.turnRateLabel = null;
@@ -596,14 +608,16 @@ public final class CreateGameScreen extends FileBrowserScreen {
      * <p>
      * Loads the templates and the remembered creation settings, fills the type, subtype, speed and turn rate controls and opens the map list. Over
      * Beacon.Link also prepares the game name, the map drop-down, the radio buttons, the search field and the chat, and shows the create
-     * page.
+     * page. The turn rate row shows only while the room client offers the turn rate ({@link ScrRoomClient#isTurnRateChosen()}).
      *
      * @param glueContext the shared services
      */
     @Override
     protected void onOpen(@NotNull GlueContext glueContext) {
         boolean beaconLink = glueContext.isBeaconLinkSelected();
+        ScrRoomClient client = glueContext.getRoomClient();
 
+        this.turnRateShown = client == null || client.isTurnRateChosen();
         this.speedLabel    = this.bindControl(SPEED_LABEL);
         this.turnRateLabel = beaconLink ? null : this.bindControl(TURN_RATE_LABEL);
         this.subtypeTitle  = this.bindControl(SUBTYPE_TITLE);
@@ -657,6 +671,10 @@ public final class CreateGameScreen extends FileBrowserScreen {
 
         if (beaconLink) {
             this.openPages(glueContext);
+        } else {
+            for (int control : LAN_TURN_RATE_ROW) {
+                this.bindControl(control).setVisible(this.turnRateShown);
+            }
         }
     }
 
@@ -834,6 +852,10 @@ public final class CreateGameScreen extends FileBrowserScreen {
 
         for (int control : FORM_CONTROLS) {
             this.bindControl(control).setVisible(!shown);
+        }
+
+        for (int control : TURN_RATE_ROW) {
+            this.bindControl(control).setVisible(!shown && this.turnRateShown);
         }
 
         this.bindControl(PASSWORD).setVisible(!shown && this.privateGame);
@@ -1176,8 +1198,16 @@ public final class CreateGameScreen extends FileBrowserScreen {
         if (this.gameName != null) {
             this.bindControl(SUBTYPE_LABEL).setVisible(shown && !this.browserShown);
 
+            int shift = shown ? 0 : SUBTYPE_ROW_SHIFT;
+
             for (int control : ROWS_UNDER_SUBTYPE) {
-                this.bindControl(control).setVerticalShift(shown ? 0 : SUBTYPE_ROW_SHIFT);
+                this.bindControl(control).setVerticalShift(shift);
+            }
+
+            if (!this.turnRateShown) {
+                for (int control : ROWS_UNDER_TURN_RATE) {
+                    this.bindControl(control).setVerticalShift(shift + TURN_RATE_ROW_SHIFT);
+                }
             }
         }
 

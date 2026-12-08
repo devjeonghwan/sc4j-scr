@@ -20,13 +20,13 @@ import org.fogofwarlabs.sc4j.scr.net.provider.ProviderSession;
 import org.fogofwarlabs.sc4j.scr.net.proxy.GameProxySocket;
 import org.fogofwarlabs.sc4j.scr.net.room.GameInformation;
 import org.fogofwarlabs.sc4j.scr.net.room.ListedGame;
+import org.fogofwarlabs.sc4j.scr.net.room.ScrRoomRules;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.ByteBuffer;
-import java.nio.charset.StandardCharsets;
 import java.util.*;
 
 /**
@@ -299,22 +299,6 @@ public final class BeaconLinkProvider implements NetworkProvider {
      */
     public static @NotNull InetSocketAddress getAddress(@NotNull LinkParticipant participant) {
         return StormAddressBook.deriveAddress(participant, 0);
-    }
-
-    /**
-     * Cuts a text to the longest prefix of whole characters whose UTF-8 form fits a room name.
-     *
-     * @param text the text
-     * @return the prefix
-     */
-    private static @NotNull String limitRoomText(@NotNull String text) {
-        String limited = text;
-
-        while (limited.getBytes(StandardCharsets.UTF_8).length > HostedRoom.MAXIMUM_NAME_LENGTH) {
-            limited = limited.substring(0, limited.offsetByCodePoints(limited.length(), -1));
-        }
-
-        return limited;
     }
 
     /**
@@ -655,7 +639,9 @@ public final class BeaconLinkProvider implements NetworkProvider {
         }
 
         int capacity = Math.max(1, information.getPlayersMaximum() - information.getClosedSlots());
-        RoomDescription description = new RoomDescription(limitRoomText(information.getName()), limitRoomText(information.getMapName()),
+        String roomName = ScrRoomRules.limitListedName(information.getName());
+        String mapName = ScrRoomRules.limitListedName(information.getMapName());
+        RoomDescription description = new RoomDescription(roomName, mapName,
                                                           Math.clamp(information.getPlayersCurrent(), 0, capacity), capacity,
                                                           ScrRoomData.of(information).encode());
         HostedRoom room = this.hostedRoom;

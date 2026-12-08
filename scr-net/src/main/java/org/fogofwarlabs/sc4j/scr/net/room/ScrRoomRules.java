@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.net.room;
 
+import org.fogofwarlabs.sc4j.beaconlink.api.HostedRoom;
 import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
@@ -18,6 +19,7 @@ import org.fogofwarlabs.sc4j.scr.net.lan.LobbyTable;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
@@ -46,10 +48,30 @@ import java.util.Set;
  * gives it ({@link #releaseSlot}).
  * <p>
  * A room is ready to start when every member has the map and holds a slot. The setup names the members and computers of the player slots
- * {@code 0..7}, and the room's description is the encoded {@link ScrRoomData}.
+ * {@code 0..7}, the room's description is the encoded {@link ScrRoomData}, and the room lists its map by the map title the native lobby shows,
+ * cut to fit a room listing ({@link #limitListedName}).
  */
 public final class ScrRoomRules implements RoomRules {
+    /**
+     * Cuts a text to the longest prefix of whole characters whose UTF-8 form fits a name of a room listing: at most
+     * {@value HostedRoom#MAXIMUM_NAME_LENGTH} bytes, the least listing limit.
+     *
+     * @param text the text
+     * @return the prefix
+     */
+    public static @NotNull String limitListedName(@NotNull String text) {
+        String limited = text;
+
+        while (limited.getBytes(StandardCharsets.UTF_8).length > HostedRoom.MAXIMUM_NAME_LENGTH) {
+            limited = limited.substring(0, limited.offsetByCodePoints(limited.length(), -1));
+        }
+
+        return limited;
+    }
+
+
     private final @NotNull ScrRoomTable table;
+    private final @NotNull String mapTitle;
 
     private final @NotNull List<@NotNull RoomChange> followUps;
     private final @NotNull Set<@NotNull RoomChange> granted;
@@ -57,10 +79,12 @@ public final class ScrRoomRules implements RoomRules {
     /**
      * Creates a {@link ScrRoomRules} instance.
      *
-     * @param table the lobby table of the room's map and game options
+     * @param table    the lobby table of the room's map and game options
+     * @param mapTitle the title of the room's map, the scenario name the native lobby shows, or an empty text for none
      */
-    public ScrRoomRules(@NotNull ScrRoomTable table) {
-        this.table = table;
+    public ScrRoomRules(@NotNull ScrRoomTable table, @NotNull String mapTitle) {
+        this.table    = table;
+        this.mapTitle = mapTitle;
 
         this.followUps = new ArrayList<>();
         this.granted   = Collections.newSetFromMap(new IdentityHashMap<>());
@@ -71,6 +95,13 @@ public final class ScrRoomRules implements RoomRules {
      */
     public @NotNull ScrRoomTable getTable() {
         return this.table;
+    }
+
+    /**
+     * @return the title of the room's map, or an empty text for none
+     */
+    public @NotNull String getMapTitle() {
+        return this.mapTitle;
     }
 
 
@@ -171,6 +202,18 @@ public final class ScrRoomRules implements RoomRules {
 
         return new ScrRoomData(gameOptions.getTypeId(), gameOptions.getSubTypeId(), options.getSpeed(),
                                this.table.getMapWidth(), this.table.getMapHeight()).encode();
+    }
+
+    /**
+     * Names the room's map in its description: the map title, else the name of the map reference, cut to fit a room listing
+     * ({@link #limitListedName}), so a long title never makes the listing refuse the room.
+     *
+     * @param room the room
+     * @return the listed map name
+     */
+    @Override
+    public @NotNull String describeMap(@NotNull RoomState room) {
+        return limitListedName(this.mapTitle.isEmpty() ? room.getMap().getName() : this.mapTitle);
     }
 
 

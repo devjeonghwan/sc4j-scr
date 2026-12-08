@@ -37,13 +37,16 @@ import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.session.LiveGame;
 import org.fogofwarlabs.sc4j.scr.game.session.NativePeerIds;
+import org.fogofwarlabs.sc4j.scr.game.session.SyncChecksumUtils;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
+import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.state.GameEnd;
 import org.fogofwarlabs.sc4j.scr.game.test.RunningGameScenario;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.fogofwarlabs.sc4j.scr.net.discovery.LanRecord;
+import org.fogofwarlabs.sc4j.scr.net.lan.LanReferenceGame;
 import org.fogofwarlabs.sc4j.scr.net.lan.NetworkProvider;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderSession;
 import org.fogofwarlabs.sc4j.scr.net.proxy.GameProxySocket;
@@ -77,7 +80,10 @@ import java.util.function.BooleanSupplier;
  * rules: {@link EngineRoomClient}s over an in-memory network with latency, jitter and loss, each machine's game a headless {@link ClientSession}
  * on the room's network game ({@link ClientSession#startSession}). Every machine runs the same commands at the same frames with the same shared
  * state hashes and no desync; a chat line reaches the other machines; a machine that leaves ends its game and answers the others until they
- * took its departure, which they record as Leave Game; each machine's network game logs its statistics once a second.
+ * took its departure, which they record as Leave Game; each machine's network game logs its statistics once a second. The native LAN game
+ * ({@link LanReferenceGame}) of the same setups, seed and commands, each submitted to run at the frame the session game ran it, records the same
+ * commands with the same shared state hashes of every frame, and the session game's replay plays back at its game speed with the same Sync
+ * hashes of every frame.
  */
 @RequiresInstallation
 final class ScrSessionGameTest {
@@ -122,6 +128,12 @@ final class ScrSessionGameTest {
 
     private static final @NotNull String CHAT_TEXT = "session chat";
     private static final int LEAVE_REASON_BYTE = 3;
+    /**
+     * The frames between a native LAN client's submission of a command and the frame that runs it: the turns it keeps in transit, a turn step
+     * every frame.
+     */
+    private static final int LAN_COMMAND_DELAY = 3;
+    private static final @NotNull String REPLAY_FILE_NAME = "session.rep";
     private static final @NotNull String STATISTICS_LINE = "NETWORK GAME: ";
     private static final long MILLIS_PER_SECOND = 1000L;
 
@@ -368,8 +380,10 @@ final class ScrSessionGameTest {
 
         private @Nullable ClientSession session;
         private @Nullable NativePeerIds peerIds;
+        private @Nullable ScrRoomResolution resolution;
 
         private final @NotNull Map<@NotNull Long, @NotNull Long> sharedHashes;
+        private final @NotNull Map<@NotNull Long, @NotNull Long> syncHashes;
         private final @NotNull Set<@NotNull Long> commandedFrames;
         private final @NotNull List<@NotNull Integer> chatSenders;
 
@@ -382,10 +396,12 @@ final class ScrSessionGameTest {
             this.network = network;
             this.client  = client;
 
-            this.session = null;
-            this.peerIds = null;
+            this.session    = null;
+            this.peerIds    = null;
+            this.resolution = null;
 
             this.sharedHashes    = new HashMap<>();
+            this.syncHashes      = new HashMap<>();
             this.commandedFrames = new HashSet<>();
             this.chatSenders     = new ArrayList<>();
 
@@ -538,6 +554,35 @@ final class ScrSessionGameTest {
     }
 
     @Test
+    void a_melee_game_plays_as_the_native_lan_game_of_its_commands_and_its_replay_plays_back_alike(@TempDir @NotNull Path folder) throws IOException {
+        Path mapPath = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, MELEE_MAP);
+
+        this.openRoom(folder, mapPath, MELEE_MAP_NAME, RoomGameOptions.MELEE, 2);
+        this.startGames();
+        this.play(null);
+        this.assertSameGame(2);
+
+        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+            LanReferenceGame reference = this.playLanReference(gameData, mapPath);
+
+            for (int index = 0; index < this.machines.size(); index++) {
+                Machine machine = this.machines.get(index);
+                String name = machine.name + " and its LAN game";
+
+                assertSameCommands(machine.requireLive().getHistory(), reference.getHistory(index), name);
+                assertSameFrames(machine.sharedHashes, reference.getSharedHashes(index), name);
+                Assertions.assertEquals(machine.requireSession().getGame().getEnd(), reference.getGame(index).getEnd(), name);
+            }
+        }
+
+        Machine host = this.machines.getFirst();
+        Path replay = folder.resolve(REPLAY_FILE_NAME);
+
+        host.requireSession().saveReplay(replay);
+        assertSameFrames(host.syncHashes, this.playBack(replay), host.name + " and its replay");
+    }
+
+    @Test
     void four_players_play_alike_and_a_leaving_player_answers_until_its_departure_is_taken(@TempDir @NotNull Path folder) throws IOException {
         Path mapPath = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, MELEE_MAP);
 
@@ -603,6 +648,51 @@ final class ScrSessionGameTest {
 
         this.assertSameHashes();
     }
+
+
+    /**
+     * Computes the hash of a game's state that the native Sync check compares, which a replay viewer shares with the live game: the active units
+     * ({@link SyncChecksumUtils#calculateUnitHash}), the resources, the random generator and the frame count
+     * ({@link SyncChecksumUtils#calculateResourceHash}). The shared state hash also holds the live game's replay recording state.
+     */
+    private static long computeSyncHash(@NotNull Game game) {
+        long units = SyncChecksumUtils.calculateUnitHash(game);
+        long resources = Integer.toUnsignedLong(SyncChecksumUtils.calculateResourceHash(game));
+
+        return units << Integer.SIZE | resources;
+    }
+
+    /**
+     * Asserts that two games recorded the same commands: frame, player, type and payload.
+     */
+    private static void assertSameCommands(@NotNull List<@NotNull ReplayCommand> expected, @NotNull List<@NotNull ReplayCommand> actual,
+                                           @NotNull String name) {
+        Assertions.assertEquals(expected.size(), actual.size(), name);
+
+        for (int index = 0; index < expected.size(); index++) {
+            ReplayCommand command = expected.get(index);
+            ReplayCommand other = actual.get(index);
+
+            Assertions.assertEquals(command.getFrame(), other.getFrame(), name + ", command " + index);
+            Assertions.assertEquals(command.getPlayerId(), other.getPlayerId(), name + ", command " + index);
+            Assertions.assertEquals(command.getTypeId(), other.getTypeId(), name + ", command " + index);
+            Assertions.assertArrayEquals(command.getPayload(), other.getPayload(), name + ", command " + index);
+        }
+    }
+
+    /**
+     * Asserts that two games ran every frame to {@value #FRAMES} with the same shared state hash.
+     */
+    private static void assertSameFrames(@NotNull Map<@NotNull Long, @NotNull Long> expected, @NotNull Map<@NotNull Long, @NotNull Long> actual,
+                                         @NotNull String name) {
+        for (long frame = 1L; frame <= FRAMES; frame++) {
+            Long hash = expected.get(frame);
+
+            Assertions.assertNotNull(hash, name + ": the session game ran frame " + frame);
+            Assertions.assertEquals(hash, actual.get(frame), name + " at frame " + frame);
+        }
+    }
+
 
     /**
      * Hosts a room on a map in the first machine's map folder and lets the other machines join it and receive the map, then starts the room's
@@ -693,8 +783,9 @@ final class ScrSessionGameTest {
             ClientSession session = ClientSession.startSession(ExternalInput.INSTALLATION.getPath(), opened, mapPath, setup, resolution.getSeed(),
                                                                machine.client, peerIds, null);
 
-            machine.session = session;
-            machine.peerIds = peerIds;
+            machine.session    = session;
+            machine.peerIds    = peerIds;
+            machine.resolution = resolution;
 
             session.getCamera().setViewportSize(RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT);
             session.startReplay();
@@ -795,6 +886,7 @@ final class ScrSessionGameTest {
             }
 
             machine.sharedHashes.put((long) game.getCurrentFrame(), game.getEngineGame().computeSharedStateHash());
+            machine.syncHashes.put((long) game.getCurrentFrame(), computeSyncHash(game));
         }
 
         Assertions.assertTrue(session.canStep() || session.getEnd() != null, () -> machine.name + ": " + session.getStatus());
@@ -864,6 +956,65 @@ final class ScrSessionGameTest {
 
             Assertions.assertTrue(compared > 0, machine.name);
         }
+    }
+
+    /**
+     * Plays the native LAN game of the machines' setups and seed: each machine's player submits each of its recorded commands
+     * {@value #LAN_COMMAND_DELAY} frames before the frame the session game ran it.
+     */
+    private @NotNull LanReferenceGame playLanReference(@NotNull GameData gameData, @NotNull Path mapPath) throws IOException {
+        List<MeleeGameSetup> setups = new ArrayList<>();
+        List<List<LanReferenceGame.Command>> commands = new ArrayList<>();
+        int[] playerIds = new int[this.machines.size()];
+        byte[] mapData = MpqArchive.open(mapPath).readFile(ChkFile.ARCHIVE_ENTRY);
+        int seed = 0;
+
+        for (int index = 0; index < this.machines.size(); index++) {
+            Machine machine = this.machines.get(index);
+            ScrRoomResolution resolution = machine.resolution;
+            NativePeerIds peerIds = machine.requirePeerIds();
+            List<LanReferenceGame.Command> scheduled = new ArrayList<>();
+
+            Assertions.assertNotNull(resolution);
+
+            for (ReplayCommand command : machine.requireLive().getHistory()) {
+                if (command.getPlayerId() == peerIds.getLocalPlayerId()) {
+                    scheduled.add(new LanReferenceGame.Command(command.getFrame() - LAN_COMMAND_DELAY, command.getTypeId(), command.getPayload()));
+                }
+            }
+
+            setups.add(resolution.createGameSetup(mapData, peerIds.getLocalPeer(), ScrRoomClient.DEFAULT_TURN_RATE, true));
+            commands.add(scheduled);
+            playerIds[index] = peerIds.getLocalPlayerId();
+            seed             = resolution.getSeed();
+        }
+
+        return LanReferenceGame.play(gameData, mapPath, setups, seed, playerIds, commands, FRAMES);
+    }
+
+    /**
+     * Plays a replay back to {@value #FRAMES} frames at its game speed.
+     *
+     * @return the Sync hash of the game after every frame ({@link #computeSyncHash}), by the frame
+     */
+    private @NotNull Map<@NotNull Long, @NotNull Long> playBack(@NotNull Path replay) throws IOException {
+        ScrInstallation opened = this.installation;
+        Map<Long, Long> hashes = new HashMap<>();
+
+        Assertions.assertNotNull(opened);
+
+        try (ClientSession viewer = ClientSession.load(ExternalInput.INSTALLATION.getPath(), opened, replay, null)) {
+            viewer.getCamera().setViewportSize(RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT);
+            viewer.startReplay();
+
+            while (viewer.getGame().getCurrentFrame() < FRAMES && viewer.stepFrame(false)) {
+                Game game = viewer.getGame();
+
+                hashes.put((long) game.getCurrentFrame(), computeSyncHash(game));
+            }
+        }
+
+        return hashes;
     }
 
     /**

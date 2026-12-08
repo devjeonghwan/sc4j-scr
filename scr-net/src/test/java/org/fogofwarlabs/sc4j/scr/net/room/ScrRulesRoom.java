@@ -77,7 +77,7 @@ final class ScrRulesRoom {
         ScrRoomTable table = ScrRoomTable.create(map, options, computersInHumanSlots);
 
         this.options     = options;
-        this.rules       = new ScrRoomRules(table);
+        this.rules       = new ScrRoomRules(table, "");
         this.nativeTable = LobbyTable.create(map, options);
 
         this.peers = new HashMap<>();

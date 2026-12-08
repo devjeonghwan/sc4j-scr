@@ -395,6 +395,16 @@ public final class EngineRoomClient<A> implements ScrRoomClient {
     }
 
     /**
+     * Tells that a room's games run at the turn rate of the room's session rules, not at a chosen one.
+     *
+     * @return {@code false}
+     */
+    @Override
+    public boolean isTurnRateChosen() {
+        return false;
+    }
+
+    /**
      * Returns the latency bars of a room slot's player in this client's game.
      *
      * @param player the player id, or {@code -1} for a slot without a player
@@ -546,7 +556,7 @@ public final class EngineRoomClient<A> implements ScrRoomClient {
     private void openHostedRoom(@NotNull String gameName, @NotNull HostedMap map, @NotNull RoomGameOptions options, int speed) throws IOException {
         ChkFile scenario = map.getScenario();
         ScrRoomTable table = ScrRoomTable.create(scenario, options, ScrNetworkExtensionUtils.allowsComputersInHumanSlots());
-        ScrRoomRules roomRules = new ScrRoomRules(table);
+        ScrRoomRules roomRules = new ScrRoomRules(table, map.getName());
         int flags = LanClient.hasEudTriggers(scenario) ? this.gameFlags | ORIGINAL_LIMITS_FLAG | LanClient.EUD_MAP_FLAG : this.gameFlags;
         RoomState room = table.createRoom(ScrLobbyMaps.createReference(map.getPath()), new ScrLobbyOptions(options, speed, gameName, flags), this.rules);
         LockedGameNetwork<A> network = new LockedGameNetwork<>(this.roomNetwork.getNetwork(), this);

@@ -280,7 +280,7 @@ final class ScrGameStartSourceTest {
         Path mapFile = Files.write(hostFolder.resolve(MAP_NAME), this.scenario);
         ScrLobbyMaps maps = new ScrLobbyMaps(new MapFolders(List.of(hostFolder), hostFolder));
         ScrRoomTable table = ScrRoomTable.create(ScrRoomTestUtils.parseScenario(this.scenario), RoomGameOptions.MELEE, false);
-        ScrRoomRules rules = new ScrRoomRules(table);
+        ScrRoomRules rules = new ScrRoomRules(table, "");
         RoomState room = ScrRoomTestUtils.createRoom(ScrLobbyMaps.createReference(mapFile), table);
         GameNetwork<InetSocketAddress> network = this.open(authenticated);
         LobbyHost<InetSocketAddress> lobby = new LobbyHost<>(network, () -> this.millis, IDENTITY, ScrLobbyOptions.createSetupCodec(), maps, rules,
