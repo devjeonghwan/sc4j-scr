@@ -24,8 +24,9 @@ import java.util.List;
 
 /**
  * Checks the local state of a replay that seeks back: the restore reads the local section of the snapshot before the target, so that the
- * message lines and the vision at the target equal those of a straight playback, and a seek back over ticks held paused drops the course after
- * the restored tick, so that the ticks of the seek read the viewer's values as they are at the seek.
+ * message lines and the vision at the target equal those of a straight playback, and a seek back drops the course after the restored tick,
+ * with ticks held paused on it or not, so that the ticks of the seek and of the playback after it read the viewer's values as they are at the
+ * seek and the viewer's actions after the target do not apply again.
  */
 @RequiresInstallation
 final class ReplaySeekBackTest {
@@ -78,6 +79,11 @@ final class ReplaySeekBackTest {
      */
     private static final int HELD_FRAME = 1600;
     private static final int HELD_TICKS = 4;
+
+    /**
+     * The frame the playback reaches again after the seek back, past the viewer's second choice.
+     */
+    private static final int REPLAYED_FRAME = 2000;
 
     @Test
     void seek_back_restores_the_local_section_of_the_target() throws IOException {
@@ -144,6 +150,39 @@ final class ReplaySeekBackTest {
             Assertions.assertFalse(read.isEmpty(), "the seek runs ticks");
             Assertions.assertEquals(List.of(seekValues), read.stream().distinct().toList(), "every tick of the seek reads the viewer's values");
             Assertions.assertEquals(seekValues, readViewerValues(link), "the viewer's values after the seek");
+        }
+    }
+
+    @Test
+    void seek_back_drops_the_viewer_actions_and_values_after_the_target() throws IOException {
+        try (GameData gameData = GameData.load(CascStorage.open(ExternalInput.INSTALLATION.getPath()))) {
+            ReplayRuntime straight = startReplay(gameData, false);
+            ReplayRuntime runtime = startReplay(gameData, true);
+            InterfaceLink link = runtime.getGame().getInterfaceLink();
+            LocalView view = link.getLocalView();
+            List<String> read = new ArrayList<>();
+
+            view.setView(PLAYED_SCREEN_X, PLAYED_SCREEN_Y, PLAYED_MOUSE_X, PLAYED_MOUSE_Y);
+            link.getLocalInterface().setMouseButtons(PLAYED_MOUSE_BUTTONS);
+            playTo(straight, REPLAYED_FRAME, false);
+            playTo(runtime, SEEK_BACK_FROM_FRAME, true);
+
+            view.setView(SEEK_SCREEN_X, SEEK_SCREEN_Y, SEEK_MOUSE_X, SEEK_MOUSE_Y);
+            link.getLocalInterface().setMouseButtons(SEEK_MOUSE_BUTTONS);
+
+            String seekValues = readViewerValues(link);
+
+            runtime.getSimulation().addTickListener((engineGame, tick) -> read.add(readViewerValues(link)));
+            runtime.requestSeek(SEEK_BACK_FRAME);
+            finishSeek(runtime);
+            playTo(runtime, REPLAYED_FRAME, false);
+
+            Assertions.assertFalse(read.isEmpty(), "the seek runs ticks");
+            Assertions.assertEquals(List.of(seekValues), read.stream().distinct().toList(),
+                                    "every tick of the seek and of the playback after it reads the viewer's values");
+            Assertions.assertEquals(straight.getSimulation().getGame().computeStateHash(), runtime.getSimulation().getGame().computeStateHash());
+            Assertions.assertEquals(readVision(straight.getGame().getLocalVision()), readVision(runtime.getGame().getLocalVision()),
+                                    "the viewer's choice after the target does not apply again");
         }
     }
 

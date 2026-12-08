@@ -8,6 +8,7 @@ import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.LocalSnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
@@ -36,9 +37,10 @@ import java.io.IOException;
  * <p>
  * The SC:R game creates its unit system with itself, and the engine game registers that instance under {@link #KEY}, so the engine state hash
  * mixes the unit state through this system and the engine state snapshot writes and reads it. The slots of the unit pool and their columns are the
- * engine unit pool, which the engine game hashes and writes itself.
+ * engine unit pool, which the engine game hashes and writes itself. The unit finder's query markers and search counter, which follow the queries
+ * this machine ran, are in the local section of the snapshot ({@link #writeLocalSnapshot}).
  */
-public final class UnitSystem implements GameSystem, StateHashContributor, SnapshotContributor {
+public final class UnitSystem implements GameSystem, StateHashContributor, SnapshotContributor, LocalSnapshotContributor {
     /**
      * The key of the unit system of an SC:R game.
      */
@@ -417,6 +419,37 @@ public final class UnitSystem implements GameSystem, StateHashContributor, Snaps
         }
 
         this.unitCreationContext = reader.readBoolean() ? UnitCreationContext.readSnapshot(reader) : null;
+    }
+
+    /**
+     * Writes the local values of this part into the local section of a state snapshot: whether the unit finder is created and its query markers
+     * and search counter value ({@link UnitSpatialIndex#writeLocalSnapshot}).
+     *
+     * @param writer the writer of the snapshot
+     */
+    @Override
+    public void writeLocalSnapshot(@NotNull StateSnapshotWriter writer) {
+        UnitSpatialIndex spatialIndex = this.unitSpatialIndex;
+
+        if (writer.writePresence(spatialIndex)) {
+            spatialIndex.writeLocalSnapshot(writer);
+        }
+    }
+
+    /**
+     * Reads the local values of this part back from the local section of a state snapshot, replacing the current values: the unit finder's query
+     * markers and search counter value, which the game must have as the snapshot does.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the local section ends early or one side lacks the unit finder
+     */
+    @Override
+    public void readLocalSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        UnitSpatialIndex spatialIndex = this.unitSpatialIndex;
+
+        if (reader.readPresence(spatialIndex, "unit finder")) {
+            spatialIndex.readLocalSnapshot(reader);
+        }
     }
 
     private void contributeSpatialIndexHash(@NotNull StateHash hash) {

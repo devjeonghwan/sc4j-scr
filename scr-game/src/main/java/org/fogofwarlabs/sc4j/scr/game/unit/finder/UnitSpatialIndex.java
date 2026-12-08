@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.scr.game.unit.finder;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.spatial.UnitFilter;
 import org.fogofwarlabs.sc4j.engine.spatial.UnitList;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.LocalSnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
@@ -36,10 +37,11 @@ import java.util.function.Predicate;
  * {@code units.dat} extents, the collision, placement, movement, Larva and path target queries over the engine queries, and the flying-unit count
  * grid of the flyer repulsion. Terrain occupancy and region notification are separate.
  * <p>
- * The finder writes its edges, query markers, search counter and flying-unit counts to a state snapshot and reads them back in place
- * ({@link #writeSnapshot}, {@link #readSnapshot}).
+ * The finder writes its edges and flying-unit counts to a state snapshot and reads them back in place ({@link #writeSnapshot},
+ * {@link #readSnapshot}). The query markers and the search counter follow the queries this machine ran, the local interface's attack-alert
+ * query among them, so they are in the local section ({@link #writeLocalSnapshot}).
  */
-public final class UnitSpatialIndex implements SnapshotContributor {
+public final class UnitSpatialIndex implements SnapshotContributor, LocalSnapshotContributor {
     /**
      * The number of cells of the flying-unit count grid on each axis.
      */
@@ -359,9 +361,8 @@ public final class UnitSpatialIndex implements SnapshotContributor {
     }
 
     /**
-     * Writes this part of the simulation state: the sorted edges with the query markers, the search counter and the query dimensions
-     * ({@link SortedEdgeIndex#writeSnapshot}), then whether the flying-unit count grid is allocated and its counts. The edge indices on the units
-     * are written with the units.
+     * Writes this part of the simulation state: the sorted edges with the query dimensions ({@link SortedEdgeIndex#writeSnapshot}), then whether
+     * the flying-unit count grid is allocated and its counts. The edge indices on the units are written with the units.
      *
      * @param writer the writer of the snapshot
      */
@@ -377,8 +378,8 @@ public final class UnitSpatialIndex implements SnapshotContributor {
     }
 
     /**
-     * Reads this part of the simulation state back, replacing the current values: the sorted edges with the query markers, the search counter
-     * and the query dimensions, then the counts of the flying-unit count grid, into the grid's own storage.
+     * Reads this part of the simulation state back, replacing the current values: the sorted edges with the query dimensions, then the counts
+     * of the flying-unit count grid, into the grid's own storage.
      *
      * @param reader the reader of the snapshot
      * @throws IOException if the snapshot ends early or its values do not fit this part (another size, an unknown reference or a part one side lacks)
@@ -392,6 +393,29 @@ public final class UnitSpatialIndex implements SnapshotContributor {
         if (reader.readPresence(flyingCounts, "flying unit grid")) {
             reader.readBytes(flyingCounts);
         }
+    }
+
+    /**
+     * Writes the local values of this part into the local section of a state snapshot: the query markers and the search counter value
+     * ({@link SortedEdgeIndex#writeLocalSnapshot}).
+     *
+     * @param writer the writer of the snapshot
+     */
+    @Override
+    public void writeLocalSnapshot(@NotNull StateSnapshotWriter writer) {
+        this.edges.writeLocalSnapshot(writer);
+    }
+
+    /**
+     * Reads the local values of this part back from the local section of a state snapshot, replacing the current values: the query markers and
+     * the search counter value.
+     *
+     * @param reader the reader of the snapshot
+     * @throws IOException if the local section ends early
+     */
+    @Override
+    public void readLocalSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        this.edges.readLocalSnapshot(reader);
     }
 
     /**

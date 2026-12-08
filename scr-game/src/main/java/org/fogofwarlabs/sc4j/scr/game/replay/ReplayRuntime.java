@@ -1256,8 +1256,11 @@ public final class ReplayRuntime implements AutoCloseable {
      * A frame before the last completed frame of a player that seeks back ({@link #canSeekBack()}) first restores the game from the nearest
      * snapshot of the player's timeline at or before the tick that cannot have completed the frame yet: the tick as many ticks after the
      * player's start as the frame lies after the start's frame. The seek then runs from the restored game, without the game loops the playback
-     * ran paused ({@link ReplayPlayer.SeekBackMode#DROP_HELD_TICKS}); the player's pacer takes the restored game's frame duration. A player that
-     * plays forward only, also the player of a game that cannot snapshot, starts no seek for a frame at or before the last completed frame.
+     * ran paused ({@link ReplayPlayer.SeekBackMode#DROP_HELD_TICKS}); the player's pacer takes the restored game's frame duration. The restore
+     * drops the course after the restored tick in the simulation ({@link Simulation#dropCourse}), held ticks or not: the per-tick machine inputs
+     * and the viewer's local actions after it are dropped, so the seek's ticks and the later ones run as first runs with the viewer's current
+     * values and the viewer's earlier actions do not apply again. A player that plays forward only, also the player of a game that cannot
+     * snapshot, starts no seek for a frame at or before the last completed frame.
      * <p>
      * After a game loop that failed in the simulation's tick runner ({@link #canSeekBackPastFailure()}) only such a seek back runs: the restored
      * snapshot lies before the failed loop, so the restore ends the tick runner's failure, the runtime drops the retained failure and the seek runs
@@ -1298,6 +1301,8 @@ public final class ReplayRuntime implements AutoCloseable {
 
                 throw exception;
             }
+
+            driver.getSimulation().dropCourse();
 
             // The restored snapshot lies before the failed game loop, so the restore ended the tick runner's failure.
             if (this.failure != null && !driver.getSimulation().isFailed()) {

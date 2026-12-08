@@ -106,11 +106,12 @@ import java.util.Map;
  * SC:R units, bullets, images, sprites, sprite effects and orders are engine entities in pools of their own layouts ({@link #register}); the
  * secondary sprite effects of the fog sprites and the selection nodes, which follow the local player, are engine entities in local pools, and the
  * local interface bytes of the units and the view marks of the sprites are local columns of their pools ({@link UnitInterfaceState},
- * {@link SpriteViewMarks}), of which the local section of the snapshot carries the under-attack area mark and the sprite selection index; the local
- * section of the snapshot also holds the secondary sprite effects ({@link SpriteSystem#writeLocalSnapshot}), and a restore of the game from a
- * snapshot rebuilds the selection nodes, and the secondary sprite effects when it leaves the local section unread, from the restored game
- * ({@link #rebuildLocalState}). The C runtime generator, the temporary creep flag of the map tiles, the local state of the interface link and the
- * local vision, which follow the local machine, are this game system's part of the local section ({@link #writeLocalSnapshot}). The C runtime
+ * {@link SpriteViewMarks}), of which the local section of the snapshot carries the under-attack area mark and the view marks; the local section
+ * of the snapshot also holds the secondary sprite effects ({@link SpriteSystem#writeLocalSnapshot}) and the linked selection nodes
+ * ({@link SelectionImages#writeLocalSnapshot}), and a restore of the game from a snapshot links the selection nodes again, and rebuilds the
+ * secondary sprite effects when it leaves the local section unread, from the restored game ({@link #rebuildLocalState}). The C runtime
+ * generator, the temporary creep flag of the map tiles, the local state of the interface link, the local vision and the linked selection nodes,
+ * which follow the local machine, are this game system's part of the local section ({@link #writeLocalSnapshot}). The C runtime
  * generator and the values the client supplies before every tick are this game system's per-tick machine inputs ({@link #writeMachineInputs}), and
  * the client's writes to the local state between ticks run through the engine game's local action journal ({@link InterfaceLink#runLocalAction}). The
  * engine state hash covers the state this game system keeps itself through {@link #contributeStateHash}, and the state of each data-owning engine
@@ -2768,8 +2769,8 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
      * the shared entities, such as the local entities derived from them.
      * <p>
      * Rebuilds the secondary sprite effects from the fog sprites of the restored sprite pool unless the local section brought them back
-     * ({@link SpriteSystem#rebuildSecondarySpriteEffects}), then the selection nodes and the selection flags of the sprites from the local selection ({@link SelectionImages#rebuildNodes}); every new
-     * node runs its Init script.
+     * ({@link SpriteSystem#rebuildSecondarySpriteEffects}), then links the selection nodes again: those of the local section when the restore read
+     * it, otherwise those of the local selection ({@link SelectionImages#rebuildNodes}); every new node runs its Init script.
      */
     @Override
     public void rebuildLocalState() {
@@ -3071,9 +3072,9 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
      * Writes the local values of this part into the local section of a state snapshot.
      * <p>
      * Writes the state of the C runtime generator ({@link RuntimeRandom#writeSnapshot}), the temporary creep flag of the map tiles
-     * ({@link GameMap#writeLocalSnapshot}), the local state of the interface link ({@link InterfaceLink#writeLocalSnapshot}) and the local vision
-     * ({@link LocalVision#writeLocalSnapshot}), the values that follow the local machine and that the state hash and {@link #writeSnapshot} leave
-     * out.
+     * ({@link GameMap#writeLocalSnapshot}), the local state of the interface link ({@link InterfaceLink#writeLocalSnapshot}), the local vision
+     * ({@link LocalVision#writeLocalSnapshot}) and the linked selection nodes ({@link SelectionImages#writeLocalSnapshot}), the values that follow
+     * the local machine and that the state hash and {@link #writeSnapshot} leave out.
      *
      * @param writer the writer of the snapshot
      */
@@ -3083,14 +3084,16 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
         this.map.writeLocalSnapshot(writer, MapTileFlags.TEMPORARY_CREEP);
         this.interfaceLink.writeLocalSnapshot(writer);
         this.localVision.writeLocalSnapshot(writer);
+        this.selectionImages.writeLocalSnapshot(writer);
     }
 
     /**
      * Reads the local values of this part back from the local section of a state snapshot, replacing the current values: the state of the C runtime
-     * generator, the temporary creep flag of the map tiles, the local state of the interface link and the local vision.
+     * generator, the temporary creep flag of the map tiles, the local state of the interface link, the local vision and the linked selection
+     * nodes, which the restore links again ({@link #rebuildLocalState}).
      *
      * @param reader the reader of the snapshot
-     * @throws IOException if the local section ends early or its values do not fit the map
+     * @throws IOException if the local section ends early or its values do not fit the map or the sprites
      */
     @Override
     public void readLocalSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
@@ -3098,6 +3101,7 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
         this.map.readLocalSnapshot(reader, MapTileFlags.TEMPORARY_CREEP);
         this.interfaceLink.readLocalSnapshot(reader);
         this.localVision.readLocalSnapshot(reader);
+        this.selectionImages.readLocalSnapshot(reader);
     }
 
     /**

@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.state;
 
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
@@ -16,6 +17,7 @@ import org.fogofwarlabs.sc4j.scr.game.session.LiveGame;
 import org.fogofwarlabs.sc4j.scr.game.session.LocalInterfaceEffects;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SelectionImages;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
+import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteImage;
 import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.game.test.CampaignMissionScenario;
 import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
@@ -26,22 +28,29 @@ import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalKeyStates;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalView;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
+import org.fogofwarlabs.sc4j.scr.game.unit.finder.SearchCounter;
+import org.fogofwarlabs.sc4j.scr.game.unit.finder.UnitSpatialIndex;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
+import java.io.ByteArrayOutputStream;
+import java.io.DataOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 /**
  * Checks the local state of ticks that run again after a restore: the values this machine supplies read as in the first run and come back
  * after it, the writes of the tick code to the interface storage, the creep variants and the creep graphics, the message lines, the local
- * selection, the alert marks, the sprite selection indices and the stat text overrides equal those of the first run, and the writes of the
- * client between two ticks apply again.
+ * selection, the selection marks of the sprites (also of a selection an EUD write left unmarked), the alert marks, the sprite selection indices,
+ * the unit finder's search counter and the stat text overrides equal those of the first run, and the writes of the client between two ticks
+ * apply again. The finder's search counter and query markers stay out of the shared
+ * part of a snapshot.
  * <p>
  * A tick listener of a test stands in for the tick code that writes local state, such as an EUD trigger or a plugin: it writes in the tick,
  * after the tick's systems ran.
@@ -93,11 +102,13 @@ final class LocalStateRerunTest {
     private static final byte @NotNull [] CHAT_TEXT = "client line".getBytes(StandardCharsets.US_ASCII);
 
     /**
-     * The alert mark at the capture, the alert mark and the sprite selection index the tick code writes.
+     * The alert mark at the capture, the alert mark and the sprite selection index the tick code writes, and the radius of the attack alert's
+     * finder query.
      */
     private static final int CAPTURED_ALERT_MARK = 5;
     private static final int TICK_ALERT_MARK = 40;
     private static final int TICK_SELECTION_INDEX = 7;
+    private static final int FINDER_QUERY_RADIUS = 352;
 
     /**
      * The stat text string the overrides change, and the texts at the capture and of the tick code.
@@ -387,10 +398,55 @@ final class LocalStateRerunTest {
     }
 
     @Test
-    void rerun_keeps_the_alert_mark_and_sprite_selection_index() throws IOException {
+    void restore_gives_back_the_selection_marks_of_the_run() throws IOException {
+        CampaignMissionScenario.run(ExternalInput.INSTALLATION.getPath(), MISSION, false, (game, live) -> {
+            RerunScenario scenario = startAtCapture(game, live);
+            InterfaceLink link = live.getGame().getInterfaceLink();
+            LocalSelection selection = new MarkingSelection(live.getGame());
+            Unit[] units = findLocalUnits(live.getGame(), game.getLocalPlayer());
+            Unit marked = units[0];
+            Unit written = units[1];
+            Supplier<String> marks = () -> readMarks(marked) + " | " + readMarks(written);
+            List<String> read = new ArrayList<>();
+
+            link.setLocalSelection(selection);
+            // The console selects and flashes the first unit; an EUD write puts the second one in the next slot without marking it.
+            link.runLocalAction(() -> {
+                selection.showSelection(new Unit[]{marked});
+                selection.setSelectedPoolIndexRaw(1, written.getIndex());
+                requireSprite(marked).setFlashTimer(Sprite.FLASH_DURATION);
+            });
+            scenario.runTick();
+            scenario.confirm();
+
+            Assertions.assertEquals(written.getIndex(), selection.getSelectedPoolIndex(1), "the written slot");
+            Assertions.assertEquals(0, requireSprite(written).getFlags() & SelectionImages.LOCAL_SPRITE_FLAGS, "the written unit is not marked");
+            Assertions.assertTrue(readMarks(written).endsWith("[]"), "the written unit has no selection node");
+
+            live.getSimulation().addTickListener((engineGame, tick) -> read.add(marks.get()));
+            scenario.capture();
+
+            String captured = marks.get();
+            long[] hashes = runWithClientWrite(scenario, () -> link.runLocalAction(() -> selection.showSelection(new Unit[]{written, marked})));
+            List<String> first = List.copyOf(read);
+
+            Assertions.assertNotEquals(captured, marks.get(), "the run changes the marks");
+
+            read.clear();
+            restore(scenario);
+
+            Assertions.assertEquals(captured, marks.get(), "the restored marks");
+            Assertions.assertArrayEquals(hashes, scenario.runTicks(RERUN_TICKS), "the state hashes of the run again");
+            Assertions.assertEquals(first, read, "the marks after each tick of the run again");
+        });
+    }
+
+    @Test
+    void rerun_keeps_the_alert_mark_sprite_selection_index_and_finder_counter() throws IOException {
         CampaignMissionScenario.run(ExternalInput.INSTALLATION.getPath(), MISSION, false, (game, live) -> {
             RerunScenario scenario = startAtCapture(game, live);
             LocalInterfaceEffects effects = live.getGame().getLocalInterfaceEffects();
+            SearchCounter counter = live.getGame().getUnitSystem().getUnitFinderSearchCounter();
             Unit unit = findLocalUnits(live.getGame(), game.getLocalPlayer())[0];
             Sprite sprite = unit.getSpriteOrNull();
             List<String> read = new ArrayList<>();
@@ -405,11 +461,12 @@ final class LocalStateRerunTest {
                     sprite.setSelectionIndex(TICK_SELECTION_INDEX);
                 }
 
-                read.add(unit.getAlertMark() + " " + sprite.getSelectionIndex());
+                read.add(unit.getAlertMark() + " " + sprite.getSelectionIndex() + " " + counter.getValue());
             });
             scenario.capture();
 
             int capturedIndex = sprite.getSelectionIndex();
+            int capturedCounter = counter.getValue();
             long[] hashes = runWithClientWrite(scenario, () -> effects.markAttackAlertArea(unit.getPositionX(), unit.getPositionY()));
             List<String> first = List.copyOf(read);
 
@@ -419,8 +476,36 @@ final class LocalStateRerunTest {
 
             Assertions.assertEquals(CAPTURED_ALERT_MARK, unit.getAlertMark(), "the restored alert mark");
             Assertions.assertEquals(capturedIndex, sprite.getSelectionIndex(), "the restored selection index");
+            Assertions.assertEquals(capturedCounter, counter.getValue(), "the restored finder counter");
             Assertions.assertArrayEquals(hashes, scenario.runTicks(RERUN_TICKS), "the state hashes of the run again");
-            Assertions.assertEquals(first, read, "the alert mark and the selection index after each tick of the run again");
+            Assertions.assertEquals(first, read, "the alert mark, the selection index and the finder counter after each tick of the run again");
+        });
+    }
+
+    @Test
+    void finder_counter_and_markers_stay_out_of_the_shared_part() throws IOException {
+        CampaignMissionScenario.run(ExternalInput.INSTALLATION.getPath(), MISSION, false, (game, live) -> {
+            RerunScenario scenario = startAtCapture(game, live);
+            UnitSpatialIndex spatialIndex = live.getGame().getUnitSystem().getUnitSpatialIndex();
+            SearchCounter counter = live.getGame().getUnitSystem().getUnitFinderSearchCounter();
+            Unit unit = findLocalUnits(live.getGame(), game.getLocalPlayer())[0];
+            StateSnapshot before = StateSnapshot.capture(live.getSimulation().getGame());
+            int capturedCounter = counter.getValue();
+
+            Assertions.assertEquals(CAPTURE_TICK, scenario.getTick());
+            Assertions.assertNotNull(spatialIndex);
+
+            // The query of the attack alert moves the counter and stamps the markers of the units around the unit.
+            int found = spatialIndex.collectPlacementCandidates(unit.getPositionX() - FINDER_QUERY_RADIUS, unit.getPositionY() - FINDER_QUERY_RADIUS,
+                                                                unit.getPositionX() + FINDER_QUERY_RADIUS, unit.getPositionY() + FINDER_QUERY_RADIUS);
+
+            Assertions.assertTrue(found > 0, "the query finds the unit");
+
+            StateSnapshot after = StateSnapshot.capture(live.getSimulation().getGame());
+
+            Assertions.assertNotEquals(capturedCounter, counter.getValue(), "the query moves the counter");
+            Assertions.assertArrayEquals(writeSnapshot(before.withoutLocalSection()), writeSnapshot(after.withoutLocalSection()), "the shared part");
+            Assertions.assertFalse(Arrays.equals(writeSnapshot(before), writeSnapshot(after)), "the local section holds the counter");
         });
     }
 
@@ -495,6 +580,24 @@ final class LocalStateRerunTest {
         System.arraycopy(after, 0, hashes, CLIENT_WRITE_TICKS, after.length);
 
         return hashes;
+    }
+
+    /**
+     * Writes a snapshot as a stream writes it.
+     *
+     * @param snapshot the snapshot
+     * @return the written bytes
+     */
+    private static byte @NotNull [] writeSnapshot(@NotNull StateSnapshot snapshot) {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+
+        try (DataOutputStream output = new DataOutputStream(bytes)) {
+            snapshot.write(output);
+        } catch (IOException exception) {
+            Assertions.fail(exception);
+        }
+
+        return bytes.toByteArray();
     }
 
     private static void restore(@NotNull RerunScenario scenario) {
@@ -638,6 +741,38 @@ final class LocalStateRerunTest {
         }
 
         return Arrays.toString(slots);
+    }
+
+    /**
+     * Describes the selection marks of a unit's sprite: its selection index, its local sprite flags, its flash timer, then the position, image type,
+     * drawing function and first drawing value of each selection node in its image list.
+     *
+     * @param unit the unit
+     * @return the description
+     */
+    private static @NotNull String readMarks(@NotNull Unit unit) {
+        Sprite sprite = requireSprite(unit);
+        List<String> nodes = new ArrayList<>();
+
+        for (int position = 0; position < sprite.getImages().size(); position++) {
+            SpriteImage image = sprite.getImages().get(position);
+
+            if (SelectionImages.isSelectionImage(image)) {
+                nodes.add(position + ":" + image.getImageTypeId() + ":" + image.getModifier() + ":" + image.getModifierData1());
+            }
+        }
+
+        int flags = sprite.getFlags() & SelectionImages.LOCAL_SPRITE_FLAGS;
+
+        return sprite.getSelectionIndex() + " " + flags + " " + sprite.getFlashTimer() + " " + nodes;
+    }
+
+    private static @NotNull Sprite requireSprite(@NotNull Unit unit) {
+        Sprite sprite = unit.getSpriteOrNull();
+
+        Assertions.assertNotNull(sprite);
+
+        return sprite;
     }
 
     /**
