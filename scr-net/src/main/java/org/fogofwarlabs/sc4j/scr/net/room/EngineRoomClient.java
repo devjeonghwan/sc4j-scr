@@ -228,6 +228,7 @@ public final class EngineRoomClient<A> implements ScrRoomClient {
     private @Nullable ScrNetworkGameFactory<A> factory;
     private @Nullable RoomDirectory<A> joinDirectory;
     private boolean gameTaken;
+    private @Nullable EngineGameRoom endedRoom;
 
     private @Nullable GameInformation hostedGame;
     private @Nullable ListedGame joinedGame;
@@ -275,6 +276,7 @@ public final class EngineRoomClient<A> implements ScrRoomClient {
         this.factory       = null;
         this.joinDirectory = null;
         this.gameTaken     = false;
+        this.endedRoom     = null;
 
         this.hostedGame = null;
         this.joinedGame = null;
@@ -332,13 +334,14 @@ public final class EngineRoomClient<A> implements ScrRoomClient {
     }
 
     /**
-     * @return the room of the hosted or joined game, or {@code null} outside a room
+     * @return the room of the hosted or joined game, the room that a lobby failure ended until the client leaves it ({@link #leave()}), or
+     *         {@code null} outside a room
      */
     @Override
     public synchronized @Nullable EngineGameRoom getRoom() {
         ScrGameStartSource<A> current = this.source;
 
-        return current == null ? null : current.getRoom();
+        return current == null ? this.endedRoom : current.getRoom();
     }
 
     /**
@@ -707,12 +710,14 @@ public final class EngineRoomClient<A> implements ScrRoomClient {
         this.factory   = createdFactory;
         this.game      = new NetworkGame<>(created, this.clock, createdFactory.getGames(), createdFactory);
         this.gameTaken = false;
+        this.endedRoom = null;
         this.briefing  = Briefing.NONE;
     }
 
     /**
      * Runs the network once: updates the network's game list, polls the room's network game until the game thread takes it, updates the room
-     * and follows a join until the room opens or the join fails.
+     * and follows a join until the room opens or the join fails. A lobby that fails after the room opened and before the game start ends the
+     * room ({@link #endRoom}).
      */
     @Override
     public synchronized void update() {
@@ -731,11 +736,30 @@ public final class EngineRoomClient<A> implements ScrRoomClient {
             LOGGER.warning("ENGINE ROOM: the network game cannot be polled: {0}", exception.getMessage());
         }
 
-        currentSource.getRoom().update();
+        EngineGameRoom room = currentSource.getRoom();
+        GameLobby<A> lobby = currentSource.getLobby();
+        LobbyFailure failure = lobby.getFailure();
+
+        room.update();
 
         if (this.state == State.JOINING) {
-            this.updateJoin(currentSource.getLobby());
+            this.updateJoin(lobby);
+        } else if (failure != null && lobby.getStart() == null) {
+            this.endRoom(room, failure);
         }
+    }
+
+    /**
+     * Ends a room whose lobby failed after the room opened: the network game leaves and closes, and the client keeps the room, whose failure
+     * gives the native notice ({@link EngineGameRoom#getLobbyError()}, {@link EngineGameRoom#hasHostLeft()}, {@link EngineGameRoom#isTimedOut()}),
+     * until it leaves the room.
+     */
+    private void endRoom(@NotNull EngineGameRoom room, @NotNull LobbyFailure failure) {
+        LOGGER.info("ENGINE ROOM ENDED: {0}", failure);
+
+        this.closeGame();
+
+        this.endedRoom = room;
     }
 
     /**
@@ -949,6 +973,7 @@ public final class EngineRoomClient<A> implements ScrRoomClient {
         this.factory       = null;
         this.joinDirectory = null;
         this.gameTaken     = false;
+        this.endedRoom     = null;
         this.briefing      = Briefing.NONE;
     }
 

@@ -247,13 +247,16 @@ public final class TextReport {
     }
 
     /**
-     * Creates the key of the presentation effect of this report: its kind, text source, sender, style, color and line positions, with its text.
+     * Creates the key of the presentation effect of this report by its content: its kind, text source and sender, with its text, and for a line
+     * that a memory write changed the written line. The rotating line positions of a written text stay out of the key, so that a run again of
+     * the tick after a tick that added or removed a line keys the same text alike; equal texts of one run are told apart by their occurrence
+     * ({@link EffectKey#getOccurrence()}).
      *
      * @return the created {@link EffectKey} instance, the first of its content
      */
     @NotNull EffectKey createKey() {
-        int[] operands = {this.kind.ordinal(), this.source == null ? -1 : this.source.ordinal(), this.sender,
-                          this.style, this.color, this.textStart, this.firstLine, this.lineCount};
+        int line = this.kind == Kind.LINE_MEMORY ? this.firstLine : -1;
+        int[] operands = {this.kind.ordinal(), this.source == null ? -1 : this.source.ordinal(), this.sender, line};
 
         return new EffectKey(EffectKey.Kind.TEXT_REPORT, operands, this.text, 0);
     }

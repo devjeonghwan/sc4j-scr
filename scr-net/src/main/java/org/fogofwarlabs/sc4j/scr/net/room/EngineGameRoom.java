@@ -580,7 +580,7 @@ public final class EngineGameRoom implements ScrGameRoom {
 
 
     /**
-     * Updates the room after its owner polled the lobby: on the host places the joined members, releases the departed members' slots and
+     * Updates the room after its owner polled the lobby: on the host releases the departed members' slots, places the joined members and
      * requests the rules' follow-ups; a guest reads the lobby table once the map is here. Takes the member notices, the chat lines and the
      * lobby's failure.
      */
@@ -591,7 +591,7 @@ public final class EngineGameRoom implements ScrGameRoom {
     }
 
     /**
-     * Takes the lobby's room: the host's placements, releases and follow-ups, the guest's lobby table, the member notices and the records.
+     * Takes the lobby's room: the host's releases, placements and follow-ups, the guest's lobby table, the member notices and the records.
      */
     private void updateRoom() {
         RoomState previous = this.room;
@@ -625,19 +625,11 @@ public final class EngineGameRoom implements ScrGameRoom {
     }
 
     /**
-     * Places the members that joined since the previous room, releases the slots of the departed ones and requests the rules' follow-ups.
+     * Releases the slots of the members that departed since the previous room, then places the ones that joined, as the native lobby frees a
+     * departed player's slot before it places a later joiner, and requests the rules' follow-ups.
      */
     private void arrangeRoom(@NotNull LobbyHost<?> lobbyHost, @NotNull ScrRoomRules roomRules, @Nullable RoomState previous) throws IOException {
         LockstepPeer localPeer = lobbyHost.getLocalMember().getPeer();
-
-        for (RoomMember member : lobbyHost.getRoom().getMembers()) {
-            LockstepPeer peer = member.getPeer();
-
-            if ((previous == null || findMember(previous, peer.getNumber()) == null) &&
-                !roomRules.placeMember(lobbyHost.getRoom(), peer) && peer != localPeer) {
-                lobbyHost.kick(peer);
-            }
-        }
 
         if (previous != null) {
             for (RoomSlot slot : previous.getSlots()) {
@@ -646,6 +638,15 @@ public final class EngineGameRoom implements ScrGameRoom {
                 if (peer != null && findMember(lobbyHost.getRoom(), peer.getNumber()) == null) {
                     roomRules.releaseSlot(lobbyHost.getRoom(), slot.getIndex());
                 }
+            }
+        }
+
+        for (RoomMember member : lobbyHost.getRoom().getMembers()) {
+            LockstepPeer peer = member.getPeer();
+
+            if ((previous == null || findMember(previous, peer.getNumber()) == null) &&
+                !roomRules.placeMember(lobbyHost.getRoom(), peer) && peer != localPeer) {
+                lobbyHost.kick(peer);
             }
         }
 

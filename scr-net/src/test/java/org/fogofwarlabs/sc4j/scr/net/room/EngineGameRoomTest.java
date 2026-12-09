@@ -36,7 +36,7 @@ import java.util.function.BooleanSupplier;
  * Verifies SC:R game rooms on the engine lobby over in-memory networks: a guest receives the room's map and reads the same lobby records as
  * the host, sees its download percent and its race change, the host's swap and the chat, and enters the game the host starts; four members
  * take the slots the native lobby gives them, a guest moves to an observer slot the host opened, and a booted guest leaves with the booted
- * error while the host notes it.
+ * error while the host notes it; a guest that joins the full room as a member leaves takes the freed slot.
  */
 final class EngineGameRoomTest {
     private static final @NotNull String MAP_NAME = "melee.chk";
@@ -89,6 +89,10 @@ final class EngineGameRoomTest {
 
     private static int getLocalNumber(@NotNull EngineGameRoom room) {
         return room.getRecord(room.getLocalPlayerSlot()).getPlayerId();
+    }
+
+    private static boolean hasMember(@NotNull LobbyHost<?> lobby, @NotNull String name) {
+        return lobby.getRoom().getMembers().stream().anyMatch(member -> member.getName().equals(name));
     }
 
 
@@ -231,6 +235,38 @@ final class EngineGameRoomTest {
         Assertions.assertEquals(ScrGameRoom.Notice.Kind.LEFT, left.getKind());
     }
 
+    @Test
+    void a_guest_joining_the_full_room_as_a_member_leaves_takes_the_freed_slot(@TempDir @NotNull Path folder) throws IOException {
+        HostedRoom hosted = this.host(folder);
+        EngineGameRoom host = hosted.room;
+        List<EngineGameRoom> guests = new ArrayList<>();
+
+        for (int number = 1; number <= GUEST_COUNT; number++) {
+            EngineGameRoom guest = this.join(folder, hosted, "guest " + number);
+
+            guests.add(guest);
+            this.pollUntil(() -> guest.getState() == ScrGameRoom.State.LOBBY && guest.getLocalPlayerSlot() >= 0);
+        }
+
+        EngineGameRoom departing = guests.getLast();
+        String departingName = "guest " + GUEST_COUNT;
+        String joinerName = "guest " + (GUEST_COUNT + 1);
+        int freed = host.getPlayerSlot(getLocalNumber(departing));
+
+        departing.close();
+        this.rooms.remove(departing);
+
+        EngineGameRoom joiner = this.join(folder, hosted, joinerName);
+
+        // The host's room sees the departure and the join in one update.
+        this.pollLobbiesUntil(host, () -> hasMember(hosted.lobby, joinerName) && !hasMember(hosted.lobby, departingName));
+        this.pollUntil(() -> joiner.getState() == ScrGameRoom.State.LOBBY && joiner.getLocalPlayerSlot() >= 0 &&
+                             host.getPlayerSlot(getLocalNumber(joiner)) >= 0);
+
+        Assertions.assertNull(joiner.getLobbyError(), "the joiner stays in the room");
+        Assertions.assertEquals(freed, host.getPlayerSlot(getLocalNumber(joiner)), "the joiner takes the freed slot");
+    }
+
     private @NotNull HostedRoom host(@NotNull Path folder) throws IOException {
         Path hostFolder = Files.createDirectories(folder.resolve(HOST_NAME));
         Path mapFile = Files.write(hostFolder.resolve(MAP_NAME), this.scenario);
@@ -286,6 +322,27 @@ final class EngineGameRoomTest {
 
         if (!condition.getAsBoolean()) {
             throw Exceptions.newAssertionError("The rooms did not answer in {0} rounds.", ROUND_LIMIT);
+        }
+    }
+
+    /**
+     * Polls every room's lobby and updates every room but a held one, advancing the clock, until the condition holds.
+     */
+    private void pollLobbiesUntil(@NotNull EngineGameRoom held, @NotNull BooleanSupplier condition) throws IOException {
+        for (int round = 0; round < ROUND_LIMIT && !condition.getAsBoolean(); round++) {
+            for (EngineGameRoom room : this.rooms) {
+                room.getLobby().poll();
+
+                if (room != held) {
+                    room.update();
+                }
+            }
+
+            this.millis += ROUND_MILLIS;
+        }
+
+        if (!condition.getAsBoolean()) {
+            throw Exceptions.newAssertionError("The lobbies did not answer in {0} rounds.", ROUND_LIMIT);
         }
     }
 }

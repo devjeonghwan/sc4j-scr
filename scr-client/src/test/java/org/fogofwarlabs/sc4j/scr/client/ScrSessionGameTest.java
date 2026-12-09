@@ -18,6 +18,7 @@ import org.fogofwarlabs.sc4j.net.DatagramLink;
 import org.fogofwarlabs.sc4j.net.DelayedDatagramLink;
 import org.fogofwarlabs.sc4j.net.GameNetwork;
 import org.fogofwarlabs.sc4j.net.InMemoryDatagramNetwork;
+import org.fogofwarlabs.sc4j.net.LinkConditions;
 import org.fogofwarlabs.sc4j.net.PeerReachability;
 import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
 import org.fogofwarlabs.sc4j.net.discovery.PublishedRoom;
@@ -728,7 +729,7 @@ final class ScrSessionGameTest {
         Path maps = Files.createDirectories(folder.resolve(name));
         DatagramEndpoint endpoint = this.memory.open();
         DatagramLink<InetSocketAddress> link = new DelayedDatagramLink<>(endpoint, () -> this.millis, LINK_SEED + index,
-                                                                         LATENCY_MILLIS, JITTER_MILLIS, LOSS_PERCENT);
+                                                                         new LinkConditions(LATENCY_MILLIS, JITTER_MILLIS, LOSS_PERCENT));
         LanNetwork network = new LanNetwork(link, endpoint.getLocalAddress());
         EngineRoomClient<InetSocketAddress> client = new EngineRoomClient<>(name, new TestProvider(),
                                                                             new TestRoomNetwork(new AuthenticatedNetwork(network)),

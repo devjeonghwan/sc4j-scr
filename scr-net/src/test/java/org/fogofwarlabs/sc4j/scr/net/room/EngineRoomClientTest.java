@@ -37,8 +37,9 @@ import java.util.function.BooleanSupplier;
  * Verifies the SC:R room client on the engine lobby over Beacon.Link: with an extension that gives session rules for the network,
  * {@link ScrRoomClients#open} opens an {@link EngineRoomClient}; a guest lists the hosted room by its name and map title, each cut to fit the
  * listing, joins it and receives its map; the host's start reaches both network games as the resolved start with the native player ids; the
- * ready room ends once both pressed Start, and releases a player whose connection is lost. The games wait as the native waiting dialog
- * and the rooms take maps of the engine's longest length unless the extension gives other ones for the network.
+ * ready room ends once both pressed Start, and releases a player whose connection is lost. A guest booted from the room leaves the room's
+ * network game and keeps the room with its booted notice until it leaves. The games wait as the native waiting dialog and the rooms take maps
+ * of the engine's longest length unless the extension gives other ones for the network.
  */
 final class EngineRoomClientTest {
     private static final @NotNull String HOST_NAME = "host";
@@ -161,6 +162,21 @@ final class EngineRoomClientTest {
      */
     private static void startRoom(@NotNull Driver driver, @NotNull EngineRoomClient<?> host, @NotNull EngineRoomClient<?> guest,
                                   @NotNull Path folder) throws IOException, InterruptedException {
+        joinRoom(driver, host, guest, folder);
+
+        EngineGameRoom hostRoom = host.getRoom();
+
+        Assertions.assertNotNull(hostRoom);
+        driver.runUntil(() -> ((LobbyHost<?>) hostRoom.getLobby()).isReadyToStart(), "the room is ready to start");
+        Assertions.assertTrue(hostRoom.startGame());
+        driver.runUntil(() -> hasStart(host) && hasStart(guest), "both network games take the start");
+    }
+
+    /**
+     * Hosts a room on a melee map and lets a guest join it and receive the map.
+     */
+    private static void joinRoom(@NotNull Driver driver, @NotNull EngineRoomClient<?> host, @NotNull EngineRoomClient<?> guest,
+                                 @NotNull Path folder) throws IOException, InterruptedException {
         hostRoom(host, folder);
 
         GameInformation hosted = host.getGameInformation();
@@ -187,13 +203,6 @@ final class EngineRoomClientTest {
         Assertions.assertEquals(GameSpeed.FASTEST, guest.getSpeed());
         assertWaitingTimes(ScrNetworkGameFactory.WAITING_TIMES, guest);
         assertMaximumMapLength(FolderLobbyMaps.DEFAULT_MAXIMUM_MAP_LENGTH, guest);
-
-        EngineGameRoom hostRoom = host.getRoom();
-
-        Assertions.assertNotNull(hostRoom);
-        driver.runUntil(() -> ((LobbyHost<?>) hostRoom.getLobby()).isReadyToStart(), "the room is ready to start");
-        Assertions.assertTrue(hostRoom.startGame());
-        driver.runUntil(() -> hasStart(host) && hasStart(guest), "both network games take the start");
     }
 
     private static boolean hasStart(@NotNull EngineRoomClient<?> client) {
@@ -299,6 +308,41 @@ final class EngineRoomClientTest {
                 driver.clients.remove(guest);
                 guest.getNetwork().close();
                 driver.runUntil(host::updateBriefing, "the host passes the ready room without the lost guest");
+            } finally {
+                guest.close();
+                host.close();
+            }
+        }
+    }
+
+    @Test
+    void a_guest_booted_from_the_room_leaves_its_network_game_and_keeps_the_booted_notice(@TempDir @NotNull Path folder) throws Exception {
+        try (ClientScenario link = new ClientScenario()) {
+            PeerSocket node = link.openNode(ClientScenario.createNodeConfiguration());
+            Driver driver = new Driver(link);
+            EngineRoomClient<?> host = openClient(link, node, folder, HOST_NAME, ScrRoomTestExtension.ENGINE_MOD_ID);
+            EngineRoomClient<?> guest = openClient(link, node, folder, GUEST_NAME, ScrRoomTestExtension.ENGINE_MOD_ID);
+
+            driver.clients.addAll(List.of(host, guest));
+
+            try {
+                joinRoom(driver, host, guest, folder);
+
+                EngineGameRoom hostRoom = host.getRoom();
+                EngineGameRoom guestRoom = guest.getRoom();
+
+                Assertions.assertNotNull(hostRoom);
+                Assertions.assertNotNull(guestRoom);
+                Assertions.assertTrue(hostRoom.boot(guestRoom.getLocalPlayerSlot(), false));
+                driver.runUntil(() -> guest.getNetworkGame() == null, "the booted guest leaves the room's network game");
+
+                Assertions.assertSame(guestRoom, guest.getRoom(), "the guest keeps the ended room");
+                Assertions.assertEquals(ScrGameRoom.LobbyError.BOOTED, guestRoom.getLobbyError());
+
+                guest.leave();
+
+                Assertions.assertEquals(ScrRoomClient.State.BROWSING, guest.getState());
+                Assertions.assertNull(guest.getRoom());
             } finally {
                 guest.close();
                 host.close();
