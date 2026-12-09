@@ -12,6 +12,7 @@ import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommand;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandIds;
+import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.test.RerunScenario;
 import org.fogofwarlabs.sc4j.scr.game.test.SessionMapGameScenario;
@@ -115,7 +116,7 @@ final class LossyNetworkSessionTest {
         try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
             List<DelayChoice> choices = List.of(new DelayChoice(1, InputMode.ROLLBACK), new DelayChoice(3, InputMode.DELAY),
                                                 new DelayChoice(2, InputMode.ROLLBACK));
-            SessionMapGameScenario scenario = startOverLinks(gameData, choices);
+            SessionMapGameScenario scenario = startOverLinks(gameData, choices, SessionMapGameScenario.PeerSetup.NONE);
             LiveGame waiting = scenario.getLiveGame(0);
             int droppedId = scenario.getLiveGame(DROPPED_PEER).getLocalPlayerId();
 
@@ -150,10 +151,11 @@ final class LossyNetworkSessionTest {
         }
     }
 
-    private static @NotNull SessionMapGameScenario startOverLinks(@NotNull GameData gameData, @NotNull List<@NotNull DelayChoice> choices) throws IOException {
+    private static @NotNull SessionMapGameScenario startOverLinks(@NotNull GameData gameData, @NotNull List<@NotNull DelayChoice> choices,
+                                                                  SessionMapGameScenario.@NotNull PeerSetup setup) throws IOException {
         Path mapPath = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, MAP_NAME);
         SessionMapGameScenario scenario = SessionMapGameScenario.startMeleeOverLinks(gameData, mapPath, PLAYER_IDS, SEED, GAME_NAME, choices, TIMEOUTS,
-                                                                                     LINK_SEED);
+                                                                                     LINK_SEED, setup);
         SimulatedLockstepNetwork network = scenario.getNetwork();
         List<LockstepPeer> peers = network.getPeers();
 
@@ -186,10 +188,14 @@ final class LossyNetworkSessionTest {
                 delays.add(new DelayChoice(choice.getDelay(), InputMode.DELAY));
             }
 
-            SessionMapGameScenario lossy = startOverLinks(gameData, choices);
-            SessionMapGameScenario perfect = SessionMapGameScenario.startMelee(gameData, mapPath, PLAYER_IDS, SEED, GAME_NAME, delays);
-            List<RerunScenario.RecordingSink> lossySinks = play(lossy, leave);
-            List<RerunScenario.RecordingSink> perfectSinks = play(perfect, leave);
+            List<RerunScenario.RecordingSink> lossySinks = new ArrayList<>();
+            List<RerunScenario.RecordingSink> perfectSinks = new ArrayList<>();
+            SessionMapGameScenario lossy = startOverLinks(gameData, choices, (peer, runtime) -> record(runtime, lossySinks));
+            SessionMapGameScenario perfect = SessionMapGameScenario.startMelee(gameData, mapPath, PLAYER_IDS, SEED, GAME_NAME, delays,
+                                                                               (peer, runtime) -> record(runtime, perfectSinks));
+
+            play(lossy, leave);
+            play(perfect, leave);
 
             Assertions.assertTrue(lossy.getNetwork().getLostCount() > 0, "the links lose datagrams");
 
@@ -228,38 +234,33 @@ final class LossyNetworkSessionTest {
     }
 
     /**
-     * Plays the scenario's commands up to the last tick, settles the sessions and plays the effects of every peer into a recording sink.
+     * Gives a peer's runtime a recording sink, before its game starts.
+     *
+     * @param runtime the peer's runtime
+     * @param sinks   the recording sinks of the peers so far, which the new sink joins
+     */
+    private static void record(@NotNull ReplayRuntime runtime, @NotNull List<RerunScenario.@NotNull RecordingSink> sinks) {
+        RerunScenario.RecordingSink sink = new RerunScenario.RecordingSink();
+
+        runtime.setPresentationSink(sink);
+        sinks.add(sink);
+    }
+
+    /**
+     * Plays the scenario's commands up to the last tick and settles the sessions; every peer plays its effects into its sink on the way.
      *
      * @param leave whether the last peer's player leaves the game
-     * @return the recording sink of each peer
      */
-    private static @NotNull List<RerunScenario.@NotNull RecordingSink> play(@NotNull SessionMapGameScenario scenario, boolean leave) {
-        List<RerunScenario.RecordingSink> sinks = new ArrayList<>();
-
-        for (int peer = 0; peer < scenario.getPeerCount(); peer++) {
-            RerunScenario.RecordingSink sink = new RerunScenario.RecordingSink();
-
-            scenario.getRuntime(peer).setPresentationSink(sink);
-            sinks.add(sink);
-        }
-
+    private static void play(@NotNull SessionMapGameScenario scenario, boolean leave) {
         scenario.setFrameAction((peer, frame) -> {
             command(scenario, peer, frame);
 
             if (leave && peer == LEAVING_PEER && frame == LEAVE_FRAME) {
                 scenario.getLiveGame(peer).leaveNetwork();
             }
-
-            scenario.getRuntime(peer).getSimulation().getEffects().play();
         });
         scenario.runTicks(LAST_TICK);
         scenario.settle();
-
-        for (int peer = 0; peer < scenario.getPeerCount(); peer++) {
-            scenario.getRuntime(peer).getSimulation().getEffects().play();
-        }
-
-        return sinks;
     }
 
     /**

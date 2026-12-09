@@ -188,11 +188,8 @@ final class ConfirmedSessionOutputTest {
                 if (round == REQUEST_ROUND) {
                     Assertions.assertTrue(moving.requestLatency(LiveGame.MAXIMUM_LATENCY));
                 }
-
-                scenario.getRuntime(LEADING_PEER).getSimulation().getEffects().play();
             });
             scenario.runTicks(LAST_TICK);
-            scenario.getRuntime(LEADING_PEER).getSimulation().getEffects().play();
 
             List<String> notices = sink.getPlayed().stream().filter(line -> line.startsWith(RerunScenario.LATENCY)).toList();
 

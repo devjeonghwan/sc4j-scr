@@ -11,13 +11,14 @@ import org.fogofwarlabs.sc4j.engine.rollback.*;
 import org.fogofwarlabs.sc4j.engine.session.*;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.simulation.SimulationDriver;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.LocalActionJournal;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqArchive;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommand;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
-import org.fogofwarlabs.sc4j.scr.game.extension.ScrGamePlugin;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
+import org.fogofwarlabs.sc4j.scr.game.presentation.PresentationSink;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.replay.GameSourceFile;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
@@ -51,9 +52,12 @@ import java.util.function.IntConsumer;
  * datagrams and whose clock moves {@value #ROUND_MILLIS} ms after every round of game loops.
  * <p>
  * Each peer runs its game loops at its own cadence ({@link #step}): the live game's exchange, then the runtime's game loop, which runs a tick once
- * the session confirmed it. Every peer keeps the shared state hash and the turn count of each tick it ran ({@link #getSharedHashes},
- * {@link #getTurnCounts}) and the shared state hash of each tick its session confirmed ({@link #getConfirmedHashes}). A test drives a player
- * through its peer: the commands it submits to the peer's live game, for example from a frame action ({@link #setFrameAction}).
+ * the session confirmed it, then the play step of the tick effects, which presents through the runtime's presentation sink, if a peer setup
+ * gave it one ({@link PeerSetup}); the sink tells the game plugins of every played frame ({@link PresentationSink#framePlayed}), as the client's
+ * does. Every peer keeps the shared state hash and the turn count of each tick it ran ({@link #getSharedHashes}, {@link #getTurnCounts}) and the
+ * shared state hash of each tick its session confirmed ({@link #getConfirmedHashes}). A test drives a player through its peer: the commands it
+ * submits to the peer's live game, for example from a frame action ({@link #setFrameAction}) or a step action ({@link #setStepAction}). Each
+ * game has a unit finder search counter of its own, as each machine has.
  */
 public final class SessionMapGameScenario {
     /**
@@ -107,6 +111,40 @@ public final class SessionMapGameScenario {
          * @param frame the frame the peer's game is at
          */
         void onFrame(int peer, int frame);
+    }
+
+    /**
+     * Runs an action of a test before every game loop of a peer, also while its game does not advance, such as during a pause.
+     */
+    @FunctionalInterface
+    public interface StepAction {
+        /**
+         * Called before every game loop of a peer whose game did not end, after the frame action ({@link FrameAction}) and ahead of the live
+         * game's exchange.
+         *
+         * @param peer the peer's index in execution order
+         */
+        void beforeStep(int peer);
+    }
+
+    /**
+     * Prepares the runtime of each peer before its game starts, as a client prepares its own: for example its presentation sink
+     * ({@link ReplayRuntime#setPresentationSink}), which then hears the startup phases too, or the tick listeners of its simulation.
+     */
+    @FunctionalInterface
+    public interface PeerSetup {
+        /**
+         * The setup that leaves every runtime as it is: without a presentation sink.
+         */
+        @NotNull PeerSetup NONE = (peer, runtime) -> { };
+
+        /**
+         * Called for each peer in peer order once its runtime is created, before its game starts and its session is created.
+         *
+         * @param peer    the peer's index in execution order
+         * @param runtime the peer's runtime
+         */
+        void prepare(int peer, @NotNull ReplayRuntime runtime);
     }
 
     /**
@@ -324,8 +362,9 @@ public final class SessionMapGameScenario {
         SessionRules rules = SessionRules.tickStamped(SessionRules.DEFAULT_MAXIMUM_DELAY, EnumSet.of(inputMode),
                                                       SessionRules.DEFAULT_MAXIMUM_ROLLBACK_TICKS, SessionRules.DEFAULT_HASH_INTERVAL);
         DelayPolicy policy = inputMode == InputMode.ROLLBACK ? new FixedPolicy(ROLLBACK_CHOICE) : new AdaptiveDelayPolicy();
+        List<DelayPolicy> policies = Collections.nCopies(peers.size(), policy);
 
-        scenario.addPeers(gameData, mapPath, playerIds, seed, gameName, peers, network::getTransport, rules, Collections.nCopies(peers.size(), policy));
+        scenario.addPeers(gameData, mapPath, playerIds, seed, gameName, peers, network::getTransport, rules, policies, PeerSetup.NONE);
 
         return scenario;
     }
@@ -340,12 +379,14 @@ public final class SessionMapGameScenario {
      * @param seed      the game seed
      * @param gameName  the game's name, which may select a speed override
      * @param choices   the delay and mode of each peer's session, in peer order
+     * @param setup     the setup of each peer's runtime
      * @return the started scenario, its peers past the game start
      * @throws IOException if the map cannot be read or a game cannot start
      */
     public static @NotNull SessionMapGameScenario startMelee(@NotNull GameData gameData, @NotNull Path mapPath, int @NotNull [] playerIds, int seed,
-                                                             @NotNull String gameName, @NotNull List<@NotNull DelayChoice> choices) throws IOException {
-        return startMelee(gameData, mapPath, playerIds, seed, gameName, createFixedRules(), createFixedPolicies(choices));
+                                                             @NotNull String gameName, @NotNull List<@NotNull DelayChoice> choices,
+                                                             @NotNull PeerSetup setup) throws IOException {
+        return startMelee(gameData, mapPath, playerIds, seed, gameName, createFixedRules(), createFixedPolicies(choices), setup);
     }
 
     /**
@@ -359,24 +400,25 @@ public final class SessionMapGameScenario {
      * @param gameName  the game's name, which may select a speed override
      * @param rules     the rules of every peer's session
      * @param policies  the delay policy of each peer's session, in peer order
+     * @param setup     the setup of each peer's runtime
      * @return the started scenario, its peers past the game start
      * @throws IOException if the map cannot be read or a game cannot start
      */
     public static @NotNull SessionMapGameScenario startMelee(@NotNull GameData gameData, @NotNull Path mapPath, int @NotNull [] playerIds, int seed,
                                                              @NotNull String gameName, @NotNull SessionRules rules,
-                                                             @NotNull List<@NotNull DelayPolicy> policies) throws IOException {
+                                                             @NotNull List<@NotNull DelayPolicy> policies, @NotNull PeerSetup setup) throws IOException {
         long[] clock = new long[1];
         List<LockstepPeer> peers = createPeers(playerIds.length);
         InMemoryLockstepNetwork network = new InMemoryLockstepNetwork(peers, () -> clock[0], OVERDUE_MILLIS, DROP_MILLIS);
         SessionMapGameScenario scenario = new SessionMapGameScenario(clock, null);
 
-        scenario.addPeers(gameData, mapPath, playerIds, seed, gameName, peers, network::getTransport, rules, policies);
+        scenario.addPeers(gameData, mapPath, playerIds, seed, gameName, peers, network::getTransport, rules, policies, setup);
 
         return scenario;
     }
 
     /**
-     * Starts a melee game as {@link #startMelee(GameData, Path, int[], int, String, List)} does over the transports of a simulated network
+     * Starts a melee game as {@link #startMelee(GameData, Path, int[], int, String, List, PeerSetup)} does over the transports of a simulated network
      * ({@link #getNetwork()}), whose links are perfect until the test sets their conditions.
      *
      * @param gameData  the installed game data, which every peer's game reads
@@ -387,14 +429,16 @@ public final class SessionMapGameScenario {
      * @param choices   the delay and mode of each peer's session, in peer order
      * @param timeouts  the timing of the transports
      * @param linkSeed  the seed of the links' jitter and loss choices
+     * @param setup     the setup of each peer's runtime
      * @return the started scenario, its peers past the game start
      * @throws IOException if the map cannot be read or a game cannot start
      */
     public static @NotNull SessionMapGameScenario startMeleeOverLinks(@NotNull GameData gameData, @NotNull Path mapPath, int @NotNull [] playerIds,
                                                                       int seed, @NotNull String gameName, @NotNull List<@NotNull DelayChoice> choices,
-                                                                      @NotNull TransportTimeouts timeouts, long linkSeed) throws IOException {
+                                                                      @NotNull TransportTimeouts timeouts, long linkSeed,
+                                                                      @NotNull PeerSetup setup) throws IOException {
         return startMeleeOverLinks(gameData, mapPath, playerIds, seed, gameName, createFixedRules(), createFixedPolicies(choices),
-                                   peers -> new SimulatedLockstepNetwork(peers, SessionKind.TICK_STAMPED, timeouts, linkSeed));
+                                   peers -> new SimulatedLockstepNetwork(peers, SessionKind.TICK_STAMPED, timeouts, linkSeed), setup);
     }
 
     /**
@@ -409,18 +453,20 @@ public final class SessionMapGameScenario {
      * @param rules     the rules of every peer's session
      * @param policies  the delay policy of each peer's session, in peer order
      * @param networks  the source of the network, given the peers in peer order
+     * @param setup     the setup of each peer's runtime
      * @return the started scenario, its peers past the game start
      * @throws IOException if the map cannot be read or a game cannot start
      */
     public static @NotNull SessionMapGameScenario startMeleeOverLinks(@NotNull GameData gameData, @NotNull Path mapPath, int @NotNull [] playerIds,
                                                                       int seed, @NotNull String gameName, @NotNull SessionRules rules,
                                                                       @NotNull List<@NotNull DelayPolicy> policies,
-                                                                      @NotNull Function<List<LockstepPeer>, SimulatedLockstepNetwork> networks) throws IOException {
+                                                                      @NotNull Function<List<LockstepPeer>, SimulatedLockstepNetwork> networks,
+                                                                      @NotNull PeerSetup setup) throws IOException {
         List<LockstepPeer> peers = createPeers(playerIds.length);
         SimulatedLockstepNetwork network = networks.apply(peers);
         SessionMapGameScenario scenario = new SessionMapGameScenario(new long[1], network);
 
-        scenario.addPeers(gameData, mapPath, playerIds, seed, gameName, peers, network::getTransport, rules, policies);
+        scenario.addPeers(gameData, mapPath, playerIds, seed, gameName, peers, network::getTransport, rules, policies, setup);
 
         return scenario;
     }
@@ -462,12 +508,13 @@ public final class SessionMapGameScenario {
     }
 
     /**
-     * Creates the runtime of a peer's live game in session mode and starts it, as the client starts a live game ({@link LiveMapGameScenario#startLive}).
+     * Creates the runtime of a peer's live game in session mode, prepares it by the peer setup and starts it, as the client starts a live game
+     * ({@link LiveMapGameScenario#startLive}).
      *
      * @throws IOException if the map, its source file or the installed text files cannot be read
      */
     private static @NotNull ReplayRuntime startRuntime(@NotNull GameData gameData, @NotNull LiveGame live, @NotNull Path mapPath,
-                                                       @NotNull SimulationDriver driver) throws IOException {
+                                                       @NotNull SimulationDriver driver, int peer, @NotNull PeerSetup setup) throws IOException {
         ReplayRuntime runtime = ReplayRuntime.createLiveGame(live.getReplay(),
                                                              ChkFile.parseTolerant(live.getSetup().getMapData()),
                                                              gameData,
@@ -482,6 +529,7 @@ public final class SessionMapGameScenario {
 
         runtime.setSourceFile(GameSourceFile.read(mapPath));
         runtime.setSimulationDriver(driver);
+        setup.prepare(peer, runtime);
         live.startSession(runtime.getGame(), runtime.getFrameTiming());
         runtime.start(0);
 
@@ -577,6 +625,7 @@ public final class SessionMapGameScenario {
     private final @NotNull List<@NotNull Peer> peers;
 
     private @Nullable FrameAction frameAction;
+    private @Nullable StepAction stepAction;
 
     /**
      * Creates a {@link SessionMapGameScenario} instance without peers.
@@ -590,6 +639,7 @@ public final class SessionMapGameScenario {
         this.peers   = new ArrayList<>();
 
         this.frameAction = null;
+        this.stepAction  = null;
     }
 
     /**
@@ -695,6 +745,15 @@ public final class SessionMapGameScenario {
     }
 
     /**
+     * Sets the action of a test before every game loop of a peer.
+     *
+     * @param stepAction the action, or {@code null} for none
+     */
+    public void setStepAction(@Nullable StepAction stepAction) {
+        this.stepAction = stepAction;
+    }
+
+    /**
      * Makes a peer stop or resume its game loops, as a machine whose game no longer runs: a silent peer sends nothing.
      *
      * @param peer   the peer's index in execution order
@@ -734,8 +793,8 @@ public final class SessionMapGameScenario {
 
     /**
      * Runs one game loop of a peer if its session may run the next tick: the frame action at a frame past those the peer reached
-     * ({@link #setFrameAction}), the live game's exchange, then the runtime's game loop, after which the peer keeps the tick's shared state hash
-     * and its game plugins hear that the frame was played.
+     * ({@link #setFrameAction}), the step action ({@link #setStepAction}), the live game's exchange, then the runtime's game loop and the play
+     * step of the tick effects, after which the peer keeps the shared state hash of a tick that ran.
      *
      * @param peer the peer's index in execution order
      * @return {@code true} if a tick ran, {@code false} otherwise (the session waits, or the peer's game ended)
@@ -745,12 +804,17 @@ public final class SessionMapGameScenario {
         Peer current = this.peers.get(peer);
         Game game = current.runtime.getGame();
         FrameAction action = this.frameAction;
+        StepAction stepAction = this.stepAction;
         int frame = game.getCurrentFrame();
 
         if (action != null && !current.ended && frame > current.lastFrame) {
             current.lastFrame = frame;
 
             action.onFrame(peer, frame);
+        }
+
+        if (stepAction != null && !current.ended) {
+            stepAction.beforeStep(peer);
         }
 
         if (current.ended || !current.live.exchangeTurn(game.getCurrentFrame())) {
@@ -769,6 +833,8 @@ public final class SessionMapGameScenario {
             throw Exceptions.newIllegalStateException("The game of peer {0} failed: {1}", peer, current.runtime.getFailure());
         }
 
+        current.runtime.getSimulation().getEffects().play();
+
         if (!ran) {
             current.ended = game.getEnd() != null;
 
@@ -777,10 +843,6 @@ public final class SessionMapGameScenario {
 
         current.sharedHashes.add(game.getEngineGame().computeSharedStateHash());
         current.turnCounts.add(game.getTurnCount());
-
-        for (ScrGamePlugin plugin : game.getPlugins()) {
-            plugin.onFramePlayed(game.getCurrentFrame());
-        }
 
         return true;
     }
@@ -879,7 +941,8 @@ public final class SessionMapGameScenario {
 
     /**
      * Brings every running peer that is not silent up to date without a new tick ({@link RollbackSession#update}) until its session settled:
-     * every tick it ran is confirmed and ran with its confirmed inputs.
+     * every tick it ran is confirmed and ran with its confirmed inputs. Then every peer that is not silent runs again the local writes of its
+     * game plugins that a rollback left pending, as before its next tick, and plays the tick effects.
      *
      * @throws IllegalStateException if the sessions did not settle within the scenario's rounds
      */
@@ -895,6 +958,8 @@ public final class SessionMapGameScenario {
             }
 
             if (done) {
+                this.catchUp();
+
                 return;
             }
 
@@ -904,6 +969,23 @@ public final class SessionMapGameScenario {
         throw Exceptions.newIllegalStateException("The sessions did not settle within {0} rounds.", MAXIMUM_ROUNDS);
     }
 
+
+    /**
+     * Makes every peer that is not silent run again the pending local writes of its game, as before its next tick, and play the tick effects.
+     */
+    private void catchUp() {
+        for (Peer peer : this.peers) {
+            if (!peer.silent) {
+                LocalActionJournal actions = peer.runtime.getGame().getEngineGame().getLocalActions();
+
+                if (actions.getPendingCount() > 0) {
+                    actions.run(() -> { });
+                }
+
+                peer.runtime.getSimulation().getEffects().play();
+            }
+        }
+    }
 
     /**
      * Moves the clock of a simulated network by one round; an in-memory network's clock stays.
@@ -923,7 +1005,7 @@ public final class SessionMapGameScenario {
      */
     private void addPeers(@NotNull GameData gameData, @NotNull Path mapPath, int @NotNull [] playerIds, int seed, @NotNull String gameName,
                           @NotNull List<@NotNull LockstepPeer> peers, @NotNull Function<@NotNull LockstepPeer, @NotNull TickInputTransport> transports,
-                          @NotNull SessionRules rules, @NotNull List<@NotNull DelayPolicy> policies) throws IOException {
+                          @NotNull SessionRules rules, @NotNull List<@NotNull DelayPolicy> policies, @NotNull PeerSetup peerSetup) throws IOException {
         MpqArchive mapArchive = MpqArchive.open(mapPath);
         byte[] mapData = mapArchive.readFile(ChkFile.ARCHIVE_ENTRY);
         LobbyResolution.Table table = createTable(ChkFile.parseTolerant(mapData), playerIds.length);
@@ -946,7 +1028,7 @@ public final class SessionMapGameScenario {
 
             live.attachSession(peerSession, peerSession, peerIds);
 
-            ReplayRuntime runtime = startRuntime(gameData, live, mapPath, peerSession);
+            ReplayRuntime runtime = startRuntime(gameData, live, mapPath, peerSession, index, peerSetup);
             ScrSessionLoop loop = new ScrSessionLoop(live, runtime, peerIds);
 
             peerSession.session = new RollbackSession(runtime.getSimulation(), loop, transports.apply(peers.get(index)),

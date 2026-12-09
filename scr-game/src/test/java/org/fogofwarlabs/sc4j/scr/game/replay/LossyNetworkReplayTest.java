@@ -36,14 +36,9 @@ final class LossyNetworkReplayTest {
     private static final int CORPUS_TICK_LIMIT = 3000;
     private static final int PEER_COUNT = 3;
     /**
-     * The peers of the EUD game, whose snapshots are large.
+     * The ticks of the EUD game outside the corpus run, whose snapshots are large and slow to capture.
      */
-    private static final int EUD_PEER_COUNT = 2;
-    /**
-     * The ticks of the EUD game: each session's timeline keeps a buffer in every slot of its snapshot ring that a capture reached, so the
-     * memory of the large snapshots grows with the ticks the sessions run.
-     */
-    private static final int EUD_TICK_LIMIT = 64;
+    private static final int EUD_TICK_LIMIT = 400;
     /**
      * The ticks the session games stay before the end of the replay, past the ticks a peer runs ahead.
      */
@@ -63,19 +58,15 @@ final class LossyNetworkReplayTest {
     private static final int ORIGINAL_USE_MAP_SETTINGS_COUNT = 3;
 
     /**
-     * A replay of the corpus run with its test name, the ticks it compares and its number of peers.
+     * A replay of the corpus run with its test name.
      */
     private static final class CorpusReplay {
         private final @NotNull String name;
         private final @NotNull Path replay;
-        private final int tickLimit;
-        private final int peerCount;
 
-        private CorpusReplay(@NotNull String name, @NotNull Path replay, int tickLimit, int peerCount) {
-            this.name      = name;
-            this.replay    = replay;
-            this.tickLimit = tickLimit;
-            this.peerCount = peerCount;
+        private CorpusReplay(@NotNull String name, @NotNull Path replay) {
+            this.name   = name;
+            this.replay = replay;
         }
     }
 
@@ -148,7 +139,7 @@ final class LossyNetworkReplayTest {
         for (int index = 0; index < corpusReplays.size(); index += CORPUS_STRIDE) {
             Path replay = corpusReplays.get(index);
 
-            replays.add(new CorpusReplay("corpus/" + name(corpus, replay), replay, CORPUS_TICK_LIMIT, PEER_COUNT));
+            replays.add(new CorpusReplay("corpus/" + name(corpus, replay), replay));
         }
 
         Path originals = ExternalInput.REPLAYS.getPath();
@@ -168,16 +159,16 @@ final class LossyNetworkReplayTest {
 
             if (isUseMapSettings && useMapSettings < ORIGINAL_USE_MAP_SETTINGS_COUNT) {
                 useMapSettings++;
-                replays.add(new CorpusReplay("original-ums/" + name(originals, replay), replay, CORPUS_TICK_LIMIT, PEER_COUNT));
+                replays.add(new CorpusReplay("original-ums/" + name(originals, replay), replay));
             } else if (!isUseMapSettings && melee < ORIGINAL_MELEE_COUNT) {
                 melee++;
-                replays.add(new CorpusReplay("original-melee/" + name(originals, replay), replay, CORPUS_TICK_LIMIT, PEER_COUNT));
+                replays.add(new CorpusReplay("original-melee/" + name(originals, replay), replay));
             }
         }
 
         String eud = GameTestResources.REPLAY_EUD_WORM_GROWING;
 
-        replays.add(new CorpusReplay("eud/" + eud, GameTestResources.getPath(eud), EUD_TICK_LIMIT, EUD_PEER_COUNT));
+        replays.add(new CorpusReplay("eud/" + eud, GameTestResources.getPath(eud)));
 
         return replays;
     }
@@ -205,7 +196,7 @@ final class LossyNetworkReplayTest {
     @ExtendWith(GameResourcesExtension.class)
     @Test
     void an_eud_replay_over_lossy_links_confirms_the_hashes_of_straight_playback(@NotNull InstallationTestResources resources) throws IOException {
-        checkReplay(resources.getGameData(), GameTestResources.getPath(GameTestResources.REPLAY_EUD_WORM_GROWING), EUD_TICK_LIMIT, EUD_PEER_COUNT,
+        checkReplay(resources.getGameData(), GameTestResources.getPath(GameTestResources.REPLAY_EUD_WORM_GROWING), EUD_TICK_LIMIT, PEER_COUNT,
                     false);
     }
 
@@ -224,7 +215,7 @@ final class LossyNetworkReplayTest {
         GameData gameData = resources.getGameData();
 
         return pickCorpusReplays().stream().map(input -> DynamicTest.dynamicTest(input.name, input.replay.toUri(), () -> {
-            checkReplay(gameData, input.replay, input.tickLimit, input.peerCount, true);
+            checkReplay(gameData, input.replay, CORPUS_TICK_LIMIT, PEER_COUNT, true);
         }));
     }
 }
