@@ -13,6 +13,8 @@ import org.fogofwarlabs.sc4j.scr.game.session.LiveGame;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalInterfaceState;
+import org.fogofwarlabs.sc4j.scr.game.unit.UnitSystem;
+import org.fogofwarlabs.sc4j.scr.game.unit.finder.SearchCounter;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -90,6 +92,21 @@ public final class LiveMapGameScenario {
         live.attachReplaySession(session);
 
         return runtime;
+    }
+
+    /**
+     * Gives a game the unit finder search counter of a process of its own, at the value of the counter it shared so far: the counter belongs to
+     * the process ({@link UnitSystem#getUnitFinderSearchCounter()}) and a restore sets it to the value of the game's snapshot, so games that
+     * stand for several machines in one process each need their own.
+     *
+     * @param game the game
+     */
+    static void separateSearchCounter(@NotNull Game game) {
+        UnitSystem units = game.getUnitSystem();
+        SearchCounter counter = new SearchCounter();
+
+        counter.setValue(units.getUnitFinderSearchCounter().getValue());
+        units.setUnitFinderSearchCounter(counter);
     }
 
     /**

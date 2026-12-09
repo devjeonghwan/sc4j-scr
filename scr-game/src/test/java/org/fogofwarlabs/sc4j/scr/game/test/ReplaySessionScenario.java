@@ -513,7 +513,8 @@ public final class ReplaySessionScenario implements AutoCloseable {
 
     /**
      * Creates the start of a playback of a replay ({@link ScrReplayPlayback#createStart}) whose game has the local interface inputs of a
-     * client, which EUD triggers may read ({@link LiveMapGameScenario#prepareInterface}).
+     * client, which EUD triggers may read ({@link LiveMapGameScenario#prepareInterface}), and the unit finder search counter of a process of
+     * its own ({@link LiveMapGameScenario#separateSearchCounter}).
      *
      * @throws IOException if the replay holds no map or its start does not fit the game
      */
@@ -527,7 +528,10 @@ public final class ReplaySessionScenario implements AutoCloseable {
         ReplayStart start = new ScrReplayPlayback(replay, ChkFile.parseTolerant(mapData), gameData).createStart(Game.FACTORY);
 
         try {
-            LiveMapGameScenario.prepareInterface(start.getSimulation().getGame().getSystem(Game.SYSTEM_KEY));
+            Game game = start.getSimulation().getGame().getSystem(Game.SYSTEM_KEY);
+
+            LiveMapGameScenario.prepareInterface(game);
+            LiveMapGameScenario.separateSearchCounter(game);
         } catch (IOException | RuntimeException exception) {
             start.close();
 

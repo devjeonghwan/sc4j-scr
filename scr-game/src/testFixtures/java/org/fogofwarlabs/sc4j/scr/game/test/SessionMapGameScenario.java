@@ -478,6 +478,7 @@ public final class SessionMapGameScenario {
                                                              RunningGameScenario.INSTRUCTION_LIMIT);
 
         LiveMapGameScenario.prepareInterface(runtime.getGame());
+        LiveMapGameScenario.separateSearchCounter(runtime.getGame());
 
         runtime.setSourceFile(GameSourceFile.read(mapPath));
         runtime.setSimulationDriver(driver);
