@@ -22,6 +22,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Reads MPQ map archives with tolerant header, table and sector handling.
@@ -933,6 +934,36 @@ public final class MpqArchive {
         }
 
         return content.contents;
+    }
+
+    /**
+     * Returns the size of the archive's bytes: the contents of an archive opened from contents, or the archive file.
+     *
+     * @return the archive size in bytes, the bytes before and after the MPQ included
+     */
+    public long getArchiveLength() {
+        return this.archiveData.getLength();
+    }
+
+    /**
+     * Reads bytes of the archive, the bytes before and after the MPQ included: of the contents, or of the archive file during one access.
+     *
+     * @param position the archive offset
+     * @param target   the destination
+     * @param offset   the destination offset
+     * @param length   the byte count
+     * @throws IOException               if the archive file cannot be read or changed after the archive was opened
+     * @throws IndexOutOfBoundsException if the range is not inside the archive or the destination
+     */
+    public void readArchiveBytes(long position, byte @NotNull [] target, int offset, int length) throws IOException {
+        Objects.checkFromIndexSize(offset, length, target.length);
+        Objects.checkFromIndexSize(position, length, this.archiveData.getLength());
+
+        try (Closeable ignored = this.archiveData.access()) {
+            this.archiveData.read(position, target, offset, length);
+        } catch (UncheckedIOException exception) {
+            throw exception.getCause();
+        }
     }
 
     /**
