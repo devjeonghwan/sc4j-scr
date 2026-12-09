@@ -959,10 +959,14 @@ public final class MpqArchive {
         Objects.checkFromIndexSize(offset, length, target.length);
         Objects.checkFromIndexSize(position, length, this.archiveData.getLength());
 
-        try (Closeable ignored = this.archiveData.access()) {
+        Closeable access = this.archiveData.access();
+
+        try {
             this.archiveData.read(position, target, offset, length);
         } catch (UncheckedIOException exception) {
             throw exception.getCause();
+        } finally {
+            access.close();
         }
     }
 
