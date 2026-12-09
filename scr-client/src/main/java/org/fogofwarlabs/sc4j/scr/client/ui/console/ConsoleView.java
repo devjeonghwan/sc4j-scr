@@ -4319,6 +4319,26 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
     }
 
     /**
+     * @return the text listener of the installed message lines, which chooses what the message area draws, or {@code null} before
+     *         {@link #installMessageLines}
+     */
+    public MessageLines.@Nullable TextListener getMessageTextListener() {
+        return this.messageArea;
+    }
+
+    /**
+     * Draws the message area of the installed message lines again from their line memory ({@link MessageAreaTexts#redraw}), after the lines
+     * changed without notifying it, such as by a restore of the game; nothing happens before {@link #installMessageLines}.
+     */
+    public void redrawMessages() {
+        MessageAreaTexts area = this.messageArea;
+
+        if (area != null) {
+            area.redraw();
+        }
+    }
+
+    /**
      * Draws the message area ({@link MessageAreaUtils}) of the installed message lines (run from the interface loop), unless the placement hides
      * the message lines ({@link ScrConsolePlacement.Readout#MESSAGES}).
      */

@@ -1,6 +1,5 @@
 package org.fogofwarlabs.sc4j.scr.client;
 
-import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.base.io.AtomicFileUtils;
@@ -62,11 +61,10 @@ import org.fogofwarlabs.sc4j.scr.game.player.*;
 import org.fogofwarlabs.sc4j.scr.game.presentation.*;
 import org.fogofwarlabs.sc4j.scr.game.replay.*;
 import org.fogofwarlabs.sc4j.scr.game.save.*;
-import org.fogofwarlabs.sc4j.scr.game.session.LatencyNotice;
+import org.fogofwarlabs.sc4j.scr.game.sprite.SelectionImages;
 import org.fogofwarlabs.sc4j.scr.game.session.LiveGame;
 import org.fogofwarlabs.sc4j.scr.game.session.LocalCommandSink;
 import org.fogofwarlabs.sc4j.scr.game.session.NativePeerIds;
-import org.fogofwarlabs.sc4j.scr.game.session.PauseNotice;
 import org.fogofwarlabs.sc4j.scr.game.session.ScrSessionLoop;
 import org.fogofwarlabs.sc4j.scr.game.session.WaitingPlayer;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.CampaignMissions;
@@ -187,16 +185,6 @@ public final class ClientSession implements AutoCloseable {
     private static final int CHAT_PACKET_OVERHEAD = CHAT_TEXT_OFFSET + 1;
 
     /**
-     * The two little-endian WORD coordinates in a minimap ping.
-     */
-    private static final int MINIMAP_PING_PAYLOAD_BYTES = 4;
-
-    /**
-     * The payload offset of the vertical WORD coordinate in a minimap ping.
-     */
-    private static final int MINIMAP_PING_VERTICAL_OFFSET = Short.BYTES;
-
-    /**
      * The exclusive ordinary player recipient ID limit.
      */
     private static final int CHAT_PLAYER_RECIPIENT_LIMIT = 15;
@@ -267,29 +255,6 @@ public final class ClientSession implements AutoCloseable {
     private static final int SHARED_VISION_MASK = 0xFFFF;
 
     private static final @NotNull Logger LOGGER = Logger.of(ClientSession.class);
-
-    /**
-     * Presents the game loops that the session's frame steps run ({@link #setFramePresenter}). The paused loops of a replay and the loops of a
-     * seek are not presented.
-     */
-    public interface FramePresenter {
-        /**
-         * Submits the presentation effects of a game loop that a frame step runs, when the session follows the loop, outside the loop's tick
-         * and after the loop's sounds: each an effect of the loop's tick that takes the values it shows now and plays at the session's play
-         * step right after it ({@link TickEffects#play()}). A failure of the submit or of an effect stops the playback as a failed step
-         * ({@link #getStatus()}).
-         *
-         * @param effects   the tick effect journal of the game's simulation
-         * @param tick      the tick of the loop
-         * @param completed whether the loop completed its frame: it ran one and did not end the game
-         */
-        void submitEffects(@NotNull TickEffects effects, int tick, boolean completed);
-
-        /**
-         * Presents a game loop that a frame step ran, after the session followed the loop and played its effects, outside the loop's tick.
-         */
-        void presentFrame();
-    }
 
     /**
      * Runs the game loops of the started game as the ticks of its engine game session ({@link #getGameSession()}) over the runtime's
@@ -700,7 +665,8 @@ public final class ClientSession implements AutoCloseable {
          * Called after the game was restored to its state before a tick, which runs next: state derived from the later ticks is stale. The game's
          * systems rebuilt their local state already.
          * <p>
-         * Drops what the session derived from the game loops after the restored tick ({@link ClientSession#onRestore}).
+         * Drops what the session derived from the game loops after the restored tick and tells the restore listener
+         * ({@link ClientSession#onRestore}).
          *
          * @param game the game in its restored state
          * @param tick the tick that runs next
@@ -1375,21 +1341,20 @@ public final class ClientSession implements AutoCloseable {
     private boolean waitingForTurns;
 
     /**
-     * Whether the simulation ran a game loop that the session did not follow yet ({@link #onTick}, {@link #followLoop}), its tick, and whether
-     * that loop completed its frame.
+     * Whether the simulation ran a game loop that the session did not follow yet ({@link #onTick}, {@link #followLoop}), and whether that loop
+     * completed its frame.
      */
     private boolean loopPending;
-    private int loopTick;
     private boolean loopCompleted;
 
     /**
-     * Whether the game loops that run now are presented ({@link #stepFrame(boolean)}).
+     * The client side that presents the output of the game's ticks ({@link #setPresentationSink}), the cursor modes of the local interface
+     * ({@link #setLocalInterfaceMode}) and the listener of the game's restores ({@link #setRestoreListener}), each {@code null} or
+     * {@link LocalInterfaceMode#NONE} for none.
      */
-    private boolean loopPresented;
-    /**
-     * The presenter of the game loops that the frame steps run ({@link #setFramePresenter}), or {@code null} for none.
-     */
-    private @Nullable FramePresenter framePresenter;
+    private @Nullable PresentationSink presentationSink;
+    private @NotNull LocalInterfaceMode localInterfaceMode;
+    private @Nullable Runnable restoreListener;
 
     /**
      * The tick effect journal of the started game's simulation, which the session plays after each loop ({@link #followLoop}), and the player
@@ -1502,8 +1467,6 @@ public final class ClientSession implements AutoCloseable {
      */
     private @NotNull String chatLabel;
 
-    private final @NotNull List<int[]> minimapPings;
-
     private @Nullable ReplayCommandIssuer pendingCommandIssuer;
     private @Nullable ReplayCommand pendingCommand;
     private @Nullable ReplaySelectionCommand pendingSelection;
@@ -1575,11 +1538,11 @@ public final class ClientSession implements AutoCloseable {
         this.waitingForTurns = false;
 
         this.loopPending   = false;
-        this.loopTick      = 0;
         this.loopCompleted = false;
 
-        this.loopPresented  = false;
-        this.framePresenter = null;
+        this.presentationSink   = null;
+        this.localInterfaceMode = LocalInterfaceMode.NONE;
+        this.restoreListener    = null;
 
         this.tickEffects = null;
         this.soundPlayer = null;
@@ -1627,8 +1590,6 @@ public final class ClientSession implements AutoCloseable {
 
         this.chatRecipient = ChatPrompt.RECIPIENT_ALL;
         this.chatLabel     = "";
-
-        this.minimapPings = new ArrayList<>();
 
         this.pendingCommandIssuer = null;
         this.pendingCommand       = null;
@@ -2335,13 +2296,46 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * Sets the presenter of the game loops that the frame steps run ({@link #stepFrame(boolean)}): it submits each such loop's effects while the
-     * session follows the loop and hears the loop after the session followed it, both outside the loop's tick, also after a replay restart.
+     * Sets the client side that presents the output of the game's ticks ({@link ReplayRuntime#setPresentationSink}): the output of each tick
+     * that runs from now on is an effect of the tick that plays at the session's play step after it ({@link #followLoop}), also after a replay
+     * restart. The startup phases and the loops that ran before are not presented; the loops of a seek are not presented either
+     * ({@link TickEffects#setPresenting}).
      *
-     * @param framePresenter the presenter, or {@code null} for none
+     * @param presentationSink the client side
+     * @throws IllegalStateException if a presentation sink is already set
      */
-    public void setFramePresenter(@Nullable FramePresenter framePresenter) {
-        this.framePresenter = framePresenter;
+    public void setPresentationSink(@NotNull PresentationSink presentationSink) {
+        if (this.presentationSink != null) {
+            throw Exceptions.newIllegalStateException("The presentation sink is set once.");
+        }
+
+        this.presentationSink = presentationSink;
+
+        if (this.runtime != null) {
+            this.runtime.setPresentationSink(presentationSink);
+        }
+    }
+
+    /**
+     * Sets the cursor modes of the local interface, which the client owns: the game's interface link reaches them through its own path
+     * ({@link InterfaceLink#setLocalInterfaceMode}), and a seek back of the session ends them ({@link #requestSeek}).
+     *
+     * @param localInterfaceMode the cursor modes, or {@code null} for {@link LocalInterfaceMode#NONE}
+     */
+    public void setLocalInterfaceMode(@Nullable LocalInterfaceMode localInterfaceMode) {
+        this.localInterfaceMode = localInterfaceMode != null ? localInterfaceMode : LocalInterfaceMode.NONE;
+
+        this.state.getInterfaceLink().setLocalInterfaceMode(localInterfaceMode);
+    }
+
+    /**
+     * Sets the listener that hears every restore of the game, after the session dropped what it derived from the game loops after the restored
+     * tick ({@link #onRestore}), such as a seek back.
+     *
+     * @param restoreListener the listener, or {@code null} for none
+     */
+    public void setRestoreListener(@Nullable Runnable restoreListener) {
+        this.restoreListener = restoreListener;
     }
 
 
@@ -2966,6 +2960,10 @@ public final class ClientSession implements AutoCloseable {
 
             this.configureViewerSpeed(this.runtime);
 
+            if (this.presentationSink != null) {
+                this.runtime.setPresentationSink(this.presentationSink);
+            }
+
             if (this.runtime.getFailure() != null) {
                 this.playbackFailure = "Startup " + this.runtime.getPhase() + ": " + this.runtime.getFailure().getMessage();
                 this.failureBoundary = describeBoundary(this.runtime.getFailure());
@@ -3367,11 +3365,10 @@ public final class ClientSession implements AutoCloseable {
 
     /**
      * Executes one replay frame, optionally without its sounds, as when running unpaced: the next tick of the engine game session
-     * ({@link GameSession#runTick()}). After the loop's tick the session follows the loop ({@link #followLoop}), where the presenter submits the
-     * loop's effects ({@link FramePresenter#submitEffects}) and the session plays them, then the presenter hears the loop
-     * ({@link #setFramePresenter}); an exception of {@link FramePresenter#presentFrame()} reaches the caller and is no step failure. A stopped
-     * or finished game and a missing network player's turn do not complete a frame ({@link #isWaitingForTurns()}). A step without sound first
-     * plays the effects queued before it, such as the sounds of the startup phases ({@link #playQueuedEffects}); a failure of one runs no loop.
+     * ({@link GameSession#runTick()}). After the loop's tick the session follows the loop ({@link #followLoop}), where the loop's effects play,
+     * its presentation through the presentation sink ({@link #setPresentationSink}). A stopped or finished game and a missing network player's
+     * turn do not complete a frame ({@link #isWaitingForTurns()}). A step without sound first plays the effects queued before it, such as the
+     * sounds of the startup phases ({@link #playQueuedEffects}); a failure of one runs no loop.
      *
      * @param audible whether the frame's sound events are played
      * @return {@code true} if a frame completed, {@code false} otherwise
@@ -3392,22 +3389,14 @@ public final class ClientSession implements AutoCloseable {
         boolean completed;
         boolean followed;
 
-        this.loopPending   = false;
-        this.loopPresented = true;
+        this.loopPending = false;
         this.setLoopsAudible(audible);
 
         try {
             completed = current.runTick();
             followed  = this.followLoop();
         } finally {
-            this.loopPresented = false;
             this.refreshPendingCommand();
-        }
-
-        FramePresenter presenter = this.framePresenter;
-
-        if (followed && presenter != null) {
-            presenter.presentFrame();
         }
 
         return followed && completed;
@@ -3446,10 +3435,11 @@ public final class ClientSession implements AutoCloseable {
      * Starts a seek of the replay to a frame, which {@link #updateSeek()} runs ({@link ReplayRuntime#requestSeek}): the game loops up to the frame
      * run without presentation and their sounds are discarded. A frame before the last completed frame first restores the game from the nearest
      * snapshot of the replay player's timeline, also at the replay's end, and the seek runs the replay's own frames from there, without the game
-     * loops the playback ran paused. The restored game shows its captured vision, selection circles and message lines, and the session drops
-     * what it derived from the later loops: their minimap pings and queued sounds. What the viewer chose carries over, as at a restart: the
-     * local selection is emptied before the restore, the reveal and the players the vision dialog unchecked stay
-     * ({@link LocalVision#keepViewerChoice}), and the playback goes on unpaused at the speed setting and factor it played at. A new seek
+     * loops the playback ran paused. The restored game shows its captured vision and message lines, and the session drops what it derived from
+     * the later loops: their queued effects. What the viewer chose carries over, as at a restart: the local selection is emptied after the
+     * restore with no selection circle marked and the cursor modes end ({@link #clearLocalSelection}), the reveal and the players the vision
+     * dialog unchecked stay ({@link LocalVision#keepViewerChoice}), and the playback goes on unpaused at the speed setting and factor it played
+     * at. A new seek
      * replaces the running one. A seek back after a game loop that failed in the simulation's tick runner ({@link #canSeekBackPastFailure()})
      * restores a snapshot before the failed loop, which ends the failure, and the session drops the stopping reason. A seek forward of a session
      * that cannot step and any other seek after a failure start none; only a restart ({@link #reset()}) leaves such a failure. A failed restore is
@@ -3492,10 +3482,6 @@ public final class ClientSession implements AutoCloseable {
         int speedSetting = timing.getSpeedIndex();
         int speedFactor = timing.getFactor();
 
-        if (back) {
-            this.clearLocalSelection();
-        }
-
         try {
             current.requestSeek(frame);
         } catch (IOException | RuntimeException exception) {
@@ -3511,6 +3497,7 @@ public final class ClientSession implements AutoCloseable {
         }
 
         if (back) {
+            this.clearLocalSelection();
             vision.keepViewerChoice(revealed, hiddenPlayers);
             this.resumeAfterSeekBack(speedSetting, speedFactor);
         }
@@ -3546,18 +3533,19 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * Empties the local selection before a seek back restores the game, as a start leaves it, and ends the cursor modes: the restore marks the
-     * selection circles of the local selection again, and its units may not exist at the restored tick.
+     * Empties the local selection after a seek back restored the game, as a start leaves it, marks the selection circles again for the empty
+     * selection ({@link SelectionImages#rebuildNodes}) and ends the cursor modes of the local interface: the restore brought back the local
+     * selection of the replay's local player at the restored tick with its circles, which are not the viewer's.
      */
     private void clearLocalSelection() {
-        InterfaceLink link = this.state.getInterfaceLink();
-        LocalSelection selection = link.getLocalSelection();
+        LocalSelection selection = this.state.getInterfaceLink().getLocalSelection();
 
         for (int position = 0; position < LocalSelection.CAPACITY; position++) {
             selection.setSelectedPoolIndexRaw(position, LocalSelection.EMPTY_SLOT);
         }
 
-        link.getLocalInterfaceMode().leaveModes();
+        this.presentation.getSelectionImages().rebuildNodes();
+        this.localInterfaceMode.leaveModes();
     }
 
     /**
@@ -3677,7 +3665,7 @@ public final class ClientSession implements AutoCloseable {
 
     /**
      * Sets whether the game loops that run next play their sounds ({@link ScrSoundPlayer#setAudible}), for loops the session presents: a frame
-     * step without sound mutes the game's sound player and still presents its loop's other effects ({@link FramePresenter#submitEffects}). The
+     * step without sound mutes the game's sound player and still presents its loop's other effects ({@link #setPresentationSink}). The
      * player mutes a sound when it plays, so the step plays the effects queued before it first ({@link #playQueuedEffects}).
      *
      * @param audible whether the loops' sounds play
@@ -3807,18 +3795,17 @@ public final class ClientSession implements AutoCloseable {
         ReplaySession replaySession = this.runtime == null ? null : this.runtime.getSession();
 
         this.loopPending   = true;
-        this.loopTick      = tick;
         this.loopCompleted = replaySession != null && replaySession.isFrameCompleted();
     }
 
     /**
-     * Drops what the session derived from the game loops after the tick a restore brought the game back to: the noted loop, the collected
-     * minimap pings and the effects queued for the next play step ({@link TickEffects#dropQueued}). The HUD shows the restored game: its
-     * selection panels start over, as at a start, and the display panels refresh ({@link InterfaceLink#requestDisplayRefresh}).
+     * Drops what the session derived from the game loops after the tick a restore brought the game back to: the noted loop and the effects
+     * queued for the next play step ({@link TickEffects#dropQueued}). The HUD shows the restored game: its selection panels start over, as at a
+     * start, and the display panels refresh ({@link InterfaceLink#requestDisplayRefresh}). Then the restore listener hears the restore
+     * ({@link #setRestoreListener}).
      */
     private void onRestore() {
         this.loopPending = false;
-        this.minimapPings.clear();
 
         TickEffects effects = this.tickEffects;
 
@@ -3830,14 +3817,17 @@ public final class ClientSession implements AutoCloseable {
 
         resetSelectionPanels(link.getLocalInterface());
         link.requestDisplayRefresh();
+
+        if (this.restoreListener != null) {
+            this.restoreListener.run();
+        }
     }
 
     /**
-     * Follows the game loop that the simulation ran last ({@link #onTick}), after the loop's tick and outside it: the minimap pings the loop
-     * executed are collected ({@link #takeMinimapPings()}), a loop that completed its frame counts as a simulation tick of the phase timing and
-     * updates a live game's outcome, the presenter submits the presentation effects of a loop that a frame step presents
-     * ({@link FramePresenter#submitEffects}), then the loop's effects play ({@link TickEffects#play()}): its sounds when it was audible and its
-     * presentation effects. A failure, also one of an effect, is retained as the stopping reason.
+     * Follows the game loop that the simulation ran last ({@link #onTick}), after the loop's tick and outside it: a loop that completed its
+     * frame counts as a simulation tick of the phase timing, then the loop's effects play ({@link TickEffects#play()}): its sounds when it was
+     * audible and its presentation through the presentation sink ({@link #setPresentationSink}). A failure, also one of an effect, is retained
+     * as the stopping reason.
      *
      * @return {@code true} if the session followed a loop, {@code false} if no loop ran or following it failed
      */
@@ -3849,22 +3839,11 @@ public final class ClientSession implements AutoCloseable {
         this.loopPending = false;
 
         try {
-            this.receiveMinimapPings();
-
             if (this.loopCompleted && this.phaseTiming != null) {
                 this.phaseTiming.addSimulationTick();
             }
 
-            if (this.loopCompleted && this.liveGame != null) {
-                this.liveGame.updateOutcome(this.state);
-            }
-
-            FramePresenter presenter = this.framePresenter;
             TickEffects effects = this.tickEffects;
-
-            if (this.loopPresented && presenter != null && effects != null) {
-                presenter.submitEffects(effects, this.loopTick, this.loopCompleted);
-            }
 
             if (effects != null) {
                 effects.play();
@@ -3888,61 +3867,6 @@ public final class ClientSession implements AutoCloseable {
         this.playbackFailure = "Blocked in " + this.requireRuntime().getPhase() + " after completed frame " + this.getLastCompletedFrame() +
                                ", state frame " + this.state.getCurrentFrame() + ": " + exception.getMessage();
         this.failureBoundary = describeBoundary(exception);
-    }
-
-    /**
-     * Collects the minimap pings the last step executed ({@link ReplaySession#getExecutedCommands()}) in command order as sender
-     * and two unsigned 16-bit coordinates.
-     */
-    private void receiveMinimapPings() {
-        if (this.runtime == null || this.runtime.getSession() == null) {
-            return;
-        }
-
-        for (ReplayCommand command : this.runtime.getSession().getExecutedCommands()) {
-            byte[] payload = command.getPayload();
-
-            if (command.getTypeId() != ReplayCommandIds.MINIMAP_PING || payload.length != MINIMAP_PING_PAYLOAD_BYTES) {
-                continue;
-            }
-
-            ReplayCommandIssuer issuer = ReplayCommandIssuer.resolve(this.state, command.getPlayerId());
-
-            if (issuer.getStatus() != ReplayCommandIssuer.Status.RESOLVED) {
-                continue;
-            }
-
-            this.minimapPings.add(new int[]{issuer.getCommandPlayerIndex(),
-                                            LittleEndianUtils.readInt(payload, 0, Short.BYTES),
-                                            LittleEndianUtils.readInt(payload, MINIMAP_PING_VERTICAL_OFFSET, Short.BYTES)});
-        }
-    }
-
-    /**
-     * Takes the minimap ping commands executed since the last call.
-     *
-     * @return {@code {sender player, x, y}} per command in execution order
-     */
-    public @NotNull List<int[]> takeMinimapPings() {
-        if (this.minimapPings.isEmpty()) {
-            return List.of();
-        }
-
-        List<int[]> pings = List.copyOf(this.minimapPings);
-
-        this.minimapPings.clear();
-
-        return pings;
-    }
-
-    /**
-     * Takes the pauses and resumes the executed Pause and Resume commands made, a live game's ({@link LiveGame}) or the replay's
-     * ({@link ReplayRuntime#takePauseNotices}).
-     *
-     * @return the notices in execution order
-     */
-    public @NotNull List<PauseNotice> takePauseNotices() {
-        return this.runtime == null ? List.of() : this.runtime.takePauseNotices();
     }
 
     /**
@@ -3994,11 +3918,9 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * Clears what the session keeps of the game before a restart: the minimap pings, the replay pause, the failure and the selected placement.
+     * Clears what the session keeps of the game before a restart: the replay pause, the failure and the selected placement.
      */
     private void clearRestartState() {
-        this.minimapPings.clear();
-
         this.replayPaused      = false;
         this.pausedMode        = PLAYING_TIMING_MODE;
         this.playbackFailure   = null;
@@ -4110,6 +4032,13 @@ public final class ClientSession implements AutoCloseable {
         if (replaySession != null) {
             replaySession.seek(frame);
         }
+    }
+
+    /**
+     * @return the runtime of the started game, a replay's or a live game's, or {@code null} before its startup
+     */
+    @Nullable ReplayRuntime findRuntime() {
+        return this.runtime;
     }
 
     /**
@@ -4705,15 +4634,6 @@ public final class ClientSession implements AutoCloseable {
         if (network != null) {
             network.update();
         }
-    }
-
-    /**
-     * Takes the latency settings of the executed Latency commands of a network game ({@link ReplayRuntime#takeLatencyNotices}).
-     *
-     * @return the notices in execution order
-     */
-    public @NotNull List<LatencyNotice> takeLatencyNotices() {
-        return this.liveGame == null || this.runtime == null ? List.of() : this.runtime.takeLatencyNotices();
     }
 
 

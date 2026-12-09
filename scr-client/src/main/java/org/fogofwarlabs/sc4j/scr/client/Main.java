@@ -53,7 +53,6 @@ import org.fogofwarlabs.sc4j.engine.replay.ReplayAutosave;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.fogofwarlabs.sc4j.engine.session.SimulationWatchdog;
-import org.fogofwarlabs.sc4j.engine.simulation.TickEffects;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingKey;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingArgumentsUtils;
@@ -140,7 +139,6 @@ import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalInterfaceState;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalKeyStates;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalView;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
-import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitQueries;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitRacesUtils;
 import org.fogofwarlabs.sc4j.scr.net.lan.LanClient;
@@ -185,9 +183,10 @@ import java.util.function.IntPredicate;
 import java.util.function.IntUnaryOperator;
 
 /**
- * Runs the development client, its menus, rendering resources, game sessions and replay controls.
+ * Runs the development client, its menus, rendering resources, game sessions and replay controls. It presents the output of the running game's
+ * ticks as the game's presentation sink ({@link ClientSession#setPresentationSink}).
  */
-public final class Main {
+public final class Main implements PresentationSink {
     private static final @NotNull Logger LOGGER = Logger.of(Main.class);
 
     /**
@@ -563,20 +562,10 @@ public final class Main {
     private static final int PLACEMENT_VALID_COLOR = 0x1AFF1A40;
     private static final int PLACEMENT_INVALID_COLOR = 0xFF1A1A40;
 
-    private static final int PING_SENDER_INDEX = 0;
-    private static final int PING_X_INDEX = 1;
-    private static final int PING_Y_INDEX = 2;
     /**
      * The bits of a replay ping's sender index that choose the colour of a sender outside the game's players.
      */
     private static final int PING_SENDER_MASK = 0xFF;
-
-    /**
-     * The kinds of the presentation effects of a game loop that present no event of a queue ({@link #submitFrameEffects}), whose source is the
-     * session.
-     */
-    private static final @NotNull String FRAME_PLAYED_EFFECT = "frame played";
-    private static final @NotNull String LOCAL_VIEW_WRITE_EFFECT = "local view write";
 
     private static final int START_SCREEN_X_INDEX = 0;
     private static final int START_SCREEN_Y_INDEX = 1;
@@ -1253,7 +1242,12 @@ public final class Main {
 
     private final @NotNull DeveloperTextLayer developerTexts;
 
+    /**
+     * The timer of the shown transmission and the mark of the transmission that the last trigger showed ({@link #showTransmission}), or
+     * {@code null} before the first.
+     */
     final @NotNull TransmissionPortraitTimer transmissionTimer;
+    private @Nullable Object transmission;
 
     /**
      * The client's screen geometry in game, the only source of the game view, the interface placement and the camera limits.
@@ -1363,9 +1357,11 @@ public final class Main {
     private final GameMenu.@NotNull Context menuContext;
 
     /**
-     * The message history, replaced for every running game.
+     * The message history, replaced for every running game, and the shown texts of the running game's chat lines, the chat listener of its
+     * message lines ({@link #presentText}), {@code null} before the game's console is installed.
      */
     private @NotNull ChatHistory chatHistory;
+    private @Nullable GameChatTexts chatTexts;
 
     /**
      * The window-activation master fade.
@@ -1425,12 +1421,10 @@ public final class Main {
     final @NotNull ReplayPlayback playback;
 
     /**
-     * The frames the running paced pass ran and what its last frame did ({@link #runPacedFrame}), and whether the presentation of its last frame
-     * staged a saved-game load ({@link #presentFrame()}).
+     * The frames the running paced pass ran and what its last frame did ({@link #runPacedFrame}).
      */
     private int pacedFrames;
     private int pacedResult;
-    private boolean savedGameStaged;
 
     /**
      * The draw throttle of a live game with a short override frame ({@link ClientSession#isDrawThrottled()}): passes between two drawn frames run
@@ -1625,6 +1619,7 @@ public final class Main {
         this.developerTexts = new DeveloperTextLayer();
 
         this.transmissionTimer = new TransmissionPortraitTimer();
+        this.transmission      = null;
 
         this.gameViewport = new GameViewport();
 
@@ -1700,6 +1695,7 @@ public final class Main {
         this.menuContext = this.createMenuContext();
 
         this.chatHistory = new ChatHistory();
+        this.chatTexts   = null;
 
         this.masterFade   = new MasterFade();
         this.pointerSpeed = new PointerSpeed(platform.getExtras().findPointerSpeed());
@@ -1831,9 +1827,8 @@ public final class Main {
 
         this.playback = new ReplayPlayback(options.getSpeedIndex());
 
-        this.pacedFrames     = 0;
-        this.pacedResult     = FRAME_RAN;
-        this.savedGameStaged = false;
+        this.pacedFrames = 0;
+        this.pacedResult = FRAME_RAN;
 
         this.presentThrottle       = new PresentThrottle(GameSpeed.THROTTLED_DRAW_INTERVAL);
         this.presentSkipped        = false;
@@ -3770,7 +3765,7 @@ public final class Main {
         }
 
         this.advancePlayback(elapsedMilliseconds);
-        this.showPauseNotices();
+        this.sendStagedLatency();
 
         // The interface loop pumps the client's timer list once per pass; in game this is the console's step, which then updates the console for
         // the state after the pass's ticks.
@@ -4004,8 +3999,9 @@ public final class Main {
     }
 
     /**
-     * Runs one due frame of the session ({@link ClientSession#stepFrame}), whose step presents the loop it ran ({@link #submitFrameEffects},
-     * {@link #presentFrame}). A frame that ends or stops the playback shows why (the replay's victory box, the stop message of a live game).
+     * Runs one due frame of the session ({@link ClientSession#stepFrame}), whose step presents the loop it ran through this presentation sink,
+     * then presents a live game's saved game commands; a staged saved-game load stops the running pass. A frame that ends or stops the playback
+     * shows why (the replay's victory box, the stop message of a live game).
      *
      * @param audible whether the frame's sound events are played
      * @return what the frame did: {@link #FRAME_RAN}, {@link #FRAME_WAITING} or {@link #FRAME_STOPPED}
@@ -4020,11 +4016,10 @@ public final class Main {
         }
 
         this.supplyLocalView();
-        this.savedGameStaged = false;
 
         boolean stepped = this.requireSession().stepFrame(audible);
 
-        if (this.savedGameStaged) {
+        if (this.requireSession().isLive() && this.updateSavedGameCommands()) {
             return FRAME_STOPPED;
         }
 
@@ -4071,65 +4066,6 @@ public final class Main {
         }
 
         return FRAME_RAN;
-    }
-
-    /**
-     * Submits the presentation effects of a game loop that a frame step of the session runs ({@link ClientSession.FramePresenter#submitEffects}),
-     * unless a seek runs it, in presentation order: the frame played that the game's plugins hear ({@link #notifyFramePlayed}), the local view
-     * writes, then one effect per event of the loop's trigger events, pings and command errors and, in a live game, its attack alerts and unit
-     * notifications. Each effect takes the values of its event and of its event's unit now ({@link NoticeUnit}); the unit speaks only while its
-     * pool slot still holds it, and the client state the effect presents with (the camera, the alert cooldown and the alert marks, the speech
-     * settings) is read when it plays.
-     *
-     * @param effects   the tick effect journal of the game's simulation
-     * @param tick      the tick of the loop
-     * @param completed whether the loop completed its frame
-     */
-    private void submitFrameEffects(@NotNull TickEffects effects, int tick, boolean completed) {
-        ClientSession current = this.session;
-
-        if (current == null || this.playback.getSeekTarget() >= 0) {
-            return;
-        }
-
-        if (completed) {
-            int frame = current.getView().getGameTime();
-
-            effects.submit(tick, current, FRAME_PLAYED_EFFECT, () -> this.notifyFramePlayed(frame));
-        }
-
-        effects.submit(tick, current, LOCAL_VIEW_WRITE_EFFECT, this::applyLocalViewWrite);
-
-        // Trigger presentation (text, transmissions, pings, WAV) follows the trigger local player in replays too.
-        this.submitTriggerEvents(effects, tick);
-        this.submitMinimapPings(effects, tick);
-
-        this.submitCommandErrors(effects, tick);
-
-        if (!current.isLive()) {
-            return;
-        }
-
-        this.submitAttackAlerts(effects, tick);
-        this.submitNotifications(effects, tick);
-    }
-
-    /**
-     * Presents a live game loop that a frame step of the session ran after its effects played ({@link ClientSession#setFramePresenter}), unless
-     * a seek runs it: its outcome and saved game commands. A staged saved-game load stops the running pass ({@link #runDueFrame}).
-     */
-    private void presentFrame() {
-        ClientSession current = this.session;
-
-        if (current == null || !current.isLive() || this.playback.getSeekTarget() >= 0) {
-            return;
-        }
-
-        this.updateOutcome();
-
-        if (this.updateSavedGameCommands()) {
-            this.savedGameStaged = true;
-        }
     }
 
     /**
@@ -4365,34 +4301,8 @@ public final class Main {
             this.renderer = loadedRenderer;
 
             loadedSession.setPhaseTiming(this.frameTiming);
-            loadedSession.setFramePresenter(new ClientSession.FramePresenter() {
-                /**
-                 * Submits the presentation effects of a game loop that a frame step runs, when the session follows the loop, outside the loop's
-                 * tick and after the loop's sounds: each an effect of the loop's tick that takes the values it shows now and plays at the
-                 * session's play step right after it ({@link TickEffects#play()}). A failure of the submit or of an effect stops the playback as
-                 * a failed step ({@link ClientSession#getStatus()}).
-                 * <p>
-                 * Submits the client's effects of the loop ({@link Main#submitFrameEffects}).
-                 *
-                 * @param effects   the tick effect journal of the game's simulation
-                 * @param tick      the tick of the loop
-                 * @param completed whether the loop completed its frame: it ran one and did not end the game
-                 */
-                @Override
-                public void submitEffects(@NotNull TickEffects effects, int tick, boolean completed) {
-                    Main.this.submitFrameEffects(effects, tick, completed);
-                }
-
-                /**
-                 * Presents a game loop that a frame step ran, after the session followed the loop and played its effects, outside the loop's tick.
-                 * <p>
-                 * Presents the client's state of the loop ({@link Main#presentFrame()}).
-                 */
-                @Override
-                public void presentFrame() {
-                    Main.this.presentFrame();
-                }
-            });
+            loadedSession.setPresentationSink(this);
+            loadedSession.setRestoreListener(this::redrawMessages);
 
             this.replayWriter.startSession();
             loadedSession.setSimulationWatchdog(this.simulationWatchdog);
@@ -5825,6 +5735,7 @@ public final class Main {
                                                     humanSenders, livePlay ? this.chatHistory : null);
 
         this.consoleModel.getPresentation().getInterfaceLink().getMessageLines().setChatListener(chatTexts);
+        this.chatTexts = chatTexts;
 
         if (this.consoleView != null) {
             this.consoleView.installMessageLines(this.consoleModel.getPresentation(), this.textPresenter, textTarget, chatTexts);
@@ -5848,7 +5759,7 @@ public final class Main {
 
             this.worldInterface.setViewJumps(this.viewJumps);
             live.getPresentation().getInterfaceLink().setLocalSelection(this.worldInterface);
-            live.getPresentation().getInterfaceLink().setLocalInterfaceMode(this.worldInterface);
+            live.setLocalInterfaceMode(this.worldInterface);
             live.getPresentation().getInterfaceLink().setNetworkRequester(live.isNetworkGame() ? this.networkRequester : null);
             this.consoleModel.setOwnLocalSelection(live.getLocalPlayer());
             this.worldInterface.setAltKey(() -> this.isWindowKeyDown(Key.LEFT_ALT) || this.isWindowKeyDown(Key.RIGHT_ALT));
@@ -5892,7 +5803,7 @@ public final class Main {
         this.worldInterface.setViewJumps(this.viewJumps);
         // The replay viewer's selection is the local array EUD reads see; hatching adds nothing (no commands).
         this.requireSession().getPresentation().getInterfaceLink().setLocalSelection(this.worldInterface);
-        this.requireSession().getPresentation().getInterfaceLink().setLocalInterfaceMode(this.worldInterface);
+        this.requireSession().setLocalInterfaceMode(this.worldInterface);
         this.worldInterface.getCommandInput().setReplayControls(new CommandInput.ReplayControls() {
             /**
              * Toggles replay playback.
@@ -6922,28 +6833,84 @@ public final class Main {
     }
 
     /**
+     * Plays the sound of a trigger ({@link TriggerEvents#WAV}).
+     * <p>
      * Plays an available map WAV or transmission sound at full volume while sound effects are audible. Missing paths or files are silent.
      *
-     * @param path the sound path the trigger action read ({@link TriggerEvents#getPath}), or {@code null}
+     * @param path the sound file path
+     * @return the handle that stops the sound
      */
-    private void playTriggerSound(byte @Nullable [] path) {
-        if (!this.options.getSoundSettings().isSoundEffectsAudible() || path == null || path.length == 0) {
-            return;
+    @Override
+    public @NotNull Handle playTriggerSound(byte @NotNull [] path) {
+        if (!this.options.getSoundSettings().isSoundEffectsAudible() || path.length == 0) {
+            return Handle.NONE;
         }
 
-        byte[] data = this.requireSession().readMapFile(path);
+        ClientSession current = this.requireSession();
+        byte[] data = current.readMapFile(path);
 
         if (data == null) {
-            return;
+            return Handle.NONE;
         }
 
-        PlayingSound sound = this.requireSession().playMapSound(data, ClientAudio.MAXIMUM_VOLUME);
+        PlayingSound sound = current.playMapSound(data, ClientAudio.MAXIMUM_VOLUME);
 
-        if (sound != null) {
-            // Finished sounds leave the list, so it holds at most the sounds the map sound channels play.
-            this.triggerSounds.removeIf(playing -> !playing.isPlaying());
-            this.triggerSounds.add(sound);
+        if (sound == null) {
+            return Handle.NONE;
         }
+
+        // Finished sounds leave the list, so it holds at most the sounds the map sound channels play.
+        this.triggerSounds.removeIf(playing -> !playing.isPlaying());
+        this.triggerSounds.add(sound);
+
+        return () -> {
+            if (this.triggerSounds.remove(sound)) {
+                current.stopMapSound(sound);
+            }
+        };
+    }
+
+    /**
+     * Shows the talking portrait of a transmission ({@link TriggerEvents#TRANSMISSION}).
+     * <p>
+     * Arms the transmission timer and shows the portrait; a speaking unit with a position pings the minimap there and stores the alert.
+     *
+     * @param unitType             the unit type of the portrait
+     * @param positionX            the horizontal position of the speaking unit, or {@link TriggerEvents#NO_POSITION}
+     * @param positionY            the vertical position of the speaking unit, or {@link TriggerEvents#NO_POSITION}
+     * @param durationMilliseconds the duration of the transmission
+     * @return the handle that ends the transmission while no later transmission replaced it
+     */
+    @Override
+    public @NotNull Handle showTransmission(int unitType, int positionX, int positionY, int durationMilliseconds) {
+        Object transmission = new Object();
+
+        this.transmission = transmission;
+        this.transmissionTimer.arm((int) this.getSceneTime(), durationMilliseconds);
+
+        if (this.consoleView != null) {
+            this.consoleView.showTransmission(unitType, durationMilliseconds, this.getSceneTime());
+
+            if (positionX != TriggerEvents.NO_POSITION) {
+                this.addMinimapPing(positionX, positionY, MinimapPingKind.ALERT);
+
+                if (this.viewJumps != null) {
+                    this.viewJumps.storeAlert(positionX, positionY);
+                }
+            }
+        }
+
+        return () -> {
+            if (this.transmission != transmission) {
+                return;
+            }
+
+            this.transmissionTimer.cancel();
+
+            if (this.consoleView != null) {
+                this.consoleView.endTransmission();
+            }
+        };
     }
 
     /**
@@ -7041,34 +7008,24 @@ public final class Main {
     }
 
     /**
-     * Submits one effect per command error of the loop that the local player sees ({@link #presentCommandError}), with the unit of its event as
-     * it is now.
+     * Presents a command error.
+     * <p>
+     * Presents an error that every player sees, or in a live game an error of the local player, unless the error names a text key.
      *
-     * @param effects the tick effect journal of the game's simulation
-     * @param tick    the tick of the loop
+     * @param event the error
+     * @param unit  the unit of the error, or {@code null} for an error without an allocated unit or without a unit pool
      */
-    private void submitCommandErrors(@NotNull TickEffects effects, int tick) {
+    @Override
+    public void presentCommandError(CommandErrorEvents.@NotNull Event event, @Nullable PresentedUnit unit) {
         ClientSession live = this.requireSession();
-        CommandErrorEvents events = live.getPresentation().getInterfaceLink().getCommandErrorEvents();
-        UnitPool pool = live.getView().getUnitSystem().getUnitPool();
+        boolean everyPlayer = event.getPlayer() == CommandErrorEvents.EVERY_PLAYER;
 
-        for (int index = 0; index < events.getCount(); index++) {
-            CommandErrorEvents.Event event = events.get(index);
+        if (!everyPlayer && (!live.isLive() || event.getPlayer() != live.getLocalPlayer())) {
+            return;
+        }
 
-            boolean everyPlayer = event.getPlayer() == CommandErrorEvents.EVERY_PLAYER;
-
-            if (!everyPlayer && (!live.isLive() || event.getPlayer() != live.getLocalPlayer())) {
-                continue;
-            }
-
-            if (event.getTextKey() != null) {
-                continue;
-            }
-
-            int poolIndex = event.getPoolIndex();
-            NoticeUnit unit = poolIndex == 0 || pool == null || !pool.isAllocated(poolIndex) ? null : NoticeUnit.of(pool, poolIndex);
-
-            effects.submit(tick, events, index, () -> this.presentCommandError(live, event, unit));
+        if (event.getTextKey() == null) {
+            this.presentCommandError(live, event, unit);
         }
     }
 
@@ -7080,7 +7037,7 @@ public final class Main {
      * @param event the command error
      * @param unit  the unit of the event, or {@code null} for none
      */
-    private void presentCommandError(@NotNull ClientSession live, @NotNull CommandErrorEvents.Event event, @Nullable NoticeUnit unit) {
+    private void presentCommandError(@NotNull ClientSession live, @NotNull CommandErrorEvents.Event event, @Nullable PresentedUnit unit) {
         String soundName = switch (event.getSound()) {
             case SUPPLY_LIMIT, ERROR -> "SND_Z_ERROR";
             case INSUFFICIENT_SUPPLY -> "SND_Z_NEED_POWER";
@@ -7127,33 +7084,22 @@ public final class Main {
     }
 
     /**
-     * Submits one effect per unit notification of the loop for a unit of the local player ({@link #presentNotification}), with the unit of its
-     * event as it is now.
+     * Presents a unit notification.
+     * <p>
+     * Presents a notification of a live game's local player whose unit was allocated when its tick raised it.
      *
-     * @param effects the tick effect journal of the game's simulation
-     * @param tick    the tick of the loop
+     * @param event the notification
+     * @param unit  the unit of the notification, or {@code null} when its slot is no longer allocated or the game has no unit pool
      */
-    private void submitNotifications(@NotNull TickEffects effects, int tick) {
+    @Override
+    public void presentNotification(NotificationEvents.@NotNull Event event, @Nullable PresentedUnit unit) {
         ClientSession live = this.requireSession();
-        NotificationEvents events = live.getPresentation().getInterfaceLink().getNotificationEvents();
-        UnitPool pool = live.getView().getUnitSystem().getUnitPool();
 
-        if (pool == null) {
+        if (!live.isLive() || unit == null || event.getOwner() != live.getLocalPlayer()) {
             return;
         }
 
-        for (int index = 0; index < events.getCount(); index++) {
-            NotificationEvents.Event event = events.get(index);
-
-            if (event.getOwner() != live.getLocalPlayer() || !pool.isAllocated(event.getPoolIndex())) {
-                continue;
-            }
-
-            NotificationEvents.Kind kind = event.getKind();
-            NoticeUnit unit = NoticeUnit.of(pool, event.getPoolIndex());
-
-            effects.submit(tick, events, index, () -> this.presentNotification(live, kind, unit));
-        }
+        this.presentNotification(live, event.getKind(), unit);
     }
 
     /**
@@ -7165,7 +7111,7 @@ public final class Main {
      * @param unit the unit of the notification
      * @throws NullPointerException if the world was built without game data
      */
-    private void presentNotification(@NotNull ClientSession live, NotificationEvents.@NotNull Kind kind, @NotNull NoticeUnit unit) {
+    private void presentNotification(@NotNull ClientSession live, NotificationEvents.@NotNull Kind kind, @NotNull PresentedUnit unit) {
         UnitSpeech speech = this.unitSpeech;
         UnitSpeech.Output output = this.unitSpeechOutput;
         SoundSettings sound = this.options.getSoundSettings();
@@ -7240,7 +7186,7 @@ public final class Main {
      * @param speaker              the talking unit, or {@code null} once the unit's pool slot holds another unit
      * @param durationMilliseconds the talking duration
      */
-    private void talkWithAlert(@NotNull NoticeUnit unit, @Nullable Unit speaker, long durationMilliseconds) {
+    private void talkWithAlert(@NotNull PresentedUnit unit, @Nullable Unit speaker, long durationMilliseconds) {
         if (this.transmissionTimer.isArmed() || this.consoleView == null) {
             return;
         }
@@ -7271,34 +7217,17 @@ public final class Main {
     }
 
     /**
-     * Submits one effect per minimap ping that the loops since the last presented loop executed ({@link ClientSession#takeMinimapPings()},
-     * {@link #presentMinimapPing}).
-     *
-     * @param effects the tick effect journal of the game's simulation
-     * @param tick    the tick of the loop
-     */
-    private void submitMinimapPings(@NotNull TickEffects effects, int tick) {
-        List<int[]> pings = this.requireSession().takeMinimapPings();
-
-        for (int index = 0; index < pings.size(); index++) {
-            int[] ping = pings.get(index);
-            int sender = ping[PING_SENDER_INDEX];
-            int x = ping[PING_X_INDEX];
-            int y = ping[PING_Y_INDEX];
-
-            effects.submit(tick, pings, index, () -> this.presentMinimapPing(sender, x, y));
-        }
-    }
-
-    /**
+     * Presents a minimap ping command.
+     * <p>
      * Displays an in-bounds ping of any replay sender in the sender's colour ({@link #PING_SENDER_MASK} for a sender outside the game's players),
      * or of an allied live sender as an alert ping of the local player's own or an ally ping.
      *
-     * @param sender the player who sent the ping
-     * @param x      the horizontal map position of the ping
-     * @param y      the vertical map position of the ping
+     * @param player    the player who pinged
+     * @param positionX the horizontal map position
+     * @param positionY the vertical map position
      */
-    private void presentMinimapPing(int sender, int x, int y) {
+    @Override
+    public void presentMinimapPing(int player, int positionX, int positionY) {
         if (this.consoleView == null) {
             return;
         }
@@ -7306,19 +7235,19 @@ public final class Main {
         ScrGameView state = this.requireSession().getView();
         GameMap map = state.getMap();
 
-        if (x >= map.getWidth() * TerrainTileset.TILE_SIZE || y >= map.getHeight() * TerrainTileset.TILE_SIZE) {
+        if (positionX >= map.getWidth() * TerrainTileset.TILE_SIZE || positionY >= map.getHeight() * TerrainTileset.TILE_SIZE) {
             return;
         }
 
         if (this.consoleReplayControls) {
-            org.fogofwarlabs.sc4j.engine.player.Player player = state.findPlayer(sender);
+            org.fogofwarlabs.sc4j.engine.player.Player sender = state.findPlayer(player);
 
             // A sender outside the game's players shows the colour of its index's low byte.
-            if (player == null) {
-                player = new org.fogofwarlabs.sc4j.engine.player.Player(sender & PING_SENDER_MASK);
+            if (sender == null) {
+                sender = new org.fogofwarlabs.sc4j.engine.player.Player(player & PING_SENDER_MASK);
             }
 
-            this.addMinimapPing(x, y, player);
+            this.addMinimapPing(positionX, positionY, sender);
 
             return;
         }
@@ -7327,11 +7256,11 @@ public final class Main {
         int local = this.consolePlayer;
 
         // An observer holds no player record, so no player is its ally.
-        if (relations == null || local >= PlayerTable.PLAYER_SLOTS || relations.getAlliance(sender, local) == 0) {
+        if (relations == null || local >= PlayerTable.PLAYER_SLOTS || relations.getAlliance(player, local) == 0) {
             return;
         }
 
-        this.addMinimapPing(x, y, sender == local ? MinimapPingKind.ALERT : ConsoleView.ALLY_PING);
+        this.addMinimapPing(positionX, positionY, player == local ? MinimapPingKind.ALERT : ConsoleView.ALLY_PING);
     }
 
     /**
@@ -7376,41 +7305,19 @@ public final class Main {
     }
 
     /**
-     * Submits one effect per trigger event that the loops since the last presented loop raised ({@link #presentTriggerEvent}) and acknowledges
-     * them ({@link TriggerEvents#present}).
+     * Presents a trigger event other than a sound ({@link #playTriggerSound}) or a transmission ({@link #showTransmission}).
+     * <p>
+     * Presents one trigger event for the local player: camera moves, minimap pings, the EUD failure notice and the pointer move to the middle
+     * of the game screen at a resume of the triggers ({@link #isPointerRecentredAtUnpause}); other kinds are normal no-ops.
      *
-     * @param effects the tick effect journal of the game's simulation
-     * @param tick    the tick of the loop
+     * @param kind   the event kind ({@link TriggerEvents})
+     * @param first  the first value
+     * @param second the second value
+     * @param third  the third value
+     * @param fourth the fourth value
      */
-    private void submitTriggerEvents(@NotNull TickEffects effects, int tick) {
-        ScrTriggerContext context = this.requireSession().getView().getTriggerContext();
-
-        if (context == null) {
-            return;
-        }
-
-        TriggerEvents events = context.getEvents();
-        // The position of the next event in the batch, the kind of its effect.
-        int[] position = {0};
-
-        events.present((kind, first, second, third, fourth, path) -> {
-            effects.submit(tick, events, position[0], () -> this.presentTriggerEvent(kind, first, second, third, fourth, path));
-            position[0]++;
-        });
-    }
-
-    /**
-     * Presents one trigger event for the local player: camera moves, minimap pings, sounds, transmissions, the EUD failure notice and the pointer
-     * move to the middle of the game screen at a resume of the triggers ({@link #isPointerRecentredAtUnpause}); other kinds are normal no-ops.
-     *
-     * @param kind   the trigger event kind
-     * @param first  the first event operand
-     * @param second the second event operand
-     * @param third  the third event operand
-     * @param fourth the fourth event operand
-     * @param path   the sound path of a sound event, {@code null} for other events
-     */
-    private void presentTriggerEvent(int kind, int first, int second, int third, int fourth, byte @Nullable [] path) {
+    @Override
+    public void presentTriggerEvent(int kind, int first, int second, int third, int fourth) {
         switch (kind) {
             case TriggerEvents.CENTER_VIEW -> {
                 if (third == SMOOTH_CENTER_VIEW_FLAG) {
@@ -7432,22 +7339,6 @@ public final class Main {
             }
             case TriggerEvents.CENTER_VIEW_FINISH -> this.cameraDriver.finishCenterView();
             case TriggerEvents.MINIMAP_PING -> this.addMinimapPing(first, second, MinimapPingKind.ALERT);
-            case TriggerEvents.WAV -> this.playTriggerSound(path);
-            case TriggerEvents.TRANSMISSION -> {
-                this.transmissionTimer.arm((int) this.getSceneTime(), fourth);
-
-                if (this.consoleView != null) {
-                    this.consoleView.showTransmission(first, fourth, this.getSceneTime());
-
-                    if (second != TriggerEvents.NO_POSITION) {
-                        this.addMinimapPing(second, third, MinimapPingKind.ALERT);
-
-                        if (this.viewJumps != null) {
-                            this.viewJumps.storeAlert(second, third);
-                        }
-                    }
-                }
-            }
             case TriggerEvents.EUD_FAILURE_NOTICE -> this.showEudFailureNotice(first != 0, second);
             case TriggerEvents.GAME_PAUSE -> {
                 if (first == 0 && isPointerRecentredAtUnpause(this.requireSession().getView().getPlugins())) {
@@ -7576,29 +7467,22 @@ public final class Main {
     }
 
     /**
-     * Submits one effect per attack alert of the loop for a unit of the local player ({@link #presentAttackAlert}), with the unit of its event as
-     * it is now and the position of its event.
+     * Presents an under-attack alert.
+     * <p>
+     * Presents an alert of a live game's local player ({@link #presentAttackAlert(int, PresentedUnit, int, int)}).
      *
-     * @param effects the tick effect journal of the game's simulation
-     * @param tick    the tick of the loop
+     * @param owner     the owner of the damaged unit
+     * @param poolIndex the pool slot of the damaged unit
+     * @param unit      the damaged unit, or {@code null} when its slot is no longer allocated or the game has no unit pool
+     * @param positionX the horizontal map position of the alert
+     * @param positionY the vertical map position of the alert
      */
-    private void submitAttackAlerts(@NotNull TickEffects effects, int tick) {
+    @Override
+    public void presentAttackAlert(int owner, int poolIndex, @Nullable PresentedUnit unit, int positionX, int positionY) {
         ClientSession live = this.requireSession();
-        AttackAlertEvents alerts = live.getPresentation().getInterfaceLink().getAttackAlertEvents();
-        UnitPool unitPool = live.getView().getUnitSystem().getUnitPool();
-        int local = live.getLocalPlayer();
 
-        for (int index = 0; index < alerts.getCount(); index++) {
-            if (alerts.getOwner(index) != local) {
-                continue;
-            }
-
-            int poolIndex = alerts.getPoolIndex(index);
-            int x = alerts.getPositionX(index);
-            int y = alerts.getPositionY(index);
-            NoticeUnit damaged = unitPool == null ? null : NoticeUnit.of(unitPool, poolIndex);
-
-            effects.submit(tick, alerts, index, () -> this.presentAttackAlert(poolIndex, damaged, x, y));
+        if (live.isLive() && owner == live.getLocalPlayer()) {
+            this.presentAttackAlert(poolIndex, unit, positionX, positionY);
         }
     }
 
@@ -7607,11 +7491,11 @@ public final class Main {
      * keep a later alert of the same area silent. The damaged unit's alert mark and speech count only while its pool slot still holds it.
      *
      * @param poolIndex the unit pool index of the damaged unit
-     * @param damaged   the damaged unit, or {@code null} without a unit pool
+     * @param damaged   the damaged unit, or {@code null} when its slot is no longer allocated or the game has no unit pool
      * @param x         the horizontal map position of the alert
      * @param y         the vertical map position of the alert
      */
-    private void presentAttackAlert(int poolIndex, @Nullable NoticeUnit damaged, int x, int y) {
+    private void presentAttackAlert(int poolIndex, @Nullable PresentedUnit damaged, int x, int y) {
         if (this.consoleView == null) {
             return;
         }
@@ -8019,54 +7903,67 @@ public final class Main {
     }
 
     /**
-     * Sends a staged network latency after popups close, presents executed notices and applies the pause palette.
+     * Sends a staged network latency after popups close.
      */
-    private void showPauseNotices() {
-        if (this.session == null) {
+    private void sendStagedLatency() {
+        if (this.session == null || this.pendingLatency == NO_LATENCY || !this.getGluePopupLayers().isEmpty()) {
             return;
         }
 
-        if (this.pendingLatency != NO_LATENCY && this.getGluePopupLayers().isEmpty()) {
-            if (this.requireSession().isLive() && this.requireSession().isNetworkGame()) {
-                this.requireSession().requestLatency(this.pendingLatency);
-            }
-
-            this.pendingLatency = NO_LATENCY;
+        if (this.requireSession().isLive() && this.requireSession().isNetworkGame()) {
+            this.requireSession().requestLatency(this.pendingLatency);
         }
 
-        // An executed Latency command names its sender (strFIRSTLATENCY_s, _s-1, _s-2) unless it was silent.
-        for (LatencyNotice notice : this.requireSession().takeLatencyNotices()) {
-            if (this.consoleView == null) {
-                continue;
-            }
+        this.pendingLatency = NO_LATENCY;
+    }
 
-            String name = notice.getSlot() < 0 ? "" : this.getPlayerName(notice.getSlot());
-            String format = this.consoleView.getNetworkText(LATENCY_MESSAGES.get(notice.getLatency()));
-            String text = String.format(Locale.ROOT, format, name);
-
-            this.requireSession().getPresentation().getInterfaceLink().getMessageLines().writeGameMessage(text.getBytes(StandardCharsets.UTF_8), 0);
+    /**
+     * Presents a latency setting.
+     * <p>
+     * An executed Latency command names its sender (strFIRSTLATENCY_s, _s-1, _s-2) in a game message, unless it was silent.
+     *
+     * @param notice the latency setting
+     */
+    @Override
+    public void presentLatencyNotice(@NotNull LatencyNotice notice) {
+        if (this.consoleView == null) {
+            return;
         }
 
-        for (PauseNotice notice : this.requireSession().takePauseNotices()) {
-            if (this.renderer != null) {
-                this.renderer.setPaletteGrayscale(notice.isPaused());
-            }
+        String name = notice.getSlot() < 0 ? "" : this.getPlayerName(notice.getSlot());
+        String format = this.consoleView.getNetworkText(LATENCY_MESSAGES.get(notice.getLatency()));
+        String text = String.format(Locale.ROOT, format, name);
 
-            if (this.consoleView == null) {
-                continue;
-            }
+        this.requireSession().getPresentation().getInterfaceLink().getMessageLines().writeGameMessage(text.getBytes(StandardCharsets.UTF_8), 0);
+    }
 
-            String name = notice.getSlot() < 0 ? "" : this.getPlayerName(notice.getSlot());
-            String text = findPauseNoticeText(this.requireSession().getView().getPlugins(), notice, name,
-                                              GameLocaleUtils.toLocale(this.requireSession().getLocale()));
-
-            if (text == null) {
-                text = notice.isPaused() ? String.format(Locale.ROOT, this.consoleView.getNetworkText(PAUSED_TEXT), name, notice.getPausesLeft())
-                                         : String.format(Locale.ROOT, this.consoleView.getNetworkText(RESUMED_TEXT), name);
-            }
-
-            this.requireSession().getPresentation().getInterfaceLink().getMessageLines().writeGameMessage(text.getBytes(StandardCharsets.UTF_8), 0);
+    /**
+     * Presents a pause or resume.
+     * <p>
+     * Applies the pause palette and names the player in a game message, in the text a game plugin gives or the native one.
+     *
+     * @param notice the pause or resume
+     */
+    @Override
+    public void presentPauseNotice(@NotNull PauseNotice notice) {
+        if (this.renderer != null) {
+            this.renderer.setPaletteGrayscale(notice.isPaused());
         }
+
+        if (this.consoleView == null) {
+            return;
+        }
+
+        String name = notice.getSlot() < 0 ? "" : this.getPlayerName(notice.getSlot());
+        String text = findPauseNoticeText(this.requireSession().getView().getPlugins(), notice, name,
+                                          GameLocaleUtils.toLocale(this.requireSession().getLocale()));
+
+        if (text == null) {
+            text = notice.isPaused() ? String.format(Locale.ROOT, this.consoleView.getNetworkText(PAUSED_TEXT), name, notice.getPausesLeft())
+                                     : String.format(Locale.ROOT, this.consoleView.getNetworkText(RESUMED_TEXT), name);
+        }
+
+        this.requireSession().getPresentation().getInterfaceLink().getMessageLines().writeGameMessage(text.getBytes(StandardCharsets.UTF_8), 0);
     }
 
     /**
@@ -8499,6 +8396,25 @@ public final class Main {
         if (this.session != null && this.requireSession().isLive() && !this.requireSession().isNetworkGame()) {
             this.requireSession().applyGameSpeedSetting(speed);
         }
+    }
+
+    /**
+     * Presents the outcome screen of the local player, once the tick that made it due is confirmed.
+     * <p>
+     * The live game retains the first outcome ({@link LiveGame#retainOutcome}), whose box opens once ({@link #updateOutcome()}).
+     *
+     * @param outcome the outcome screen ({@link ScrTriggerContext#OUTCOME_DEFEAT_SCREEN} or {@link ScrTriggerContext#OUTCOME_VICTORY_SCREEN})
+     */
+    @Override
+    public void presentOutcome(int outcome) {
+        LiveGame live = this.requireSession().getLiveGame();
+
+        if (live == null) {
+            return;
+        }
+
+        live.retainOutcome(outcome);
+        this.updateOutcome();
     }
 
     /**
@@ -9256,11 +9172,67 @@ public final class Main {
     }
 
     /**
-     * Tells the game's plugins that the client played a frame ({@link ScrGamePlugin#onFramePlayed}).
+     * Presents a notification of the message lines.
+     * <p>
+     * Delivers it to the chat listener ({@link GameChatTexts}) and to the message area of the console ({@link ConsoleView#getMessageTextListener}).
      *
-     * @param frame the game time of the played frame
+     * @param report the notification with the values of its write
      */
-    private void notifyFramePlayed(int frame) {
+    @Override
+    public void presentText(@NotNull TextReport report) {
+        report.deliver(this.chatTexts, this.consoleView == null ? null : this.consoleView.getMessageTextListener());
+    }
+
+    /**
+     * Leaves building placement when the active unit of the local selection can no longer take the placement's construction order for its
+     * building type ({@link LocalInterfaceMode#recheckPlacement}).
+     */
+    @Override
+    public void recheckPlacement() {
+        if (this.worldInterface != null) {
+            this.worldInterface.recheckPlacement();
+        }
+    }
+
+    /**
+     * Leaves building placement ({@link LocalInterfaceMode#leavePlacement}).
+     */
+    @Override
+    public void leavePlacement() {
+        if (this.worldInterface != null) {
+            this.worldInterface.leavePlacement();
+        }
+    }
+
+    /**
+     * Leaves building placement and targeting ({@link LocalInterfaceMode#leaveModes}).
+     */
+    @Override
+    public void leaveModes() {
+        if (this.worldInterface != null) {
+            this.worldInterface.leaveModes();
+        }
+    }
+
+    /**
+     * Draws the message area again from the line memory of the game's message lines after a restore of the game
+     * ({@link ClientSession#setRestoreListener}).
+     */
+    private void redrawMessages() {
+        if (this.consoleView != null) {
+            this.consoleView.redrawMessages();
+        }
+    }
+
+    /**
+     * Presents a completed frame.
+     * <p>
+     * Tells the game's plugins that the client played the frame ({@link ScrGamePlugin#onFramePlayed}).
+     *
+     * @param frame the frame
+     */
+    @Override
+    public void framePlayed(int frame) {
         ScrGameView view = this.requireSession().getView();
 
         for (ScrGamePlugin plugin : view.getPlugins()) {
@@ -9336,7 +9308,8 @@ public final class Main {
     }
 
     /**
-     * Applies EUD interface and view writes for the next render, routing changed mouse coordinates through the current layout.
+     * Applies the EUD interface and view writes made between ticks, such as by the input of the game's plugins, for the next render
+     * ({@link #applyInterfaceWrite}, {@link #moveView}); the writes of a tick come as presentation effects of the tick.
      */
     void applyLocalViewWrite() {
         if (this.session == null) {
@@ -9346,27 +9319,55 @@ public final class Main {
         LocalInterfaceState local = this.requireSession().getPresentation().getInterfaceLink().getLocalInterface();
 
         if (local.takeWritten()) {
-            this.mouseButtonsWord = local.getMouseButtons();
-            this.chatModeByte     = local.getChatMode();
-            this.glueState.setGluePalette(local.getGluePalette());
-
-            if (this.consoleModel != null) {
-                this.consoleModel.getCommandCard().setDisplayedSet(local.getDisplayedButtonSet());
-            }
+            this.applyInterfaceWrite(local.getMouseButtons(), local.getChatMode(), local.getGluePalette(), local.getDisplayedButtonSet());
         }
 
         LocalView view = this.requireSession().getPresentation().getInterfaceLink().getLocalView();
 
-        if (!view.takeWritten()) {
-            return;
+        if (view.takeWritten()) {
+            this.moveView(view.getScreenX(), view.getScreenY(), view.getMouseX(), view.getMouseY());
         }
+    }
 
-        LOGGER.debug(() -> "CAMERA EUD WRITE: screen " + view.getScreenX() + "," + view.getScreenY() + " at frame " +
-                           this.requireSession().getView().getCurrentFrame());
-        this.createPlayViewCamera(this.requireSession()).moveTo(view.getScreenX(), view.getScreenY());
+    /**
+     * Applies a write of the simulation to the local interface values that the client supplies before every tick.
+     * <p>
+     * The written values replace the mouse button word, the chat mode, the glue palette and the displayed button set the client supplies.
+     *
+     * @param mouseButtons       the mouse button state
+     * @param chatMode           the chat mode
+     * @param gluePalette        the glue palette
+     * @param displayedButtonSet the displayed button set
+     */
+    @Override
+    public void applyInterfaceWrite(int mouseButtons, int chatMode, int gluePalette, int displayedButtonSet) {
+        this.mouseButtonsWord = mouseButtons;
+        this.chatModeByte     = chatMode;
+        this.glueState.setGluePalette(gluePalette);
 
-        if (view.getMouseX() != this.suppliedMouseX || view.getMouseY() != this.suppliedMouseY) {
-            this.moveMouseToSurface(view.getMouseX(), view.getMouseY());
+        if (this.consoleModel != null) {
+            this.consoleModel.getCommandCard().setDisplayedSet(displayedButtonSet);
+        }
+    }
+
+    /**
+     * Moves the local view after a write of the simulation to it.
+     * <p>
+     * Moves the play view camera to the written screen position and, when the written mouse position differs from the supplied one, the pointer
+     * through the current layout.
+     *
+     * @param screenX the horizontal screen position
+     * @param screenY the vertical screen position
+     * @param mouseX  the horizontal mouse position
+     * @param mouseY  the vertical mouse position
+     */
+    @Override
+    public void moveView(int screenX, int screenY, int mouseX, int mouseY) {
+        LOGGER.debug(() -> "CAMERA EUD WRITE: screen " + screenX + "," + screenY + " at frame " + this.requireSession().getView().getCurrentFrame());
+        this.createPlayViewCamera(this.requireSession()).moveTo(screenX, screenY);
+
+        if (mouseX != this.suppliedMouseX || mouseY != this.suppliedMouseY) {
+            this.moveMouseToSurface(mouseX, mouseY);
         }
     }
 

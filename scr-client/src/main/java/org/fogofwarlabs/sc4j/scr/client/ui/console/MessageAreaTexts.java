@@ -197,11 +197,34 @@ final class MessageAreaTexts implements MessageLines.TextListener {
         this.memoryLines    = new MemoryLine[MessageLines.LINE_COUNT];
         this.systemLineText = new byte[0];
 
-        if (presenter.presentsMapTexts()) {
-            for (int line = 0; line < MessageLines.LINE_COUNT; line++) {
-                if ((line < MessageLines.ROTATING_LINES || line == MessageLines.SYSTEM_LINE) && lines.getLine(line).length > 0) {
-                    this.memoryLines[line] = new MemoryLine();
-                }
+        this.watchShownLines();
+    }
+
+    /**
+     * Draws the lines again from the line memory of the message lines, as a new instance does, after the lines changed without notifying this
+     * listener, such as by a restore of the game: forgets every presented line and, while the presenter presents map texts, watches the lines
+     * that show a text.
+     */
+    void redraw() {
+        Arrays.fill(this.shownLines, null);
+        Arrays.fill(this.memoryLines, null);
+
+        this.systemLineText = new byte[0];
+
+        this.watchShownLines();
+    }
+
+    /**
+     * Watches each rotating line and the system line that shows a text while the presenter presents map texts.
+     */
+    private void watchShownLines() {
+        if (!this.presenter.presentsMapTexts()) {
+            return;
+        }
+
+        for (int line = 0; line < MessageLines.LINE_COUNT; line++) {
+            if ((line < MessageLines.ROTATING_LINES || line == MessageLines.SYSTEM_LINE) && this.lines.getLine(line).length > 0) {
+                this.memoryLines[line] = new MemoryLine();
             }
         }
     }
