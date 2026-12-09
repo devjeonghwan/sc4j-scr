@@ -8,15 +8,16 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Represents the unit of a presentation effect as it was when the effect was submitted: its pool slot with the slot's generation, its type and
  * its position. The effect plays later, when the slot may hold another unit, so the unit itself is found only while the slot still holds it
- * ({@link #findUnit()}).
+ * ({@link #findUnit()}). A freed slot keeps its generation and the fields of its last unit until it holds another unit.
  */
 public final class PresentedUnit {
     /**
-     * Creates a {@link PresentedUnit} instance of the unit a pool slot holds now.
+     * Creates a {@link PresentedUnit} instance of the unit a pool slot holds now, or of the last unit a freed slot held.
      *
      * @param pool      the unit pool
-     * @param poolIndex the allocated pool slot
+     * @param poolIndex the pool slot
      * @return the created {@link PresentedUnit} instance
+     * @throws IndexOutOfBoundsException if the index does not identify a pool slot
      */
     public static @NotNull PresentedUnit of(@NotNull UnitPool pool, int poolIndex) {
         Unit unit = pool.getUnit(poolIndex);
@@ -70,11 +71,10 @@ public final class PresentedUnit {
         return this.positionY;
     }
 
-
     /**
-     * Finds the unit while its pool slot still holds it.
+     * Finds the unit while its pool slot holds no other unit: the slot's generation is still the one of the effect's submission.
      *
-     * @return the unit, or {@code null} once its slot was freed or holds another unit
+     * @return the unit, also a freed one whose fields its slot keeps, or {@code null} once the slot holds another unit
      */
     public @Nullable Unit findUnit() {
         return this.pool.getGeneration(this.unit.getIndex()) == this.generation ? this.unit : null;

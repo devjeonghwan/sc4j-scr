@@ -362,7 +362,9 @@ public final class PresentationEffects implements TickListener {
     }
 
     /**
-     * Submits the under-attack alerts of the tick and clears them.
+     * Submits the under-attack alerts of the tick and clears them. The damaged unit of an alert is taken from its slot also when a later hit of
+     * the tick killed it and freed the slot: the freed slot keeps the unit's fields until it holds another unit, and the alert's speech and its
+     * alert mark check read them.
      */
     private void submitAttackAlerts(@NotNull TickEffects effects, @NotNull Game game, int tick) {
         InterfaceLink link = game.getInterfaceLink();
@@ -374,7 +376,7 @@ public final class PresentationEffects implements TickListener {
             int poolIndex = alerts.getPoolIndex(index);
             int positionX = alerts.getPositionX(index);
             int positionY = alerts.getPositionY(index);
-            PresentedUnit unit = pool == null || !pool.isAllocated(poolIndex) ? null : PresentedUnit.of(pool, poolIndex);
+            PresentedUnit unit = pool == null ? null : PresentedUnit.of(pool, poolIndex);
             EffectKey key = EffectKey.of(EffectKey.Kind.ATTACK_ALERT, owner, poolIndex, alerts.getUnitType(index), positionX, positionY);
 
             this.submit(effects, link, tick, key, () -> this.sink.presentAttackAlert(owner, poolIndex, unit, positionX, positionY));

@@ -1346,15 +1346,19 @@ public final class ClientSession implements AutoCloseable {
      */
     private boolean loopPending;
     private boolean loopCompleted;
+    /**
+     * Whether a seek of the replay ran when the session last looked ({@link #followSeekEnd}).
+     */
+    private boolean seekRunning;
 
     /**
      * The client side that presents the output of the game's ticks ({@link #setPresentationSink}), the cursor modes of the local interface
-     * ({@link #setLocalInterfaceMode}) and the listener of the game's restores ({@link #setRestoreListener}), each {@code null} or
-     * {@link LocalInterfaceMode#NONE} for none.
+     * ({@link #setLocalInterfaceMode}) and the listener of the game's changes that were not presented ({@link #setResyncListener}), each
+     * {@code null} or {@link LocalInterfaceMode#NONE} for none.
      */
     private @Nullable PresentationSink presentationSink;
     private @NotNull LocalInterfaceMode localInterfaceMode;
-    private @Nullable Runnable restoreListener;
+    private @Nullable Runnable resyncListener;
 
     /**
      * The tick effect journal of the started game's simulation, which the session plays after each loop ({@link #followLoop}), and the player
@@ -1539,10 +1543,11 @@ public final class ClientSession implements AutoCloseable {
 
         this.loopPending   = false;
         this.loopCompleted = false;
+        this.seekRunning   = false;
 
         this.presentationSink   = null;
         this.localInterfaceMode = LocalInterfaceMode.NONE;
-        this.restoreListener    = null;
+        this.resyncListener     = null;
 
         this.tickEffects = null;
         this.soundPlayer = null;
@@ -2329,15 +2334,15 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * Sets the listener that hears every restore of the game, after the session dropped what it derived from the game loops after the restored
-     * tick ({@link #onRestore}), such as a seek back.
+     * Sets the listener that hears the changes of the game that the presentation sink did not present: every restore of the game, after the
+     * session dropped what it derived from the game loops after the restored tick ({@link #onRestore}), such as a seek back, and the end of a
+     * seek, whose game loops are not presented ({@link #followSeekEnd}).
      *
-     * @param restoreListener the listener, or {@code null} for none
+     * @param resyncListener the listener, or {@code null} for none
      */
-    public void setRestoreListener(@Nullable Runnable restoreListener) {
-        this.restoreListener = restoreListener;
+    public void setResyncListener(@Nullable Runnable resyncListener) {
+        this.resyncListener = resyncListener;
     }
-
 
     /**
      * @return the live game, or {@code null} for replay playback
@@ -3439,8 +3444,8 @@ public final class ClientSession implements AutoCloseable {
      * the later loops: their queued effects. What the viewer chose carries over, as at a restart: the local selection is emptied after the
      * restore with no selection circle marked and the cursor modes end ({@link #clearLocalSelection}), the reveal and the players the vision
      * dialog unchecked stay ({@link LocalVision#keepViewerChoice}), and the playback goes on unpaused at the speed setting and factor it played
-     * at. A new seek
-     * replaces the running one. A seek back after a game loop that failed in the simulation's tick runner ({@link #canSeekBackPastFailure()})
+     * at. A new seek replaces the running one, and the end of a seek goes to the listener of the changes that were not presented
+     * ({@link #followSeekEnd}). A seek back after a game loop that failed in the simulation's tick runner ({@link #canSeekBackPastFailure()})
      * restores a snapshot before the failed loop, which ends the failure, and the session drops the stopping reason. A seek forward of a session
      * that cannot step and any other seek after a failure start none; only a restart ({@link #reset()}) leaves such a failure. A failed restore is
      * retained as the stopping reason.
@@ -3471,6 +3476,7 @@ public final class ClientSession implements AutoCloseable {
 
         if (back && this.liveGame == null && !current.canSeekBack()) {
             this.seekFromRestart(frame);
+            this.followSeekEnd();
 
             return;
         }
@@ -3486,6 +3492,7 @@ public final class ClientSession implements AutoCloseable {
             current.requestSeek(frame);
         } catch (IOException | RuntimeException exception) {
             this.retainStepFailure(exception);
+            this.followSeekEnd();
 
             return;
         }
@@ -3501,6 +3508,8 @@ public final class ClientSession implements AutoCloseable {
             vision.keepViewerChoice(revealed, hiddenPlayers);
             this.resumeAfterSeekBack(speedSetting, speedFactor);
         }
+
+        this.followSeekEnd();
     }
 
     /**
@@ -3579,7 +3588,7 @@ public final class ClientSession implements AutoCloseable {
      * Runs the game loops of the seek ({@link #requestSeek}) for at most the replay player's seek budget, at least one loop
      * ({@link ReplayRuntime#update}). The session follows each loop after its tick ({@link #followLoop}); nothing presents the loops, and the
      * replay player does not present their effects, so their sounds are discarded. A failed loop ends the seek and is retained as the stopping
-     * reason.
+     * reason. The end of the seek goes to the listener of the changes that were not presented ({@link #followSeekEnd}).
      *
      * @return the loops that ran
      */
@@ -3604,12 +3613,29 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * Ends the seek of the replay where it is ({@link ReplayRuntime#cancelSeek()}), so that no later update runs its loops; without one nothing
-     * changes.
+     * Ends the seek of the replay where it is ({@link ReplayRuntime#cancelSeek()}), so that no later update runs its loops, and lets the
+     * listener of the changes that were not presented hear its end ({@link #followSeekEnd}); without one nothing changes.
      */
     public void cancelSeek() {
         if (this.runtime != null) {
             this.runtime.cancelSeek();
+        }
+
+        this.followSeekEnd();
+    }
+
+    /**
+     * Notes whether a seek of the replay runs: a seek that ran when the session last looked and runs no more ended, and its game loops changed
+     * the game without presenting it, so the listener of the changes that were not presented hears its end ({@link #setResyncListener}).
+     */
+    private void followSeekEnd() {
+        boolean seeking = this.isSeeking();
+        boolean ended = this.seekRunning && !seeking;
+
+        this.seekRunning = seeking;
+
+        if (ended && this.resyncListener != null) {
+            this.resyncListener.run();
         }
     }
 
@@ -3659,6 +3685,7 @@ public final class ClientSession implements AutoCloseable {
             }
 
             this.followLoop();
+            this.followSeekEnd();
             this.refreshPendingCommand();
         }
     }
@@ -3801,8 +3828,8 @@ public final class ClientSession implements AutoCloseable {
     /**
      * Drops what the session derived from the game loops after the tick a restore brought the game back to: the noted loop and the effects
      * queued for the next play step ({@link TickEffects#dropQueued}). The HUD shows the restored game: its selection panels start over, as at a
-     * start, and the display panels refresh ({@link InterfaceLink#requestDisplayRefresh}). Then the restore listener hears the restore
-     * ({@link #setRestoreListener}).
+     * start, and the display panels refresh ({@link InterfaceLink#requestDisplayRefresh}). Then the listener of the changes that were not
+     * presented hears the restore ({@link #setResyncListener}).
      */
     private void onRestore() {
         this.loopPending = false;
@@ -3818,8 +3845,8 @@ public final class ClientSession implements AutoCloseable {
         resetSelectionPanels(link.getLocalInterface());
         link.requestDisplayRefresh();
 
-        if (this.restoreListener != null) {
-            this.restoreListener.run();
+        if (this.resyncListener != null) {
+            this.resyncListener.run();
         }
     }
 

@@ -443,6 +443,29 @@ final class MessageAreaTextsTest {
     }
 
     @Test
+    void lines_written_without_notice_are_presented_after_a_redraw() {
+        MessageLines lines = createLines(SINGLE_LINE);
+        RecordingTextPresenter presenter = new RecordingTextPresenter();
+        MessageAreaTexts texts = install(lines, SINGLE_LINE, presenter, EVERY_SENDER);
+
+        lines.setTextListener(null);
+        lines.writeTriggerText("Gardez la base".getBytes(StandardCharsets.UTF_8), 0);
+
+        Assertions.assertNull(findText(texts, lines, FIRST_LINE, SETTLED));
+        Assertions.assertEquals(List.of(), getLineMapTexts(presenter), "A line written without notice shows its bytes.");
+
+        texts.redraw();
+
+        Assertions.assertNull(findText(texts, lines, FIRST_LINE, HOST_CLOCK));
+        Assertions.assertNull(findText(texts, lines, FIRST_LINE, SETTLED));
+        Assertions.assertEquals(List.of("Gardez la base"), getLineMapTexts(presenter));
+
+        presenter.getLineMapTexts().getFirst().show("Guard the base");
+
+        Assertions.assertEquals("Guard the base", findText(texts, lines, FIRST_LINE, SETTLED));
+    }
+
+    @Test
     void a_trigger_text_laid_out_in_lines_is_presented_line_by_line_and_keeps_its_rows() {
         MessageLines lines = createLines(LINE_FEED_PIECES);
         RecordingTextPresenter presenter = new RecordingTextPresenter();

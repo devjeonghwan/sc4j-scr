@@ -4302,7 +4302,7 @@ public final class Main implements PresentationSink {
 
             loadedSession.setPhaseTiming(this.frameTiming);
             loadedSession.setPresentationSink(this);
-            loadedSession.setRestoreListener(this::redrawMessages);
+            loadedSession.setResyncListener(this::redrawMessages);
 
             this.replayWriter.startSession();
             loadedSession.setSimulationWatchdog(this.simulationWatchdog);
@@ -7473,7 +7473,7 @@ public final class Main implements PresentationSink {
      *
      * @param owner     the owner of the damaged unit
      * @param poolIndex the pool slot of the damaged unit
-     * @param unit      the damaged unit, or {@code null} when its slot is no longer allocated or the game has no unit pool
+     * @param unit      the damaged unit, also one that a later hit of the tick killed, or {@code null} when the game has no unit pool
      * @param positionX the horizontal map position of the alert
      * @param positionY the vertical map position of the alert
      */
@@ -7488,10 +7488,11 @@ public final class Main implements PresentationSink {
 
     /**
      * Shows a local under-attack indicator and applies the cooldown, screen margin and nearby-unit alert marks: the alert marks an alert writes
-     * keep a later alert of the same area silent. The damaged unit's alert mark and speech count only while its pool slot still holds it.
+     * keep a later alert of the same area silent. The damaged unit's alert mark and speech count while its pool slot holds no other unit, also
+     * after a later hit of the alert's tick killed it.
      *
      * @param poolIndex the unit pool index of the damaged unit
-     * @param damaged   the damaged unit, or {@code null} when its slot is no longer allocated or the game has no unit pool
+     * @param damaged   the damaged unit, or {@code null} when the game has no unit pool
      * @param x         the horizontal map position of the alert
      * @param y         the vertical map position of the alert
      */
@@ -9215,8 +9216,8 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * Draws the message area again from the line memory of the game's message lines after a restore of the game
-     * ({@link ClientSession#setRestoreListener}).
+     * Draws the message area again from the line memory of the game's message lines after a change of the game that was not presented, a
+     * restore or a seek ({@link ClientSession#setResyncListener}).
      */
     private void redrawMessages() {
         if (this.consoleView != null) {

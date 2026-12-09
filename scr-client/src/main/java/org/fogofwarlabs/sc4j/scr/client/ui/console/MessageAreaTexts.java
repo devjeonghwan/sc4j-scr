@@ -202,8 +202,8 @@ final class MessageAreaTexts implements MessageLines.TextListener {
 
     /**
      * Draws the lines again from the line memory of the message lines, as a new instance does, after the lines changed without notifying this
-     * listener, such as by a restore of the game: forgets every presented line and, while the presenter presents map texts, watches the lines
-     * that show a text.
+     * listener, such as by a restore of the game or a seek: forgets every presented line and, while the presenter presents map texts, watches
+     * the lines that show a text.
      */
     void redraw() {
         Arrays.fill(this.shownLines, null);

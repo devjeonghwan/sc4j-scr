@@ -1412,6 +1412,37 @@ final class ClientSessionTest {
     }
 
     /**
+     * The listener of the changes that were not presented hears the restore of a seek back and the end of each seek after its last game loop,
+     * so the client draws its message area again from the lines the seek's loops wrote.
+     */
+    @Test
+    void seek_end_is_heard_by_the_resync_listener() throws IOException {
+        Path replay = GameTestResources.getPath(GameTestResources.REPLAY_PVP_FORTRESS);
+
+        try (ClientSession session = ClientSession.load(ExternalInput.INSTALLATION.getPath(), replay)) {
+            session.getCamera().setViewportSize(PLAYBACK_VIEWPORT_WIDTH, PLAYBACK_VIEWPORT_HEIGHT);
+            session.startReplay();
+            advanceToFrame(session, PAUSE_FRAME, true);
+
+            List<String> heard = new ArrayList<>();
+
+            session.setResyncListener(() -> heard.add(session.isSeeking() + " " + session.getLastCompletedFrame()));
+            seekToFrame(session, SEEK_BACK_FRAME);
+
+            Assertions.assertEquals(2, heard.size(), "The restore and the end of the seek back are heard: " + heard);
+            Assertions.assertEquals("false " + SEEK_BACK_FRAME, heard.getLast());
+
+            seekToFrame(session, AFTER_PAUSE_FRAME);
+
+            Assertions.assertEquals(List.of("false " + AFTER_PAUSE_FRAME), heard.subList(2, heard.size()), "The end of the seek forward is heard.");
+
+            advanceToFrame(session, AFTER_PAUSE_FRAME + 1, true);
+
+            Assertions.assertEquals(3, heard.size(), "A frame step is presented and not heard.");
+        }
+    }
+
+    /**
      * A seek back of a replay whose game cannot snapshot (a simulation plugin without a snapshot form) restarts the replay on a new game, keeps the
      * vision dialog's choice and runs forward from the replay's start, so the replay reaches a later frame at the tick and in the state of
      * straight playback.

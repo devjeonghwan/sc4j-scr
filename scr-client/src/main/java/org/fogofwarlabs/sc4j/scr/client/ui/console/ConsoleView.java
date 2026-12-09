@@ -4328,7 +4328,7 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
 
     /**
      * Draws the message area of the installed message lines again from their line memory ({@link MessageAreaTexts#redraw}), after the lines
-     * changed without notifying it, such as by a restore of the game; nothing happens before {@link #installMessageLines}.
+     * changed without notifying it, such as by a restore of the game or a seek; nothing happens before {@link #installMessageLines}.
      */
     public void redrawMessages() {
         MessageAreaTexts area = this.messageArea;

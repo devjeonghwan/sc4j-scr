@@ -133,7 +133,7 @@ public interface PresentationSink {
      *
      * @param owner     the owner of the damaged unit
      * @param poolIndex the pool slot of the damaged unit
-     * @param unit      the damaged unit, or {@code null} when its slot is no longer allocated or the game has no unit pool
+     * @param unit      the damaged unit, also one that a later hit of the tick killed, or {@code null} when the game has no unit pool
      * @param positionX the horizontal map position of the alert
      * @param positionY the vertical map position of the alert
      */

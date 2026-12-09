@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client;
 
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
+import org.fogofwarlabs.sc4j.engine.simulation.TickListener;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
@@ -23,7 +24,9 @@ import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerEvents;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalInterfaceState;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalView;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
+import org.fogofwarlabs.sc4j.scr.game.unit.UnitLifecycle;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
+import org.fogofwarlabs.sc4j.scr.game.unit.UnitQueries;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -67,6 +70,12 @@ final class ClientPresentationTest {
     private static final int TRAIN_STEP = 8;
     private static final int PING_STEP = 40;
     private static final int REJECTED_TRAIN_STEP = 80;
+    /**
+     * The frame step in whose tick an SCV of the local player is alerted and then destroyed, which frees its pool slot, and the instruction
+     * budget of its destruction.
+     */
+    private static final int FREED_ALERT_STEP = 120;
+    private static final int DESTRUCTION_INSTRUCTION_LIMIT = 100_000;
     /**
      * The minimap position of the local player's ping.
      */
@@ -189,6 +198,58 @@ final class ClientPresentationTest {
          */
         private long count(@NotNull String prefix) {
             return this.steps.stream().flatMap(List::stream).filter(event -> event.startsWith(prefix)).count();
+        }
+
+        /**
+         * @param prefix the start of an event
+         * @return the first recorded event that starts with the prefix, or an empty string
+         */
+        private @NotNull String find(@NotNull String prefix) {
+            return this.steps.stream().flatMap(List::stream).filter(event -> event.startsWith(prefix)).findFirst().orElse("");
+        }
+    }
+
+    /**
+     * Alerts an SCV of the local player in an armed tick and then destroys it as a hidden unit is destroyed, which frees its pool slot within the
+     * tick: the alert stands for a hit before a later hit of the same tick that kills the unit. It listens to the ticks before the presentation
+     * effects, so they take the alert after the slot was freed.
+     */
+    private static final class FreedAlert implements TickListener {
+        private final @NotNull ClientSession session;
+        private boolean armed;
+
+        private FreedAlert(@NotNull ClientSession session) {
+            this.session = session;
+            this.armed   = false;
+        }
+
+        /**
+         * Alerts and destroys the SCV in an armed tick.
+         *
+         * @param engineGame the game after the tick
+         * @param tick       the tick
+         */
+        @Override
+        public void onTick(org.fogofwarlabs.sc4j.engine.game.@NotNull Game engineGame, int tick) {
+            if (!this.armed) {
+                return;
+            }
+
+            this.armed = false;
+
+            Game game = this.session.getGame();
+            Unit unit = findUnit(game, this.session.getLocalPlayer(), ScrUnitIds.TERRAN_SCV);
+            UnitLifecycle lifecycle = game.getUnitLifecycle();
+
+            game.getInterfaceLink().getAttackAlertEvents().add(unit);
+            lifecycle.hide(unit, true);
+            lifecycle.destroyHidden(unit, DESTRUCTION_INSTRUCTION_LIMIT);
+            lifecycle.updateDead(unit, false, DESTRUCTION_INSTRUCTION_LIMIT);
+
+            UnitPool pool = game.getUnitSystem().getUnitPool();
+
+            Assertions.assertNotNull(pool);
+            Assertions.assertFalse(pool.isAllocated(unit.getIndex()), "The destroyed SCV's slot is freed.");
         }
     }
 
@@ -352,7 +413,10 @@ final class ClientPresentationTest {
          */
         @Override
         public void presentAttackAlert(int owner, int poolIndex, @Nullable PresentedUnit unit, int positionX, int positionY) {
-            this.recording.add("ALERT " + owner + " " + poolIndex + " " + (unit != null) + " " + positionX + " " + positionY);
+            UnitPool pool = this.session.getGame().getUnitSystem().getUnitPool();
+            boolean allocated = pool != null && pool.isAllocated(poolIndex);
+
+            this.recording.add(describeAlert(owner, poolIndex, allocated, positionX, positionY, unit == null ? null : unit.findUnit()));
         }
 
         /**
@@ -414,6 +478,25 @@ final class ClientPresentationTest {
     }
 
     /**
+     * Describes an under-attack alert with what its speech reads of the damaged unit: its type, whether it is a grounded building and its alert
+     * mark. An alert whose unit a later hit of its tick killed is marked as freed.
+     *
+     * @param owner     the owner of the damaged unit
+     * @param poolIndex the pool slot of the damaged unit
+     * @param allocated whether the slot is allocated
+     * @param positionX the horizontal map position of the alert
+     * @param positionY the vertical map position of the alert
+     * @param speaker   the damaged unit the speech reads, or {@code null} for none
+     * @return the description
+     */
+    private static @NotNull String describeAlert(int owner, int poolIndex, boolean allocated, int positionX, int positionY,
+                                                 @Nullable Unit speaker) {
+        String speech = speaker == null ? "none" : speaker.getUnitId() + " " + UnitQueries.isGroundedBuilding(speaker) + " " + speaker.getAlertMark();
+
+        return (allocated ? "ALERT " : "ALERT FREED ") + owner + " " + poolIndex + " " + positionX + " " + positionY + " " + speech;
+    }
+
+    /**
      * Describes a pause or resume.
      *
      * @param notice the pause or resume
@@ -438,8 +521,8 @@ final class ClientPresentationTest {
     /**
      * Reads the presentation output of the last frame step after the step, as the client did without a presentation sink: the frame played,
      * the local interface and view writes, the trigger events, the minimap pings the step executed, the command errors, the under-attack
-     * alerts, the unit notifications, the pause and latency notices, and a live game's first outcome. The texts and the cursor mode requests
-     * were heard during the step.
+     * alerts with the unit of their slot, also a freed one, the unit notifications, the pause and latency notices, and a live game's first
+     * outcome. The texts and the cursor mode requests were heard during the step.
      *
      * @param session   the session
      * @param recording the recording
@@ -513,10 +596,12 @@ final class ClientPresentationTest {
         AttackAlertEvents alerts = link.getAttackAlertEvents();
 
         for (int index = 0; index < alerts.getCount(); index++) {
-            boolean allocated = pool != null && pool.isAllocated(alerts.getPoolIndex(index));
+            int poolIndex = alerts.getPoolIndex(index);
+            boolean allocated = pool != null && pool.isAllocated(poolIndex);
+            Unit speaker = pool == null ? null : pool.getUnit(poolIndex);
 
-            recording.add("ALERT " + alerts.getOwner(index) + " " + alerts.getPoolIndex(index) + " " + allocated + " " + alerts.getPositionX(index) +
-                          " " + alerts.getPositionY(index));
+            recording.add(describeAlert(alerts.getOwner(index), poolIndex, allocated, alerts.getPositionX(index), alerts.getPositionY(index),
+                                        speaker));
         }
 
         NotificationEvents notifications = link.getNotificationEvents();
@@ -544,15 +629,16 @@ final class ClientPresentationTest {
     }
 
     /**
-     * Plays a replay for {@link #REPLAY_STEPS} frame steps and records what it presents, through a presentation sink or by reading the output
-     * after each step.
+     * Plays a replay for a number of frame steps and records what it presents, through a presentation sink or by reading the output after each
+     * step.
      *
      * @param replay the replay file
+     * @param steps  the frame steps
      * @param sink   whether the session presents through a presentation sink
      * @return the recording
      * @throws IOException if the replay cannot be loaded
      */
-    private static @NotNull Recording playReplay(@NotNull Path replay, boolean sink) throws IOException {
+    private static @NotNull Recording playReplay(@NotNull Path replay, int steps, boolean sink) throws IOException {
         Recording recording = new Recording();
 
         try (ClientSession session = ClientSession.load(ExternalInput.INSTALLATION.getPath(), replay)) {
@@ -561,7 +647,7 @@ final class ClientPresentationTest {
             session.startReplay();
             listen(session, recording, sink);
 
-            for (int step = 0; step < REPLAY_STEPS; step++) {
+            for (int step = 0; step < steps; step++) {
                 recording.nextStep();
 
                 boolean completed = session.stepFrame(true);
@@ -592,10 +678,17 @@ final class ClientPresentationTest {
                                                                  ClientSessionScenario.GAME_SEED, LOCALE)) {
             prepare(session);
             session.startReplay();
+
+            FreedAlert freedAlert = new FreedAlert(session);
+            ReplayRuntime runtime = session.findRuntime();
+
+            Assertions.assertNotNull(runtime);
+            runtime.getSimulation().addTickListener(freedAlert);
             listen(session, recording, sink);
 
             for (int step = 0; step < LIVE_STEPS; step++) {
                 submitLocalCommands(session, step);
+                freedAlert.armed = step == FREED_ALERT_STEP;
                 recording.nextStep();
 
                 boolean completed = session.stepFrame(false);
@@ -741,8 +834,8 @@ final class ClientPresentationTest {
 
         Files.copy(GameTestResources.getPath(GameTestResources.REPLAY_CAMPAIGN_ZERG), campaign);
 
-        Recording read = playReplay(campaign, false);
-        Recording presented = playReplay(campaign, true);
+        Recording read = playReplay(campaign, REPLAY_STEPS, false);
+        Recording presented = playReplay(campaign, REPLAY_STEPS, true);
 
         Assertions.assertEquals(read.describe(), presented.describe());
         Assertions.assertTrue(read.count("TRANSMISSION") > 0, "The campaign replay shows transmissions.");
@@ -750,13 +843,13 @@ final class ClientPresentationTest {
 
         Path melee = GameTestResources.getPath(GameTestResources.REPLAY_PVP_FORTRESS);
 
-        Assertions.assertEquals(playReplay(melee, false).describe(), playReplay(melee, true).describe());
+        Assertions.assertEquals(playReplay(melee, REPLAY_STEPS, false).describe(), playReplay(melee, REPLAY_STEPS, true).describe());
     }
 
     /**
      * A live campaign game presents the same events at the same frame steps through the presentation sink as a client that reads the
-     * presentation output after each step: its transmissions and texts, the local player's minimap ping, the mineral error of a rejected Train and
-     * the unit-ready notification of a trained SCV among them.
+     * presentation output after each step: its transmissions and texts, the local player's minimap ping, the mineral error of a rejected Train,
+     * the unit-ready notification of a trained SCV and the alert speech of an SCV whose slot a later death in the alert's tick freed among them.
      */
     @Test
     void live_game_presents_the_events_of_the_frame_steps_through_the_sink() throws IOException {
@@ -768,5 +861,7 @@ final class ClientPresentationTest {
         Assertions.assertTrue(read.count("PING") > 0, "The local player's ping is presented.");
         Assertions.assertTrue(read.count("ERROR") > 0, "The rejected Train shows an error.");
         Assertions.assertTrue(read.count("NOTIFY UNIT_READY") > 0, "The trained SCV is ready.");
+        Assertions.assertEquals(1, read.count("ALERT FREED"), "The SCV freed in its alert's tick is alerted.");
+        Assertions.assertFalse(read.find("ALERT FREED").endsWith(" none"), "The speech reads the freed SCV.");
     }
 }
