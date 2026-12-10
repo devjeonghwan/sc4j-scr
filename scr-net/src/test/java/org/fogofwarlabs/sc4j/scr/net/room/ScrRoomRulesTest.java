@@ -2,11 +2,7 @@ package org.fogofwarlabs.sc4j.scr.net.room;
 
 import org.fogofwarlabs.sc4j.beaconlink.api.HostedRoom;
 import org.fogofwarlabs.sc4j.engine.game.GameOptions;
-import org.fogofwarlabs.sc4j.engine.net.lobby.LobbyMapState;
-import org.fogofwarlabs.sc4j.engine.net.lobby.RoomChange;
-import org.fogofwarlabs.sc4j.engine.net.lobby.RoomMember;
-import org.fogofwarlabs.sc4j.engine.net.lobby.RoomSlot;
-import org.fogofwarlabs.sc4j.engine.net.lobby.SlotState;
+import org.fogofwarlabs.sc4j.engine.net.lobby.*;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaces;
 import org.fogofwarlabs.sc4j.scr.net.beaconlink.ScrRoomData;

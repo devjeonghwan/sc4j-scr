@@ -399,8 +399,8 @@ public final class LobbyTable {
                 int index = colorSection[slot * CRGB_TRIPLE_SIZE + CRGB_INDEX_BYTE] & BYTE_MASK;
 
                 lobbyData[LOBBY_DATA_COLORS + slot]      = (byte) (mode == CRGB_RANDOM ? COLOR_DEFAULT
-                                                                   : mode == CRGB_MAP_COLOR ? COLOR_MAP_SPECIFIED
-                                                                   : index <= COLOR_LAST_INDEX ? index : COLOR_DEFAULT);
+                                                                                       : mode == CRGB_MAP_COLOR ? COLOR_MAP_SPECIFIED
+                                                                                                                : index <= COLOR_LAST_INDEX ? index : COLOR_DEFAULT);
                 lobbyData[LOBBY_DATA_COLOR_LOCKS + slot] = 1;
 
                 if (mode == CRGB_MAP_COLOR) {
@@ -523,7 +523,7 @@ public final class LobbyTable {
             table.colorLock[slot]      = lobbyData[LOBBY_DATA_COLOR_LOCKS + slot] != 0;
             table.colorKept[slot]      = lobbyData[LOBBY_DATA_COLOR_KEPT + slot] != 0;
             // A kept slot's custom color entry holds its map color.
-            table.mapColor[slot]       = table.colorKept[slot] ? PlayerColorRows.decodeCustomColor(customColors, slot) >>> Byte.SIZE : -1;
+            table.mapColor[slot] = table.colorKept[slot] ? PlayerColorRows.decodeCustomColor(customColors, slot) >>> Byte.SIZE : -1;
         }
 
         for (int force = 0; force < FORCES; force++) {

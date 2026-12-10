@@ -512,14 +512,14 @@ final class ComputerScripts {
         this.waits[index]     = 0;
         this.owners[index]    = owner;
         // A reused record keeps its killable and release bits and replaces the expansion bit with the directory selector.
-        this.flags[index]     = this.flags[index] & FLAGS_KEPT_ON_START | (int) (resolved >>> Integer.SIZE);
-        this.left[index]      = left;
-        this.top[index]       = top;
-        this.right[index]     = right;
-        this.bottom[index]    = bottom;
-        this.centerX[index]   = centerX;
-        this.centerY[index]   = centerY;
-        this.towns[index]     = null;
+        this.flags[index]   = this.flags[index] & FLAGS_KEPT_ON_START | (int) (resolved >>> Integer.SIZE);
+        this.left[index]    = left;
+        this.top[index]     = top;
+        this.right[index]   = right;
+        this.bottom[index]  = bottom;
+        this.centerX[index] = centerX;
+        this.centerY[index] = centerY;
+        this.towns[index]   = null;
 
         return true;
     }
@@ -1386,7 +1386,7 @@ final class ComputerScripts {
 
             if (opcode != ComputerScriptOpcodes.DO_MORPH) {
                 this.addresses[index] -= COUNT_TYPE_INSTRUCTION_SIZE;
-                this.waits[index] = RETRY_WAIT;
+                this.waits[index] =      RETRY_WAIT;
 
                 return false;
             }
@@ -1472,7 +1472,7 @@ final class ComputerScripts {
 
         if (this.countUnits(unitType, owner, true) < count) {
             this.addresses[index] -= COUNT_TYPE_INSTRUCTION_SIZE;
-            this.waits[index] = RETRY_WAIT;
+            this.waits[index] =      RETRY_WAIT;
 
             return false;
         }

@@ -2,11 +2,7 @@ package org.fogofwarlabs.sc4j.scr.net.room;
 
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
-import org.fogofwarlabs.sc4j.engine.net.lobby.LobbyMapState;
-import org.fogofwarlabs.sc4j.engine.net.lobby.RoomChange;
-import org.fogofwarlabs.sc4j.engine.net.lobby.RoomMember;
-import org.fogofwarlabs.sc4j.engine.net.lobby.RoomSlot;
-import org.fogofwarlabs.sc4j.engine.net.lobby.RoomState;
+import org.fogofwarlabs.sc4j.engine.net.lobby.*;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;

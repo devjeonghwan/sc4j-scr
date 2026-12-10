@@ -526,7 +526,7 @@ public final class ClientSoundPlayback implements AutoCloseable {
      * @return the playing sound, or {@code null} if nothing started
      */
     private @Nullable PlayingSound playTableSound(@NotNull SoundChannels output, @NotNull ScrSoundTypeView sounds, @NotNull ClientCamera camera,
-                                                 int soundId, int sourceUnitType, int positionX, int positionY, boolean unitSpeechMuted) {
+                                                  int soundId, int sourceUnitType, int positionX, int positionY, boolean unitSpeechMuted) {
         if (soundId < 0 || soundId >= this.unavailable.length || this.unavailable[soundId]) {
             return null;
         }

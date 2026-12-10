@@ -370,7 +370,7 @@ public final class CreepRecession {
         this.recordTiles[record]     = tileIndex;
         this.pushFront(record, neighbors);
         this.insertHash(record);
-        this.tileRecords[tileIndex]  = record;
+        this.tileRecords[tileIndex] = record;
         map.setCreepReceding(tileIndex, true);
 
         return true;

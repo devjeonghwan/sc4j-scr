@@ -604,6 +604,7 @@ final class HdFoliage {
 
             this.maximumWidth  = Math.max(this.maximumWidth, tilesWide);
             this.maximumHeight = Math.max(this.maximumHeight, tilesHigh);
+
             this.flags[tile] |= FLAG_PLACED;
         }
 

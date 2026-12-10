@@ -2782,6 +2782,7 @@ public final class ScrTriggerContext implements TriggerContext, RunningTriggerFa
                 execution.bind(this, player);
 
                 this.playerRecords[player][index] = execution;
+
                 offset += TriggerRecordCodec.RECORD_SIZE;
             }
         }

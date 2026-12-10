@@ -1077,8 +1077,9 @@ public final class CreepField {
                 }
             }
 
-            this.edges[neighborIndex]        = EDGE_IDS[neighborMask & BYTE_MASK];
+            this.edges[neighborIndex] = EDGE_IDS[neighborMask & BYTE_MASK];
             this.graphicsCache[neighborIndex] |= GRAPHICS_REFRESH_FLAG;
+
             this.graphicsInvalidationPending = true;
         }
     }

@@ -72,7 +72,7 @@ final class AddedUnitRulesTest {
 
         gameData = installedData;
 
-        addedMarine    =addType(installedData, "Marine copy", ScrUnits.TERRAN_MARINE);
+        addedMarine    = addType(installedData, "Marine copy", ScrUnits.TERRAN_MARINE);
         addedMedic     = addType(installedData, "Medic copy", ScrUnits.TERRAN_MEDIC);
         addedGhost     = addType(installedData, "Ghost copy", ScrUnits.TERRAN_GHOST);
         addedVessel    = addType(installedData, "Science Vessel copy", ScrUnits.TERRAN_SCIENCE_VESSEL);

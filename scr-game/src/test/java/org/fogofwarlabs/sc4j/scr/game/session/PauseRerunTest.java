@@ -174,7 +174,8 @@ final class PauseRerunTest {
                 long rollbacks = scenario.getSession(LEADING_PEER).getStatistics().getRollbackCount();
 
                 pausing.requestPause();
-                scenario.runAhead(PAUSED_TICK, round -> { });
+                scenario.runAhead(PAUSED_TICK, round -> {
+                });
 
                 Assertions.assertTrue(scenario.getSession(LEADING_PEER).getStatistics().getRollbackCount() > rollbacks,
                                       "the earlier pause makes the leading peer run ticks again");
@@ -188,15 +189,18 @@ final class PauseRerunTest {
                 }
 
                 pausing.requestResume();
-                scenario.runAhead(RESUMED_TICK, round -> { });
+                scenario.runAhead(RESUMED_TICK, round -> {
+                });
                 assertPaused(scenario, false, "the resume of the pausing player");
 
                 leading.requestPause();
-                scenario.runAhead(PAUSED_AGAIN_TICK, round -> { });
+                scenario.runAhead(PAUSED_AGAIN_TICK, round -> {
+                });
                 assertPaused(scenario, true, "the pause left to the leading player");
 
                 leading.requestResume();
-                scenario.runAhead(RESUMED_AGAIN_TICK, round -> { });
+                scenario.runAhead(RESUMED_AGAIN_TICK, round -> {
+                });
                 assertPaused(scenario, false, "the second resume");
 
                 scenario.runTicks(LAST_TICK);

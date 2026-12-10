@@ -25,7 +25,7 @@ public final class ScrLobbyOptions {
      * The game options of the game type: the {@value RoomGameOptions#SIZE} bytes of {@link RoomGameOptions#encode()} in hex.
      */
     public static final @NotNull GameOption<String> GAME_OPTIONS = GameOption.of("scr.gameOptions", String.class,
-                                                                                  HexFormat.of().formatHex(RoomGameOptions.MELEE.encode()));
+                                                                                 HexFormat.of().formatHex(RoomGameOptions.MELEE.encode()));
     /**
      * The game speed, {@code 0..6}.
      */

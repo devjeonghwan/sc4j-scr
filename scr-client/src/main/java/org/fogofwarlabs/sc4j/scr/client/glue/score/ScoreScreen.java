@@ -478,7 +478,7 @@ public final class ScoreScreen {
                     {unitScore, structureScore, gas + minerals, unitScore + structureScore + gas + minerals},
                     {accounting.getProducedUnitCount(player), scores.getUnitsKilled(player), scores.getUnitsLost(player), unitScore},
                     {accounting.getProducedBuildingCount(player), scores.getBuildingsRazed(player), scores.getBuildingsLost(player), structureScore},
-                    {gas, minerals, spent, gas + minerals},
+                    {gas, minerals, spent, gas + minerals}
             };
 
             // Use the supplied force name only for valid one-based force indices.

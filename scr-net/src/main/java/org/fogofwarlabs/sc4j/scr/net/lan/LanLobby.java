@@ -1679,7 +1679,7 @@ public final class LanLobby implements ScrGameRoom {
             throw Exceptions.newIllegalStateException("The ready room follows the game start.");
         }
 
-        this.briefing    = BRIEFING_RUNNING;
+        this.briefing = BRIEFING_RUNNING;
         Arrays.fill(this.briefingReady, false);
         this.readyQueued = false;
 
@@ -3002,7 +3002,7 @@ public final class LanLobby implements ScrGameRoom {
         if (this.setup != null) {
             byte[] data = new byte[LOBBY_DATA_COMMAND_SIZE];
 
-            data[0]                  = LOBBY_DATA_COMMAND;
+            data[0] = LOBBY_DATA_COMMAND;
             System.arraycopy(this.table.getLobbyData(), 0, data, 1, LobbyTable.LOBBY_DATA_SIZE);
             this.lobbyDataCommand    = data;
             this.sentDownloadPercent = DOWNLOAD_UNKNOWN;

@@ -228,7 +228,7 @@ public final class LanTurnTransport implements LockstepTransport, WaitingState, 
         this.countdown     = new WaitCountdown(WAIT_COUNTDOWN_SECONDS, WAIT_STEP_MILLISECONDS,
                                                WAIT_RESUME_MILLISECONDS, WAIT_RESUME_REDUCTION_SECONDS);
         this.waitingPeers  = new WaitingPeers(new WaitingTimes(WAIT_DELAY_MILLISECONDS, 0L,
-                                                              WAIT_DELAY_MILLISECONDS + WAIT_COUNTDOWN_SECONDS * WAIT_STEP_MILLISECONDS));
+                                                               WAIT_DELAY_MILLISECONDS + WAIT_COUNTDOWN_SECONDS * WAIT_STEP_MILLISECONDS));
         this.waitStatuses  = new int[LobbyTable.RECORDS];
         this.waitPolicy    = new NativeWaitPolicy();
         this.countdownHeld = false;

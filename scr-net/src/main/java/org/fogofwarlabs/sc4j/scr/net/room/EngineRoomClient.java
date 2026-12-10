@@ -11,17 +11,7 @@ import org.fogofwarlabs.sc4j.engine.lockstep.WaitingTimes;
 import org.fogofwarlabs.sc4j.engine.net.game.NetworkGame;
 import org.fogofwarlabs.sc4j.engine.net.game.PeerMessages;
 import org.fogofwarlabs.sc4j.engine.net.game.StartBarrier;
-import org.fogofwarlabs.sc4j.engine.net.lobby.GameLobby;
-import org.fogofwarlabs.sc4j.engine.net.lobby.LobbyFailure;
-import org.fogofwarlabs.sc4j.engine.net.lobby.LobbyFailureKind;
-import org.fogofwarlabs.sc4j.engine.net.lobby.LobbyGuest;
-import org.fogofwarlabs.sc4j.engine.net.lobby.LobbyHost;
-import org.fogofwarlabs.sc4j.engine.net.lobby.LobbyMapState;
-import org.fogofwarlabs.sc4j.engine.net.lobby.NetworkGameStart;
-import org.fogofwarlabs.sc4j.engine.net.lobby.RoomMember;
-import org.fogofwarlabs.sc4j.engine.net.lobby.RoomSlot;
-import org.fogofwarlabs.sc4j.engine.net.lobby.RoomState;
-import org.fogofwarlabs.sc4j.engine.net.lobby.SlotState;
+import org.fogofwarlabs.sc4j.engine.net.lobby.*;
 import org.fogofwarlabs.sc4j.engine.net.transport.PeerRoute;
 import org.fogofwarlabs.sc4j.engine.session.SessionRules;
 import org.fogofwarlabs.sc4j.net.GameNetwork;
@@ -777,9 +767,9 @@ public final class EngineRoomClient<A> implements ScrRoomClient {
             LOGGER.info("ENGINE ROOM JOIN FAILED: {0}", failure);
 
             this.joinFailure = failure.getKind() == LobbyFailureKind.HOST_UNREACHABLE ? ProviderSession.JoinState.TIMED_OUT
-                                                                                       : ProviderSession.JoinState.REJECTED;
+                                                                                      : ProviderSession.JoinState.REJECTED;
             this.closeGame();
-            this.state       = State.FAILED;
+            this.state = State.FAILED;
         } else if (lobby.getRoom() != null) {
             this.state = State.LOBBY;
         }

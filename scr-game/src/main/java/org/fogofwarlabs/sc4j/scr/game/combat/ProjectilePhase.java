@@ -1418,7 +1418,7 @@ public final class ProjectilePhase {
                 return game.requireGameData().getFlingyProperties().isAcceleratingTurn(object.flingyType);
             }
         };
-        this.motionStep = new StandardFlingyMotionStep();
+        this.motionStep             = new StandardFlingyMotionStep();
     }
 
     /**

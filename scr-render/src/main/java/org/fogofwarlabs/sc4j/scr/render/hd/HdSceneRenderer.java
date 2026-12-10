@@ -840,7 +840,7 @@ public final class HdSceneRenderer implements SceneRenderer {
 
             Arrays.fill(this.megatileSlots, -1);
 
-            this.megatileArrays    = new TextureArray[Math.ceilDiv(this.megatileSlots.length, ARRAY_LAYERS)];
+            this.megatileArrays     = new TextureArray[Math.ceilDiv(this.megatileSlots.length, ARRAY_LAYERS)];
             this.megatileArrayCount = 0;
 
             this.overlay = new OverlayPass(world);
@@ -2031,7 +2031,8 @@ public final class HdSceneRenderer implements SceneRenderer {
 
         texture.write(0, 0, frame.getWidth(), frame.getHeight(), upload);
 
-        textures[slot]    = texture;
+        textures[slot] = texture;
+
         this.batchTexture = null;
 
         return texture;

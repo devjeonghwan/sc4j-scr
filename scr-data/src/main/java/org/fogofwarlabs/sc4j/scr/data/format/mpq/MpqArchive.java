@@ -18,11 +18,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.FileTime;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Collections;
-import java.util.List;
-import java.util.Objects;
+import java.util.*;
 
 /**
  * Reads MPQ map archives with tolerant header, table and sector handling.
@@ -239,7 +235,8 @@ public final class MpqArchive {
 
         @Override
         public @NotNull Closeable access() {
-            return () -> { };
+            return () -> {
+            };
         }
 
         @Override

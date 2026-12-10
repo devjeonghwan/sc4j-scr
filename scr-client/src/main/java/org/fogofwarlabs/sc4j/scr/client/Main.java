@@ -120,11 +120,7 @@ import org.fogofwarlabs.sc4j.scr.game.replay.ReplayCommandDescription;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayCommandExecutor;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayCommandIssuer;
 import org.fogofwarlabs.sc4j.scr.game.replay.ScrCommandType;
-import org.fogofwarlabs.sc4j.scr.game.session.LatencyNotice;
-import org.fogofwarlabs.sc4j.scr.game.session.LiveGame;
-import org.fogofwarlabs.sc4j.scr.game.session.NativePeerIds;
-import org.fogofwarlabs.sc4j.scr.game.session.PauseNotice;
-import org.fogofwarlabs.sc4j.scr.game.session.ShuffleUtils;
+import org.fogofwarlabs.sc4j.scr.game.session.*;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.GameTemplate;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteImage;
@@ -145,12 +141,7 @@ import org.fogofwarlabs.sc4j.scr.net.lan.LanClient;
 import org.fogofwarlabs.sc4j.scr.net.lan.LanGameChat;
 import org.fogofwarlabs.sc4j.scr.net.lan.LanLobby;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderSession;
-import org.fogofwarlabs.sc4j.scr.net.room.EngineRoomClient;
-import org.fogofwarlabs.sc4j.scr.net.room.SavedGame;
-import org.fogofwarlabs.sc4j.scr.net.room.ScrGameStartSource;
-import org.fogofwarlabs.sc4j.scr.net.room.ScrLobbyOptions;
-import org.fogofwarlabs.sc4j.scr.net.room.ScrRoomClient;
-import org.fogofwarlabs.sc4j.scr.net.room.ScrRoomResolution;
+import org.fogofwarlabs.sc4j.scr.net.room.*;
 import org.fogofwarlabs.sc4j.scr.render.ClassicSceneRenderer;
 import org.fogofwarlabs.sc4j.scr.render.OverlayPass;
 import org.fogofwarlabs.sc4j.scr.render.SceneRenderer;
@@ -9058,7 +9049,7 @@ public final class Main implements PresentationSink {
                 String.format(Locale.ROOT, "movement flags %02X speed %d top %d",
                               unit.getMovementFlags(), unit.getCurrentSpeed(), unit.getTopSpeed()),
                 String.format(Locale.ROOT, "velocity %d,%d direction %d", unit.getVelocityX(), unit.getVelocityY(), unit.getMovementDirection()),
-                String.format(Locale.ROOT, "path %d", unit.getPathIndex()),
+                String.format(Locale.ROOT, "path %d", unit.getPathIndex())
         };
         float width = 0;
 

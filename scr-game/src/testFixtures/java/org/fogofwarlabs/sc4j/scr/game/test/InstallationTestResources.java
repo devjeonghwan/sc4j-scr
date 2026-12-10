@@ -141,7 +141,7 @@ public final class InstallationTestResources implements AutoCloseable, Closeable
 
         this.liveReplayRun = null;
         this.replayRuns.clear();
-        this.gameData      = null;
+        this.gameData = null;
 
         if (loaded != null) {
             IgnoreException.execute(

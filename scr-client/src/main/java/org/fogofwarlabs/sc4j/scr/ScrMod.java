@@ -1,11 +1,7 @@
 package org.fogofwarlabs.sc4j.scr;
 
 import org.fogofwarlabs.sc4j.base.identity.SessionIdentity;
-import org.fogofwarlabs.sc4j.engine.mod.Mod;
-import org.fogofwarlabs.sc4j.engine.mod.ModContext;
-import org.fogofwarlabs.sc4j.engine.mod.ModException;
-import org.fogofwarlabs.sc4j.engine.mod.ModRegistration;
-import org.fogofwarlabs.sc4j.engine.mod.ModRun;
+import org.fogofwarlabs.sc4j.engine.mod.*;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingKey;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.fogofwarlabs.sc4j.scr.client.ScrClientScene;

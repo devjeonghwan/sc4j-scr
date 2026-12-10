@@ -98,7 +98,7 @@ final class LiveGamePauseTest {
         int actions = CONDITION_COUNT * CONDITION_SIZE;
 
         // Action 0: Pause Game; action 1: Wait with its time; action 2: Unpause Game.
-        trigger[actions + ACTION_TYPE_OFFSET]                   = ACTION_PAUSE_GAME;
+        trigger[actions + ACTION_TYPE_OFFSET] = ACTION_PAUSE_GAME;
         writeInteger(trigger, actions + ACTION_SIZE + ACTION_TIME_OFFSET, WAIT_MILLISECONDS);
         trigger[actions + ACTION_SIZE + ACTION_TYPE_OFFSET]     = ACTION_WAIT;
         trigger[actions + 2 * ACTION_SIZE + ACTION_TYPE_OFFSET] = ACTION_UNPAUSE_GAME;

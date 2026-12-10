@@ -536,7 +536,7 @@ public final class HdImageSet implements AutoCloseable {
     public void cancelLoad() {
         this.releaseImages();
 
-        this.loading              = false;
+        this.loading               = false;
         this.resident              = false;
         this.loadImage             = 0;
         this.loadUploadNanoseconds = 0;

@@ -760,7 +760,7 @@ public final class ScrRequirementSystem implements RequirementSystem, SnapshotCo
             return FAILURE_REQUIREMENT;
         }
 
-        if ((baseType == ScrUnitIds.PROTOSS_ARCHON || baseType == ScrUnitIds.PROTOSS_DARK_ARCHON) && primary ==ScrOrderIds.COMPLETING_ARCHON_SUMMON) {
+        if ((baseType == ScrUnitIds.PROTOSS_ARCHON || baseType == ScrUnitIds.PROTOSS_DARK_ARCHON) && primary == ScrOrderIds.COMPLETING_ARCHON_SUMMON) {
             return FAILURE_REQUIREMENT;
         }
 

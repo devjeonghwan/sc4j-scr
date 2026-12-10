@@ -83,7 +83,7 @@ final class GameCommunityChatTest {
         this.zeratul   = createPlayer(ZERATUL_KEY, "Zeratul");
         this.community = new RecordingCommunitySession(createPlayer(SELF_KEY, "Raynor"));
         this.community.setChannelSetup(channel -> channel.addMember(this.zeratul));
-        this.chat      = new ChannelChat(this.community, Locale.ENGLISH, CHANNEL_BASE);
+        this.chat = new ChannelChat(this.community, Locale.ENGLISH, CHANNEL_BASE);
         this.chat.open();
     }
 

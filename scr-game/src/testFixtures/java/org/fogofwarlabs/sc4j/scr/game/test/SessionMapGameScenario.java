@@ -3,7 +3,10 @@ package org.fogofwarlabs.sc4j.scr.game.test;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
-import org.fogofwarlabs.sc4j.engine.lockstep.*;
+import org.fogofwarlabs.sc4j.engine.lockstep.InMemoryLockstepNetwork;
+import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
+import org.fogofwarlabs.sc4j.engine.lockstep.LockstepTransport;
+import org.fogofwarlabs.sc4j.engine.lockstep.PeerDeparture;
 import org.fogofwarlabs.sc4j.engine.net.transport.SimulatedLockstepNetwork;
 import org.fogofwarlabs.sc4j.engine.net.transport.TransportTimeouts;
 import org.fogofwarlabs.sc4j.engine.player.Player;
@@ -18,8 +21,8 @@ import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqArchive;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommand;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
-import org.fogofwarlabs.sc4j.scr.game.presentation.PresentationSink;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
+import org.fogofwarlabs.sc4j.scr.game.presentation.PresentationSink;
 import org.fogofwarlabs.sc4j.scr.game.replay.GameSourceFile;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplaySession;
@@ -138,7 +141,8 @@ public final class SessionMapGameScenario {
         /**
          * The setup that leaves every runtime as it is: without a presentation sink.
          */
-        @NotNull PeerSetup NONE = (peer, runtime) -> { };
+        @NotNull PeerSetup NONE = (peer, runtime) -> {
+        };
 
         /**
          * Called for each peer in peer order once its runtime is created, before its game starts and its session is created.
@@ -985,7 +989,8 @@ public final class SessionMapGameScenario {
                 LocalActionJournal actions = peer.runtime.getGame().getEngineGame().getLocalActions();
 
                 if (actions.getPendingCount() > 0) {
-                    actions.run(() -> { });
+                    actions.run(() -> {
+                    });
                 }
 
                 peer.runtime.getSimulation().getEffects().play();

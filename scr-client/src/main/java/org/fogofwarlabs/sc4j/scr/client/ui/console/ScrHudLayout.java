@@ -328,6 +328,7 @@ public final class ScrHudLayout implements HudLayout {
             DialogLayout dialog = placeDialog(dialogs[index], PLACED_DIALOGS[index], placement, base.getInterfaceWidth());
 
             moved |= dialog != dialogs[index];
+
             dialogs[index] = dialog;
         }
 

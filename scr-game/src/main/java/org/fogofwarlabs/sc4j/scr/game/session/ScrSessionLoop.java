@@ -376,7 +376,8 @@ public final class ScrSessionLoop implements SessionInputsWrapper, PeerDeparture
         }
 
         this.frameEnds[index] = frames;
-        this.frameEndCount    = index + 1;
+
+        this.frameEndCount = index + 1;
     }
 
     /**
@@ -557,7 +558,8 @@ public final class ScrSessionLoop implements SessionInputsWrapper, PeerDeparture
         }
 
         this.historyEnds[index] = historyEnd;
-        this.endCount           = Math.max(this.endCount, index + 1);
+
+        this.endCount = Math.max(this.endCount, index + 1);
     }
 
     /**

@@ -1183,7 +1183,7 @@ public final class WorldInterface implements WorldOverlayState, LocalSelection, 
      * @return the effect of the click
      */
     public @NotNull CommandInput.Result selectFromPanel(@NotNull Unit clicked, @NotNull List<Unit> shown,
-                                                       boolean shift, boolean control, boolean alt) {
+                                                        boolean shift, boolean control, boolean alt) {
         List<Unit> chosen = new ArrayList<>();
 
         if (shift) {

@@ -202,7 +202,7 @@ public final class ReplayWriter {
                 (command.getFrame() != blockFrame || blockLength + ReplayFile.COMMAND_PLAYER_SIZE + commandLength >= MAXIMUM_BLOCK_LENGTH)) {
                 blocks.add(new ReplayCommandBlock(blockFrame, blockLength, firstCommandIndex, commandIndex - firstCommandIndex));
 
-                blockLength      = 0;
+                blockLength       = 0;
                 firstCommandIndex = commandIndex;
             }
 

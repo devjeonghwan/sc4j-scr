@@ -155,7 +155,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      * The turn rate of a session game: the LAN start values, with the minimum provider turns in transit.
      */
     private static final @NotNull TurnRate SESSION_TURN_RATE = new TurnRate(SESSION_TURNS_PER_SECOND, SESSION_TURNS_PER_SECOND,
-                                                                              NETWORK_MINIMUM_LATENCY_TURNS);
+                                                                            NETWORK_MINIMUM_LATENCY_TURNS);
 
     /**
      * The most players the waiting-for-players dialog lists.

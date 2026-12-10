@@ -111,7 +111,8 @@ final class ShuffleUtilsTest {
             int[] plainGrowth = new int[2];
             int[] shuffledGrowth = new int[2];
             int[] reseededGrowth = new int[2];
-            int[] plain = runZergGame(gameData, game -> { }, plainGrowth);
+            int[] plain = runZergGame(gameData, game -> {
+            }, plainGrowth);
             int[] shuffled = runZergGame(gameData, game -> ShuffleUtils.shuffle(ENTRIES, SEED, game.getRuntimeRandom()), shuffledGrowth);
             int[] reseeded = runZergGame(gameData, game -> {
                 RuntimeRandom runtimeRandom = game.getRuntimeRandom();

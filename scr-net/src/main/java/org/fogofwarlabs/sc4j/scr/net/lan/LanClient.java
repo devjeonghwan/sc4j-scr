@@ -1039,7 +1039,7 @@ public final class LanClient implements ScrRoomClient {
         synchronized (this) {
             this.transport = null;
             this.closeSession();
-            this.state     = State.BROWSING;
+            this.state = State.BROWSING;
         }
 
         LOGGER.info("LAN GAME END: the network state of the left game closed");
