@@ -24,6 +24,7 @@ public final class RoomFilter {
      * The game type value that passes every game type.
      */
     static final int ANY_GAME_TYPE = -1;
+
     /**
      * The smallest and largest of the largest player counts to show; the largest passes every room.
      */

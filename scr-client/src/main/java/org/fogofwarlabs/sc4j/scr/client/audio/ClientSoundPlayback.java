@@ -459,8 +459,7 @@ public final class ClientSoundPlayback implements AutoCloseable {
      * @throws NullPointerException if the game was built without game data
      */
     public @Nullable PlayingSound playEvent(@NotNull ScrGameView gameView, @NotNull ScrPresentation presentation, @NotNull ClientCamera camera,
-                          int soundId, int sourceUnitType,
-                          int positionX, int positionY) {
+                                            int soundId, int sourceUnitType, int positionX, int positionY) {
         long start = System.nanoTime();
 
         try {
@@ -494,11 +493,8 @@ public final class ClientSoundPlayback implements AutoCloseable {
         }
     }
 
-    private void observe(@NotNull Observer target,
-                         @NotNull ScrSoundTypeView sounds,
-                         @NotNull ClientCamera camera,
-                         int soundId, int sourceUnitType,
-                         int positionX, int positionY) {
+    private void observe(@NotNull Observer target, @NotNull ScrSoundTypeView sounds, @NotNull ClientCamera camera,
+                         int soundId, int sourceUnitType, int positionX, int positionY) {
         boolean available;
 
         try {
@@ -528,12 +524,8 @@ public final class ClientSoundPlayback implements AutoCloseable {
      * @param unitSpeechMuted whether unit speech is muted
      * @return the playing sound, or {@code null} if nothing started
      */
-    private @Nullable PlayingSound playTableSound(@NotNull SoundChannels output,
-                                @NotNull ScrSoundTypeView sounds,
-                                @NotNull ClientCamera camera,
-                                int soundId, int sourceUnitType,
-                                int positionX, int positionY,
-                                boolean unitSpeechMuted) {
+    private @Nullable PlayingSound playTableSound(@NotNull SoundChannels output, @NotNull ScrSoundTypeView sounds, @NotNull ClientCamera camera,
+                                                 int soundId, int sourceUnitType, int positionX, int positionY, boolean unitSpeechMuted) {
         if (soundId < 0 || soundId >= this.unavailable.length || this.unavailable[soundId]) {
             return null;
         }
@@ -594,13 +586,8 @@ public final class ClientSoundPlayback implements AutoCloseable {
      * @param unitSpeechMuted whether unit speech is muted
      * @return the playing sound, or {@code null} if nothing started
      */
-    private @Nullable PlayingSound playFile(byte @NotNull [] file,
-                          @NotNull ScrSoundTypeView sounds,
-                          int soundId,
-                          int horizontal,
-                          int vertical,
-                          @NotNull ClientCamera camera,
-                          boolean unitSpeechMuted) {
+    private @Nullable PlayingSound playFile(byte @NotNull [] file, @NotNull ScrSoundTypeView sounds, int soundId, int horizontal, int vertical,
+                                            @NotNull ClientCamera camera, boolean unitSpeechMuted) {
         float scaled = soundId >= 0 && soundId < SfxdataDat.SOUND_COUNT
                        ? getVolume(sounds, soundId, horizontal, vertical, camera)
                        : getVolume(ClientAudio.MAXIMUM_VOLUME, PLUGIN_SOUND_MINIMUM_VOLUME, horizontal, vertical, camera);
@@ -624,8 +611,7 @@ public final class ClientSoundPlayback implements AutoCloseable {
     public boolean playInterface(@NotNull ScrSoundTypeView sounds, int soundId, int sourceUnitType, int volume) {
         SoundChannels output = this.effects;
 
-        if (output == null || !this.enabled ||
-            soundId < 0 || soundId >= this.unavailable.length || this.unavailable[soundId]) {
+        if (output == null || !this.enabled || soundId < 0 || soundId >= this.unavailable.length || this.unavailable[soundId]) {
             return false;
         }
 

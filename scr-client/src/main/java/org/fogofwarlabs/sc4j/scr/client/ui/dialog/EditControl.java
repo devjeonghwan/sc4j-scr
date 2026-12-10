@@ -6,12 +6,10 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Holds the text of an SC:R {@code EDITTEXT} control: the {@link EditText} its screen types into. A screen attaches the edit control
- * once ({@link ScrDialog#attach}) and gives it a new text each time it sets the control's text, so the control object stays the one
- * the screen bound; the screen's procedure painter draws it, since the text inset, font and colour are the screen's.
+ * once ({@link ScrDialog#attach}) and replaces its text with {@link #setEditText}; the screen's procedure painter draws it.
  * <p>
- * The edit control the screen gives the keyboard focus is its dialog's text input ({@link ScrDialog#setTextInput}): it takes the composition
- * of the input method, which {@link InputMethod} types through the client's key and character route into the focused edit, the way the game
- * shows it.
+ * The edit control with the keyboard focus is its dialog's text input ({@link ScrDialog#setTextInput}): it takes the composition of the
+ * input method, which {@link InputMethod} types into the focused edit.
  */
 public final class EditControl extends ScrControl {
     private @NotNull EditText editText;

@@ -121,6 +121,7 @@ public final class CommandCardButtons {
         return button.getRow() * CommandCard.COLUMNS + button.getColumn();
     }
 
+
     private final @NotNull ConsoleModel console;
     private final @NotNull CommandIssuer issuer;
 

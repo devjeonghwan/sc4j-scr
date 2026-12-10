@@ -6,9 +6,9 @@ import org.fogofwarlabs.sc4j.engine.client.input.PointerDrag;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * The camera drag of {@code /pan} (a client feature): the camera moves against the client's pointer while the button that started the drag is
- * held, and that button's release ends it. The pointer capture's moves only tell the drag that the pointer moved; it reads the client's pointer
- * in framebuffer pixels.
+ * Moves the camera of {@code /pan} against the client's pointer while the button that started the drag is held; that button's release ends it.
+ * <p>
+ * The capture's moves only signal a pointer movement; the drag reads the client's pointer in framebuffer pixels.
  */
 final class CameraPanDrag implements PointerDrag {
     /**
@@ -45,9 +45,12 @@ final class CameraPanDrag implements PointerDrag {
 
     private @NotNull PointerButton button;
     /**
-     * The pointer position the camera last moved from, in framebuffer pixels.
+     * The pointer column the camera last moved from, in framebuffer pixels.
      */
     private float lastX;
+    /**
+     * The pointer row the camera last moved from, in framebuffer pixels.
+     */
     private float lastY;
 
     /**

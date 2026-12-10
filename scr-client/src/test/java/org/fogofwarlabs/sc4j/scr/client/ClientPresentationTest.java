@@ -212,7 +212,7 @@ final class ClientPresentationTest {
     /**
      * Alerts an SCV of the local player in an armed tick and then destroys it as a hidden unit is destroyed, which frees its pool slot within the
      * tick: the alert stands for a hit before a later hit of the same tick that kills the unit. It listens to the ticks before the presentation
-     * effects, so they take the alert after the slot was freed.
+     * effects, which take the alert after the slot is freed.
      */
     private static final class FreedAlert implements TickListener {
         private final @NotNull ClientSession session;
@@ -508,7 +508,7 @@ final class ClientPresentationTest {
 
     /**
      * Prepares a session as the client does before its start: the screen size, a message layout of one piece per message and a host clock of
-     * the game's frames, so that both runs of a test write the same lines.
+     * the game's frames.
      *
      * @param session the session
      */
@@ -519,7 +519,7 @@ final class ClientPresentationTest {
     }
 
     /**
-     * Reads the presentation output of the last frame step after the step, as the client did without a presentation sink: the frame played,
+     * Reads the presentation output of the last frame step after the step, as a client without a presentation sink does: the frame played,
      * the local interface and view writes, the trigger events, the minimap pings the step executed, the command errors, the under-attack
      * alerts with the unit of their slot, also a freed one, the unit notifications, the pause and latency notices, and a live game's first
      * outcome. The texts and the cursor mode requests were heard during the step.

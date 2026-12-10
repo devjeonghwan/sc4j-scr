@@ -451,6 +451,9 @@ final class ScrSessionGameTest {
 
         /**
          * Selects the local player's workers and orders them to a point.
+         *
+         * @param targetX the horizontal map position of the point
+         * @param targetY the vertical map position of the point
          */
         private void moveWorkers(int targetX, int targetY) {
             Game game = this.requireSession().getGame();
@@ -653,6 +656,10 @@ final class ScrSessionGameTest {
 
     /**
      * Asserts that two games recorded the same commands: frame, player, type and payload.
+     *
+     * @param expected the commands of the first game
+     * @param actual   the commands of the second game
+     * @param name     the name of the compared games in failure messages
      */
     private static void assertSameCommands(@NotNull List<@NotNull ReplayCommand> expected, @NotNull List<@NotNull ReplayCommand> actual,
                                            @NotNull String name) {
@@ -671,6 +678,10 @@ final class ScrSessionGameTest {
 
     /**
      * Asserts that two games ran every frame to {@value #FRAMES} with the same shared state hash.
+     *
+     * @param expected the shared state hashes of the first game by frame
+     * @param actual   the shared state hashes of the second game by frame
+     * @param name     the name of the compared games in failure messages
      */
     private static void assertSameFrames(@NotNull Map<@NotNull Long, @NotNull Long> expected, @NotNull Map<@NotNull Long, @NotNull Long> actual,
                                          @NotNull String name) {
@@ -686,6 +697,13 @@ final class ScrSessionGameTest {
     /**
      * Hosts a room on a map in the first machine's map folder and lets the other machines join it and receive the map, then starts the room's
      * game.
+     *
+     * @param folder  the folder of the machines' map folders
+     * @param mapPath the installed map
+     * @param mapName the map name of the room
+     * @param options the game options of the room
+     * @param players the number of machines
+     * @throws IOException if the map cannot be copied or read
      */
     private void openRoom(@NotNull Path folder, @NotNull Path mapPath, @NotNull String mapName, @NotNull RoomGameOptions options,
                           int players) throws IOException {
@@ -723,6 +741,11 @@ final class ScrSessionGameTest {
 
     /**
      * Opens a machine's network with latency, jitter and loss, and its room client.
+     *
+     * @param folder the folder of the machines' map folders
+     * @param index  the machine index
+     * @return the opened machine
+     * @throws IOException if the map folder cannot be created
      */
     private @NotNull Machine open(@NotNull Path folder, int index) throws IOException {
         String name = PLAYER_NAME_PREFIX + index;
@@ -747,6 +770,8 @@ final class ScrSessionGameTest {
     /**
      * Starts every machine's game as the client does: the setup, the seed and the native network ids of the room's resolution, a headless
      * session on the room's network game, which its start takes over.
+     *
+     * @throws IOException if a map or the game data cannot be read
      */
     private void startGames() throws IOException {
         ScrInstallation opened = this.installation;
@@ -809,6 +834,8 @@ final class ScrSessionGameTest {
      * Runs every machine's game to {@value #FRAMES} frames: each player moves its workers at {@value #FIRST_MOVE_FRAME} and
      * {@value #SECOND_MOVE_FRAME}, the first machine chats at {@value #CHAT_FRAME}, and a leaving machine leaves at {@value #LEAVE_FRAME}, then
      * answers the others until its network game closed.
+     *
+     * @param leaver the machine that leaves, or {@code null} for none
      */
     private void play(@Nullable Machine leaver) {
         this.runUntil(() -> {
@@ -849,7 +876,7 @@ final class ScrSessionGameTest {
                 if (frame == LEAVE_FRAME && machine == leaver) {
                     session.leaveNetwork();
                     machine.leaveMillis = this.millis;
-                    done = false;
+                    done                = false;
 
                     continue;
                 }
@@ -864,6 +891,7 @@ final class ScrSessionGameTest {
     /**
      * Runs a machine's next frame, takes its received chat and carries out its network game's work.
      *
+     * @param machine the machine
      * @return {@code true} if the game reached {@value #FRAMES} frames, {@code false} otherwise
      */
     private boolean stepFrame(@NotNull Machine machine) {
@@ -890,6 +918,8 @@ final class ScrSessionGameTest {
     /**
      * Asserts that the machines that played on ran the same commands at the same frames, two moves of every player, with the same shared
      * state hashes and no desync.
+     *
+     * @param players the number of players of the game
      */
     private void assertSameGame(int players) {
         List<Machine> playing = this.machines.stream().filter(machine -> !machine.isLeft()).toList();
@@ -916,6 +946,7 @@ final class ScrSessionGameTest {
     }
 
     /**
+     * @param live the live game
      * @return the move commands of a game's history: the selections and the orders
      */
     private @NotNull List<@NotNull ReplayCommand> getMoves(@NotNull LiveGame live) {
@@ -951,6 +982,11 @@ final class ScrSessionGameTest {
     /**
      * Plays the native LAN game of the machines' setups and seed: each machine's player submits each of its recorded commands
      * {@value #LAN_COMMAND_DELAY} frames before the frame the session game ran it.
+     *
+     * @param gameData the installed game data
+     * @param mapPath  the map of the games
+     * @return the played LAN game
+     * @throws IOException if the map cannot be read
      */
     private @NotNull LanReferenceGame playLanReference(@NotNull GameData gameData, @NotNull Path mapPath) throws IOException {
         List<MeleeGameSetup> setups = new ArrayList<>();
@@ -985,7 +1021,9 @@ final class ScrSessionGameTest {
     /**
      * Plays a replay back to {@value #FRAMES} frames at its game speed.
      *
+     * @param replay the replay file
      * @return the shared state hash of the game after every frame, by the frame
+     * @throws IOException if the replay cannot be loaded
      */
     private @NotNull Map<@NotNull Long, @NotNull Long> playBack(@NotNull Path replay) throws IOException {
         ScrInstallation opened = this.installation;
@@ -1078,6 +1116,9 @@ final class ScrSessionGameTest {
     /**
      * Runs rounds until a condition holds: before the games start every room client runs its network once and the clock advances by
      * {@value #LOBBY_ROUND_MILLIS} ms, afterwards by one frame's time.
+     *
+     * @param condition   the condition
+     * @param description the description of the condition in the failure message
      */
     private void runUntil(@NotNull BooleanSupplier condition, @NotNull String description) {
         for (int round = 0; round < ROUND_LIMIT; round++) {

@@ -11,6 +11,7 @@ import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice;
 import org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher;
+import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
 import org.fogofwarlabs.sc4j.engine.mod.LaunchRequest;
 import org.fogofwarlabs.sc4j.engine.mod.ModContext;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
@@ -21,6 +22,7 @@ import org.fogofwarlabs.sc4j.scr.client.configuration.InstallLayout;
 import org.fogofwarlabs.sc4j.scr.client.configuration.ScrLaunchOptions;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrTextPresenter;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.InputMethod;
+import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrDialog;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -43,8 +45,8 @@ public abstract class ScrClientScene implements ClientScene {
 
     /**
      * Creates the first scene of an SC:R run on the engine client, the game scene: the client in the mod's files ({@link ModContext#getFiles}),
-     * with the launch options, the replay and the input script of the launch request. The installation and the locale the mod chose stand in for the launch options
-     * {@code --data} and {@code --locale} the request does not give.
+     * with the launch options, the replay and the input script of the launch request. The installation and the locale the mod chose stand in
+     * for the launch options {@code --data} and {@code --locale}.
      *
      * @param client        the engine client
      * @param installation  the opened StarCraft: Remastered installation of the mod's settings, which the client reads and the mod closes
@@ -52,8 +54,7 @@ public abstract class ScrClientScene implements ClientScene {
      * @param textPresenter how the client shows map texts and the texts of other players
      * @param build         the run's build identity, which the desync dumps of network games name
      * @return the created {@link ScrClientScene} instance
-     * @throws ModException if the launch request names a game to join (the SC:R client joins games from its multiplayer menus), the
-     *                      installation or the locale is no value of its launch option
+     * @throws ModException if the launch request names a game to join, or the installation or the locale is no value of its launch option
      */
     public static @NotNull ScrClientScene create(@NotNull SceneClient client, @NotNull ScrInstallation installation, @NotNull String locale,
                                                  @NotNull ScrTextPresenter textPresenter, @NotNull String build) throws ModException {
@@ -234,14 +235,14 @@ public abstract class ScrClientScene implements ClientScene {
 
     /**
      * Returns whether an edit control of the scene has the focus, for example a focused text input of its layer
-     * ({@link org.fogofwarlabs.sc4j.engine.client.ui.UiLayer#isTakingText}): while it does, the client enables the window's input method and
+     * ({@link UiLayer#isTakingText}): while it does, the client enables the window's input method and
      * hands the scene the composition events ({@link InputEvent#isCompositionEvent}). The default is {@code false}: keys reach the scene as
      * plain keys and typed characters.
      *
      * @return {@code true} if the scene takes composed text, {@code false} otherwise
      * @implSpec Whether the chat prompt takes text; the scene hands the composition events to the SC:R client, which shows them in the prompt
      *         ({@link InputMethod#handleComposition}). The open dialogs take the composition on the layers: into their edit controls, and for the
-     *         chat prompt through their input procedure ({@link org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrDialog#isTakingText}).
+     *         chat prompt through their input procedure ({@link ScrDialog#isTakingText}).
      */
     @Override
     public final boolean isTakingText() {

@@ -326,8 +326,7 @@ public final class ConsoleModel {
         if (!local && perspective == CommandCard.Perspective.NATIVE_REPLAY) {
             Unit[] previous = this.copySelection();
 
-            // The replay viewer selects on its own: the recorded players' selections are not the viewer's, so the panel
-            // stays empty until the viewer clicks.
+            // The replay viewer's selection starts empty; the recorded players' selections are not shown.
             this.selection.set(player);
             this.updateSelectionImages(previous);
         } else if (!local) {
@@ -408,7 +407,7 @@ public final class ConsoleModel {
 
     /**
      * Selects units in the local selection array as a selection the player makes ({@link InterfaceSelection#select}), as a local action of the
-     * game ({@link InterfaceLink#runLocalAction}), which a run again of the game's ticks after a restore applies again: the health bars and
+     * game ({@link InterfaceLink#runLocalAction}), applied again when the game's ticks run again after a restore. The health bars and
      * selection circles always move from the units before the first empty slot to the selected units, even when the units are the same.
      *
      * @param player the local player

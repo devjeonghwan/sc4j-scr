@@ -11,10 +11,10 @@ import org.jetbrains.annotations.Nullable;
 import java.io.IOException;
 
 /**
- * Opens the Beacon.Link sessions of the client's multiplayer screens: the run's Beacon.Link, which the runtime gives the SC:R mod with the
- * nodes of the runtime's command line. The sessions play with the run's account; a run without an account (a guest), without a seed source or
- * a client started without the runtime has no Beacon.Link. The sessions carry the run's session identity, which the rooms of an engine lobby
- * check.
+ * Opens the Beacon.Link sessions of the client's multiplayer screens through the run's Beacon.Link.
+ * <p>
+ * The sessions play with the run's account and carry the run's session identity. A run without an account, without a seed source or without
+ * the runtime has no Beacon.Link.
  */
 public final class BeaconLinkAccess {
     /**

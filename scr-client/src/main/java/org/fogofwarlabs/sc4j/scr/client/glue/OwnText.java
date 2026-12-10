@@ -9,9 +9,8 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Locale;
 
 /**
- * Lists SC4J's own texts of the glue screens: the main menu's status panel and the Beacon.Link screens. The install and the engine's
- * {@code CommunityText} have no texts for them. The texts are in the catalog {@code scr/client/glue/own.properties} (English, Korean); a text
- * with {@code {0}} takes its values through {@link #format}.
+ * Lists SC4J's own texts of the glue screens: the main menu's status panel and the Beacon.Link screens. The texts are in the catalog
+ * {@code scr/client/glue/own.properties} (English, Korean); a text with {@code {0}} takes its values through {@link #format}.
  */
 public enum OwnText implements TranslatedText {
     VERSION,

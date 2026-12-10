@@ -80,7 +80,7 @@ final class ConsoleDialogPainter implements Canvas, DialogPainter {
         }
 
         /**
-         * @return the frame height of the sheet's classic {@code .grp} header; the drawn height when there is none
+         * @return the frame height of the sheet's classic {@code .grp} header, or the drawn height without one
          */
         @Override
         public float getClassicHeight() {
@@ -245,15 +245,6 @@ final class ConsoleDialogPainter implements Canvas, DialogPainter {
     }
 
     /**
-     * Selects the asset set of the frames looked up next, without a layout (for sizes and textures only).
-     *
-     * @param assets the console's interface assets
-     */
-    void useAssets(@NotNull InterfaceAssets assets) {
-        this.assets = assets;
-    }
-
-    /**
      * Begins drawing over the whole window, in window pixel coordinates: the interface renderer begins over the framebuffer, and the
      * painter maps the interface pixels of its layout ({@link #begin(InterfaceTransform, InterfaceAssets)}) onto it.
      *
@@ -263,6 +254,15 @@ final class ConsoleDialogPainter implements Canvas, DialogPainter {
     @Override
     public void begin(int width, int height) {
         this.renderer.begin(width, height);
+    }
+
+    /**
+     * Selects the asset set of the frames looked up next, without a layout (for sizes and textures only).
+     *
+     * @param assets the console's interface assets
+     */
+    void useAssets(@NotNull InterfaceAssets assets) {
+        this.assets = assets;
     }
 
     /**
@@ -441,8 +441,7 @@ final class ConsoleDialogPainter implements Canvas, DialogPainter {
     }
 
     /**
-     * Draws a frame at its size, at the position plus the frame's offset of the sheet's classic {@code .grp} header, as the dialog frame draw does in
-     * every asset set.
+     * Draws a frame at its size, at the position plus the frame's offset of the sheet's classic {@code .grp} header.
      *
      * @param frame     a frame of {@link #getSheetFrame}
      * @param positionX the interface left
@@ -499,8 +498,7 @@ final class ConsoleDialogPainter implements Canvas, DialogPainter {
     }
 
     /**
-     * Draws a frame at its size exactly at a position, without the classic frame offset: the plain image draw that the list item painters use for
-     * their icons (the file list painter places an {@code glue\create\iCreate} icon from the frame height alone).
+     * Draws a frame at its size exactly at a position, without the classic frame offset.
      *
      * @param frame     a frame of {@link #getSheetFrame}
      * @param positionX the interface left
@@ -660,7 +658,7 @@ final class ConsoleDialogPainter implements Canvas, DialogPainter {
 
 
     /**
-     * Forgets the frames, whose textures the image cache has released, and the decoded frames (the asset set or skin may change).
+     * Forgets the frames, whose textures the image cache has released, and the decoded frames.
      */
     void release() {
         this.frames.clear();

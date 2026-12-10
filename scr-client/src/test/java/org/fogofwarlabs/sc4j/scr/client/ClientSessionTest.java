@@ -1187,8 +1187,7 @@ final class ClientSessionTest {
 
 
     /**
-     * The replay and its restart start on the screen of the first human start location with the set screen size, so camera-dependent trigger
-     * waits follow the recorded timing.
+     * The replay and its restart start on the screen of the first human start location with the set screen size.
      */
     @Test
     void replay_starts_on_first_human_start_location(@TempDir @NotNull Path folder) throws IOException {
@@ -1363,7 +1362,7 @@ final class ClientSessionTest {
 
     /**
      * A seek back restores a snapshot of the same game, keeps the vision dialog's choice and runs only the replay's own game loops: the paused
-     * loops the viewer ran before the seek do not run again, so the replay reaches a later frame at the tick and in the state of straight
+     * loops the viewer ran before the seek do not run again, and the replay reaches a later frame at the tick and in the state of straight
      * playback.
      */
     @Test
@@ -1412,8 +1411,7 @@ final class ClientSessionTest {
     }
 
     /**
-     * The listener of the changes that were not presented hears the restore of a seek back and the end of each seek after its last game loop,
-     * so the client draws its message area again from the lines the seek's loops wrote.
+     * The listener of the changes that were not presented hears the restore of a seek back and the end of each seek after its last game loop.
      */
     @Test
     void seek_end_is_heard_by_the_resync_listener() throws IOException {
@@ -1444,7 +1442,7 @@ final class ClientSessionTest {
 
     /**
      * A seek back of a replay whose game cannot snapshot (a simulation plugin without a snapshot form) restarts the replay on a new game, keeps the
-     * vision dialog's choice and runs forward from the replay's start, so the replay reaches a later frame at the tick and in the state of
+     * vision dialog's choice and runs forward from the replay's start, and the replay reaches a later frame at the tick and in the state of
      * straight playback.
      */
     @Test
@@ -1496,7 +1494,7 @@ final class ClientSessionTest {
     }
 
     /**
-     * A game loop that fails part way stops the session. A seek back restores a snapshot before the failed loop, which ends the failure, so the
+     * A game loop that fails part way stops the session. A seek back restores a snapshot before the failed loop and ends the failure: the
      * session drops its stopping reason and plays on through the failed loop to the state of straight playback; a seek forward after the failure
      * starts none.
      */
@@ -1736,8 +1734,8 @@ final class ClientSessionTest {
     }
 
     /**
-     * A live game whose simulation stops (here an EUD map whose local view nobody supplies, so its first view read stops the frame) still
-     * writes its replay at the stop, with every command executed before the stop and ending at the last completed frame.
+     * A live game whose simulation stops (an EUD map without a supplied local view stops the frame at its first view read) writes its replay
+     * at the stop, with every command executed before the stop and ending at the last completed frame.
      */
     @Test
     void stopped_live_game_writes_replay_up_to_stop(@TempDir @NotNull Path folder) throws IOException {

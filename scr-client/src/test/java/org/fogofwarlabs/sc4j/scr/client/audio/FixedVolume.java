@@ -6,7 +6,7 @@ import org.fogofwarlabs.sc4j.engine.client.audio.VolumeSource;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Gives a volume whose gain never changes, for a client audio whose volumes the test does not change: its listeners hear nothing.
+ * Gives a volume whose gain never changes; its listeners hear nothing.
  */
 public final class FixedVolume implements VolumeSource {
     /**

@@ -9,8 +9,19 @@ import org.fogofwarlabs.sc4j.engine.client.ui.model.TextEditOperation;
 import org.fogofwarlabs.sc4j.manifest.settings.EngineSettings;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingKey;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
-import org.fogofwarlabs.sc4j.scr.client.configuration.*;
-import org.fogofwarlabs.sc4j.scr.client.glue.*;
+import org.fogofwarlabs.sc4j.scr.client.configuration.ClientOptions;
+import org.fogofwarlabs.sc4j.scr.client.configuration.GraphicsChoice;
+import org.fogofwarlabs.sc4j.scr.client.configuration.GraphicsSettings;
+import org.fogofwarlabs.sc4j.scr.client.configuration.InstallLayout;
+import org.fogofwarlabs.sc4j.scr.client.configuration.OptionStore;
+import org.fogofwarlabs.sc4j.scr.client.configuration.ScrOptions;
+import org.fogofwarlabs.sc4j.scr.client.glue.GlueCanvas;
+import org.fogofwarlabs.sc4j.scr.client.glue.GlueFolders;
+import org.fogofwarlabs.sc4j.scr.client.glue.GlueGameRequest;
+import org.fogofwarlabs.sc4j.scr.client.glue.GlueInterface;
+import org.fogofwarlabs.sc4j.scr.client.glue.GlueScreen;
+import org.fogofwarlabs.sc4j.scr.client.glue.GlueScreenSwitch;
+import org.fogofwarlabs.sc4j.scr.client.glue.GlueSettings;
 import org.fogofwarlabs.sc4j.scr.client.glue.lobby.LanLaunch;
 import org.fogofwarlabs.sc4j.scr.client.glue.popup.GlueLoadPopup;
 import org.fogofwarlabs.sc4j.scr.client.glue.popup.GlueSavePopup;
@@ -364,8 +375,7 @@ final class GlueState implements ClientState {
             this.lanLaunched = true;
 
             opened.startLanLaunch(new LanLaunch(melee.getMap(), melee.isUsingMapSettings(), MeleeGameSetup.parseRace(melee.getRace()),
-                                                melee.parseComputerRaces(),
-                                                melee.getSpeed()));
+                                                melee.parseComputerRaces(), melee.getSpeed()));
         }
     }
 

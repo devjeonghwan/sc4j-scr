@@ -219,12 +219,10 @@ public final class Main implements PresentationSink {
      * The Zerg race byte of {@link MeleeGameSetup}.
      */
     private static final int ZERG_RACE = 0;
-
     /**
      * The Terran race byte of {@link MeleeGameSetup}.
      */
     private static final int TERRAN_RACE = 1;
-
     /**
      * The Protoss race byte of {@link MeleeGameSetup}.
      */
@@ -239,7 +237,6 @@ public final class Main implements PresentationSink {
      * The blink count of a talking alert.
      */
     private static final int ALERT_BLINK_COUNT = 8;
-
     /**
      * The color index of notification alerts.
      */
@@ -249,7 +246,6 @@ public final class Main implements PresentationSink {
      * The score screen's local player after a replay without a human record.
      */
     private static final int REPLAY_VIEWER_SCORE_PLAYER = -1;
-
     /**
      * The complete unsigned-byte ID space of replay players.
      */
@@ -259,12 +255,10 @@ public final class Main implements PresentationSink {
      * The unsupported-region failure message key.
      */
     private static final @NotNull String EUD_UNSUPPORTED_TEXT = "strERROR_NOT_SUPPORTED_EUD_MAP";
-
     /**
      * The fully unsupported-region failure message key.
      */
     private static final @NotNull String EUD_UNSUPPORTED_AT_ALL_TEXT = "strERROR_NOT_SUPPORTED_AT_ALL_EUD_MAP";
-
     /**
      * The second-string format of a region failure box.
      */
@@ -274,7 +268,6 @@ public final class Main implements PresentationSink {
      * The targeting prompt key.
      */
     private static final @NotNull String TARGET_PROMPT_KEY = "strTARGET";
-
     /**
      * The placement prompt key.
      */
@@ -284,7 +277,6 @@ public final class Main implements PresentationSink {
      * The window-mode toggle debounce interval.
      */
     private static final long WINDOW_MODE_DEBOUNCE_MILLISECONDS = 1000;
-
     /**
      * The window-mode toggle time before the first toggle, far enough in the past that the debounce never holds it.
      */
@@ -294,18 +286,15 @@ public final class Main implements PresentationSink {
      * The game-frame cooldown after an off-screen attack alert.
      */
     private static final int ATTACK_ALERT_COOLDOWN_FRAMES = 100;
-
     /**
      * The world-coordinate margin around the visible camera rectangle for attack alerts.
      */
     private static final int ATTACK_ALERT_CAMERA_MARGIN = 64;
 
-
     /**
      * The system property naming the text-position probe file (developer harness).
      */
     private static final @NotNull String TEXT_PROBE_PROPERTY = "sc4j.textProbe";
-
     /**
      * The system property whose value {@code true} makes LAN game turns carry Keep Alive instead of Sync (debug switch).
      */
@@ -320,7 +309,6 @@ public final class Main implements PresentationSink {
      * The network pause-message key.
      */
     private static final @NotNull String PAUSED_TEXT = "strPAUSED_sd";
-
     /**
      * The network resume-message key.
      */
@@ -335,7 +323,6 @@ public final class Main implements PresentationSink {
      * No staged latency.
      */
     private static final int NO_LATENCY = -1;
-
     /**
      * The default turns in transit for new and saved LAN games.
      */
@@ -407,12 +394,10 @@ public final class Main implements PresentationSink {
      * The screen-coordinate inset at each horizontal end of the replay timeline.
      */
     private static final int TIMELINE_HORIZONTAL_INSET = 8;
-
     /**
      * The combined horizontal insets removed from the replay timeline width.
      */
     private static final int TIMELINE_HORIZONTAL_INSETS = TIMELINE_HORIZONTAL_INSET * 2;
-
     /**
      * The screen-coordinate height of the replay timeline background and progress fill.
      */
@@ -444,7 +429,7 @@ public final class Main implements PresentationSink {
     private static final long FAST_FORWARD_FRAME = Long.getLong("sc4j.fastForwardTo", -1L);
 
     /**
-     * How long a command reply stays in the message area: long enough to read a page of help.
+     * How long a command reply stays in the message area.
      */
     private static final int COMMAND_REPLY_MILLISECONDS = 20_000;
 
@@ -481,12 +466,10 @@ public final class Main implements PresentationSink {
      * The number of digit keys, {@code 0..9}.
      */
     private static final int DIGIT_KEY_COUNT = 10;
-
     /**
      * The virtual key of the digit {@code 9}, the last digit key after {@link VirtualKeys#DIGIT_0}.
      */
     private static final int LAST_DIGIT_VIRTUAL_KEY = VirtualKeys.DIGIT_0 + DIGIT_KEY_COUNT - 1;
-
     /**
      * The last virtual key of the asynchronous key range that starts at {@link VirtualKeys#DIGIT_0}.
      */
@@ -497,31 +480,30 @@ public final class Main implements PresentationSink {
     private static final int ASCII_CHARACTER_LIMIT = 0x80;
 
     private static final int MESSAGE_TEXT_WIDTH_RESERVE = 20;
+
     private static final float HALF_TILE_SIZE = TerrainTileset.TILE_SIZE / 2.0f;
 
     /**
      * The divisor that halves a length to its center.
      */
     private static final int CENTER_DIVISOR = 2;
-
     /**
      * The divisor that halves a length to its center in floating point.
      */
     private static final float CENTER_FLOAT_DIVISOR = 2.0f;
     /**
-     * The packed color that draws a texture unchanged.
-     */
-    private static final int OPAQUE_WHITE_COLOR = 0xFFFFFFFF;
-
-    /**
      * The fraction of a length at its center.
      */
     private static final float CENTER_FRACTION = 0.5f;
-
     /**
      * The diameter of a circle in radii.
      */
     private static final int DIAMETER_PER_RADIUS = 2;
+
+    /**
+     * The packed color that draws a texture unchanged.
+     */
+    private static final int OPAQUE_WHITE_COLOR = 0xFFFFFFFF;
 
     private static final int INITIALIZATION_PANEL_INSET = 24;
     private static final int INITIALIZATION_PANEL_HORIZONTAL_INSETS = 48;
@@ -540,9 +522,11 @@ public final class Main implements PresentationSink {
     private static final int INSPECTION_MINIMUM_RADIUS = 8;
     private static final int INSPECTION_WORLD_RADIUS = 18;
     private static final int INSPECTION_OUTLINE_THICKNESS = 2;
+
     private static final int NO_REPLAY_TEXT_LEFT = 42;
     private static final int NO_REPLAY_TEXT_TOP = 64;
     private static final float NO_REPLAY_TEXT_SCALE = 1.5f;
+
     private static final int LOADING_BAR_MAXIMUM_WIDTH = 480;
     private static final int LOADING_BAR_HORIZONTAL_INSETS = 84;
     private static final int LOADING_CAPTION_GAP = 34;
@@ -551,6 +535,7 @@ public final class Main implements PresentationSink {
     private static final int LOADING_BAR_COLOR = 0x2A3442FF;
 
     private static final int GAMMA_RAMP_BLUE_CHANNEL_INDEX = 2;
+
     private static final int HD2_ASSET_SCALE = 2;
     private static final int HD_ASSET_SCALE = 4;
 
@@ -569,6 +554,7 @@ public final class Main implements PresentationSink {
 
     private static final int START_SCREEN_X_INDEX = 0;
     private static final int START_SCREEN_Y_INDEX = 1;
+
     /**
      * The number of camera slots (F2, F3, F4).
      */
@@ -578,6 +564,7 @@ public final class Main implements PresentationSink {
      */
     private static final int VIEW_SNAP = 8;
     private static final int SMOOTH_CENTER_VIEW_FLAG = 1;
+
     private static final int OBJECTIVES_TEXT_CONTROL = 2;
 
     private static final int UNIT_INSPECTION_TEXT_HEIGHT = 13;
@@ -590,6 +577,7 @@ public final class Main implements PresentationSink {
     private static final int UNIT_INSPECTION_TEXT_HORIZONTAL_INSET = 8;
     private static final int UNIT_INSPECTION_TEXT_TOP = 46;
     private static final int UNIT_INSPECTION_TEXT_COLOR = 0xE0F0FFFF;
+
     private static final int GOOD_FRAME_RATE_THRESHOLD = 55;
     private static final int WARNING_FRAME_RATE_THRESHOLD = 30;
 
@@ -601,6 +589,7 @@ public final class Main implements PresentationSink {
     private static final int STATUS_TEXT_HORIZONTAL_INSET = 10;
     private static final int STATUS_TEXT_TOP = 44;
     private static final int STATUS_TEXT_COLOR = 0xE6ECF2FF;
+
     private static final int DEBUG_PANEL_CONSOLE_BOTTOM_GAP = 6;
     private static final int DEBUG_PANEL_WINDOW_BOTTOM_GAP = 8;
     private static final int DEBUG_PANEL_HORIZONTAL_INSET = 8;
@@ -1115,8 +1104,8 @@ public final class Main implements PresentationSink {
     private @Nullable String liveStopMessage;
 
     /**
-     * Whether the session ends once the open fatal notice closes: a network game that a simulation failure stopped (it left already), or a game that
-     * an EUD failure ended.
+     * Whether the session ends once the open fatal notice closes: a network game that a simulation failure stopped (it left already), or a game
+     * that an EUD failure ended.
      */
     private boolean sessionEndsWithNotice;
 
@@ -1280,8 +1269,8 @@ public final class Main implements PresentationSink {
      */
     private @Nullable PointerClip pointerClip;
     /**
-     * Whether the window had the focus at the last placed game cursor ({@link #placeGameCursor}); always {@code false} in hidden and input-script
-     * runs.
+     * Whether the window had the focus at the last placed game cursor ({@link #placeGameCursor}); always {@code false} in hidden and
+     * input-script runs.
      */
     private boolean windowFocused;
 
@@ -1427,9 +1416,9 @@ public final class Main implements PresentationSink {
     private int pacedResult;
 
     /**
-     * The draw throttle of a live game with a short override frame ({@link ClientSession#isDrawThrottled()}): passes between two drawn frames run
-     * only input and simulation, and the frame timing row of a drawn frame covers the passes before it ({@link #presentSkipped}). The user's frame
-     * rate limit lengthens its draw interval when the limit's period is longer.
+     * The draw throttle of a live game with a short override frame ({@link ClientSession#isDrawThrottled()}): passes between two drawn frames
+     * run only input and simulation, and the frame timing row of a drawn frame covers the passes before it ({@link #presentSkipped}). The user's
+     * frame rate limit lengthens its draw interval when the limit's period is longer.
      */
     private final @NotNull PresentThrottle presentThrottle;
     private boolean presentSkipped;
@@ -1881,9 +1870,9 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * Returns the selected scene backend. Both backends receive the same extraction of the game state; the HD backend is created on first use for the
-     * loaded map and falls back to the classic backend with a warning when its assets fail; the classic backend draws while the HD terrain
-     * preloads.
+     * Returns the selected scene backend. Both backends receive the same extraction of the game state; the HD backend is created on first use
+     * for the loaded map and falls back to the classic backend with a warning when its assets fail; the classic backend draws while the HD
+     * terrain preloads.
      *
      * @return the selected scene backend
      */
@@ -1924,8 +1913,8 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * Returns the interface text locale: the session locale resolved once from {@code --locale} (validated against the installed locales, else the
-     * installed {@code .build.info} text locale, else {@code enUS}; see {@link GameLocaleUtils}). It also drives the session's speech.
+     * Returns the interface text locale: the session locale resolved once from {@code --locale} (validated against the installed locales, else
+     * the installed {@code .build.info} text locale, else {@code enUS}; see {@link GameLocaleUtils}). It also drives the session's speech.
      *
      * @return the interface text locale
      */
@@ -2623,8 +2612,8 @@ public final class Main implements PresentationSink {
             this.loadingCaption = null;
             this.pendingReplay  = null;
 
-            // A game started before the image set of the selected graphics was loaded (--ums, --replay): its load is queued now and runs on the
-            // loading screen after the map loads below, with the images the game data's mods add.
+            // Queues the image set load of a game started before the selected graphics loaded (--ums, --replay); it runs on the loading
+            // screen after the map loads below, with the images the game data's mods add.
             this.ensureImageSet();
             this.loadReplay(replayPath);
 
@@ -2762,7 +2751,7 @@ public final class Main implements PresentationSink {
             this.frameTiming.endFrame(this.session == null ? -1 : (int) this.requireSession().getLastCompletedFrame());
         }
 
-        // The shell paces after the timing record and before the next frame, so the wait is in no measured phase.
+        // The shell paces after the timing record and before the next frame, outside the measured phases.
         return lastFrame;
     }
 
@@ -3395,7 +3384,7 @@ public final class Main implements PresentationSink {
             return;
         }
 
-        // While a game loads the glue stays open, so that a failed start returns to it.
+        // While a game loads the glue stays open; a failed start returns to it.
         if (this.pendingReplay != null) {
             return;
         }
@@ -3820,16 +3809,14 @@ public final class Main implements PresentationSink {
 
         if (this.pendingLiveCommand >= 0 && this.consoleView != null &&
             this.consoleView.getLayout() != null && this.requireSession().getLastCompletedFrame() > LAUNCH_COMMAND_READY_FRAME) {
-            // One launch command per client frame, so a command sees the interface refreshed after the previous one (for example a hotkey after
-            // a selection). A launch-only "/wait N" holds the remaining commands for N game frames (a selection reaches the command card when
-            // its command executes).
+            // Runs one launch command per client frame, on the interface refreshed after the previous one. A launch-only "/wait N" holds the
+            // remaining commands for N game frames.
             List<String> launchCommands = this.options.getCommands();
             long frame = this.requireSession().getLastCompletedFrame();
 
             if (frame >= this.pendingCommandFrame) {
                 if (this.pendingLiveCommand < launchCommands.size()) {
                     String command = launchCommands.get(this.pendingLiveCommand++);
-
                     long waitFrames = ClientOptions.getLaunchWaitFrames(command);
 
                     if (waitFrames >= 0) {
@@ -4296,7 +4283,7 @@ public final class Main implements PresentationSink {
                 this.stopTriggerSounds();
             }
 
-            // The loaded session and renderer are installed before the previous ones close, so a failed close never leaves a closed one in use.
+            // The loaded session and renderer are installed before the previous ones close.
             this.session  = loadedSession;
             this.renderer = loadedRenderer;
 
@@ -4308,7 +4295,7 @@ public final class Main implements PresentationSink {
             loadedSession.setSimulationWatchdog(this.simulationWatchdog);
 
             // The HD image set stays resident (ClientContext); only the scene of the previous map closes. A failing close is logged and the later
-            // ones still run, so the installed session is always set up below.
+            // ones still run.
             IgnoreException.execute(
                     this.worldSkin::closeHdScene,
                     this.worldSkin::closeClassicScene,
@@ -4838,16 +4825,16 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * Applies the display pacing of the graphics options ({@link GraphicsSettings}) through the engine client's display, at window creation and on
-     * every pass after, so that the options apply at once. The options' VSync is the display's saved vertical sync (adaptive falls back to on where
-     * the display cannot tear). The frame limits of the menus and of a game are the display's saved limits of the frame contexts, which the scene's
-     * frame context chooses between ({@link ClientScene#getFrameContext}); their defaults are the mod's native limits (the manifest's engine
-     * defaults). A change of the frame rate limit of the options ({@code FPSLimit}) writes it into both, and turning it off returns both to their
-     * defaults. Only presentation is paced: the simulation advances from host time, so game speed does not depend on the limit. The {@code --vsync}
-     * and {@code --max-fps} options apply to the run only, as the display's overrides; {@code --max-fps 0} paces at the default limit of the shown
-     * frame context, as the options' limit turned off does. While VSync paces the frames, an override lifts the frame limit. A hidden client and a
-     * throttled live game turn VSync off by an override until they end, and the throttle keeps the frame limit itself ({@link #presentThrottle}) by
-     * an override of no limit; the options keep their values.
+     * Applies the display pacing of the graphics options ({@link GraphicsSettings}) through the engine client's display, at window creation
+     * and on every pass after. The options' VSync is the display's saved vertical sync (adaptive falls back to on where the display cannot
+     * tear). The frame limits of the menus and of a game are the display's saved limits of the frame contexts, which the scene's frame context
+     * chooses between ({@link ClientScene#getFrameContext}); their defaults are the mod's native limits (the manifest's engine defaults). A
+     * change of the frame rate limit of the options ({@code FPSLimit}) writes it into both, and turning it off returns both to their defaults.
+     * Only presentation is paced: the simulation advances from host time. The {@code --vsync} and {@code --max-fps} options apply to the run
+     * only, as the display's overrides; {@code --max-fps 0} paces at the default limit of the shown frame context, as the options' limit turned
+     * off does. While VSync paces the frames, an override lifts the frame limit. A hidden client and a throttled live game turn VSync off by an
+     * override until they end, and the throttle keeps the frame limit itself ({@link #presentThrottle}) by an override of no limit; the options
+     * keep their values.
      */
     private void applyDisplayPacing() {
         ClientDisplay display = this.requireSceneClient().getDisplay();
@@ -5088,8 +5075,8 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * Sets the window's pointer clip when it changes, as the native cursor clip ({@code ClipCursor}): the captured pointer stays in the game screen
-     * (the view rectangle of the shown mode and aspect) and, during a minimap drag, in the minimap.
+     * Sets the window's pointer clip when it changes, as the native cursor clip ({@code ClipCursor}): the captured pointer stays in the game
+     * screen (the view rectangle of the shown mode and aspect) and, during a minimap drag, in the minimap.
      *
      * @param clip the clip in framebuffer pixels, or {@code null} for none
      */
@@ -5130,7 +5117,7 @@ public final class Main implements PresentationSink {
             throw Exceptions.newIOException("HD images are unavailable.");
         }
 
-        // Images missing from the preload (a failed read) stream in; screenshot runs wait for every image so that the captured frame is complete.
+        // Images missing from the preload (a failed read) stream in; screenshot runs wait for every image.
         HdSceneRenderer scene = this.worldSkin.openHdScene(this.requireRenderer(),
                                                            this.requireClientContext().getHdTilesetAssets(view.getMap().getTileset()), images,
                                                            tileIds, this.options.isHdLighting(), this.options.getScreenshotPath() == null);
@@ -5286,8 +5273,7 @@ public final class Main implements PresentationSink {
             return null;
         }
 
-        // The loads above were canceled; queued behind the client data that opening the client context just queued, so that the startup data is not
-        // canceled and read again at the first game start.
+        // Queued behind the client data that opening the client context queued; only the loads above were canceled.
         this.loading.enqueue(new HdImageSetLoadTask(images));
 
         return images;
@@ -5416,10 +5402,11 @@ public final class Main implements PresentationSink {
 
     /**
      * Creates the game screen of the shown game for the game scene ({@link GameScene}): the session's camera with the native scroll
-     * ({@link ScrCameraDriver}), the native selection ({@link ScrScreenSelection}), the world interface's issuer, the colour cycle of the display
-     * palette as the only world layer ({@link #createColorCycleLayer}; the client's world pass draws the world), the console panels as HUD parts
-     * at the console's dialogs while the console shows ({@link #createHud}), the engine notices, the client's input route, the native scroll's
-     * pointer ({@link #createScrollPointer}), the world interface's cursor resolver and the client's cursor presenter ({@link ScrCursorPresenter}).
+     * ({@link ScrCameraDriver}), the native selection ({@link ScrScreenSelection}), the world interface's issuer, the colour cycle of the
+     * display palette as the only world layer ({@link #createColorCycleLayer}; the client's world pass draws the world), the console panels as
+     * HUD parts at the console's dialogs while the console shows ({@link #createHud}), the engine notices, the client's input route, the native
+     * scroll's pointer ({@link #createScrollPointer}), the world interface's cursor resolver and the client's cursor presenter
+     * ({@link ScrCursorPresenter}).
      *
      * @param shown       the shown session
      * @param gameSession the engine game session of the shown session
@@ -5462,9 +5449,9 @@ public final class Main implements PresentationSink {
     /**
      * Creates the HUD of the game screen: the console plate, the resource display, the minimap, the selection display, the command display, the
      * replay controls of a replay and the message display over the areas where the console draws them, placed at the console's dialogs by
-     * {@link ScrHudLayout}, and over them the replay side bar and the cover of a game popup ({@link ScrHudLayer}). The queue region that hosts the
-     * replay controls draws no box: the console draws the replay pane. While the console does not show, the HUD holds only the cover of a game
-     * popup.
+     * {@link ScrHudLayout}, and over them the replay side bar and the cover of a game popup ({@link ScrHudLayer}). The queue region that hosts
+     * the replay controls draws no box: the console draws the replay pane. While the console does not show, the HUD holds only the cover of a
+     * game popup.
      *
      * @param context the context of the screen being built
      * @param session the shown session
@@ -5692,8 +5679,8 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * Creates the console model and its world interaction for the current game state; replay playback does not execute interface commands, so they
-     * are reported instead.
+     * Creates the console model and its world interaction for the current game state; replay playback reports interface commands instead of
+     * executing them.
      */
     void ensureConsoleModel() {
         ScrGameView state = this.requireSession().getView();
@@ -5741,8 +5728,7 @@ public final class Main implements PresentationSink {
             this.consoleView.installMessageLines(this.consoleModel.getPresentation(), this.textPresenter, textTarget, chatTexts);
         }
 
-        // The interface issues the native command types of a dispatcher of its own, which serve only to write the payloads: these types never
-        // execute, since their cases are bound to a dispatcher without the session's playback control.
+        // The interface issues the native command types of a dispatcher of its own, which only write the payloads and never execute.
         CommandRegistry<ScrCommandType<?>> commandTypes = new ReplayCommandExecutor().getCommandTypes();
 
         if (livePlay) {
@@ -6803,8 +6789,8 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * Skips the running transmissions and waits of the local triggers ({@link ScrTriggerContext#skipTransmissions}): a local input between frames, not
-     * recorded. Each {@link TriggerEvents#TRANSMISSION_SKIP} event hides the talking portrait; the transmission timer ends.
+     * Skips the running transmissions and waits of the local triggers ({@link ScrTriggerContext#skipTransmissions}): a local input between
+     * frames, not recorded. Each {@link TriggerEvents#TRANSMISSION_SKIP} event hides the talking portrait; the transmission timer ends.
      */
     private void skipTransmissions() {
         ScrTriggerContext context = this.requireSession().getView().getTriggerContext();
@@ -7047,7 +7033,7 @@ public final class Main implements PresentationSink {
             case INVALID_BUILD_LOCATION -> "SND_Z_BUILD_INTERRUPTED";
             case GAS_DEPLETED -> "SND_GAS_DEPLETED";
             case ERROR_MESSAGE -> "SND_T_ERROR";
-            // NONE is text only; kinds added later by the game module play nothing until mapped here.
+            // NONE is text only; kinds without a mapping play nothing.
             default -> "";
         };
         int race = switch (event.getRace()) {
@@ -7731,7 +7717,8 @@ public final class Main implements PresentationSink {
         if (tips == null) {
             InterfaceSettings settings = this.options.getInterfaceSettings();
 
-            tips          = new GameTips(this.requireSession().getReplay().getHeader().getEngine() != 0, settings.getTipNumber(), settings.isTipsShown());
+            tips          = new GameTips(this.requireSession().getReplay().getHeader().getEngine() != 0, settings.getTipNumber(),
+                                         settings.isTipsShown());
             this.gameTips = tips;
         }
 
@@ -8172,6 +8159,7 @@ public final class Main implements PresentationSink {
      */
     private void showSavedScreen(@NotNull ClientSession restored) {
         LocalView view = restored.getPresentation().getInterfaceLink().getLocalView();
+
         this.createPlayViewCamera(restored).moveTo(view.getScreenX(), view.getScreenY());
     }
 
@@ -8704,7 +8692,8 @@ public final class Main implements PresentationSink {
      * @return the APM of each slot
      */
     private int @NotNull [] computeScoreActionsPerMinute(long elapsedMilliseconds) {
-        return ScoreScreen.computeActionsPerMinute(this.requireSession().getReplay().getCommands(), this.createCommandIssuerSlots(), elapsedMilliseconds);
+        return ScoreScreen.computeActionsPerMinute(this.requireSession().getReplay().getCommands(), this.createCommandIssuerSlots(),
+                                                   elapsedMilliseconds);
     }
 
     /**
@@ -8884,8 +8873,7 @@ public final class Main implements PresentationSink {
     private void resetGameInterfaceState() {
         this.transmissionTimer.cancel();
 
-        // The Center View scroll belongs to the game's interface: a scroll still active when the previous game ended (its arrival callback bound to
-        // that game) must not carry into this one and block the scroll tick.
+        // The Center View scroll belongs to the game's interface: a scroll of the previous game does not carry into this one.
         this.cameraDriver.reset();
 
         this.unitSpeech       = null;
@@ -8912,7 +8900,7 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * Closes the running session and its interface so that the glue draws the window again.
+     * Closes the running session and its interface; the glue draws the window again.
      */
     private void closeSessionForGlue() {
         // Every way back to the glue ends the game; a game that ended without its score (a stop, a fatal box) still writes its replay once.
@@ -8957,7 +8945,7 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * Hands the glue the state it resumes with and closes the running session, so that the glue draws the window again.
+     * Hands the glue the state it resumes with and closes the running session; the glue draws the window again.
      *
      * @param resume the glue state after the game
      */
@@ -9077,7 +9065,7 @@ public final class Main implements PresentationSink {
                               unit.getMovementFlags(), unit.getCurrentSpeed(), unit.getTopSpeed()),
                 String.format(Locale.ROOT, "velocity %d,%d direction %d", unit.getVelocityX(), unit.getVelocityY(), unit.getMovementDirection()),
                 String.format(Locale.ROOT, "path %d", unit.getPathIndex()),
-                };
+        };
         float width = 0;
 
         for (String line : lines) {
@@ -9302,9 +9290,7 @@ public final class Main implements PresentationSink {
 
         local.setMouseButtons(this.mouseButtonsWord);
         local.setChatMode(this.chatModeByte);
-
         local.setGluePalette(this.glueState.getGluePalette());
-
         local.setDisplayedButtonSet(this.consoleModel == null ? ButtonSetTable.NO_SET : this.consoleModel.getCommandCard().getDisplayedSet());
     }
 
@@ -9364,7 +9350,8 @@ public final class Main implements PresentationSink {
      */
     @Override
     public void moveView(int screenX, int screenY, int mouseX, int mouseY) {
-        LOGGER.debug(() -> "CAMERA EUD WRITE: screen " + screenX + "," + screenY + " at frame " + this.requireSession().getView().getCurrentFrame());
+        LOGGER.debug(() -> "CAMERA EUD WRITE: screen " + screenX + "," + screenY + " at frame " +
+                           this.requireSession().getView().getCurrentFrame());
         this.createPlayViewCamera(this.requireSession()).moveTo(screenX, screenY);
 
         if (mouseX != this.suppliedMouseX || mouseY != this.suppliedMouseY) {
@@ -9532,7 +9519,8 @@ public final class Main implements PresentationSink {
 
                 selection.add("Unit", "type " + unit.getUnitId() + "  owner " + unit.getOwnerIndex() + "  at " + unit.getPositionX() + ", " +
                                       unit.getPositionY());
-                selection.add("Vitals", "hp " + UnitQueries.getHitPoints(unit) + "  shield " + (unit.getShieldPoints() >> UNIT_POINT_FRACTION_BITS) +
+                selection.add("Vitals", "hp " + UnitQueries.getHitPoints(unit) +
+                                        "  shield " + (unit.getShieldPoints() >> UNIT_POINT_FRACTION_BITS) +
                                         "  energy " + (unit.getEnergy() >> UNIT_POINT_FRACTION_BITS));
 
                 Unit target = unit.getOrderTargetUnit();
@@ -9659,7 +9647,8 @@ public final class Main implements PresentationSink {
         ReplayCommandIssuer issuer = this.requireSession().getPendingCommandIssuer();
 
         if (command == null || issuer == null) {
-            addHudLine(lines, colors, "Next command: none; turn markers " + this.requireSession().getView().getCommandDispatchMarkerCount(), MUTED_COLOR);
+            addHudLine(lines, colors, "Next command: none; turn markers " + this.requireSession().getView().getCommandDispatchMarkerCount(),
+                       MUTED_COLOR);
 
             return;
         }
@@ -9766,8 +9755,8 @@ public final class Main implements PresentationSink {
 
         addHudLine(lines, colors, "Image " + image.getImageTypeId() + " script " + preview.getScriptId() + " animation " +
                                   image.getAnimationType() + " request " + inspection.getRequestedAnimation(), ACCENT_COLOR);
-        addHudLine(lines, colors, "Frame " + image.getDrawnFrameIndex() + " wait " + image.getWait() + " offset " + image.getProgramCounter() + " calls " +
-                                  preview.getInvocationCount(), TEXT_COLOR);
+        addHudLine(lines, colors, "Frame " + image.getDrawnFrameIndex() + " wait " + image.getWait() + " offset " + image.getProgramCounter() +
+                                  " calls " + preview.getInvocationCount(), TEXT_COLOR);
         addHudLine(lines, colors, "I restart  T invoke  J/K choose  Enter request  Backspace GRP view", MUTED_COLOR);
 
         String status = preview.getStopReason();
@@ -9791,7 +9780,8 @@ public final class Main implements PresentationSink {
         long total = Math.max(1, this.requireSession().getReplay().getHeader().getFrames());
         long completed = Math.max(0, this.requireSession().getLastCompletedFrame());
 
-        this.requireRenderer().fillRectangle(TIMELINE_HORIZONTAL_INSET, TIMELINE_STRIP_TOP, width, TIMELINE_STRIP_HEIGHT, TIMELINE_BACKGROUND_COLOR);
+        this.requireRenderer().fillRectangle(TIMELINE_HORIZONTAL_INSET, TIMELINE_STRIP_TOP, width, TIMELINE_STRIP_HEIGHT,
+                                             TIMELINE_BACKGROUND_COLOR);
         this.renderer.fillRectangle(TIMELINE_HORIZONTAL_INSET, TIMELINE_STRIP_TOP,
                                     width * Math.min(1f, completed / (float) total), TIMELINE_STRIP_HEIGHT,
                                     TIMELINE_PROGRESS_COLOR);
@@ -9834,15 +9824,15 @@ public final class Main implements PresentationSink {
         }
 
         if (this.assetWarning != null && !this.assetWarning.equals(this.reportedAssetWarning)) {
-            // Report each distinct rendering warning once on the console so unattended runs can be checked.
+            // Reports each distinct rendering warning once on the console.
             LOGGER.warning("RENDER WARNING: " + this.assetWarning);
             this.reportedAssetWarning = this.assetWarning;
         }
     }
 
     /**
-     * Completes the drawn frame of every screen before the engine client presents it: composes it ({@link #composeFrame}) and counts the present for
-     * the frame rate.
+     * Completes the drawn frame of every screen before the engine client presents it: composes it ({@link #composeFrame}) and counts the
+     * present for the frame rate.
      */
     private void completeFrame() {
         this.composeFrame();
@@ -9853,8 +9843,8 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * Composes the drawn frame once per present, the same over every screen: the status overlay ({@link #composeOverlay}, over the window unless it
-     * is drawn already), then the placed cursor over the window.
+     * Composes the drawn frame once per present, the same over every screen: the status overlay ({@link #composeOverlay}, over the window
+     * unless it is drawn already), then the placed cursor over the window.
      */
     private void composeFrame() {
         ClientContext client = this.clientContext;
@@ -9881,8 +9871,8 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * Draws the status overlay once per present. With SD graphics it is drawn into the SD compose target before its present, so that it is resampled
-     * with the screens; otherwise over the window. The overlay uses the small font of the game's font set while a session runs, else of the menus'
+     * Draws the status overlay once per present. With SD graphics it is drawn into the SD compose target before its present and resampled with
+     * the screens; otherwise over the window. The overlay uses the small font of the game's font set while a session runs, else of the menus'
      * set, and the interface placement of the screen: the menus' canvas outside a session while the menus are open, else the game screen's
      * ({@link GameViewport}). The turn rate shows only in a network game.
      *

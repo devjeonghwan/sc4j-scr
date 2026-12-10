@@ -28,14 +28,13 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * The drawing surface of the glue screens: the interface space of {@code 480} lines ({@code 640} wide in SD, the window's aspect in HD)
- * mapped to the framebuffer, the images of the current asset set ({@code SD/}, {@code HD2/} or the bare HD path, with the
- * locale folder first), the four glue fonts and text in the colors of the current glue palette.
+ * Draws the glue screens: the interface space of {@code 480} lines ({@code 640} wide in SD, the window's aspect in HD) mapped to the
+ * framebuffer, the images of the current asset set ({@code SD/}, {@code HD2/} or the bare HD path, with the locale folder first), the four
+ * glue fonts and text in the colors of the current glue palette.
  * <p>
- * The glue canvas is an engine {@link Canvas} whose drawing coordinates are interface pixels: every {@link Canvas} operation
- * (textures, rectangles, outlines, lines, the clip) is scaled and offset onto the interface renderer, so the glue painters and the
- * dialog controls draw through the engine canvas API. Images of the glue's texture caches keep their texture names
- * ({@link #drawImage}, {@link #drawTexture(Texture, float, float, float, float, int)}): the documented fast path of the GL canvas.
+ * The glue canvas is an engine {@link Canvas} whose drawing coordinates are interface pixels: every {@link Canvas} operation (textures,
+ * rectangles, outlines, lines, the clip) is scaled and offset onto the interface renderer. Images of the glue's texture caches keep their
+ * texture names ({@link #drawImage}, {@link #drawTexture(Texture, float, float, float, float, int)}).
  */
 public final class GlueCanvas implements AutoCloseable, Canvas, InterfaceTransform, DialogPainter {
     /**
@@ -128,6 +127,7 @@ public final class GlueCanvas implements AutoCloseable, Canvas, InterfaceTransfo
     private static final int TINT_CHANNELS = 3;
     private static final int CHANNEL_MAXIMUM = DialogPainter.BYTE_MASK;
     private static final int BORDER_SIDES = 2;
+
     /**
      * The rows of a bar frame's rounded end kept at their size at its top and at its bottom when the bar is stretched to another height
      * ({@link #drawBar(String, int, float, float, float, float, int)}); the rows between are its straight sides.
@@ -135,13 +135,16 @@ public final class GlueCanvas implements AutoCloseable, Canvas, InterfaceTransfo
     private static final float BAR_CORNER = 4;
     private static final int BAR_SLICE_COUNT = 3;
     private static final int OVERLAY_FACTOR = 2;
+
     private static final int RECTANGLE_LEFT_INDEX = 0;
     private static final int RECTANGLE_TOP_INDEX = 1;
     private static final int RECTANGLE_WIDTH_INDEX = 2;
     private static final int RECTANGLE_HEIGHT_INDEX = 3;
+
     private static final int ALPHA_SHIFT = Byte.SIZE * TINT_CHANNELS;
     private static final int GLUE_TILESET = 0;
     private static final int DYNAMIC_TEXTURE_SCALE = 1;
+
     private static final @NotNull String LEGACY_IMAGE_EXTENSION = ".pcx";
     private static final @NotNull String TEXTURE_EXTENSION = ".DDS";
     private static final @NotNull String KEY_SEPARATOR = "#";
@@ -150,6 +153,7 @@ public final class GlueCanvas implements AutoCloseable, Canvas, InterfaceTransfo
      * The folder of the web pages' images ({@link #getWebImage}), also the images' cache key prefix.
      */
     private static final @NotNull String WEB_IMAGE_PREFIX = "webui/dist/lib/images/";
+
     /**
      * The glue popup panel art: the whole {@code 360x200} panel is the frame region, a {@code 40x40} sample at {@code (20, 20)} its inside.
      */
@@ -1476,9 +1480,8 @@ public final class GlueCanvas implements AutoCloseable, Canvas, InterfaceTransfo
     }
 
     /**
-     * Covers the framebuffer outside the interface area with black: the bars of a window wider than {@code 16:9} (or of the original aspect ratio),
-     * where the game's viewport ends. Art that reaches past the interface edges, such as the right-anchored {@code glue\campaign\pBotL}
-     * ({@code 565} interface pixels wide in HD for a {@code 436} wide control), is cut there as by the viewport.
+     * Covers the framebuffer outside the interface area with black: the bars of a window wider than {@code 16:9} or of the original aspect
+     * ratio. Art that reaches past the interface edges is cut there.
      *
      * @param framebufferWidth  the framebuffer width
      * @param framebufferHeight the framebuffer height

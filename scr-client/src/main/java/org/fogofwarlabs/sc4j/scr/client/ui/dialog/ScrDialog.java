@@ -146,6 +146,8 @@ public final class ScrDialog extends UiLayer {
     }
 
     /**
+     * Tests whether a control takes presses.
+     *
      * @param control a control
      * @return {@code true} if the control takes presses (buttons, lists, combo boxes, scroll bars and edit controls), {@code false} otherwise
      */

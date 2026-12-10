@@ -179,7 +179,7 @@ public class ScrControl extends Widget {
     }
 
     /**
-     * Sets the replacement horizontal text format of a text control (a custom draw procedure that sets the format byte before).
+     * Sets the replacement horizontal text format of a text control.
      *
      * @param format the format
      */
