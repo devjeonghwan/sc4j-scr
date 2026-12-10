@@ -4,7 +4,11 @@ import org.jetbrains.annotations.NotNull;
 
 import java.nio.ByteBuffer;
 import java.nio.CharBuffer;
-import java.nio.charset.*;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.Charset;
+import java.nio.charset.CharsetDecoder;
+import java.nio.charset.CodingErrorAction;
+import java.nio.charset.StandardCharsets;
 
 /**
  * Decodes game text as UTF-8, detected CP949 or Windows-1252.
@@ -17,6 +21,7 @@ public final class LegacyTextUtils {
     private static final @NotNull Charset WESTERN = Charset.forName("windows-1252");
 
     private static final int BYTE_MASK = 0xFF;
+
     private static final int FIRST_CONTROL_BYTE = 0x01;
     private static final int LAST_CONTROL_BYTE = 0x1F;
     private static final int FIRST_NON_ASCII_BYTE = 0x80;
@@ -24,6 +29,7 @@ public final class LegacyTextUtils {
      * The Windows-1252 apostrophe, counted apart from the other bytes.
      */
     private static final int APOSTROPHE = 0x92;
+
     private static final int FIRST_LEAD_BYTE = 0x81;
     private static final int LAST_LEAD_BYTE = 0xFE;
     private static final int FIRST_TRAIL_BYTE = 0x41;

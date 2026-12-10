@@ -513,7 +513,7 @@ final class HdSceneRendererTest {
                         continue;
                     }
 
-                    // A frame without the flag is the SD frame scaled by 4, stored with the GRP offset: The renderer draws it from the
+                    // A frame without the flag is the SD frame scaled by 4 and stored with the GRP offset; the renderer draws it from the
                     // image's classic map position.
                     String label = "image " + imageId + " frame " + frame;
 
@@ -542,8 +542,7 @@ final class HdSceneRendererTest {
                 RenderInstallationTestUtils.loadMap(world, storage, JUNGLE_TILESET, MAP_TILES, MAP_TILES, tiles);
                 world.setRenderScaleLimit(HdRenderAssets.Quality.HD2.getScale());
 
-                HdSceneRenderer scene = new HdSceneRenderer(world, RenderInstallationTestUtils.loadHdAssets(storage, JUNGLE_TILESET,
-                                                                                                            HdRenderAssets.Quality.HD2));
+                HdSceneRenderer scene = new HdSceneRenderer(world, RenderInstallationTestUtils.loadHdAssets(storage, JUNGLE_TILESET, HdRenderAssets.Quality.HD2));
 
                 try {
                     Assertions.assertThrows(IOException.class,
@@ -580,8 +579,7 @@ final class HdSceneRendererTest {
                 RenderInstallationTestUtils.loadMap(world, storage, JUNGLE_TILESET, MAP_TILES, MAP_TILES, tiles);
                 world.setRenderScaleLimit(HdRenderAssets.Quality.HD2.getScale());
 
-                HdSceneRenderer scene = new HdSceneRenderer(world, RenderInstallationTestUtils.loadHdAssets(storage, JUNGLE_TILESET,
-                                                                                                            HdRenderAssets.Quality.HD2));
+                HdSceneRenderer scene = new HdSceneRenderer(world, RenderInstallationTestUtils.loadHdAssets(storage, JUNGLE_TILESET, HdRenderAssets.Quality.HD2));
 
                 try {
                     scene.setStreaming(true);
@@ -624,8 +622,7 @@ final class HdSceneRendererTest {
                 RenderInstallationTestUtils.loadMap(world, storage, JUNGLE_TILESET, MAP_TILES, MAP_TILES, tiles);
                 world.setRenderScaleLimit(HdRenderAssets.Quality.HD2.getScale());
 
-                HdSceneRenderer scene = new HdSceneRenderer(world, RenderInstallationTestUtils.loadHdAssets(storage, JUNGLE_TILESET,
-                                                                                                            HdRenderAssets.Quality.HD2));
+                HdSceneRenderer scene = new HdSceneRenderer(world, RenderInstallationTestUtils.loadHdAssets(storage, JUNGLE_TILESET, HdRenderAssets.Quality.HD2));
 
                 try {
                     scene.setLightingEnabled(true);
@@ -668,8 +665,7 @@ final class HdSceneRendererTest {
                 RenderInstallationTestUtils.loadMap(world, storage, JUNGLE_TILESET, MAP_TILES, MAP_TILES, tiles);
                 world.setRenderScaleLimit(HdRenderAssets.Quality.HD2.getScale());
 
-                HdSceneRenderer scene = new HdSceneRenderer(world, RenderInstallationTestUtils.loadHdAssets(storage, JUNGLE_TILESET,
-                                                                                                            HdRenderAssets.Quality.HD2));
+                HdSceneRenderer scene = new HdSceneRenderer(world, RenderInstallationTestUtils.loadHdAssets(storage, JUNGLE_TILESET, HdRenderAssets.Quality.HD2));
 
                 scene.close();
 

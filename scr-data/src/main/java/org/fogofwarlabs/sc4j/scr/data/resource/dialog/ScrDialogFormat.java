@@ -13,10 +13,11 @@ import java.nio.ByteBuffer;
 import java.util.*;
 
 /**
- * Reads the SC:R interface files ({@code SD/rez/<name>.ui.json}) as {@link DialogDefinition}s, with the running mod's overlay of each: the
- * dialog {@code rect} is its left, top, width and height, the top-level controls keep the width and height of their {@code rect} and the child
- * elements of a control turn their {@code rect} right and bottom edges into a width and height, at least {@code 0}: an animation element
- * ({@code FLC}) gives only its position, with right and bottom {@code 0}. Every control is created by
+ * Reads the SC:R interface files ({@code SD/rez/<name>.ui.json}) as {@link DialogDefinition}s and applies the running mod's overlay to each.
+ * <p>
+ * The dialog {@code rect} is the left, top, width and height of the dialog. Top-level controls use the width and height of their {@code rect};
+ * child elements turn the right and bottom edges of their {@code rect} into a width and height of at least {@code 0}. An animation element
+ * ({@code FLC}) has right and bottom {@code 0} and gives only its position. Every control is created by
  * {@link ScrDialogControlUtils#createControl} with the kind of its native type, which the registry given to {@link #read} resolves by name
  * ({@link ScrControlKinds#getName}).
  * <p>
@@ -45,12 +46,12 @@ public final class ScrDialogFormat implements DialogFormat {
     private static final @NotNull String MOD_TEXT_FIELD = "modText";
 
     /**
-     * Creates the dialog definition of the contents of an interface file held in an array, without an overlay.
+     * Creates a {@link DialogDefinition} instance of the contents of an interface file held in an array, without an overlay.
      *
      * @param contents the file contents
      * @param name     the name used when the file has none
      * @param kinds    the control kinds the file may name
-     * @return the dialog definition
+     * @return the created {@link DialogDefinition} instance
      * @throws IOException if the contents are not a dialog definition or name a kind the registry does not hold
      */
     public static @NotNull DialogDefinition parse(byte @NotNull [] contents, @NotNull String name, @NotNull ControlKindRegistry kinds) throws IOException {
@@ -58,14 +59,14 @@ public final class ScrDialogFormat implements DialogFormat {
     }
 
     /**
-     * Creates the dialog definition of the contents of an interface file, without an overlay: the bytes from the buffer's position up to its
-     * limit, read without a copy. The buffer's position, limit and contents stay as they are, so a read-only view of a file's contents is parsed
-     * as it is ({@link RawFile#getContentBuffer()}).
+     * Creates a {@link DialogDefinition} instance of the contents of an interface file, without an overlay: the bytes from the buffer's
+     * position up to its limit, read without a copy. The buffer's position, limit and contents are not changed; a read-only view such as
+     * {@link RawFile#getContentBuffer()} is accepted.
      *
      * @param contents the buffer whose remaining bytes are the file contents
      * @param name     the name used when the file has none
      * @param kinds    the control kinds the file may name
-     * @return the dialog definition
+     * @return the created {@link DialogDefinition} instance
      * @throws IOException if the contents are not a dialog definition or name a kind the registry does not hold
      */
     public static @NotNull DialogDefinition parse(@NotNull ByteBuffer contents, @NotNull String name, @NotNull ControlKindRegistry kinds) throws IOException {

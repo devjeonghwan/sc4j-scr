@@ -26,9 +26,9 @@ import java.util.Objects;
 
 /**
  * Reads MPQ map archives with tolerant header, table and sector handling.
- * An archive opened from contents retains them; an archive opened from a file ({@link #open(Path)}) reads the header, the tables and each
- * file's sectors from the file, with the same results, and keeps the file open only while it reads, so that the file can be replaced or
- * deleted between reads. {@link #readArchivedFile} reads one file of an archive file. Missing file data is returned as zero-filled bytes.
+ * <p>
+ * An archive opened from contents retains them. An archive opened from a file ({@link #open(Path)}) reads the header, the tables and each
+ * file's sectors from the file with the same results, and keeps the file open only while it reads. Missing file data reads as zero bytes.
  */
 public final class MpqArchive {
     /**
@@ -86,6 +86,7 @@ public final class MpqArchive {
     private static final int BLOCK_TABLE_POSITION_OFFSET = 20;
     private static final int HASH_TABLE_SIZE_OFFSET = 24;
     private static final int BLOCK_TABLE_SIZE_OFFSET = 28;
+
     /**
      * The minimum header size field and the minimum bytes of a header buffer refill.
      */
@@ -98,6 +99,7 @@ public final class MpqArchive {
      * The bytes that one header buffer refill reads.
      */
     private static final int HEADER_BUFFER_SIZE = 0x1000;
+
     /**
      * The largest accepted hash or block table entry count.
      */
@@ -114,9 +116,11 @@ public final class MpqArchive {
      * The hash entry DWORD that holds the locale WORD, the platform byte and the byte that the reader clears.
      */
     private static final int HASH_ENTRY_LOCALE_MASK = 0x00FFFFFF;
+
     private static final int BASE_SECTOR_SIZE = 0x200;
     private static final int SECTOR_SHIFT_MASK = 0x1F;
     private static final int COMPRESSION_FLAGS_MASK = 0xFF00;
+
     /**
      * The page size of the unbuffered retry read.
      */
@@ -134,12 +138,15 @@ public final class MpqArchive {
     private static final int HASH_NAME_B_VALUE = 1;
     private static final int HASH_LOCALE_VALUE = 2;
     private static final int HASH_BLOCK_INDEX_VALUE = 3;
+
     private static final int BLOCK_POSITION_VALUE = 0;
     private static final int BLOCK_COMPRESSED_SIZE_VALUE = 1;
     private static final int BLOCK_FILE_SIZE_VALUE = 2;
     private static final int BLOCK_FLAGS_VALUE = 3;
+
     private static final int EMPTY_BLOCK_INDEX = -1;
     private static final int DELETED_BLOCK_INDEX = -2;
+
     /**
      * The neutral locale of a hash entry, which the lookup accepts for any configured locale.
      */
@@ -151,6 +158,7 @@ public final class MpqArchive {
     private static final int LOCALE_MASK = 0xFFFF;
     private static final int PLATFORM_SHIFT = 16;
     private static final int PLATFORM_MASK = 0xFF;
+
     private static final int GERMAN_LOCALE = 0x407;
     private static final int SPANISH_LOCALE = 0x40A;
     private static final int FRENCH_LOCALE = 0x40C;
@@ -165,6 +173,7 @@ public final class MpqArchive {
     private static final @NotNull String BLOCK_TABLE_KEY_NAME = "(block table)";
     private static final @NotNull String LISTFILE_NAME = "(listfile)";
     private static final @NotNull String ATTRIBUTES_NAME = "(attributes)";
+
     private static final int ATTRIBUTES_HEADER_SIZE = 8;
     private static final int ATTRIBUTES_FLAGS_OFFSET = 4;
     /**
@@ -245,6 +254,7 @@ public final class MpqArchive {
      */
     private static final class FileBytes implements ArchiveBytes {
         private final @NotNull Path file;
+
         private final long length;
         private final @NotNull FileTime modifiedTime;
 
@@ -252,7 +262,8 @@ public final class MpqArchive {
         private int accesses;
 
         private FileBytes(@NotNull Path file) throws IOException {
-            this.file         = file;
+            this.file = file;
+
             this.length       = Files.size(file);
             this.modifiedTime = Files.getLastModifiedTime(file);
 
@@ -479,8 +490,7 @@ public final class MpqArchive {
             long availableBytes = MpqArchive.this.archiveData.getLength() - rawPosition;
 
             if (availableBytes < (rawLength & DWORD_MASK)) {
-                // The strict first pass fails on the short read; the unbuffered retry reads whole 4 KiB pages and counts the
-                // page prefix as data, so it reports more bytes than the file holds.
+                // A short read reports the bytes of whole 4 KiB pages, the page prefix counted as data.
                 long pagePrefix = Math.floorMod(rawPosition, RETRY_READ_ALIGNMENT);
                 long pageStart = rawPosition - pagePrefix;
                 long pageLength = (pagePrefix + RETRY_READ_ALIGNMENT - 1 + (rawLength & DWORD_MASK)) & RETRY_READ_PAGE_MASK;
@@ -611,7 +621,7 @@ public final class MpqArchive {
                     // Stored sector: copy only the expected length.
                     System.arraycopy(rawData, 0, output, writtenBytes, capacity);
                 } else if (compression == MPQ_FILE_IMPLODE) {
-                    // The implode path repeats its input and writes without bound; output past the sector is discarded here.
+                    // Discards the imploded output past the sector.
                     try {
                         MpqExploderUtils.explodeInto(rawData, output, writtenBytes, capacity, true);
                     } catch (IOException exception) {
@@ -691,10 +701,11 @@ public final class MpqArchive {
     }
 
     /**
-     * Creates a {@link MpqArchive} instance from an archive file, optionally in map compatibility mode. The archive reads the header, the
-     * tables and each file's sectors from the file, with the same results as the archive of the file's contents. The file is open only while
-     * the archive reads it, here and in each {@link #readFile} or {@link #getEntries()} call, so that it can be replaced or deleted between
-     * them; a read after the file's size or modification time changed fails.
+     * Creates a {@link MpqArchive} instance from an archive file, optionally in map compatibility mode.
+     * <p>
+     * The archive reads the header, the tables and each file's sectors from the file with the same results as the archive of the file's
+     * contents. The file is open only while the archive reads it, here and in each {@link #readFile} or {@link #getEntries()} call; a read
+     * after the file's size or modification time changed fails.
      *
      * @param archiveFile   the path to the archive file
      * @param compatibility whether an {@code (attributes)} file that fails validation is ignored (logged) instead
@@ -721,8 +732,7 @@ public final class MpqArchive {
      * @param archiveFile the path to the archive file
      * @param fileName    the file name; both slash directions and any letter case are accepted
      * @return the file content
-     * @throws IOException if the archive file cannot be read, the reader finds no acceptable header or rejects the {@code (attributes)} file,
-     *                     or the file cannot be read from the archive ({@link #readFile(String)})
+     * @throws IOException if the archive cannot be opened ({@link #open(Path)}) or the file cannot be read from it ({@link #readFile(String)})
      */
     public static byte @NotNull [] readArchivedFile(@NotNull Path archiveFile, @NotNull String fileName) throws IOException {
         FileBytes bytes = new FileBytes(archiveFile);
@@ -841,8 +851,7 @@ public final class MpqArchive {
 
     private static int @NotNull [] readTable(@NotNull ArchiveBytes archiveData, long tablePosition, int entryCount,
                                              @NotNull String tableName, @NotNull String description) {
-        // The table reads into a zero-filled allocation: the map flag ignores a failed or short read. A negative position
-        // fails the seek, so nothing is read; a position past the end reads nothing; a table crossing the end reads its head.
+        // Bytes of a negative position, past the end or across the end stay zero.
         int byteCount = entryCount * TABLE_ENTRY_VALUE_COUNT * Integer.BYTES;
         byte[] tableData = tablePosition < 0 ? new byte[byteCount] : copyZeroPadded(archiveData, tablePosition, byteCount);
 
@@ -1054,8 +1063,7 @@ public final class MpqArchive {
     }
 
     private void validateAttributes() throws IOException {
-        // An (attributes) file that the lookup opens must match the block count, or the archive open fails. Its CRC and
-        // MD5 values are never checked afterwards: the verification options are not enabled by the game.
+        // An (attributes) file that the lookup opens must match the block count; its CRC and MD5 values are not checked.
         int blockIndex = this.findBlockIndex(MpqCryptoUtils.toNameBytes(ATTRIBUTES_NAME));
 
         if (blockIndex < 0) {

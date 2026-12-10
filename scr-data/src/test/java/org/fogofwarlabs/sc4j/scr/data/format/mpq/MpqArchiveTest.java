@@ -111,11 +111,15 @@ final class MpqArchiveTest {
         byte[] scenarioChk = archive.readFile(SCENARIO_CHK_NAME);
 
         Files.move(mapFile, movedFile);
+
         Assertions.assertThrows(IOException.class, () -> archive.readFile(SCENARIO_CHK_NAME), "the archive file is gone");
+
         Files.move(movedFile, mapFile);
+
         Assertions.assertArrayEquals(scenarioChk, archive.readFile(SCENARIO_CHK_NAME));
 
         Files.write(mapFile, new byte[]{0}, StandardOpenOption.APPEND);
+
         Assertions.assertThrows(IOException.class, () -> archive.readFile(SCENARIO_CHK_NAME), "the archive file changed");
 
         Files.delete(mapFile);
@@ -157,8 +161,7 @@ final class MpqArchiveTest {
                     // Protected maps garble the section table on purpose; the game still loads them.
                     protectedCount++;
                 } else {
-                    // No VER section at all. The installed iCCup ladder maps reach this branch only when imploded
-                    // (MPQ_FILE_IMPLODE) sectors are misread; they decode to valid scenarios.
+                    // No VER section at all.
                     customProtectedCount++;
                 }
             } catch (IOException | RuntimeException exception) {

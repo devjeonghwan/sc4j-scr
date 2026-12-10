@@ -29,6 +29,7 @@ final class MpqArchiveProtectionTest {
     private static final int BLOCK_TABLE_POSITION = 0x200;
     private static final int SCENARIO_DATA_POSITION = 0x300;
     private static final int ATTRIBUTES_DATA_POSITION = 0x400;
+
     private static final int UNRELATED_ENTRY_SLOT_DISTANCE = 5;
     private static final int NEUTRAL_ENTRY_SLOT_DISTANCE = 2;
     private static final int ZLIB_TEXT_REPEAT_COUNT = 40;
@@ -41,6 +42,7 @@ final class MpqArchiveProtectionTest {
     private static final int HASH_ENTRY_SIZE = HASH_ENTRY_DWORD_COUNT * Integer.BYTES;
     private static final int TWO_SECTOR_OFFSET_TABLE_SIZE = 3 * Integer.BYTES;
     private static final int BASE_SECTOR_SIZE = 512;
+
     private static final int MPQ_MAGIC = 0x1A51504D;
     private static final int HEADER_SIZE = 32;
     private static final int HEADER_SIZE_FIELD = 4;
@@ -52,6 +54,7 @@ final class MpqArchiveProtectionTest {
     private static final int BLOCK_TABLE_POSITION_FIELD = 20;
     private static final int HASH_TABLE_SIZE_FIELD = 24;
     private static final int BLOCK_TABLE_SIZE_FIELD = 28;
+
     private static final int SECTOR_SHIFT = 3;
     private static final int SECTOR_SIZE = BASE_SECTOR_SIZE << SECTOR_SHIFT;
     private static final int HASH_ENTRY_COUNT = 16;
@@ -104,12 +107,14 @@ final class MpqArchiveProtectionTest {
         int[] attributesEntry = MpqArchiveScenario.createHashEntry("(attributes)", 0, 1);
 
         System.arraycopy(attributesEntry, 0, hashTable, attributesSlot * HASH_ENTRY_DWORD_COUNT, HASH_ENTRY_DWORD_COUNT);
+
         putHashTable(archive, HASH_TABLE_POSITION, hashTable);
 
         int stored = putSectors(archive, SCENARIO_DATA_POSITION, new byte[][]{SCENARIO}, 0);
 
         LittleEndianUtils.writeInt32(archive, ATTRIBUTES_DATA_POSITION, ATTRIBUTES_VERSION);
         LittleEndianUtils.writeInt32(archive, ATTRIBUTES_DATA_POSITION + ATTRIBUTES_FLAGS_OFFSET, attributeFlags);
+
         putBlockTable(archive, BLOCK_TABLE_POSITION, new int[]{SCENARIO_DATA_POSITION, stored, SCENARIO.length, COMPRESSED_FILE,
                                                                ATTRIBUTES_DATA_POSITION, attributesSize, attributesSize, MpqArchive.MPQ_FILE_EXISTS});
 
@@ -306,6 +311,7 @@ final class MpqArchiveProtectionTest {
 
         System.arraycopy(new int[]{0x12345678, 0x9ABCDEF0, 0, 0x0FFFFFF0}, 0,
                          hashTable, unrelatedIndex * HASH_ENTRY_DWORD_COUNT, HASH_ENTRY_DWORD_COUNT);
+
         putHashTable(archive, HASH_TABLE_POSITION, hashTable);
 
         int stored = putSectors(archive, SCENARIO_DATA_POSITION, new byte[][]{SCENARIO}, 0);
@@ -317,8 +323,8 @@ final class MpqArchiveProtectionTest {
 
     @Test
     void read_file_should_read_block_table_overlapping_header_and_past_file_end() throws IOException {
-        // The eud_com.scx layout: the block table starts at offset 0 and declares more entries than the file holds. The
-        // entries past the end are read as zero and decrypted; the scenario uses an entry inside the file.
+        // The block table starts at offset 0 and declares more entries than the file holds. The entries past the end are
+        // read as zero and decrypted; the scenario uses an entry inside the file.
         byte[] archive = new byte[DEFAULT_ARCHIVE_SIZE];
         int blockCount = 0x3FFF0;
         int scenarioBlock = 0x60;
@@ -387,6 +393,7 @@ final class MpqArchiveProtectionTest {
         System.arraycopy(deleted, 0, hashTable, startIndex * HASH_ENTRY_DWORD_COUNT, HASH_ENTRY_DWORD_COUNT);
         System.arraycopy(decoy, 0, hashTable, decoySlot * HASH_ENTRY_DWORD_COUNT, HASH_ENTRY_DWORD_COUNT);
         System.arraycopy(real, 0, hashTable, realSlot * HASH_ENTRY_DWORD_COUNT, HASH_ENTRY_DWORD_COUNT);
+
         putHashTable(archive, HASH_TABLE_POSITION, hashTable);
 
         int stored = putSectors(archive, SCENARIO_DATA_POSITION, new byte[][]{SCENARIO}, 0);
@@ -578,8 +585,8 @@ final class MpqArchiveProtectionTest {
 
     @Test
     void read_file_should_find_files_by_raw_map_string_bytes() throws IOException {
-        // A Play WAV path from a Korean map: the CP949 bytes are hashed as stored, and the encryption key uses
-        // the bytes after the last backslash.
+        // A WAV path with CP949 bytes: the bytes are hashed as stored, and the encryption key uses the bytes after the
+        // last backslash.
         byte[] rawName = "staredit\\wav\\.wav".getBytes(StandardCharsets.ISO_8859_1);
         byte[] korean = "\uD55C\uAE00".getBytes(Charset.forName("x-windows-949"));
         byte[] name = new byte[rawName.length + korean.length];
@@ -603,6 +610,7 @@ final class MpqArchiveProtectionTest {
 
         System.arraycopy(new int[]{MpqCryptoUtils.hashNameA(name), MpqCryptoUtils.hashNameB(name), 0, 0}, 0,
                          hashTable, slot * HASH_ENTRY_DWORD_COUNT, HASH_ENTRY_DWORD_COUNT);
+
         putHashTable(archive, HASH_TABLE_POSITION, hashTable);
 
         int stored = putSectors(archive, SCENARIO_DATA_POSITION, new byte[][]{SCENARIO}, MpqCryptoUtils.hashKey(plainName));

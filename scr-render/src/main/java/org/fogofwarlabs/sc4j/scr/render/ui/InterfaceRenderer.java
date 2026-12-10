@@ -9,9 +9,10 @@ import org.jetbrains.annotations.Nullable;
 import java.nio.ByteBuffer;
 
 /**
- * Draws RGBA images, solid rectangles and shared game-font text on a window's graphics device: the engine canvas of the device
- * ({@link GraphicsDevice#createCanvas}), which it draws through, with the developer text in the client's interface fonts. Coordinates use a
- * top-left framebuffer origin and colors use packed {@code 0xRRGGBBAA}. Draw after the world renderer has ended its frame.
+ * Draws RGBA images, solid rectangles and text in the shared interface fonts on a window's graphics device through the device's engine canvas
+ * ({@link GraphicsDevice#createCanvas}).
+ * <p>
+ * Coordinates use a top-left framebuffer origin and colors use packed {@code 0xRRGGBBAA}. Drawing follows the end of the world renderer's frame.
  */
 public final class InterfaceRenderer implements DeviceCanvas {
     private final @NotNull GraphicsDevice device;
@@ -20,8 +21,7 @@ public final class InterfaceRenderer implements DeviceCanvas {
     private @Nullable InterfaceFonts textFonts;
 
     /**
-     * Creates an {@link InterfaceRenderer} instance on a graphics device. Its developer text uses the client's game fonts once shared
-     * ({@link #setTextFonts}).
+     * Creates an {@link InterfaceRenderer} instance on a graphics device. Text is drawn once fonts are shared ({@link #setTextFonts}).
      *
      * @param device the graphics device of the window
      */
@@ -56,8 +56,8 @@ public final class InterfaceRenderer implements DeviceCanvas {
     }
 
     /**
-     * Sets the interface font slots of the screen ({@link InterfaceFonts}) that {@link #drawText} shares, so the developer text uses the same fonts,
-     * locale and text mode as the in-game text. Without it the developer text is not drawn.
+     * Sets the shared interface font slots ({@link InterfaceFonts}) that {@link #measureText} and {@link #drawText} use. Without them no text is
+     * drawn.
      *
      * @param fonts the shared fonts (owned by the caller)
      */
@@ -66,7 +66,7 @@ public final class InterfaceRenderer implements DeviceCanvas {
     }
 
     /**
-     * Stops sharing a font set (its owner is closing it); {@link #drawText} draws nothing until another set is shared.
+     * Stops using a shared font set; {@link #drawText} draws nothing until another set is shared.
      *
      * @param fonts the shared fonts
      */
@@ -335,10 +335,10 @@ public final class InterfaceRenderer implements DeviceCanvas {
     }
 
     /**
-     * Draws a single line of text with its top at the given coordinate in the shared interface font: {@code font10} (the game dialog font, slot
-     * {@link InterfaceFonts#NORMAL}) through {@link InterfaceFont}, whose glyphs are the {@code .fnt} bitmaps or the TrueType chain of the locale as
-     * for the in-game text, scaled so that its text height is the requested height. The developer screens (debug panel, overlay labels, command
-     * results) use it.
+     * Draws a single line of text with its top at the given coordinate in the shared {@code font10} (slot {@link InterfaceFonts#NORMAL}), scaled to
+     * the requested text height.
+     * <p>
+     * The glyphs are the {@code .fnt} bitmaps or the TrueType chain of the locale, as for the in-game text.
      *
      * @param text   the text
      * @param x      the left coordinate

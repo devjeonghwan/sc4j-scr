@@ -38,6 +38,7 @@ public final class LcgRandom implements DeterministicRandom {
 
     private static final int MULTIPLIER = 22695477;
     private static final int INCREMENT = 1;
+
     private static final int OUTPUT_SHIFT = 16;
     private static final int OUTPUT_MASK = 0x7FFF;
     private static final int OUTPUT_BITS = 15;
@@ -123,7 +124,9 @@ public final class LcgRandom implements DeterministicRandom {
     }
 
     /**
-     * @return {@code true} inside the tick runner's active range, {@code false} otherwise; draws follow the enable flag ({@link #getEnabled()}), not this flag
+     * Draws follow the enable flag ({@link #getEnabled()}), not this flag.
+     *
+     * @return {@code true} inside the tick runner's active range, {@code false} otherwise
      */
     @Override
     public boolean isActive() {
@@ -131,7 +134,7 @@ public final class LcgRandom implements DeterministicRandom {
     }
 
     /**
-     * Records the tick runner's active range; the enable flag, which decides whether a draw advances, stays as it is.
+     * Records the tick runner's active range. The enable flag stays as it is.
      *
      * @param active whether the runner's active range is open
      * @return the previous value
@@ -185,7 +188,7 @@ public final class LcgRandom implements DeterministicRandom {
 
 
     /**
-     * Replaces the state alone, as an EUD write to the state DWORD does: the call counters stay.
+     * Replaces the state without changing the call counters.
      *
      * @param state the new 32-bit state
      */
@@ -292,8 +295,7 @@ public final class LcgRandom implements DeterministicRandom {
     }
 
     /**
-     * Mixes this part of the simulation state into the hash: the state and the enable flag. The call counters are
-     * diagnostics and stay out.
+     * Mixes the state and the enable flag into the hash. The call counters are not mixed.
      *
      * @param hash the hash being computed
      */
