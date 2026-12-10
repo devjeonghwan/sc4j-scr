@@ -45,9 +45,8 @@ import java.util.Map;
 import java.util.function.BooleanSupplier;
 
 /**
- * Verifies the start of SC:R game rooms on the engine lobby over in-memory networks: every machine's network game takes the resolved start,
- * in which each player holds the slot of its native player id and the observer none, alike on every machine; the start's stage passes once
- * every participant reported it, or once a participant that did not report it left; a start whose datagrams carry the room key is refused.
+ * Verifies that {@link ScrGameStartSource} gives every machine's network game the resolved start with the native player ids, passes a start
+ * stage once every participant reported it or left, and refuses a start whose datagrams carry the room key.
  */
 final class ScrGameStartSourceTest {
     private static final @NotNull String MAP_NAME = "melee.chk";
@@ -74,8 +73,7 @@ final class ScrGameStartSourceTest {
     private static final int WAITING_ROUNDS = 100;
 
     /**
-     * Shows a local network as a network that authenticates its datagrams itself, as Beacon.Link does: the lobby's start then carries no room
-     * key.
+     * Wraps a local network as a network that authenticates its datagrams itself.
      */
     private static final class AuthenticatedNetwork implements GameNetwork<InetSocketAddress> {
         private final @NotNull LanNetwork network;
@@ -84,41 +82,79 @@ final class ScrGameStartSourceTest {
             this.network = network;
         }
 
+        /**
+         * @return this machine's address on the network
+         */
         @Override
         public @NotNull InetSocketAddress getLocalAddress() {
             return this.network.getLocalAddress();
         }
 
+        /**
+         * @return the wire form of the network's addresses
+         */
         @Override
         public @NotNull AddressCodec<InetSocketAddress> getAddressCodec() {
             return this.network.getAddressCodec();
         }
 
+        /**
+         * @return whether the peers can be reached, and the connections to them
+         */
         @Override
         public @NotNull PeerReachability<InetSocketAddress> getReachability() {
             return this.network.getReachability();
         }
 
+        /**
+         * Returns the longest datagram a port of the network carries. The length is known from the network's creation, before any port is
+         * opened, so a protocol may size its messages first; every port reports the same ({@link DatagramLink#getMaximumDatagramLength()}). A
+         * game port that carries the room key tag carries
+         * {@value org.fogofwarlabs.sc4j.net.AuthenticatedDatagramLink#TAG_LENGTH} bytes less.
+         *
+         * @return the longest datagram a port carries, in bytes
+         */
         @Override
         public int getMaximumDatagramLength() {
             return this.network.getMaximumDatagramLength();
         }
 
+        /**
+         * @return {@code true} if the network authenticates every datagram of its ports itself (an encrypted channel), {@code false} if any machine that reaches the network's address can send a datagram to a port
+         */
         @Override
         public boolean isAuthenticated() {
             return true;
         }
 
+
+        /**
+         * Opens a port of the network: the returned link sends and receives the datagrams of the port. Closing the link closes the port.
+         *
+         * @param port the port number, {@code 0} to {@value org.fogofwarlabs.sc4j.net.DatagramPorts#MAXIMUM_PORT}
+         * @return the port's link
+         * @throws IllegalArgumentException if the port number is out of range
+         * @throws IllegalStateException    if the port is open already or the network is closed
+         */
         @Override
         public @NotNull DatagramLink<InetSocketAddress> openPort(int port) {
             return this.network.openPort(port);
         }
 
+        /**
+         * Carries out the network's own work between the protocols' polls: a network over connections maintains them. A network of plain
+         * sockets does nothing.
+         *
+         * @throws IOException if the network fails
+         */
         @Override
         public void poll() throws IOException {
             this.network.poll();
         }
 
+        /**
+         * Closes the network: its ports and its link. Calling it again does nothing.
+         */
         @Override
         public void close() {
             this.network.close();
@@ -210,7 +246,8 @@ final class ScrGameStartSourceTest {
         this.machines = new ArrayList<>();
         this.networks = new ArrayList<>();
 
-        this.scenario = ScrRoomTestUtils.createScenarioData(ScrRoomTestUtils.MELEE_OWNERS, ScrRoomTestUtils.MELEE_RACES, ScrRoomTestUtils.MELEE_FORCES);
+        this.scenario = ScrRoomTestUtils.createScenarioData(ScrRoomTestUtils.MELEE_OWNERS, ScrRoomTestUtils.MELEE_RACES,
+                                                            ScrRoomTestUtils.MELEE_FORCES);
     }
 
     @AfterEach
@@ -279,22 +316,20 @@ final class ScrGameStartSourceTest {
     private @NotNull Machine host(@NotNull Path folder, boolean authenticated) throws IOException {
         Path hostFolder = Files.createDirectories(folder.resolve(HOST_NAME));
         Path mapFile = Files.write(hostFolder.resolve(MAP_NAME), this.scenario);
-        ScrLobbyMaps maps = new ScrLobbyMaps(new MapFolders(List.of(hostFolder), hostFolder),
-                                             FolderLobbyMaps.DEFAULT_MAXIMUM_MAP_LENGTH);
+        ScrLobbyMaps maps = new ScrLobbyMaps(new MapFolders(List.of(hostFolder), hostFolder), FolderLobbyMaps.DEFAULT_MAXIMUM_MAP_LENGTH);
         ScrRoomTable table = ScrRoomTable.create(ScrRoomTestUtils.parseScenario(this.scenario), RoomGameOptions.MELEE, false);
         ScrRoomRules rules = new ScrRoomRules(table, "");
         RoomState room = ScrRoomTestUtils.createRoom(ScrLobbyMaps.createReference(mapFile), table);
         GameNetwork<InetSocketAddress> network = this.open(authenticated);
-        LobbyHost<InetSocketAddress> lobby = new LobbyHost<>(network, () -> this.millis, IDENTITY, ScrLobbyOptions.createSetupCodec(), maps, rules,
-                                                             room, HOST_NAME, "");
+        LobbyHost<InetSocketAddress> lobby = new LobbyHost<>(network, () -> this.millis, IDENTITY, ScrLobbyOptions.createSetupCodec(),
+                                                             maps, rules, room, HOST_NAME, "");
 
         return this.add(lobby, network, EngineGameRoom.createHost(lobby, rules, () -> SEED));
     }
 
     private @NotNull Machine join(@NotNull Path folder, @NotNull Machine host, @NotNull String name, boolean authenticated) throws IOException {
         Path guestFolder = Files.createDirectories(folder.resolve(name));
-        ScrLobbyMaps maps = new ScrLobbyMaps(new MapFolders(List.of(guestFolder), guestFolder),
-                                             FolderLobbyMaps.DEFAULT_MAXIMUM_MAP_LENGTH);
+        ScrLobbyMaps maps = new ScrLobbyMaps(new MapFolders(List.of(guestFolder), guestFolder), FolderLobbyMaps.DEFAULT_MAXIMUM_MAP_LENGTH);
         GameNetwork<InetSocketAddress> network = this.open(authenticated);
         LobbyGuest<InetSocketAddress> lobby = new LobbyGuest<>(network, RoomJoin.direct(host.source.getNetwork().getLocalAddress(), ""),
                                                                () -> this.millis, IDENTITY, ScrLobbyOptions.createSetupCodec(), maps, name);

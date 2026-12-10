@@ -130,6 +130,8 @@ public final class ScrRoomResolution {
     }
 
     /**
+     * Returns the native player id of a member.
+     *
      * @param peer a member's participant
      * @return the member's native player id, {@code -1} when it holds no slot
      */
@@ -140,6 +142,8 @@ public final class ScrRoomResolution {
     }
 
     /**
+     * Finds the member of a native player id.
+     *
      * @param playerId the native player id
      * @return the participant of the native player id, or {@code null} when no member has it
      */
@@ -183,8 +187,7 @@ public final class ScrRoomResolution {
      * @return the created {@link MeleeGameSetup} instance
      * @throws IOException if the map data is not a valid scenario
      */
-    public @NotNull MeleeGameSetup createGameSetup(byte @NotNull [] mapData, @NotNull LockstepPeer localPeer, int turnRate,
-                                                   boolean expansion) throws IOException {
+    public @NotNull MeleeGameSetup createGameSetup(byte @NotNull [] mapData, @NotNull LockstepPeer localPeer, int turnRate, boolean expansion) throws IOException {
         ScrLobbyOptions options = ScrLobbyOptions.read(this.room.getOptions());
         RoomMember host = this.room.getHost();
         MeleeGameSetup game = MeleeGameSetup.createNetwork(mapData, host == null ? "" : host.getName(),

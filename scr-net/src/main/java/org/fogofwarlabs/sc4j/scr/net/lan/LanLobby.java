@@ -62,9 +62,9 @@ public final class LanLobby implements ScrGameRoom {
     /**
      * The lobby protocol version the host requires in the joined-game command, a 16-bit number read from the resource
      * {@code lan-lobby.properties} next to this class ({@code 5} in the SC:R mod, as native SC:R). A host refuses a joiner with another
-     * version, so a mod built from the SC:R mod's sources sets its own version there to keep apart from SC:R mod players on a LAN; a mod whose
-     * game extensions provide memory ({@link ScrGameExtensionUtils#providesMemory()}) or that has simulation extensions
-     * ({@link ScrSimulationExtensionUtils#hasExtensions()}) must.
+     * version. A mod built from the SC:R mod's sources may set its own version there; a mod whose game extensions provide memory
+     * ({@link ScrGameExtensionUtils#providesMemory()}) or that has simulation extensions ({@link ScrSimulationExtensionUtils#hasExtensions()})
+     * must set a version other than {@code 5}.
      */
     public static final int JOIN_VERSION = readJoinVersion();
     /**
@@ -407,7 +407,8 @@ public final class LanLobby implements ScrGameRoom {
             if (LobbyTable.isSavedInPlace(options)) {
                 for (int slot = 0; slot < PlayerTable.PLAYABLE_PLAYER_SLOTS; slot++) {
                     int lobbyType = lobbyTypes == null ? 0 : lobbyTypes[slot];
-                    int type = lobbyType == PlayerTypes.HUMAN ? LobbyTable.TYPE_OPEN : lobbyType == LobbyTable.TYPE_OPEN ? PlayerTypes.CLOSED : lobbyType;
+                    int type = lobbyType == PlayerTypes.HUMAN ? LobbyTable.TYPE_OPEN
+                                                              : lobbyType == LobbyTable.TYPE_OPEN ? PlayerTypes.CLOSED : lobbyType;
                     int force = options.isUseMapSettings() ? base.table.getMapForce(slot) : 0;
 
                     records[slot] = new MeleeGameSetup.PlayerRecord(-1, type, savedRaces[slot] & BYTE_MASK, force, "");
@@ -1268,7 +1269,7 @@ public final class LanLobby implements ScrGameRoom {
     }
 
     /**
-     * @return the local map file of the game: the host's shared map, or the joiner's copy once its transfer from the host holds the whole file (found in the map folders or downloaded); {@code null} before
+     * @return the local map file of the game: the host's shared map, or the joiner's copy once its transfer from the host holds the whole file (found in the map folders or downloaded), or {@code null} otherwise
      */
     public @Nullable Path getMapFile() {
         LanMapTransfer.SharedFile shared = this.sharedMap;
@@ -1475,8 +1476,8 @@ public final class LanLobby implements ScrGameRoom {
     /**
      * Sets a slot open, closed or to a computer, as the host's {@code HostRequest} actions {@code "open"},
      * {@code "closed"} and {@code "computer"} do: nothing for the host's own slot or a slot already in that state; a
-     * player in the slot is booted first ({@link #boot}; the screen asks {@code chatCONFIRMBOOT_s} before); then the slot
-     * command {@code 0x44} {@code {slot, state}}, which the host applies in its turn.
+     * player in the slot is booted first ({@link #boot}); then the slot command {@code 0x44} {@code {slot, state}}, which the host
+     * applies in its turn.
      *
      * @param index the record index
      * @param state {@link LobbyTable#SLOT_COMPUTER}, {@link LobbyTable#SLOT_OPEN} or {@link LobbyTable#SLOT_CLOSED}
@@ -1581,8 +1582,7 @@ public final class LanLobby implements ScrGameRoom {
             if (event.getType() == ProviderSession.EVENT_PLAYER_JOINED && this.host) {
                 this.sendGameSettings(event.getPlayerId());
             } else if (event.getType() == ProviderSession.EVENT_PLAYER_LEFT) {
-                // The chat panel's line of a player that left or was dropped (reason 0x40000006). The session no longer knows a departed
-                // player, so the name is the one its slot record holds until the player is removed below.
+                // Adds the chat panel's line of a player that left or was dropped, named by its slot record before the removal.
                 int player = event.getPlayerId();
                 byte[] reason = event.getData();
                 boolean dropped = reason.length >= Integer.BYTES && LittleEndianUtils.readInt32(reason, 0) == LiveGame.DROP_REASON.getCode();
@@ -1679,7 +1679,7 @@ public final class LanLobby implements ScrGameRoom {
             throw Exceptions.newIllegalStateException("The ready room follows the game start.");
         }
 
-        this.briefing = BRIEFING_RUNNING;
+        this.briefing    = BRIEFING_RUNNING;
         Arrays.fill(this.briefingReady, false);
         this.readyQueued = false;
 
@@ -1687,8 +1687,8 @@ public final class LanLobby implements ScrGameRoom {
     }
 
     /**
-     * Presses the ready room's Start (which also shows the room's waiting text, control {@code -12}): queues the ready command
-     * {@code 0x54} into the next turn and waits for the others ({@link #BRIEFING_READY}). Only while the room runs.
+     * Presses the ready room's Start: queues the ready command {@code 0x54} into the next turn and waits for the others
+     * ({@link #BRIEFING_READY}). Does nothing unless the room runs.
      */
     public void readyBriefing() {
         if (this.briefing != BRIEFING_RUNNING) {
@@ -1700,12 +1700,12 @@ public final class LanLobby implements ScrGameRoom {
     }
 
     /**
-     * Runs one turn step of the ready room (the out-of-game branch of the turn step): at most every {@link #STEP_INTERVAL} milliseconds after the
-     * last completed step, the next turn of every player; once it arrived, the own turns are topped up (the queued ready command in the first) and
-     * every player's turn runs through the lobby dispatcher. After the local Start, the room ends when every present player (turn status
-     * {@code 0x10000}) is ready: briefing state {@link #BRIEFING_NONE}, and the game's first frame takes the next turn on every client alike.
+     * Runs one turn step of the ready room: at most every {@link #STEP_INTERVAL} milliseconds after the last completed step, the next turn
+     * of every player; once it arrived, the own turns are topped up (the queued ready command in the first) and every player's turn runs
+     * through the lobby dispatcher. After the local Start, the room ends when every present player (turn status {@code 0x10000}) is ready:
+     * briefing state {@link #BRIEFING_NONE}, and the game's first frame takes the next turn on every client alike.
      *
-     * @return {@code true} if every player is ready and the game starts (dialog result {@code 0x65}), {@code false} otherwise
+     * @return {@code true} if every player is ready and the game starts, {@code false} otherwise
      */
     public boolean updateBriefing() {
         for (ProviderSession.Event event = this.session.pollEvent(); event != null; event = this.session.pollEvent()) {
@@ -1892,17 +1892,14 @@ public final class LanLobby implements ScrGameRoom {
     }
 
     /**
-     * Updates the provider session with the host's slot counts after lobby creation, player changes, slot state changes or
-     * swaps. Over the player records the computers (types {@code 1} and {@code 5}) are the reserved slots, the humans
-     * ({@code 2}) the human players and the closed ones ({@code 8}) the closed slots; over the four observer records the
-     * observers present ({@code 9}), and the observer limit is four less the observer records that are closed ({@code 8})
-     * or none ({@code 0}), or {@code 0} for a replay or a saved game. See {@link ProviderSession#setSlotCounts}: with the
-     * reserved slots a player joining a lobby whose open player slots are taken gets an observer ID from
-     * {@code 0x80}, the ID the game's turn exchange gives the observer slots. The session's game statistics then
-     * take the human players, the observers present, the observer limit and the closed slots
-     * ({@link LanGameStatistics#createWithSlotCounts}), which the game information gives later joiners and the game
-     * advertisement is rebuilt from; statistics that cannot be parsed stay as they are. The game state bit {@code 2} is not
-     * represented.
+     * Updates the provider session with the host's slot counts ({@link ProviderSession#setSlotCounts}) after lobby creation, player
+     * changes, slot state changes or swaps. Over the player records the computers (types {@code 1} and {@code 5}) are the reserved slots,
+     * the humans ({@code 2}) the human players and the closed ones ({@code 8}) the closed slots; over the four observer records the
+     * observers present ({@code 9}), and the observer limit is four less the observer records that are closed ({@code 8}) or none
+     * ({@code 0}), or {@code 0} for a replay or a saved game.
+     * <p>
+     * The session's game statistics take the human players, the observers present, the observer limit and the closed slots
+     * ({@link LanGameStatistics#createWithSlotCounts}); statistics that cannot be parsed stay as they are.
      */
     private void updateSlotCounts() {
         if (!this.host) {
@@ -2199,8 +2196,7 @@ public final class LanLobby implements ScrGameRoom {
                 }
             }
             case MESSAGE_CHAT -> {
-                // The text must end within 0x78 bytes and hold no control byte; the sender must have a name and its bit in
-                // the game's player mask (approximated by an occupied slot) or be an observer; then the panel shows it.
+                // The text must end within the chat limit without a control byte, and the sender must hold a slot.
                 int length = TerminatedStringUtils.getTerminatedLength(message, 1, CHAT_LIMIT);
 
                 if (length > 0 && this.getPlayerSlot(sender) >= 0) {
@@ -2211,7 +2207,7 @@ public final class LanLobby implements ScrGameRoom {
                 if (message.length == REFUSAL_MESSAGE_SIZE && sender == LobbyTable.HOST_PLAYER_ID) {
                     LOGGER.warning("LAN LOBBY REFUSED: reason " + (message[1] & BYTE_MASK));
 
-                    // The lobby screen's error popup and leave.
+                    // Ends the lobby with the host's refusal reason.
                     this.lobbyError = LobbyError.fromCode(message[1] & BYTE_MASK);
                 }
             }
@@ -2233,7 +2229,7 @@ public final class LanLobby implements ScrGameRoom {
                 }
             }
             default -> {
-                // 0x4c/0x4d chat, 0x50: nothing a joiner must answer.
+                // Message 0x50 and the other messages need no answer.
             }
         }
     }
@@ -2440,8 +2436,7 @@ public final class LanLobby implements ScrGameRoom {
                 }
             }
             case ReplayCommandIds.START_GAME -> {
-                // Only in the lobby state, otherwise the lobby error 4 (chatUNJOINABLE) and leave; the start check passes
-                // on a LAN.
+                // Outside the lobby state the start ends the lobby as unjoinable; in it the host's start begins the countdown.
                 if (this.state != State.LOBBY) {
                     LOGGER.warning("LAN LOBBY START IN STATE " + this.state + ": unjoinable (lobby error 4)");
                     this.lobbyError = LobbyError.UNJOINABLE;
@@ -2463,8 +2458,8 @@ public final class LanLobby implements ScrGameRoom {
                 }
             }
             case COLOR_COMMAND -> {
-                // From the host, on the other clients (the host set the color when it queued the command). Its check of
-                // the slot's type and player name is not checked here.
+                // Applies the host's color on the other clients; the host set it when it queued the command. The slot's type and
+                // player name are not checked.
                 if (player == LobbyTable.HOST_PLAYER_ID && !this.host && (command[1] & BYTE_MASK) < PlayerTable.PLAYABLE_PLAYER_SLOTS) {
                     this.table.setColor(command[1] & BYTE_MASK, command[SECOND_ARGUMENT_OFFSET]);
                 }
@@ -3007,12 +3002,12 @@ public final class LanLobby implements ScrGameRoom {
         if (this.setup != null) {
             byte[] data = new byte[LOBBY_DATA_COMMAND_SIZE];
 
-            data[0] = LOBBY_DATA_COMMAND;
+            data[0]                  = LOBBY_DATA_COMMAND;
             System.arraycopy(this.table.getLobbyData(), 0, data, 1, LobbyTable.LOBBY_DATA_SIZE);
             this.lobbyDataCommand    = data;
             this.sentDownloadPercent = DOWNLOAD_UNKNOWN;
 
-            // The shared map's information to the player.
+            // Sends the shared map's information to the player.
             LanMapTransfer.SharedFile shared = this.sharedMap;
 
             if (shared != null) {

@@ -24,10 +24,11 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * A melee game on the native LAN path, the plain lockstep reference of a game that ran on another network: the clients' provider sessions
- * ({@link InMemoryLanScenario}) pass a LAN lobby on the map and start it, then every client runs a given game setup and seed over its turn
- * stream ({@link LanTurnTransport}) and submits its scheduled commands before the turn exchange of their frames. Each client's history and the
- * engine game's shared state hash of every frame it ran are kept.
+ * A melee game on the native LAN path, used as the lockstep reference of a game played on another network.
+ * <p>
+ * The clients' provider sessions ({@link InMemoryLanScenario}) pass a LAN lobby on the map and start it, then every client runs its game setup
+ * and seed over its turn stream ({@link LanTurnTransport}) and submits its scheduled commands before the turn exchange of their frames.
+ * Each client's history and the engine game's shared state hash of every frame it ran are kept.
  */
 public final class LanReferenceGame {
     /**
@@ -35,11 +36,15 @@ public final class LanReferenceGame {
      */
     private static final int TURNS_IN_TRANSIT = 3;
     private static final int FRAME_MILLISECONDS = 42;
+
     private static final int VIEWPORT_WIDTH = 640;
     private static final int VIEWPORT_HEIGHT = 480;
+
     private static final int INSTRUCTION_LIMIT = 100_000;
     private static final int ITERATION_LIMIT = 400_000;
+
     private static final int HOST = 0;
+
     /**
      * The longest time of the lobby (the joiners take the map from their folder) and of the countdown.
      */
@@ -196,6 +201,10 @@ public final class LanReferenceGame {
     /**
      * Runs every client's game to the frame, one millisecond of the network a round: a client submits its commands of the frame it is about to
      * run, then runs the frame once its turn exchange lets it.
+     *
+     * @param network  the clients' network
+     * @param commands the commands every client submits, in frame order
+     * @param frames   the frame every client's game runs to
      */
     private void run(@NotNull InMemoryLanScenario network, @NotNull List<@NotNull List<@NotNull Command>> commands, int frames) {
         int[] submitted = new int[this.lives.size()];

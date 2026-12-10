@@ -52,8 +52,7 @@ public final class ScrLobbyMaps implements LobbyMaps {
      * @param fileName the map's file name, which tells a raw scenario file
      * @param file     the map file
      * @return the scenario bytes
-     * @throws IOException if the file cannot be read, a raw scenario file is larger than the map reader accepts
-     *                     ({@link ScrDataExtensionUtils#getMaximumScenarioSize()}), or the file is no map archive with a scenario
+     * @throws IOException if the file cannot be read, a raw scenario file exceeds {@link ScrDataExtensionUtils#getMaximumScenarioSize()}, or the file is no map archive with a scenario
      */
     public static byte @NotNull [] readScenarioData(@NotNull String fileName, @NotNull Path file) throws IOException {
         if (!fileName.toLowerCase(Locale.ROOT).endsWith(RAW_SCENARIO_EXTENSION)) {

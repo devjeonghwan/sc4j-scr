@@ -37,7 +37,7 @@ import java.util.function.ToIntFunction;
  * The table of a room ({@link #createTable}) is this table with every record taken from its slot: the member's player id and name, the record
  * type of the slot's state (the map's own type while the slot is in the state the map gives it, else the type the host's slot change gives:
  * computer {@code 5}, open {@code 6} or closed {@code 8}), the force, the color and the race. A slot without faction has the map's race when
- * that is no playable race, else {@link ScrRaceIds#RANDOM}. Every machine with the map derives the same table from the same room, so the room
+ * that is no playable race, else {@link ScrRaceIds#RANDOM}. Every machine with the map derives the same table from the same room; the room
  * carries no lobby table of its own.
  */
 public final class ScrRoomTable {
@@ -157,6 +157,8 @@ public final class ScrRoomTable {
     }
 
     /**
+     * Returns the name of a force.
+     *
      * @param force the force, {@code 0..3}
      * @return the force name the map gives under Use Map Settings, empty when the map names none or is not known
      */

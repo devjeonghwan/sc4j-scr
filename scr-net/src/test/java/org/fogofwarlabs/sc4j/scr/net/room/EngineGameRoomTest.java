@@ -33,10 +33,8 @@ import java.util.List;
 import java.util.function.BooleanSupplier;
 
 /**
- * Verifies SC:R game rooms on the engine lobby over in-memory networks: a guest receives the room's map and reads the same lobby records as
- * the host, sees its download percent and its race change, the host's swap and the chat, and enters the game the host starts; four members
- * take the slots the native lobby gives them, a guest moves to an observer slot the host opened, and a booted guest leaves with the booted
- * error while the host notes it; a guest that joins the full room as a member leaves takes the freed slot.
+ * Verifies that {@link EngineGameRoom} shares the records, map, chat and game start of a room with its guests over in-memory networks and
+ * places, moves, boots and replaces members like the native lobby.
  */
 final class EngineGameRoomTest {
     private static final @NotNull String MAP_NAME = "melee.chk";
@@ -111,7 +109,8 @@ final class EngineGameRoomTest {
         this.rooms    = new ArrayList<>();
         this.networks = new ArrayList<>();
 
-        this.scenario = ScrRoomTestUtils.createScenarioData(ScrRoomTestUtils.MELEE_OWNERS, ScrRoomTestUtils.MELEE_RACES, ScrRoomTestUtils.MELEE_FORCES);
+        this.scenario = ScrRoomTestUtils.createScenarioData(ScrRoomTestUtils.MELEE_OWNERS, ScrRoomTestUtils.MELEE_RACES,
+                                                            ScrRoomTestUtils.MELEE_FORCES);
     }
 
     @AfterEach
@@ -270,14 +269,13 @@ final class EngineGameRoomTest {
     private @NotNull HostedRoom host(@NotNull Path folder) throws IOException {
         Path hostFolder = Files.createDirectories(folder.resolve(HOST_NAME));
         Path mapFile = Files.write(hostFolder.resolve(MAP_NAME), this.scenario);
-        ScrLobbyMaps maps = new ScrLobbyMaps(new MapFolders(List.of(hostFolder), hostFolder),
-                                             FolderLobbyMaps.DEFAULT_MAXIMUM_MAP_LENGTH);
+        ScrLobbyMaps maps = new ScrLobbyMaps(new MapFolders(List.of(hostFolder), hostFolder), FolderLobbyMaps.DEFAULT_MAXIMUM_MAP_LENGTH);
         MapReference map = ScrLobbyMaps.createReference(mapFile);
         ScrRoomTable table = ScrRoomTable.create(ScrRoomTestUtils.parseScenario(this.scenario), RoomGameOptions.MELEE, false);
         ScrRoomRules rules = new ScrRoomRules(table, "");
         RoomState room = ScrRoomTestUtils.createRoom(map, table);
-        LobbyHost<InetSocketAddress> lobby = new LobbyHost<>(this.open(), () -> this.millis, IDENTITY, ScrLobbyOptions.createSetupCodec(), maps, rules,
-                                                             room, HOST_NAME, "");
+        LobbyHost<InetSocketAddress> lobby = new LobbyHost<>(this.open(), () -> this.millis, IDENTITY, ScrLobbyOptions.createSetupCodec(),
+                                                             maps, rules, room, HOST_NAME, "");
         EngineGameRoom hostRoom = EngineGameRoom.createHost(lobby, rules, () -> SEED);
 
         this.rooms.add(hostRoom);
@@ -287,8 +285,7 @@ final class EngineGameRoomTest {
 
     private @NotNull EngineGameRoom join(@NotNull Path folder, @NotNull HostedRoom hosted, @NotNull String name) throws IOException {
         Path guestFolder = Files.createDirectories(folder.resolve(name));
-        ScrLobbyMaps maps = new ScrLobbyMaps(new MapFolders(List.of(guestFolder), guestFolder),
-                                             FolderLobbyMaps.DEFAULT_MAXIMUM_MAP_LENGTH);
+        ScrLobbyMaps maps = new ScrLobbyMaps(new MapFolders(List.of(guestFolder), guestFolder), FolderLobbyMaps.DEFAULT_MAXIMUM_MAP_LENGTH);
         GameSetupCodec codec = ScrLobbyOptions.createSetupCodec();
         LobbyGuest<InetSocketAddress> lobby = new LobbyGuest<>(this.open(), RoomJoin.direct(hosted.lobby.getNetwork().getLocalAddress(), ""),
                                                                () -> this.millis, IDENTITY, codec, maps, name);

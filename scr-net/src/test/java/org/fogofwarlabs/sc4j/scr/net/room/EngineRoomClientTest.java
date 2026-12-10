@@ -34,12 +34,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 
 /**
- * Verifies the SC:R room client on the engine lobby over Beacon.Link: with an extension that gives session rules for the network,
- * {@link ScrRoomClients#open} opens an {@link EngineRoomClient}; a guest lists the hosted room by its name and map title, each cut to fit the
- * listing, joins it and receives its map; the host's start reaches both network games as the resolved start with the native player ids; the
- * ready room ends once both pressed Start, and releases a player whose connection is lost. A guest booted from the room leaves the room's
- * network game and keeps the room with its booted notice until it leaves. The games wait as the native waiting dialog and the rooms take maps
- * of the engine's longest length unless the extension gives other ones for the network.
+ * Verifies that {@link EngineRoomClient} lists, joins, starts and runs the ready room of SC:R rooms on the engine lobby over Beacon.Link,
+ * handles booted and lost players, and takes the waiting times and map length of the room extension.
  */
 final class EngineRoomClientTest {
     private static final @NotNull String HOST_NAME = "host";

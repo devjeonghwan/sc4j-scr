@@ -407,6 +407,8 @@ public final class LanClient implements ScrRoomClient {
     }
 
     /**
+     * Adds {@link #DYNAMIC_TURN_RATE_FLAG} to the game flags of a hosted game when the chosen turn rate is {@link #DYNAMIC_TURN_RATE}.
+     *
      * @param flags the game flags of a hosted game
      * @return the flags with {@link #DYNAMIC_TURN_RATE_FLAG} when the chosen turn rate is {@link #DYNAMIC_TURN_RATE}
      */
@@ -1037,7 +1039,7 @@ public final class LanClient implements ScrRoomClient {
         synchronized (this) {
             this.transport = null;
             this.closeSession();
-            this.state = State.BROWSING;
+            this.state     = State.BROWSING;
         }
 
         LOGGER.info("LAN GAME END: the network state of the left game closed");
@@ -1091,8 +1093,7 @@ public final class LanClient implements ScrRoomClient {
 
     /**
      * Drops the lobby's player at an address whose connection the network saw end ({@link ProviderSession#dropPlayer}), unless the player
-     * left already: the lobby frees the player's slot at its next step instead of after its timeout. The game's turn transport handles a
-     * missing player on its own.
+     * left already: the lobby frees the player's slot at its next step. The game's turn transport handles a missing player on its own.
      *
      * @param current the session
      * @param address the player's address in the game

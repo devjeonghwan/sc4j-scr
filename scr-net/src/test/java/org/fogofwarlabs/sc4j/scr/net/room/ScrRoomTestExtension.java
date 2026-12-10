@@ -12,11 +12,11 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Extends the network play of the scr-net tests: the games of a test network of engine sessions ({@link ScrRoomTestProvider}) and of a
- * Beacon.Link network of the engine room tests' mods ({@value #ENGINE_MOD_ID}, {@value #TIMED_MOD_ID}) run on turn-based engine sessions;
- * every other network keeps the native lobby and session. The games of a test network of engine sessions and of a Beacon.Link network of
- * {@value #TIMED_MOD_ID} wait by {@link #WAITING_TIMES} and take maps of up to {@link #MAXIMUM_MAP_LENGTH} bytes; every other network keeps
- * the native waiting dialog's times and the engine's longest map.
+ * Extends the network play of the scr-net tests: test networks of engine sessions ({@link ScrRoomTestProvider}) and Beacon.Link networks of
+ * the mods {@value #ENGINE_MOD_ID} and {@value #TIMED_MOD_ID} run turn-based engine sessions, and test networks of engine sessions and
+ * Beacon.Link networks of {@value #TIMED_MOD_ID} take {@link #WAITING_TIMES} and {@link #MAXIMUM_MAP_LENGTH}.
+ * <p>
+ * Every other network keeps the native lobby, session, waiting times and the engine's longest map.
  */
 public final class ScrRoomTestExtension implements ScrNetworkExtension {
     /**
@@ -64,8 +64,7 @@ public final class ScrRoomTestExtension implements ScrNetworkExtension {
      * Creates the rules of the engine session the games of a network run on.
      *
      * @param provider the network the client lists, hosts and joins its games on
-     * @return turn-based rules for a test network of engine sessions and a Beacon.Link network of {@value #ENGINE_MOD_ID} or
-     *         {@value #TIMED_MOD_ID}, else {@code null}: the network keeps the native lobby and session
+     * @return turn-based rules for a test network of engine sessions or a Beacon.Link network of {@value #ENGINE_MOD_ID} or {@value #TIMED_MOD_ID}, {@code null} otherwise
      */
     @Override
     public @Nullable SessionRules createSessionRules(@NotNull NetworkProvider provider) {
@@ -80,8 +79,7 @@ public final class ScrRoomTestExtension implements ScrNetworkExtension {
      * Creates the waiting times of the engine games of a network.
      *
      * @param provider the network the client lists, hosts and joins its games on
-     * @return {@link #WAITING_TIMES} for a test network of engine sessions and a Beacon.Link network of {@value #TIMED_MOD_ID}, else
-     *         {@code null}: the games keep the native waiting dialog's times
+     * @return {@link #WAITING_TIMES} for a test network of engine sessions or a Beacon.Link network of {@value #TIMED_MOD_ID}, {@code null} otherwise
      */
     @Override
     public @Nullable WaitingTimes createWaitingTimes(@NotNull NetworkProvider provider) {
@@ -92,8 +90,7 @@ public final class ScrRoomTestExtension implements ScrNetworkExtension {
      * Returns the longest map a joiner of an engine room of a network receives.
      *
      * @param provider the network the client lists, hosts and joins its games on
-     * @return {@link #MAXIMUM_MAP_LENGTH} for a test network of engine sessions and a Beacon.Link network of {@value #TIMED_MOD_ID}, else
-     *         {@link FolderLobbyMaps#DEFAULT_MAXIMUM_MAP_LENGTH}
+     * @return {@link #MAXIMUM_MAP_LENGTH} for a test network of engine sessions or a Beacon.Link network of {@value #TIMED_MOD_ID}, {@link FolderLobbyMaps#DEFAULT_MAXIMUM_MAP_LENGTH} otherwise
      */
     @Override
     public long getMaximumMapLength(@NotNull NetworkProvider provider) {

@@ -81,7 +81,8 @@ final class ScrRoomClientsTest {
         long unanswered = ScrNetworkExtensionUtils.getMaximumMapLength(new ScrRoomTestProvider(false));
 
         Assertions.assertEquals(ScrRoomTestExtension.MAXIMUM_MAP_LENGTH, answered);
-        Assertions.assertEquals(FolderLobbyMaps.DEFAULT_MAXIMUM_MAP_LENGTH, unanswered, "a network the extension does not answer keeps the engine's length");
+        Assertions.assertEquals(FolderLobbyMaps.DEFAULT_MAXIMUM_MAP_LENGTH, unanswered,
+                                "a network the extension does not answer keeps the engine's length");
     }
 
     @Test

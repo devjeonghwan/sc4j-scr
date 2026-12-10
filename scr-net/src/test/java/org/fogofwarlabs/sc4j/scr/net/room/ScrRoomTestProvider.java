@@ -38,7 +38,7 @@ final class ScrRoomTestProvider implements NetworkProvider {
     /**
      * Lists the games found on the network, except the one this client hosts.
      *
-     * @return none
+     * @return an empty list
      */
     @Override
     public @NotNull List<ListedGame> getGames() {
@@ -96,6 +96,7 @@ final class ScrRoomTestProvider implements NetworkProvider {
     public void setGame(@NotNull LanRecord record, int port) {
     }
 
+
     /**
      * Withdraws the hosted game of the given name: none here.
      *
@@ -110,7 +111,7 @@ final class ScrRoomTestProvider implements NetworkProvider {
      *
      * @param port the local UDP port on the local network
      * @return never
-     * @throws IOException always: the network opens no socket
+     * @throws IOException if called, as the network opens no socket
      */
     @Override
     public @NotNull GameProxySocket openGameSocket(int port) throws IOException {
@@ -132,6 +133,7 @@ final class ScrRoomTestProvider implements NetworkProvider {
     @Override
     public void update() {
     }
+
 
     /**
      * Closes the network: it withdraws what it published and closes its sockets; none here.

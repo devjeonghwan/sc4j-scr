@@ -19,10 +19,8 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 
 /**
- * Verifies that {@link ScrRoomRules} keep a room equal to the native lobby table that the same placements and requests give: the joined
- * members' slots, the force change of Use Map Settings, the move to another team and to the observers, the race, color and slot state changes
- * of a force with a computer, the host's swap, a computer in a human slot of a Use Map Settings map, and a departed member's slot; the
- * requests the native lobby refuses; the start check, the setup and the description of a room, and the listed map name.
+ * Verifies that {@link ScrRoomRules} keep a room equal to the native lobby table under the same placements and requests, refuse the requests
+ * the native lobby refuses, and check, set up, describe and list a room.
  */
 final class ScrRoomRulesTest {
     private static final int HOST = 0;

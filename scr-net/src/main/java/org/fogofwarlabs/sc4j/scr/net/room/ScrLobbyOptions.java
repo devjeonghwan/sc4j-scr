@@ -11,10 +11,9 @@ import java.util.HexFormat;
 import java.util.List;
 
 /**
- * Holds the setup inputs of an SC:R game room that are not slots, as the engine room carries them in its game options
- * ({@link GameOptions}): the game options of the game type ({@link RoomGameOptions}: type, subtype, victory, resources, starting units and the
- * other template options), the game speed, the game name, which selects the speed override and is the same on every machine, and the game
- * flags (the original unit limits). The races are the factions of the room's slots ({@link ScrRoomTable}).
+ * Holds the setup inputs of an SC:R game room that are not slots, carried in the engine room's game options ({@link GameOptions}): the game
+ * options of the game type ({@link RoomGameOptions}), the game speed, the game name and the game flags. The game name selects the speed
+ * override and is the same on every machine. The races are the factions of the room's slots ({@link ScrRoomTable}).
  */
 public final class ScrLobbyOptions {
     /**

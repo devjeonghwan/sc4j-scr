@@ -17,22 +17,20 @@ import org.jetbrains.annotations.NotNull;
 public final class ScrRoomClients {
     private static final @NotNull Logger LOGGER = Logger.of(ScrRoomClients.class);
 
-    private ScrRoomClients() {
-    }
-
-
     /**
      * Creates a {@link ScrRoomClient} instance for a player on a network, which publishes the player's presence; the client owns the
      * network and closes it.
+     * <p>
+     * The client is an {@link EngineRoomClient} when an extension gives session rules for the network
+     * ({@link ScrNetworkExtensionUtils#createSessionRules}) and the network is a Beacon.Link network of a known session identity. It uses the
+     * waiting times an extension gives ({@link ScrNetworkExtensionUtils#createWaitingTimes}), else {@link ScrNetworkGameFactory#WAITING_TIMES},
+     * and the longest map an extension allows ({@link ScrNetworkExtensionUtils#getMaximumMapLength}). Otherwise the client is a
+     * {@link LanClient}.
      *
      * @param playerName the player's name
      * @param network    the network
      * @param mapFolders the map folders a joiner searches for the game's map and downloads a missing map into
-     * @return the created {@link ScrRoomClient} instance: an {@link EngineRoomClient} when an extension gives session rules for the network
-     *         ({@link ScrNetworkExtensionUtils#createSessionRules}) and the network is a Beacon.Link network of a known session identity, with the
-     *         waiting times an extension gives ({@link ScrNetworkExtensionUtils#createWaitingTimes}) or else the native ones
-     *         ({@link ScrNetworkGameFactory#WAITING_TIMES}) and the longest map an extension allows
-     *         ({@link ScrNetworkExtensionUtils#getMaximumMapLength}), else a {@link LanClient}
+     * @return the created {@link ScrRoomClient} instance
      */
     public static @NotNull ScrRoomClient open(@NotNull String playerName, @NotNull NetworkProvider network, @NotNull MapFolders mapFolders) {
         SessionRules rules = ScrNetworkExtensionUtils.createSessionRules(network);
@@ -56,5 +54,9 @@ public final class ScrRoomClients {
         LOGGER.warning("ENGINE ROOM: the network {0} plays no engine rooms; its games use the native lobby.", network);
 
         return LanClient.open(playerName, network, mapFolders);
+    }
+
+
+    private ScrRoomClients() {
     }
 }

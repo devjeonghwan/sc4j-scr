@@ -57,10 +57,7 @@ public final class BattleNetServiceHeader {
      * @return the created {@link BattleNetServiceHeader} instance
      * @throws IllegalArgumentException if any value is outside the unsigned 32-bit range
      */
-    public static @NotNull BattleNetServiceHeader createRequest(long serviceId, long methodId,
-                                                                long token,
-                                                                long payloadSize,
-                                                                long serviceHash) {
+    public static @NotNull BattleNetServiceHeader createRequest(long serviceId, long methodId, long token, long payloadSize, long serviceHash) {
         long[] values = new long[FIELD_SLOTS];
 
         values[SERVICE_ID_FIELD]   = serviceId;
@@ -149,7 +146,6 @@ public final class BattleNetServiceHeader {
 
                     if (fieldNumber == SERVICE_HASH_FIELD && wireType == ProtobufUtils.WIRE_TYPE_FIXED_32) {
                         values[SERVICE_HASH_FIELD] = value;
-
                         presentFields |= 1 << SERVICE_HASH_FIELD;
                     }
                 }

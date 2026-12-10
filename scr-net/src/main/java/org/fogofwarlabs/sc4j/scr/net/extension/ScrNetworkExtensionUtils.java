@@ -18,10 +18,14 @@ import java.util.ServiceLoader;
  * class loader of {@link ScrNetworkExtension}, so a mod jar in its own class loader finds its own implementations.
  */
 public final class ScrNetworkExtensionUtils {
-    private static final @NotNull List<@NotNull ScrNetworkExtension> EXTENSIONS = ServiceLoader.load(ScrNetworkExtension.class, ScrNetworkExtension.class.getClassLoader())
-                                                                                               .stream()
-                                                                                               .map(ServiceLoader.Provider::get)
-                                                                                               .toList();
+    private static final @NotNull List<@NotNull ScrNetworkExtension> EXTENSIONS;
+
+    static {
+        EXTENSIONS = ServiceLoader.load(ScrNetworkExtension.class, ScrNetworkExtension.class.getClassLoader())
+                                  .stream()
+                                  .map(ServiceLoader.Provider::get)
+                                  .toList();
+    }
 
     /**
      * Creates the rules of the engine session the games of a network run on: the first rules an extension creates
@@ -106,6 +110,7 @@ public final class ScrNetworkExtensionUtils {
     public static boolean allowsComputersInHumanSlots() {
         return EXTENSIONS.stream().anyMatch(ScrNetworkExtension::allowsComputersInHumanSlots);
     }
+
 
     private ScrNetworkExtensionUtils() {
     }

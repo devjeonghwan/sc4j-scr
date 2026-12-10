@@ -32,7 +32,7 @@ public final class LanGameChat implements ScrGameChat {
      * Sends a packet to every other player of the provider session.
      *
      * @param packet the packet
-     * @return {@code true} if the packet was sent, {@code false} without a provider session
+     * @return {@code true} if the packet was sent, {@code false} otherwise
      */
     @Override
     public boolean sendToAll(byte @NotNull [] packet) {
@@ -54,7 +54,7 @@ public final class LanGameChat implements ScrGameChat {
      *
      * @param packet    the packet
      * @param playerIds the recipients' native network ids
-     * @return {@code true} if the packet was sent, {@code false} without a provider session
+     * @return {@code true} if the packet was sent, {@code false} otherwise
      */
     @Override
     public boolean send(byte @NotNull [] packet, int @NotNull [] playerIds) {

@@ -16,7 +16,7 @@ import java.util.List;
 /**
  * Carries the turns of a LAN lobby's turn steps out of the game through its {@link ProviderSession}, as the lockstep transport of the lobby's
  * turn exchanges ({@link TurnExchange}): a receive takes the turns of the eight player slots and the four observer slots once every present
- * player's turn arrived, in slot order, each peer the slot's network id ({@link LanLobby#getSlotId}). The turn batch of the last
+ * player's turn arrived, in slot order, each peer the slot's network id ({@link LobbyTable#getSlotId}). The turn batch of the last
  * receive keeps the slots' turn statuses ({@link #getLastBatch()}), which the lobby timeout and the ready room read.
  */
 final class LobbyTurnTransport implements LockstepTransport {

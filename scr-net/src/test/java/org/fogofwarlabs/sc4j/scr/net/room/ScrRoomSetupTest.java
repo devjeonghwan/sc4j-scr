@@ -145,7 +145,7 @@ final class ScrRoomSetupTest {
     }
 
     /**
-     * Closes the open player slots, so that the next member takes an observer slot.
+     * Closes the open player slots of the room at its host.
      */
     private static void closeOpenPlayerSlots(@NotNull ScrRulesRoom room) {
         for (int index = 0; index < PlayerTable.PLAYABLE_PLAYER_SLOTS; index++) {

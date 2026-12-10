@@ -12,9 +12,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The game messages of an engine network game: the network game's messages ({@link PeerMessages}) on the channel
- * {@value #CHANNEL}, each participant addressed by its native network id ({@link NativePeerIds}). The game thread that polls the network game
- * calls it.
+ * The game messages of an engine network game: the network game's messages ({@link PeerMessages}) on the channel {@value #CHANNEL}, each
+ * participant addressed by its native network id ({@link NativePeerIds}).
+ * <p>
+ * The game thread that polls the network game calls it.
  *
  * @param <A> the type of the network's addresses
  */

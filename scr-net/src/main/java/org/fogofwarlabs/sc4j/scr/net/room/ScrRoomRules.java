@@ -41,6 +41,7 @@ import java.util.Set;
  * {@link RoomChange.SwapSlots} the swap ({@link LobbyTable#swapSlots}).</li>
  * <li>{@link RoomChange.SetReady} follows the engine's default check; every other change is refused.</li>
  * </ul>
+ * <p>
  * A change the lobby table applies to more slots than the resolved change names (a team game's whole force, a computer's Random race, a
  * changed slot's default color) leaves follow-up changes that bring the room to the table: the host takes each by {@link #pollFollowUp()} and
  * requests it, and the rules apply it as it is. Later changes are checked against the room with the pending follow-ups applied. The host
@@ -206,7 +207,7 @@ public final class ScrRoomRules implements RoomRules {
 
     /**
      * Names the room's map in its description: the map title, else the name of the map reference, cut to fit a room listing
-     * ({@link #limitListedName}), so a long title never makes the listing refuse the room.
+     * ({@link #limitListedName}).
      *
      * @param room the room
      * @return the listed map name

@@ -30,12 +30,13 @@ import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 /**
- * Checks the desync dump of a LAN game: each client writes one at the first Sync mismatch, the state lines of the two dumps differ
+ * Verifies the desync dump of a LAN game: each client writes one at the first Sync mismatch, the state lines of the two dumps differ
  * exactly in the changed value, and a matching game writes none.
  */
 @RequiresInstallation
 final class LanDesyncDumpTest {
     private static final int SEED = 0x6ABCBEE2;
+
     private static final int PLAYERS = 2;
     private static final int HOST_PLAYER = 0;
     private static final int JOINER_PLAYER = 1;

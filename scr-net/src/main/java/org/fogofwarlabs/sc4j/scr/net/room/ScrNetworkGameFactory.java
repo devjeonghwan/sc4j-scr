@@ -29,17 +29,17 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Creates the SC:R parts of a {@link NetworkGame} of an SC:R game room on the engine lobby. The game is the started runtime's
- * ({@link ReplayRuntime}): the network game takes it once the runtime is attached ({@link #attachGame}), so that the transport, the messages
- * and the start stages run while the runtime loads. The session runs the runtime's simulation with the attached session loop
- * ({@link ScrSessionLoop}) as its inputs wrapper, departure listener and recorder, and with the attached desync listener.
+ * ({@link ReplayRuntime}): the network game takes it once the runtime is attached ({@link #attachGame}); the transport, the messages and the
+ * start stages run while the runtime loads. The session runs the runtime's simulation with the attached session loop ({@link ScrSessionLoop})
+ * as its inputs wrapper, departure listener and recorder, and with the attached desync listener.
  * <p>
  * The transport waits by the given waiting times; the native waiting dialog's ({@link #WAITING_TIMES}) make a participant overdue after
  * {@value #OVERDUE_MILLIS} ms, let a person drop it {@value #DROP_COUNTDOWN_MILLIS} ms later and never drop it by itself, in every
  * connection state. The delay policy is the engine's {@link AdaptiveDelayPolicy} with a local minimum delay ({@link #setMinimumDelay}). The
  * transport, the session and the wait policy keep the engine defaults.
  * <p>
- * The owner of the network game attaches the runtime; the network game asks for the game on its own thread, so the attached parts are kept
- * under this factory's monitor.
+ * The owner of the network game attaches the runtime; the network game asks for the game on its own thread. The attached parts are kept under
+ * this factory's monitor.
  *
  * @param <A> the type of the network's addresses
  */
@@ -69,11 +69,23 @@ public final class ScrNetworkGameFactory<A> implements NetworkGameFactory<A> {
             this.policy = policy;
         }
 
+        /**
+         * Chooses the delay and the mode for the local inputs from the first tick on, before anything is measured.
+         *
+         * @param rules the session's rules
+         * @return the choice
+         */
         @Override
         public @NotNull DelayChoice chooseInitial(@NotNull SessionRules rules) {
             return this.raise(this.policy.chooseInitial(rules));
         }
 
+        /**
+         * Chooses the delay and the mode for the local inputs from the context's tick on.
+         *
+         * @param context what the session measured, with the current choice
+         * @return the choice, the current one to keep it
+         */
         @Override
         public @NotNull DelayChoice choose(@NotNull DelayContext context) {
             return this.raise(this.policy.choose(context));
@@ -90,11 +102,22 @@ public final class ScrNetworkGameFactory<A> implements NetworkGameFactory<A> {
      * Holds the source of the attached runtime's game and command types.
      */
     private final class AttachedGames implements GameSource {
+        /**
+         * Creates a game of a setup in its start state, ready for its first tick.
+         *
+         * @param setup the setup, whose map is one of the source's
+         * @return the attached runtime's game
+         * @throws IllegalStateException if no runtime is attached
+         */
         @Override
         public @NotNull Game createGame(@NotNull GameSetup setup) {
             return ScrNetworkGameFactory.this.requireRuntime().getSimulation().getGame();
         }
 
+        /**
+         * @return the command types of the games by id
+         * @throws IllegalStateException if no runtime is attached or the attached runtime has not started
+         */
         @Override
         public @NotNull CommandRegistry<? extends CommandType<?>> getCommands() {
             CommandRegistry<? extends CommandType<?>> commands = ScrNetworkGameFactory.this.requireRuntime().getCommandTypes();

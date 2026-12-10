@@ -110,6 +110,21 @@ final class ScrRulesRoom {
         return peer;
     }
 
+    int getSlotIndex(int number) {
+        RoomMember member = this.room.findMember(this.getPeer(number));
+        RoomSlot slot = member == null ? null : this.room.findSlot(member);
+
+        return slot == null ? -1 : slot.getIndex();
+    }
+
+    @NotNull RoomSlot getSlot(int index) {
+        RoomSlot slot = this.room.findSlot(index);
+
+        Assertions.assertNotNull(slot);
+
+        return slot;
+    }
+
 
     /**
      * Joins a member of a participant number to the room and places it, and the native table places the player of the same id.
@@ -186,21 +201,6 @@ final class ScrRulesRoom {
 
             this.room = followUp.apply(this.room, host);
         }
-    }
-
-    int getSlotIndex(int number) {
-        RoomMember member = this.room.findMember(this.getPeer(number));
-        RoomSlot slot = member == null ? null : this.room.findSlot(member);
-
-        return slot == null ? -1 : slot.getIndex();
-    }
-
-    @NotNull RoomSlot getSlot(int index) {
-        RoomSlot slot = this.room.findSlot(index);
-
-        Assertions.assertNotNull(slot);
-
-        return slot;
     }
 
     /**

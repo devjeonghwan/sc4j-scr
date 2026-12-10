@@ -42,10 +42,10 @@ import java.util.function.IntSupplier;
  * host's slot state changes and swaps into {@link RoomChange#slotState} and {@link RoomChange#swapSlots}.
  * <p>
  * The room's owner polls the lobby ({@link GameLobby#poll()}); the room's update ({@link #update()}) takes what the poll brought. The host's
- * update places each joined member by the native placement and kicks a member that finds no slot, returns a departed member's
- * slot to the state the map gives it, and requests the follow-ups of the rules. A guest reads the room's lobby table from the map once it has
- * it. Member changes become join and leave notices, and new chat lines the room's chat; a kick, a refused join, a lost host and an
- * unreachable peer become the lobby error, the host's leave and the timeout.
+ * update places each joined member by the native placement and kicks a member that finds no slot, returns a departed member's slot to the
+ * state the map gives it, and requests the follow-ups of the rules. A guest reads the room's lobby table from the map once it has it. Member
+ * changes become join and leave notices, and new chat lines the room's chat; a kick, a refused join, a lost host and an unreachable peer
+ * become the lobby error, the host's leave and the timeout.
  */
 public final class EngineGameRoom implements ScrGameRoom {
     private static final @NotNull Logger LOGGER = Logger.of(EngineGameRoom.class);
@@ -625,8 +625,8 @@ public final class EngineGameRoom implements ScrGameRoom {
     }
 
     /**
-     * Releases the slots of the members that departed since the previous room, then places the ones that joined, as the native lobby frees a
-     * departed player's slot before it places a later joiner, and requests the rules' follow-ups.
+     * Releases the slots of the members that departed since the previous room, then places the ones that joined, and requests the rules'
+     * follow-ups.
      */
     private void arrangeRoom(@NotNull LobbyHost<?> lobbyHost, @NotNull ScrRoomRules roomRules, @Nullable RoomState previous) throws IOException {
         LockstepPeer localPeer = lobbyHost.getLocalMember().getPeer();
