@@ -16,10 +16,8 @@ import java.io.IOException;
 import java.nio.file.Path;
 
 /**
- * Checks that a session game in rollback mode decides a pause from the pause state of the tick it runs again, under a pause rule with its own
- * state: the leading peer runs its own pause ahead of the other peer, whose pause of an earlier tick then makes it run the ticks again; it ends
- * with the pause counts, the pausing player and the frames of the other peer. A pause rule without a snapshot form keeps the game from rollback: a
- * session that allows only rollback refuses it.
+ * Checks that a rollback session game decides a pause from the restored pause state of a tick it runs again, and that a pause rule without a
+ * snapshot form keeps a game from rollback.
  */
 @RequiresInstallation
 final class PauseRerunTest {
@@ -35,16 +33,17 @@ final class PauseRerunTest {
     private static final int PAUSING_PEER = 0;
 
     private static final int PAUSE_TICK = 40;
-    /**
-     * The game loops the leading peer runs alone before and after its pause request, together within the rollback depth of its session.
-     */
-    private static final int AHEAD_LOOPS = 2;
-    private static final int PAUSING_LOOPS = 5;
     private static final int PAUSED_TICK = 100;
     private static final int RESUMED_TICK = 160;
     private static final int PAUSED_AGAIN_TICK = 220;
     private static final int RESUMED_AGAIN_TICK = 280;
     private static final int LAST_TICK = 340;
+
+    /**
+     * The game loops the leading peer runs alone before and after its pause request, together within the rollback depth of its session.
+     */
+    private static final int AHEAD_LOOPS = 2;
+    private static final int PAUSING_LOOPS = 5;
 
     /**
      * The player slots of a game.
@@ -117,6 +116,30 @@ final class PauseRerunTest {
             }
         }
     }
+
+    private static @NotNull SessionMapGameScenario start(@NotNull GameData gameData) throws IOException {
+        Path mapPath = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, MAP_NAME);
+
+        return SessionMapGameScenario.startMelee(gameData, mapPath, PLAYER_IDS, SEED, GAME_NAME, InputMode.ROLLBACK);
+    }
+
+    /**
+     * Checks that every peer is paused or running as expected, the paused peers at the frame of the first peer.
+     *
+     * @param scenario the scenario
+     * @param paused   whether the peers are paused
+     * @param message  what made them so
+     */
+    private static void assertPaused(@NotNull SessionMapGameScenario scenario, boolean paused, @NotNull String message) {
+        for (int peer = 0; peer < scenario.getPeerCount(); peer++) {
+            Assertions.assertEquals(paused, scenario.getLiveGame(peer).isPaused(), "peer " + peer + ": " + message);
+
+            if (paused) {
+                Assertions.assertEquals(scenario.getGame(0).getCurrentFrame(), scenario.getGame(peer).getCurrentFrame(), "peer " + peer + ": " + message);
+            }
+        }
+    }
+
 
     @Test
     void rerun_decides_a_pause_from_the_restored_pause_state() throws Throwable {
@@ -197,28 +220,5 @@ final class PauseRerunTest {
                 Assertions.assertTrue(refusal.getMessage().contains("cannot snapshot"), refusal.getMessage());
             }
         });
-    }
-
-    private static @NotNull SessionMapGameScenario start(@NotNull GameData gameData) throws IOException {
-        Path mapPath = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, MAP_NAME);
-
-        return SessionMapGameScenario.startMelee(gameData, mapPath, PLAYER_IDS, SEED, GAME_NAME, InputMode.ROLLBACK);
-    }
-
-    /**
-     * Checks that every peer is paused or running as expected, the paused peers at the frame of the first peer.
-     *
-     * @param scenario the scenario
-     * @param paused   whether the peers are paused
-     * @param message  what made them so
-     */
-    private static void assertPaused(@NotNull SessionMapGameScenario scenario, boolean paused, @NotNull String message) {
-        for (int peer = 0; peer < scenario.getPeerCount(); peer++) {
-            Assertions.assertEquals(paused, scenario.getLiveGame(peer).isPaused(), "peer " + peer + ": " + message);
-
-            if (paused) {
-                Assertions.assertEquals(scenario.getGame(0).getCurrentFrame(), scenario.getGame(peer).getCurrentFrame(), "peer " + peer + ": " + message);
-            }
-        }
     }
 }

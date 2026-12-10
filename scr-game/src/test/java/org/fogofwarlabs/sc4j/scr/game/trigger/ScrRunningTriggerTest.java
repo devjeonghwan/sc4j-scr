@@ -21,9 +21,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Checks that the execution of a CHK trigger record is the engine running trigger of its record over the native execution state, with an engine
- * trigger whose records are the record's conditions and actions as the trigger walk reads them, and whose snapshot keeps whole record bytes only
- * and gives back its state hash and the mask markers of its actions.
+ * Checks the engine running trigger of a CHK trigger record: its engine trigger records, execution state, waits and snapshot.
  */
 final class ScrRunningTriggerTest {
     private static final int OWNER = 0;
@@ -136,7 +134,7 @@ final class ScrRunningTriggerTest {
     }
 
     /**
-     * Encodes a record of one owner that never holds: Set Resources of the current player at an action, nothing else.
+     * Encodes a record of one owner with a Never condition and a Set Resources action for the current player.
      *
      * @param records            the record bytes
      * @param index              the index of the record

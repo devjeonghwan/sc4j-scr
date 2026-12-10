@@ -26,9 +26,11 @@ import java.util.List;
 
 /**
  * Runs ticks of a started runtime again after a restore, as a rollback does: captures the game between two ticks, runs ticks without confirming
- * them, so that a restore still reaches them, restores the capture and runs the ticks again. A recording sink takes the presentation effects of
- * the runtime ({@link ReplayRuntime#setPresentationSink}), whose play step runs after every tick. A live game exchanges a turn before every tick
- * that runs for the first time; a tick that runs again reads the commands its first run received.
+ * them, restores the capture and runs the ticks again.
+ * <p>
+ * A recording sink takes the presentation effects of the runtime ({@link ReplayRuntime#setPresentationSink}), whose play step runs after every
+ * tick. A live game exchanges a turn before every tick that runs for the first time; a tick that runs again reads the commands its first run
+ * received.
  */
 public final class RerunScenario {
     /**
@@ -292,6 +294,19 @@ public final class RerunScenario {
         }
     }
 
+    /**
+     * Gives the message lines of a game the layout that keeps every text on one line and a host clock of the frames at the Fastest speed.
+     *
+     * @param game the game
+     */
+    public static void prepareMessageLines(@NotNull Game game) {
+        MessageLines lines = game.getInterfaceLink().getMessageLines();
+
+        lines.setLayout(text -> new int[]{text.length});
+        lines.setHostClock(() -> game.getCurrentFrame() * GameSpeed.FASTEST_DURATION);
+    }
+
+
     private final @NotNull ReplayRuntime runtime;
     private final @Nullable LiveGame liveGame;
     private final int elapsedHostTicks;
@@ -303,8 +318,7 @@ public final class RerunScenario {
      * Creates a {@link RerunScenario} instance for a started runtime and sets its recording sink as the runtime's presentation sink.
      *
      * @param runtime          the started runtime
-     * @param liveGame         the live game of the runtime, which exchanges a turn before every tick that runs for the first time, or
-     *                         {@code null} for a replay
+     * @param liveGame         the live game of the runtime, which exchanges a turn before each first run of a tick, or {@code null} for a replay
      * @param elapsedHostTicks the host ticks each tick reads
      */
     public RerunScenario(@NotNull ReplayRuntime runtime, @Nullable LiveGame liveGame, int elapsedHostTicks) {
@@ -316,19 +330,6 @@ public final class RerunScenario {
         this.capture = new StateSnapshotBuffer();
 
         runtime.setPresentationSink(this.sink);
-    }
-
-    /**
-     * Gives the message lines of a game the layout that keeps every text on one line and a host clock of the frames at the Fastest speed, so
-     * that the game writes its messages without a client.
-     *
-     * @param game the game
-     */
-    public static void prepareMessageLines(@NotNull Game game) {
-        MessageLines lines = game.getInterfaceLink().getMessageLines();
-
-        lines.setLayout(text -> new int[]{text.length});
-        lines.setHostClock(() -> game.getCurrentFrame() * GameSpeed.FASTEST_DURATION);
     }
 
     /**
@@ -352,6 +353,7 @@ public final class RerunScenario {
         return this.runtime.getSimulation().getTick();
     }
 
+
     /**
      * Captures the game between two ticks, for a later {@link #restore()}.
      */
@@ -360,7 +362,7 @@ public final class RerunScenario {
     }
 
     /**
-     * Restores the last capture, so that the ticks after it run again, then runs the play step.
+     * Restores the last capture, then runs the play step.
      *
      * @throws IOException if the capture does not fit the game
      */

@@ -25,17 +25,14 @@ import java.util.function.Predicate;
 import java.util.function.ToIntFunction;
 
 /**
- * Checks that a session game in rollback mode sends the commands queued into its outgoing turn once: a command queued inside a tick (through
- * the turn buffer as an EUD write does, as a Select of the local player, or as a mod command of a simulation plugin) goes out from the tick's
- * first run only, and a run again of the tick queues into a scratch turn that is not sent; a command queued between two ticks stays queued
- * through the ticks that run again and goes out with the next turn.
+ * Checks that a rollback session game sends each command queued into its outgoing turn once, whether queued inside a tick (a turn buffer
+ * write, a local Select or a plugin mod command) or between ticks.
  */
 @RequiresInstallation
 final class OutgoingTurnRerunTest {
     private static final @NotNull String MAP_NAME = "(4)Blood Bath.scm";
     /**
-     * A game name whose speed override takes 21 milliseconds a frame, so that the turn steps come about every second game loop and a queued
-     * command can stay queued through a game loop.
+     * A game name with a speed override of 21 milliseconds a frame, which runs a turn step about every second game loop.
      */
     private static final @NotNull String GAME_NAME = "rerun #X3";
     private static final int SEED = 0x7E7E5;
@@ -52,11 +49,13 @@ final class OutgoingTurnRerunTest {
      */
     private static final int FIRST_COMMANDING_TICK = 30;
     private static final int LAST_COMMANDING_TICK = 90;
+
     /**
      * The frames whose start queues a command of the leading peer inside the tick.
      */
     private static final int FIRST_QUEUING_FRAME = 40;
     private static final int LAST_QUEUING_FRAME = 80;
+
     private static final int AHEAD_TICKS = 100;
     private static final int LAST_TICK = 220;
 
@@ -68,6 +67,7 @@ final class OutgoingTurnRerunTest {
     private static final int TURN_BUFFER_X = 1300;
     private static final int CLIENT_X = 1400;
     private static final int RIGHT_CLICK_Y = 1000;
+
     private static final byte @NotNull [] MOD_DATA = {0x4D, 0x4F, 0x44};
 
     /**
@@ -125,6 +125,87 @@ final class OutgoingTurnRerunTest {
             return frame;
         }
     }
+
+    private static @NotNull SessionMapGameScenario start(@NotNull GameData gameData) throws IOException {
+        Path mapPath = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, MAP_NAME);
+
+        return SessionMapGameScenario.startMelee(gameData, mapPath, PLAYER_IDS, SEED, GAME_NAME, InputMode.ROLLBACK);
+    }
+
+    /**
+     * Queues a right click of the commanding peer while its tick count lies in the commanding range.
+     *
+     * @param scenario the scenario
+     * @param round    the round, which moves the click's target
+     */
+    private static void sendCommandingClick(@NotNull SessionMapGameScenario scenario, int round) {
+        int ticks = scenario.getSharedHashes(COMMANDING_PEER).size();
+
+        if (ticks >= FIRST_COMMANDING_TICK && ticks < LAST_COMMANDING_TICK) {
+            byte[] command = encodeRightClick(COMMANDING_X + round);
+
+            scenario.getLiveGame(COMMANDING_PEER).submit(ReplayCommandIds.RIGHT_CLICK_121, Arrays.copyOfRange(command, 1, command.length));
+        }
+    }
+
+    /**
+     * @param x the target's horizontal position
+     * @return a right click to a point without a target, type byte first
+     */
+    private static byte @NotNull [] encodeRightClick(int x) {
+        ByteBuffer command = ByteBuffer.allocate(1 + RIGHT_CLICK_SIZE).order(ByteOrder.LITTLE_ENDIAN);
+
+        command.put((byte) ReplayCommandIds.RIGHT_CLICK_121).putShort((short) x).putShort((short) RIGHT_CLICK_Y).putInt(0)
+               .putShort((short) ScrUnitIds.NONE).put((byte) 0);
+
+        return command.array();
+    }
+
+    private static int readRightClickX(@NotNull ReplayCommand command) {
+        return ByteBuffer.wrap(command.getPayload()).order(ByteOrder.LITTLE_ENDIAN).getShort() & 0xFFFF;
+    }
+
+    private static boolean isTurnBufferCommand(@NotNull ReplayCommand command) {
+        return command.getTypeId() == ReplayCommandIds.RIGHT_CLICK_121 && readRightClickX(command) == TURN_BUFFER_X;
+    }
+
+    /**
+     * @return {@code true} if the turn holds the right click to the target at the offset, {@code false} otherwise
+     */
+    private static boolean holdsRightClick(@NotNull OutgoingTurnBuffer turn, int offset, int x) {
+        byte[] command = encodeRightClick(x);
+
+        if (turn.getLength() < offset + command.length) {
+            return false;
+        }
+
+        for (int index = 0; index < command.length; index++) {
+            if (turn.readByte(offset + index) != (command[index] & 0xFF)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * @return a Select of the first unit of the local player, as the hatch of an egg selects its offspring
+     */
+    private static byte @NotNull [] encodeSelect(@NotNull LiveGame live, @NotNull Game game) {
+        UnitPool pool = game.getUnitSystem().getUnitPool();
+
+        Assertions.assertNotNull(pool);
+
+        for (int index = pool.getFirstCreatedIndex(true); index != 0; index = pool.getNextCreatedIndex(index)) {
+            if (pool.getUnit(index).getOwnerIndex() == live.getLocalPlayer()) {
+                return ByteBuffer.allocate(Byte.BYTES + Integer.BYTES).order(ByteOrder.LITTLE_ENDIAN).put((byte) 1).putInt(pool.getHandle(index))
+                                 .array();
+            }
+        }
+
+        return Assertions.fail("The local player has no unit.");
+    }
+
 
     @Test
     void rerun_sends_no_turn_buffer_command_twice() throws Throwable {
@@ -207,6 +288,7 @@ final class OutgoingTurnRerunTest {
         }
     }
 
+
     /**
      * Plays a game in which the leading peer queues a command inside the tick at the start of every frame of the queuing range while the
      * commanding peer's commands make it run ticks again, then checks that some queuing frames ran again and that every peer executed one
@@ -254,85 +336,5 @@ final class OutgoingTurnRerunTest {
                 scenario.assertSameEnd();
             }
         });
-    }
-
-    private static @NotNull SessionMapGameScenario start(@NotNull GameData gameData) throws IOException {
-        Path mapPath = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, MAP_NAME);
-
-        return SessionMapGameScenario.startMelee(gameData, mapPath, PLAYER_IDS, SEED, GAME_NAME, InputMode.ROLLBACK);
-    }
-
-    /**
-     * Queues a right click of the commanding peer while its tick count lies in the commanding range.
-     *
-     * @param scenario the scenario
-     * @param round    the round, which moves the click's target
-     */
-    private static void sendCommandingClick(@NotNull SessionMapGameScenario scenario, int round) {
-        int ticks = scenario.getSharedHashes(COMMANDING_PEER).size();
-
-        if (ticks >= FIRST_COMMANDING_TICK && ticks < LAST_COMMANDING_TICK) {
-            byte[] command = encodeRightClick(COMMANDING_X + round);
-
-            scenario.getLiveGame(COMMANDING_PEER).submit(ReplayCommandIds.RIGHT_CLICK_121, Arrays.copyOfRange(command, 1, command.length));
-        }
-    }
-
-    /**
-     * @param x the target's horizontal position
-     * @return a right click to a point without a target, type byte first
-     */
-    private static byte @NotNull [] encodeRightClick(int x) {
-        ByteBuffer command = ByteBuffer.allocate(1 + RIGHT_CLICK_SIZE).order(ByteOrder.LITTLE_ENDIAN);
-
-        command.put((byte) ReplayCommandIds.RIGHT_CLICK_121).putShort((short) x).putShort((short) RIGHT_CLICK_Y).putInt(0)
-               .putShort((short) ScrUnitIds.NONE).put((byte) 0);
-
-        return command.array();
-    }
-
-    private static int readRightClickX(@NotNull ReplayCommand command) {
-        return ByteBuffer.wrap(command.getPayload()).order(ByteOrder.LITTLE_ENDIAN).getShort() & 0xFFFF;
-    }
-
-    private static boolean isTurnBufferCommand(@NotNull ReplayCommand command) {
-        return command.getTypeId() == ReplayCommandIds.RIGHT_CLICK_121 && readRightClickX(command) == TURN_BUFFER_X;
-    }
-
-    /**
-     * @return {@code true} if the turn holds the right click to the target at the offset, {@code false} otherwise
-     */
-    private static boolean holdsRightClick(@NotNull OutgoingTurnBuffer turn, int offset, int x) {
-        byte[] command = encodeRightClick(x);
-
-        if (turn.getLength() < offset + command.length) {
-            return false;
-        }
-
-        for (int index = 0; index < command.length; index++) {
-            if (turn.readByte(offset + index) != (command[index] & 0xFF)) {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    /**
-     * @return a Select of the first unit of the local player, as the hatch of an egg selects its offspring
-     */
-    private static byte @NotNull [] encodeSelect(@NotNull LiveGame live, @NotNull Game game) {
-        UnitPool pool = game.getUnitSystem().getUnitPool();
-
-        Assertions.assertNotNull(pool);
-
-        for (int index = pool.getFirstCreatedIndex(true); index != 0; index = pool.getNextCreatedIndex(index)) {
-            if (pool.getUnit(index).getOwnerIndex() == live.getLocalPlayer()) {
-                return ByteBuffer.allocate(Byte.BYTES + Integer.BYTES).order(ByteOrder.LITTLE_ENDIAN).put((byte) 1).putInt(pool.getHandle(index))
-                                 .array();
-            }
-        }
-
-        return Assertions.fail("The local player has no unit.");
     }
 }

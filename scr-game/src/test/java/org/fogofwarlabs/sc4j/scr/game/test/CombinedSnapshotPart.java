@@ -10,8 +10,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Joins parts of a game into one snapshot part, which writes and reads the parts in their order: for example the entities of a pool before the
- * system whose snapshot side resolves references to them, as the capture and the restore of a game read the pools before the systems.
+ * Joins parts of a game into one snapshot part, which writes and reads the parts in their order, for example the entities of a pool before the
+ * system that resolves references to them.
  */
 public final class CombinedSnapshotPart implements SnapshotContributor {
     private final @NotNull List<SnapshotContributor> parts;

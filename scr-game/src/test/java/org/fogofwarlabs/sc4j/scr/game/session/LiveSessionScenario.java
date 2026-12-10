@@ -16,8 +16,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Plays the live sessions of the session tests: reads the installed melee map they play, and runs one-player sessions over a loopback network whose
- * sent turns come back as the local player's own.
+ * Reads the installed melee map of the session tests and runs one-player live sessions over a loopback network.
  */
 final class LiveSessionScenario {
     /**

@@ -7,17 +7,30 @@ import org.junit.jupiter.api.Test;
 import java.nio.charset.StandardCharsets;
 
 /**
- * Checks that the effect key of a text report is its content: a text written on other rotating lines keys alike, another text, sender or kind
- * keys apart, and a line that a memory write changed keys by its line.
+ * Checks that the effect key of a text report is its kind, sender and text, and also its line for a line memory write.
  */
 final class TextReportTest {
     private static final byte @NotNull [] TEXT = "player3 has left the game.".getBytes(StandardCharsets.US_ASCII);
     private static final byte @NotNull [] OTHER_TEXT = "player2 has left the game.".getBytes(StandardCharsets.US_ASCII);
+
     private static final int SENDER = 2;
     private static final int OTHER_SENDER = 3;
+
     private static final int FIRST_LINE = 4;
     private static final int OTHER_FIRST_LINE = 9;
     private static final int TEXT_START = 9;
+
+    private static @NotNull TextReport createReport(@NotNull TextReport.Kind kind, int sender, byte @NotNull [] text, int firstLine) {
+        return createReport(kind, sender, text, firstLine, 0, 1);
+    }
+
+    private static @NotNull TextReport createReport(@NotNull TextReport.Kind kind, int sender, byte @NotNull [] text,
+                                                    int firstLine, int textStart, int lineCount) {
+        return new TextReport(kind, MessageLines.TextSource.TRIGGER_TEXT, sender,
+                              text, 0, 0, textStart, firstLine, lineCount,
+                              new int[]{firstLine}, new byte[][]{text}, new int[]{0}, new int[]{0}, new int[]{0});
+    }
+
 
     @Test
     void create_key_should_leave_out_the_rotating_line_positions() {
@@ -36,16 +49,5 @@ final class TextReportTest {
 
         Assertions.assertEquals(key, createReport(TextReport.Kind.LINE_MEMORY, SENDER, TEXT, FIRST_LINE).createKey());
         Assertions.assertNotEquals(key, createReport(TextReport.Kind.LINE_MEMORY, SENDER, TEXT, OTHER_FIRST_LINE).createKey(), "another line");
-    }
-
-    private static @NotNull TextReport createReport(@NotNull TextReport.Kind kind, int sender, byte @NotNull [] text, int firstLine) {
-        return createReport(kind, sender, text, firstLine, 0, 1);
-    }
-
-    private static @NotNull TextReport createReport(@NotNull TextReport.Kind kind, int sender, byte @NotNull [] text, int firstLine, int textStart,
-                                                    int lineCount) {
-        return new TextReport(kind, MessageLines.TextSource.TRIGGER_TEXT, sender,
-                              text, 0, 0, textStart, firstLine, lineCount,
-                              new int[]{firstLine}, new byte[][]{text}, new int[]{0}, new int[]{0}, new int[]{0});
     }
 }

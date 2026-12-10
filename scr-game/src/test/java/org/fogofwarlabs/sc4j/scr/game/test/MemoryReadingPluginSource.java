@@ -16,9 +16,10 @@ import java.io.IOException;
 
 /**
  * A game extension of the tests, named by the service file of the tests, that creates a plugin only while a thread counts with it
- * ({@link #count}): the plugin observes every write of the EUD address space and reads the memory around each written DWORD. It counts the writes
- * it heard and writes its count with the game snapshot, unless the counting gives it no snapshot form, which keeps its game from snapshots.
- * Without counting it creates no plugin, so the other tests run without one.
+ * ({@link #count}).
+ * <p>
+ * The plugin observes every write of the EUD address space, reads the memory around each written DWORD, counts the writes it heard and writes its
+ * count with the game snapshot unless the counting gives it no snapshot form.
  */
 public final class MemoryReadingPluginSource implements ScrGameExtension {
     /**

@@ -20,9 +20,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Checks the presentation effects of a campaign mission's ticks that run again after a restore ({@link PresentationEffects}): a run again on the
- * same course plays no effect twice, a run again on another course takes back the trigger sound it no longer has, a chat line written between
- * two ticks is presented once, a restore drops the held output of the discarded run and the cursor mode requests of a tick end the modes once.
+ * Checks that {@link PresentationEffects} presents each effect of campaign mission ticks that run again after a restore once and takes back the
+ * effects that the run again lacks.
  */
 @RequiresInstallation
 final class PresentationEffectsRerunTest {
@@ -50,11 +49,55 @@ final class PresentationEffectsRerunTest {
      * The ticks of a run that holds output at its end.
      */
     private static final int HELD_RUN_TICKS = 8;
+
     /**
      * The sender of the chat line, a slot past the playable players, whose line has no name prefix.
      */
     private static final int CHAT_SENDER = PlayerTable.PLAYABLE_PLAYER_SLOTS;
     private static final byte @NotNull [] CHAT_TEXT = "late line".getBytes(StandardCharsets.US_ASCII);
+
+    /**
+     * Runs the started mission with its effects presented to {@link #CAPTURE_TICK}, confirming each tick.
+     *
+     * @param game the started mission
+     * @param live the runtime of the mission
+     * @return the scenario at the capture tick
+     */
+    private static @NotNull RerunScenario startAtCapture(@NotNull LiveGame game, @NotNull ReplayRuntime live) {
+        RerunScenario.prepareMessageLines(live.getGame());
+
+        RerunScenario scenario = new RerunScenario(live, game, GameSpeed.FASTEST_DURATION);
+
+        while (scenario.getTick() < CAPTURE_TICK) {
+            scenario.runTick();
+            scenario.confirm();
+        }
+
+        return scenario;
+    }
+
+    private static void restore(@NotNull RerunScenario scenario) {
+        try {
+            scenario.restore();
+        } catch (IOException exception) {
+            Assertions.fail(exception);
+        }
+    }
+
+    private static @NotNull List<String> findPlayed(@NotNull RerunScenario scenario, @NotNull String prefix) {
+        return scenario.getSink().getPlayed().stream().filter(line -> line.startsWith(prefix)).toList();
+    }
+
+    private static byte @NotNull [] @NotNull [] captureLines(@NotNull MessageLines lines) {
+        byte[][] captured = new byte[MessageLines.LINE_COUNT][];
+
+        for (int line = 0; line < MessageLines.LINE_COUNT; line++) {
+            captured[line] = lines.getLine(line);
+        }
+
+        return captured;
+    }
+
 
     @Test
     void rerun_plays_no_effect_twice() throws IOException {
@@ -97,7 +140,7 @@ final class PresentationEffectsRerunTest {
             ScrTriggerContext triggers = live.getGame().getTriggerContext();
 
             Assertions.assertNotNull(triggers);
-            // The game paused before the transmission runs no trigger, so its new course has no trigger sound.
+            // A game paused before the transmission runs no trigger and plays no trigger sound.
             Assertions.assertTrue(triggers.pauseGame());
 
             scenario.runTicks(RERUN_TICKS);
@@ -187,43 +230,5 @@ final class PresentationEffectsRerunTest {
 
             Assertions.assertEquals(requests, scenario.getSink().countPlayed(RerunScenario.MODE), "the run again ends no mode again");
         });
-    }
-
-    /**
-     * Runs the started mission with its effects presented to {@link #CAPTURE_TICK}, confirming each tick.
-     */
-    private static @NotNull RerunScenario startAtCapture(@NotNull LiveGame game, @NotNull ReplayRuntime live) {
-        RerunScenario.prepareMessageLines(live.getGame());
-
-        RerunScenario scenario = new RerunScenario(live, game, GameSpeed.FASTEST_DURATION);
-
-        while (scenario.getTick() < CAPTURE_TICK) {
-            scenario.runTick();
-            scenario.confirm();
-        }
-
-        return scenario;
-    }
-
-    private static void restore(@NotNull RerunScenario scenario) {
-        try {
-            scenario.restore();
-        } catch (IOException exception) {
-            Assertions.fail(exception);
-        }
-    }
-
-    private static @NotNull List<String> findPlayed(@NotNull RerunScenario scenario, @NotNull String prefix) {
-        return scenario.getSink().getPlayed().stream().filter(line -> line.startsWith(prefix)).toList();
-    }
-
-    private static byte @NotNull [] @NotNull [] captureLines(@NotNull MessageLines lines) {
-        byte[][] captured = new byte[MessageLines.LINE_COUNT][];
-
-        for (int line = 0; line < MessageLines.LINE_COUNT; line++) {
-            captured[line] = lines.getLine(line);
-        }
-
-        return captured;
     }
 }

@@ -30,10 +30,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Checks melee session games over links with mixed one-way latencies, jitter and loss ({@link SessionMapGameScenario#startMeleeOverLinks}) in
- * delay mode, rollback mode and mixed per-peer modes: every peer confirms the same shared state hashes, writes the same replay and presents the
- * same effects, each text as often, as the same game on a perfect network, also when a player leaves, and the remaining peers of a dropped
- * player play alike.
+ * Checks that melee session games over links with mixed latencies, jitter and loss, in delay, rollback and mixed modes, confirm the same state
+ * hashes, write the same replay and present the same effects as on a perfect network, also after a leave or a drop.
  */
 @RequiresInstallation
 final class LossyNetworkSessionTest {
@@ -48,13 +46,14 @@ final class LossyNetworkSessionTest {
     private static final long JITTER_MILLIS = 25L;
     private static final int LOSS_PERCENT = 10;
     private static final long LINK_SEED = 0x0F_2026_1209L;
+
     private static final long RESEND_MILLIS = 40L;
     /**
-     * Times whose overdue time is the native one and whose drop is left to a person, as the native waiting dialog does.
+     * The transport timeouts: the native overdue time and no automatic drop.
      */
-    private static final @NotNull TransportTimeouts TIMEOUTS = new TransportTimeouts(RESEND_MILLIS,
-                                                                                     new WaitingTimes(SessionMapGameScenario.OVERDUE_MILLIS, 0L,
-                                                                                                      WaitingTimes.NEVER));
+    private static final @NotNull TransportTimeouts TIMEOUTS = new TransportTimeouts(
+            RESEND_MILLIS, new WaitingTimes(SessionMapGameScenario.OVERDUE_MILLIS, 0L, WaitingTimes.NEVER)
+    );
 
     private static final int SELECT_FRAME = 30;
     private static final int FIRST_MOVE_FRAME = 60;
@@ -82,74 +81,11 @@ final class LossyNetworkSessionTest {
     private static final int PAST_DROP_TICKS = 32;
     private static final byte LEAVE_REASON_BYTE = 3;
     private static final byte DROP_REASON_BYTE = 6;
+
     /**
      * The start of the record of a presented frame ({@link RerunScenario.RecordingSink#framePlayed}).
      */
     private static final @NotNull String FRAME_PREFIX = "frame ";
-
-    @Test
-    void delay_mode_over_lossy_links_plays_as_on_a_perfect_network() throws IOException {
-        this.playAlike(List.of(new DelayChoice(2, InputMode.DELAY), new DelayChoice(3, InputMode.DELAY), new DelayChoice(4, InputMode.DELAY)),
-                       false);
-    }
-
-    @Test
-    void rollback_mode_over_lossy_links_plays_as_on_a_perfect_network() throws IOException {
-        this.playAlike(List.of(new DelayChoice(1, InputMode.ROLLBACK), new DelayChoice(2, InputMode.ROLLBACK), new DelayChoice(1, InputMode.ROLLBACK)),
-                       false);
-    }
-
-    @Test
-    void mixed_modes_over_lossy_links_play_as_on_a_perfect_network() throws IOException {
-        this.playAlike(List.of(new DelayChoice(1, InputMode.ROLLBACK), new DelayChoice(3, InputMode.DELAY), new DelayChoice(2, InputMode.ROLLBACK)),
-                       false);
-    }
-
-    @Test
-    void a_leave_over_lossy_links_plays_as_on_a_perfect_network() throws IOException {
-        this.playAlike(List.of(new DelayChoice(1, InputMode.ROLLBACK), new DelayChoice(3, InputMode.DELAY), new DelayChoice(2, InputMode.ROLLBACK)),
-                       true);
-    }
-
-    @Test
-    void the_remaining_peers_of_a_drop_over_lossy_links_play_alike() throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
-            List<DelayChoice> choices = List.of(new DelayChoice(1, InputMode.ROLLBACK), new DelayChoice(3, InputMode.DELAY),
-                                                new DelayChoice(2, InputMode.ROLLBACK));
-            SessionMapGameScenario scenario = startOverLinks(gameData, choices, SessionMapGameScenario.PeerSetup.NONE);
-            LiveGame waiting = scenario.getLiveGame(0);
-            int droppedId = scenario.getLiveGame(DROPPED_PEER).getLocalPlayerId();
-
-            scenario.setFrameAction((peer, frame) -> command(scenario, peer, frame));
-            scenario.runTicks(DROP_TICK);
-            scenario.disconnect(DROPPED_PEER);
-            scenario.runAhead(DROP_TICK + PAST_DROP_TICKS, round -> {
-                if (waiting.getWaitCountdown() >= 0) {
-                    waiting.dropWaitingPlayers();
-                }
-            });
-            scenario.runTicks(LAST_TICK);
-            scenario.settle();
-
-            ReplayCommand drop = findLeaveGame(waiting, droppedId);
-            int frames = scenario.getGame(0).getCurrentFrame();
-
-            Assertions.assertArrayEquals(new byte[]{DROP_REASON_BYTE}, drop.getPayload());
-            Assertions.assertTrue(scenario.getNetwork().getLostCount() > 0, "the links lose datagrams");
-
-            for (int peer = 0; peer < scenario.getPeerCount(); peer++) {
-                if (peer != DROPPED_PEER) {
-                    LiveGame live = scenario.getLiveGame(peer);
-
-                    Assertions.assertEquals(drop.getFrame(), findLeaveGame(live, droppedId).getFrame(), "peer " + peer);
-                    Assertions.assertEquals(frames, scenario.getGame(peer).getCurrentFrame(), "peer " + peer);
-                    Assertions.assertEquals(scenario.getConfirmedHashes(0), scenario.getConfirmedHashes(peer), "peer " + peer);
-                    Assertions.assertArrayEquals(waiting.writeReplay(frames, 0), live.writeReplay(frames, 0), "peer " + peer);
-                    Assertions.assertEquals(0, live.getSyncMismatches(), "peer " + peer);
-                }
-            }
-        }
-    }
 
     private static @NotNull SessionMapGameScenario startOverLinks(@NotNull GameData gameData, @NotNull List<@NotNull DelayChoice> choices,
                                                                   SessionMapGameScenario.@NotNull PeerSetup setup) throws IOException {
@@ -173,67 +109,6 @@ final class LossyNetworkSessionTest {
     }
 
     /**
-     * Plays the same commands on lossy links and on a perfect network, whose sessions run in delay mode with the same delays, and checks that
-     * every peer confirmed the same hashes, wrote the same replay and presented the same effects on both.
-     *
-     * @param choices the delay and mode of each peer's session on the lossy links
-     * @param leave   whether the last peer's player leaves the game
-     */
-    private void playAlike(@NotNull List<@NotNull DelayChoice> choices, boolean leave) throws IOException {
-        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
-            Path mapPath = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, MAP_NAME);
-            List<DelayChoice> delays = new ArrayList<>();
-
-            for (DelayChoice choice : choices) {
-                delays.add(new DelayChoice(choice.getDelay(), InputMode.DELAY));
-            }
-
-            List<RerunScenario.RecordingSink> lossySinks = new ArrayList<>();
-            List<RerunScenario.RecordingSink> perfectSinks = new ArrayList<>();
-            SessionMapGameScenario lossy = startOverLinks(gameData, choices, (peer, runtime) -> record(runtime, lossySinks));
-            SessionMapGameScenario perfect = SessionMapGameScenario.startMelee(gameData, mapPath, PLAYER_IDS, SEED, GAME_NAME, delays,
-                                                                               (peer, runtime) -> record(runtime, perfectSinks));
-
-            play(lossy, leave);
-            play(perfect, leave);
-
-            Assertions.assertTrue(lossy.getNetwork().getLostCount() > 0, "the links lose datagrams");
-
-            for (int peer = 0; peer < lossy.getPeerCount(); peer++) {
-                if (leave && peer == LEAVING_PEER) {
-                    Assertions.assertTrue(lossy.isEnded(peer));
-
-                    continue;
-                }
-
-                LiveGame live = lossy.getLiveGame(peer);
-                int frames = perfect.getGame(peer).getCurrentFrame();
-
-                Assertions.assertEquals(frames, lossy.getGame(peer).getCurrentFrame(), "peer " + peer);
-                Assertions.assertEquals(perfect.getConfirmedHashes(peer), lossy.getConfirmedHashes(peer), "peer " + peer);
-                Assertions.assertArrayEquals(perfect.getLiveGame(peer).writeReplay(frames, 0), live.writeReplay(frames, 0), "peer " + peer);
-                Assertions.assertEquals(presentEffects(perfectSinks.get(peer), true), presentEffects(lossySinks.get(peer), true), "peer " + peer);
-                Assertions.assertEquals(presentEffects(perfectSinks.get(peer), false), presentEffects(lossySinks.get(peer), false), "peer " + peer);
-                Assertions.assertEquals(perfectSinks.get(peer).countPlayed(RerunScenario.TEXT), lossySinks.get(peer).countPlayed(RerunScenario.TEXT),
-                                        "the texts peer " + peer + " presents");
-                Assertions.assertEquals(0, live.getSyncMismatches(), "peer " + peer);
-
-                if (choices.get(peer).getMode() == InputMode.ROLLBACK) {
-                    Assertions.assertTrue(lossy.getSession(peer).getStatistics().getRollbackCount() > 0, "peer " + peer + " ran ticks again");
-                }
-
-                if (leave) {
-                    int leavingId = lossy.getLiveGame(LEAVING_PEER).getLocalPlayerId();
-
-                    Assertions.assertTrue(perfectSinks.get(peer).countPlayed(RerunScenario.TEXT) > 0, "peer " + peer + " presents the leave text");
-
-                    Assertions.assertArrayEquals(new byte[]{LEAVE_REASON_BYTE}, findLeaveGame(live, leavingId).getPayload(), "peer " + peer);
-                }
-            }
-        }
-    }
-
-    /**
      * Gives a peer's runtime a recording sink, before its game starts.
      *
      * @param runtime the peer's runtime
@@ -247,9 +122,10 @@ final class LossyNetworkSessionTest {
     }
 
     /**
-     * Plays the scenario's commands up to the last tick and settles the sessions; every peer plays its effects into its sink on the way.
+     * Plays the scenario's commands up to the last tick and settles the sessions; every peer plays its effects into its sink.
      *
-     * @param leave whether the last peer's player leaves the game
+     * @param scenario the scenario to play
+     * @param leave    whether the last peer's player leaves the game
      */
     private static void play(@NotNull SessionMapGameScenario scenario, boolean leave) {
         scenario.setFrameAction((peer, frame) -> {
@@ -321,9 +197,8 @@ final class LossyNetworkSessionTest {
     }
 
     /**
-     * Lists the frame effects (the presented frames and the mode changes) or the other effects a sink played and did not take back, in play
-     * order: each taken back effect removes its latest play. A confirmed-only effect plays once its tick is confirmed, after the frames a peer
-     * ran ahead, so the two lists are compared apart.
+     * Lists the frame effects (presented frames and mode changes) or the other effects a sink played and did not take back, in play order;
+     * each taken back effect removes its latest play.
      *
      * @param sink   a recording sink
      * @param frames {@code true} for the frame effects, {@code false} for the other effects
@@ -356,5 +231,131 @@ final class LossyNetworkSessionTest {
         Assertions.assertNotNull(leave, "a Leave Game command of player " + playerId);
 
         return leave;
+    }
+
+
+    @Test
+    void delay_mode_over_lossy_links_plays_as_on_a_perfect_network() throws IOException {
+        this.playAlike(List.of(new DelayChoice(2, InputMode.DELAY), new DelayChoice(3, InputMode.DELAY), new DelayChoice(4, InputMode.DELAY)),
+                       false);
+    }
+
+    @Test
+    void rollback_mode_over_lossy_links_plays_as_on_a_perfect_network() throws IOException {
+        this.playAlike(List.of(new DelayChoice(1, InputMode.ROLLBACK), new DelayChoice(2, InputMode.ROLLBACK), new DelayChoice(1, InputMode.ROLLBACK)),
+                       false);
+    }
+
+    @Test
+    void mixed_modes_over_lossy_links_play_as_on_a_perfect_network() throws IOException {
+        this.playAlike(List.of(new DelayChoice(1, InputMode.ROLLBACK), new DelayChoice(3, InputMode.DELAY), new DelayChoice(2, InputMode.ROLLBACK)),
+                       false);
+    }
+
+    @Test
+    void a_leave_over_lossy_links_plays_as_on_a_perfect_network() throws IOException {
+        this.playAlike(List.of(new DelayChoice(1, InputMode.ROLLBACK), new DelayChoice(3, InputMode.DELAY), new DelayChoice(2, InputMode.ROLLBACK)),
+                       true);
+    }
+
+    @Test
+    void the_remaining_peers_of_a_drop_over_lossy_links_play_alike() throws IOException {
+        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+            List<DelayChoice> choices = List.of(new DelayChoice(1, InputMode.ROLLBACK), new DelayChoice(3, InputMode.DELAY),
+                                                new DelayChoice(2, InputMode.ROLLBACK));
+            SessionMapGameScenario scenario = startOverLinks(gameData, choices, SessionMapGameScenario.PeerSetup.NONE);
+            LiveGame waiting = scenario.getLiveGame(0);
+            int droppedId = scenario.getLiveGame(DROPPED_PEER).getLocalPlayerId();
+
+            scenario.setFrameAction((peer, frame) -> command(scenario, peer, frame));
+            scenario.runTicks(DROP_TICK);
+            scenario.disconnect(DROPPED_PEER);
+            scenario.runAhead(DROP_TICK + PAST_DROP_TICKS, round -> {
+                if (waiting.getWaitCountdown() >= 0) {
+                    waiting.dropWaitingPlayers();
+                }
+            });
+            scenario.runTicks(LAST_TICK);
+            scenario.settle();
+
+            ReplayCommand drop = findLeaveGame(waiting, droppedId);
+            int frames = scenario.getGame(0).getCurrentFrame();
+
+            Assertions.assertArrayEquals(new byte[]{DROP_REASON_BYTE}, drop.getPayload());
+            Assertions.assertTrue(scenario.getNetwork().getLostCount() > 0, "the links lose datagrams");
+
+            for (int peer = 0; peer < scenario.getPeerCount(); peer++) {
+                if (peer != DROPPED_PEER) {
+                    LiveGame live = scenario.getLiveGame(peer);
+
+                    Assertions.assertEquals(drop.getFrame(), findLeaveGame(live, droppedId).getFrame(), "peer " + peer);
+                    Assertions.assertEquals(frames, scenario.getGame(peer).getCurrentFrame(), "peer " + peer);
+                    Assertions.assertEquals(scenario.getConfirmedHashes(0), scenario.getConfirmedHashes(peer), "peer " + peer);
+                    Assertions.assertArrayEquals(waiting.writeReplay(frames, 0), live.writeReplay(frames, 0), "peer " + peer);
+                    Assertions.assertEquals(0, live.getSyncMismatches(), "peer " + peer);
+                }
+            }
+        }
+    }
+
+
+    /**
+     * Plays the same commands on lossy links and on a perfect network, whose sessions run in delay mode with the same delays, and checks that
+     * every peer confirmed the same hashes, wrote the same replay and presented the same effects on both.
+     *
+     * @param choices the delay and mode of each peer's session on the lossy links
+     * @param leave   whether the last peer's player leaves the game
+     */
+    private void playAlike(@NotNull List<@NotNull DelayChoice> choices, boolean leave) throws IOException {
+        try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
+            Path mapPath = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, MAP_NAME);
+            List<DelayChoice> delays = new ArrayList<>();
+
+            for (DelayChoice choice : choices) {
+                delays.add(new DelayChoice(choice.getDelay(), InputMode.DELAY));
+            }
+
+            List<RerunScenario.RecordingSink> lossySinks = new ArrayList<>();
+            List<RerunScenario.RecordingSink> perfectSinks = new ArrayList<>();
+            SessionMapGameScenario lossy = startOverLinks(gameData, choices, (peer, runtime) -> record(runtime, lossySinks));
+            SessionMapGameScenario perfect = SessionMapGameScenario.startMelee(gameData, mapPath, PLAYER_IDS, SEED, GAME_NAME, delays,
+                                                                               (peer, runtime) -> record(runtime, perfectSinks));
+
+            play(lossy, leave);
+            play(perfect, leave);
+
+            Assertions.assertTrue(lossy.getNetwork().getLostCount() > 0, "the links lose datagrams");
+
+            for (int peer = 0; peer < lossy.getPeerCount(); peer++) {
+                if (leave && peer == LEAVING_PEER) {
+                    Assertions.assertTrue(lossy.isEnded(peer));
+
+                    continue;
+                }
+
+                LiveGame live = lossy.getLiveGame(peer);
+                int frames = perfect.getGame(peer).getCurrentFrame();
+
+                Assertions.assertEquals(frames, lossy.getGame(peer).getCurrentFrame(), "peer " + peer);
+                Assertions.assertEquals(perfect.getConfirmedHashes(peer), lossy.getConfirmedHashes(peer), "peer " + peer);
+                Assertions.assertArrayEquals(perfect.getLiveGame(peer).writeReplay(frames, 0), live.writeReplay(frames, 0), "peer " + peer);
+                Assertions.assertEquals(presentEffects(perfectSinks.get(peer), true), presentEffects(lossySinks.get(peer), true), "peer " + peer);
+                Assertions.assertEquals(presentEffects(perfectSinks.get(peer), false), presentEffects(lossySinks.get(peer), false), "peer " + peer);
+                Assertions.assertEquals(perfectSinks.get(peer).countPlayed(RerunScenario.TEXT), lossySinks.get(peer).countPlayed(RerunScenario.TEXT),
+                                        "the texts peer " + peer + " presents");
+                Assertions.assertEquals(0, live.getSyncMismatches(), "peer " + peer);
+
+                if (choices.get(peer).getMode() == InputMode.ROLLBACK) {
+                    Assertions.assertTrue(lossy.getSession(peer).getStatistics().getRollbackCount() > 0, "peer " + peer + " ran ticks again");
+                }
+
+                if (leave) {
+                    int leavingId = lossy.getLiveGame(LEAVING_PEER).getLocalPlayerId();
+
+                    Assertions.assertTrue(perfectSinks.get(peer).countPlayed(RerunScenario.TEXT) > 0, "peer " + peer + " presents the leave text");
+                    Assertions.assertArrayEquals(new byte[]{LEAVE_REASON_BYTE}, findLeaveGame(live, leavingId).getPayload(), "peer " + peer);
+                }
+            }
+        }
     }
 }

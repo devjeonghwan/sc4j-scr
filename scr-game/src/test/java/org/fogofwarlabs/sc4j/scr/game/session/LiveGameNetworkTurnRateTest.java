@@ -51,6 +51,7 @@ final class LiveGameNetworkTurnRateTest {
         return iteration;
     }
 
+
     @Test
     void turn_rate_commands_set_the_rate_refill_the_timeouts_and_are_not_recorded() throws IOException {
         byte[] mapData = LiveSessionScenario.readBottleneckScenario();

@@ -59,6 +59,10 @@ final class MessageLinesTest {
      * The most text bytes of a line.
      */
     private static final int LINE_TEXT_LIMIT = 217;
+    /**
+     * The length of the first piece of the expiring trigger text.
+     */
+    private static final int FIRST_PIECE_LENGTH = 2;
 
     /**
      * The duration of a game message that asks for the default duration.
@@ -80,6 +84,7 @@ final class MessageLinesTest {
      * The transmission duration of a trigger string that has none.
      */
     private static final int NO_TRANSMISSION_DURATION = 0;
+
     /**
      * The host clock of the rotation test, in milliseconds.
      */
@@ -92,10 +97,6 @@ final class MessageLinesTest {
      * The host clock of the departure test, in milliseconds.
      */
     private static final int DEPARTURE_HOST_CLOCK = 100;
-    /**
-     * The length of the first piece of the expiring trigger text.
-     */
-    private static final int FIRST_PIECE_LENGTH = 2;
 
     /**
      * The SHA-256 digest of the message line expiry capture.
@@ -130,6 +131,7 @@ final class MessageLinesTest {
      * A player slot without a name.
      */
     private static final int UNNAMED_PLAYER = 9;
+
     /**
      * The screens that show a chat line: the sender's and a receiver's.
      */
@@ -172,6 +174,7 @@ final class MessageLinesTest {
      * The style of a whisper line.
      */
     private static final int WHISPER_STYLE = 3;
+
     /**
      * The transmission sounds of one chat line or whisper.
      */
@@ -227,6 +230,7 @@ final class MessageLinesTest {
      * The line offset of the DWORD that spans the end of a line and the start of the next.
      */
     private static final int LINE_END_DWORD_OFFSET = 216;
+
     /**
      * The value of a cleared line byte.
      */
@@ -237,7 +241,7 @@ final class MessageLinesTest {
     private static final int ZERO_DWORD = 0;
 
     /**
-     * The local section of the message lines as a system snapshot part, so a system snapshot copies and captures it.
+     * Exposes the local section of the message lines as a system snapshot part.
      */
     private static final class LocalLines implements SnapshotContributor {
         private final @NotNull MessageLines lines;
@@ -411,7 +415,7 @@ final class MessageLinesTest {
             }
 
             MessageLines lines = new MessageLines();
-            // The entry of the line no writer gives a deadline runs on a rotating line of other lines.
+            // No writer gives line 11 a deadline; its entry runs on a rotating line of separate lines.
             MessageLines spare = new MessageLines();
 
             lines.setLayout(SINGLE_LINE);
@@ -546,8 +550,8 @@ final class MessageLinesTest {
         });
         lines.setTextListener(new MessageLines.TextListener() {
             @Override
-            public void onTextWritten(MessageLines.@NotNull TextSource source, int sender, byte @NotNull [] line, int textStart, int firstLine,
-                                      int lineCount) {
+            public void onTextWritten(MessageLines.@NotNull TextSource source, int sender, byte @NotNull [] line, int textStart,
+                                      int firstLine, int lineCount) {
                 Assertions.assertSame(chatLines.getLast(), line, "The chat listener receives the same line first.");
 
                 textLines.add(line);
@@ -788,8 +792,8 @@ final class MessageLinesTest {
 
         target.setTextListener(new MessageLines.TextListener() {
             @Override
-            public void onTextWritten(MessageLines.@NotNull TextSource textSource, int sender, byte @NotNull [] line, int textStart, int firstLine,
-                                      int lineCount) {
+            public void onTextWritten(MessageLines.@NotNull TextSource textSource, int sender, byte @NotNull [] line, int textStart,
+                                      int firstLine, int lineCount) {
             }
 
             @Override

@@ -40,6 +40,7 @@ public final class LiveMapGameScenario {
      * The installed status texts that the message lines resolve numbered texts from.
      */
     private static final @NotNull String STATUS_TEXT_PATH = "locales/enUS/Assets/rez/stat_txt.json";
+
     /**
      * The key field of an installed text entry.
      */
@@ -48,6 +49,7 @@ public final class LiveMapGameScenario {
      * The value field of an installed text entry.
      */
     private static final @NotNull String TEXT_VALUE = "Value";
+
     /**
      * The message format of a player who left the game.
      */
@@ -92,21 +94,6 @@ public final class LiveMapGameScenario {
         live.attachReplaySession(session);
 
         return runtime;
-    }
-
-    /**
-     * Gives a game the unit finder search counter of a process of its own, at the value of the counter it shared so far: the counter belongs to
-     * the process ({@link UnitSystem#getUnitFinderSearchCounter()}) and a restore sets it to the value of the game's snapshot, so games that
-     * stand for several machines in one process each need their own.
-     *
-     * @param game the game
-     */
-    static void separateSearchCounter(@NotNull Game game) {
-        UnitSystem units = game.getUnitSystem();
-        SearchCounter counter = new SearchCounter();
-
-        counter.setValue(units.getUnitFinderSearchCounter().getValue());
-        units.setUnitFinderSearchCounter(counter);
     }
 
     /**
@@ -205,6 +192,22 @@ public final class LiveMapGameScenario {
         if (live != null) {
             live.updateOutcome(runtime.getGame());
         }
+    }
+
+    /**
+     * Gives a game its own unit finder search counter at the value of the shared counter.
+     * <p>
+     * The counter belongs to the process ({@link UnitSystem#getUnitFinderSearchCounter()}) and a restore sets it to the value of the game's
+     * snapshot. Games that stand for several machines in one process each need their own counter.
+     *
+     * @param game the game
+     */
+    static void separateSearchCounter(@NotNull Game game) {
+        UnitSystem units = game.getUnitSystem();
+        SearchCounter counter = new SearchCounter();
+
+        counter.setValue(units.getUnitFinderSearchCounter().getValue());
+        units.setUnitFinderSearchCounter(counter);
     }
 
 

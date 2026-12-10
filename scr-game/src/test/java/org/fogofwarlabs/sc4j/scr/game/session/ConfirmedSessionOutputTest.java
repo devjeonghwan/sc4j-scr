@@ -26,9 +26,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Checks what a session game in rollback mode hands out of ticks that run again: its history and replay hold the commands and frames of the
- * confirmed ticks only, also while it runs its own commands ahead, a saved game holds the state of the confirmed run of its tick, and a
- * latency setting that only the corrected run of a tick executes is presented once.
+ * Checks that a rollback session game hands out the history, replay, saved games and latency notices of confirmed ticks only.
  */
 @RequiresInstallation
 final class ConfirmedSessionOutputTest {
@@ -99,6 +97,69 @@ final class ConfirmedSessionOutputTest {
         }
     }
 
+    private static @NotNull SessionMapGameScenario start(@NotNull GameData gameData) throws IOException {
+        Path mapPath = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, MAP_NAME);
+
+        return SessionMapGameScenario.startMelee(gameData, mapPath, PLAYER_IDS, SEED, GAME_NAME, InputMode.ROLLBACK);
+    }
+
+    private static long readReplayFrames(byte @NotNull [] replay) {
+        try {
+            return ReplayFile.parse(replay).getHeader().getFrames();
+        } catch (IOException exception) {
+            return Assertions.fail(exception);
+        }
+    }
+
+    /**
+     * Selects the workers of the moving peer's player.
+     */
+    private static void selectWorkers(@NotNull SessionMapGameScenario scenario) {
+        LiveGame live = scenario.getLiveGame(MOVING_PEER);
+        UnitPool pool = scenario.getGame(MOVING_PEER).getUnitSystem().getUnitPool();
+        List<Integer> handles = new ArrayList<>();
+
+        Assertions.assertNotNull(pool);
+
+        for (int index = pool.getFirstCreatedIndex(true); index != 0 && handles.size() < SELECTION_LIMIT; index = pool.getNextCreatedIndex(index)) {
+            Unit unit = pool.getUnit(index);
+            int type = unit.getUnitId();
+
+            if (unit.getOwnerIndex() == live.getLocalPlayer() &&
+                (type == ScrUnitIds.TERRAN_SCV || type == ScrUnitIds.ZERG_DRONE || type == ScrUnitIds.PROTOSS_PROBE)) {
+                handles.add(pool.getHandle(index));
+            }
+        }
+
+        ByteBuffer select = ByteBuffer.allocate(Byte.BYTES + Integer.BYTES * handles.size()).order(ByteOrder.LITTLE_ENDIAN);
+
+        select.put((byte) handles.size());
+
+        for (int handle : handles) {
+            select.putInt(handle);
+        }
+
+        Assertions.assertFalse(handles.isEmpty(), "the moving player has workers");
+        Assertions.assertTrue(live.submit(ReplayCommandIds.SELECT_121, select.array()));
+    }
+
+    /**
+     * Orders the selected workers of a peer's player to a point that moves with the round, within the moving rounds.
+     */
+    private static void moveWorkers(@NotNull SessionMapGameScenario scenario, int peer, int round) {
+        if (round >= MOVING_ROUNDS) {
+            return;
+        }
+
+        ByteBuffer order = ByteBuffer.allocate(RIGHT_CLICK_SIZE).order(ByteOrder.LITTLE_ENDIAN);
+
+        order.putShort((short) (MOVE_X + MOVE_STEP * (round % MOVE_STEP))).putShort((short) MOVE_Y).putInt(0).putShort((short) ScrUnitIds.NONE)
+             .put((byte) 0);
+
+        scenario.getLiveGame(peer).submit(ReplayCommandIds.RIGHT_CLICK_121, order.array());
+    }
+
+
     @Test
     void history_and_replay_hold_the_confirmed_ticks_only() throws IOException {
         try (GameData gameData = GameData.loadFrom(ExternalInput.INSTALLATION.getPath())) {
@@ -126,6 +187,7 @@ final class ConfirmedSessionOutputTest {
 
                 ahead[0] |= history.size() < leading.getExecutedCommandCount() && frames < frame;
                 replayFrames[0] = frames;
+
                 seen.clear();
                 seen.addAll(history);
             });
@@ -197,67 +259,5 @@ final class ConfirmedSessionOutputTest {
             Assertions.assertTrue(scenario.getSession(LEADING_PEER).getStatistics().getRollbackCount() > 0);
             scenario.assertSameEnd();
         }
-    }
-
-    private static @NotNull SessionMapGameScenario start(@NotNull GameData gameData) throws IOException {
-        Path mapPath = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, MAP_NAME);
-
-        return SessionMapGameScenario.startMelee(gameData, mapPath, PLAYER_IDS, SEED, GAME_NAME, InputMode.ROLLBACK);
-    }
-
-    private static long readReplayFrames(byte @NotNull [] replay) {
-        try {
-            return ReplayFile.parse(replay).getHeader().getFrames();
-        } catch (IOException exception) {
-            return Assertions.fail(exception);
-        }
-    }
-
-    /**
-     * Selects the workers of the moving peer's player.
-     */
-    private static void selectWorkers(@NotNull SessionMapGameScenario scenario) {
-        LiveGame live = scenario.getLiveGame(MOVING_PEER);
-        UnitPool pool = scenario.getGame(MOVING_PEER).getUnitSystem().getUnitPool();
-        List<Integer> handles = new ArrayList<>();
-
-        Assertions.assertNotNull(pool);
-
-        for (int index = pool.getFirstCreatedIndex(true); index != 0 && handles.size() < SELECTION_LIMIT; index = pool.getNextCreatedIndex(index)) {
-            Unit unit = pool.getUnit(index);
-            int type = unit.getUnitId();
-
-            if (unit.getOwnerIndex() == live.getLocalPlayer() &&
-                (type == ScrUnitIds.TERRAN_SCV || type == ScrUnitIds.ZERG_DRONE || type == ScrUnitIds.PROTOSS_PROBE)) {
-                handles.add(pool.getHandle(index));
-            }
-        }
-
-        ByteBuffer select = ByteBuffer.allocate(Byte.BYTES + Integer.BYTES * handles.size()).order(ByteOrder.LITTLE_ENDIAN);
-
-        select.put((byte) handles.size());
-
-        for (int handle : handles) {
-            select.putInt(handle);
-        }
-
-        Assertions.assertFalse(handles.isEmpty(), "the moving player has workers");
-        Assertions.assertTrue(live.submit(ReplayCommandIds.SELECT_121, select.array()));
-    }
-
-    /**
-     * Orders the selected workers of a peer's player to a point that the round moves, within the moving rounds.
-     */
-    private static void moveWorkers(@NotNull SessionMapGameScenario scenario, int peer, int round) {
-        if (round >= MOVING_ROUNDS) {
-            return;
-        }
-
-        ByteBuffer order = ByteBuffer.allocate(RIGHT_CLICK_SIZE).order(ByteOrder.LITTLE_ENDIAN);
-
-        order.putShort((short) (MOVE_X + MOVE_STEP * (round % MOVE_STEP))).putShort((short) MOVE_Y).putInt(0).putShort((short) ScrUnitIds.NONE)
-             .put((byte) 0);
-
-        scenario.getLiveGame(peer).submit(ReplayCommandIds.RIGHT_CLICK_121, order.array());
     }
 }

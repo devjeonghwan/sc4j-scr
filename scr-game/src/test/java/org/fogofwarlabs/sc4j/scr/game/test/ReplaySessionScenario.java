@@ -31,12 +31,13 @@ import java.util.List;
 
 /**
  * Plays the commands of a replay through rollback sessions of several peers over links with mixed one-way latencies, jitter and loss
- * ({@link SimulatedLockstepNetwork}): every peer plays the replay back on its own game ({@link ScrReplayPlayback#createStart}), and the replay's
- * commands reach the peers' games through the sessions. The command blocks of each frame form a group; the peers own the groups in turn and
- * each sends its groups as session commands {@value #LEAD_FRAMES} frames before the replay loads them, and every peer puts each group it
- * receives back into its replay's command list. The groups the replay loads before that lead stay in every peer's replay from the start. Every
- * session confirms the shared state hash of every tick ({@link #getConfirmedHashes}), which a test compares with the hashes of the straight
- * playback of the same replay ({@link #playStraight}).
+ * ({@link SimulatedLockstepNetwork}).
+ * <p>
+ * Every peer plays the replay back on its own game ({@link ScrReplayPlayback#createStart}), and the replay's commands reach the peers' games
+ * through the sessions. The command blocks of each frame form a group; the peers own the groups in turn, each sends its groups as session
+ * commands {@value #LEAD_FRAMES} frames before the replay loads them, and every peer puts each group it receives back into its replay's command
+ * list. The groups the replay loads before that lead stay in every peer's replay from the start. Every session confirms the shared state hash of
+ * every tick ({@link #getConfirmedHashes}), which a test compares with the hashes of the straight playback ({@link #playStraight}).
  */
 public final class ReplaySessionScenario implements AutoCloseable {
     /**
@@ -45,12 +46,15 @@ public final class ReplaySessionScenario implements AutoCloseable {
     private static final int LEAD_FRAMES = 48;
 
     private static final long ROUND_MILLIS = 10L;
+    private static final int MAXIMUM_ROUNDS = 1_000_000;
+
     private static final long BASE_LATENCY_MILLIS = 10L;
     private static final long LATENCY_STEP_MILLIS = 20L;
     private static final int LATENCY_STEPS = 4;
     private static final long JITTER_MILLIS = 25L;
     private static final int LOSS_PERCENT = 10;
     private static final long LINK_SEED = 0x0F_2026_1210L;
+
     private static final long RESEND_MILLIS = 40L;
     private static final @NotNull TransportTimeouts TIMEOUTS = new TransportTimeouts(RESEND_MILLIS,
                                                                                      new WaitingTimes(WaitingTimes.STANDARD_OVERDUE_MILLIS, 0L,
@@ -68,7 +72,6 @@ public final class ReplaySessionScenario implements AutoCloseable {
     private static final @NotNull SessionRules RULES = SessionRules.tickStamped(SessionRules.DEFAULT_MAXIMUM_DELAY, EnumSet.of(InputMode.ROLLBACK),
                                                                                 SessionRules.DEFAULT_MAXIMUM_ROLLBACK_TICKS, 1);
     private static final int SNAPSHOT_INTERVAL = 8;
-    private static final int MAXIMUM_ROUNDS = 1_000_000;
     /**
      * The first hash tick of a session that confirmed no hash yet.
      */
@@ -397,8 +400,8 @@ public final class ReplaySessionScenario implements AutoCloseable {
             int missing = target.firstMissing;
 
             if (missing < this.groups.getCount() && target.game.getCurrentFrame() + 1 >= this.groups.getLoadFrame(missing)) {
-                throw Exceptions.newIllegalStateException("The group {0} of frame {1} did not arrive by frame {2}.", missing, this.groups.frames[missing],
-                                                          target.game.getCurrentFrame());
+                throw Exceptions.newIllegalStateException("The group {0} of frame {1} did not arrive by frame {2}.", missing,
+                                                          this.groups.frames[missing], target.game.getCurrentFrame());
             }
 
             target.replaySession.submitInputs(game, tick, sink);
@@ -605,14 +608,14 @@ public final class ReplaySessionScenario implements AutoCloseable {
         return Collections.unmodifiableList(this.peers.get(peer).confirmedHashes);
     }
 
+
     /**
      * Runs rounds until every peer's session confirmed the hashes of the ticks below the given tick: in each round peer {@code p} sends its due
      * groups and tries {@code p + 1} ticks, then the network's clock moves {@value #ROUND_MILLIS} ms. A peer that confirmed the ticks runs no
      * further tick.
      *
      * @param ticks the tick below which every peer confirmed the hashes at the end
-     * @throws IllegalStateException if a peer's game failed, a group did not arrive in time, or the peers did not get there within the
-     *                               scenario's rounds
+     * @throws IllegalStateException if a peer's game failed, a group did not arrive in time, or the peers ran out of rounds
      */
     public void run(int ticks) {
         for (int round = 0; round < MAXIMUM_ROUNDS; round++) {
@@ -638,6 +641,7 @@ public final class ReplaySessionScenario implements AutoCloseable {
 
         throw Exceptions.newIllegalStateException("The peers did not confirm {0} ticks within {1} rounds.", ticks, MAXIMUM_ROUNDS);
     }
+
 
     /**
      * Closes the network and every peer's playback start.

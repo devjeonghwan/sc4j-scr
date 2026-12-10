@@ -34,7 +34,7 @@ import java.util.List;
  * Checks unit registration, completion, the production record subscriber and the rejection of units of another pool.
  * <p>
  * The units.dat memory layout is the contract of the egg test: the game reads the build time of the empty type
- * {@code 228} from the WORD after the Build Time column, the Requirement Index of type {@code 0}, a value that replays
+ * {@code 228} from the word after the Build Time column, the Requirement Index of type {@code 0}, a value that replays
  * reproduce only with the same layout. The captured cases write their units by unit record offset.
  */
 final class UnitRegistryTest {
@@ -43,13 +43,15 @@ final class UnitRegistryTest {
      * The unit capacity of a game, the capacity of the captured cases.
      */
     private static final int GAME_UNIT_CAPACITY = 1701;
+
     private static final int MAP_DIMENSION = 16;
     private static final int MAP_TILE_COUNT = MAP_DIMENSION * MAP_DIMENSION;
 
     private static final int UNIT_RECORD_SIZE = 488;
     private static final int REMAINING_BUILD_TIME_OFFSET = 0xF0;
+
     /**
-     * The values of the owner BYTE.
+     * The number of values of the owner byte.
      */
     private static final int OWNER_VALUES = 1 << Byte.SIZE;
     /**
@@ -59,6 +61,7 @@ final class UnitRegistryTest {
 
     private static final int FIRST_OWNER = 0;
     private static final int SECOND_OWNER = 3;
+
     /**
      * The duration of one frame of the egg test, in milliseconds.
      */
@@ -67,12 +70,13 @@ final class UnitRegistryTest {
      * The duration of one frame of a replay viewer's playback speed, in milliseconds.
      */
     private static final int REPLAY_FRAME_DURATION = 56;
+
     private static final int EGG_POOL_INDEX = 5;
     private static final int EGG_REMAINING_BUILD_TIME = 10;
 
     private static final int REPLAY_BUS_NODE = 1;
     /**
-     * A bit above the WORD of a record ID or type, which the binding ignores.
+     * A bit above the low word of a record ID or type, which the binding ignores.
      */
     private static final int RECORD_HIGH_WORD_BIT = 0x10000;
     private static final int RECORD_TYPE = 15;

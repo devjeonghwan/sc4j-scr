@@ -28,15 +28,14 @@ import java.util.List;
 import java.util.stream.Stream;
 
 /**
- * Checks that the commands of a replay played through rollback sessions over lossy links ({@link ReplaySessionScenario}) confirm on every peer
- * the shared state hash of every tick of the straight playback of the replay, for melee, Use Map Settings and EUD games.
+ * Verifies that melee, Use Map Settings and EUD replays played through rollback sessions over lossy links ({@link ReplaySessionScenario})
+ * confirm on every peer the state hash of every tick of the straight playback.
  */
 final class LossyNetworkReplayTest {
     private static final int TICK_LIMIT = 1200;
     private static final int CORPUS_TICK_LIMIT = 3000;
-    private static final int PEER_COUNT = 3;
     /**
-     * The ticks of the EUD game outside the corpus run, whose snapshots are large and slow to capture.
+     * The ticks of the EUD replay test outside the corpus run.
      */
     private static final int EUD_TICK_LIMIT = 400;
     /**
@@ -44,14 +43,17 @@ final class LossyNetworkReplayTest {
      */
     private static final int END_MARGIN_TICKS = 32;
 
+    private static final int PEER_COUNT = 3;
+
     private static final @NotNull String REPLAY_SUFFIX = ".rep";
     private static final char PATH_SEPARATOR = '/';
+
     /**
-     * Every how many replays of the replay corpus in path order one is played.
+     * The step in path order between the played replays of the replay corpus.
      */
     private static final int CORPUS_STRIDE = 40;
     /**
-     * Every how many replays of the original replays in path order one is read, until enough of each game type are found.
+     * The step in path order between the read original replays, until enough of each game type are found.
      */
     private static final int ORIGINAL_STRIDE = 1000;
     private static final int ORIGINAL_MELEE_COUNT = 2;
@@ -80,8 +82,7 @@ final class LossyNetworkReplayTest {
      * @param skipFailedPlayback whether a straight playback that fails skips the test instead of failing it
      * @throws IOException if the replay cannot be read
      */
-    private static void checkReplay(@NotNull GameData gameData, @NotNull Path replay, int tickLimit, int peerCount,
-                                    boolean skipFailedPlayback) throws IOException {
+    private static void checkReplay(@NotNull GameData gameData, @NotNull Path replay, int tickLimit, int peerCount, boolean skipFailedPlayback) throws IOException {
         byte[] contents = Files.readAllBytes(replay);
         List<Long> straight;
 
@@ -123,10 +124,9 @@ final class LossyNetworkReplayTest {
     }
 
     /**
-     * Picks the replays of the corpus run: every {@value #CORPUS_STRIDE}th replay of the replay corpus (ladder melee games), from the original
-     * replays, read every {@value #ORIGINAL_STRIDE}th in path order, the first {@value #ORIGINAL_MELEE_COUNT} melee and the first
-     * {@value #ORIGINAL_USE_MAP_SETTINGS_COUNT} Use Map Settings games, and the EUD replay of the test resources, which the corpus folders hold
-     * none of.
+     * Picks the replays of the corpus run: every {@value #CORPUS_STRIDE}th replay of the replay corpus, the first {@value #ORIGINAL_MELEE_COUNT}
+     * melee and {@value #ORIGINAL_USE_MAP_SETTINGS_COUNT} Use Map Settings replays of every {@value #ORIGINAL_STRIDE}th original replay, and the
+     * EUD replay of the test resources.
      *
      * @return the replays, each with its test name
      * @throws IOException if a folder cannot be read
@@ -139,7 +139,7 @@ final class LossyNetworkReplayTest {
         for (int index = 0; index < corpusReplays.size(); index += CORPUS_STRIDE) {
             Path replay = corpusReplays.get(index);
 
-            replays.add(new CorpusReplay("corpus/" + name(corpus, replay), replay));
+            replays.add(new CorpusReplay("corpus/" + getRelativeName(corpus, replay), replay));
         }
 
         Path originals = ExternalInput.REPLAYS.getPath();
@@ -159,10 +159,10 @@ final class LossyNetworkReplayTest {
 
             if (isUseMapSettings && useMapSettings < ORIGINAL_USE_MAP_SETTINGS_COUNT) {
                 useMapSettings++;
-                replays.add(new CorpusReplay("original-ums/" + name(originals, replay), replay));
+                replays.add(new CorpusReplay("original-ums/" + getRelativeName(originals, replay), replay));
             } else if (!isUseMapSettings && melee < ORIGINAL_MELEE_COUNT) {
                 melee++;
-                replays.add(new CorpusReplay("original-melee/" + name(originals, replay), replay));
+                replays.add(new CorpusReplay("original-melee/" + getRelativeName(originals, replay), replay));
             }
         }
 
@@ -173,7 +173,7 @@ final class LossyNetworkReplayTest {
         return replays;
     }
 
-    private static @NotNull String name(@NotNull Path folder, @NotNull Path replay) {
+    private static @NotNull String getRelativeName(@NotNull Path folder, @NotNull Path replay) {
         return folder.relativize(replay).toString().replace(File.separatorChar, PATH_SEPARATOR);
     }
 
@@ -196,13 +196,11 @@ final class LossyNetworkReplayTest {
     @ExtendWith(GameResourcesExtension.class)
     @Test
     void an_eud_replay_over_lossy_links_confirms_the_hashes_of_straight_playback(@NotNull InstallationTestResources resources) throws IOException {
-        checkReplay(resources.getGameData(), GameTestResources.getPath(GameTestResources.REPLAY_EUD_WORM_GROWING), EUD_TICK_LIMIT, PEER_COUNT,
-                    false);
+        checkReplay(resources.getGameData(), GameTestResources.getPath(GameTestResources.REPLAY_EUD_WORM_GROWING), EUD_TICK_LIMIT, PEER_COUNT, false);
     }
 
     /**
-     * Creates one test per picked corpus replay ({@link #pickCorpusReplays}). A replay whose straight playback fails is skipped; the corpus
-     * survey classifies such replays.
+     * Creates one test per picked corpus replay ({@link #pickCorpusReplays}). A replay whose straight playback fails is skipped.
      *
      * @param resources the installed game resources
      * @return one test per picked replay

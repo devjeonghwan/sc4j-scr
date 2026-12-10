@@ -46,6 +46,7 @@ final class LocalVisionTest {
      * The slot of the fifth player.
      */
     private static final int FIFTH_PLAYER_SLOT = 4;
+
     /**
      * The mask of the first player.
      */
@@ -74,6 +75,7 @@ final class LocalVisionTest {
      * The mask of the eight playable players.
      */
     private static final int EVERY_PLAYER = 0xFF;
+
     /**
      * A tile no player sees: the low byte has a bit for each player that does not see the tile.
      */
@@ -82,6 +84,7 @@ final class LocalVisionTest {
      * A tile only the second player sees.
      */
     private static final int SECOND_PLAYER_TILE = UNSEEN_TILE & ~SECOND_PLAYER;
+
     /**
      * The horizontal pixel position of the created unit.
      */
@@ -95,6 +98,11 @@ final class LocalVisionTest {
      */
     private static final int UNSEEING_PLAYER_MASK = 0x80;
     /**
+     * The sprite flag of a shown solid selection circle.
+     */
+    private static final int SELECTION_CIRCLE_FLAG = 0x01;
+
+    /**
      * The race of the players out of the game.
      */
     private static final int PLAYER_RACE = 0;
@@ -102,6 +110,7 @@ final class LocalVisionTest {
      * The team of the players out of the game.
      */
     private static final int PLAYER_TEAM = 0;
+
     /**
      * The capacity of the unit pool behind the observer's selection.
      */
@@ -110,13 +119,9 @@ final class LocalVisionTest {
      * The team size of the observer's selection, which is not in a team game.
      */
     private static final int NO_TEAM_SIZE = 0;
-    /**
-     * The sprite flag of a shown solid selection circle.
-     */
-    private static final int SELECTION_CIRCLE_FLAG = 0x01;
 
     /**
-     * The local section of the vision as a system snapshot part, so a system snapshot copies and captures it.
+     * A system snapshot part that writes and reads the local section of a vision.
      */
     private static final class LocalVisionPart implements SnapshotContributor {
         /**
@@ -179,6 +184,7 @@ final class LocalVisionTest {
         game.getPlayerTable().setPlayer(THIRD_PLAYER_SLOT, defeated);
         game.getPlayerTable().setPlayer(FOURTH_PLAYER_SLOT, dropped);
     }
+
 
     @Test
     void start_replay_or_observer_should_show_every_player_without_revealing_the_map() {

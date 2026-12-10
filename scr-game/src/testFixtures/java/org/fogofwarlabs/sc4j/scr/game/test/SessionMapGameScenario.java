@@ -42,22 +42,22 @@ import java.util.function.Function;
 import java.util.function.IntConsumer;
 
 /**
- * Plays a melee network game of several human players in one process over engine network sessions: every human is a peer with a
- * {@link LiveGame} attached to a {@link RollbackSession} ({@link LiveGame#attachSession}) and a {@link ReplayRuntime} whose game loops the session
- * runs through a {@link ScrSessionLoop}, whose local player is that human; the loop also records the session's confirmed ticks. The sessions
- * run in delay mode with the engine's delay policy, or in rollback mode with a fixed delay of {@value AdaptiveDelayPolicy#ROLLBACK_DELAY} tick,
- * so that a peer that runs ahead predicts the others' inputs and runs its ticks again once they arrive, or with a fixed delay and mode per
- * peer. They send their inputs over an in-memory lockstep network ({@link InMemoryLockstepNetwork}) whose waiting follows a clock the scenario
- * moves, or over the datagram transports of a simulated network ({@link SimulatedLockstepNetwork}), whose links may delay, reorder and lose
- * datagrams and whose clock moves {@value #ROUND_MILLIS} ms after every round of game loops.
+ * Plays a melee network game of several human players in one process over engine network sessions, one peer per human.
  * <p>
- * Each peer runs its game loops at its own cadence ({@link #step}): the live game's exchange, then the runtime's game loop, which runs a tick once
- * the session confirmed it, then the play step of the tick effects, which presents through the runtime's presentation sink, if a peer setup
- * gave it one ({@link PeerSetup}); the sink tells the game plugins of every played frame ({@link PresentationSink#framePlayed}), as the client's
- * does. Every peer keeps the shared state hash and the turn count of each tick it ran ({@link #getSharedHashes}, {@link #getTurnCounts}) and the
- * shared state hash of each tick its session confirmed ({@link #getConfirmedHashes}). A test drives a player through its peer: the commands it
- * submits to the peer's live game, for example from a frame action ({@link #setFrameAction}) or a step action ({@link #setStepAction}). Each
- * game has a unit finder search counter of its own, as each machine has.
+ * Each peer has a {@link LiveGame} attached to a {@link RollbackSession} ({@link LiveGame#attachSession}) and a {@link ReplayRuntime} whose local
+ * player is its human and whose game loops the session runs through a {@link ScrSessionLoop}; the loop also records the session's confirmed ticks.
+ * The sessions run in delay mode with the engine's delay policy, in rollback mode with a fixed delay of
+ * {@value AdaptiveDelayPolicy#ROLLBACK_DELAY} tick, or with a fixed delay and mode per peer. They send their inputs over an
+ * {@link InMemoryLockstepNetwork} whose waiting follows a clock the scenario moves, or over the datagram transports of a
+ * {@link SimulatedLockstepNetwork}, whose links may delay, reorder and lose datagrams and whose clock moves {@value #ROUND_MILLIS} ms after every
+ * round of game loops.
+ * <p>
+ * A game loop of a peer ({@link #step}) runs the live game's exchange, the runtime's game loop, which runs a tick once the session confirmed it,
+ * and the play step of the tick effects. The play step presents through the runtime's presentation sink if a {@link PeerSetup} gave it one; the
+ * sink tells the game plugins of every played frame ({@link PresentationSink#framePlayed}). Every peer keeps the shared state hash and the turn
+ * count of each tick it ran ({@link #getSharedHashes}, {@link #getTurnCounts}) and the shared state hash of each tick its session confirmed
+ * ({@link #getConfirmedHashes}). A test drives a player through the commands it submits to the peer's live game, for example from a frame action
+ * ({@link #setFrameAction}) or a step action ({@link #setStepAction}). Each game has a unit finder search counter of its own.
  */
 public final class SessionMapGameScenario {
     /**
@@ -82,10 +82,16 @@ public final class SessionMapGameScenario {
      * The resolution options of a melee network game whose start slots are shuffled by the seed.
      */
     private static final LobbyResolution.@NotNull Options MELEE_OPTIONS = new LobbyResolution.Options(true, false, 0, false, false);
+
     /**
      * The choice of a session in rollback mode: the least rollback delay.
      */
     private static final @NotNull DelayChoice ROLLBACK_CHOICE = new DelayChoice(AdaptiveDelayPolicy.ROLLBACK_DELAY, InputMode.ROLLBACK);
+    /**
+     * The ticks between two state hashes of the sessions of fixed choices: every tick.
+     */
+    private static final int EVERY_TICK = 1;
+
     /**
      * The game loops a peer may try before a scenario run fails.
      */
@@ -94,10 +100,6 @@ public final class SessionMapGameScenario {
      * The milliseconds the clock of a simulated network moves after every round of game loops.
      */
     private static final long ROUND_MILLIS = 10L;
-    /**
-     * The ticks between two state hashes of the sessions of fixed choices: every tick.
-     */
-    private static final int EVERY_TICK = 1;
 
     /**
      * Runs an action of a test before the first game loop of each frame a peer reaches.
@@ -128,7 +130,7 @@ public final class SessionMapGameScenario {
     }
 
     /**
-     * Prepares the runtime of each peer before its game starts, as a client prepares its own: for example its presentation sink
+     * Prepares the runtime of each peer before its game starts: for example its presentation sink
      * ({@link ReplayRuntime#setPresentationSink}), which then hears the startup phases too, or the tick listeners of its simulation.
      */
     @FunctionalInterface
@@ -754,7 +756,7 @@ public final class SessionMapGameScenario {
     }
 
     /**
-     * Makes a peer stop or resume its game loops, as a machine whose game no longer runs: a silent peer sends nothing.
+     * Makes a peer stop or resume its game loops; a silent peer sends nothing.
      *
      * @param peer   the peer's index in execution order
      * @param silent whether the peer stops
@@ -763,8 +765,9 @@ public final class SessionMapGameScenario {
         this.peers.get(peer).silent = silent;
     }
 
+
     /**
-     * Makes a peer silent ({@link #setSilent}) and disconnects it from the simulated network, as if its machine vanished.
+     * Makes a peer silent ({@link #setSilent}) and disconnects it from the simulated network.
      *
      * @param peer the peer's index in execution order
      * @throws IllegalStateException if the peers play over an in-memory network
@@ -849,8 +852,7 @@ public final class SessionMapGameScenario {
 
     /**
      * Runs game loops until every running peer that is not silent ran the given number of ticks: in each round peer {@code p} tries
-     * {@code p + 1} loops, so the peers run at different cadences and the faster ones wait for the slower ones; the clock of a simulated
-     * network moves after each round.
+     * {@code p + 1} loops, and the clock of a simulated network moves after each round.
      *
      * @param ticks the ticks every such peer has run at the end, counted from the first game loop
      * @throws IllegalStateException if a peer's game failed, or the peers did not get there within the scenario's rounds
@@ -906,8 +908,8 @@ public final class SessionMapGameScenario {
 
     /**
      * Runs game loops in rounds until every running peer that is not silent ran the given number of ticks: each round first runs an action
-     * with the round's index, then peer {@code p} tries {@code p + 1} loops, also once it ran the ticks, so that a faster peer runs as far
-     * ahead as its session lets it; the clock of a simulated network moves after each round.
+     * with the round's index, then peer {@code p} tries {@code p + 1} loops, also once it ran the ticks, and the clock of a simulated network
+     * moves after each round.
      *
      * @param ticks       the ticks every such peer has run at least at the end, counted from the first game loop
      * @param beforeRound the action before each round, given the round's index

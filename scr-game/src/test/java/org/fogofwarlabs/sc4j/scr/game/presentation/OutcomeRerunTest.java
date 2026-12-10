@@ -15,8 +15,7 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 
 /**
- * Checks that the outcome screen of a tick that a restore may still reach is not shown ({@link PresentationEffects}): it shows once its tick is
- * confirmed, once per tick that made it due, also after the tick ran again.
+ * Checks that {@link PresentationEffects} shows the outcome screen of a tick only after the tick is confirmed, once per tick that made it due.
  */
 @RequiresInstallation
 final class OutcomeRerunTest {

@@ -45,15 +45,9 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
- * Checks the local state of ticks that run again after a restore: the values this machine supplies read as in the first run and come back
- * after it, the writes of the tick code to the interface storage, the creep variants and the creep graphics, the message lines, the local
- * selection, the selection marks of the sprites (also of a selection an EUD write left unmarked), the alert marks, the sprite selection indices,
- * the unit finder's search counter and the stat text overrides equal those of the first run, and the writes of the client between two ticks
- * apply again. The finder's search counter and query markers stay out of the shared
- * part of a snapshot.
+ * Checks that ticks run again after a restore read and write the same local state as in the first run.
  * <p>
- * A tick listener of a test stands in for the tick code that writes local state, such as an EUD trigger or a plugin: it writes in the tick,
- * after the tick's systems ran.
+ * A tick listener stands in for tick code that writes local state, such as an EUD trigger or a plugin; it runs after the tick's systems.
  */
 @RequiresInstallation
 final class LocalStateRerunTest {
@@ -246,6 +240,265 @@ final class LocalStateRerunTest {
             }
         }
     }
+
+    /**
+     * Runs the started mission with its effects presented to {@link #CAPTURE_TICK}, confirming each tick.
+     *
+     * @param game the live game of the mission
+     * @param live the started runtime of the mission
+     * @return the scenario at the capture tick
+     */
+    private static @NotNull RerunScenario startAtCapture(@NotNull LiveGame game, @NotNull ReplayRuntime live) {
+        RerunScenario.prepareMessageLines(live.getGame());
+
+        RerunScenario scenario = new RerunScenario(live, game, GameSpeed.FASTEST_DURATION);
+
+        while (scenario.getTick() < CAPTURE_TICK) {
+            scenario.runTick();
+            scenario.confirm();
+        }
+
+        return scenario;
+    }
+
+    /**
+     * Runs {@link #RERUN_TICKS} ticks without confirming them, with a write of the client after {@link #CLIENT_WRITE_TICKS} of them.
+     *
+     * @param scenario the scenario
+     * @param write    the write of the client
+     * @return the state hash after each tick
+     */
+    private static long @NotNull [] runWithClientWrite(@NotNull RerunScenario scenario, @NotNull Runnable write) {
+        long[] before = scenario.runTicks(CLIENT_WRITE_TICKS);
+
+        write.run();
+
+        long[] after = scenario.runTicks(RERUN_TICKS - CLIENT_WRITE_TICKS);
+        long[] hashes = Arrays.copyOf(before, RERUN_TICKS);
+
+        System.arraycopy(after, 0, hashes, CLIENT_WRITE_TICKS, after.length);
+
+        return hashes;
+    }
+
+    /**
+     * Writes a snapshot as a stream writes it.
+     *
+     * @param snapshot the snapshot
+     * @return the written bytes
+     */
+    private static byte @NotNull [] writeSnapshot(@NotNull StateSnapshot snapshot) {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+
+        try (DataOutputStream output = new DataOutputStream(bytes)) {
+            snapshot.write(output);
+        } catch (IOException exception) {
+            Assertions.fail(exception);
+        }
+
+        return bytes.toByteArray();
+    }
+
+    private static void restore(@NotNull RerunScenario scenario) {
+        try {
+            scenario.restore();
+        } catch (IOException exception) {
+            Assertions.fail(exception);
+        }
+    }
+
+    /**
+     * Plays the creep replay until its creep grows, captures the game, runs ticks with a draw of the client from the runtime random generator
+     * before each tick, restores the capture and runs the ticks again without the draws. The read values equal those of the capture after the
+     * restore and those of the first run after the run again.
+     *
+     * @param reader reads the checked values of the game
+     * @throws IOException if the installed data or the replay cannot be read, or the capture does not fit the game
+     */
+    private static void checkCreepRerun(@NotNull Function<@NotNull Game, int @NotNull []> reader) throws IOException {
+        try (GameData gameData = GameData.load(CascStorage.open(ExternalInput.INSTALLATION.getPath()))) {
+            ReplayRuntime runtime = RunningGameScenario.startClientReplay(gameData, CREEP_REPLAY);
+            RerunScenario scenario = new RerunScenario(runtime, null, GameSpeed.FASTEST_DURATION);
+            Game game = runtime.getGame();
+            RuntimeRandom random = game.getRuntimeRandom();
+            int lastSpreadTick = -CREEP_SPREAD_TICKS - 1;
+
+            // The creep grows once two spreads draw creep variants close together, after the start creep was laid.
+            while (true) {
+                Assertions.assertTrue(scenario.getTick() < MAXIMUM_CREEP_START_TICK, "the creep grows");
+
+                int draws = random.getDrawCount();
+                int tick = scenario.getTick();
+
+                scenario.runTick();
+                scenario.confirm();
+
+                if (tick < CREEP_START_TICKS || random.getDrawCount() == draws) {
+                    continue;
+                }
+
+                if (tick - lastSpreadTick <= CREEP_SPREAD_TICKS) {
+                    break;
+                }
+
+                lastSpreadTick = tick;
+            }
+
+            scenario.capture();
+
+            int[] captured = reader.apply(game);
+            long[] hashes = new long[CREEP_RERUN_TICKS];
+
+            for (int tick = 0; tick < CREEP_RERUN_TICKS; tick++) {
+                random.draw();
+                hashes[tick] = scenario.runTick();
+            }
+
+            int[] first = reader.apply(game);
+
+            Assertions.assertFalse(Arrays.equals(captured, first), "the creep grows in the run");
+
+            scenario.restore();
+
+            Assertions.assertArrayEquals(captured, reader.apply(game), "the restored values");
+            Assertions.assertArrayEquals(hashes, scenario.runTicks(CREEP_RERUN_TICKS), "the state hashes of the run again");
+            Assertions.assertArrayEquals(first, reader.apply(game), "the values after the run again");
+        }
+    }
+
+    /**
+     * @param game the game
+     * @return the tile ID of every tile of the map
+     */
+    private static int @NotNull [] readTileIds(@NotNull Game game) {
+        GameMap map = game.getMap();
+        int[] tileIds = new int[map.getTileCount()];
+
+        for (int tile = 0; tile < tileIds.length; tile++) {
+            tileIds[tile] = map.getTileId(tile);
+        }
+
+        return tileIds;
+    }
+
+    /**
+     * @param game the game
+     * @return the creep graphics cache entry and the tile flags, temporary creep included, of every tile of the map
+     */
+    private static int @NotNull [] readCreepGraphics(@NotNull Game game) {
+        GameMap map = game.getMap();
+        CreepField creep = game.getCreepField();
+
+        Assertions.assertNotNull(creep);
+
+        int tiles = map.getTileCount();
+        int[] values = new int[tiles * 2];
+
+        for (int tile = 0; tile < tiles; tile++) {
+            values[tile]         = creep.getGraphicsCache(tile);
+            values[tiles + tile] = map.getTileFlags(tile);
+        }
+
+        return values;
+    }
+
+    /**
+     * @param link the interface link of the game
+     * @return the screen and mouse positions, the key state and the mouse buttons the tick reads
+     */
+    private static @NotNull String readLocalValues(@NotNull InterfaceLink link) {
+        LocalView view = link.getLocalView();
+        LocalKeyStates keys = link.getLocalKeyStates();
+
+        return view.getScreenX() + " " + view.getScreenY() + " " + view.getMouseX() + " " + view.getMouseY() + " " +
+               keys.getState(KEY) + " " + keys.getAsyncPressed(KEY) + " " + link.getLocalInterface().getMouseButtons();
+    }
+
+    /**
+     * @param lines the message lines
+     * @return the bytes and the deadline of every line
+     */
+    private static @NotNull String readLines(@NotNull MessageLines lines) {
+        StringBuilder text = new StringBuilder();
+
+        for (int line = 0; line < MessageLines.LINE_COUNT; line++) {
+            text.append(Arrays.toString(lines.getLine(line))).append('@').append(lines.getDeadline(line)).append('\n');
+        }
+
+        return text.toString();
+    }
+
+    /**
+     * @param selection the local selection
+     * @return the pool index of every slot
+     */
+    private static @NotNull String readSelection(@NotNull LocalSelection selection) {
+        int[] slots = new int[LocalSelection.CAPACITY];
+
+        for (int slot = 0; slot < slots.length; slot++) {
+            slots[slot] = selection.getSelectedPoolIndex(slot);
+        }
+
+        return Arrays.toString(slots);
+    }
+
+    /**
+     * Describes the selection marks of a unit's sprite: its selection index, its local sprite flags, its flash timer, then the position, image type,
+     * drawing function and first drawing value of each selection node in its image list.
+     *
+     * @param unit the unit
+     * @return the description
+     */
+    private static @NotNull String readMarks(@NotNull Unit unit) {
+        Sprite sprite = requireSprite(unit);
+        List<String> nodes = new ArrayList<>();
+
+        for (int position = 0; position < sprite.getImages().size(); position++) {
+            SpriteImage image = sprite.getImages().get(position);
+
+            if (SelectionImages.isSelectionImage(image)) {
+                nodes.add(position + ":" + image.getImageTypeId() + ":" + image.getModifier() + ":" + image.getModifierData1());
+            }
+        }
+
+        int flags = sprite.getFlags() & SelectionImages.LOCAL_SPRITE_FLAGS;
+
+        return sprite.getSelectionIndex() + " " + flags + " " + sprite.getFlashTimer() + " " + nodes;
+    }
+
+    private static @NotNull Sprite requireSprite(@NotNull Unit unit) {
+        Sprite sprite = unit.getSpriteOrNull();
+
+        Assertions.assertNotNull(sprite);
+
+        return sprite;
+    }
+
+    /**
+     * @param game   the game
+     * @param player the local player
+     * @return the first two Marines or SCVs of the local player, whose death ends no mission
+     */
+    private static @NotNull Unit @NotNull [] findLocalUnits(@NotNull Game game, int player) {
+        UnitPool pool = game.getUnitSystem().getUnitPool();
+        List<Unit> units = new ArrayList<>();
+
+        Assertions.assertNotNull(pool);
+
+        for (int index = pool.getFirstCreatedIndex(true); index != 0 && units.size() < 2; index = pool.getNextCreatedIndex(index)) {
+            Unit unit = pool.getUnit(index);
+            boolean common = unit.getUnitId() == ScrUnitIds.TERRAN_MARINE || unit.getUnitId() == ScrUnitIds.TERRAN_SCV;
+
+            if (common && unit.getOwnerIndex() == player && unit.getSpriteOrNull() != null) {
+                units.add(unit);
+            }
+        }
+
+        Assertions.assertEquals(2, units.size(), "the local player has two Marines or SCVs");
+
+        return units.toArray(Unit[]::new);
+    }
+
 
     @Test
     void rerun_reads_the_local_values_of_the_first_run() throws IOException {
@@ -540,264 +793,5 @@ final class LocalStateRerunTest {
             Assertions.assertEquals(first, read, "the text after each tick of the run again");
             Assertions.assertEquals(TICK_STAT_TEXT, first.getLast());
         });
-    }
-
-    /**
-     * Runs the started mission with its effects presented to {@link #CAPTURE_TICK}, confirming each tick.
-     *
-     * @param game the live game of the mission
-     * @param live the started runtime of the mission
-     * @return the scenario at the capture tick
-     */
-    private static @NotNull RerunScenario startAtCapture(@NotNull LiveGame game, @NotNull ReplayRuntime live) {
-        RerunScenario.prepareMessageLines(live.getGame());
-
-        RerunScenario scenario = new RerunScenario(live, game, GameSpeed.FASTEST_DURATION);
-
-        while (scenario.getTick() < CAPTURE_TICK) {
-            scenario.runTick();
-            scenario.confirm();
-        }
-
-        return scenario;
-    }
-
-    /**
-     * Runs {@link #RERUN_TICKS} ticks without confirming them, with a write of the client after {@link #CLIENT_WRITE_TICKS} of them.
-     *
-     * @param scenario the scenario
-     * @param write    the write of the client
-     * @return the state hash after each tick
-     */
-    private static long @NotNull [] runWithClientWrite(@NotNull RerunScenario scenario, @NotNull Runnable write) {
-        long[] before = scenario.runTicks(CLIENT_WRITE_TICKS);
-
-        write.run();
-
-        long[] after = scenario.runTicks(RERUN_TICKS - CLIENT_WRITE_TICKS);
-        long[] hashes = Arrays.copyOf(before, RERUN_TICKS);
-
-        System.arraycopy(after, 0, hashes, CLIENT_WRITE_TICKS, after.length);
-
-        return hashes;
-    }
-
-    /**
-     * Writes a snapshot as a stream writes it.
-     *
-     * @param snapshot the snapshot
-     * @return the written bytes
-     */
-    private static byte @NotNull [] writeSnapshot(@NotNull StateSnapshot snapshot) {
-        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-
-        try (DataOutputStream output = new DataOutputStream(bytes)) {
-            snapshot.write(output);
-        } catch (IOException exception) {
-            Assertions.fail(exception);
-        }
-
-        return bytes.toByteArray();
-    }
-
-    private static void restore(@NotNull RerunScenario scenario) {
-        try {
-            scenario.restore();
-        } catch (IOException exception) {
-            Assertions.fail(exception);
-        }
-    }
-
-    /**
-     * Plays the creep replay until its creep grows, captures the game, runs ticks with a draw of the client from the runtime random generator
-     * between two ticks, restores the capture and runs the ticks again without the draws: the read values equal those of the capture after the
-     * restore and those of the first run after the run again.
-     *
-     * @param reader reads the checked values of the game
-     * @throws IOException if the installed data or the replay cannot be read, or the capture does not fit the game
-     */
-    private static void checkCreepRerun(@NotNull Function<@NotNull Game, int @NotNull []> reader) throws IOException {
-        try (GameData gameData = GameData.load(CascStorage.open(ExternalInput.INSTALLATION.getPath()))) {
-            ReplayRuntime runtime = RunningGameScenario.startClientReplay(gameData, CREEP_REPLAY);
-            RerunScenario scenario = new RerunScenario(runtime, null, GameSpeed.FASTEST_DURATION);
-            Game game = runtime.getGame();
-            RuntimeRandom random = game.getRuntimeRandom();
-            int lastSpreadTick = -CREEP_SPREAD_TICKS - 1;
-
-            // The creep grows once two spreads draw creep variants close together, after the start creep was laid.
-            while (true) {
-                Assertions.assertTrue(scenario.getTick() < MAXIMUM_CREEP_START_TICK, "the creep grows");
-
-                int draws = random.getDrawCount();
-                int tick = scenario.getTick();
-
-                scenario.runTick();
-                scenario.confirm();
-
-                if (tick < CREEP_START_TICKS || random.getDrawCount() == draws) {
-                    continue;
-                }
-
-                if (tick - lastSpreadTick <= CREEP_SPREAD_TICKS) {
-                    break;
-                }
-
-                lastSpreadTick = tick;
-            }
-
-            scenario.capture();
-
-            int[] captured = reader.apply(game);
-            long[] hashes = new long[CREEP_RERUN_TICKS];
-
-            for (int tick = 0; tick < CREEP_RERUN_TICKS; tick++) {
-                random.draw();
-                hashes[tick] = scenario.runTick();
-            }
-
-            int[] first = reader.apply(game);
-
-            Assertions.assertFalse(Arrays.equals(captured, first), "the creep grows in the run");
-
-            scenario.restore();
-
-            Assertions.assertArrayEquals(captured, reader.apply(game), "the restored values");
-            Assertions.assertArrayEquals(hashes, scenario.runTicks(CREEP_RERUN_TICKS), "the state hashes of the run again");
-            Assertions.assertArrayEquals(first, reader.apply(game), "the values after the run again");
-        }
-    }
-
-    /**
-     * @param game the game
-     * @return the tile ID of every tile of the map
-     */
-    private static int @NotNull [] readTileIds(@NotNull Game game) {
-        GameMap map = game.getMap();
-        int[] tileIds = new int[map.getTileCount()];
-
-        for (int tile = 0; tile < tileIds.length; tile++) {
-            tileIds[tile] = map.getTileId(tile);
-        }
-
-        return tileIds;
-    }
-
-    /**
-     * @param game the game
-     * @return the creep graphics cache entry and the tile flags, temporary creep included, of every tile of the map
-     */
-    private static int @NotNull [] readCreepGraphics(@NotNull Game game) {
-        GameMap map = game.getMap();
-        CreepField creep = game.getCreepField();
-
-        Assertions.assertNotNull(creep);
-
-        int tiles = map.getTileCount();
-        int[] values = new int[tiles * 2];
-
-        for (int tile = 0; tile < tiles; tile++) {
-            values[tile]         = creep.getGraphicsCache(tile);
-            values[tiles + tile] = map.getTileFlags(tile);
-        }
-
-        return values;
-    }
-
-    /**
-     * @param link the interface link of the game
-     * @return the screen and mouse positions, the key state and the mouse buttons the tick reads
-     */
-    private static @NotNull String readLocalValues(@NotNull InterfaceLink link) {
-        LocalView view = link.getLocalView();
-        LocalKeyStates keys = link.getLocalKeyStates();
-
-        return view.getScreenX() + " " + view.getScreenY() + " " + view.getMouseX() + " " + view.getMouseY() + " " +
-               keys.getState(KEY) + " " + keys.getAsyncPressed(KEY) + " " + link.getLocalInterface().getMouseButtons();
-    }
-
-    /**
-     * @param lines the message lines
-     * @return the bytes and the deadline of every line
-     */
-    private static @NotNull String readLines(@NotNull MessageLines lines) {
-        StringBuilder text = new StringBuilder();
-
-        for (int line = 0; line < MessageLines.LINE_COUNT; line++) {
-            text.append(Arrays.toString(lines.getLine(line))).append('@').append(lines.getDeadline(line)).append('\n');
-        }
-
-        return text.toString();
-    }
-
-    /**
-     * @param selection the local selection
-     * @return the pool index of every slot
-     */
-    private static @NotNull String readSelection(@NotNull LocalSelection selection) {
-        int[] slots = new int[LocalSelection.CAPACITY];
-
-        for (int slot = 0; slot < slots.length; slot++) {
-            slots[slot] = selection.getSelectedPoolIndex(slot);
-        }
-
-        return Arrays.toString(slots);
-    }
-
-    /**
-     * Describes the selection marks of a unit's sprite: its selection index, its local sprite flags, its flash timer, then the position, image type,
-     * drawing function and first drawing value of each selection node in its image list.
-     *
-     * @param unit the unit
-     * @return the description
-     */
-    private static @NotNull String readMarks(@NotNull Unit unit) {
-        Sprite sprite = requireSprite(unit);
-        List<String> nodes = new ArrayList<>();
-
-        for (int position = 0; position < sprite.getImages().size(); position++) {
-            SpriteImage image = sprite.getImages().get(position);
-
-            if (SelectionImages.isSelectionImage(image)) {
-                nodes.add(position + ":" + image.getImageTypeId() + ":" + image.getModifier() + ":" + image.getModifierData1());
-            }
-        }
-
-        int flags = sprite.getFlags() & SelectionImages.LOCAL_SPRITE_FLAGS;
-
-        return sprite.getSelectionIndex() + " " + flags + " " + sprite.getFlashTimer() + " " + nodes;
-    }
-
-    private static @NotNull Sprite requireSprite(@NotNull Unit unit) {
-        Sprite sprite = unit.getSpriteOrNull();
-
-        Assertions.assertNotNull(sprite);
-
-        return sprite;
-    }
-
-    /**
-     * @param game   the game
-     * @param player the local player
-     * @return the first two Marines or SCVs of the local player, whose death ends no mission
-     */
-    private static @NotNull Unit @NotNull [] findLocalUnits(@NotNull Game game, int player) {
-        UnitPool pool = game.getUnitSystem().getUnitPool();
-        List<Unit> units = new ArrayList<>();
-
-        Assertions.assertNotNull(pool);
-
-        for (int index = pool.getFirstCreatedIndex(true); index != 0 && units.size() < 2; index = pool.getNextCreatedIndex(index)) {
-            Unit unit = pool.getUnit(index);
-
-            boolean common = unit.getUnitId() == ScrUnitIds.TERRAN_MARINE || unit.getUnitId() == ScrUnitIds.TERRAN_SCV;
-
-            if (common && unit.getOwnerIndex() == player && unit.getSpriteOrNull() != null) {
-                units.add(unit);
-            }
-        }
-
-        Assertions.assertEquals(2, units.size(), "the local player has two Marines or SCVs");
-
-        return units.toArray(Unit[]::new);
     }
 }

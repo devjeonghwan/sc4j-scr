@@ -7,8 +7,7 @@ import org.junit.jupiter.api.Test;
 import java.nio.charset.StandardCharsets;
 
 /**
- * Checks that the key of a presentation effect is its content and its occurrence: equal content makes equal keys, the occurrence tells equal
- * events of one run apart and another text makes another key.
+ * Checks that a presentation effect key compares its kind, operands, text and occurrence.
  */
 final class EffectKeyTest {
     private static final int FIRST_OPERAND = 7;

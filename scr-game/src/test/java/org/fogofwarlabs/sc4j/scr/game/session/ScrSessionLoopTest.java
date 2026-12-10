@@ -30,18 +30,16 @@ import java.util.HexFormat;
 import java.util.List;
 
 /**
- * Checks melee games of several peers whose live games run over engine network sessions through {@link ScrSessionLoop}
- * ({@link SessionMapGameScenario}): the commands act for their players, every peer hashes every tick alike and records the same history and
- * replay, a leave and a drop record the native Leave Game command at the same frame, a pause holds every peer at the same tick, a speed override
- * keeps the native turn step cadence, and the waiting-for-players dialog shows a silent peer until Drop Players drops it.
+ * Checks melee games of several peers over engine network sessions through {@link ScrSessionLoop}: commands, tick hashes, history and replay,
+ * leave and drop, pause, the turn steps of a speed override and the waiting-for-players dialog.
  */
 @RequiresInstallation
 final class ScrSessionLoopTest {
     private static final @NotNull String MAP_NAME = "(4)Blood Bath.scm";
     private static final @NotNull String GAME_NAME = "session";
     /**
-     * A game name whose speed override takes 21 milliseconds a frame: at 24 turns per second the turn-wait budget runs out about every second game
-     * loop.
+     * A game name with a speed override of 21 milliseconds a frame: at 24 turns per second the turn-wait budget runs out about every second
+     * game loop.
      */
     private static final @NotNull String OVERRIDE_GAME_NAME = "session #X3";
     private static final int SEED = 0x5E5510;
@@ -67,6 +65,7 @@ final class ScrSessionLoopTest {
     private static final int LEAVE_TICK = 60;
     private static final int PAUSE_TICK = 50;
     private static final int PAUSED_TICK = 120;
+
     /**
      * The ticks the faster peers may run ahead of a silent peer, past the delay of their sessions.
      */
@@ -76,11 +75,139 @@ final class ScrSessionLoopTest {
      * A wait far beyond the native drop countdown, which the session's own waiting does not cut.
      */
     private static final long LONG_WAIT_MILLIS = 120_000L;
+
     /**
      * The Leave Game reason byte of a leave and of a drop.
      */
     private static final byte LEAVE_REASON_BYTE = 3;
     private static final byte DROP_REASON_BYTE = 6;
+
+    private static @NotNull SessionMapGameScenario start(@NotNull GameData gameData, int @NotNull [] playerIds, @NotNull String gameName) throws IOException {
+        Path mapPath = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, MAP_NAME);
+
+        return SessionMapGameScenario.startMelee(gameData, mapPath, playerIds, SEED, gameName, InputMode.DELAY);
+    }
+
+    /**
+     * Checks that every peer hashed every tick alike, recorded the same history and replay and saw no desync.
+     *
+     * @param scenario the scenario, every peer at the same tick
+     */
+    private static void assertSameGames(@NotNull SessionMapGameScenario scenario) {
+        LiveGame first = scenario.getLiveGame(0);
+        long frames = scenario.getGame(0).getCurrentFrame();
+
+        for (int peer = 0; peer < scenario.getPeerCount(); peer++) {
+            LiveGame live = scenario.getLiveGame(peer);
+
+            Assertions.assertEquals(scenario.getSharedHashes(0), scenario.getSharedHashes(peer), "peer " + peer);
+            Assertions.assertEquals(scenario.getTurnCounts(0), scenario.getTurnCounts(peer), "peer " + peer);
+            Assertions.assertEquals(describe(first), describe(live), "peer " + peer);
+            Assertions.assertArrayEquals(first.writeReplay(frames, 0), live.writeReplay(frames, 0), "peer " + peer);
+            Assertions.assertEquals(0, live.getSyncMismatches(), "peer " + peer);
+        }
+    }
+
+    /**
+     * Selects the local player's workers and orders them to the move target, in the player's own row.
+     *
+     * @param live the live game of the player's peer
+     * @param game the game of the player's peer
+     */
+    private static void moveWorkers(@NotNull LiveGame live, @NotNull Game game) {
+        UnitPool pool = game.getUnitSystem().getUnitPool();
+        List<Integer> handles = new ArrayList<>();
+
+        Assertions.assertNotNull(pool);
+
+        for (int index = pool.getFirstCreatedIndex(true); index != 0 && handles.size() < SELECTION_LIMIT; index = pool.getNextCreatedIndex(index)) {
+            Unit unit = pool.getUnit(index);
+
+            if (unit.getOwnerIndex() == live.getLocalPlayer() && isWorker(unit)) {
+                handles.add(pool.getHandle(index));
+            }
+        }
+
+        Assertions.assertFalse(handles.isEmpty(), "the local player has workers");
+
+        ByteBuffer select = ByteBuffer.allocate(Byte.BYTES + Integer.BYTES * handles.size()).order(ByteOrder.LITTLE_ENDIAN);
+
+        select.put((byte) handles.size());
+
+        for (int handle : handles) {
+            select.putInt(handle);
+        }
+
+        Assertions.assertTrue(live.submit(ReplayCommandIds.SELECT_121, select.array()));
+
+        ByteBuffer order = ByteBuffer.allocate(RIGHT_CLICK_SIZE).order(ByteOrder.LITTLE_ENDIAN);
+
+        order.putShort((short) MOVE_X).putShort((short) (MOVE_Y + MOVE_ROW * live.getLocalPlayer())).putInt(0).putShort((short) ScrUnitIds.NONE)
+             .put((byte) 0);
+
+        Assertions.assertTrue(live.submit(ReplayCommandIds.RIGHT_CLICK_121, order.array()));
+    }
+
+    /**
+     * @return {@code true} if a worker of the player runs a move order, {@code false} otherwise
+     */
+    private static boolean isMovingWorkers(@NotNull Game game, int player) {
+        UnitPool pool = game.getUnitSystem().getUnitPool();
+
+        Assertions.assertNotNull(pool);
+
+        for (int index = pool.getFirstCreatedIndex(true); index != 0; index = pool.getNextCreatedIndex(index)) {
+            Unit unit = pool.getUnit(index);
+
+            if (unit.getOwnerIndex() == player && isWorker(unit) && unit.getPrimaryOrder() == ScrOrderIds.MOVE) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static boolean isWorker(@NotNull Unit unit) {
+        int type = unit.getUnitId();
+
+        return type == ScrUnitIds.TERRAN_SCV || type == ScrUnitIds.ZERG_DRONE || type == ScrUnitIds.PROTOSS_PROBE;
+    }
+
+    /**
+     * @return the history of a live game, one line per command: its frame, network id, type and payload
+     */
+    private static @NotNull List<@NotNull String> describe(@NotNull LiveGame live) {
+        List<String> lines = new ArrayList<>();
+
+        for (ReplayCommand command : live.getHistory()) {
+            lines.add(command.getFrame() + " " + command.getPlayerId() + " " + command.getTypeId() + " " + HexFormat.of().formatHex(command.getPayload()));
+        }
+
+        return lines;
+    }
+
+    private static int countRightClicks(@NotNull LiveGame live, int playerId) {
+        int count = 0;
+
+        for (ReplayCommand command : live.getHistory()) {
+            if (command.getTypeId() == ReplayCommandIds.RIGHT_CLICK_121 && command.getPlayerId() == playerId) {
+                count++;
+            }
+        }
+
+        return count;
+    }
+
+    private static @NotNull ReplayCommand findLeaveGame(@NotNull LiveGame live, int playerId) {
+        for (ReplayCommand command : live.getHistory()) {
+            if (command.getTypeId() == ReplayCommandIds.LEAVE_GAME && command.getPlayerId() == playerId) {
+                return command;
+            }
+        }
+
+        return Assertions.fail("No Leave Game command of player " + playerId);
+    }
+
 
     @Test
     void two_peers_command_their_own_players_and_hash_every_tick_alike() throws IOException {
@@ -236,12 +363,6 @@ final class ScrSessionLoopTest {
         }
     }
 
-    private static @NotNull SessionMapGameScenario start(@NotNull GameData gameData, int @NotNull [] playerIds,
-                                                         @NotNull String gameName) throws IOException {
-        Path mapPath = ExternalInput.INSTALLATION.resolveFile(ExternalInput.MAPS_FOLDER, MAP_NAME);
-
-        return SessionMapGameScenario.startMelee(gameData, mapPath, playerIds, SEED, gameName, InputMode.DELAY);
-    }
 
     /**
      * Plays a melee game whose peers each move their workers at the same tick and checks that the commands acted for each peer's player and
@@ -277,125 +398,5 @@ final class ScrSessionLoopTest {
             scenario.runTicks(LAST_TICK);
             assertSameGames(scenario);
         }
-    }
-
-    /**
-     * Checks that every peer hashed every tick alike, recorded the same history and replay and saw no desync.
-     *
-     * @param scenario the scenario, every peer at the same tick
-     */
-    private static void assertSameGames(@NotNull SessionMapGameScenario scenario) {
-        LiveGame first = scenario.getLiveGame(0);
-        long frames = scenario.getGame(0).getCurrentFrame();
-
-        for (int peer = 0; peer < scenario.getPeerCount(); peer++) {
-            LiveGame live = scenario.getLiveGame(peer);
-
-            Assertions.assertEquals(scenario.getSharedHashes(0), scenario.getSharedHashes(peer), "peer " + peer);
-            Assertions.assertEquals(scenario.getTurnCounts(0), scenario.getTurnCounts(peer), "peer " + peer);
-            Assertions.assertEquals(describe(first), describe(live), "peer " + peer);
-            Assertions.assertArrayEquals(first.writeReplay(frames, 0), live.writeReplay(frames, 0), "peer " + peer);
-            Assertions.assertEquals(0, live.getSyncMismatches(), "peer " + peer);
-        }
-    }
-
-    /**
-     * Selects the local player's workers and orders them to the move target, in the player's own row.
-     *
-     * @param live the live game of the player's peer
-     * @param game the game of the player's peer
-     */
-    private static void moveWorkers(@NotNull LiveGame live, @NotNull Game game) {
-        UnitPool pool = game.getUnitSystem().getUnitPool();
-        List<Integer> handles = new ArrayList<>();
-
-        Assertions.assertNotNull(pool);
-
-        for (int index = pool.getFirstCreatedIndex(true); index != 0 && handles.size() < SELECTION_LIMIT; index = pool.getNextCreatedIndex(index)) {
-            Unit unit = pool.getUnit(index);
-
-            if (unit.getOwnerIndex() == live.getLocalPlayer() && isWorker(unit)) {
-                handles.add(pool.getHandle(index));
-            }
-        }
-
-        Assertions.assertFalse(handles.isEmpty(), "the local player has workers");
-
-        ByteBuffer select = ByteBuffer.allocate(Byte.BYTES + Integer.BYTES * handles.size()).order(ByteOrder.LITTLE_ENDIAN);
-
-        select.put((byte) handles.size());
-
-        for (int handle : handles) {
-            select.putInt(handle);
-        }
-
-        Assertions.assertTrue(live.submit(ReplayCommandIds.SELECT_121, select.array()));
-
-        ByteBuffer order = ByteBuffer.allocate(RIGHT_CLICK_SIZE).order(ByteOrder.LITTLE_ENDIAN);
-
-        order.putShort((short) MOVE_X).putShort((short) (MOVE_Y + MOVE_ROW * live.getLocalPlayer())).putInt(0).putShort((short) ScrUnitIds.NONE)
-             .put((byte) 0);
-
-        Assertions.assertTrue(live.submit(ReplayCommandIds.RIGHT_CLICK_121, order.array()));
-    }
-
-    /**
-     * @return {@code true} if a worker of the player runs a move order, {@code false} otherwise
-     */
-    private static boolean isMovingWorkers(@NotNull Game game, int player) {
-        UnitPool pool = game.getUnitSystem().getUnitPool();
-
-        Assertions.assertNotNull(pool);
-
-        for (int index = pool.getFirstCreatedIndex(true); index != 0; index = pool.getNextCreatedIndex(index)) {
-            Unit unit = pool.getUnit(index);
-
-            if (unit.getOwnerIndex() == player && isWorker(unit) && unit.getPrimaryOrder() == ScrOrderIds.MOVE) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    private static boolean isWorker(@NotNull Unit unit) {
-        int type = unit.getUnitId();
-
-        return type == ScrUnitIds.TERRAN_SCV || type == ScrUnitIds.ZERG_DRONE || type == ScrUnitIds.PROTOSS_PROBE;
-    }
-
-    /**
-     * @return the history of a live game, one line per command: its frame, network id, type and payload
-     */
-    private static @NotNull List<@NotNull String> describe(@NotNull LiveGame live) {
-        List<String> lines = new ArrayList<>();
-
-        for (ReplayCommand command : live.getHistory()) {
-            lines.add(command.getFrame() + " " + command.getPlayerId() + " " + command.getTypeId() + " " + HexFormat.of().formatHex(command.getPayload()));
-        }
-
-        return lines;
-    }
-
-    private static int countRightClicks(@NotNull LiveGame live, int playerId) {
-        int count = 0;
-
-        for (ReplayCommand command : live.getHistory()) {
-            if (command.getTypeId() == ReplayCommandIds.RIGHT_CLICK_121 && command.getPlayerId() == playerId) {
-                count++;
-            }
-        }
-
-        return count;
-    }
-
-    private static @NotNull ReplayCommand findLeaveGame(@NotNull LiveGame live, int playerId) {
-        for (ReplayCommand command : live.getHistory()) {
-            if (command.getTypeId() == ReplayCommandIds.LEAVE_GAME && command.getPlayerId() == playerId) {
-                return command;
-            }
-        }
-
-        return Assertions.fail("No Leave Game command of player " + playerId);
     }
 }

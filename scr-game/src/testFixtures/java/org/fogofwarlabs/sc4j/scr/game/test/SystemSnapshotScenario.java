@@ -14,10 +14,11 @@ import org.jetbrains.annotations.NotNull;
 import java.io.*;
 
 /**
- * Copies the state snapshot of one game system into another through an engine snapshot buffer, as the capture and the restore of a game do for
- * each of its systems, and captures the snapshot of a system as bytes that a later restore reads back into it. A system is any part that writes
- * its state with the game snapshot, such as a plugin. The bytes of a snapshot are its wire form ({@link #writeSnapshot}), also for the snapshot
- * of a whole game.
+ * Copies the state snapshot of one game system into another through an engine snapshot buffer, and captures and restores the snapshot of a
+ * system as bytes.
+ * <p>
+ * A system is any part that writes its state with the game snapshot, such as a plugin. The bytes of a snapshot are its wire form
+ * ({@link #writeSnapshot}), also for the snapshot of a whole game.
  */
 public final class SystemSnapshotScenario {
     /**

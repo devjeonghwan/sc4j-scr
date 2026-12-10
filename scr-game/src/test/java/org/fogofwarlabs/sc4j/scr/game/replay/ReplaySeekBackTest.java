@@ -23,10 +23,7 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Checks the local state of a replay that seeks back: the restore reads the local section of the snapshot before the target, so that the
- * message lines and the vision at the target equal those of a straight playback, and a seek back drops the course after the restored tick,
- * with ticks held paused on it or not, so that the ticks of the seek and of the playback after it read the viewer's values as they are at the
- * seek and the viewer's actions after the target do not apply again.
+ * Verifies that a replay seek back restores the local state of its target and drops the viewer's actions and values after the target.
  */
 @RequiresInstallation
 final class ReplaySeekBackTest {
@@ -34,6 +31,7 @@ final class ReplaySeekBackTest {
      * The melee replay, whose replay player keeps a snapshot every 1000 ticks.
      */
     private static final @NotNull String REPLAY = GameTestResources.REPLAY_TERRAN_VS_COMPUTER;
+
     /**
      * The frame the replay plays to before the seek back, and the frame of the seek back, after the first snapshot.
      */
@@ -85,6 +83,104 @@ final class ReplaySeekBackTest {
      */
     private static final int REPLAYED_FRAME = 2000;
 
+    /**
+     * Starts the replay as a client plays it back, with message lines that need no client and a tick that writes {@link #MESSAGE}.
+     *
+     * @param gameData the installed game data
+     * @param seekBack whether the replay player seeks back
+     * @return the started runtime
+     * @throws IOException if the replay or the installed text files cannot be read
+     */
+    private static @NotNull ReplayRuntime startReplay(@NotNull GameData gameData, boolean seekBack) throws IOException {
+        ReplayRuntime runtime = RunningGameScenario.startClientReplay(gameData, REPLAY, seekBack);
+        MessageLines lines = runtime.getGame().getInterfaceLink().getMessageLines();
+
+        RerunScenario.prepareMessageLines(runtime.getGame());
+        // The tick writes a message line as a trigger does.
+        runtime.getSimulation().addTickListener((engineGame, tick) -> {
+            if (tick == MESSAGE_TICK) {
+                lines.writeGameMessage(MESSAGE, MESSAGE_MILLISECONDS);
+            }
+        });
+
+        return runtime;
+    }
+
+    /**
+     * Plays a replay to a frame; the viewer makes the first choice of the vision dialog and, if asked, the second one on the way.
+     *
+     * @param runtime      the runtime
+     * @param frame        the frame to play to
+     * @param secondChoice whether the viewer makes the second choice
+     */
+    private static void playTo(@NotNull ReplayRuntime runtime, int frame, boolean secondChoice) {
+        ReplaySession session = runtime.getSession();
+        LocalVision vision = runtime.getGame().getLocalVision();
+
+        Assertions.assertNotNull(session);
+
+        while (session.getLastCompletedFrame() < frame) {
+            if (session.getLastCompletedFrame() == FIRST_CHOICE_FRAME) {
+                vision.acceptDialog(FIRST_CHOICE_MASK, false);
+            }
+
+            if (secondChoice && session.getLastCompletedFrame() == SECOND_CHOICE_FRAME) {
+                vision.acceptDialog(SECOND_CHOICE_MASK, true);
+            }
+
+            Assertions.assertTrue(runtime.runTick(), runtime.getPhase());
+        }
+    }
+
+    /**
+     * Runs the game loops of a requested seek until it reaches its frame.
+     *
+     * @param runtime the runtime
+     */
+    private static void finishSeek(@NotNull ReplayRuntime runtime) {
+        for (int loop = 0; loop < MAXIMUM_SEEK_LOOPS && runtime.isSeeking(); loop++) {
+            runtime.update(0, () -> true);
+        }
+
+        Assertions.assertFalse(runtime.isSeeking());
+        Assertions.assertNull(runtime.getFailure());
+    }
+
+
+    /**
+     * @param lines the message lines
+     * @return the bytes and the deadline of every line
+     */
+    private static @NotNull String readLines(@NotNull MessageLines lines) {
+        StringBuilder text = new StringBuilder();
+
+        for (int line = 0; line < MessageLines.LINE_COUNT; line++) {
+            text.append(Arrays.toString(lines.getLine(line))).append('@').append(lines.getDeadline(line)).append('\n');
+        }
+
+        return text.toString();
+    }
+
+    /**
+     * @param vision the vision
+     * @return the replay vision mask, the comparison mask, the reveal and the players the dialog unchecked
+     */
+    private static @NotNull String readVision(@NotNull LocalVision vision) {
+        return vision.getReplayMask() + " " + vision.getComparisonMask() + " " + vision.isRevealed() + " " + vision.getHiddenPlayers();
+    }
+
+    /**
+     * @param link the interface link of the game
+     * @return the screen and mouse positions and the mouse buttons the tick reads
+     */
+    private static @NotNull String readViewerValues(@NotNull InterfaceLink link) {
+        LocalView view = link.getLocalView();
+
+        return view.getScreenX() + " " + view.getScreenY() + " " + view.getMouseX() + " " + view.getMouseY() + " " +
+               link.getLocalInterface().getMouseButtons();
+    }
+
+
     @Test
     void seek_back_restores_the_local_section_of_the_target() throws IOException {
         try (GameData gameData = GameData.load(CascStorage.open(ExternalInput.INSTALLATION.getPath()))) {
@@ -104,8 +200,7 @@ final class ReplaySeekBackTest {
 
             Assertions.assertEquals(SEEK_BACK_FRAME, session.getLastCompletedFrame());
             Assertions.assertEquals(straightSession.getLastCompletedFrame(), session.getLastCompletedFrame());
-            Assertions.assertEquals(straight.getSimulation().getGame().computeStateHash(),
-                                    runtime.getSimulation().getGame().computeStateHash());
+            Assertions.assertEquals(straight.getSimulation().getGame().computeStateHash(), runtime.getSimulation().getGame().computeStateHash());
 
             MessageLines lines = runtime.getGame().getInterfaceLink().getMessageLines();
 
@@ -184,101 +279,5 @@ final class ReplaySeekBackTest {
             Assertions.assertEquals(readVision(straight.getGame().getLocalVision()), readVision(runtime.getGame().getLocalVision()),
                                     "the viewer's choice after the target does not apply again");
         }
-    }
-
-    /**
-     * Starts the replay as a client plays it back, with message lines that need no client and a tick that writes {@link #MESSAGE}.
-     *
-     * @param gameData the installed game data
-     * @param seekBack whether the replay player seeks back
-     * @return the started runtime
-     * @throws IOException if the replay or the installed text files cannot be read
-     */
-    private static @NotNull ReplayRuntime startReplay(@NotNull GameData gameData, boolean seekBack) throws IOException {
-        ReplayRuntime runtime = RunningGameScenario.startClientReplay(gameData, REPLAY, seekBack);
-        MessageLines lines = runtime.getGame().getInterfaceLink().getMessageLines();
-
-        RerunScenario.prepareMessageLines(runtime.getGame());
-        // As a trigger does, the tick writes a message line.
-        runtime.getSimulation().addTickListener((engineGame, tick) -> {
-            if (tick == MESSAGE_TICK) {
-                lines.writeGameMessage(MESSAGE, MESSAGE_MILLISECONDS);
-            }
-        });
-
-        return runtime;
-    }
-
-    /**
-     * Plays a replay to a frame; the viewer makes the first choice of the vision dialog and, if asked, the second one on the way.
-     *
-     * @param runtime      the runtime
-     * @param frame        the frame to play to
-     * @param secondChoice whether the viewer makes the second choice
-     */
-    private static void playTo(@NotNull ReplayRuntime runtime, int frame, boolean secondChoice) {
-        ReplaySession session = runtime.getSession();
-        LocalVision vision = runtime.getGame().getLocalVision();
-
-        Assertions.assertNotNull(session);
-
-        while (session.getLastCompletedFrame() < frame) {
-            if (session.getLastCompletedFrame() == FIRST_CHOICE_FRAME) {
-                vision.acceptDialog(FIRST_CHOICE_MASK, false);
-            }
-
-            if (secondChoice && session.getLastCompletedFrame() == SECOND_CHOICE_FRAME) {
-                vision.acceptDialog(SECOND_CHOICE_MASK, true);
-            }
-
-            Assertions.assertTrue(runtime.runTick(), runtime.getPhase());
-        }
-    }
-
-    /**
-     * Runs the game loops of a requested seek until it reached its frame.
-     *
-     * @param runtime the runtime
-     */
-    private static void finishSeek(@NotNull ReplayRuntime runtime) {
-        for (int loop = 0; loop < MAXIMUM_SEEK_LOOPS && runtime.isSeeking(); loop++) {
-            runtime.update(0, () -> true);
-        }
-
-        Assertions.assertFalse(runtime.isSeeking());
-        Assertions.assertNull(runtime.getFailure());
-    }
-
-    /**
-     * @param lines the message lines
-     * @return the bytes and the deadline of every line
-     */
-    private static @NotNull String readLines(@NotNull MessageLines lines) {
-        StringBuilder text = new StringBuilder();
-
-        for (int line = 0; line < MessageLines.LINE_COUNT; line++) {
-            text.append(Arrays.toString(lines.getLine(line))).append('@').append(lines.getDeadline(line)).append('\n');
-        }
-
-        return text.toString();
-    }
-
-    /**
-     * @param vision the vision
-     * @return the replay vision mask, the comparison mask, the reveal and the players the dialog unchecked
-     */
-    private static @NotNull String readVision(@NotNull LocalVision vision) {
-        return vision.getReplayMask() + " " + vision.getComparisonMask() + " " + vision.isRevealed() + " " + vision.getHiddenPlayers();
-    }
-
-    /**
-     * @param link the interface link of the game
-     * @return the screen and mouse positions and the mouse buttons the tick reads
-     */
-    private static @NotNull String readViewerValues(@NotNull InterfaceLink link) {
-        LocalView view = link.getLocalView();
-
-        return view.getScreenX() + " " + view.getScreenY() + " " + view.getMouseX() + " " + view.getMouseY() + " " +
-               link.getLocalInterface().getMouseButtons();
     }
 }

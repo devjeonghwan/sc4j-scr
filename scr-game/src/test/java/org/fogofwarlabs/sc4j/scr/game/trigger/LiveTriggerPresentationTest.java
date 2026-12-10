@@ -34,11 +34,13 @@ final class LiveTriggerPresentationTest {
      * The replay mode argument while replaying.
      */
     private static final int REPLAY_GAME = 1;
+
     /**
      * The local player of a replay observer, outside the playable slots.
      */
     private static final int REPLAY_OBSERVER = 8;
     private static final int MULTIPLAYER_SESSION = 1;
+
     /**
      * The trigger update calls after which a fixture stops waiting for its result.
      */
@@ -57,6 +59,10 @@ final class LiveTriggerPresentationTest {
      * The first campaign mission WORD whose transmissions cannot be skipped.
      */
     private static final int FIRST_UNSKIPPABLE_MISSION = 0x20;
+    /**
+     * The execution flag that makes interface actions finish at once.
+     */
+    private static final int IGNORE_INTERFACE_ACTIONS_FLAG = 0x10;
 
     private static final int PORTRAIT_MILLISECONDS = 2500;
     /**
@@ -78,6 +84,7 @@ final class LiveTriggerPresentationTest {
      */
     private static final int LEADER_OPPONENTS = 1;
     private static final int RESOURCE_AMOUNT = 7;
+
     /**
      * The reload value of the trigger cycle WORD.
      */
@@ -94,10 +101,6 @@ final class LiveTriggerPresentationTest {
      * The outcome screen value of the victory screen.
      */
     private static final int VICTORY_SCREEN = 3;
-    /**
-     * The execution flag that makes interface actions finish at once.
-     */
-    private static final int IGNORE_INTERFACE_ACTIONS_FLAG = 0x10;
 
     /**
      * The event kind of a Display Text Message.
