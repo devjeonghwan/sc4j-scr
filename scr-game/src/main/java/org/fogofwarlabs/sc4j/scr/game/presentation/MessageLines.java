@@ -1,6 +1,10 @@
 package org.fogofwarlabs.sc4j.scr.game.presentation;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.LocalAction;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.LocalActionJournal;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.LocalSnapshotContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.MachineInputSource;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.core.TerminatedStringUtils;

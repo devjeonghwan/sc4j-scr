@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.scr.game.combat;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.combat.CombatSystem;
 import org.fogofwarlabs.sc4j.engine.content.type.WeaponType;
+import org.fogofwarlabs.sc4j.engine.rules.combat.DamageLayer;
 import org.fogofwarlabs.sc4j.scr.content.ScrNativeIds;
 import org.fogofwarlabs.sc4j.scr.content.ScrWeaponIds;
 import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMovementFlags;
